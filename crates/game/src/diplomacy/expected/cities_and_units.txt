@@ -1,0 +1,210 @@
+player=1 other=2 attitude=0 war_target_value=6 peace_value=180 passage_value=60
+  alliance_values_by_enemy=3:80640 4:0 5:0 6:0 7:107520
+player=1 other=3 attitude=0 war_target_value=0 peace_value=180 passage_value=260
+  alliance_values_by_enemy=2:-1300 4:0 5:0 6:0 7:-520
+player=1 other=4 attitude=-50 war_target_value=0 peace_value=240 passage_value=414720
+  alliance_values_by_enemy=2:2940 3:2520 5:0 6:0 7:4200
+player=1 other=5 attitude=-50 war_target_value=-3 peace_value=240 passage_value=1397760
+  alliance_values_by_enemy=2:-104000 3:-108160 4:0 6:0 7:-91520
+player=1 other=6 attitude=-50 war_target_value=0 peace_value=240 passage_value=-107520
+  alliance_values_by_enemy=2:-2860 3:-3120 4:0 5:0 7:-2080
+player=1 other=7 attitude=0 war_target_value=0 peace_value=240 passage_value=-260
+  alliance_values_by_enemy=2:-2860 3:-3120 4:0 5:0 6:0
+player=1 slot=0 mission=0 costs_by_city= -1:0 0:69 1:54 2:40 3:51 4:44 5:91 6:70 7:98 8:89 9:82 10:57 11:73
+player=1 slot=0 mission=1 costs_by_city= -1:0 0:320 1:160 2:30 3:157 4:150 5:342 6:350 7:262 8:282 9:420 10:134 11:411
+player=1 slot=0 mission=2 costs_by_city= -1:0 0:284 1:202 2:216 3:79 4:216 5:306 6:92 7:316 8:306 9:174 10:278 11:165
+player=1 slot=0 mission=3 costs_by_city= -1:0 0:520 1:510 2:500 3:507 4:500 5:542 6:520 7:552 8:542 9:530 10:514 11:521
+player=1 slot=0 mission=4 costs_by_city= -1:0 0:44 1:34 2:24 3:31 4:24 5:66 6:44 7:76 8:66 9:54 10:38 11:45
+player=1 slot=0 mission=5 costs_by_city= -1:0 0:340 1:450 2:300 3:467 4:300 5:362 6:480 7:372 8:362 9:130 10:334 11:121
+player=1 slot=0 mission=6 costs_by_city= -1:0 0:887 1:316 2:100 3:400 4:500 5:909 6:886 7:658 8:736 9:786 10:361 11:777
+player=1 slot=0 mission=7 costs_by_city= -1:0 0:1370 1:1235 2:50 3:82 4:2350 5:2392 6:170 7:1627 8:1617 9:955 10:989 11:546
+player=1 slot=0 mission=8 costs_by_city= -1:0 0:26 1:16 2:6 3:13 4:6 5:48 6:26 7:58 8:48 9:36 10:20 11:27
+player=1 slot=1 mission=0 costs_by_city= -1:0 0:69 1:54 2:40 3:51 4:44 5:91 6:70 7:98 8:89 9:82 10:57 11:73
+player=1 slot=1 mission=1 costs_by_city= -1:0 0:320 1:160 2:30 3:157 4:150 5:342 6:350 7:262 8:282 9:420 10:134 11:411
+player=1 slot=1 mission=2 costs_by_city= -1:0 0:284 1:202 2:216 3:79 4:216 5:306 6:92 7:316 8:306 9:174 10:278 11:165
+player=1 slot=1 mission=3 costs_by_city= -1:0 0:520 1:510 2:500 3:507 4:500 5:542 6:520 7:552 8:542 9:530 10:514 11:521
+player=1 slot=1 mission=4 costs_by_city= -1:0 0:44 1:34 2:24 3:31 4:24 5:66 6:44 7:76 8:66 9:54 10:38 11:45
+player=1 slot=1 mission=5 costs_by_city= -1:0 0:340 1:450 2:300 3:467 4:300 5:362 6:480 7:372 8:362 9:130 10:334 11:121
+player=1 slot=1 mission=6 costs_by_city= -1:0 0:887 1:316 2:100 3:400 4:500 5:909 6:886 7:658 8:736 9:786 10:361 11:777
+player=1 slot=1 mission=7 costs_by_city= -1:0 0:1370 1:1235 2:50 3:82 4:2350 5:2392 6:170 7:1627 8:1617 9:955 10:989 11:546
+player=1 slot=1 mission=8 costs_by_city= -1:0 0:26 1:16 2:6 3:13 4:6 5:48 6:26 7:58 8:48 9:36 10:20 11:27
+player=2 other=1 attitude=-50 war_target_value=0 peace_value=100 passage_value=0
+  alliance_values_by_enemy=3:0 4:-140 5:0 6:0 7:0
+player=2 other=3 attitude=-50 war_target_value=0 peace_value=100 passage_value=0
+  alliance_values_by_enemy=1:0 4:-220 5:0 6:-20 7:0
+player=2 other=4 attitude=0 war_target_value=0 peace_value=80 passage_value=0
+  alliance_values_by_enemy=1:0 3:0 5:0 6:0 7:0
+player=2 other=5 attitude=-50 war_target_value=-6 peace_value=100 passage_value=0
+  alliance_values_by_enemy=1:0 3:0 4:-620 6:-60 7:0
+player=2 other=6 attitude=-50 war_target_value=-4 peace_value=100 passage_value=0
+  alliance_values_by_enemy=1:0 3:0 4:-340 5:-20 7:0
+player=2 other=7 attitude=-50 war_target_value=0 peace_value=100 passage_value=0
+  alliance_values_by_enemy=1:0 3:0 4:-340 5:-20 6:-20
+player=2 slot=0 mission=0 costs_by_city= -1:0 0:89 1:44 2:50 3:48 4:67 5:95 6:74 7:96 8:93 9:91 10:55 11:106
+player=2 slot=0 mission=1 costs_by_city= -1:0 0:340 1:150 2:40 3:154 4:173 5:346 6:354 7:260 8:286 9:429 10:132 11:444
+player=2 slot=0 mission=2 costs_by_city= -1:0 0:304 1:192 2:226 3:76 4:239 5:310 6:96 7:314 8:310 9:183 10:276 11:198
+player=2 slot=0 mission=3 costs_by_city= -1:0 0:540 1:500 2:510 3:504 4:523 5:546 6:524 7:550 8:546 9:539 10:512 11:554
+player=2 slot=0 mission=4 costs_by_city= -1:0 0:64 1:24 2:34 3:28 4:47 5:70 6:48 7:74 8:70 9:63 10:36 11:78
+player=2 slot=0 mission=5 costs_by_city= -1:0 0:360 1:440 2:310 3:464 4:323 5:366 6:484 7:370 8:366 9:139 10:332 11:154
+player=2 slot=0 mission=6 costs_by_city= -1:0 0:2063 1:500 2:307 3:820 4:1515 5:2069 6:1820 7:1466 8:1665 9:1007 10:821 11:1022
+player=2 slot=0 mission=7 costs_by_city= -1:0 0:1390 1:1225 2:60 3:79 4:2373 5:2396 6:174 7:1625 8:1621 9:964 10:987 11:579
+player=2 slot=0 mission=8 costs_by_city= -1:0 0:46 1:6 2:16 3:10 4:29 5:52 6:30 7:56 8:52 9:45 10:18 11:60
+player=2 slot=1 mission=0 costs_by_city= -1:0 0:89 1:44 2:50 3:48 4:67 5:95 6:74 7:96 8:93 9:91 10:55 11:106
+player=2 slot=1 mission=1 costs_by_city= -1:0 0:340 1:150 2:40 3:154 4:173 5:346 6:354 7:260 8:286 9:429 10:132 11:444
+player=2 slot=1 mission=2 costs_by_city= -1:0 0:304 1:192 2:226 3:76 4:239 5:310 6:96 7:314 8:310 9:183 10:276 11:198
+player=2 slot=1 mission=3 costs_by_city= -1:0 0:540 1:500 2:510 3:504 4:523 5:546 6:524 7:550 8:546 9:539 10:512 11:554
+player=2 slot=1 mission=4 costs_by_city= -1:0 0:64 1:24 2:34 3:28 4:47 5:70 6:48 7:74 8:70 9:63 10:36 11:78
+player=2 slot=1 mission=5 costs_by_city= -1:0 0:360 1:440 2:310 3:464 4:323 5:366 6:484 7:370 8:366 9:139 10:332 11:154
+player=2 slot=1 mission=6 costs_by_city= -1:0 0:2063 1:500 2:307 3:820 4:1515 5:2069 6:1820 7:1466 8:1665 9:1007 10:821 11:1022
+player=2 slot=1 mission=7 costs_by_city= -1:0 0:1390 1:1225 2:60 3:79 4:2373 5:2396 6:174 7:1625 8:1621 9:964 10:987 11:579
+player=2 slot=1 mission=8 costs_by_city= -1:0 0:46 1:6 2:16 3:10 4:29 5:52 6:30 7:56 8:52 9:45 10:18 11:60
+player=3 other=1 attitude=-50 war_target_value=0 peace_value=280 passage_value=0
+  alliance_values_by_enemy=2:0 4:-140 5:0 6:40 7:-40
+player=3 other=2 attitude=-50 war_target_value=0 peace_value=280 passage_value=0
+  alliance_values_by_enemy=1:0 4:140 5:0 6:320 7:240
+player=3 other=4 attitude=0 war_target_value=0 peace_value=80 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 5:0 6:200 7:120
+player=3 other=5 attitude=-50 war_target_value=-3 peace_value=280 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 4:-620 6:-440 7:-520
+player=3 other=6 attitude=0 war_target_value=0 peace_value=180 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 4:-340 5:0 7:-240
+player=3 other=7 attitude=0 war_target_value=0 peace_value=80 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 4:-340 5:0 6:-160
+player=3 slot=0 mission=0 costs_by_city= -1:0 0:49 1:56 2:52 3:60 4:54 5:49 6:72 7:46 8:47 9:79 10:43 11:73
+player=3 slot=0 mission=1 costs_by_city= -1:0 0:300 1:162 2:42 3:166 4:160 5:300 6:352 7:210 8:240 9:417 10:120 11:411
+player=3 slot=0 mission=2 costs_by_city= -1:0 0:264 1:204 2:228 3:88 4:226 5:264 6:94 7:264 8:264 9:171 10:264 11:165
+player=3 slot=0 mission=3 costs_by_city= -1:0 0:500 1:512 2:512 3:516 4:510 5:500 6:522 7:500 8:500 9:527 10:500 11:521
+player=3 slot=0 mission=4 costs_by_city= -1:0 0:24 1:36 2:36 3:40 4:34 5:24 6:46 7:24 8:24 9:51 10:24 11:45
+player=3 slot=0 mission=5 costs_by_city= -1:0 0:320 1:452 2:312 3:476 4:310 5:320 6:482 7:320 8:320 9:127 10:320 11:121
+player=3 slot=0 mission=6 costs_by_city= -1:0 0:1000 1:333 2:139 3:451 4:650 5:1000 6:980 7:700 8:800 9:766 10:400 11:760
+player=3 slot=0 mission=7 costs_by_city= -1:0 0:1350 1:1237 2:62 3:91 4:2360 5:2350 6:172 7:1575 8:1575 9:952 10:975 11:546
+player=3 slot=0 mission=8 costs_by_city= -1:0 0:6 1:18 2:18 3:22 4:16 5:6 6:28 7:6 8:6 9:33 10:6 11:27
+player=3 slot=1 mission=0 costs_by_city= -1:0 0:49 1:56 2:52 3:60 4:54 5:49 6:72 7:46 8:47 9:79 10:43 11:73
+player=3 slot=1 mission=1 costs_by_city= -1:0 0:300 1:162 2:42 3:166 4:160 5:300 6:352 7:210 8:240 9:417 10:120 11:411
+player=3 slot=1 mission=2 costs_by_city= -1:0 0:264 1:204 2:228 3:88 4:226 5:264 6:94 7:264 8:264 9:171 10:264 11:165
+player=3 slot=1 mission=3 costs_by_city= -1:0 0:500 1:512 2:512 3:516 4:510 5:500 6:522 7:500 8:500 9:527 10:500 11:521
+player=3 slot=1 mission=4 costs_by_city= -1:0 0:24 1:36 2:36 3:40 4:34 5:24 6:46 7:24 8:24 9:51 10:24 11:45
+player=3 slot=1 mission=5 costs_by_city= -1:0 0:320 1:452 2:312 3:476 4:310 5:320 6:482 7:320 8:320 9:127 10:320 11:121
+player=3 slot=1 mission=6 costs_by_city= -1:0 0:1000 1:333 2:139 3:451 4:650 5:1000 6:980 7:700 8:800 9:766 10:400 11:760
+player=3 slot=1 mission=7 costs_by_city= -1:0 0:1350 1:1237 2:62 3:91 4:2360 5:2350 6:172 7:1575 8:1575 9:952 10:975 11:546
+player=3 slot=1 mission=8 costs_by_city= -1:0 0:6 1:18 2:18 3:22 4:16 5:6 6:28 7:6 8:6 9:33 10:6 11:27
+player=4 other=1 attitude=-50 war_target_value=-1 peace_value=160 passage_value=0
+  alliance_values_by_enemy=2:0 3:0 5:-100 6:-140 7:-140
+player=4 other=2 attitude=-50 war_target_value=1 peace_value=160 passage_value=1152000
+  alliance_values_by_enemy=1:0 3:0 5:180 6:140 7:140
+player=4 other=3 attitude=-50 war_target_value=0 peace_value=160 passage_value=2000
+  alliance_values_by_enemy=1:0 2:0 5:-1620 6:-1980 7:-1980
+player=4 other=5 attitude=0 war_target_value=0 peace_value=200 passage_value=537600
+  alliance_values_by_enemy=1:-2880 2:-5760 3:0 6:-89280 7:-89280
+player=4 other=6 attitude=0 war_target_value=-1 peace_value=60 passage_value=138240
+  alliance_values_by_enemy=1:0 2:-4160 3:0 5:-62400 7:-70720
+player=4 other=7 attitude=0 war_target_value=-2 peace_value=220 passage_value=300
+  alliance_values_by_enemy=1:0 2:-180 3:0 5:-2700 6:-3060
+player=4 slot=0 mission=0 costs_by_city= -1:0 0:47 1:-195225743 2:-715827843 3:-195225743 4:-195225743 5:47 6:48 7:44 8:45 9:-79536382 10:-238609252 11:-79536382
+player=4 slot=0 mission=1 costs_by_city= -1:0 0:298 1:-195225637 2:-715827853 3:-195225637 4:-195225637 5:298 6:328 7:208 8:238 9:-79536044 10:-238609175 11:-79536044
+player=4 slot=0 mission=2 costs_by_city= -1:0 0:262 1:-195225595 2:-715827667 3:-195225715 4:-195225571 5:262 6:70 7:262 8:262 9:-79536290 10:-238609031 11:-79536290
+player=4 slot=0 mission=3 costs_by_city= -1:0 0:498 1:-195225287 2:-715827383 3:-195225287 4:-195225287 5:498 6:498 7:498 8:498 9:-79535934 10:-238608795 11:-79535934
+player=4 slot=0 mission=4 costs_by_city= -1:0 0:22 1:-195225763 2:-715827859 3:-195225763 4:-195225763 5:22 6:22 7:22 8:22 9:-79536410 10:-238609271 11:-79536410
+player=4 slot=0 mission=5 costs_by_city= -1:0 0:318 1:-195225347 2:-715827583 3:-195225327 4:-195225487 5:318 6:458 7:318 8:318 9:-79536334 10:-238608975 11:-79536334
+player=4 slot=0 mission=6 costs_by_city= -1:0 0:897 1:-195225488 2:-715827770 3:-195225393 4:-195225216 5:897 6:867 7:627 8:717 9:-79535739 10:-238608936 11:-79535739
+player=4 slot=0 mission=7 costs_by_city= -1:0 0:1348 1:-195224562 2:-715827833 3:-195225712 4:-195223437 5:2348 6:148 7:1573 8:1573 9:-79535509 10:-238608320 11:-79535909
+player=4 slot=0 mission=8 costs_by_city= -1:0 0:4 1:-195225781 2:-715827877 3:-195225781 4:-195225781 5:4 6:4 7:4 8:4 9:-79536428 10:-238609289 11:-79536428
+player=4 slot=1 mission=0 costs_by_city= -1:0 0:47 1:-195225743 2:-715827843 3:-195225743 4:-195225743 5:47 6:48 7:44 8:45 9:-79536382 10:-238609252 11:-79536382
+player=4 slot=1 mission=1 costs_by_city= -1:0 0:298 1:-195225637 2:-715827853 3:-195225637 4:-195225637 5:298 6:328 7:208 8:238 9:-79536044 10:-238609175 11:-79536044
+player=4 slot=1 mission=2 costs_by_city= -1:0 0:262 1:-195225595 2:-715827667 3:-195225715 4:-195225571 5:262 6:70 7:262 8:262 9:-79536290 10:-238609031 11:-79536290
+player=4 slot=1 mission=3 costs_by_city= -1:0 0:498 1:-195225287 2:-715827383 3:-195225287 4:-195225287 5:498 6:498 7:498 8:498 9:-79535934 10:-238608795 11:-79535934
+player=4 slot=1 mission=4 costs_by_city= -1:0 0:22 1:-195225763 2:-715827859 3:-195225763 4:-195225763 5:22 6:22 7:22 8:22 9:-79536410 10:-238609271 11:-79536410
+player=4 slot=1 mission=5 costs_by_city= -1:0 0:318 1:-195225347 2:-715827583 3:-195225327 4:-195225487 5:318 6:458 7:318 8:318 9:-79536334 10:-238608975 11:-79536334
+player=4 slot=1 mission=6 costs_by_city= -1:0 0:897 1:-195225488 2:-715827770 3:-195225393 4:-195225216 5:897 6:867 7:627 8:717 9:-79535739 10:-238608936 11:-79535739
+player=4 slot=1 mission=7 costs_by_city= -1:0 0:1348 1:-195224562 2:-715827833 3:-195225712 4:-195223437 5:2348 6:148 7:1573 8:1573 9:-79535509 10:-238608320 11:-79535909
+player=4 slot=1 mission=8 costs_by_city= -1:0 0:4 1:-195225781 2:-715827877 3:-195225781 4:-195225781 5:4 6:4 7:4 8:4 9:-79536428 10:-238609289 11:-79536428
+player=5 other=1 attitude=-50 war_target_value=-2 peace_value=480 passage_value=0
+  alliance_values_by_enemy=2:0 3:0 4:0 6:-20 7:0
+player=5 other=2 attitude=-50 war_target_value=1 peace_value=480 passage_value=40
+  alliance_values_by_enemy=1:0 3:0 4:0 6:0 7:0
+player=5 other=3 attitude=-50 war_target_value=-2 peace_value=480 passage_value=40
+  alliance_values_by_enemy=1:-20 2:0 4:0 6:-20 7:0
+player=5 other=4 attitude=-50 war_target_value=0 peace_value=480 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 3:0 6:0 7:0
+player=5 other=6 attitude=-50 war_target_value=-5 peace_value=480 passage_value=0
+  alliance_values_by_enemy=1:-40 2:-20 3:-20 4:0 7:0
+player=5 other=7 attitude=-50 war_target_value=-1 peace_value=480 passage_value=0
+  alliance_values_by_enemy=1:-40 2:-20 3:-20 4:0 6:-40
+player=5 slot=0 mission=0 costs_by_city= -1:0 0:47 1:-195225743 2:-715827843 3:-195225743 4:-195225743 5:47 6:48 7:44 8:45 9:-79536382 10:-238609252 11:-79536382
+player=5 slot=0 mission=1 costs_by_city= -1:0 0:298 1:-195225637 2:-715827853 3:-195225637 4:-195225637 5:298 6:328 7:208 8:238 9:-79536044 10:-238609175 11:-79536044
+player=5 slot=0 mission=2 costs_by_city= -1:0 0:262 1:-195225595 2:-715827667 3:-195225715 4:-195225571 5:262 6:70 7:262 8:262 9:-79536290 10:-238609031 11:-79536290
+player=5 slot=0 mission=3 costs_by_city= -1:0 0:498 1:-195225287 2:-715827383 3:-195225287 4:-195225287 5:498 6:498 7:498 8:498 9:-79535934 10:-238608795 11:-79535934
+player=5 slot=0 mission=4 costs_by_city= -1:0 0:22 1:-195225763 2:-715827859 3:-195225763 4:-195225763 5:22 6:22 7:22 8:22 9:-79536410 10:-238609271 11:-79536410
+player=5 slot=0 mission=5 costs_by_city= -1:0 0:318 1:-195225347 2:-715827583 3:-195225327 4:-195225487 5:318 6:458 7:318 8:318 9:-79536334 10:-238608975 11:-79536334
+player=5 slot=0 mission=6 costs_by_city= -1:0 0:924 1:-195225467 2:-715827776 3:-195225370 4:-195225250 5:924 6:917 7:646 8:738 9:-79535651 10:-238608926 11:-79535651
+player=5 slot=0 mission=7 costs_by_city= -1:0 0:1348 1:-195224562 2:-715827833 3:-195225712 4:-195223437 5:2348 6:148 7:1573 8:1573 9:-79535509 10:-238608320 11:-79535909
+player=5 slot=0 mission=8 costs_by_city= -1:0 0:4 1:-195225781 2:-715827877 3:-195225781 4:-195225781 5:4 6:4 7:4 8:4 9:-79536428 10:-238609289 11:-79536428
+player=5 slot=1 mission=0 costs_by_city= -1:0 0:47 1:-195225743 2:-715827843 3:-195225743 4:-195225743 5:47 6:48 7:44 8:45 9:-79536382 10:-238609252 11:-79536382
+player=5 slot=1 mission=1 costs_by_city= -1:0 0:298 1:-195225637 2:-715827853 3:-195225637 4:-195225637 5:298 6:328 7:208 8:238 9:-79536044 10:-238609175 11:-79536044
+player=5 slot=1 mission=2 costs_by_city= -1:0 0:262 1:-195225595 2:-715827667 3:-195225715 4:-195225571 5:262 6:70 7:262 8:262 9:-79536290 10:-238609031 11:-79536290
+player=5 slot=1 mission=3 costs_by_city= -1:0 0:498 1:-195225287 2:-715827383 3:-195225287 4:-195225287 5:498 6:498 7:498 8:498 9:-79535934 10:-238608795 11:-79535934
+player=5 slot=1 mission=4 costs_by_city= -1:0 0:22 1:-195225763 2:-715827859 3:-195225763 4:-195225763 5:22 6:22 7:22 8:22 9:-79536410 10:-238609271 11:-79536410
+player=5 slot=1 mission=5 costs_by_city= -1:0 0:318 1:-195225347 2:-715827583 3:-195225327 4:-195225487 5:318 6:458 7:318 8:318 9:-79536334 10:-238608975 11:-79536334
+player=5 slot=1 mission=6 costs_by_city= -1:0 0:924 1:-195225467 2:-715827776 3:-195225370 4:-195225250 5:924 6:917 7:646 8:738 9:-79535651 10:-238608926 11:-79535651
+player=5 slot=1 mission=7 costs_by_city= -1:0 0:1348 1:-195224562 2:-715827833 3:-195225712 4:-195223437 5:2348 6:148 7:1573 8:1573 9:-79535509 10:-238608320 11:-79535909
+player=5 slot=1 mission=8 costs_by_city= -1:0 0:4 1:-195225781 2:-715827877 3:-195225781 4:-195225781 5:4 6:4 7:4 8:4 9:-79536428 10:-238609289 11:-79536428
+player=6 other=1 attitude=-50 war_target_value=0 peace_value=340 passage_value=0
+  alliance_values_by_enemy=2:0 3:0 4:0 5:0 7:-80
+player=6 other=2 attitude=-50 war_target_value=1 peace_value=340 passage_value=0
+  alliance_values_by_enemy=1:0 3:0 4:0 5:0 7:200
+player=6 other=3 attitude=-50 war_target_value=0 peace_value=340 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 4:0 5:0 7:-160
+player=6 other=4 attitude=-50 war_target_value=0 peace_value=340 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 3:0 5:0 7:80
+player=6 other=5 attitude=-50 war_target_value=-4 peace_value=340 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 3:0 4:0 7:-560
+player=6 other=7 attitude=0 war_target_value=0 peace_value=360 passage_value=0
+  alliance_values_by_enemy=1:0 2:0 3:0 4:0 5:-20
+player=6 slot=0 mission=0 costs_by_city= -1:0 0:63 1:57 2:47 3:59 4:51 5:91 6:78 7:98 8:91 9:52 10:52 11:52
+player=6 slot=0 mission=1 costs_by_city= -1:0 0:314 1:163 2:37 3:165 4:157 5:342 6:358 7:262 8:284 9:390 10:129 11:390
+player=6 slot=0 mission=2 costs_by_city= -1:0 0:278 1:205 2:223 3:87 4:223 5:306 6:100 7:316 8:308 9:144 10:273 11:144
+player=6 slot=0 mission=3 costs_by_city= -1:0 0:514 1:513 2:507 3:515 4:507 5:542 6:528 7:552 8:544 9:500 10:509 11:500
+player=6 slot=0 mission=4 costs_by_city= -1:0 0:38 1:37 2:31 3:39 4:31 5:66 6:52 7:76 8:68 9:24 10:33 11:24
+player=6 slot=0 mission=5 costs_by_city= -1:0 0:334 1:453 2:307 3:475 4:307 5:362 6:488 7:372 8:364 9:100 10:329 11:100
+player=6 slot=0 mission=6 costs_by_city= -1:0 0:4846 1:945 2:812 3:1830 4:4036 5:4874 6:4023 7:3434 8:3910 9:1300 10:1941 11:1300
+player=6 slot=0 mission=7 costs_by_city= -1:0 0:1364 1:1238 2:57 3:90 4:2357 5:2392 6:178 7:1627 8:1619 9:925 10:984 11:525
+player=6 slot=0 mission=8 costs_by_city= -1:0 0:20 1:19 2:13 3:21 4:13 5:48 6:34 7:58 8:50 9:6 10:15 11:6
+player=6 slot=1 mission=0 costs_by_city= -1:0 0:63 1:57 2:47 3:59 4:51 5:91 6:78 7:98 8:91 9:52 10:52 11:52
+player=6 slot=1 mission=1 costs_by_city= -1:0 0:314 1:163 2:37 3:165 4:157 5:342 6:358 7:262 8:284 9:390 10:129 11:390
+player=6 slot=1 mission=2 costs_by_city= -1:0 0:278 1:205 2:223 3:87 4:223 5:306 6:100 7:316 8:308 9:144 10:273 11:144
+player=6 slot=1 mission=3 costs_by_city= -1:0 0:514 1:513 2:507 3:515 4:507 5:542 6:528 7:552 8:544 9:500 10:509 11:500
+player=6 slot=1 mission=4 costs_by_city= -1:0 0:38 1:37 2:31 3:39 4:31 5:66 6:52 7:76 8:68 9:24 10:33 11:24
+player=6 slot=1 mission=5 costs_by_city= -1:0 0:334 1:453 2:307 3:475 4:307 5:362 6:488 7:372 8:364 9:100 10:329 11:100
+player=6 slot=1 mission=6 costs_by_city= -1:0 0:4846 1:945 2:812 3:1830 4:4036 5:4874 6:4023 7:3434 8:3910 9:1300 10:1941 11:1300
+player=6 slot=1 mission=7 costs_by_city= -1:0 0:1364 1:1238 2:57 3:90 4:2357 5:2392 6:178 7:1627 8:1619 9:925 10:984 11:525
+player=6 slot=1 mission=8 costs_by_city= -1:0 0:20 1:19 2:13 3:21 4:13 5:48 6:34 7:58 8:50 9:6 10:15 11:6
+player=7 other=1 attitude=0 war_target_value=0 peace_value=260 passage_value=0
+  alliance_values_by_enemy=2:0 3:-20 4:0 5:-20 6:-40
+player=7 other=2 attitude=-50 war_target_value=0 peace_value=340 passage_value=0
+  alliance_values_by_enemy=1:320 3:260 4:0 5:0 6:240
+player=7 other=3 attitude=0 war_target_value=0 peace_value=280 passage_value=0
+  alliance_values_by_enemy=1:-40 2:0 4:0 5:-20 6:-120
+player=7 other=4 attitude=-50 war_target_value=0 peace_value=340 passage_value=0
+  alliance_values_by_enemy=1:200 2:0 3:140 5:0 6:120
+player=7 other=5 attitude=-50 war_target_value=-12 peace_value=340 passage_value=40
+  alliance_values_by_enemy=1:-440 2:0 3:-500 4:0 6:-520
+player=7 other=6 attitude=0 war_target_value=0 peace_value=420 passage_value=0
+  alliance_values_by_enemy=1:-160 2:0 3:-220 4:0 5:-40
+player=7 slot=0 mission=0 costs_by_city= -1:0 0:73 1:48 2:47 3:44 4:65 5:71 6:50 7:78 8:77 9:103 10:57 11:94
+player=7 slot=0 mission=1 costs_by_city= -1:0 0:324 1:154 2:37 3:150 4:171 5:322 6:330 7:242 8:270 9:441 10:134 11:432
+player=7 slot=0 mission=2 costs_by_city= -1:0 0:288 1:196 2:223 3:72 4:237 5:286 6:72 7:296 8:294 9:195 10:278 11:186
+player=7 slot=0 mission=3 costs_by_city= -1:0 0:524 1:504 2:507 3:500 4:521 5:522 6:500 7:532 8:530 9:551 10:514 11:542
+player=7 slot=0 mission=4 costs_by_city= -1:0 0:48 1:28 2:31 3:24 4:45 5:46 6:24 7:56 8:54 9:75 10:38 11:66
+player=7 slot=0 mission=5 costs_by_city= -1:0 0:344 1:444 2:307 3:460 4:321 5:342 6:460 7:352 8:350 9:151 10:334 11:142
+player=7 slot=0 mission=6 costs_by_city= -1:0 0:1198 1:354 2:164 3:500 4:810 5:1196 6:1100 7:854 8:969 9:823 10:483 11:814
+player=7 slot=0 mission=7 costs_by_city= -1:0 0:1374 1:1229 2:57 3:75 4:2371 5:2372 6:150 7:1607 8:1605 9:976 10:989 11:567
+player=7 slot=0 mission=8 costs_by_city= -1:0 0:30 1:10 2:13 3:6 4:27 5:28 6:6 7:38 8:36 9:57 10:20 11:48
+player=7 slot=1 mission=0 costs_by_city= -1:0 0:73 1:48 2:47 3:44 4:65 5:71 6:50 7:78 8:77 9:103 10:57 11:94
+player=7 slot=1 mission=1 costs_by_city= -1:0 0:324 1:154 2:37 3:150 4:171 5:322 6:330 7:242 8:270 9:441 10:134 11:432
+player=7 slot=1 mission=2 costs_by_city= -1:0 0:288 1:196 2:223 3:72 4:237 5:286 6:72 7:296 8:294 9:195 10:278 11:186
+player=7 slot=1 mission=3 costs_by_city= -1:0 0:524 1:504 2:507 3:500 4:521 5:522 6:500 7:532 8:530 9:551 10:514 11:542
+player=7 slot=1 mission=4 costs_by_city= -1:0 0:48 1:28 2:31 3:24 4:45 5:46 6:24 7:56 8:54 9:75 10:38 11:66
+player=7 slot=1 mission=5 costs_by_city= -1:0 0:344 1:444 2:307 3:460 4:321 5:342 6:460 7:352 8:350 9:151 10:334 11:142
+player=7 slot=1 mission=6 costs_by_city= -1:0 0:1198 1:354 2:164 3:500 4:810 5:1196 6:1100 7:854 8:969 9:823 10:483 11:814
+player=7 slot=1 mission=7 costs_by_city= -1:0 0:1374 1:1229 2:57 3:75 4:2371 5:2372 6:150 7:1607 8:1605 9:976 10:989 11:567
+player=7 slot=1 mission=8 costs_by_city= -1:0 0:30 1:10 2:13 3:6 4:27 5:28 6:6 7:38 8:36 9:57 10:20 11:48

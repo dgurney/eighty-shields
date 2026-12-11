@@ -1,0 +1,21 @@
+U13 nav pottery current 332 hover -1/-1 row 0 column 0 scrolled 1 step 332,0 prev 1 next 0 677x734x16 5eb7189e4f45647c
+U13 nav next current 335 hover -1/-1 row 0 column 0 scrolled 1 step 335,0 prev 1 next 0 677x734x16 2f84b2948f3ed704
+U13 nav next2 current 344 hover -1/-1 row 0 column 0 scrolled 1 step 344,0 prev 1 next 0 677x734x16 e6736d8322a4ea68
+U13 nav back current 335 hover -1/-1 row 0 column 0 scrolled 1 step 335,0 prev 1 next 0 677x734x16 2f84b2948f3ed704
+U13 nav left current 344 hover -1/-1 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 e6736d8322a4ea68
+U13 nav left2 current 335 hover -1/-1 row 0 column 0 scrolled 1 step 335,0 prev 1 next 1 677x734x16 2f84b2948f3ed704
+U13 nav right current 344 hover -1/-1 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 e6736d8322a4ea68
+U13 nav forward current 335 hover -1/-1 row 0 column 0 scrolled 1 step 335,0 prev 1 next 0 677x734x16 2f84b2948f3ed704
+U13 nav backward current 344 hover -1/-1 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 e6736d8322a4ea68
+U13 nav hover current 344 hover 70/255 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 41c8d7c22260ddf3
+U13 nav hover_again current 344 hover 70/255 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 41c8d7c22260ddf3
+U13 nav hover_past_z current 344 hover -1/255 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 e6736d8322a4ea68
+U13 nav hover_off current 344 hover -1/-1 row 0 column 0 scrolled 1 step 344,0 prev 1 next 1 677x734x16 e6736d8322a4ea68
+U13 nav warrior current 463 hover -1/-1 row 0 column 0 scrolled 0 step 463,0 prev 1 next 0 677x734x16 6158e35fcbec8e6e
+U13 nav number current 332 hover -1/-1 row 0 column 0 scrolled 1 step 332,0 prev 1 next 0 677x734x16 5eb7189e4f45647c
+U13 nav missing current -1 hover -1/-1 row 0 column 0 scrolled 0 step -1,0 prev 1 next 0 677x734x16 b1da9bf728f5f401
+U13 nav widest current 360 hover -1/-1 row 0 column 0 scrolled 1 step 360,0 prev 1 next 0 677x734x16 16356bfa07f081fc
+U13 nav rows current 360 hover -1/-1 row 1 column 0 scrolled 1 step 360,0 prev 1 next 0 677x734x16 af2e0a0865733a24
+U13 nav columns current 360 hover -1/-1 row 1 column 1 scrolled 1 step 360,0 prev 1 next 0 677x734x16 8377d63e61b300cc
+U13 nav next_tech current 368 hover -1/-1 row 0 column 0 scrolled 1 step 368,0 prev 1 next 0 677x734x16 9e98dec2f0752816
+U13 nav closed current 368 hover -1/-1 row 0 column 0 scrolled 0 step none none

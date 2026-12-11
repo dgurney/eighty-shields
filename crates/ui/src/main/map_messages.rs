@@ -366,9 +366,15 @@ mod tests {
 
 	#[test]
 	fn words_name_their_messages() {
-		for k in [0usize, 1, 17, 49] {
+		assert_eq!(MainScreen::MAP_MESSAGES_OFFSET, 0x590);
+		assert_eq!(MapMessage::SIZE, 0x170);
+		for (k, offset) in [(0usize, 0x590), (1, 0x700), (17, 0x1e00), (49, 0x4c00)] {
+			assert_eq!(message_word(k), Word::Integer(offset));
+			assert_eq!(word_message(Word::Integer(offset)), Some(k));
 			assert_eq!(word_message(message_word(k)), Some(k));
 		}
 		assert_eq!(word_message(Word::Integer(0)), None);
+		assert_eq!(word_message(Word::Integer(0x58f)), None);
+		assert_eq!(word_message(Word::Integer(0x701)), Some(1));
 	}
 }

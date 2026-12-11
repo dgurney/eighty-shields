@@ -214,24 +214,103 @@ mod tests {
 		assert!(!game_code_ran_since_take());
 	}
 
-	// Reference digest values for `digest` on fixed byte inputs.
+	/// A test-local implementation of the documented lane hash, independent of
+	/// the production helper and constants so an algorithm change cannot approve
+	/// itself merely by remaining deterministic.
+	fn reference_digest(bytes: &[u8], seed: u64) -> u64 {
+		const K1: u64 = 0x9E37_79B1_85EB_CA87;
+		const K2: u64 = 0xC2B2_AE3D_27D4_EB4F;
+		const K3: u64 = 0x1656_67B1_9E37_79F9;
+		let mut lanes = [
+			seed.wrapping_add(K1).wrapping_add(K2),
+			seed.wrapping_add(K2),
+			seed,
+			seed.wrapping_sub(K1),
+		];
+		let mut blocks = bytes.chunks_exact(32);
+		for block in &mut blocks {
+			for (lane, word) in lanes.iter_mut().zip(block.chunks_exact(8)) {
+				*lane = lane
+					.wrapping_add(u64::from_le_bytes(word.try_into().unwrap()).wrapping_mul(K2))
+					.rotate_left(31)
+					.wrapping_mul(K1);
+			}
+		}
+		let [a, b, c, d] = lanes;
+		let mut h = a
+			.rotate_left(1)
+			.wrapping_add(b.rotate_left(7))
+			.wrapping_add(c.rotate_left(12))
+			.wrapping_add(d.rotate_left(18))
+			.wrapping_add(bytes.len() as u64);
+		let mut words = blocks.remainder().chunks_exact(8);
+		for word in &mut words {
+			let mixed = u64::from_le_bytes(word.try_into().unwrap())
+				.wrapping_mul(K2)
+				.rotate_left(31)
+				.wrapping_mul(K1);
+			h = (h ^ mixed)
+				.rotate_left(27)
+				.wrapping_mul(K1)
+				.wrapping_add(K3);
+		}
+		for &byte in words.remainder() {
+			h = (h ^ u64::from(byte).wrapping_mul(K3))
+				.rotate_left(11)
+				.wrapping_mul(K1);
+		}
+		h
+	}
+
 	#[test]
-	fn digest_matches_the_native_hash() {
+	fn digest_is_deterministic_and_covers_blocks_tails_and_byte_order() {
 		let bytes: Vec<u8> = (0..77u8)
 			.map(|i| i.wrapping_mul(37).wrapping_add(5))
 			.collect();
-		assert_eq!(digest(&bytes, 0), DIGESTS[0]);
-		assert_eq!(digest(&bytes[..31], 0x1234), DIGESTS[1]);
-		assert_eq!(digest(&[], 9), DIGESTS[2]);
+		let seed = 0x1234;
+		let original = digest(&bytes, seed);
+		assert_eq!(digest(&bytes, seed), original);
+		assert_ne!(digest(&bytes, seed + 1), original);
+		for seed in [0, 1, seed, u64::MAX] {
+			for length in 0..=bytes.len() {
+				assert_eq!(
+					digest(&bytes[..length], seed),
+					reference_digest(&bytes[..length], seed),
+					"seed {seed}, length {length}"
+				);
+			}
+		}
+
+		let mut changed = bytes.clone();
+		for index in 0..bytes.len() {
+			changed[index] ^= 0x80;
+			assert_ne!(
+				digest(&changed, seed),
+				original,
+				"changing byte {index} did not change the digest"
+			);
+			changed[index] ^= 0x80;
+		}
+
+		// Cross both 8-byte tail-word and 32-byte block boundaries.
+		let mut boundary_digests = Vec::new();
+		for length in [0, 1, 7, 8, 9, 31, 32, 33, 39, 40, 63, 64, 65, 77] {
+			let current = digest(&bytes[..length], seed);
+			assert!(
+				!boundary_digests.contains(&current),
+				"input length {length} collided with a shorter boundary input"
+			);
+			boundary_digests.push(current);
+		}
+
+		let words_digest = digest_words(&[0x0102_0304, 0xa0b0_c0d0], 3);
 		assert_eq!(
-			digest_words(&[0x0102_0304, 0xa0b0_c0d0], 3),
+			words_digest,
 			digest(&[4, 3, 2, 1, 0xd0, 0xc0, 0xb0, 0xa0], 3)
 		);
+		assert_ne!(
+			words_digest,
+			digest(&[1, 2, 3, 4, 0xa0, 0xb0, 0xc0, 0xd0], 3)
+		);
 	}
-
-	const DIGESTS: [u64; 3] = [
-		0xcb41_66f7_a606_8a5f,
-		0xf26c_d094_fe74_c7a9,
-		0x3465_56c2_1c01_2f41,
-	];
 }

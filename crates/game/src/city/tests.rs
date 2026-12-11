@@ -1,26 +1,17 @@
-//! Digest tests (FNV-1a of each result's four bytes) for city rules on
-//! deterministic pseudo-random records: build kinds of buildings, unit types,
-//! and techs, culture opinion, adding citizens and changing moods, production
-//! queues, AI rush prices, and improvement bitfields.
+//! Behavior tests for city build categories, culture opinions, citizens,
+//! production queues, AI rush prices, and improvement bitfields.
+
+use std::fmt::Write as _;
 
 use civ3_engine::state::EngineState;
 
 use crate::city::city_culture::opinion;
-use crate::city::{City, CityRef};
+use crate::city::{Bitmap, Citizen, City, CityRef, cities};
 use crate::game::Game;
+use crate::id_list::CitizensList;
 use crate::state::GameState;
 
-const KINDS_DIGEST: u64 = 0x92be_b41c_62c6_f7e4;
-const OPINION_DIGEST: u64 = 0x44aa_eac4_fc55_ff27;
-const CITIZENS_DIGEST: u64 = 0x31c9_d485_2559_f6ce;
-const QUEUE_DIGEST: u64 = 0x5ebc_d22c_2258_429d;
-const PRICE_DIGEST: u64 = 0xcc69_bcb4_9667_6b62;
-const BITS_DIGEST: u64 = 0x47e3_ee4b_dfe0_bc9c;
-const LCG_END: u32 = 0x6c4f_08f1;
-
-const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
-
-/// Deterministic LCG for generating test fields.
+/// Deterministic LCG for generating test records and citizen variations.
 struct Lcg(u32);
 
 impl Lcg {
@@ -28,18 +19,10 @@ impl Lcg {
 		self.0 = self.0.wrapping_mul(1_103_515_245).wrapping_add(12345);
 		self.0 >> 8
 	}
+
 	fn small(&mut self) -> i32 {
 		(self.next() % 3) as i32 - 1
 	}
-}
-
-fn mix(h: u64, v: i32) -> u64 {
-	let mut h = h;
-	for b in (v as u32).to_le_bytes() {
-		h ^= u64::from(b);
-		h = h.wrapping_mul(0x0000_0100_0000_01b3);
-	}
-	h
 }
 
 fn records(gs: &mut GameState, r: &mut Lcg) {
@@ -120,91 +103,55 @@ fn records(gs: &mut GameState, r: &mut Lcg) {
 	}
 }
 
-fn citizens(gs: &mut GameState, city: CityRef, r: &mut Lcg) -> u64 {
-	let mut digest = BASIS;
-	for k in 0..14 {
-		let (z, id) = gs.cities[city].citizens.add(&mut gs.citizens);
-		let cid = gs.cities[city].id;
-		crate::city::Citizen::init(gs, z, id, cid, if k % 3 == 0 { 5 } else { 3 });
-		digest = mix(digest, id);
-		digest = mix(digest, gs.citizens[z].unknown_12c);
-		if r.next() % 4 == 0 {
-			gs.citizens[z].status = 1;
-		}
-		if r.next() % 4 == 0 {
-			gs.citizens[z].worker_type = (1 + r.next() % 4) as i32;
-		}
-		gs.citizens[z].tile = (r.next() % 5) as u8;
-	}
-	City::set_base_moods(gs, city);
-	let moods = |gs: &GameState, digest: &mut u64| {
-		let c = &gs.cities[city];
-		for i in 0..=c.citizens.last {
-			let mood = c.citizens.object(i).map_or(-9, |z| gs.citizens[z].mood);
-			*digest = mix(*digest, mood);
-		}
-		for cause in c.unhappiness {
-			*digest = mix(*digest, i32::from(cause));
-		}
-	};
-	moods(gs, &mut digest);
-	for k in 0..12 {
-		let n = (r.next() % 5) as i32;
-		let from = (r.next() % 5) as i32;
-		let to = (r.next() % 5) as i32;
-		if k == 4 {
-			gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize] = 3;
-		}
-		digest = mix(digest, City::change_moods(gs, city, n, from, to));
-		moods(gs, &mut digest);
-	}
-	for race in [-1, 3, 5, 7] {
-		digest = mix(digest, City::resisting_citizens(gs, city, race));
-		digest = mix(digest, City::count_citizens_of_race(gs, city, race));
-	}
-	for mood in 0..5 {
-		digest = mix(digest, City::citizens_in_mood(gs, city, mood));
-	}
-	for w in 0..5 {
-		digest = mix(digest, City::specialists_of(gs, city, w));
-	}
-	digest = mix(digest, City::citizen_count(gs, city));
-	digest = mix(digest, City::idle_workers(gs, city));
-	for t in 0..5 {
-		let z = City::worker_of_tile(gs, city, t);
-		digest = mix(digest, z.map_or(-1, |z| gs.citizens[z].index));
-	}
-	let share = City::nationals_share(gs, city);
-	digest = mix(digest, (share * 1_000_000.0) as i32);
-	mix(digest, gs.game.random.state as i32)
-}
-
 #[test]
-fn city_rules_match_expected() {
+fn build_kinds_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let r = &mut Lcg(0x2468_ace1);
 	records(&mut gs, r);
 
-	let mut kinds = BASIS;
+	let mut actual = String::from("normal/often are governor production-category bit masks.\n");
 	for b in 0..40 {
-		kinds = mix(kinds, Game::kinds_of_building(&mut gs, b, false));
-		kinds = mix(kinds, Game::kinds_of_building(&mut gs, b, true));
+		let normal = Game::kinds_of_building(&gs, b, false);
+		let often = Game::kinds_of_building(&gs, b, true);
+		writeln!(
+			actual,
+			"building {b:02}: normal={normal:#06x} often={often:#06x}"
+		)
+		.unwrap();
 	}
 	for t in 0..30 {
-		kinds = mix(kinds, Game::kinds_of_unit_type(&mut gs, t, false));
-		kinds = mix(kinds, Game::kinds_of_unit_type(&mut gs, t, true));
+		let normal = Game::kinds_of_unit_type(&gs, t, false);
+		let often = Game::kinds_of_unit_type(&gs, t, true);
+		writeln!(
+			actual,
+			"unit_type {t:02}: normal={normal:#06x} often={often:#06x}"
+		)
+		.unwrap();
 	}
 	for t in 0..20 {
-		kinds = mix(kinds, Game::kinds_of_tech(&mut gs, t));
+		let kinds = Game::kinds_of_tech(&gs, t);
+		writeln!(actual, "tech {t:02}: kinds={kinds:#06x}").unwrap();
 	}
-	assert_eq!(kinds, KINDS_DIGEST, "the build kinds");
+	assert_eq!(actual, include_str!("expected/build_kinds.txt"));
+}
 
-	gs.scenario.resize_cultures(6);
-	for c in gs.scenario.cultures.as_mut().unwrap() {
-		c.ratio_percent = (r.next() % 300) as i32;
+#[test]
+fn culture_opinions_match_expected() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let ratios = [100, 0, 200, 50, 300, 150];
+	gs.scenario.resize_cultures(ratios.len() as i32);
+	for (c, ratio) in gs
+		.scenario
+		.cultures
+		.as_mut()
+		.unwrap()
+		.iter_mut()
+		.zip(ratios)
+	{
+		c.ratio_percent = ratio;
 	}
-	let mut opinions = BASIS;
 	let values = [
 		0,
 		1,
@@ -221,92 +168,336 @@ fn city_rules_match_expected() {
 		-5,
 		0x7fff_ffff,
 	];
+
+	let mut actual = String::new();
+	writeln!(actual, "culture ratio_percent by record index: {ratios:?}").unwrap();
+	writeln!(actual, "mine/theirs values: {values:?}").unwrap();
 	for lowest in [-1, 2] {
 		gs.scenario.lowest_culture_ratio_index = lowest;
 		for mine in values {
 			for theirs in values {
-				opinions = mix(opinions, opinion(&mut gs, mine, theirs));
+				let result = opinion(&gs, mine, theirs);
+				writeln!(
+					actual,
+					"lowest={lowest} mine={mine} theirs={theirs}: opinion={result}"
+				)
+				.unwrap();
 			}
 		}
 	}
-	assert_eq!(opinions, OPINION_DIGEST, "the culture opinion");
+	assert_eq!(actual, include_str!("expected/culture_opinions.txt"));
+}
 
-	gs.scenario.resize_difficulties(4);
-	for d in gs.scenario.difficulties.as_mut().unwrap() {
-		d.content_citizens = (r.next() % 6) as i32;
-	}
-	gs.scenario.default_citizen = 0;
+fn insert_city(gs: &mut GameState) -> CityRef {
 	gs.players[1].id = 1;
 	gs.players[1].race = 3;
 	gs.players[1].difficulty = 2;
-	gs.game.turn = 57;
-	gs.game.random.state = 0x0123_4567;
-	// The fields the steps read are those the original's constructor leaves
-	// zero, but for the citizens' empty list, which the default city lacks.
+	// The default city lacks the empty citizen list left by the original's
+	// constructor; the other fields these tests read are already zero.
 	let city = gs.cities.insert(City::default());
-	gs.cities[city].citizens = crate::id_list::CitizensList::new();
+	gs.cities[city].citizens = CitizensList::new();
 	gs.cities[city].id = 7;
 	gs.cities[city].owner = 1;
-	assert_eq!(citizens(&mut gs, city, r), CITIZENS_DIGEST, "the citizens");
+	city
+}
 
-	let mut queue = BASIS;
-	for _ in 0..60 {
-		let op = r.next() % 3;
-		let r#type = (1 + r.next() % 2) as i32;
-		let id = (r.next() % 6) as i32;
-		let index = (r.next() % 11) as i32 - 1;
-		let c = &mut gs.cities[city];
-		if op == 0 {
-			let insert = r.next() % 2 == 0;
-			queue = mix(queue, i32::from(c.queue_add(r#type, id, index, insert)));
-		} else if op == 1 && (0..9).contains(&index) {
-			c.queue_set(r#type, id, index, (r.next() % 2) as i32);
-		} else {
-			queue = mix(queue, i32::from(c.queue_has(r#type, id)));
+fn mood_name(mood: i32) -> &'static str {
+	match mood {
+		Citizen::HAPPY => "happy",
+		Citizen::CONTENT => "content",
+		Citizen::UNHAPPY => "unhappy",
+		Citizen::RESISTING => "resisting",
+		Citizen::SPECIALIST => "specialist",
+		_ => "unknown",
+	}
+}
+
+fn mood_state(gs: &GameState, city: CityRef) -> String {
+	let c = &gs.cities[city];
+	let moods: Vec<i32> = (0..=c.citizens.last)
+		.map(|i| c.citizens.object(i).map_or(-9, |z| gs.citizens[z].mood))
+		.collect();
+	format!("moods={moods:?} unhappiness={:?}", c.unhappiness)
+}
+
+#[test]
+fn citizen_moods_and_queries_match_expected() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let r = &mut Lcg(0x2468_ace1);
+	gs.scenario.resize_citizens(5);
+	gs.scenario.resize_difficulties(4);
+	for (d, content) in gs
+		.scenario
+		.difficulties
+		.as_mut()
+		.unwrap()
+		.iter_mut()
+		.zip([2, 4, 3, 5])
+	{
+		d.content_citizens = content;
+	}
+	gs.scenario.default_citizen = 0;
+	gs.game.turn = 57;
+	gs.game.random.state = 0x0123_4567;
+	let city = insert_city(&mut gs);
+
+	let mut actual =
+		String::from("mood indexes: 0=happy 1=content 2=unhappy 3=resisting 4=specialist\n");
+	for k in 0..14 {
+		let (z, id) = gs.cities[city].citizens.add(&mut gs.citizens);
+		let cid = gs.cities[city].id;
+		let race = if k % 3 == 0 { 5 } else { 3 };
+		Citizen::init(&mut gs, z, id, cid, race);
+		if r.next() % 4 == 0 {
+			gs.citizens[z].status = 1;
 		}
-		queue = mix(queue, c.queue_count);
-		for q in c.queue {
-			queue = mix(queue, q.r#type);
-			queue = mix(queue, q.id);
+		if r.next() % 4 == 0 {
+			gs.citizens[z].worker_type = (1 + r.next() % 4) as i32;
+		}
+		gs.citizens[z].tile = (r.next() % 5) as u8;
+		let citizen = &gs.citizens[z];
+		writeln!(
+			actual,
+			"citizen {id:02}: draw={} race={} status={} worker_type={} tile={}",
+			citizen.unknown_12c, citizen.race, citizen.status, citizen.worker_type, citizen.tile,
+		)
+		.unwrap();
+	}
+
+	City::set_base_moods(&mut gs, city);
+	writeln!(actual, "base: {}", mood_state(&gs, city)).unwrap();
+	let changes = [
+		(2, Citizen::CONTENT, Citizen::HAPPY),
+		(1, Citizen::HAPPY, Citizen::UNHAPPY),
+		(2, Citizen::UNHAPPY, Citizen::CONTENT),
+		(2, Citizen::UNHAPPY, Citizen::CONTENT),
+		(1, Citizen::CONTENT, Citizen::UNHAPPY),
+		(20, Citizen::CONTENT, Citizen::HAPPY),
+		(20, Citizen::HAPPY, Citizen::UNHAPPY),
+		(2, Citizen::RESISTING, Citizen::HAPPY),
+		(2, Citizen::CONTENT, Citizen::RESISTING),
+		(2, Citizen::SPECIALIST, Citizen::HAPPY),
+		(2, Citizen::CONTENT, Citizen::SPECIALIST),
+		(0, Citizen::CONTENT, Citizen::HAPPY),
+	];
+	for (k, (n, from, to)) in changes.into_iter().enumerate() {
+		if k == 3 {
+			gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize] = 3;
+		}
+		let changed = City::change_moods(&mut gs, city, n, from, to);
+		writeln!(
+			actual,
+			"change {k:02}: n={n} from={}({from}) to={}({to}) changed={changed} {}",
+			mood_name(from),
+			mood_name(to),
+			mood_state(&gs, city),
+		)
+		.unwrap();
+	}
+
+	for race in [-1, 3, 5, 7] {
+		let resisting = City::resisting_citizens(&gs, city, race);
+		let count = City::count_citizens_of_race(&gs, city, race);
+		writeln!(
+			actual,
+			"race {race}: resisting={resisting} citizens={count}"
+		)
+		.unwrap();
+	}
+	for mood in 0..5 {
+		let count = City::citizens_in_mood(&gs, city, mood);
+		writeln!(actual, "mood {mood}: citizens={count}").unwrap();
+	}
+	for worker in 0..5 {
+		let count = City::specialists_of(&gs, city, worker);
+		writeln!(actual, "worker_type {worker}: specialists={count}").unwrap();
+	}
+	writeln!(actual, "citizen_count={}", City::citizen_count(&gs, city)).unwrap();
+	writeln!(actual, "idle_workers={}", City::idle_workers(&gs, city)).unwrap();
+	for tile in 0..5 {
+		let worker = City::worker_of_tile(&gs, city, tile)
+			.map_or_else(|| "none".to_string(), |z| gs.citizens[z].index.to_string());
+		writeln!(actual, "tile {tile}: worker={worker}").unwrap();
+	}
+	writeln!(
+		actual,
+		"nationals_share={:.6}",
+		City::nationals_share(&gs, city)
+	)
+	.unwrap();
+	assert_eq!(actual, include_str!("expected/citizens.txt"));
+}
+
+fn queued_orders(city: &City) -> Vec<(i32, i32)> {
+	(0..city.queue_count)
+		.map(|i| {
+			let order = city.queue[i as usize];
+			(order.r#type, order.id)
+		})
+		.collect()
+}
+
+#[test]
+fn production_queue_adds_inserts_updates_and_removes() {
+	let mut city = City::default();
+	assert!(!city.queue_add(City::IMPROVEMENT, 9, -2, false));
+	assert!(city.queue_add(City::IMPROVEMENT, 10, -1, false));
+	assert!(city.queue_add(City::UNIT, 20, -1, false));
+	assert_eq!(city.queue_count, 2);
+	assert_eq!(
+		queued_orders(&city),
+		[(City::IMPROVEMENT, 10), (City::UNIT, 20)],
+	);
+	assert!(city.queue_has(City::IMPROVEMENT, 10));
+	assert!(!city.queue_has(City::IMPROVEMENT, 20));
+
+	assert!(!city.queue_add(City::IMPROVEMENT, 30, 0, false));
+	assert!(city.queue_add(City::IMPROVEMENT, 30, 0, true));
+	assert_eq!(
+		queued_orders(&city),
+		[
+			(City::IMPROVEMENT, 30),
+			(City::IMPROVEMENT, 10),
+			(City::UNIT, 20)
+		],
+	);
+
+	city.queue_set(City::UNIT, 40, 1, cities::QUEUE_PUT);
+	assert_eq!(
+		queued_orders(&city),
+		[(City::IMPROVEMENT, 30), (City::UNIT, 40), (City::UNIT, 20)],
+	);
+	city.queue_set(City::IMPROVEMENT, 0, 1, cities::QUEUE_REMOVE);
+	assert_eq!(
+		queued_orders(&city),
+		[(City::IMPROVEMENT, 30), (City::UNIT, 20)]
+	);
+	assert_eq!(city.queue_count, 2);
+
+	city.queue_set(City::UNIT, 50, city.queue_count, cities::QUEUE_REMOVE);
+	city.queue_set(City::UNIT, 50, -1, cities::QUEUE_REMOVE);
+	city.queue_set(City::UNIT, 50, City::QUEUE_CAPACITY, cities::QUEUE_PUT);
+	assert_eq!(
+		queued_orders(&city),
+		[(City::IMPROVEMENT, 30), (City::UNIT, 20)]
+	);
+}
+
+#[test]
+fn production_queue_enforces_its_capacity() {
+	let mut city = City::default();
+	for id in 0..City::QUEUE_CAPACITY {
+		assert!(city.queue_add(City::IMPROVEMENT, id, -1, false));
+	}
+	assert_eq!(city.queue_count, City::QUEUE_CAPACITY);
+	assert!(!city.queue_add(City::IMPROVEMENT, 99, -1, false));
+
+	assert!(city.queue_add(City::IMPROVEMENT, 99, 4, true));
+	assert_eq!(city.queue_count, City::QUEUE_CAPACITY);
+	assert_eq!(
+		queued_orders(&city),
+		[
+			(City::IMPROVEMENT, 0),
+			(City::IMPROVEMENT, 1),
+			(City::IMPROVEMENT, 2),
+			(City::IMPROVEMENT, 3),
+			(City::IMPROVEMENT, 99),
+			(City::IMPROVEMENT, 4),
+			(City::IMPROVEMENT, 5),
+			(City::IMPROVEMENT, 6),
+			(City::IMPROVEMENT, 7),
+		],
+	);
+
+	assert!(city.queue_add(City::UNIT, 88, 20, true));
+	assert_eq!(city.queue_count, City::QUEUE_CAPACITY);
+	assert_eq!(queued_orders(&city).last(), Some(&(City::UNIT, 88)));
+}
+
+#[test]
+fn ai_hurry_prices_match_expected() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let city = insert_city(&mut gs);
+	gs.game.human_players = 0;
+
+	let mut actual = String::from("Each prices array contains reasons 0 through 8.\n");
+	for difficulty in 0..6 {
+		gs.game.difficulty = difficulty;
+		for n in [-3, 0, 1, 2, 3, 7, 24, 100] {
+			for kind in 0..3 {
+				let prices: Vec<i32> = (0..9)
+					.map(|reason| City::hurry_price(&gs, city, n, kind, reason))
+					.collect();
+				let kind = match kind {
+					0 => "gold",
+					1 => "citizens",
+					_ => "other",
+				};
+				writeln!(
+					actual,
+					"difficulty={difficulty} n={n} kind={kind}: prices={prices:?}"
+				)
+				.unwrap();
+			}
 		}
 	}
-	assert_eq!(queue, QUEUE_DIGEST, "the production queue");
+	assert_eq!(actual, include_str!("expected/ai_hurry_prices.txt"));
+}
 
-	let mut price = BASIS;
-	for human in [0, 2] {
-		gs.game.human_players = human;
-		for difficulty in 0..6 {
-			gs.game.difficulty = difficulty;
-			for n in [-3, 0, 1, 2, 3, 7, 24, 100] {
-				for kind in 0..3 {
-					for reason in 0..9 {
-						price = mix(price, City::hurry_price(&mut gs, city, n, kind, reason));
-					}
+#[test]
+fn a_persons_hurry_price_is_the_requested_amount() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let city = insert_city(&mut gs);
+	gs.game.human_players = 0b10;
+
+	for difficulty in 0..6 {
+		gs.game.difficulty = difficulty;
+		for n in [-3, 0, 1, 2, 3, 7, 24, 100] {
+			for kind in 0..3 {
+				for reason in 0..9 {
+					assert_eq!(
+						City::hurry_price(&gs, city, n, kind, reason),
+						n,
+						"difficulty={difficulty} n={n} kind={kind} reason={reason}",
+					);
 				}
 			}
 		}
 	}
-	assert_eq!(price, PRICE_DIGEST, "the AI's price of a rush");
+}
 
-	let mut bits = BASIS;
-	let b = &mut gs.cities[city].improvements;
+#[test]
+fn improvement_bitmap_sets_clears_and_reinitializes() {
+	let mut b = Bitmap::default();
 	b.init(200, true);
-	for _ in 0..300 {
-		let i = (r.next() % 256) as i32;
-		let on = r.next() % 3 != 0;
-		b.set(i, on);
-		bits = mix(bits, i32::from(b.contains((r.next() % 256) as i32)));
+	assert_eq!((b.bit_count, b.byte_count), (200, 25));
+	assert_eq!(b.bits, [0; 32]);
+
+	for i in [0, 7, 8, 199, 255] {
+		b.set(i, true);
+		assert!(b.contains(i), "bit {i}");
 	}
+	assert!(!b.contains(1));
+	assert_eq!(b.bits[0], 0b1000_0001);
+	assert_eq!(b.bits[1], 0b0000_0001);
+	assert_eq!(b.bits[24], 0b1000_0000);
+	assert_eq!(b.bits[31], 0b1000_0000);
+
+	b.set(7, false);
+	assert!(!b.contains(7));
+	assert_eq!(b.bits[0], 0b0000_0001);
 	b.init(77, false);
-	for byte in b.bits {
-		bits = mix(bits, i32::from(byte));
-	}
-	bits = mix(bits, b.bit_count);
-	bits = mix(bits, b.byte_count);
+	assert_eq!((b.bit_count, b.byte_count), (77, 10));
+	assert!(b.contains(0) && b.contains(8) && b.contains(199) && b.contains(255));
+
+	b.init(77, true);
+	assert_eq!((b.bit_count, b.byte_count), (77, 10));
+	assert_eq!(b.bits, [0; 32]);
 	b.init(-9, false);
-	bits = mix(bits, b.byte_count);
-	assert_eq!(bits, BITS_DIGEST, "the improvements' bits");
-	assert_eq!(r.0, LCG_END, "the generator's draws");
+	assert_eq!((b.bit_count, b.byte_count), (-9, 0));
 }
 
 /// A building past the 256 bits is none, and none is set for it.

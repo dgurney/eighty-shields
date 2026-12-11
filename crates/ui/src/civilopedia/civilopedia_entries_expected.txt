@@ -1,0 +1,498 @@
+U13 count 480 texts text\Civilopedia.txt icons text\PediaIcons.txt
+U13 entry 0 vt 6729636 place 0 kind 9 record 90 name Abu | key PRTO_Abu | small art\civilopedia\icons\units\x_Abu Bakr civpedia sm.pcx | large art\civilopedia\icons\units\x_Abu Bakr civpedia lg.pcx | allowed 0:
+U13 entry 1 vt 6729660 place 1 kind 6 record 63 name Advanced Flight | key TECH_Advanced_Flight | small  | large  | allowed 3: 187 319 340
+U13 entry 2 vt 6729636 place 2 kind 9 record 39 name AEGIS Cruiser | key PRTO_AEGIS_Cruiser | small art\civilopedia\icons\units\39aegiscruisersmall.pcx | large art\civilopedia\icons\units\39aegiscruiserlarge.pcx | allowed 0:
+U13 entry 3 vt 6729708 place 3 kind 0 record -1 name Age of Science | key GCON_Age_of_Science | small  | large  | allowed 0:
+U13 entry 4 vt 6729708 place 4 kind 0 record -1 name Air Missions | key GCON_Air_Missions | small  | large  | allowed 0:
+U13 entry 5 vt 6729828 place 5 kind 7 record 9 name Airfield | key TFRM_Airfield | small art\civilopedia\icons\terrain\airfield_small.pcx | large art\civilopedia\icons\terrain\airfield_large.pcx | allowed 0:
+U13 entry 6 vt 6729708 place 6 kind 0 record -1 name Airfields | key GCON_Airfields | small  | large  | allowed 0:
+U13 entry 7 vt 6729780 place 7 kind 5 record 27 name Airport | key BLDG_Airport | small  | large  | allowed 0:
+U13 entry 8 vt 6729636 place 8 kind 9 record 81 name Alexander | key PRTO_Alexander | small art\civilopedia\icons\units\x_Alexander civpedia sm.pcx | large art\civilopedia\icons\units\x_Alexander civpedia lg.pcx | allowed 0:
+U13 entry 9 vt 6729660 place 9 kind 6 record 2 name Alphabet | key TECH_Alphabet | small  | large  | allowed 3: 267 476 107
+U13 entry 10 vt 6729756 place 10 kind 3 record 6 name Aluminum | key GOOD_Aluminum | small art\civilopedia\icons\resources\aluminumsmall.pcx | large art\civilopedia\icons\resources\aluminumlarge.pcx | allowed 21: 16 366 395 396 397 398 400 401 402 403 404 2 102 136 204 229 280 339 408 409 425
+U13 entry 11 vt 6729708 place 11 kind 12 record 8 name America | key RACE_AMERICAN | small art\civilopedia\icons\races\americanssmall.pcx | large art\civilopedia\icons\races\americanslarge.pcx | allowed 0:
+U13 entry 12 vt 6729660 place 12 kind 6 record 59 name Amphibious War | key TECH_Amphibious_Warfare | small  | large  | allowed 1: 261
+U13 entry 13 vt 6729612 place 13 kind 4 record 0 name Anarchy | key GOVT_Anarchy | small art\civilopedia\icons\anarchy small.pcx | large art\civilopedia\icons\anarchy large.pcx | allowed 0:
+U13 entry 14 vt 6729636 place 14 kind 9 record 118 name Ancient Cavalry | key PRTO_Ancient_Cavalry | small art\civilopedia\icons\units\x2_AncientCavalry civpedia sm.pcx | large art\civilopedia\icons\units\x2_AncientCavalry civpedia lg.pcx | allowed 0:
+U13 entry 15 vt 6729636 place 15 kind 9 record 71 name Ansar Warrior | key PRTO_Ansar_Warrior | small art\civilopedia\icons\units\x_Ansar Warrior civpedia sm.pcx | large art\civilopedia\icons\units\x_Ansar Warrior civpedia lg.pcx | allowed 0:
+U13 entry 16 vt 6729780 place 16 kind 11 record 60 name Apollo Program | key BLDG_Apollo_Project | small  | large  | allowed 0:
+U13 entry 17 vt 6729780 place 17 kind 5 record 8 name Aqueduct | key BLDG_Aqueduct | small  | large  | allowed 0:
+U13 entry 18 vt 6729708 place 18 kind 12 record 22 name Arabia | key RACE_Arabs | small art\civilopedia\icons\races\x_abu bakr civpedia sm.pcx | large art\civilopedia\icons\races\x_abu bakr civpedia lg.pcx | allowed 0:
+U13 entry 19 vt 6729636 place 19 kind 9 record 7 name Archer | key PRTO_Archer | small art\civilopedia\icons\units\07archersmall.pcx | large art\civilopedia\icons\units\07archerlarge.pcx | allowed 0:
+U13 entry 20 vt 6729708 place 20 kind 0 record -1 name Armies | key GCON_Armies | small  | large  | allowed 0:
+U13 entry 21 vt 6729636 place 21 kind 9 record 48 name Army | key PRTO_Army | small art\civilopedia\icons\units\48armysmall.pcx | large art\civilopedia\icons\units\48armylarge.pcx | allowed 0:
+U13 entry 22 vt 6729636 place 22 kind 9 record 24 name Artillery | key PRTO_Artillery | small art\civilopedia\icons\units\24artillerysmall.pcx | large art\civilopedia\icons\units\24artillerylarge.pcx | allowed 0:
+U13 entry 23 vt 6729708 place 23 kind 0 record -1 name Assimilation | key GCON_Assimilation | small  | large  | allowed 0:
+U13 entry 24 vt 6729660 place 24 kind 6 record 32 name Astronomy | key TECH_Astronomy | small  | large  | allowed 7: 298 323 96 49 50 94 135
+U13 entry 25 vt 6729660 place 25 kind 6 record 55 name Atomic Theory | key TECH_Atomic_Theory | small  | large  | allowed 1: 125
+U13 entry 26 vt 6729708 place 26 kind 12 record 13 name Aztecs | key RACE_AZTECS | small art\civilopedia\icons\races\aztecsmall.pcx | large art\civilopedia\icons\races\azteclarge.pcx | allowed 0:
+U13 entry 27 vt 6729708 place 27 kind 12 record 4 name Babylon | key RACE_BABYLON | small art\civilopedia\icons\races\babyloniansmall.pcx | large art\civilopedia\icons\races\babylonianlarge.pcx | allowed 0:
+U13 entry 28 vt 6729780 place 28 kind 5 record 9 name Bank | key BLDG_Bank | small  | large  | allowed 1: 412
+U13 entry 29 vt 6729660 place 29 kind 6 record 31 name Banking | key TECH_Banking | small  | large  | allowed 3: 111 121 28
+U13 entry 30 vt 6729708 place 30 kind 0 record -1 name Barbarians | key GCON_Barbarians | small  | large  | allowed 0:
+U13 entry 31 vt 6729780 place 31 kind 5 record 1 name Barracks | key BLDG_Barracks | small  | large  | allowed 1: 69
+U13 entry 32 vt 6729828 place 32 kind 7 record 12 name Barricade | key TFRM_Barricades | small art\civilopedia\icons\terrain\BuildBarricadesSmall.pcx | large art\civilopedia\icons\terrain\BuildBarricadesLarge.pcx | allowed 0:
+U13 entry 33 vt 6729708 place 33 kind 0 record -1 name Barricades | key GCON_Barricades | small  | large  | allowed 0:
+U13 entry 34 vt 6729780 place 34 kind 11 record 63 name Battlefield Medicine | key BLDG_Battlefield_Medicine | small  | large  | allowed 0:
+U13 entry 35 vt 6729636 place 35 kind 9 record 38 name Battleship | key PRTO_Battleship | small art\civilopedia\icons\units\38iowabattleshipsmall.pcx | large art\civilopedia\icons\units\38iowabattleshiplarge.pcx | allowed 0:
+U13 entry 36 vt 6729636 place 36 kind 9 record 68 name Berserk | key PRTO_Berserk | small art\civilopedia\icons\units\x_berserk civpedia sm.pcx | large art\civilopedia\icons\units\x_berserk civpedia lg.pcx | allowed 0:
+U13 entry 37 vt 6729636 place 37 kind 9 record 80 name Bismarck | key PRTO_Bismarck | small art\civilopedia\icons\units\x_Bismarck civpedia sm.pcx | large art\civilopedia\icons\units\x_Bismarck civpedia lg.pcx | allowed 0:
+U13 entry 38 vt 6729708 place 38 kind 0 record -1 name Bombardment in Ports | key GCON_Bombardment_in_Ports | small  | large  | allowed 0:
+U13 entry 39 vt 6729636 place 39 kind 9 record 42 name Bomber | key PRTO_Bomber | small art\civilopedia\icons\units\42bombersmall.pcx | large art\civilopedia\icons\units\42bomberlarge.pcx | allowed 0:
+U13 entry 40 vt 6729708 place 40 kind 0 record -1 name Bonus Resources | key GCON_ResourcesB | small  | large  | allowed 0:
+U13 entry 41 vt 6729852 place 41 kind 14 record 13 name Bonus Resources | key GSMU_Bonus | small  | large  | allowed 0:
+U13 entry 42 vt 6729636 place 42 kind 9 record 50 name Bowman | key PRTO_Bowman | small art\civilopedia\icons\units\50bowman(babylonianarcher)small.pcx | large art\civilopedia\icons\units\50bowman(babylonianarcher)large.pcx | allowed 0:
+U13 entry 43 vt 6729636 place 43 kind 9 record 96 name Brennus | key PRTO_Brennus | small art\civilopedia\icons\units\x_Brennus civpedia sm.pcx | large art\civilopedia\icons\units\x_Brennus civpedia lg.pcx | allowed 0:
+U13 entry 44 vt 6729660 place 44 kind 6 record 0 name Bronze Working | key TECH_Bronze_Working | small  | large  | allowed 6: 218 85 194 206 305 392
+U13 entry 45 vt 6729828 place 45 kind 7 record 13 name Build Colony | key TFRM_Build_Colony | small art\civilopedia\icons\terrain\buildcolonysmall.pcx | large art\civilopedia\icons\terrain\buildcolonylarge.pcx | allowed 0:
+U13 entry 46 vt 6729708 place 46 kind 12 record 29 name Byzantines | key RACE_BYZANTINES | small art\civilopedia\icons\races\x2_Theodora civpedia sm.pcx | large art\civilopedia\icons\races\x2_Theodora civpedia lg.pcx | allowed 0:
+U13 entry 47 vt 6729636 place 47 kind 9 record 82 name Caesar | key PRTO_Caesar | small art\civilopedia\icons\units\x_Caesar civpedia sm.pcx | large art\civilopedia\icons\units\x_Caesar civpedia lg.pcx | allowed 0:
+U13 entry 48 vt 6729636 place 48 kind 9 record 23 name Cannon | key PRTO_Cannon | small art\civilopedia\icons\units\23cannonsmall.pcx | large art\civilopedia\icons\units\23cannonlarge.pcx | allowed 0:
+U13 entry 49 vt 6729636 place 49 kind 9 record 30 name Caravel | key PRTO_Caravel | small art\civilopedia\icons\units\30caravelsmall.pcx | large art\civilopedia\icons\units\30caravellarge.pcx | allowed 0:
+U13 entry 50 vt 6729636 place 50 kind 9 record 106 name Carrack | key PRTO_Carrack | small art\civilopedia\icons\units\x2_carrack civpedia sm.pcx | large art\civilopedia\icons\units\x2_carrack civpedia lg.pcx | allowed 0:
+U13 entry 51 vt 6729636 place 51 kind 9 record 35 name Carrier | key PRTO_Carrier | small art\civilopedia\icons\units\35nimitzsmall.pcx | large art\civilopedia\icons\units\35nimitzlarge.pcx | allowed 0:
+U13 entry 52 vt 6729708 place 52 kind 12 record 23 name Carthage | key RACE_Carthaginians | small art\civilopedia\icons\races\x_Hannibal civpedia sm.pcx | large art\civilopedia\icons\races\x_Hannibal civpedia lg.pcx | allowed 0:
+U13 entry 53 vt 6729636 place 53 kind 9 record 22 name Catapult | key PRTO_Catapult | small art\civilopedia\icons\units\22catapultsmall.pcx | large art\civilopedia\icons\units\22catapultlarge.pcx | allowed 0:
+U13 entry 54 vt 6729780 place 54 kind 5 record 10 name Cathedral | key BLDG_Cathedral | small  | large  | allowed 0:
+U13 entry 55 vt 6729636 place 55 kind 9 record 89 name Catherine | key PRTO_Catherine | small art\civilopedia\icons\units\x_Catherine civpedia sm.pcx | large art\civilopedia\icons\units\x_Catherine civpedia lg.pcx | allowed 0:
+U13 entry 56 vt 6729756 place 56 kind 1 record 19 name Cattle | key GOOD_Cattle | small art\civilopedia\icons\resources\cattlesmall.pcx | large art\civilopedia\icons\resources\cattlelarge.pcx | allowed 0:
+U13 entry 57 vt 6729636 place 57 kind 9 record 17 name Cavalry | key PRTO_Cavalry | small art\civilopedia\icons\units\17cavalrysmall.pcx | large art\civilopedia\icons\units\17cavalrylarge.pcx | allowed 0:
+U13 entry 58 vt 6729708 place 58 kind 12 record 21 name Celts | key RACE_Celts | small art\civilopedia\icons\races\x_brennus civpedia sm.pcx | large art\civilopedia\icons\races\x_brennus civpedia lg.pcx | allowed 0:
+U13 entry 59 vt 6729660 place 59 kind 6 record 6 name Ceremonial Burial | key TECH_Ceremonial_Burial | small  | large  | allowed 2: 294 427
+U13 entry 60 vt 6729636 place 60 kind 9 record 10 name Chariot | key PRTO_Chariot | small art\civilopedia\icons\units\10chariotsmall.pcx | large art\civilopedia\icons\units\10chariotlarge.pcx | allowed 0:
+U13 entry 61 vt 6729636 place 61 kind 9 record 113 name Chasqui Scout | key PRTO_Chasquis_Scout | small art\civilopedia\icons\units\x2_ChasquisScout civpedia sm.pcx | large art\civilopedia\icons\units\x2_ChasquisScout civpedia lg.pcx | allowed 0:
+U13 entry 62 vt 6729660 place 62 kind 6 record 33 name Chemistry | key TECH_Chemistry | small  | large  | allowed 2: 273 323
+U13 entry 63 vt 6729708 place 63 kind 12 record 7 name China | key RACE_CHINESE | small art\civilopedia\icons\races\Chinasmall.pcx | large art\civilopedia\icons\races\Chinalarge.pcx | allowed 0:
+U13 entry 64 vt 6729660 place 64 kind 6 record 25 name Chivalry | key TECH_Chivalry | small  | large  | allowed 7: 235 15 233 234 355 367 461
+U13 entry 65 vt 6729708 place 65 kind 0 record -1 name Citizen moods | key GCON_Moods | small  | large  | allowed 0:
+U13 entry 66 vt 6729708 place 66 kind 0 record -1 name City Defection | key GCON_Conversion | small  | large  | allowed 0:
+U13 entry 67 vt 6729852 place 67 kind 13 record 5 name City Improvements | key MENU_City_Improvements | small  | large  | allowed 0:
+U13 entry 68 vt 6729708 place 68 kind 0 record -1 name City Radius | key GCON_Radius | small  | large  | allowed 0:
+U13 entry 69 vt 6729780 place 69 kind 5 record 75 name Civil Defense | key BLDG_Civil_Defense | small  | large  | allowed 0:
+U13 entry 70 vt 6729708 place 70 kind 0 record -1 name Civil Disorder | key GCON_Disorder | small  | large  | allowed 0:
+U13 entry 71 vt 6729852 place 71 kind 13 record 2 name Civilization Advances | key MENU_Technologies | small  | large  | allowed 0:
+U13 entry 72 vt 6729708 place 72 kind 0 record -1 name Civilization Strengths | key GCON_Strengths | small  | large  | allowed 0:
+U13 entry 73 vt 6729828 place 73 kind 7 record 8 name Clear Damage | key TFRM_Clear_Damage | small art\civilopedia\icons\terrain\ClearDamageSmall.pcx | large art\civilopedia\icons\terrain\ClearDamageLarge.pcx | allowed 0:
+U13 entry 74 vt 6729828 place 74 kind 7 record 6 name Clear Forest | key TFRM_Clear_Forest | small art\civilopedia\icons\terrain\clearforestsmall.pcx | large art\civilopedia\icons\terrain\clearforestlarge.pcx | allowed 0:
+U13 entry 75 vt 6729828 place 75 kind 7 record 7 name Clear Wetlands | key TFRM_Clear_Wetlands | small art\civilopedia\icons\terrain\ClearWetlandsSmall.pcx | large art\civilopedia\icons\terrain\ClearWetlandsLarge.pcx | allowed 0:
+U13 entry 76 vt 6729636 place 76 kind 9 record 87 name Cleopatra | key PRTO_Cleopatra | small art\civilopedia\icons\units\x_Cleopatra civpedia sm.pcx | large art\civilopedia\icons\units\x_Cleopatra civpedia lg.pcx | allowed 0:
+U13 entry 77 vt 6729756 place 77 kind 3 record 3 name Coal | key GOOD_Coal | small art\civilopedia\icons\resources\coalsmall.pcx | large art\civilopedia\icons\resources\coallarge.pcx | allowed 4: 219 78 220 343
+U13 entry 78 vt 6729780 place 78 kind 5 record 16 name Coal Plant | key BLDG_Coal_Plant | small  | large  | allowed 0:
+U13 entry 79 vt 6729804 place 79 kind 8 record 11 name Coast | key TERR_Coast | small art\civilopedia\icons\terrain\coastlinesmall.pcx | large art\civilopedia\icons\terrain\coastlinelarge.pcx | allowed 0:
+U13 entry 80 vt 6729780 place 80 kind 5 record 23 name Coastal Fortress | key BLDG_Coastal_Fortress | small  | large  | allowed 0:
+U13 entry 81 vt 6729660 place 81 kind 6 record 12 name Code of Laws | key TECH_Code_of_Laws | small  | large  | allowed 2: 349 100
+U13 entry 82 vt 6729708 place 82 kind 0 record -1 name Collateral Damage | key GCON_Collateral_Damage | small  | large  | allowed 0:
+U13 entry 83 vt 6729708 place 83 kind 0 record -1 name Colony | key GCON_Colony | small  | large  | allowed 0:
+U13 entry 84 vt 6729780 place 84 kind 5 record 12 name Colosseum | key BLDG_Colosseum | small  | large  | allowed 0:
+U13 entry 85 vt 6729780 place 85 kind 10 record 32 name The Colossus | key BLDG_Colossus | small  | large  | allowed 0:
+U13 entry 86 vt 6729708 place 86 kind 0 record -1 name Combat | key GCON_Combat | small  | large  | allowed 0:
+U13 entry 87 vt 6729708 place 87 kind 0 record -1 name Combat Experience | key GCON_Experience | small  | large  | allowed 0:
+U13 entry 88 vt 6729660 place 88 kind 6 record 56 name Combustion | key TECH_Combustion | small  | large  | allowed 5: 146 265 103 114 443
+U13 entry 89 vt 6729708 place 89 kind 0 record -1 name Commerce | key GCON_Commerce | small  | large  | allowed 0:
+U13 entry 90 vt 6729780 place 90 kind 5 record 77 name Commercial Dock | key BLDG_Commercial_Dock | small  | large  | allowed 0:
+U13 entry 91 vt 6729612 place 91 kind 4 record 3 name Communism | key GOVT_Communism | small  | large  | allowed 1: 375
+U13 entry 92 vt 6729660 place 92 kind 6 record 46 name Communism | key TECH_Communism | small  | large  | allowed 2: 91 328
+U13 entry 93 vt 6729660 place 93 kind 6 record 66 name Computers | key TECH_Computers | small  | large  | allowed 5: 238 277 376 350 270
+U13 entry 94 vt 6729636 place 94 kind 9 record 67 name Conquistador | key PRTO_Conquistador | small art\civilopedia\icons\units\x_conquist civpedia sm.pcx | large art\civilopedia\icons\units\x_conquist civpedia lg.pcx | allowed 0:
+U13 entry 95 vt 6729660 place 95 kind 6 record 20 name Construction | key TECH_Construction | small  | large  | allowed 5: 177 17 84 32 151
+U13 entry 96 vt 6729780 place 96 kind 10 record 40 name Copernicus' Observatory | key BLDG_Solar_System | small  | large  | allowed 0:
+U13 entry 97 vt 6729660 place 97 kind 6 record 52 name The Corporation | key TECH_The_Corporation | small  | large  | allowed 3: 346 411 412
+U13 entry 98 vt 6729708 place 98 kind 0 record -1 name Corruption and Waste | key GCON_Corruption | small  | large  | allowed 0:
+U13 entry 99 vt 6729636 place 99 kind 9 record 61 name Cossack | key PRTO_Cossack | small art\civilopedia\icons\units\61russiancossacksmall.pcx | large art\civilopedia\icons\units\61russiancossacklarge.pcx | allowed 0:
+U13 entry 100 vt 6729780 place 100 kind 5 record 6 name Courthouse | key BLDG_Courthouse | small  | large  | allowed 0:
+U13 entry 101 vt 6729708 place 101 kind 0 record -1 name Craters | key GCON_Craters | small  | large  | allowed 0:
+U13 entry 102 vt 6729636 place 102 kind 9 record 26 name Cruise Missile | key PRTO_Cruise_Missile | small art\civilopedia\icons\units\26cruisemissilesmall.pcx | large art\civilopedia\icons\units\26cruisemissilelarge.pcx | allowed 0:
+U13 entry 103 vt 6729636 place 103 kind 9 record 116 name Cruiser | key PRTO_Cruiser | small art\civilopedia\icons\units\x2_HvCruiser civpedia sm.pcx | large art\civilopedia\icons\units\x2_HvCruiser civpedia lg.pcx | allowed 0:
+U13 entry 104 vt 6729636 place 104 kind 9 record 117 name Crusader | key PRTO_Crusader | small art\civilopedia\icons\units\x2_Crusader civpedia sm.pcx | large art\civilopedia\icons\units\x2_Crusader civpedia lg.pcx | allowed 0:
+U13 entry 105 vt 6729708 place 105 kind 0 record -1 name Culture | key GCON_Culture | small  | large  | allowed 0:
+U13 entry 106 vt 6729780 place 106 kind 10 record 51 name Cure for Cancer | key BLDG_Cure_for_Cancer | small  | large  | allowed 0:
+U13 entry 107 vt 6729636 place 107 kind 9 record 119 name Curragh | key PRTO_Curragh | small art\civilopedia\icons\units\x2_Curragh civpedia sm.pcx | large art\civilopedia\icons\units\x2_Curragh civpedia lg.pcx | allowed 0:
+U13 entry 108 vt 6729660 place 108 kind 6 record 17 name Currency | key TECH_Currency | small  | large  | allowed 1: 262
+U13 entry 109 vt 6729708 place 109 kind 0 record -1 name Defender Combat Bonus | key GCON_Terrain_Combat | small  | large  | allowed 0:
+U13 entry 110 vt 6729612 place 110 kind 4 record 5 name Democracy | key GOVT_Democracy | small  | large  | allowed 0:
+U13 entry 111 vt 6729660 place 111 kind 6 record 34 name Democracy | key TECH_Democracy | small  | large  | allowed 2: 154 110
+U13 entry 112 vt 6729804 place 112 kind 8 record 0 name Desert | key TERR_Desert | small art\civilopedia\icons\terrain\desertsmall.pcx | large art\civilopedia\icons\terrain\desertlarge.pcx | allowed 0:
+U13 entry 113 vt 6729612 place 113 kind 4 record 1 name Despotism | key GOVT_Despotism | small art\civilopedia\icons\despotism small.pcx | large art\civilopedia\icons\despotism large.pcx | allowed 0:
+U13 entry 114 vt 6729636 place 114 kind 9 record 37 name Destroyer | key PRTO_Destroyer | small art\civilopedia\icons\units\37destroyersmall.pcx | large art\civilopedia\icons\units\37destroyerlarge.pcx | allowed 0:
+U13 entry 115 vt 6729708 place 115 kind 0 record -1 name Diplomatic Agreements | key GCON_Agreements | small  | large  | allowed 0:
+U13 entry 116 vt 6729708 place 116 kind 0 record -1 name Disease | key GCON_Disease | small  | large  | allowed 0:
+U13 entry 117 vt 6729708 place 117 kind 0 record -1 name Draft | key GCON_Draft | small  | large  | allowed 0:
+U13 entry 118 vt 6729636 place 118 kind 9 record 115 name Dromon | key PRTO_Dromon | small art\civilopedia\icons\units\x2_Dromon civpedia sm.pcx | large art\civilopedia\icons\units\x2_Dromon civpedia lg.pcx | allowed 0:
+U13 entry 119 vt 6729756 place 119 kind 2 record 10 name Dyes | key GOOD_Dye | small art\civilopedia\icons\resources\dyesmall.pcx | large art\civilopedia\icons\resources\dyelarge.pcx | allowed 0:
+U13 entry 120 vt 6729660 place 120 kind 6 record 72 name Ecology | key TECH_Ecology | small  | large  | allowed 4: 344 424 266 388
+U13 entry 121 vt 6729660 place 121 kind 6 record 35 name Economics | key TECH_Economics | small  | large  | allowed 1: 386
+U13 entry 122 vt 6729660 place 122 kind 6 record 29 name Education | key TECH_Education | small  | large  | allowed 4: 24 29 291 452
+U13 entry 123 vt 6729708 place 123 kind 12 record 2 name Egypt | key RACE_EGYPTIANS | small art\civilopedia\icons\races\egyptsmall.pcx | large art\civilopedia\icons\races\egyptlarge.pcx | allowed 0:
+U13 entry 124 vt 6729660 place 124 kind 6 record 48 name Electricity | key TECH_Electricity | small  | large  | allowed 2: 347 371
+U13 entry 125 vt 6729660 place 125 kind 6 record 61 name Electronics | key TECH_Electronics | small  | large  | allowed 4: 1 193 69 203
+U13 entry 126 vt 6729636 place 126 kind 9 record 88 name Elizabeth | key PRTO_Elizabeth | small art\civilopedia\icons\units\x_Elizabeth civpedia sm.pcx | large art\civilopedia\icons\units\x_Elizabeth civpedia lg.pcx | allowed 0:
+U13 entry 127 vt 6729708 place 127 kind 0 record -1 name Embassies | key GCON_Embassies | small  | large  | allowed 0:
+U13 entry 128 vt 6729660 place 128 kind 6 record 23 name Engineering | key TECH_Engineering | small  | large  | allowed 3: 216 445 327
+U13 entry 129 vt 6729708 place 129 kind 12 record 16 name England | key RACE_ENGLISH | small art\civilopedia\icons\races\englishsmall.pcx | large art\civilopedia\icons\races\englishlarge.pcx | allowed 0:
+U13 entry 130 vt 6729636 place 130 kind 9 record 101 name Enkidu Warrior | key PRTO_Enkidu_Warrior | small art\civilopedia\icons\units\x2_Endiku civpedia sm.pcx | large art\civilopedia\icons\units\x2_Endiku civpedia lg.pcx | allowed 0:
+U13 entry 131 vt 6729708 place 131 kind 0 record -1 name Enslavement | key GCON_Enslavement | small  | large  | allowed 0:
+U13 entry 132 vt 6729708 place 132 kind 0 record -1 name Espionage | key GCON_Espionage | small  | large  | allowed 0:
+U13 entry 133 vt 6729660 place 133 kind 6 record 51 name Espionage | key TECH_Espionage | small  | large  | allowed 2: 214 375
+U13 entry 134 vt 6729708 place 134 kind 0 record -1 name Espionage Missions | key GCON_Espionage_Missions | small  | large  | allowed 0:
+U13 entry 135 vt 6729636 place 135 kind 9 record 3 name Explorer | key PRTO_Explorer | small art\civilopedia\icons\units\03Explorersmall.pcx | large art\civilopedia\icons\units\03Explorerlarge.pcx | allowed 0:
+U13 entry 136 vt 6729636 place 136 kind 9 record 64 name F-15 | key PRTO_F-15 | small art\civilopedia\icons\units\64americanf15small.pcx | large art\civilopedia\icons\units\64americanf15large.pcx | allowed 0:
+U13 entry 137 vt 6729780 place 137 kind 5 record 13 name Factory | key BLDG_Factory | small  | large  | allowed 5: 78 203 257 301 388
+U13 entry 138 vt 6729612 place 138 kind 4 record 6 name Fascism | key GOVT_Fascism | small  | large  | allowed 0:
+U13 entry 139 vt 6729660 place 139 kind 6 record 82 name Fascism | key TECH_Fascism | small  | large  | allowed 1: 138
+U13 entry 140 vt 6729612 place 140 kind 4 record 7 name Feudalism | key GOVT_Feudalism | small  | large  | allowed 0:
+U13 entry 141 vt 6729660 place 141 kind 6 record 22 name Feudalism | key TECH_Feudalism | small  | large  | allowed 7: 64 216 140 419 272 324 422
+U13 entry 142 vt 6729636 place 142 kind 9 record 41 name Fighter | key PRTO_Fighter | small art\civilopedia\icons\units\41fightersmall.pcx | large art\civilopedia\icons\units\41fighterlarge.pcx | allowed 0:
+U13 entry 143 vt 6729756 place 143 kind 1 record 18 name Fish | key GOOD_Fish | small art\civilopedia\icons\resources\fishsmall.pcx | large art\civilopedia\icons\resources\fishlarge.pcx | allowed 0:
+U13 entry 144 vt 6729660 place 144 kind 6 record 65 name Fission | key TECH_Fission | small  | large  | allowed 6: 302 420 256 449 303 453
+U13 entry 145 vt 6729636 place 145 kind 9 record 122 name Flak | key PRTO_Flak | small art\civilopedia\icons\units\X2_20mmQuadFlak38_sm.pcx | large art\civilopedia\icons\units\X2_20mmQuadFlak38_lg.pcx | allowed 0:
+U13 entry 146 vt 6729660 place 146 kind 6 record 58 name Flight | key TECH_Flight | small  | large  | allowed 6: 1 7 39 142 145 5
+U13 entry 147 vt 6729804 place 147 kind 8 record 4 name Flood Plain | key TERR_Flood_Plain | small art\civilopedia\icons\terrain\floodplainssmall.pcx | large art\civilopedia\icons\terrain\floodplainslarge.pcx | allowed 0:
+U13 entry 148 vt 6729708 place 148 kind 0 record -1 name Food | key GCON_Food | small  | large  | allowed 0:
+U13 entry 149 vt 6729780 place 149 kind 11 record 56 name Forbidden Palace | key BLDG_Forbidden_Palace | small  | large  | allowed 0:
+U13 entry 150 vt 6729804 place 150 kind 8 record 7 name Forest | key TERR_Forest | small art\civilopedia\icons\terrain\forestsmall.pcx | large art\civilopedia\icons\terrain\forestlarge.pcx | allowed 0:
+U13 entry 151 vt 6729828 place 151 kind 7 record 2 name Fortress | key TFRM_Fortress | small art\civilopedia\icons\terrain\buildfortsmall.pcx | large art\civilopedia\icons\terrain\buildfortlarge.pcx | allowed 0:
+U13 entry 152 vt 6729708 place 152 kind 0 record -1 name Fortresses | key GCON_Fortresses | small  | large  | allowed 0:
+U13 entry 153 vt 6729708 place 153 kind 12 record 10 name France | key RACE_FRENCH | small art\civilopedia\icons\races\francesmall.pcx | large art\civilopedia\icons\races\francelarge.pcx | allowed 0:
+U13 entry 154 vt 6729660 place 154 kind 6 record 39 name Free Artistry | key TECH_Free_Artistry | small  | large  | allowed 1: 379
+U13 entry 155 vt 6729804 place 155 kind 8 record 16 name Fresh Water Lake | key TERR_Fresh_Water_Lake | small art\civilopedia\icons\terrain\freshwaterLakessmall.pcx | large art\civilopedia\icons\terrain\freshwaterLakeslarge.pcx | allowed 0:
+U13 entry 156 vt 6729636 place 156 kind 9 record 31 name Frigate | key PRTO_Frigate | small art\civilopedia\icons\units\31frigatesmall.pcx | large art\civilopedia\icons\units\31frigatelarge.pcx | allowed 0:
+U13 entry 157 vt 6729756 place 157 kind 2 record 9 name Furs | key GOOD_Furs | small art\civilopedia\icons\resources\furssmall.pcx | large art\civilopedia\icons\resources\furslarge.pcx | allowed 0:
+U13 entry 158 vt 6729636 place 158 kind 9 record 32 name Galleon | key PRTO_Galleon | small art\civilopedia\icons\units\32galleonsmall.pcx | large art\civilopedia\icons\units\32galleonlarge.pcx | allowed 0:
+U13 entry 159 vt 6729636 place 159 kind 9 record 29 name Galley | key PRTO_Galley | small art\civilopedia\icons\units\29galley(trireme)small.pcx | large art\civilopedia\icons\units\29galley(trireme)large.pcx | allowed 0:
+U13 entry 160 vt 6729636 place 160 kind 9 record 70 name Gallic Swordsman | key PRTO_Gallic_Swordsman | small art\civilopedia\icons\units\x_gallic swordsman civpedia sm.pcx | large art\civilopedia\icons\units\x_gallic swordsman civpedia lg.pcx | allowed 0:
+U13 entry 161 vt 6729756 place 161 kind 1 record 17 name Game | key GOOD_Game | small art\civilopedia\icons\resources\gamesmall.pcx | large art\civilopedia\icons\resources\gamelarge.pcx | allowed 0:
+U13 entry 162 vt 6729852 place 162 kind 13 record 11 name Game Concepts | key MENU_Game_Concepts | small  | large  | allowed 0:
+U13 entry 163 vt 6729636 place 163 kind 9 record 94 name Gandhi | key PRTO_Gandhi | small art\civilopedia\icons\units\x_Gandhi civpedia sm.pcx | large art\civilopedia\icons\units\x_Gandhi civpedia lg.pcx | allowed 0:
+U13 entry 164 vt 6729756 place 164 kind 2 record 15 name Gems | key GOOD_Diamonds | small art\civilopedia\icons\resources\diamondssmall.pcx | large art\civilopedia\icons\resources\diamondslarge.pcx | allowed 0:
+U13 entry 165 vt 6729660 place 165 kind 6 record 76 name Genetics | key TECH_Genetics | small  | large  | allowed 2: 106 248
+U13 entry 166 vt 6729708 place 166 kind 12 record 5 name Germany | key RACE_GERMANS | small art\civilopedia\icons\races\germanssmall.pcx | large art\civilopedia\icons\races\germanslarge.pcx | allowed 0:
+U13 entry 167 vt 6729636 place 167 kind 9 record 104 name Gilgamesh | key PRTO_Gilgamesh | small art\civilopedia\icons\units\x2_Gilgamesh civpedia sm.pcx | large art\civilopedia\icons\units\x2_Gilgamesh civpedia lg.pcx | allowed 0:
+U13 entry 168 vt 6729756 place 168 kind 1 record 21 name Gold | key GOOD_Gold | small art\civilopedia\icons\resources\goldsmall.pcx | large art\civilopedia\icons\resources\goldlarge.pcx | allowed 0:
+U13 entry 169 vt 6729708 place 169 kind 0 record -1 name Golden Age | key GCON_Golden_Age | small  | large  | allowed 0:
+U13 entry 170 vt 6729708 place 170 kind 0 record -1 name Governments | key GCON_Governments | small  | large  | allowed 0:
+U13 entry 171 vt 6729852 place 171 kind 13 record 6 name Governments | key MENU_Governments | small  | large  | allowed 0:
+U13 entry 172 vt 6729780 place 172 kind 5 record 2 name Granary | key BLDG_Granary | small  | large  | allowed 0:
+U13 entry 173 vt 6729804 place 173 kind 8 record 2 name Grassland | key TERR_Grassland | small art\civilopedia\icons\terrain\grasslandsmall.pcx | large art\civilopedia\icons\terrain\grasslandlarge.pcx | allowed 0:
+U13 entry 174 vt 6729804 place 174 kind 8 record 15 name Grassland with Shield | key TERR_Grassland_with_Shield | small art\civilopedia\icons\terrain\grasslandwshieldsmall.pcx | large art\civilopedia\icons\terrain\grasslandwshieldlarge.pcx | allowed 0:
+U13 entry 175 vt 6729780 place 175 kind 10 record 34 name The Great Library | key BLDG_Great_Library | small  | large  | allowed 0:
+U13 entry 176 vt 6729780 place 176 kind 10 record 33 name The Great Lighthouse | key BLDG_Lighthouse | small  | large  | allowed 0:
+U13 entry 177 vt 6729780 place 177 kind 10 record 36 name The Great Wall | key BLDG_Great_Wall | small  | large  | allowed 0:
+U13 entry 178 vt 6729852 place 178 kind 13 record 3 name Great Wonders | key MENU_Wonders | small  | large  | allowed 0:
+U13 entry 179 vt 6729708 place 179 kind 12 record 3 name Greece | key RACE_GREEKS | small art\civilopedia\icons\races\greecesmall.pcx | large art\civilopedia\icons\races\greecelarge.pcx | allowed 0:
+U13 entry 180 vt 6729636 place 180 kind 9 record 75 name Guerilla | key PRTO_Guerilla | small art\civilopedia\icons\units\x_Guerilla civpedia sm.pcx | large art\civilopedia\icons\units\x_Guerilla civpedia lg.pcx | allowed 0:
+U13 entry 181 vt 6729660 place 181 kind 6 record 30 name Gunpowder | key TECH_Gunpowder | small  | large  | allowed 4: 62 292 293 365
+U13 entry 182 vt 6729636 place 182 kind 9 record 78 name Hammurabi | key PRTO_Hammurabi | small art\civilopedia\icons\units\x_Hammurabi civpedia sm.pcx | large art\civilopedia\icons\units\x_Hammurabi civpedia lg.pcx | allowed 0:
+U13 entry 183 vt 6729780 place 183 kind 10 record 31 name The Hanging Gardens | key BLDG_Hanging_Gardens | small  | large  | allowed 0:
+U13 entry 184 vt 6729636 place 184 kind 9 record 91 name Hannibal | key PRTO_Hannibal | small art\civilopedia\icons\units\x_Hannibal civpedia sm.pcx | large art\civilopedia\icons\units\x_Hannibal civpedia lg.pcx | allowed 0:
+U13 entry 185 vt 6729708 place 185 kind 0 record -1 name Happy Faces | key GCON_Happy_Faces | small  | large  | allowed 0:
+U13 entry 186 vt 6729780 place 186 kind 5 record 25 name Harbor | key BLDG_Harbor | small  | large  | allowed 1: 90
+U13 entry 187 vt 6729636 place 187 kind 9 record 43 name Helicopter | key PRTO_Helicopter | small art\civilopedia\icons\units\43transporthelicoptersmall.pcx | large art\civilopedia\icons\units\43transporthelicopterlarge.pcx | allowed 0:
+U13 entry 188 vt 6729636 place 188 kind 9 record 105 name Henry | key PRTO_Henry | small art\civilopedia\icons\units\x2_Henry civpedia sm.pcx | large art\civilopedia\icons\units\x2_Henry civpedia lg.pcx | allowed 0:
+U13 entry 189 vt 6729780 place 189 kind 11 record 54 name Heroic Epic | key BLDG_Epic | small  | large  | allowed 0:
+U13 entry 190 vt 6729636 place 190 kind 9 record 84 name Hiawatha | key PRTO_Hiawatha | small art\civilopedia\icons\units\x_Hiawatha civpedia sm.pcx | large art\civilopedia\icons\units\x_Hiawatha civpedia lg.pcx | allowed 0:
+U13 entry 191 vt 6729804 place 191 kind 8 record 5 name Hills | key TERR_Hills | small art\civilopedia\icons\terrain\hillssmall.pcx | large art\civilopedia\icons\terrain\hillslarge.pcx | allowed 0:
+U13 entry 192 vt 6729708 place 192 kind 12 record 26 name Hittites | key RACE_HATTI | small art\civilopedia\icons\races\x2_Mursilis civpedia sm.pcx | large art\civilopedia\icons\races\x2_Mursilis civpedia lg.pcx | allowed 0:
+U13 entry 193 vt 6729780 place 193 kind 10 record 47 name Hoover Dam | key BLDG_Hoover_Dam | small  | large  | allowed 0:
+U13 entry 194 vt 6729636 place 194 kind 9 record 51 name Hoplite | key PRTO_Hoplite | small art\civilopedia\icons\units\51hoplite(greekphalanx)small.pcx | large art\civilopedia\icons\units\51hoplite(greekphalanx)large.pcx | allowed 0:
+U13 entry 195 vt 6729660 place 195 kind 6 record 15 name Horseback Riding | key TECH_Horseback_Riding | small  | large  | allowed 2: 196 289
+U13 entry 196 vt 6729636 place 196 kind 9 record 11 name Horseman | key PRTO_Horseman | small art\civilopedia\icons\units\11Horsemansmall.pcx | large art\civilopedia\icons\units\11horsemanlarge.pcx | allowed 0:
+U13 entry 197 vt 6729756 place 197 kind 3 record 0 name Horses | key GOOD_Horses | small art\civilopedia\icons\resources\horsesmall.pcx | large art\civilopedia\icons\resources\horselarge.pcx | allowed 13: 15 57 60 94 99 196 233 234 289 355 382 436 460
+U13 entry 198 vt 6729780 place 198 kind 5 record 19 name Hospital | key BLDG_Hospital | small  | large  | allowed 1: 34
+U13 entry 199 vt 6729708 place 199 kind 0 record -1 name Hotkeys: Game Controls | key GCON_Hotkeys_Controls | small  | large  | allowed 0:
+U13 entry 200 vt 6729708 place 200 kind 0 record -1 name Hotkeys: Unit Commands | key GCON_Hotkeys_Units | small  | large  | allowed 0:
+U13 entry 201 vt 6729708 place 201 kind 0 record -1 name Hurry Production | key GCON_Hurry_Production | small  | large  | allowed 0:
+U13 entry 202 vt 6729636 place 202 kind 9 record 73 name Hwach'a | key PRTO_Hwacha | small art\civilopedia\icons\units\x_Hwacha civpedia sm.pcx | large art\civilopedia\icons\units\x_Hwacha civpedia lg.pcx | allowed 0:
+U13 entry 203 vt 6729780 place 203 kind 5 record 17 name Hydro Plant | key BLDG_Hydro_Plant | small  | large  | allowed 0:
+U13 entry 204 vt 6729636 place 204 kind 9 record 28 name ICBM | key PRTO_ICBM | small art\civilopedia\icons\units\28icbmsmall.pcx | large art\civilopedia\icons\units\28icbmlarge.pcx | allowed 0:
+U13 entry 205 vt 6729636 place 205 kind 9 record 54 name Immortals | key PRTO_Immortals | small art\civilopedia\icons\units\54immortalsmall.pcx | large art\civilopedia\icons\units\54immortallarge.pcx | allowed 0:
+U13 entry 206 vt 6729636 place 206 kind 9 record 52 name Impi | key PRTO_Impi | small art\civilopedia\icons\units\52zuluspearmansmall.pcx | large art\civilopedia\icons\units\52zuluspearmanlarge.pcx | allowed 0:
+U13 entry 207 vt 6729708 place 207 kind 12 record 30 name Inca | key RACE_INCANS | small art\civilopedia\icons\races\x2_Pachacuti civpedia sm.pcx | large art\civilopedia\icons\races\x2_Pachacuti civpedia lg.pcx | allowed 0:
+U13 entry 208 vt 6729756 place 208 kind 2 record 11 name Incense | key GOOD_Incense | small art\civilopedia\icons\resources\incensesmall.pcx | large art\civilopedia\icons\resources\incenselarge.pcx | allowed 0:
+U13 entry 209 vt 6729852 place 209 kind 13 record 12 name Index | key MENU_Index | small  | large  | allowed 0:
+U13 entry 210 vt 6729708 place 210 kind 12 record 11 name India | key RACE_INDIAN | small art\civilopedia\icons\races\indianssmall.pcx | large art\civilopedia\icons\races\indianslarge.pcx | allowed 0:
+U13 entry 211 vt 6729660 place 211 kind 6 record 47 name Industrialization | key TECH_Industrialization | small  | large  | allowed 5: 97 133 451 78 137
+U13 entry 212 vt 6729636 place 212 kind 9 record 18 name Infantry | key PRTO_Infantry | small art\civilopedia\icons\units\18infantrysmall.pcx | large art\civilopedia\icons\units\18infantrylarge.pcx | allowed 0:
+U13 entry 213 vt 6729660 place 213 kind 6 record 80 name Integrated Defense | key TECH_Integrated_Defense | small  | large  | allowed 1: 413
+U13 entry 214 vt 6729780 place 214 kind 11 record 62 name Intelligence Agency | key BLDG_Intelligence_Center | small  | large  | allowed 0:
+U13 entry 215 vt 6729780 place 215 kind 10 record 74 name The Internet | key BLDG_Internet | small  | large  | allowed 0:
+U13 entry 216 vt 6729660 place 216 kind 6 record 26 name Invention | key TECH_Invention | small  | large  | allowed 4: 181 242 36 247
+U13 entry 217 vt 6729756 place 217 kind 3 record 1 name Iron | key GOOD_Iron | small art\civilopedia\icons\resources\ironsmall.pcx | large art\civilopedia\icons\resources\ironlarge.pcx | allowed 20: 219 80 137 15 48 156 160 205 220 234 241 255 272 324 336 355 367 422 423 343
+U13 entry 218 vt 6729660 place 218 kind 6 record 7 name Iron Working | key TECH_Iron_Working | small  | large  | allowed 6: 95 160 205 241 423 217
+U13 entry 219 vt 6729780 place 219 kind 11 record 55 name Iron Works | key BLDG_Great_Ironworks | small  | large  | allowed 0:
+U13 entry 220 vt 6729636 place 220 kind 9 record 33 name Ironclad | key PRTO_Ironclad | small art\civilopedia\icons\units\33ironcladsmall.pcx | large art\civilopedia\icons\units\33ironcladlarge.pcx | allowed 0:
+U13 entry 221 vt 6729660 place 221 kind 6 record 81 name Ironclads | key TECH_Ironclads | small  | large  | allowed 1: 220
+U13 entry 222 vt 6729708 place 222 kind 12 record 15 name Iroquois | key RACE_IROQUOIS | small art\civilopedia\icons\races\iroquoissmall.pcx | large art\civilopedia\icons\races\iroquoislarge.pcx | allowed 0:
+U13 entry 223 vt 6729828 place 223 kind 7 record 1 name Irrigation | key TFRM_Irrigation | small art\civilopedia\icons\terrain\irrigationsmall.pcx | large art\civilopedia\icons\terrain\irrigationlarge.pcx | allowed 0:
+U13 entry 224 vt 6729636 place 224 kind 9 record 100 name Isabella | key PRTO_Isabella | small art\civilopedia\icons\units\x_Isabella civpedia sm.pcx | large art\civilopedia\icons\units\x_Isabella civpedia lg.pcx | allowed 0:
+U13 entry 225 vt 6729756 place 225 kind 2 record 13 name Ivory | key GOOD_Ivory | small art\civilopedia\icons\resources\ivorysmall.pcx | large art\civilopedia\icons\resources\ivorylarge.pcx | allowed 1: 405
+U13 entry 226 vt 6729636 place 226 kind 9 record 49 name Jaguar Warrior | key PRTO_Jaguar_Warrior | small art\civilopedia\icons\units\49aztecjaguarwarriorsmall.pcx | large art\civilopedia\icons\units\49aztecJaguarwarriorlarge.pcx | allowed 0:
+U13 entry 227 vt 6729708 place 227 kind 12 record 9 name Japan | key RACE_JAPANESE | small art\civilopedia\icons\races\japansmall.pcx | large art\civilopedia\icons\races\japanlarge.pcx | allowed 0:
+U13 entry 228 vt 6729636 place 228 kind 9 record 114 name Javelin Thrower | key PRTO_Javelin_Thrower | small art\civilopedia\icons\units\x2_JavelinThrower civpedia sm.pcx | large art\civilopedia\icons\units\x2_JavelinThrower civpedia lg.pcx | allowed 0:
+U13 entry 229 vt 6729636 place 229 kind 9 record 44 name Jet Fighter | key PRTO_Jet_Fighter | small art\civilopedia\icons\units\44jetfightersmall.pcx | large art\civilopedia\icons\units\44jetfighterlarge.pcx | allowed 0:
+U13 entry 230 vt 6729636 place 230 kind 9 record 98 name Joan d'Arc | key PRTO_Joan | small art\civilopedia\icons\units\x_Joan civpedia sm.pcx | large art\civilopedia\icons\units\x_Joan civpedia lg.pcx | allowed 0:
+U13 entry 231 vt 6729780 place 231 kind 10 record 43 name JS Bach's Cathedral | key BLDG_Grand_Cathedral | small  | large  | allowed 0:
+U13 entry 232 vt 6729804 place 232 kind 8 record 8 name Jungle | key TERR_Jungle | small art\civilopedia\icons\terrain\junglesmall.pcx | large art\civilopedia\icons\terrain\junglelarge.pcx | allowed 0:
+U13 entry 233 vt 6729636 place 233 kind 9 record 66 name Keshik | key PRTO_Keshik | small art\civilopedia\icons\units\x_keshik civpedia sm.pcx | large art\civilopedia\icons\units\x_keshik civpedia lg.pcx | allowed 0:
+U13 entry 234 vt 6729636 place 234 kind 9 record 15 name Knight | key PRTO_Knight | small art\civilopedia\icons\units\15knightsmall.pcx | large art\civilopedia\icons\units\15knightlarge.pcx | allowed 0:
+U13 entry 235 vt 6729780 place 235 kind 10 record 81 name Knights Templar | key BLDG_Knights_Templar | small  | large  | allowed 0:
+U13 entry 236 vt 6729708 place 236 kind 12 record 24 name Korea | key RACE_Koreans | small art\civilopedia\icons\races\x_Wang Kon civpedia sm.pcx | large art\civilopedia\icons\races\x_Wang Kon civpedia lg.pcx | allowed 0:
+U13 entry 237 vt 6729708 place 237 kind 0 record -1 name Landmark Terrain | key GCON_Landmark_Terrain | small  | large  | allowed 0:
+U13 entry 238 vt 6729660 place 238 kind 6 record 75 name The Laser | key TECH_The_Laser | small  | large  | allowed 3: 359 385 401
+U13 entry 239 vt 6729636 place 239 kind 9 record 47 name Leader | key PRTO_Leader | small art\civilopedia\icons\units\47leadersmall.pcx | large art\civilopedia\icons\units\47leaderlarge.pcx | allowed 0:
+U13 entry 240 vt 6729708 place 240 kind 0 record -1 name Leaders | key GCON_Leaders | small  | large  | allowed 0:
+U13 entry 241 vt 6729636 place 241 kind 9 record 53 name Legionary | key PRTO_Legionary | small art\civilopedia\icons\units\53romanlegionsmall.pcx | large art\civilopedia\icons\units\53romanlegionlarge.pcx | allowed 0:
+U13 entry 242 vt 6729780 place 242 kind 10 record 42 name Leonardo's Workshop | key BLDG_Inventor's_Workshop | small  | large  | allowed 0:
+U13 entry 243 vt 6729780 place 243 kind 5 record 5 name Library | key BLDG_Library | small  | large  | allowed 1: 452
+U13 entry 244 vt 6729636 place 244 kind 9 record 77 name Lincoln | key PRTO_Lincoln | small art\civilopedia\icons\units\x_Abe civpedia sm.pcx | large art\civilopedia\icons\units\x_Abe civpedia lg.pcx | allowed 0:
+U13 entry 245 vt 6729660 place 245 kind 6 record 13 name Literature | key TECH_Literature | small  | large  | allowed 2: 175 243
+U13 entry 246 vt 6729708 place 246 kind 0 record -1 name Locked Alliances | key GCON_Locked_Alliances | small  | large  | allowed 0:
+U13 entry 247 vt 6729636 place 247 kind 9 record 13 name Longbowman | key PRTO_Longbowman | small art\civilopedia\icons\units\13longbowmansmall.pcx | large art\civilopedia\icons\units\13longbowmanlarge.pcx | allowed 0:
+U13 entry 248 vt 6729780 place 248 kind 10 record 52 name Longevity | key BLDG_Longevity | small  | large  | allowed 0:
+U13 entry 249 vt 6729708 place 249 kind 0 record -1 name Luxury Resources | key GCON_ResourcesL | small  | large  | allowed 0:
+U13 entry 250 vt 6729852 place 250 kind 14 record 14 name Luxury Resources | key GSMU_Luxury | small  | large  | allowed 0:
+U13 entry 251 vt 6729780 place 251 kind 10 record 39 name Magellan's Voyage | key BLDG_Circumnavigation | small  | large  | allowed 0:
+U13 entry 252 vt 6729660 place 252 kind 6 record 41 name Magnetism | key TECH_Magnetism | small  | large  | allowed 4: 156 158 255 336
+U13 entry 253 vt 6729852 place 253 kind 15 record 0 name Main | key MENU_Main | small  | large  | allowed 0:
+U13 entry 254 vt 6729708 place 254 kind 0 record -1 name Maintenance | key GCON_Maintenance | small  | large  | allowed 0:
+U13 entry 255 vt 6729636 place 255 kind 9 record 63 name Man-O-War | key PRTO_Man-O-War | small art\civilopedia\icons\units\63englishmanowarsmall.pcx | large art\civilopedia\icons\units\63englishmanowarlarge.pcx | allowed 0:
+U13 entry 256 vt 6729780 place 256 kind 10 record 50 name The Manhattan Project | key BLDG_Manhattan_Project | small  | large  | allowed 0:
+U13 entry 257 vt 6729780 place 257 kind 5 record 14 name Manufacturing Plant | key BLDG_Manufacturing_Plant | small  | large  | allowed 0:
+U13 entry 258 vt 6729636 place 258 kind 9 record 79 name Mao | key PRTO_Mao | small art\civilopedia\icons\units\x_Mao civpedia sm.pcx | large art\civilopedia\icons\units\x_Mao civpedia lg.pcx | allowed 0:
+U13 entry 259 vt 6729660 place 259 kind 6 record 14 name Map Making | key TECH_Map_Making | small  | large  | allowed 4: 176 186 118 159
+U13 entry 260 vt 6729708 place 260 kind 0 record -1 name Maps | key GCON_Maps | small  | large  | allowed 0:
+U13 entry 261 vt 6729636 place 261 kind 9 record 4 name Marine | key PRTO_Marine | small art\civilopedia\icons\units\04marinesmall.pcx | large art\civilopedia\icons\units\04marinelarge.pcx | allowed 0:
+U13 entry 262 vt 6729780 place 262 kind 5 record 4 name Marketplace | key BLDG_Marketplace | small  | large  | allowed 1: 28
+U13 entry 263 vt 6729804 place 263 kind 8 record 9 name Marsh | key TERR_Marsh | small art\civilopedia\icons\terrain\Marshsmall.pcx | large art\civilopedia\icons\terrain\Marshlarge.pcx | allowed 0:
+U13 entry 264 vt 6729660 place 264 kind 6 record 1 name Masonry | key TECH_Masonry | small  | large  | allowed 5: 267 338 317 458 313
+U13 entry 265 vt 6729660 place 265 kind 6 record 60 name Mass Production | key TECH_Mass_Production | small  | large  | allowed 6: 12 287 90 35 51 416
+U13 entry 266 vt 6729780 place 266 kind 5 record 21 name Mass Transit System | key BLDG_Mass_Transit_System | small  | large  | allowed 0:
+U13 entry 267 vt 6729660 place 267 kind 6 record 10 name Mathematics | key TECH_Mathematics | small  | large  | allowed 4: 95 108 405 53
+U13 entry 268 vt 6729780 place 268 kind 10 record 80 name The Mausoleum of Mausollos | key BLDG_Mausoleum | small  | large  | allowed 0:
+U13 entry 269 vt 6729708 place 269 kind 12 record 31 name Maya | key RACE_MAYANS | small art\civilopedia\icons\races\x2_Smoke-Jaguar civpedia sm.pcx | large art\civilopedia\icons\races\x2_Smoke-Jaguar civpedia lg.pcx | allowed 0:
+U13 entry 270 vt 6729636 place 270 kind 9 record 20 name Mech Infantry | key PRTO_Mech_Infantry | small art\civilopedia\icons\units\20mechanizedinfantrysmall.pcx | large art\civilopedia\icons\units\20mechanizedinfantrylarge.pcx | allowed 0:
+U13 entry 271 vt 6729660 place 271 kind 6 record 45 name Medicine | key TECH_Medicine | small  | large  | allowed 2: 368 371
+U13 entry 272 vt 6729636 place 272 kind 9 record 74 name Medieval Infantry | key PRTO_Medieval_Infantry | small art\civilopedia\icons\units\x_Medieval Infantry civpedia sm.pcx | large art\civilopedia\icons\units\x_Medieval Infantry civpedia lg.pcx | allowed 0:
+U13 entry 273 vt 6729660 place 273 kind 6 record 38 name Metallurgy | key TECH_Metallurgy | small  | large  | allowed 4: 275 80 48 202
+U13 entry 274 vt 6729780 place 274 kind 11 record 57 name Military Academy | key BLDG_Military_Academy | small  | large  | allowed 0:
+U13 entry 275 vt 6729660 place 275 kind 6 record 42 name Military Tradition | key TECH_Military_Tradition | small  | large  | allowed 4: 274 57 99 382
+U13 entry 276 vt 6729828 place 276 kind 7 record 0 name Mine | key TFRM_Mine | small art\civilopedia\icons\terrain\minesmall.pcx | large art\civilopedia\icons\terrain\minelarge.pcx | allowed 0:
+U13 entry 277 vt 6729660 place 277 kind 6 record 71 name Miniaturization | key TECH_Miniaturization | small  | large  | allowed 4: 165 359 215 308
+U13 entry 278 vt 6729636 place 278 kind 9 record 123 name Mobile SAM | key PRTO_Mobile_SAM | small art\civilopedia\icons\units\x2_MobileSAM sm.pcx | large art\civilopedia\icons\units\x2_MobileSAM lg.pcx | allowed 0:
+U13 entry 279 vt 6729708 place 279 kind 0 record -1 name Mobilization | key GCON_Mobilization | small  | large  | allowed 0:
+U13 entry 280 vt 6729636 place 280 kind 9 record 21 name Modern Armor | key PRTO_Modern_Armor | small art\civilopedia\icons\units\21modernarmorsmall.pcx | large art\civilopedia\icons\units\21modernarmorlarge.pcx | allowed 0:
+U13 entry 281 vt 6729636 place 281 kind 9 record 5 name Modern Paratrooper | key PRTO_Paratrooper | small art\civilopedia\icons\units\05paratroopersmall.pcx | large art\civilopedia\icons\units\05paratrooperlarge.pcx | allowed 0:
+U13 entry 282 vt 6729612 place 282 kind 4 record 2 name Monarchy | key GOVT_Monarchy | small  | large  | allowed 0:
+U13 entry 283 vt 6729660 place 283 kind 6 record 19 name Monarchy | key TECH_Monarchy | small  | large  | allowed 2: 282 183
+U13 entry 284 vt 6729708 place 284 kind 12 record 17 name Mongols | key RACE_Mongols | small art\civilopedia\icons\races\x_temujin civpedia sm.pcx | large art\civilopedia\icons\races\x_temujin civpedia lg.pcx | allowed 0:
+U13 entry 285 vt 6729660 place 285 kind 6 record 21 name Monotheism | key TECH_Monotheism | small  | large  | allowed 3: 64 433 54
+U13 entry 286 vt 6729636 place 286 kind 9 record 86 name Montezuma | key PRTO_Montezuma | small art\civilopedia\icons\units\x_Montezuma civpedia sm.pcx | large art\civilopedia\icons\units\x_Montezuma civpedia lg.pcx | allowed 0:
+U13 entry 287 vt 6729660 place 287 kind 6 record 62 name Motorized Transportation | key TECH_Motorized_Transportation | small  | large  | allowed 3: 1 318 426
+U13 entry 288 vt 6729804 place 288 kind 8 record 6 name Mountains | key TERR_Mountains | small art\civilopedia\icons\terrain\mountainssmall.pcx | large art\civilopedia\icons\terrain\mountainslarge.pcx | allowed 0:
+U13 entry 289 vt 6729636 place 289 kind 9 record 57 name Mounted Warrior | key PRTO_Mounted_Warrior | small art\civilopedia\icons\units\57horsearchersmall.pcx | large art\civilopedia\icons\units\57horsearcherlarge.pcx | allowed 0:
+U13 entry 290 vt 6729636 place 290 kind 9 record 103 name Mursilis | key PRTO_Mursilis | small art\civilopedia\icons\units\x2_Mursilis civpedia sm.pcx | large art\civilopedia\icons\units\x2_Mursilis civpedia lg.pcx | allowed 0:
+U13 entry 291 vt 6729660 place 291 kind 6 record 28 name Music Theory | key TECH_Music_Theory | small  | large  | allowed 1: 231
+U13 entry 292 vt 6729636 place 292 kind 9 record 58 name Musketeer | key PRTO_Musketeer | small art\civilopedia\icons\units\58frenchmusketeersmall.pcx | large art\civilopedia\icons\units\58frenchmusketeerlarge.pcx | allowed 0:
+U13 entry 293 vt 6729636 place 293 kind 9 record 14 name Musketman | key PRTO_Musketman | small art\civilopedia\icons\units\14musketmansmall.pcx | large art\civilopedia\icons\units\14musketmanlarge.pcx | allowed 0:
+U13 entry 294 vt 6729660 place 294 kind 6 record 9 name Mysticism | key TECH_Mysticism | small  | large  | allowed 2: 330 310
+U13 entry 295 vt 6729660 place 295 kind 6 record 43 name Nationalism | key TECH_Nationalism | small  | large  | allowed 4: 92 133 139 356
+U13 entry 296 vt 6729708 place 296 kind 0 record -1 name Nationality | key GCON_Nationality | small  | large  | allowed 0:
+U13 entry 297 vt 6729708 place 297 kind 0 record -1 name Natural Resources | key GCON_ResourcesN | small  | large  | allowed 0:
+U13 entry 298 vt 6729660 place 298 kind 6 record 36 name Navigation | key TECH_Navigation | small  | large  | allowed 1: 251
+U13 entry 299 vt 6729708 place 299 kind 12 record 27 name Netherlands | key RACE_DUTCH | small art\civilopedia\icons\races\x2_William civpedia sm.pcx | large art\civilopedia\icons\races\x2_William civpedia lg.pcx | allowed 0:
+U13 entry 300 vt 6729780 place 300 kind 10 record 44 name Newton's University | key BLDG_Great_University | small  | large  | allowed 0:
+U13 entry 301 vt 6729780 place 301 kind 5 record 18 name Nuclear Plant | key BLDG_Nuclear_Plant | small  | large  | allowed 0:
+U13 entry 302 vt 6729660 place 302 kind 6 record 69 name Nuclear Power | key TECH_Nuclear_Power | small  | large  | allowed 2: 238 301
+U13 entry 303 vt 6729636 place 303 kind 9 record 40 name Nuclear Submarine | key PRTO_Nuclear_Submarine | small art\civilopedia\icons\units\40nuclearsubmarinesmall.pcx | large art\civilopedia\icons\units\40nuclearsubmarinelarge.pcx | allowed 0:
+U13 entry 304 vt 6729708 place 304 kind 0 record -1 name Number Keypad | key GCON_Keypad | small  | large  | allowed 0:
+U13 entry 305 vt 6729636 place 305 kind 9 record 72 name Numidian Mercenary | key PRTO_Libyan_Mercenary | small art\civilopedia\icons\units\x_Libyan Mercenary civpedia sm.pcx | large art\civilopedia\icons\units\x_Libyan Mercenary civpedia lg.pcx | allowed 0:
+U13 entry 306 vt 6729756 place 306 kind 1 record 24 name Oasis | key GOOD_Oasis | small art\civilopedia\icons\resources\oasis_small.pcx | large art\civilopedia\icons\resources\oasis_large.pcx | allowed 0:
+U13 entry 307 vt 6729804 place 307 kind 8 record 13 name Ocean | key TERR_Ocean | small art\civilopedia\icons\terrain\oceansmall.pcx | large art\civilopedia\icons\terrain\oceanlarge.pcx | allowed 0:
+U13 entry 308 vt 6729780 place 308 kind 5 record 26 name Offshore Platform | key BLDG_Offshore_Platform | small  | large  | allowed 0:
+U13 entry 309 vt 6729756 place 309 kind 3 record 4 name Oil | key GOOD_Oil | small art\civilopedia\icons\resources\oilsmall.pcx | large art\civilopedia\icons\resources\oillarge.pcx | allowed 19: 35 39 51 103 114 136 142 187 229 270 280 281 318 319 408 409 416 426 443
+U13 entry 310 vt 6729780 place 310 kind 10 record 35 name The Oracle | key BLDG_Oracle | small  | large  | allowed 0:
+U13 entry 311 vt 6729636 place 311 kind 9 record 92 name Osman | key PRTO_Osman | small art\civilopedia\icons\units\x_Osman civpedia sm.pcx | large art\civilopedia\icons\units\x_Osman civpedia lg.pcx | allowed 0:
+U13 entry 312 vt 6729708 place 312 kind 12 record 20 name Ottomans | key RACE_Ottomans | small art\civilopedia\icons\races\x_osman civpedia sm.pcx | large art\civilopedia\icons\races\x_osman civpedia lg.pcx | allowed 0:
+U13 entry 313 vt 6729828 place 313 kind 7 record 11 name Outpost | key TFRM_Outpost | small art\civilopedia\icons\terrain\detect tower_small.pcx | large art\civilopedia\icons\terrain\detect tower_large.pcx | allowed 0:
+U13 entry 314 vt 6729708 place 314 kind 0 record -1 name Outposts | key GCON_Outposts | small  | large  | allowed 0:
+U13 entry 315 vt 6729708 place 315 kind 0 record -1 name Overpopulation | key GCON_Overpopulation | small  | large  | allowed 0:
+U13 entry 316 vt 6729636 place 316 kind 9 record 110 name Pachacuti | key PRTO_Pachacuti | small art\civilopedia\icons\units\x2_Pachacuti civpedia sm.pcx | large art\civilopedia\icons\units\x2_Pachacuti civpedia lg.pcx | allowed 0:
+U13 entry 317 vt 6729780 place 317 kind 5 record 0 name Palace | key BLDG_Palace | small  | large  | allowed 0:
+U13 entry 318 vt 6729636 place 318 kind 9 record 62 name Panzer | key PRTO_Panzer | small art\civilopedia\icons\units\62germanpanzersmall.pcx | large art\civilopedia\icons\units\62germanpanzerlarge.pcx | allowed 0:
+U13 entry 319 vt 6729636 place 319 kind 9 record 120 name Paratrooper | key PRTO_WWII_Paratrooper | small art\civilopedia\icons\units\X2_WWIIParatrooper_sm.pcx | large art\civilopedia\icons\units\X2_WWIIParatrooper_lg.pcx | allowed 0:
+U13 entry 320 vt 6729780 place 320 kind 11 record 58 name The Pentagon | key BLDG_Pentagon | small  | large  | allowed 0:
+U13 entry 321 vt 6729708 place 321 kind 12 record 12 name Persia | key RACE_PERSIAN | small art\civilopedia\icons\races\persianssmall.pcx | large art\civilopedia\icons\races\persianslarge.pcx | allowed 0:
+U13 entry 322 vt 6729660 place 322 kind 6 record 11 name Philosophy | key TECH_Philosophy | small  | large  | allowed 2: 349 268
+U13 entry 323 vt 6729660 place 323 kind 6 record 37 name Physics | key TECH_Physics | small  | large  | allowed 2: 252 435
+U13 entry 324 vt 6729636 place 324 kind 9 record 12 name Pikeman | key PRTO_Pikeman | small art\civilopedia\icons\units\12pikemansmall.pcx | large art\civilopedia\icons\units\12pikemanlarge.pcx | allowed 0:
+U13 entry 325 vt 6729708 place 325 kind 0 record -1 name Plague | key GCON_Plague | small  | large  | allowed 0:
+U13 entry 326 vt 6729804 place 326 kind 8 record 1 name Plains | key TERR_Plains | small art\civilopedia\icons\terrain\plainssmall.pcx | large art\civilopedia\icons\terrain\plainslarge.pcx | allowed 0:
+U13 entry 327 vt 6729828 place 327 kind 7 record 5 name Plant Forest | key TFRM_Plant_Forest | small art\civilopedia\icons\terrain\plantforestsmall.pcx | large art\civilopedia\icons\terrain\plantforestlarge.pcx | allowed 0:
+U13 entry 328 vt 6729780 place 328 kind 5 record 28 name Police Station | key BLDG_Police_Station | small  | large  | allowed 0:
+U13 entry 329 vt 6729708 place 329 kind 0 record -1 name Pollution | key GCON_Pollution | small  | large  | allowed 0:
+U13 entry 330 vt 6729660 place 330 kind 6 record 16 name Polytheism | key TECH_Polytheism | small  | large  | allowed 2: 283 428
+U13 entry 331 vt 6729708 place 331 kind 12 record 28 name Portugal | key RACE_PORTUGAL | small art\civilopedia\icons\races\x2_Henry civpedia sm.pcx | large art\civilopedia\icons\races\x2_Henry civpedia lg.pcx | allowed 0:
+U13 entry 332 vt 6729660 place 332 kind 6 record 3 name Pottery | key TECH_Pottery | small  | large  | allowed 2: 259 172
+U13 entry 333 vt 6729708 place 333 kind 0 record -1 name Power Plants | key GCON_Plants | small  | large  | allowed 0:
+U13 entry 334 vt 6729636 place 334 kind 9 record 76 name Princess | key PRTO_Princess | small art\civilopedia\icons\units\x_princess civpedia sm.pcx | large art\civilopedia\icons\units\x_princess civpedia lg.pcx | allowed 0:
+U13 entry 335 vt 6729660 place 335 kind 6 record 27 name Printing Press | key TECH_Printing_Press | small  | large  | allowed 1: 111
+U13 entry 336 vt 6729636 place 336 kind 9 record 65 name Privateer | key PRTO_Privateer | small art\civilopedia\icons\units\65privateersmall.pcx | large art\civilopedia\icons\units\65privateerlarge.pcx | allowed 0:
+U13 entry 337 vt 6729708 place 337 kind 0 record -1 name Production and Shields | key GCON_Shields | small  | large  | allowed 0:
+U13 entry 338 vt 6729780 place 338 kind 10 record 30 name The Pyramids | key BLDG_Pyramids | small  | large  | allowed 0:
+U13 entry 339 vt 6729636 place 339 kind 9 record 25 name Radar Artillery | key PRTO_Radar_Artillery | small art\civilopedia\icons\units\25radarartillerysmall.pcx | large art\civilopedia\icons\units\25radarartillerylarge.pcx | allowed 0:
+U13 entry 340 vt 6729828 place 340 kind 7 record 10 name Radar Tower | key TFRM_Radar_Tower | small art\civilopedia\icons\terrain\radar_small.pcx | large art\civilopedia\icons\terrain\radar_large.pcx | allowed 0:
+U13 entry 341 vt 6729708 place 341 kind 0 record -1 name Radar Towers | key GCON_Radar_Towers | small  | large  | allowed 0:
+U13 entry 342 vt 6729636 place 342 kind 9 record 95 name Ragnar | key PRTO_Ragnar | small art\civilopedia\icons\units\x_Ragnar civpedia sm.pcx | large art\civilopedia\icons\units\x_Ragnar civpedia lg.pcx | allowed 0:
+U13 entry 343 vt 6729828 place 343 kind 7 record 4 name Railroad | key TFRM_Railroad | small art\civilopedia\icons\terrain\railroadssmall.pcx | large art\civilopedia\icons\terrain\railroadslarge.pcx | allowed 0:
+U13 entry 344 vt 6729660 place 344 kind 6 record 67 name Recycling | key TECH_Recycling | small  | large  | allowed 1: 345
+U13 entry 345 vt 6729780 place 345 kind 5 record 15 name Recycling Center | key BLDG_Recycling_Center | small  | large  | allowed 0:
+U13 entry 346 vt 6729660 place 346 kind 6 record 53 name Refining | key TECH_Refining | small  | large  | allowed 2: 88 309
+U13 entry 347 vt 6729660 place 347 kind 6 record 57 name Replaceable Parts | key TECH_Replaceable_Parts | small  | large  | allowed 5: 265 22 180 212 362
+U13 entry 348 vt 6729612 place 348 kind 4 record 4 name Republic | key GOVT_Republic | small  | large  | allowed 0:
+U13 entry 349 vt 6729660 place 349 kind 6 record 18 name The Republic | key TECH_The_Republic | small  | large  | allowed 1: 348
+U13 entry 350 vt 6729780 place 350 kind 5 record 20 name Research Lab | key BLDG_Lab | small  | large  | allowed 0:
+U13 entry 351 vt 6729708 place 351 kind 0 record -1 name Resistance | key GCON_Resistance | small  | large  | allowed 0:
+U13 entry 352 vt 6729852 place 352 kind 14 record 16 name Resource Index | key GSMU_Index | small  | large  | allowed 0:
+U13 entry 353 vt 6729852 place 353 kind 13 record 10 name Resources | key MENU_Goods | small  | large  | allowed 0:
+U13 entry 354 vt 6729708 place 354 kind 0 record -1 name Revolution | key GCON_Revolution | small  | large  | allowed 0:
+U13 entry 355 vt 6729636 place 355 kind 9 record 56 name Rider | key PRTO_Rider | small art\civilopedia\icons\units\56chinesehorsemansmall.pcx | large art\civilopedia\icons\units\56chinesehorsemanlarge.pcx | allowed 0:
+U13 entry 356 vt 6729636 place 356 kind 9 record 16 name Rifleman | key PRTO_Rifleman | small art\civilopedia\icons\units\16riflemansmall.pcx | large art\civilopedia\icons\units\16riflemanlarge.pcx | allowed 0:
+U13 entry 357 vt 6729804 place 357 kind 8 record 14 name River | key TERR_River | small art\civilopedia\icons\terrain\riverssmall.pcx | large art\civilopedia\icons\terrain\riverslarge.pcx | allowed 0:
+U13 entry 358 vt 6729828 place 358 kind 7 record 3 name Road | key TFRM_Road | small art\civilopedia\icons\terrain\roadssmall.pcx | large art\civilopedia\icons\terrain\roadslarge.pcx | allowed 0:
+U13 entry 359 vt 6729660 place 359 kind 6 record 79 name Robotics | key TECH_Robotics | small  | large  | allowed 4: 257 402 2 339
+U13 entry 360 vt 6729660 place 360 kind 6 record 64 name Rocketry | key TECH_Rocketry | small  | large  | allowed 8: 389 366 102 136 229 278 440 10
+U13 entry 361 vt 6729708 place 361 kind 12 record 1 name Rome | key RACE_ROMANS | small art\civilopedia\icons\races\romanssmall.pcx | large art\civilopedia\icons\races\romanslarge.pcx | allowed 0:
+U13 entry 362 vt 6729756 place 362 kind 3 record 5 name Rubber | key GOOD_Rubber | small art\civilopedia\icons\resources\rubbersmall.pcx | large art\civilopedia\icons\resources\rubberlarge.pcx | allowed 11: 266 398 187 212 261 270 280 281 318 319 426
+U13 entry 363 vt 6729708 place 363 kind 0 record -1 name Ruins | key GCON_Ruins | small  | large  | allowed 0:
+U13 entry 364 vt 6729708 place 364 kind 12 record 6 name Russia | key RACE_RUSSIAN | small art\civilopedia\icons\races\russianssmall.pcx | large art\civilopedia\icons\races\russianslarge.pcx | allowed 0:
+U13 entry 365 vt 6729756 place 365 kind 3 record 2 name Saltpeter | key GOOD_Saltpeter | small art\civilopedia\icons\resources\saltpetresmall.pcx | large art\civilopedia\icons\resources\saltpetrelarge.pcx | allowed 11: 80 48 57 99 156 202 255 292 293 336 382
+U13 entry 366 vt 6729780 place 366 kind 5 record 22 name SAM Missile Battery | key BLDG_SAM_Missile_Battery | small  | large  | allowed 1: 413
+U13 entry 367 vt 6729636 place 367 kind 9 record 59 name Samurai | key PRTO_Samurai | small art\civilopedia\icons\units\59japaneseSamuraismall.pcx | large art\civilopedia\icons\units\59japanesesamurailarge.pcx | allowed 0:
+U13 entry 368 vt 6729660 place 368 kind 6 record 50 name Sanitation | key TECH_Sanitation | small  | large  | allowed 1: 198
+U13 entry 369 vt 6729660 place 369 kind 6 record 74 name Satellites | key TECH_Satellites | small  | large  | allowed 4: 213 385 404 204
+U13 entry 370 vt 6729708 place 370 kind 12 record 19 name Scandinavia | key RACE_Vikings | small art\civilopedia\icons\races\x_ragnar civpedia sm.pcx | large art\civilopedia\icons\races\x_ragnar civpedia lg.pcx | allowed 0:
+U13 entry 371 vt 6729660 place 371 kind 6 record 49 name Scientific Method | key TECH_Scientific_Method | small  | large  | allowed 2: 25 434
+U13 entry 372 vt 6729708 place 372 kind 0 record -1 name Scientific Research | key GCON_Research | small  | large  | allowed 0:
+U13 entry 373 vt 6729636 place 373 kind 9 record 2 name Scout | key PRTO_Scout | small art\civilopedia\icons\units\02scoutsmall.pcx | large art\civilopedia\icons\units\02scoutlarge.pcx | allowed 0:
+U13 entry 374 vt 6729804 place 374 kind 8 record 12 name Sea | key TERR_Sea | small art\civilopedia\icons\terrain\seasmall.pcx | large art\civilopedia\icons\terrain\sealarge.pcx | allowed 0:
+U13 entry 375 vt 6729780 place 375 kind 11 record 82 name Secret Police HQ | key BLDG_Secret_Police_HQ | small  | large  | allowed 0:
+U13 entry 376 vt 6729780 place 376 kind 10 record 53 name SETI program | key BLDG_SETI_Program | small  | large  | allowed 0:
+U13 entry 377 vt 6729636 place 377 kind 9 record 0 name Settler | key PRTO_Settler | small art\civilopedia\icons\units\00settlersmall.pcx | large art\civilopedia\icons\units\00settlerlarge.pcx | allowed 0:
+U13 entry 378 vt 6729636 place 378 kind 9 record 85 name Shaka | key PRTO_Shaka | small art\civilopedia\icons\units\x_Shaka civpedia sm.pcx | large art\civilopedia\icons\units\x_Shaka civpedia lg.pcx | allowed 0:
+U13 entry 379 vt 6729780 place 379 kind 10 record 41 name Shakespeare's Theater | key BLDG_Great_Playhouse | small  | large  | allowed 0:
+U13 entry 380 vt 6729708 place 380 kind 0 record -1 name Short Game Modes | key GCON_Short_Game_Modes | small  | large  | allowed 0:
+U13 entry 381 vt 6729756 place 381 kind 2 record 14 name Silks | key GOOD_Silk | small art\civilopedia\icons\resources\silksmall.pcx | large art\civilopedia\icons\resources\silklarge.pcx | allowed 0:
+U13 entry 382 vt 6729636 place 382 kind 9 record 69 name Sipahi | key PRTO_Sipahi | small art\civilopedia\icons\units\x_sipahi civpedia sm.pcx | large art\civilopedia\icons\units\x_sipahi civpedia lg.pcx | allowed 0:
+U13 entry 383 vt 6729780 place 383 kind 10 record 38 name Sistine Chapel | key BLDG_Sistine_Chapel | small  | large  | allowed 0:
+U13 entry 384 vt 6729852 place 384 kind 13 record 4 name Small Wonders | key MENU_Small_Wonders | small  | large  | allowed 0:
+U13 entry 385 vt 6729660 place 385 kind 6 record 78 name Smart Weapons | key TECH_Smart_Weapons | small  | large  | allowed 1: 213
+U13 entry 386 vt 6729780 place 386 kind 10 record 45 name Smith's Trading Company | key BLDG_Trading_Company | small  | large  | allowed 0:
+U13 entry 387 vt 6729636 place 387 kind 9 record 111 name Smoke-Jaguar | key PRTO_Smoke-Jaguar | small art\civilopedia\icons\units\x2_SmokeJag civpedia sm.pcx | large art\civilopedia\icons\units\x2_SmokeJag civpedia lg.pcx | allowed 0:
+U13 entry 388 vt 6729780 place 388 kind 5 record 24 name Solar Plant | key BLDG_Solar_Plant | small  | large  | allowed 0:
+U13 entry 389 vt 6729660 place 389 kind 6 record 68 name Space Flight | key TECH_Space_Flight | small  | large  | allowed 7: 369 420 16 395 396 397 425
+U13 entry 390 vt 6729708 place 390 kind 0 record -1 name Space Ship | key GCON_Spaceship | small  | large  | allowed 0:
+U13 entry 391 vt 6729708 place 391 kind 12 record 18 name Spain | key RACE_Spanish | small art\civilopedia\icons\races\x_isabell civpedia sm.pcx | large art\civilopedia\icons\races\x_isabell civpedia lg.pcx | allowed 0:
+U13 entry 392 vt 6729636 place 392 kind 9 record 8 name Spearman | key PRTO_Spearman | small art\civilopedia\icons\units\08spearmansmall.pcx | large art\civilopedia\icons\units\08spearmanlarge.pcx | allowed 0:
+U13 entry 393 vt 6729708 place 393 kind 0 record -1 name Specialists | key GCON_Specialists | small  | large  | allowed 0:
+U13 entry 394 vt 6729756 place 394 kind 2 record 12 name Spices | key GOOD_Spice | small art\civilopedia\icons\resources\spicesmall.pcx | large art\civilopedia\icons\resources\spicelarge.pcx | allowed 0:
+U13 entry 395 vt 6729780 place 395 kind 5 record 67 name SS Cockpit | key BLDG_SS_Cockpit | small  | large  | allowed 0:
+U13 entry 396 vt 6729780 place 396 kind 5 record 66 name SS Docking Bay | key BLDG_SS_Landing_Docking_Bay | small  | large  | allowed 0:
+U13 entry 397 vt 6729780 place 397 kind 5 record 65 name SS Engine | key BLDG_SS_Engine | small  | large  | allowed 0:
+U13 entry 398 vt 6729780 place 398 kind 5 record 73 name SS Exterior Casing | key BLDG_SS_Exterior_Casing | small  | large  | allowed 0:
+U13 entry 399 vt 6729780 place 399 kind 5 record 68 name SS Fuel Cells | key BLDG_SS_Fuel_Cells | small  | large  | allowed 0:
+U13 entry 400 vt 6729780 place 400 kind 5 record 69 name SS Life Support System | key BLDG_SS_Life_Support_System | small  | large  | allowed 0:
+U13 entry 401 vt 6729780 place 401 kind 5 record 72 name SS Planetary Party Lounge | key BLDG_SS_Planetary_Party_Lounge | small  | large  | allowed 0:
+U13 entry 402 vt 6729780 place 402 kind 5 record 70 name SS Stasis Chamber | key BLDG_SS_Stasis_Chamber | small  | large  | allowed 0:
+U13 entry 403 vt 6729780 place 403 kind 5 record 71 name SS Storage/Supply | key BLDG_SS_Storage_Supply | small  | large  | allowed 0:
+U13 entry 404 vt 6729780 place 404 kind 5 record 64 name SS Thrusters | key BLDG_SS_Thrusters | small  | large  | allowed 0:
+U13 entry 405 vt 6729780 place 405 kind 10 record 79 name The Statue of Zeus | key BLDG_Zeus | small  | large  | allowed 0:
+U13 entry 406 vt 6729660 place 406 kind 6 record 77 name Stealth | key TECH_Stealth | small  | large  | allowed 2: 408 409
+U13 entry 407 vt 6729708 place 407 kind 0 record -1 name Stealth Attack | key GCON_Stealth_Attack | small  | large  | allowed 0:
+U13 entry 408 vt 6729636 place 408 kind 9 record 46 name Stealth Bomber | key PRTO_Stealth_Bomber | small art\civilopedia\icons\units\46stealthbombersmall.pcx | large art\civilopedia\icons\units\46stealthbomberlarge.pcx | allowed 0:
+U13 entry 409 vt 6729636 place 409 kind 9 record 45 name Stealth Fighter | key PRTO_Stealth_Fighter | small art\civilopedia\icons\units\45stealthfightersmall.pcx | large art\civilopedia\icons\units\45stealthfighterlarge.pcx | allowed 0:
+U13 entry 410 vt 6729660 place 410 kind 6 record 44 name Steam Power | key TECH_Steam_Power | small  | large  | allowed 5: 124 211 221 77 343
+U13 entry 411 vt 6729660 place 411 kind 6 record 54 name Steel | key TECH_Steel | small  | large  | allowed 1: 88
+U13 entry 412 vt 6729780 place 412 kind 5 record 76 name Stock Exchange | key BLDG_Stock_Exchange | small  | large  | allowed 1: 457
+U13 entry 413 vt 6729780 place 413 kind 11 record 61 name Strategic Missile Defense | key BLDG_SDI | small  | large  | allowed 0:
+U13 entry 414 vt 6729708 place 414 kind 0 record -1 name Strategic Resources | key GCON_ResourcesS | small  | large  | allowed 0:
+U13 entry 415 vt 6729852 place 415 kind 14 record 15 name Strategic Resources | key GSMU_Strategic | small  | large  | allowed 0:
+U13 entry 416 vt 6729636 place 416 kind 9 record 36 name Submarine | key PRTO_Submarine | small art\civilopedia\icons\units\36submarinesmall.pcx | large art\civilopedia\icons\units\36submarinelarge.pcx | allowed 0:
+U13 entry 417 vt 6729756 place 417 kind 1 record 22 name Sugar | key GOOD_Sugar | small art\civilopedia\icons\resources\sugar_small.pcx | large art\civilopedia\icons\resources\sugar_large.pcx | allowed 0:
+U13 entry 418 vt 6729708 place 418 kind 12 record 25 name Sumeria | key RACE_SUMERIA | small art\civilopedia\icons\races\x2_Gilgamesh civpedia sm.pcx | large art\civilopedia\icons\races\x2_Gilgamesh civpedia lg.pcx | allowed 0:
+U13 entry 419 vt 6729780 place 419 kind 10 record 37 name Sun Tzu's Art of War | key BLDG_Art_of_War | small  | large  | allowed 0:
+U13 entry 420 vt 6729660 place 420 kind 6 record 70 name Superconductor | key TECH_Superconductor | small  | large  | allowed 3: 213 399 400
+U13 entry 421 vt 6729708 place 421 kind 0 record -1 name Supporting Military Units | key GCON_Unit_Support | small  | large  | allowed 0:
+U13 entry 422 vt 6729636 place 422 kind 9 record 107 name Swiss Mercenary | key PRTO_Swiss_Mercenary | small art\civilopedia\icons\units\x2_SwissMerc civpedia sm.pcx | large art\civilopedia\icons\units\x2_SwissMerc civpedia lg.pcx | allowed 0:
+U13 entry 423 vt 6729636 place 423 kind 9 record 9 name Swordsman | key PRTO_Swordsman | small art\civilopedia\icons\units\09swordsmansmall.pcx | large art\civilopedia\icons\units\09swordsmanlarge.pcx | allowed 0:
+U13 entry 424 vt 6729660 place 424 kind 6 record 73 name Synthetic Fibers | key TECH_Synthetic_Fibers | small  | large  | allowed 5: 406 398 403 280 281
+U13 entry 425 vt 6729636 place 425 kind 9 record 27 name Tactical Nuke | key PRTO_NUKE | small art\civilopedia\icons\units\27icbmtacticalsmall.pcx | large art\civilopedia\icons\units\27icbmtacticallarge.pcx | allowed 0:
+U13 entry 426 vt 6729636 place 426 kind 9 record 19 name Tank | key PRTO_Tank | small art\civilopedia\icons\units\19shermantanksmall.pcx | large art\civilopedia\icons\units\19shermantanklarge.pcx | allowed 0:
+U13 entry 427 vt 6729780 place 427 kind 5 record 3 name Temple | key BLDG_Temple | small  | large  | allowed 1: 54
+U13 entry 428 vt 6729780 place 428 kind 10 record 78 name The Temple of Artemis | key BLDG_Artemis | small  | large  | allowed 0:
+U13 entry 429 vt 6729636 place 429 kind 9 record 93 name Temujin | key PRTO_Temujin | small art\civilopedia\icons\units\x_Temujin civpedia sm.pcx | large art\civilopedia\icons\units\x_Temujin civpedia lg.pcx | allowed 0:
+U13 entry 430 vt 6729852 place 430 kind 13 record 9 name Terrain | key MENU_Terrains | small  | large  | allowed 0:
+U13 entry 431 vt 6729708 place 431 kind 0 record -1 name Territory | key GCON_Territory | small  | large  | allowed 0:
+U13 entry 432 vt 6729636 place 432 kind 9 record 112 name Theodora | key PRTO_Theodora | small art\civilopedia\icons\units\x2_Theodora civpedia sm.pcx | large art\civilopedia\icons\units\x2_Theodora civpedia lg.pcx | allowed 0:
+U13 entry 433 vt 6729660 place 433 kind 6 record 24 name Theology | key TECH_Theology | small  | large  | allowed 3: 122 335 383
+U13 entry 434 vt 6729780 place 434 kind 10 record 48 name Theory of Evolution | key BLDG_Theory_of_Evolution | small  | large  | allowed 0:
+U13 entry 435 vt 6729660 place 435 kind 6 record 40 name Theory of Gravity | key TECH_Theory_of_Gravity | small  | large  | allowed 1: 300
+U13 entry 436 vt 6729636 place 436 kind 9 record 102 name Three-Man Chariot | key PRTO_Three_Man_Chariot | small art\civilopedia\icons\units\X2_3ManChariot civpedia sm.pcx | large art\civilopedia\icons\units\X2_3ManChariot civpedia lg.pcx | allowed 0:
+U13 entry 437 vt 6729756 place 437 kind 1 record 25 name Tobacco | key GOOD_Tobacco | small art\civilopedia\icons\resources\tobacco_small.pcx | large art\civilopedia\icons\resources\tobacco_large.pcx | allowed 0:
+U13 entry 438 vt 6729636 place 438 kind 9 record 97 name Tokugawa | key PRTO_Tokugawa | small art\civilopedia\icons\units\x_Tokugawa civpedia sm.pcx | large art\civilopedia\icons\units\x_Tokugawa civpedia lg.pcx | allowed 0:
+U13 entry 439 vt 6729708 place 439 kind 0 record -1 name Tourist Attraction | key GCON_Tourist_Attraction | small  | large  | allowed 0:
+U13 entry 440 vt 6729636 place 440 kind 9 record 121 name TOW Infantry | key PRTO_TOW_Infantry | small art\civilopedia\icons\units\x2_TOWinfantrry_civpedia sm.pcx | large art\civilopedia\icons\units\x2_TOWinfantrry_civpedia lg.pcx | allowed 0:
+U13 entry 441 vt 6729708 place 441 kind 0 record -1 name Trade and Trade routes | key GCON_Trade | small  | large  | allowed 0:
+U13 entry 442 vt 6729708 place 442 kind 0 record -1 name Transport | key GCON_Transport | small  | large  | allowed 0:
+U13 entry 443 vt 6729636 place 443 kind 9 record 34 name Transport | key PRTO_Transport | small art\civilopedia\icons\units\34transportsmall.pcx | large art\civilopedia\icons\units\34transportlarge.pcx | allowed 0:
+U13 entry 444 vt 6729708 place 444 kind 0 record -1 name Treasury | key GCON_Treasury | small  | large  | allowed 0:
+U13 entry 445 vt 6729636 place 445 kind 9 record 109 name Trebuchet | key PRTO_Trebuchet | small art\civilopedia\icons\units\x2_Trebuchet civpedia sm.pcx | large art\civilopedia\icons\units\x2_Trebuchet civpedia lg.pcx | allowed 0:
+U13 entry 446 vt 6729852 place 446 kind 13 record 1 name Tribes | key MENU_Races | small  | large  | allowed 0:
+U13 entry 447 vt 6729756 place 447 kind 1 record 23 name Tropical Fruit | key GOOD_Bananas | small art\civilopedia\icons\resources\banana_small.pcx | large art\civilopedia\icons\resources\banana_large.pcx | allowed 0:
+U13 entry 448 vt 6729804 place 448 kind 8 record 3 name Tundra | key TERR_Tundra | small art\civilopedia\icons\terrain\tundrasmall.pcx | large art\civilopedia\icons\terrain\tundralarge.pcx | allowed 0:
+U13 entry 449 vt 6729780 place 449 kind 10 record 49 name The United Nations | key BLDG_United_Nations | small  | large  | allowed 0:
+U13 entry 450 vt 6729852 place 450 kind 13 record 7 name Units | key MENU_Units | small  | large  | allowed 0:
+U13 entry 451 vt 6729780 place 451 kind 10 record 46 name Universal Suffrage | key BLDG_Universal_Suffrage | small  | large  | allowed 0:
+U13 entry 452 vt 6729780 place 452 kind 5 record 11 name University | key BLDG_University | small  | large  | allowed 1: 350
+U13 entry 453 vt 6729756 place 453 kind 3 record 7 name Uranium | key GOOD_Uranium | small art\civilopedia\icons\resources\uraniumsmall.pcx | large art\civilopedia\icons\resources\uraniumlarge.pcx | allowed 8: 256 301 399 402 2 204 303 425
+U13 entry 454 vt 6729708 place 454 kind 0 record -1 name Victory Conditions | key GCON_Victory | small  | large  | allowed 0:
+U13 entry 455 vt 6729708 place 455 kind 0 record -1 name Volcanic Eruptions | key GCON_Volcanic_Eruptions | small  | large  | allowed 0:
+U13 entry 456 vt 6729804 place 456 kind 8 record 10 name Volcano | key TERR_Volcano | small art\civilopedia\icons\terrain\Volcanosmall.pcx | large art\civilopedia\icons\terrain\Volcanolarge.pcx | allowed 0:
+U13 entry 457 vt 6729780 place 457 kind 11 record 59 name Wall Street | key BLDG_Wall_Street | small  | large  | allowed 0:
+U13 entry 458 vt 6729780 place 458 kind 5 record 7 name Walls | key BLDG_Walls | small  | large  | allowed 0:
+U13 entry 459 vt 6729636 place 459 kind 9 record 99 name Wang Kon | key PRTO_Wang | small art\civilopedia\icons\units\x_Wang civpedia sm.pcx | large art\civilopedia\icons\units\x_Wang civpedia lg.pcx | allowed 0:
+U13 entry 460 vt 6729636 place 460 kind 9 record 55 name War Chariot | key PRTO_War_Chariot | small art\civilopedia\icons\units\55egyptianchariotsmall.pcx | large art\civilopedia\icons\units\55egyptianchariotlarge.pcx | allowed 0:
+U13 entry 461 vt 6729636 place 461 kind 9 record 60 name War Elephant | key PRTO_War_Elephant | small art\civilopedia\icons\units\60warelephantsmall.pcx | large art\civilopedia\icons\units\60warelephantlarge.pcx | allowed 0:
+U13 entry 462 vt 6729708 place 462 kind 0 record -1 name War Weariness | key GCON_War_Weariness | small  | large  | allowed 0:
+U13 entry 463 vt 6729636 place 463 kind 9 record 6 name Warrior | key PRTO_Warrior | small art\civilopedia\icons\units\06warriorsmall.pcx | large art\civilopedia\icons\units\06warriorlarge.pcx | allowed 0:
+U13 entry 464 vt 6729660 place 464 kind 6 record 5 name Warrior Code | key TECH_Warrior_Code | small  | large  | allowed 6: 195 283 19 42 226 228
+U13 entry 465 vt 6729708 place 465 kind 0 record -1 name We Love the __ Day | key GCON_We_Love_The_King_Day | small  | large  | allowed 0:
+U13 entry 466 vt 6729780 place 466 kind 5 record 29 name Wealth | key BLDG_Wealth | small  | large  | allowed 0:
+U13 entry 467 vt 6729756 place 467 kind 1 record 16 name Whales | key GOOD_Whales | small art\civilopedia\icons\resources\whalessmall.pcx | large art\civilopedia\icons\resources\whaleslarge.pcx | allowed 0:
+U13 entry 468 vt 6729756 place 468 kind 1 record 20 name Wheat | key GOOD_Wheat | small art\civilopedia\icons\resources\wheatsmall.pcx | large art\civilopedia\icons\resources\wheatlarge.pcx | allowed 0:
+U13 entry 469 vt 6729660 place 469 kind 6 record 4 name The Wheel | key TECH_The_Wheel | small  | large  | allowed 5: 195 60 436 460 197
+U13 entry 470 vt 6729636 place 470 kind 9 record 108 name William of Orange | key PRTO_William_of_Orange | small art\civilopedia\icons\units\x2_William civpedia sm.pcx | large art\civilopedia\icons\units\x2_William civpedia lg.pcx | allowed 0:
+U13 entry 471 vt 6729756 place 471 kind 2 record 8 name Wines | key GOOD_Wine | small art\civilopedia\icons\resources\winesmall.pcx | large art\civilopedia\icons\resources\winelarge.pcx | allowed 0:
+U13 entry 472 vt 6729636 place 472 kind 9 record 1 name Worker | key PRTO_Worker | small art\civilopedia\icons\units\01workersmall.pcx | large art\civilopedia\icons\units\01workerlarge.pcx | allowed 0:
+U13 entry 473 vt 6729708 place 473 kind 0 record -1 name Worker Actions | key GCON_Worker_Jobs | small  | large  | allowed 0:
+U13 entry 474 vt 6729852 place 474 kind 13 record 8 name Worker Actions | key MENU_Terraform_Imps | small  | large  | allowed 0:
+U13 entry 475 vt 6729708 place 475 kind 0 record -1 name Worker Actions (Advanced) | key GCON_Worker_Jobs_Advanced | small  | large  | allowed 0:
+U13 entry 476 vt 6729660 place 476 kind 6 record 8 name Writing | key TECH_Writing | small  | large  | allowed 4: 81 245 259 322
+U13 entry 477 vt 6729636 place 477 kind 9 record 83 name Xerxes | key PRTO_Xerxes | small art\civilopedia\icons\units\x_Xerxes civpedia sm.pcx | large art\civilopedia\icons\units\x_Xerxes civpedia lg.pcx | allowed 0:
+U13 entry 478 vt 6729708 place 478 kind 0 record -1 name Zone of Control | key GCON_ZOC | small  | large  | allowed 0:
+U13 entry 479 vt 6729708 place 479 kind 12 record 14 name Zululand | key RACE_ZULU | small art\civilopedia\icons\races\zulusmall.pcx | large art\civilopedia\icons\races\zulularge.pcx | allowed 0:
+U13 links 0:
+U13 links 1: -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 467 161 143 56 468 168 417 447 306 437
+U13 links 2: -1 -1 -1 -1 -1 -1 -1 -1 471 157 119 208 394 225 381 164 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+U13 links 3: 197 217 365 77 309 362 10 453 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+U13 links 4: 13 113 282 91 348 110 138 140
+U13 links 5: 317 31 172 427 262 243 100 458 17 28 54 452 84 137 257 345 78 203 301 198 350 266 366 80 388 186 308 7 328 466 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 404 397 396 395 399 400 402 403 401 398 -1 69 412 90 -1 -1 -1 -1 -1
+U13 links 6: 44 264 9 332 469 464 59 218 476 294 267 322 81 245 259 195 330 108 349 283 95 285 141 128 433 64 216 335 291 122 181 29 24 62 111 121 298 323 273 154 435 252 275 295 410 271 92 211 124 371 368 133 97 346 411 25 88 347 146 12 265 125 287 1 360 144 93 344 389 302 420 277 120 424 369 238 165 406 385 359 213 221 139
+U13 links 7: 276 223 151 358 343 327 74 75 73 5 340 313 32 45
+U13 links 8: 112 326 173 448 147 191 288 150 232 263 456 79 374 307 357 174 155
+U13 links 9: 377 472 373 135 261 281 463 19 392 423 60 196 324 247 293 234 356 57 212 426 270 280 53 48 22 339 102 425 204 159 49 156 158 220 443 51 416 114 35 2 303 142 39 187 229 409 408 239 21 226 42 194 206 241 205 460 355 289 292 367 461 99 318 255 136 336 233 94 36 382 160 15 305 202 272 180 334 244 182 258 37 8 47 477 190 378 286 76 126 55 0 184 311 429 163 342 43 438 230 459 224 130 436 290 167 188 50 422 470 445 316 387 432 61 228 118 103 104 14 107 319 440 145 278 356 212 270 303 206 241 292 367 136 94 305 180 50 61 228 118 440
+U13 links 10: -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 338 183 85 176 175 310 177 419 383 251 96 379 242 231 300 386 451 193 434 449 256 106 248 376 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 215 -1 -1 -1 428 405 268 235 -1
+U13 links 11: -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 189 219 149 274 320 457 16 413 214 34 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 375
+U13 links 12: -1 361 123 179 27 166 364 63 11 227 153 210 321 26 479 222 129 284 391 370 312 58 18 52 236 418 192 299 331 46 207 269
+U13 links 13: 253 446 71 178 384 67 171 450 474 430 353 162 209 41 250 415 352
+U13 links 14:
+U13 links 15:
+U13 links 16:

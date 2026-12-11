@@ -32,6 +32,15 @@ const USAGE: &str = "usage: golden gate [--no-build] [--fresh] [<target dir>]";
 /// CPU (the rule tests, the saves' loads and the runs of the game's executable):
 /// they take the whole shared pool.
 const HEAVY_PACKAGES: [&str; 4] = ["civ3-app", "civ3-game", "civ3-game-runs", "civ3-ui"];
+
+fn workspace_test_request(package: &str) -> Request {
+	if HEAVY_PACKAGES.contains(&package) {
+		Request::All
+	} else {
+		Request::ONE
+	}
+}
+
 /// How long a member's tests may take to build, and to run once they have their
 /// slots.
 const TEST_BUILD_LIMIT: Duration = Duration::from_secs(3600);
@@ -549,11 +558,7 @@ impl Gate {
 			for package in &packages {
 				let (total, all_passed) = (&total, &all_passed);
 				scope.spawn(move || {
-					let request = if HEAVY_PACKAGES.contains(&package.as_str()) {
-						Request::All
-					} else {
-						Request::ONE
-					};
+					let request = workspace_test_request(package);
 					let slots = match Slots::acquire(request) {
 						Ok(s) => s,
 						Err(_) if heavy::drain_requested() => {
@@ -1080,19 +1085,73 @@ mod tests {
 
 	#[test]
 	fn every_workspace_member_has_its_tests_run() {
-		let packages = workspace_packages(&repo_root()).unwrap();
-		for p in [
-			"civ3-app",
-			"civ3-game",
-			"civ3-main",
-			"civ3-stamp",
-			"civ3-slot",
-		] {
-			assert!(packages.iter().any(|q| q == p), "{p} in {packages:?}");
+		let dir = std::env::temp_dir().join(format!("civ3-gate-workspace-{}", std::process::id()));
+		let _ = std::fs::remove_dir_all(&dir);
+		let members = [
+			("crates/app", "civ3-app", Request::All),
+			("crates/base", "civ3-base", Request::ONE),
+			("crates/game", "civ3-game", Request::All),
+			("crates/ui", "civ3-ui", Request::All),
+			("platform/main", "civ3-main", Request::ONE),
+			("tools/game-runs", "civ3-game-runs", Request::All),
+			("tools/slot", "civ3-slot", Request::ONE),
+			("tools/stamp", "civ3-stamp", Request::ONE),
+		];
+		let mut root = "[workspace]\nmembers = [\n".to_owned();
+		for (member, package, _) in members {
+			root += &format!("\t\"{member}\",\n");
+			let member_dir = dir.join(member);
+			std::fs::create_dir_all(&member_dir).unwrap();
+			std::fs::write(
+				member_dir.join("Cargo.toml"),
+				format!("[package]\nname = \"{package}\"\n"),
+			)
+			.unwrap();
+		}
+		root += "]\n";
+		std::fs::write(dir.join("Cargo.toml"), root).unwrap();
+
+		let packages = workspace_packages(&dir).unwrap();
+		assert_eq!(packages, members.map(|(_, package, _)| package));
+		for (_, package, request) in members {
+			assert_eq!(workspace_test_request(package), request, "{package}");
 		}
 		for p in HEAVY_PACKAGES {
 			assert!(packages.iter().any(|q| q == p), "the heavy {p} is a member");
 		}
+		std::fs::remove_dir_all(&dir).unwrap();
+
+		let actual = workspace_packages(&repo_root()).unwrap();
+		assert_eq!(
+			actual,
+			[
+				"civ3-app",
+				"civ3-base",
+				"civ3-derive",
+				"civ3-engine",
+				"civ3-game",
+				"civ3-jgl",
+				"civ3-ui",
+				"civ3-audio",
+				"civ3-autotest",
+				"civ3-core",
+				"civ3-io",
+				"civ3-main",
+				"civ3-mcp",
+				"civ3-movie",
+				"civ3-net",
+				"civ3-overlay",
+				"civ3-render2d",
+				"civ3-spirv",
+				"civ3-window",
+				"civ3-checks",
+				"civ3-game-icon",
+				"civ3-game-runs",
+				"civ3-slot",
+				"civ3-stamp",
+				"civ3-golden",
+			]
+		);
 	}
 
 	#[test]

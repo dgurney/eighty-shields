@@ -35,17 +35,6 @@ const SAVES: [&str; 5] = [
 	"celts_space_race.SAV",
 ];
 
-fn fnv(values: &[i32]) -> u64 {
-	let mut h = 0xcbf29ce484222325u64;
-	for v in values {
-		for b in v.to_le_bytes() {
-			h ^= u64::from(b);
-			h = h.wrapping_mul(0x100000001b3);
-		}
-	}
-	h
-}
-
 fn params(cx: &UiCx<'_>, n: usize) -> String {
 	let mut out = String::new();
 	for k in 0..n {
@@ -121,7 +110,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		.first_city = 0;
 	DomesticAdvisor::list_cities(cx, domestic);
 	let ids = domestic_ids(cx, domestic);
-	writeln!(out, "domestic list {} {:016x}", ids.len(), fnv(&ids)).unwrap();
+	writeln!(out, "domestic list {} {ids:?}", ids.len()).unwrap();
 	for column in 0..15 {
 		for dir in 0..2 {
 			cx.ui
@@ -134,7 +123,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 			advisor.ascending[column as usize] = dir;
 			DomesticAdvisor::sort(cx, domestic);
 			let ids = domestic_ids(cx, domestic);
-			writeln!(out, "domestic sort {column} {dir} {:016x}", fnv(&ids)).unwrap();
+			writeln!(out, "domestic sort {column} {dir} {ids:?}").unwrap();
 		}
 	}
 
@@ -145,20 +134,17 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 	CultureAdvisor::list_cities(cx, culture);
 	let ids = culture_ids(cx, culture);
 	let selected = cx.ui.windows.part::<CultureAdvisor>(culture).selected_row;
-	writeln!(
-		out,
-		"culture list {} {selected} {:016x}",
-		ids.len(),
-		fnv(&ids)
-	)
-	.unwrap();
-	let mut points = Vec::new();
+	writeln!(out, "culture list {} {selected} {ids:?}", ids.len()).unwrap();
 	for &id in &ids {
 		let city = cx.gs.city_list.object(id).unwrap();
 		let p = culture_city_points(cx.gs, me, city);
-		points.extend([id, p.wonders, p.buildings, p.rest]);
+		writeln!(
+			out,
+			"culture points city={id} wonders={} buildings={} rest={}",
+			p.wonders, p.buildings, p.rest
+		)
+		.unwrap();
 	}
-	writeln!(out, "culture points {:016x}", fnv(&points)).unwrap();
 	for column in 0..7 {
 		for dir in 0..2 {
 			cx.ui.windows.part_mut::<CultureAdvisor>(culture).first_city = 0;
@@ -168,7 +154,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 			advisor.ascending[column as usize] = dir;
 			CultureAdvisor::sort(cx, culture);
 			let ids = culture_ids(cx, culture);
-			writeln!(out, "culture sort {column} {dir} {:016x}", fnv(&ids)).unwrap();
+			writeln!(out, "culture sort {column} {dir} {ids:?}").unwrap();
 		}
 	}
 

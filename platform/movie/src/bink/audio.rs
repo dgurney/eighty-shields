@@ -361,6 +361,7 @@ pub(crate) mod tests {
 	}
 
 	fn assert_close(actual: &[f32], expected: &[f64], tolerance: f64) {
+		assert_eq!(actual.len(), expected.len());
 		for (t, (&a, &e)) in actual.iter().zip(expected).enumerate() {
 			assert!((f64::from(a) - e).abs() <= tolerance, "t {t}: {a} vs {e}");
 		}

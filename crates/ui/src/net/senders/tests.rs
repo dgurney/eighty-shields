@@ -1,16 +1,15 @@
-//! Checks multiplayer message senders on a committed save against
-//! `tests/expected.txt`.
+//! Checks multiplayer message senders on a committed save against the labeled
+//! byte dumps in `tests/readable.txt`.
 //!
 //! Loads the save as session host with a started network game (type 2, step
 //! 10, records 1 and 2 mapped to the local loopback player), invokes each
 //! sender, and compares each emitted message's destination, kind, size, and
-//! FNV-1a 64 digest (with layer-written header fields `sequence`, `sent_at`,
-//! `to_id`, `buffer`, `label`, and—except for timed messages—`time` zeroed).
-//! Skipped without `CIV3_DIR`.
+//! bytes (with layer-written header fields `sequence`, `sent_at`, `to_id`,
+//! `buffer`, `label`, and—except for timed messages—`time` zeroed). Skipped
+//! without `CIV3_DIR`.
 
 use std::path::Path;
 
-use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use civ3_game::net::message::MessageKind;
 use civ3_game::net::multiplayer::LayerState;
 use civ3_game::state::find_city;
@@ -45,9 +44,14 @@ impl civ3_net::Listener for Capture {
 	}
 }
 
-/// Formats a sent message summary line (destination, kind, size, and digest).
-fn line(name: &str, message: &[u8]) -> String {
+/// A sent message's summary and normalized bytes, sixteen per labeled line.
+fn message_lines(name: &str, index: usize, message: &[u8]) -> Vec<String> {
 	let head = read_head(message);
+	let label = format!("{name}[{index}]");
+	let mut lines = vec![format!(
+		"{label} to={} kind={:#x} size={:#x}",
+		head.to, head.kind, head.size
+	)];
 	let mut bytes = message.to_vec();
 	bytes[0x14..0x28].fill(0);
 	let timed = [
@@ -60,13 +64,15 @@ fn line(name: &str, message: &[u8]) -> String {
 	if !timed.iter().any(|&k| k as u32 == head.kind) {
 		bytes[0x2c..0x30].fill(0);
 	}
-	format!(
-		"{name} to={} kind={:#x} size={:#x} digest={:016x}",
-		head.to,
-		head.kind,
-		head.size,
-		fnv1a64(&bytes, FNV_BASIS)
-	)
+	for (row, chunk) in bytes.chunks(16).enumerate() {
+		let hex = chunk
+			.iter()
+			.map(|byte| format!("{byte:02x}"))
+			.collect::<Vec<_>>()
+			.join(" ");
+		lines.push(format!("{label} {:04x}: {hex}", row * 16));
+	}
+	lines
 }
 
 /// The session's state as both programs make it.
@@ -140,14 +146,17 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	let mut lines = Vec::new();
 	let mut step = |cx: &mut UiCx<'_>, name: &str, f: &dyn Fn(&mut UiCx<'_>)| {
 		f(cx);
+		let mut index = 0;
 		// What a pump of the window's events handed the layer's queue while
 		// the sender ran came back first.
 		while let Some(message) = crate::net::layer_state::message_next(cx, 0) {
-			lines.push(line(name, &message));
+			lines.extend(message_lines(name, index, &message));
+			index += 1;
 		}
 		civ3_net::dispatch(&mut capture);
 		for message in capture.messages.drain(..) {
-			lines.push(line(name, &message));
+			lines.extend(message_lines(name, index, &message));
+			index += 1;
 		}
 	};
 	step(cx, "request_end", &|cx| request_end(cx));
@@ -352,9 +361,16 @@ fn senders_match_expected() {
 		CHILD_SAVE,
 		&[SAVE],
 	);
-	let expected: Vec<&str> = include_str!("tests/expected.txt").lines().collect();
+	let expected: Vec<&str> = include_str!("tests/readable.txt").lines().collect();
 	for (k, (got, want)) in lines.iter().zip(&expected).enumerate() {
-		assert_eq!(got, want, "line {k}");
+		let case = got.split_whitespace().next().unwrap_or("unknown");
+		let expected_case = want.split_whitespace().next().unwrap_or("unknown");
+		assert_eq!(
+			got,
+			want,
+			"case {case} (expected {expected_case}), output line {}",
+			k + 1
+		);
 	}
-	assert_eq!(lines.len(), expected.len());
+	assert_eq!(lines.len(), expected.len(), "message dump line count");
 }

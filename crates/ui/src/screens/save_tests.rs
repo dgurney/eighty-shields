@@ -1,7 +1,6 @@
 //! Checks the palace view, Historical Ranking, replay map and events, and
-//! player setup screen on committed saves against `save_tests/expected.txt`
-//! (each part and save's line count and FNV-1a 64 digest, with game and CRT
-//! RNGs seeded to 1):
+//! player setup screen on committed saves against the readable lines in
+//! `save_tests/expected.txt` (with game and CRT RNGs seeded to 1):
 //!
 //! - `palace`: the screen player's palace given two levels to build and its
 //! view loaded in the player's culture group's style (its result, its
@@ -57,7 +56,7 @@ use civ3_game::replay::Replay;
 use civ3_game::state::scenario;
 
 use crate::art::scenario_art::unit_art_load_palettes;
-use crate::city::saved_games::{children, load, pixels_digest, report, words_digest};
+use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::controls::interface_start_up::interface_start_up;
 use crate::controls::ui_styles::font_get;
 use crate::end_screens::RankView;
@@ -181,11 +180,8 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		let hover = cx.ui.windows.part::<PalaceView>(id).hover;
 		let choices = digest(cx, surface);
 		out.push(format!(
-			"{save} clicked levels={}/{} built={} parts={} hover={hover} choices={choices}",
-			palace.levels_to_build,
-			palace.levels_built,
-			palace.built,
-			hex(words_digest(&palace.parts))
+			"{save} clicked levels={}/{} built={} parts={:?} hover={hover} choices={choices}",
+			palace.levels_to_build, palace.levels_built, palace.built, palace.parts
 		));
 		PalaceView::paint(cx, id);
 		out.push(format!(
@@ -339,19 +335,13 @@ fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			break;
 		}
 	}
-	let tiles: Vec<i32> = cx
-		.gs
-		.replay_city_tiles
-		.iter()
-		.flat_map(|t| [t.x, t.y])
-		.collect();
+	let tiles: Vec<(i32, i32)> = cx.gs.replay_city_tiles.iter().map(|t| (t.x, t.y)).collect();
 	let (territory, drawn) = surfaces(cx);
 	let last = format!("{}/{}", digest(cx, territory), digest(cx, drawn));
 	out.push(format!(
-		"{save} drawn turns={turns} seq={} last={last} tiles={}:{}",
+		"{save} drawn turns={turns} seq={} last={last} tile_count={} tiles={tiles:?}",
 		hex(seq),
-		tiles.len() / 2,
-		hex(words_digest(&tiles))
+		tiles.len()
 	));
 	for _ in 0..3 {
 		let n = Replay::cursor_turn_number(cx.gs);
@@ -458,6 +448,13 @@ fn setup_of<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut PlayerSetup {
 	cx.ui.windows.part_mut::<PlayerSetup>(id)
 }
 
+fn victory_conditions(v: [i32; 13]) -> String {
+	format!(
+		"point_limit={} cities_to_eliminate={} one_city_culture={} all_cities_culture={} domination_terrain={} domination_population={} points_wonders={} points_kills={} points_advances={} points_cities={} points_locations={} points_princess={} gold_for_capture={}",
+		v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12]
+	)
+}
+
 /// The setup part of a save.
 fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.windows.make::<PlayerSetup>(cx.es).id;
@@ -521,20 +518,17 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		PlayerSetup::count_civs(cx, id);
 	}
 	PlayerSetup::read_rules(cx, id);
-	let civs = |cx: &mut UiCx<'_>| hex(words_digest(setup_of(cx, id).civs.as_ref().unwrap()));
+	let civs = |cx: &mut UiCx<'_>| setup_of(cx, id).civs.clone().unwrap();
 	let v = setup_of(cx, id);
 	let (civilization, rules, victory, fixed) =
 		(v.civilization, v.rules, v.victory, v.fixed_players);
-	let free: String = v
-		.free_civs
-		.as_ref()
-		.map(|list| list.iter().map(|f| f.to_string()).collect())
-		.unwrap_or_default();
+	let free = v.free_civs.clone();
 	let all = civs(cx);
 	out.push(format!(
-		"{save} lists civ={civilization} rules={rules} victory={} civs={all} fixed={fixed} free{free}",
-		hex(words_digest(&victory))
+		"{save} lists civ={civilization} rules={rules} fixed={fixed} free_civs={free:?}"
 	));
+	out.push(format!("{save} victory {}", victory_conditions(victory)));
+	out.push(format!("{save} civs {all:?}"));
 	PlayerSetup::paint(cx, id);
 	let (form, hits) = (digest(cx, SurfaceAt::Form(id)), digest(cx, map));
 	out.push(format!("{save} paint={form} map={hits}"));
@@ -577,7 +571,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		let all = civs(cx);
 		let p = setup_of(cx, id);
 		out.push(format!(
-			"{save} spot {v} at {x},{y} hover={hovered} civ={} diff={} rules={} aggr={} hovered={} civs={all}",
+			"{save} spot {v} at {x},{y} hover={hovered} civ={} diff={} rules={} aggr={} hovered={} civs={all:?}",
 			p.civilization, p.difficulty, p.rules, p.aggression, p.hovered
 		));
 	}
@@ -587,7 +581,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	PlayerSetup::place_players(cx, id);
 	let all = civs(cx);
 	let mut line = format!(
-		"{save} placed civ={} civs={all} leaders",
+		"{save} placed civ={} civs={all:?} leaders",
 		setup_of(cx, id).civilization
 	);
 	for k in 0..cx.gs.scenario.leader_count {
@@ -637,21 +631,6 @@ fn run(install: &Path, part: &str, save: &str) -> Vec<String> {
 		.collect()
 }
 
-/// A part's and save's lines as the expected file keeps them: their count
-/// and the FNV-1a 64 digest of their text, each line ended by a newline.
-fn summary(part: &str, save: &str, lines: &[String]) -> String {
-	let mut text = Vec::new();
-	for line in lines {
-		text.extend_from_slice(line.as_bytes());
-		text.push(b'\n');
-	}
-	format!(
-		"{part} {save} {} {}",
-		lines.len(),
-		hex(fnv1a64(&text, FNV_BASIS))
-	)
-}
-
 #[test]
 fn screens_match_expected_on_saves() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
@@ -659,13 +638,9 @@ fn screens_match_expected_on_saves() {
 	};
 	if let Ok(case) = std::env::var(CHILD_CASE) {
 		let (part, save) = case.split_once(':').unwrap();
-		let lines = run(Path::new(&install), part, save);
-		// The lines themselves, for a comparison by hand where the digest
-		// differs, then the summary.
-		for line in &lines {
-			eprintln!("line: {line}");
+		for line in run(Path::new(&install), part, save) {
+			report(&line);
 		}
-		report(&summary(part, save, &lines));
 		return;
 	}
 	let cases: Vec<String> = PARTS

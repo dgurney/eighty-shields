@@ -1,9 +1,11 @@
-//! Digest tests (FNV-1a of each result's four bytes) for headless player rules
-//! on a deterministic pseudo-random world of records, players, map, cities,
-//! citizens, and units: queries, builds and costs, economy, research, choices,
-//! governments, names, score, improvement tables, palace and text helpers, and
-//! turn income with palace levels. Static players, palaces, and map wrapping
-//! are initialized to match normal game start-up.
+//! Behavior-level tests for headless player rules on a deterministic
+//! pseudo-random world of records, players, map, cities, citizens, and units.
+//! Labeled expected outputs cover queries, builds and costs, economy, research,
+//! choices, governments, names, score, improvement tables, palace and text
+//! helpers, and turn income with palace levels. Static players, palaces, and map
+//! wrapping are initialized to match normal game start-up.
+
+use std::fmt::Write;
 
 use civ3_base::FixedString;
 use civ3_engine::state::EngineState;
@@ -21,17 +23,6 @@ use crate::score::{History, HistoryTurn};
 use crate::state::{Cx, GameState, find_city, find_unit};
 use crate::testing::Headless;
 use crate::unit::Unit;
-
-const QUERIES_DIGEST: u64 = 0x7700_ed94_28c3_8b89;
-const BUILDS_DIGEST: u64 = 0xaef1_9a6a_5453_c9e6;
-const ECONOMY_DIGEST: u64 = 0x14bd_ac5a_ce98_83a9;
-const RESEARCH_DIGEST: u64 = 0xd099_51a8_f984_b8ce;
-const CHOICES_DIGEST: u64 = 0x8a0a_7ef6_a55f_c7d7;
-const TEXTS_DIGEST: u64 = 0x9e46_76c3_ff04_8cd9;
-const TURN_DIGEST: u64 = 0x2867_7e96_6f09_03a0;
-const LCG_END: u32 = 0x9ad1_de31;
-
-const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 const T: i32 = 24;
 const B: i32 = 24;
@@ -59,20 +50,6 @@ impl Lcg {
 	fn below(&mut self, n: i32) -> i32 {
 		(self.next() % n as u32) as i32
 	}
-}
-
-fn mix(h: u64, v: i32) -> u64 {
-	let mut h = h;
-	for b in (v as u32).to_le_bytes() {
-		h ^= u64::from(b);
-		h = h.wrapping_mul(0x0000_0100_0000_01b3);
-	}
-	h
-}
-
-/// Mixes bytes as signed 8-bit `char` values into the digest.
-fn mix_text(h: u64, text: &[u8]) -> u64 {
-	text.iter().fold(h, |h, &c| mix(h, i32::from(c as i8)))
 }
 
 fn text<const N: usize>(field: &mut FixedString<N>, s: &str) {
@@ -452,56 +429,121 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 	}
 }
 
-fn queries(gs: &mut GameState) -> u64 {
-	let mut h = BASIS;
+fn queries(gs: &mut GameState) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
 		for t in -1..=T {
-			h = mix(h, i32::from(Player::has_tech(gs, p, t)));
+			writeln!(
+				out,
+				"has_tech player={p} tech={t} known={}",
+				Player::has_tech(gs, p, t)
+			)
+			.unwrap();
 		}
 		for f in [0, 1, 0x20000, 0x40_0000, 0x2001] {
-			h = mix(h, i32::from(Player::knows_tech_with_flags(gs, p, f)));
+			writeln!(
+				out,
+				"knows_tech_with_flags player={p} flags=0x{f:x} known={}",
+				Player::knows_tech_with_flags(gs, p, f)
+			)
+			.unwrap();
 		}
 		for f in [1, 2, 8, 0x10, 0x100, 0x2000] {
 			let own = find_city(gs, p);
-			h = mix(h, Player::count_wonders_with_flag(gs, p, f, None));
-			h = mix(h, Player::count_wonders_with_small_flag(gs, p, f, None));
-			h = mix(h, Player::count_wonders_with_flag(gs, p, f, own));
-			h = mix(h, Player::count_wonders_with_small_flag(gs, p, f, own));
+			writeln!(
+				out,
+				"wonder_count player={p} flags=0x{f:x} wonder_flag_count={} small_wonder_flag_count={} only_city={p} wonder_flag_count_in_only_city={} small_wonder_flag_count_in_only_city={}",
+				Player::count_wonders_with_flag(gs, p, f, None),
+				Player::count_wonders_with_small_flag(gs, p, f, None),
+				Player::count_wonders_with_flag(gs, p, f, own),
+				Player::count_wonders_with_small_flag(gs, p, f, own)
+			)
+			.unwrap();
 		}
 		for b in -1..B {
-			h = mix(
-				h,
-				i32::from(Player::has_wonder_doubling_happiness_of(gs, p, b)),
-			);
+			let doubles = Player::has_wonder_doubling_happiness_of(gs, p, b);
 			if b >= 0 {
-				h = mix(h, i32::from(Player::has_wonder(gs, p, b)));
+				writeln!(
+					out,
+					"wonder player={p} building={b} doubles_happiness={doubles} present={}",
+					Player::has_wonder(gs, p, b)
+				)
+				.unwrap();
+			} else {
+				writeln!(
+					out,
+					"wonder player={p} building={b} doubles_happiness={doubles}"
+				)
+				.unwrap();
 			}
 		}
 		for i in 0..MW / 2 * MH {
 			let (x, y) = ((i % (MW / 2)) * 2 + ((i / (MW / 2)) & 1), i / (MW / 2));
-			h = mix(h, i32::from(Player::sees_tile(gs, p, x, y)));
+			writeln!(
+				out,
+				"tile_visibility player={p} x={x} y={y} visible={}",
+				Player::sees_tile(gs, p, x, y)
+			)
+			.unwrap();
 		}
-		h = mix(h, Player::happiness(gs, p));
+		writeln!(
+			out,
+			"happiness player={p} value={}",
+			Player::happiness(gs, p)
+		)
+		.unwrap();
 		for st in (0..20).step_by(3) {
 			for i in 0..6 {
-				h = mix(h, Player::units_in_state_at(gs, p, st, i * 2, i));
+				writeln!(
+					out,
+					"units_at player={p} state={st} x={} y={i} count={}",
+					i * 2,
+					Player::units_in_state_at(gs, p, st, i * 2, i)
+				)
+				.unwrap();
 			}
 			for l in -1..=L {
-				h = mix(h, Player::units_in_state_on(gs, p, st, l));
+				writeln!(
+					out,
+					"units_on_landmass player={p} state={st} landmass={l} count={}",
+					Player::units_in_state_on(gs, p, st, l)
+				)
+				.unwrap();
 			}
 		}
-		h = mix(h, Player::capital_landmass(gs, p));
+		writeln!(
+			out,
+			"capital_landmass player={p} landmass={}",
+			Player::capital_landmass(gs, p)
+		)
+		.unwrap();
 		for l in 0..L {
-			h = mix(h, Player::rivals_on_landmass(gs, p, l));
-			h = mix(h, Player::foreign_cities_on(gs, p, l));
+			writeln!(
+				out,
+				"landmass_occupancy player={p} landmass={l} rivals={} foreign_cities={}",
+				Player::rivals_on_landmass(gs, p, l),
+				Player::foreign_cities_on(gs, p, l)
+			)
+			.unwrap();
 		}
 		for i in 0..=gs.unit_list.last {
 			if let Some(u) = find_unit(gs, i) {
-				h = mix(h, i32::from(Player::is_hostile_unit(gs, p, u)));
+				writeln!(
+					out,
+					"hostile_unit player={p} unit={i} hostile={}",
+					Player::is_hostile_unit(gs, p, u)
+				)
+				.unwrap();
 			}
 		}
 		for t in -1..=T {
-			h = mix(h, i32::from(viewer_has_tech(gs, p - 1, t)));
+			writeln!(
+				out,
+				"viewer_has_tech viewer={} tech={t} known={}",
+				p - 1,
+				viewer_has_tech(gs, p - 1, t)
+			)
+			.unwrap();
 		}
 	}
 	for p in 0..NP {
@@ -512,206 +554,378 @@ fn queries(gs: &mut GameState) -> u64 {
 	for p in 0..NP {
 		Player::unit_type_lost(gs, p, p % U, 3);
 		for o in 0..NP as usize {
-			h = mix(h, gs.players[p as usize].relations[o][13]);
-			h = mix(h, gs.players[p as usize].relations[o][14]);
+			writeln!(
+				out,
+				"relations_after_aggression player={p} other={o} aggression={} aggression_now={}",
+				gs.players[p as usize].relations[o][13], gs.players[p as usize].relations[o][14]
+			)
+			.unwrap();
 		}
 		for k in 0..32 {
-			h = mix(h, i32::from(gs.players[p as usize].units_by_strategy[k]));
+			writeln!(
+				out,
+				"strategy_after_unit_loss player={p} unit_type={} strategy={k} count={}",
+				p % U,
+				gs.players[p as usize].units_by_strategy[k]
+			)
+			.unwrap();
 		}
 	}
-	h
+	out
 }
 
-fn builds(gs: &mut GameState) -> u64 {
-	let mut h = BASIS;
+fn builds(gs: &mut GameState) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
 		for full in [false, true] {
-			h = mix(h, Player::food_cost_factor(gs, p, full));
+			writeln!(
+				out,
+				"food_cost_factor player={p} full={full} factor={}",
+				Player::food_cost_factor(gs, p, full)
+			)
+			.unwrap();
 		}
 		for b in 0..B {
-			h = mix(h, i32::from(Player::improvement_is_plain(gs, b)));
-			h = mix(h, Player::improvement_cost(gs, p, b, false));
-			h = mix(h, Player::improvement_cost(gs, p, b, true));
-			h = mix(h, i32::from(Player::can_build_improvement(gs, p, b, false)));
-			h = mix(h, i32::from(Player::can_build_improvement(gs, p, b, true)));
+			writeln!(
+				out,
+				"improvement_build player={p} building={b} plain={} cost={} full_cost={} can_build={} can_build_full={}",
+				Player::improvement_is_plain(gs, b),
+				Player::improvement_cost(gs, p, b, false),
+				Player::improvement_cost(gs, p, b, true),
+				Player::can_build_improvement(gs, p, b, false),
+				Player::can_build_improvement(gs, p, b, true)
+			)
+			.unwrap();
 		}
 		for t in 0..U {
-			h = mix(h, Player::unit_cost(gs, p, t, p & 1 != 0));
-			h = mix(h, i32::from(Player::may_build_unit_type(gs, p, t)));
-			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, false)));
-			h = mix(h, i32::from(Player::can_build_unit(gs, p, t, true)));
+			let full = p & 1 != 0;
+			writeln!(
+				out,
+				"unit_build player={p} unit_type={t} full={full} cost={} may_build={} can_build={} can_build_full={}",
+				Player::unit_cost(gs, p, t, full),
+				Player::may_build_unit_type(gs, p, t),
+				Player::can_build_unit(gs, p, t, false),
+				Player::can_build_unit(gs, p, t, true)
+			)
+			.unwrap();
 		}
 	}
-	h
+	out
 }
 
-fn economy(gs: &mut GameState) -> u64 {
-	let mut h = BASIS;
+fn economy(gs: &mut GameState) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
-		h = mix(h, Player::cities_gold(gs, p));
-		h = mix(h, Player::cities_corruption(gs, p));
-		h = mix(h, Player::gold_paid(gs, p));
-		h = mix(h, Player::compute_income(gs, p));
-		h = mix(h, Player::gnp(gs, p));
-		h = mix(h, Player::total_income(gs, p));
-		h = mix(h, Player::expenses(gs, p));
-		h = mix(h, Player::maintenance_free_units(gs, p));
+		writeln!(
+			out,
+			"economy player={p} cities_gold={} corruption={} gold_paid={} computed_income={} gnp={} total_income={} expenses={} maintenance_free_units={}",
+			Player::cities_gold(gs, p),
+			Player::cities_corruption(gs, p),
+			Player::gold_paid(gs, p),
+			Player::compute_income(gs, p),
+			Player::gnp(gs, p),
+			Player::total_income(gs, p),
+			Player::expenses(gs, p),
+			Player::maintenance_free_units(gs, p)
+		)
+		.unwrap();
 		for g in 0..G {
-			h = mix(h, Player::free_unit_count(gs, p, g));
-			h = mix(h, Player::spare_unit_support(gs, p, g));
-			h = mix(h, Player::units_maintenance(gs, p, g));
-			h = mix(h, Player::improvements_maintenance(gs, p, g));
 			let support = unit_support(gs, p, g);
-			h = mix(h, support.cost);
-			h = mix(h, support.free);
+			writeln!(
+				out,
+				"government_support player={p} government={g} free_units={} spare_support={} units_maintenance={} improvements_maintenance={} support_cost={} support_free={}",
+				Player::free_unit_count(gs, p, g),
+				Player::spare_unit_support(gs, p, g),
+				Player::units_maintenance(gs, p, g),
+				Player::improvements_maintenance(gs, p, g),
+				support.cost,
+				support.free
+			)
+			.unwrap();
 		}
 		Player::recompute_maintenance(gs, p);
 		for c in 0..=gs.city_list.last {
 			if let Some(city) = find_city(gs, c) {
-				h = mix(h, gs.cities[city].upkeep);
+				writeln!(
+					out,
+					"recomputed_maintenance player={p} city={c} upkeep={}",
+					gs.cities[city].upkeep
+				)
+				.unwrap();
 			}
 		}
 	}
-	h
+	out
 }
 
-fn research(gs: &mut GameState) -> u64 {
-	let mut h = BASIS;
+fn research(gs: &mut GameState) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
-		h = mix(h, Player::cities_science(gs, p));
-		h = mix(h, i32::from(Player::in_science_age(gs, p)));
-		h = mix(h, Player::research_income(gs, p));
+		writeln!(
+			out,
+			"research_income player={p} cities_science={} in_science_age={} research_income={}",
+			Player::cities_science(gs, p),
+			Player::in_science_age(gs, p),
+			Player::research_income(gs, p)
+		)
+		.unwrap();
 		for t in -1..=T {
+			write!(out, "research player={p} tech={t}").unwrap();
 			if t >= 0 {
-				h = mix(h, Player::tech_cost(gs, p, t, false));
-				h = mix(h, Player::tech_cost(gs, p, t, true));
+				write!(
+					out,
+					" tech_cost={} full_tech_cost={}",
+					Player::tech_cost(gs, p, t, false),
+					Player::tech_cost(gs, p, t, true)
+				)
+				.unwrap();
 			}
-			h = mix(h, Player::research_cost(gs, p, t, false));
-			h = mix(h, Player::turns_to_research(gs, p, t, true));
-			h = mix(h, Player::turns_to_research(gs, p, t, false));
+			write!(
+				out,
+				" research_cost={} turns_left={} turns_total={}",
+				Player::research_cost(gs, p, t, false),
+				Player::turns_to_research(gs, p, t, true),
+				Player::turns_to_research(gs, p, t, false)
+			)
+			.unwrap();
 			if t < T {
-				h = mix(h, i32::from(Player::can_research(gs, p, t)));
+				write!(out, " can_research={}", Player::can_research(gs, p, t)).unwrap();
 			}
 			if (0..T).contains(&t) {
-				h = mix(h, i32::from(Player::tech_reachable(gs, p, t)));
+				write!(out, " reachable={}", Player::tech_reachable(gs, p, t)).unwrap();
 			}
+			writeln!(out).unwrap();
 		}
 	}
-	h
+	out
 }
 
-fn choices(gs: &mut GameState) -> u64 {
-	let mut h = BASIS;
+fn choices(gs: &mut GameState) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
-		h = mix(h, Player::best_unit(gs, p));
+		writeln!(
+			out,
+			"best_unit player={p} unit_type={}",
+			Player::best_unit(gs, p)
+		)
+		.unwrap();
 		for st in (0..20).step_by(4) {
 			for l in -1..=L {
-				h = mix(h, Player::strategy_units_on(gs, p, st, l));
+				writeln!(
+					out,
+					"strategy_units player={p} state={st} landmass={l} count={}",
+					Player::strategy_units_on(gs, p, st, l)
+				)
+				.unwrap();
 			}
 		}
 		for o in 0..NP {
-			h = mix(h, Player::ai_sabotage_target(gs, o));
+			write!(
+				out,
+				"espionage_target player={p} other={o} sabotage_city={}",
+				Player::ai_sabotage_target(gs, o)
+			)
+			.unwrap();
 			if o != p {
-				h = mix(h, Player::ai_propaganda_target(gs, p, o));
+				write!(
+					out,
+					" propaganda_city={}",
+					Player::ai_propaganda_target(gs, p, o)
+				)
+				.unwrap();
 			}
+			writeln!(out).unwrap();
 		}
 		for l in -1..L {
-			let found = Player::city_for_message(gs, p, l);
-			h = mix(h, found.map_or(-2, |(c, _)| gs.cities[c].id));
-			h = mix(h, found.map_or(-1, |(_, tribe)| tribe));
+			match Player::city_for_message(gs, p, l) {
+				Some((city, tribe)) => writeln!(
+					out,
+					"city_for_message player={p} landmass={l} city={} tribe={tribe}",
+					gs.cities[city].id
+				)
+				.unwrap(),
+				None => writeln!(
+					out,
+					"city_for_message player={p} landmass={l} city=none tribe=none"
+				)
+				.unwrap(),
+			}
 		}
 		for i in 0..=gs.unit_list.last {
 			if let Some(u) = find_unit(gs, i) {
-				h = mix(h, i32::from(Player::is_enemy_unit(gs, p, u)));
-				h = mix(h, i32::from(Unit::has_military_ability(gs, u)));
+				writeln!(
+					out,
+					"unit_choice player={p} unit={i} enemy={} military={}",
+					Player::is_enemy_unit(gs, p, u),
+					Unit::has_military_ability(gs, u)
+				)
+				.unwrap();
 			}
 		}
-		h = mix(h, Player::war_weariness(gs, p));
-		h = mix(h, Player::leader_gender(gs, p));
+		let war_weariness = Player::war_weariness(gs, p);
+		let leader_gender = Player::leader_gender(gs, p);
 		let civ = &gs.scenario.civilizations.as_ref().unwrap()[p as usize];
-		h = mix(h, civ.player(gs));
-		h = mix(h, civ.in_play(gs) as i32);
+		let (civ_player, civ_in_play) = (civ.player(gs), civ.in_play(gs));
 		let adjective = Player::civ_adjective(gs, p);
-		h = mix_text(h, &adjective);
+		writeln!(
+			out,
+			"civilization player={p} war_weariness={war_weariness} leader_gender={leader_gender} civilization_player={civ_player} in_play={civ_in_play} adjective={:?}",
+			String::from_utf8_lossy(&adjective)
+		)
+		.unwrap();
 		let (score, parts) = turn_score(gs, p);
-		h = mix(h, score);
-		for v in parts {
-			h = mix(h, v);
-		}
-		h = mix(h, gs.players[p as usize].set_research(p * 3 - 1));
-		h = mix(h, gs.players[p as usize].research);
+		writeln!(
+			out,
+			"turn_score player={p} score={score} happy_citizens={} content_citizens={} territory={} future_techs={}",
+			parts[0], parts[1], parts[2], parts[3]
+		)
+		.unwrap();
+		let requested = p * 3 - 1;
+		let result = gs.players[p as usize].set_research(requested);
+		writeln!(
+			out,
+			"set_research player={p} requested={requested} result={result} selected={}",
+			gs.players[p as usize].research
+		)
+		.unwrap();
 	}
 	gs.game.random.state = 0x2468_ace0;
 	for p in 0..NP {
-		h = mix(h, anarchy_length(gs, p));
-		h = mix(h, Player::era_free_tech(gs, p, false));
-		h = mix(h, Player::era_free_tech(gs, p, true));
+		let anarchy = anarchy_length(gs, p);
+		let other_era = Player::era_free_tech(gs, p, false);
+		let this_era = Player::era_free_tech(gs, p, true);
+		writeln!(
+			out,
+			"government_and_free_tech player={p} anarchy_length={anarchy} other_era_free_tech={other_era} this_era_free_tech={this_era}"
+		)
+		.unwrap();
 	}
-	h = mix(h, gs.game.random.state as i32);
-	h = mix(h, Game::culture_to_win(gs));
+	writeln!(
+		out,
+		"random_after_free_techs state=0x{:08x}",
+		gs.game.random.state
+	)
+	.unwrap();
+	writeln!(out, "culture_to_win value={}", Game::culture_to_win(gs)).unwrap();
 	History::rank_cities(gs);
-	for v in gs.history.top_cities {
-		h = mix(h, v);
+	for (rank, city) in gs.history.top_cities.into_iter().enumerate() {
+		writeln!(out, "city_rank rank={rank} city={city}").unwrap();
 	}
 	let count = (gs.game.player_bits & !1).count_ones() as i32;
 	let turn = HistoryTurn::new_turn(gs, 3, 1940, count);
+	writeln!(
+		out,
+		"history_turn turn=3 year=1940 requested_players={count} recorded_players={}",
+		turn.count
+	)
+	.unwrap();
 	for k in 0..turn.count as usize {
-		h = mix(h, turn.players.as_ref().unwrap()[k]);
-		h = mix(h, turn.power.as_ref().unwrap()[k]);
-		h = mix(h, turn.scores.as_ref().unwrap()[k]);
-		h = mix(h, turn.cultures.as_ref().unwrap()[k]);
+		write!(
+			out,
+			"history_entry index={k} player={} power={} score={} culture={}",
+			turn.players.as_ref().unwrap()[k],
+			turn.power.as_ref().unwrap()[k],
+			turn.scores.as_ref().unwrap()[k],
+			turn.cultures.as_ref().unwrap()[k]
+		)
+		.unwrap();
 		if let Some(points) = &turn.victory_points {
-			h = mix(h, points[k]);
+			write!(out, " victory_points={}", points[k]).unwrap();
+		} else {
+			write!(out, " victory_points=none").unwrap();
 		}
+		writeln!(out).unwrap();
 	}
 	Game::update_averages(gs);
 	for p in 0..NP as usize {
 		let pl = &gs.players[p];
-		h = mix(h, pl.score.stored() as i32);
-		for v in pl.score_parts {
-			h = mix(h, v.stored() as i32);
+		writeln!(
+			out,
+			"average_score player={p} value={} bits=0x{:08x}",
+			pl.score.get(),
+			pl.score.stored()
+		)
+		.unwrap();
+		for (part, value) in pl.score_parts.into_iter().enumerate() {
+			let name = [
+				"happy_citizens",
+				"content_citizens",
+				"territory",
+				"future_techs",
+			][part];
+			writeln!(
+				out,
+				"average_score_part player={p} part={name} value={} bits=0x{:08x}",
+				value.get(),
+				value.stored()
+			)
+			.unwrap();
 		}
 	}
-	h
+	out
 }
 
-fn texts(cx: &mut Cx<'_>) -> u64 {
-	let mut h = BASIS;
+fn tables_and_texts(cx: &mut Cx<'_>) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
 		Player::recompute_auto_improvements(cx.gs, p);
 		let ph = &cx.gs.players[p as usize].hash;
-		h = mix(h, ph.count);
-		h = mix(h, ph.bucket_count);
-		h = mix(h, ph.mask as i32);
+		writeln!(
+			out,
+			"auto_improvements player={p} entries={} bucket_count={} mask=0x{:x}",
+			ph.count, ph.bucket_count, ph.mask
+		)
+		.unwrap();
 		if let Some(buckets) = &ph.buckets {
 			for i in 0..ph.bucket_count as usize {
-				h = mix(h, buckets[i].key);
-				h = mix(h, buckets[i].value as i32);
+				writeln!(
+					out,
+					"auto_improvement_bucket player={p} bucket={i} key={} value={}",
+					buckets[i].key, buckets[i].value
+				)
+				.unwrap();
 			}
 		}
 	}
-	// The growth and shrinking of a table that has buckets, as only an
-	// insert's grows one.
+	// Only insertion grows a table, so exercise explicit growth and shrinking
+	// on a table that already has buckets.
 	let mut grown = 0;
 	while grown < NP && cx.gs.players[grown as usize].hash.buckets.is_none() {
 		grown += 1;
 	}
-	h = mix(h, grown);
 	if grown < NP {
+		writeln!(out, "hash_resize player={grown}").unwrap();
 		let ph = &mut cx.gs.players[grown as usize].hash;
-		for _ in 0..3 {
+		for step in 1..=3 {
 			ph.grow_buckets();
+			writeln!(
+				out,
+				"hash_grow player={grown} step={step} bucket_count={}",
+				ph.bucket_count
+			)
+			.unwrap();
 		}
-		h = mix(h, ph.bucket_count);
-		for _ in 0..4 {
+		for step in 1..=4 {
 			ph.shrink();
-			h = mix(h, ph.bucket_count);
+			writeln!(
+				out,
+				"hash_shrink player={grown} step={step} bucket_count={}",
+				ph.bucket_count
+			)
+			.unwrap();
 		}
 		if let Some(buckets) = &ph.buckets {
 			for i in 0..ph.bucket_count as usize {
-				h = mix(h, buckets[i].key);
+				writeln!(
+					out,
+					"resized_hash_bucket player={grown} bucket={i} key={} value={}",
+					buckets[i].key, buckets[i].value
+				)
+				.unwrap();
 			}
 		}
+	} else {
+		writeln!(out, "hash_resize player=none").unwrap();
 	}
 	for k in 0..8 {
 		let pal = &mut cx.gs.palaces[k];
@@ -719,16 +933,24 @@ fn texts(cx: &mut Cx<'_>) -> u64 {
 		let mut bit = 1u32;
 		while bit != 0 {
 			pal.earn_upgrade(bit);
-			h = mix(h, pal.stage());
+			writeln!(
+				out,
+				"palace_earn_upgrade palace={k} bit=0x{bit:08x} stage={}",
+				pal.stage()
+			)
+			.unwrap();
 			if bit & 0x111 != 0 {
 				pal.built |= bit.wrapping_mul(3);
 			}
 			bit <<= 1;
 		}
 		pal.upgrade();
-		h = mix(h, pal.levels_offered);
-		h = mix(h, pal.levels_to_build);
-		h = mix(h, pal.achievements as i32);
+		writeln!(
+			out,
+			"palace_upgrade palace={k} levels_offered={} levels_to_build={} achievements=0x{:08x}",
+			pal.levels_offered, pal.levels_to_build, pal.achievements
+		)
+		.unwrap();
 	}
 	let texts = [
 		"Short",
@@ -752,24 +974,31 @@ fn texts(cx: &mut Cx<'_>) -> u64 {
 	];
 	for k in 0..8 {
 		cx.gs.players[3].copy_custom_text(fields[k], texts[k].as_bytes());
-		let got = [
+		let [adjective, noun, formal_name, leader_name, leader_title] = [
 			Player::civ_adjective(cx.gs, 3),
 			Player::civ_noun(cx, 3),
 			Player::civ_formal_name(cx, 3),
 			Player::leader_name_text(cx, 3),
 			Player::leader_title_text(cx, 3),
 		];
-		for t in got {
-			h = mix_text(h, &t);
-		}
 		let p = &cx.gs.players[3];
-		h = mix(h, p.custom_gender);
-		h = mix(h, p.custom_198);
-		h = mix(h, i32::from(p.arrays_allocated));
-		h = mix(h, i32::from(p.destroyed_by));
-		for v in p.victory_points {
-			h = mix(h, v);
-		}
+		writeln!(
+			out,
+			"custom_text step={k} field={:?} input={:?} adjective={:?} noun={:?} formal_name={:?} leader_name={:?} leader_title={:?} custom_gender={} custom_198={} arrays_allocated={} destroyed_by={} victory_points={:?}",
+			fields[k],
+			texts[k],
+			String::from_utf8_lossy(&adjective),
+			String::from_utf8_lossy(&noun),
+			String::from_utf8_lossy(&formal_name),
+			String::from_utf8_lossy(&leader_name),
+			String::from_utf8_lossy(&leader_title),
+			p.custom_gender,
+			p.custom_198,
+			p.arrays_allocated,
+			p.destroyed_by,
+			p.victory_points
+		)
+		.unwrap();
 	}
 	let nouns = [
 		"Ab",
@@ -780,25 +1009,41 @@ fn texts(cx: &mut Cx<'_>) -> u64 {
 	for (k, noun) in nouns.iter().enumerate() {
 		let p = &mut cx.gs.players[3];
 		p.copy_tech_source(k & 1 != 0, noun.as_bytes());
-		h = mix_text(h, p.tech_acquired_first_source.view());
-		h = mix_text(h, p.tech_acquired_second_source.view());
-		h = mix(h, p.acquired_tech);
-		h = mix(h, p.era);
+		writeln!(
+			out,
+			"tech_source step={k} second={} input={noun:?} first={:?} second_text={:?} acquired_tech={} era={}",
+			k & 1 != 0,
+			String::from_utf8_lossy(p.tech_acquired_first_source.view()),
+			String::from_utf8_lossy(p.tech_acquired_second_source.view()),
+			p.acquired_tech,
+			p.era
+		)
+		.unwrap();
 	}
-	h
+	out
 }
 
 /// A turn's money: the income collected, and the rates under the caps of
 /// players without cities, whose recomputes reach none.
-fn turn(gs: &mut GameState) -> u64 {
-	let mut h = BASIS;
+fn turn(gs: &mut GameState) -> String {
+	let mut out = String::new();
 	for p in 0..NP {
 		Player::collect_income(gs, p);
-		h = mix(h, gs.players[p as usize].research_bulbs);
-		h = mix(h, gs.players[p as usize].treasury());
+		writeln!(
+			out,
+			"collect_income player={p} research_bulbs={} treasury={}",
+			gs.players[p as usize].research_bulbs,
+			gs.players[p as usize].treasury()
+		)
+		.unwrap();
 		for c in 0..=gs.city_list.last {
 			if let Some(city) = find_city(gs, c) {
-				h = mix(h, gs.cities[city].status as i32);
+				writeln!(
+					out,
+					"income_city_status collector={p} city={c} status={}",
+					gs.cities[city].status
+				)
+				.unwrap();
 			}
 		}
 	}
@@ -808,11 +1053,21 @@ fn turn(gs: &mut GameState) -> u64 {
 		pl.luxury_rate = (p * 5) % 11;
 		pl.science_rate = (p * 3) % 9;
 		pl.tax_rate = p % 7;
+		let before = (pl.luxury_rate, pl.science_rate, pl.tax_rate);
 		Player::limit_rates(gs, p);
 		let pl = &gs.players[p as usize];
-		h = mix(h, pl.luxury_rate);
-		h = mix(h, pl.science_rate);
-		h = mix(h, pl.tax_rate);
+		writeln!(
+			out,
+			"limit_rates player={p} government={} before_luxury={} before_science={} before_tax={} luxury={} science={} tax={}",
+			pl.government,
+			before.0,
+			before.1,
+			before.2,
+			pl.luxury_rate,
+			pl.science_rate,
+			pl.tax_rate
+		)
+		.unwrap();
 	}
 	for p in 0..NP {
 		let pal = &mut gs.palaces[p as usize];
@@ -820,14 +1075,17 @@ fn turn(gs: &mut GameState) -> u64 {
 		pal.levels_built = p;
 		Palace::add_levels(gs, p, p);
 		let pal = &gs.palaces[p as usize];
-		h = mix(h, pal.achievements as i32);
-		h = mix(h, pal.levels_to_build);
+		writeln!(
+			out,
+			"palace_add_levels palace={p} levels_built={p} player={p} achievements=0x{:08x} levels_to_build={}",
+			pal.achievements, pal.levels_to_build
+		)
+		.unwrap();
 	}
-	h
+	out
 }
 
-#[test]
-fn player_rules_match_digests() {
+fn world() -> (Box<EngineState>, Box<GameState>, Headless) {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();
@@ -836,16 +1094,127 @@ fn player_rules_match_digests() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	let r = &mut Lcg(0x5eed_1234);
-	build(cx, r);
-	assert_eq!(queries(cx.gs), QUERIES_DIGEST, "the queries");
-	assert_eq!(builds(cx.gs), BUILDS_DIGEST, "the builds");
-	assert_eq!(economy(cx.gs), ECONOMY_DIGEST, "the economy");
-	assert_eq!(research(cx.gs), RESEARCH_DIGEST, "the research");
-	assert_eq!(choices(cx.gs), CHOICES_DIGEST, "the choices");
-	assert_eq!(texts(cx), TEXTS_DIGEST, "the texts");
-	assert_eq!(turn(cx.gs), TURN_DIGEST, "a turn's money");
-	assert_eq!(r.0, LCG_END, "the generator's draws");
+	build(cx, &mut Lcg(0x5eed_1234));
+	(es, gs, ui)
+}
+
+fn assert_expected(name: &str, actual: &str, expected: &str) {
+	for (line, (got, want)) in actual.lines().zip(expected.lines()).enumerate() {
+		assert_eq!(got, want, "{name} line {}", line + 1);
+	}
+	assert_eq!(
+		actual.lines().count(),
+		expected.lines().count(),
+		"{name} line count"
+	);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RuleGroup {
+	Queries,
+	Builds,
+	Economy,
+	Research,
+	Choices,
+	TablesAndTexts,
+	Turn,
+}
+
+/// Later groups exercise state left by earlier ones. Replay those groups from
+/// a fresh world so each test is independent without losing those transitions.
+fn rule_output(selected: RuleGroup) -> String {
+	let (mut es, mut gs, mut ui) = world();
+	let cx = &mut Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	for group in [
+		RuleGroup::Queries,
+		RuleGroup::Builds,
+		RuleGroup::Economy,
+		RuleGroup::Research,
+		RuleGroup::Choices,
+		RuleGroup::TablesAndTexts,
+		RuleGroup::Turn,
+	] {
+		let output = match group {
+			RuleGroup::Queries => queries(cx.gs),
+			RuleGroup::Builds => builds(cx.gs),
+			RuleGroup::Economy => economy(cx.gs),
+			RuleGroup::Research => research(cx.gs),
+			RuleGroup::Choices => choices(cx.gs),
+			RuleGroup::TablesAndTexts => tables_and_texts(cx),
+			RuleGroup::Turn => turn(cx.gs),
+		};
+		if group == selected {
+			return output;
+		}
+	}
+	unreachable!()
+}
+
+#[test]
+fn player_queries_match_expected() {
+	assert_expected(
+		"queries.txt",
+		&rule_output(RuleGroup::Queries),
+		include_str!("tests/queries.txt"),
+	);
+}
+
+#[test]
+fn player_build_rules_match_expected() {
+	assert_expected(
+		"builds.txt",
+		&rule_output(RuleGroup::Builds),
+		include_str!("tests/builds.txt"),
+	);
+}
+
+#[test]
+fn player_economy_matches_expected() {
+	assert_expected(
+		"economy.txt",
+		&rule_output(RuleGroup::Economy),
+		include_str!("tests/economy.txt"),
+	);
+}
+
+#[test]
+fn player_research_matches_expected() {
+	assert_expected(
+		"research.txt",
+		&rule_output(RuleGroup::Research),
+		include_str!("tests/research.txt"),
+	);
+}
+
+#[test]
+fn player_choices_and_scores_match_expected() {
+	assert_expected(
+		"choices.txt",
+		&rule_output(RuleGroup::Choices),
+		include_str!("tests/choices.txt"),
+	);
+}
+
+#[test]
+fn player_tables_palaces_and_text_match_expected() {
+	assert_expected(
+		"tables_and_texts.txt",
+		&rule_output(RuleGroup::TablesAndTexts),
+		include_str!("tests/tables_and_texts.txt"),
+	);
+}
+
+#[test]
+fn player_turn_updates_match_expected() {
+	assert_expected(
+		"turn.txt",
+		&rule_output(RuleGroup::Turn),
+		include_str!("tests/turn.txt"),
+	);
 }
 
 /// A tech past the game's masks is known by no one, and a player's arrays

@@ -1,15 +1,14 @@
-//! Digest tests (FNV-1a 64) for AI gold makeweights and markup over a grid of
-//! treasuries, values, difficulties, and flags, with game RNG draws between
-//! calls.
+//! Expected-output tests for AI gold makeweights and markup over a grid of
+//! treasuries, values, difficulties, and flags. Markup output includes the game
+//! RNG state after each call.
 
-use civ3_base::hash::{FNV_BASIS, fnv1a64};
 use civ3_engine::state::EngineState;
 
 use crate::player::Player;
 use crate::state::{GameState, player_mut};
 
-const EXPECTED_GOLD: u64 = 0x9b67_6343_c4e7_6ac4;
-const EXPECTED_MARKUP: u64 = 0x1a58_c8a5_f4b0_308e;
+const EXPECTED_GOLD: &str = include_str!("expected_gold.txt");
+const EXPECTED_MARKUP: &str = include_str!("expected_markup.txt");
 
 fn put(s: &mut String, text: std::fmt::Arguments<'_>) {
 	use std::fmt::Write;
@@ -37,13 +36,18 @@ fn gold_makeweights_match_expected() {
 					Player::ai_add_gold(&mut gs, 2, &mut g, &mut h, &mut n, round != 0, false);
 					put(
 						&mut s,
-						format_args!("g{treasury} {have} {need} {round} {g} {h} {n}\n"),
+						format_args!(
+							"treasury={treasury} have={have} need={need} round={round} gold={g} have_after={h} need_after={n}\n"
+						),
 					);
 				}
 			}
 		}
 	}
-	assert_eq!(fnv1a64(s.as_bytes(), FNV_BASIS), EXPECTED_GOLD);
+	for (line, (got, want)) in s.lines().zip(EXPECTED_GOLD.lines()).enumerate() {
+		assert_eq!(got, want, "line {}", line + 1);
+	}
+	assert_eq!(s.lines().count(), EXPECTED_GOLD.lines().count());
 }
 
 /// Player 1's markup of values to player 2 without its attitude, haggling
@@ -63,12 +67,15 @@ fn markups_match_expected() {
 				put(
 					&mut s,
 					format_args!(
-						"a{difficulty} {value} {haggle} {v} {}\n",
+						"difficulty={difficulty} value={value} haggle={haggle} adjusted={v} rng={}\n",
 						gs.game.random.state
 					),
 				);
 			}
 		}
 	}
-	assert_eq!(fnv1a64(s.as_bytes(), FNV_BASIS), EXPECTED_MARKUP);
+	for (line, (got, want)) in s.lines().zip(EXPECTED_MARKUP.lines()).enumerate() {
+		assert_eq!(got, want, "line {}", line + 1);
+	}
+	assert_eq!(s.lines().count(), EXPECTED_MARKUP.lines().count());
 }

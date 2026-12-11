@@ -1,5 +1,6 @@
-//! Checks the diplomacy screen's tradable lists, deal texts, offer parameters,
-//! and drawing on committed saves against expected FNV-1a 64 digests.
+//! Checks the diplomacy screen's tradable lists, deal texts, and offer
+//! parameters on committed saves against readable expected text, and its
+//! drawing against expected FNV-1a 64 pixel digests.
 //!
 //! For each save, resets the screen with generated category and item names,
 //! selects the first human player, and for each rival player assembles
@@ -9,12 +10,15 @@
 //! texts, and offer parameters 0 and 1, followed by network-style mutual/gold
 //! offer additions, retraction, and table clear. Skipped without `CIV3_DIR`;
 //! `CIV3R_DIPLOMACY_TEXT` optionally writes each save's text to a directory
-//! for inspection.
+//! for inspection. Repeated item flags are run-length encoded, and non-UTF-8
+//! game text is escaped losslessly.
 //!
 //! The draw test renders each screen section onto a 1024x768 16-bit surface
 //! cleared white (using a 14-point Ahem font table and empty sprites) for the
 //! first two rivals across three saves, checking FNV-1a 64 digests of the
 //! surface pixels row by row.
+
+use std::fmt::Write as _;
 
 use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use civ3_engine::drawing::DrawingFontTable;
@@ -83,50 +87,80 @@ fn setup(cx: &mut UiCx<'_>, id: WindowId) {
 	DiplomacyForm::reset_form(cx, id);
 }
 
-fn dump(cx: &UiCx<'_>, id: WindowId, out: &mut Vec<u8>, tag: &str, p: i32) {
+fn dump(cx: &UiCx<'_>, id: WindowId, out: &mut Vec<u8>, phase: &str, p: i32) {
 	let f = form(cx, id);
-	let mut line = format!("{tag} {p}");
+	let mut text = format!("phase={phase} player={p}\n");
 	for k in 0..11usize {
-		line += &format!(
-			" {},{},{},{}",
+		write!(
+			text,
+			"  category={k} our_open={} their_open={} our_count={} their_count={} item_flags=[",
 			f.our_open[k], f.their_open[k], f.our_counts[k], f.their_counts[k]
-		);
-		let mut flags = Vec::new();
+		)
+		.unwrap();
 		if let Some(items) = &f.items[k] {
-			for item in items.iter().take(list_count(cx, k as i32)) {
-				flags.push(
-					item.ours
-						| item.ours_tradable << 1
-						| item.theirs << 2
-						| item.theirs_tradable << 3,
-				);
-				flags.push(item.offered as u8);
+			let mut flags = items
+				.iter()
+				.take(list_count(cx, k as i32))
+				.map(|item| {
+					[
+						u32::from(item.ours),
+						u32::from(item.ours_tradable),
+						u32::from(item.theirs),
+						u32::from(item.theirs_tradable),
+						item.offered,
+					]
+				})
+				.peekable();
+			let mut first = true;
+			while let Some(flag) = flags.next() {
+				let mut count = 1;
+				while flags.peek() == Some(&flag) {
+					flags.next();
+					count += 1;
+				}
+				if !first {
+					text.push(' ');
+				}
+				first = false;
+				write!(
+					text,
+					"{}/{}/{}/{}/{}",
+					flag[0], flag[1], flag[2], flag[3], flag[4]
+				)
+				.unwrap();
+				if count > 1 {
+					write!(text, "*{count}").unwrap();
+				}
 			}
 		}
-		line += &format!(":{:016x}", fnv1a64(&flags, FNV_BASIS));
+		text.push_str("]\n");
 	}
-	out.extend_from_slice(line.as_bytes());
-	out.push(b'\n');
 	for ours in [false, true] {
 		let other = f.other as usize;
-		let list = if ours {
-			&f.our_offers[other]
+		let (side, list) = if ours {
+			("our_offers", &f.our_offers[other])
 		} else {
-			&f.their_offers[other]
+			("their_offers", &f.their_offers[other])
 		};
-		let mut line = format!("  {} {}", if ours { "ours" } else { "theirs" }, list.count);
-		for [kind, sub, amount] in items_of(list) {
-			line += &format!(" {kind}/{sub}/{amount}");
+		write!(text, "  {side} count={} items=[", list.count).unwrap();
+		for (index, [kind, sub, amount]) in items_of(list).into_iter().enumerate() {
+			if index > 0 {
+				text.push(' ');
+			}
+			write!(text, "{kind}/{sub}/{amount}").unwrap();
 		}
-		out.extend_from_slice(line.as_bytes());
-		out.push(b'\n');
+		text.push_str("]\n");
 	}
+	out.extend_from_slice(text.as_bytes());
 }
 
-/// A line of `label` and the game's text, as it is, bytes of CP1252.
+/// A line of `label` and the game's text, escaping non-UTF-8 bytes losslessly.
 fn text_line(out: &mut Vec<u8>, label: &str, text: &[u8]) {
 	out.extend_from_slice(label.as_bytes());
-	out.extend_from_slice(text);
+	match std::str::from_utf8(text) {
+		Ok(text) => out.extend_from_slice(text.as_bytes()),
+		Err(_) => out.extend(text.escape_ascii()),
+	}
 	out.push(b'\n');
 }
 
@@ -144,7 +178,12 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 	}
 	let screen = cx.ui.main_screen.id;
 	cx.ui.windows.part_mut::<MainScreen>(screen).screen_player = me;
-	let mut out = format!("save {save} me {me}\n").into_bytes();
+	let mut out = format!(
+		"# item_flags entries are ours/ours_tradable/theirs/theirs_tradable/offered; *N repeats an entry.\n\
+		 # offer items are kind/subkind/amount.\n\
+		 save={save} human_player={me}\n"
+	)
+	.into_bytes();
 	for p in 1..32 {
 		let player_id = cx.gs.players[p as usize].id;
 		if p == me || cx.gs.game.player_bits & (1u32 << (player_id as u32 & 31)) == 0 {
@@ -158,7 +197,7 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		cx.gs.game.random.state = 1;
 		cx.es.rand.srand(1);
 		DiplomacyForm::assemble_tradable_items(cx, id);
-		dump(cx, id, &mut out, "a", p);
+		dump(cx, id, &mut out, "assembled", p);
 		for ours in [false, true] {
 			for k in 0..11 {
 				let count = list_count(cx, k);
@@ -184,13 +223,13 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		offers_mut(cx, id, true).append(7, 1, treasury + 1);
 		offers_mut(cx, id, false).append(9, 0x1ff, 0);
 		DiplomacyForm::assemble_tradable_items(cx, id);
-		dump(cx, id, &mut out, "b", p);
+		dump(cx, id, &mut out, "offers_added", p);
 		for ours in [false, true] {
 			let list: TripleList = crate::diplomacy_text::offers(cx, id, ours).clone();
 			for [kind, sub, amount] in items_of(&list) {
 				let mut deal = Vec::new();
 				DiplomacyForm::deal_item_text(cx, id, &mut deal, kind, sub, amount);
-				text_line(&mut out, "  t ", &deal);
+				text_line(&mut out, "  deal_text=", &deal);
 			}
 		}
 		let theirs = crate::diplomacy_text::offers(cx, id, false).clone();
@@ -198,8 +237,8 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		let ours = crate::diplomacy_text::offers(cx, id, true).clone();
 		DiplomacyForm::param_offers(cx, id, 1, &ours, false);
 		let (first, second) = (cx.es.entered_text[0], cx.es.entered_text[1]);
-		text_line(&mut out, "  p0 ", first.view());
-		text_line(&mut out, "  p1 ", second.view());
+		text_line(&mut out, "  offer_parameters_0=", first.view());
+		text_line(&mut out, "  offer_parameters_1=", second.view());
 		// The network game's table: a mutual offer and one of each side, the
 		// mutual one taken back by us, then the table cleared.
 		let mut q = 1;
@@ -210,7 +249,7 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		DiplomacyForm::offer_one(cx, id, 7, 0, 5, me);
 		DiplomacyForm::offer_one(cx, id, 7, 0, 6, p);
 		DiplomacyForm::offer_one(cx, id, 7, 0, 6, p);
-		dump(cx, id, &mut out, "n", p);
+		dump(cx, id, &mut out, "network_offers", p);
 		let list = crate::diplomacy_text::offers(cx, id, true);
 		let mut offer = None;
 		let mut node = list.head;
@@ -224,10 +263,10 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		if let Some(offer) = offer {
 			DiplomacyForm::withdraw_mutual(cx, id, 2, q, offer, me);
 		}
-		dump(cx, id, &mut out, "w", p);
+		dump(cx, id, &mut out, "mutual_withdrawn", p);
 		DiplomacyForm::clear_deal(cx, id);
-		dump(cx, id, &mut out, "c", p);
-		out.extend_from_slice(format!("  drawn {}\n", form(cx, id).drawn).as_bytes());
+		dump(cx, id, &mut out, "cleared", p);
+		out.extend_from_slice(format!("drawn={}\n", form(cx, id).drawn).as_bytes());
 		form_mut(cx, id).drawn = 0;
 		offers_mut(cx, id, false).clear();
 		offers_mut(cx, id, true).clear();
@@ -281,26 +320,30 @@ fn lists_and_deal_texts_match_expected() {
 	};
 	let install = std::fs::canonicalize(install).unwrap();
 	let texts = std::env::var_os("CIV3R_DIPLOMACY_TEXT").map(std::path::PathBuf::from);
-	// Each save's text's line count and digest.
-	for (file, expected_lines, digest) in [
-		("benchmark_civ3complete.SAV", 179, 0x0a67_ce68_914f_58b4u64),
-		("trade_freeze.SAV", 156, 0x1774_13ff_9846_3dd3),
-		("hotseat_ai_meeting.SAV", 46, 0x309c_b632_b5c2_4735),
-		("pacific_victory_points.SAV", 116, 0x1dd4_f6fc_a985_89dc),
+	for (file, expected) in [
+		(
+			"benchmark_civ3complete.SAV",
+			include_str!("expected/benchmark_civ3complete.txt"),
+		),
+		(
+			"trade_freeze.SAV",
+			include_str!("expected/trade_freeze.txt"),
+		),
+		(
+			"hotseat_ai_meeting.SAV",
+			include_str!("expected/hotseat_ai_meeting.txt"),
+		),
+		(
+			"pacific_victory_points.SAV",
+			include_str!("expected/pacific_victory_points.txt"),
+		),
 	] {
 		let out = with_save(&install, "lists", file, |cx, _| run_save(cx, file));
 		if let Some(texts) = &texts {
 			std::fs::write(texts.join(format!("{file}.txt")), &out).unwrap();
 		}
-		let lines = out.iter().filter(|&&b| b == b'\n').count();
-		let got = (lines, fnv1a64(&out, FNV_BASIS));
-		assert_eq!(
-			got,
-			(expected_lines, digest),
-			"{file}: {} {:#018x}",
-			got.0,
-			got.1
-		);
+		let actual = String::from_utf8(out).unwrap();
+		assert_eq!(actual, expected, "{file}");
 	}
 }
 

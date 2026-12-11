@@ -1,0 +1,2256 @@
+has_tech player=0 tech=-1 known=true
+has_tech player=0 tech=0 known=false
+has_tech player=0 tech=1 known=false
+has_tech player=0 tech=2 known=true
+has_tech player=0 tech=3 known=false
+has_tech player=0 tech=4 known=true
+has_tech player=0 tech=5 known=false
+has_tech player=0 tech=6 known=true
+has_tech player=0 tech=7 known=true
+has_tech player=0 tech=8 known=true
+has_tech player=0 tech=9 known=true
+has_tech player=0 tech=10 known=false
+has_tech player=0 tech=11 known=true
+has_tech player=0 tech=12 known=false
+has_tech player=0 tech=13 known=false
+has_tech player=0 tech=14 known=false
+has_tech player=0 tech=15 known=true
+has_tech player=0 tech=16 known=false
+has_tech player=0 tech=17 known=false
+has_tech player=0 tech=18 known=false
+has_tech player=0 tech=19 known=true
+has_tech player=0 tech=20 known=false
+has_tech player=0 tech=21 known=true
+has_tech player=0 tech=22 known=true
+has_tech player=0 tech=23 known=true
+has_tech player=0 tech=24 known=false
+knows_tech_with_flags player=0 flags=0x0 known=true
+knows_tech_with_flags player=0 flags=0x1 known=true
+knows_tech_with_flags player=0 flags=0x20000 known=true
+knows_tech_with_flags player=0 flags=0x400000 known=true
+knows_tech_with_flags player=0 flags=0x2001 known=true
+wonder_count player=0 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=0 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=0 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=0 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=0 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=0 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=0 building=-1 doubles_happiness=false
+wonder player=0 building=0 doubles_happiness=false present=false
+wonder player=0 building=1 doubles_happiness=false present=false
+wonder player=0 building=2 doubles_happiness=false present=false
+wonder player=0 building=3 doubles_happiness=false present=false
+wonder player=0 building=4 doubles_happiness=false present=false
+wonder player=0 building=5 doubles_happiness=false present=false
+wonder player=0 building=6 doubles_happiness=false present=false
+wonder player=0 building=7 doubles_happiness=false present=false
+wonder player=0 building=8 doubles_happiness=false present=false
+wonder player=0 building=9 doubles_happiness=false present=false
+wonder player=0 building=10 doubles_happiness=false present=false
+wonder player=0 building=11 doubles_happiness=false present=false
+wonder player=0 building=12 doubles_happiness=false present=false
+wonder player=0 building=13 doubles_happiness=false present=false
+wonder player=0 building=14 doubles_happiness=false present=false
+wonder player=0 building=15 doubles_happiness=false present=false
+wonder player=0 building=16 doubles_happiness=false present=false
+wonder player=0 building=17 doubles_happiness=false present=false
+wonder player=0 building=18 doubles_happiness=false present=false
+wonder player=0 building=19 doubles_happiness=false present=false
+wonder player=0 building=20 doubles_happiness=false present=false
+wonder player=0 building=21 doubles_happiness=false present=false
+wonder player=0 building=22 doubles_happiness=false present=false
+wonder player=0 building=23 doubles_happiness=false present=false
+tile_visibility player=0 x=0 y=0 visible=true
+tile_visibility player=0 x=2 y=0 visible=true
+tile_visibility player=0 x=4 y=0 visible=false
+tile_visibility player=0 x=6 y=0 visible=true
+tile_visibility player=0 x=8 y=0 visible=true
+tile_visibility player=0 x=10 y=0 visible=true
+tile_visibility player=0 x=1 y=1 visible=true
+tile_visibility player=0 x=3 y=1 visible=true
+tile_visibility player=0 x=5 y=1 visible=true
+tile_visibility player=0 x=7 y=1 visible=true
+tile_visibility player=0 x=9 y=1 visible=false
+tile_visibility player=0 x=11 y=1 visible=true
+tile_visibility player=0 x=0 y=2 visible=true
+tile_visibility player=0 x=2 y=2 visible=true
+tile_visibility player=0 x=4 y=2 visible=true
+tile_visibility player=0 x=6 y=2 visible=true
+tile_visibility player=0 x=8 y=2 visible=true
+tile_visibility player=0 x=10 y=2 visible=true
+tile_visibility player=0 x=1 y=3 visible=true
+tile_visibility player=0 x=3 y=3 visible=true
+tile_visibility player=0 x=5 y=3 visible=false
+tile_visibility player=0 x=7 y=3 visible=true
+tile_visibility player=0 x=9 y=3 visible=true
+tile_visibility player=0 x=11 y=3 visible=true
+tile_visibility player=0 x=0 y=4 visible=true
+tile_visibility player=0 x=2 y=4 visible=true
+tile_visibility player=0 x=4 y=4 visible=true
+tile_visibility player=0 x=6 y=4 visible=true
+tile_visibility player=0 x=8 y=4 visible=true
+tile_visibility player=0 x=10 y=4 visible=true
+tile_visibility player=0 x=1 y=5 visible=true
+tile_visibility player=0 x=3 y=5 visible=true
+tile_visibility player=0 x=5 y=5 visible=true
+tile_visibility player=0 x=7 y=5 visible=true
+tile_visibility player=0 x=9 y=5 visible=true
+tile_visibility player=0 x=11 y=5 visible=true
+tile_visibility player=0 x=0 y=6 visible=true
+tile_visibility player=0 x=2 y=6 visible=true
+tile_visibility player=0 x=4 y=6 visible=true
+tile_visibility player=0 x=6 y=6 visible=true
+tile_visibility player=0 x=8 y=6 visible=true
+tile_visibility player=0 x=10 y=6 visible=true
+tile_visibility player=0 x=1 y=7 visible=true
+tile_visibility player=0 x=3 y=7 visible=true
+tile_visibility player=0 x=5 y=7 visible=true
+tile_visibility player=0 x=7 y=7 visible=true
+tile_visibility player=0 x=9 y=7 visible=true
+tile_visibility player=0 x=11 y=7 visible=true
+happiness player=0 value=-3
+units_at player=0 state=0 x=0 y=0 count=0
+units_at player=0 state=0 x=2 y=1 count=0
+units_at player=0 state=0 x=4 y=2 count=0
+units_at player=0 state=0 x=6 y=3 count=0
+units_at player=0 state=0 x=8 y=4 count=0
+units_at player=0 state=0 x=10 y=5 count=0
+units_on_landmass player=0 state=0 landmass=-1 count=0
+units_on_landmass player=0 state=0 landmass=0 count=0
+units_on_landmass player=0 state=0 landmass=1 count=0
+units_on_landmass player=0 state=0 landmass=2 count=0
+units_on_landmass player=0 state=0 landmass=3 count=0
+units_at player=0 state=3 x=0 y=0 count=0
+units_at player=0 state=3 x=2 y=1 count=0
+units_at player=0 state=3 x=4 y=2 count=0
+units_at player=0 state=3 x=6 y=3 count=0
+units_at player=0 state=3 x=8 y=4 count=0
+units_at player=0 state=3 x=10 y=5 count=0
+units_on_landmass player=0 state=3 landmass=-1 count=0
+units_on_landmass player=0 state=3 landmass=0 count=0
+units_on_landmass player=0 state=3 landmass=1 count=1
+units_on_landmass player=0 state=3 landmass=2 count=0
+units_on_landmass player=0 state=3 landmass=3 count=0
+units_at player=0 state=6 x=0 y=0 count=0
+units_at player=0 state=6 x=2 y=1 count=0
+units_at player=0 state=6 x=4 y=2 count=0
+units_at player=0 state=6 x=6 y=3 count=0
+units_at player=0 state=6 x=8 y=4 count=0
+units_at player=0 state=6 x=10 y=5 count=0
+units_on_landmass player=0 state=6 landmass=-1 count=0
+units_on_landmass player=0 state=6 landmass=0 count=0
+units_on_landmass player=0 state=6 landmass=1 count=0
+units_on_landmass player=0 state=6 landmass=2 count=0
+units_on_landmass player=0 state=6 landmass=3 count=0
+units_at player=0 state=9 x=0 y=0 count=0
+units_at player=0 state=9 x=2 y=1 count=0
+units_at player=0 state=9 x=4 y=2 count=0
+units_at player=0 state=9 x=6 y=3 count=0
+units_at player=0 state=9 x=8 y=4 count=0
+units_at player=0 state=9 x=10 y=5 count=0
+units_on_landmass player=0 state=9 landmass=-1 count=0
+units_on_landmass player=0 state=9 landmass=0 count=0
+units_on_landmass player=0 state=9 landmass=1 count=0
+units_on_landmass player=0 state=9 landmass=2 count=0
+units_on_landmass player=0 state=9 landmass=3 count=0
+units_at player=0 state=12 x=0 y=0 count=0
+units_at player=0 state=12 x=2 y=1 count=0
+units_at player=0 state=12 x=4 y=2 count=0
+units_at player=0 state=12 x=6 y=3 count=0
+units_at player=0 state=12 x=8 y=4 count=0
+units_at player=0 state=12 x=10 y=5 count=0
+units_on_landmass player=0 state=12 landmass=-1 count=0
+units_on_landmass player=0 state=12 landmass=0 count=0
+units_on_landmass player=0 state=12 landmass=1 count=0
+units_on_landmass player=0 state=12 landmass=2 count=0
+units_on_landmass player=0 state=12 landmass=3 count=0
+units_at player=0 state=15 x=0 y=0 count=0
+units_at player=0 state=15 x=2 y=1 count=0
+units_at player=0 state=15 x=4 y=2 count=0
+units_at player=0 state=15 x=6 y=3 count=0
+units_at player=0 state=15 x=8 y=4 count=0
+units_at player=0 state=15 x=10 y=5 count=0
+units_on_landmass player=0 state=15 landmass=-1 count=0
+units_on_landmass player=0 state=15 landmass=0 count=0
+units_on_landmass player=0 state=15 landmass=1 count=0
+units_on_landmass player=0 state=15 landmass=2 count=0
+units_on_landmass player=0 state=15 landmass=3 count=0
+units_at player=0 state=18 x=0 y=0 count=0
+units_at player=0 state=18 x=2 y=1 count=0
+units_at player=0 state=18 x=4 y=2 count=0
+units_at player=0 state=18 x=6 y=3 count=0
+units_at player=0 state=18 x=8 y=4 count=0
+units_at player=0 state=18 x=10 y=5 count=0
+units_on_landmass player=0 state=18 landmass=-1 count=0
+units_on_landmass player=0 state=18 landmass=0 count=0
+units_on_landmass player=0 state=18 landmass=1 count=0
+units_on_landmass player=0 state=18 landmass=2 count=0
+units_on_landmass player=0 state=18 landmass=3 count=0
+capital_landmass player=0 landmass=1
+landmass_occupancy player=0 landmass=0 rivals=5 foreign_cities=3
+landmass_occupancy player=0 landmass=1 rivals=6 foreign_cities=4
+landmass_occupancy player=0 landmass=2 rivals=6 foreign_cities=3
+hostile_unit player=0 unit=0 hostile=true
+hostile_unit player=0 unit=1 hostile=true
+hostile_unit player=0 unit=2 hostile=true
+hostile_unit player=0 unit=3 hostile=true
+hostile_unit player=0 unit=4 hostile=false
+hostile_unit player=0 unit=5 hostile=true
+hostile_unit player=0 unit=6 hostile=true
+hostile_unit player=0 unit=7 hostile=false
+hostile_unit player=0 unit=8 hostile=true
+hostile_unit player=0 unit=9 hostile=true
+hostile_unit player=0 unit=10 hostile=true
+hostile_unit player=0 unit=11 hostile=true
+hostile_unit player=0 unit=12 hostile=true
+hostile_unit player=0 unit=13 hostile=true
+hostile_unit player=0 unit=14 hostile=true
+hostile_unit player=0 unit=15 hostile=true
+hostile_unit player=0 unit=16 hostile=false
+hostile_unit player=0 unit=17 hostile=true
+hostile_unit player=0 unit=18 hostile=true
+hostile_unit player=0 unit=19 hostile=true
+hostile_unit player=0 unit=20 hostile=true
+hostile_unit player=0 unit=21 hostile=true
+hostile_unit player=0 unit=22 hostile=true
+hostile_unit player=0 unit=23 hostile=true
+viewer_has_tech viewer=-1 tech=-1 known=true
+viewer_has_tech viewer=-1 tech=0 known=false
+viewer_has_tech viewer=-1 tech=1 known=false
+viewer_has_tech viewer=-1 tech=2 known=true
+viewer_has_tech viewer=-1 tech=3 known=false
+viewer_has_tech viewer=-1 tech=4 known=true
+viewer_has_tech viewer=-1 tech=5 known=false
+viewer_has_tech viewer=-1 tech=6 known=true
+viewer_has_tech viewer=-1 tech=7 known=true
+viewer_has_tech viewer=-1 tech=8 known=true
+viewer_has_tech viewer=-1 tech=9 known=true
+viewer_has_tech viewer=-1 tech=10 known=false
+viewer_has_tech viewer=-1 tech=11 known=true
+viewer_has_tech viewer=-1 tech=12 known=false
+viewer_has_tech viewer=-1 tech=13 known=false
+viewer_has_tech viewer=-1 tech=14 known=false
+viewer_has_tech viewer=-1 tech=15 known=true
+viewer_has_tech viewer=-1 tech=16 known=false
+viewer_has_tech viewer=-1 tech=17 known=false
+viewer_has_tech viewer=-1 tech=18 known=false
+viewer_has_tech viewer=-1 tech=19 known=true
+viewer_has_tech viewer=-1 tech=20 known=false
+viewer_has_tech viewer=-1 tech=21 known=true
+viewer_has_tech viewer=-1 tech=22 known=true
+viewer_has_tech viewer=-1 tech=23 known=true
+viewer_has_tech viewer=-1 tech=24 known=false
+has_tech player=1 tech=-1 known=true
+has_tech player=1 tech=0 known=true
+has_tech player=1 tech=1 known=true
+has_tech player=1 tech=2 known=true
+has_tech player=1 tech=3 known=true
+has_tech player=1 tech=4 known=true
+has_tech player=1 tech=5 known=false
+has_tech player=1 tech=6 known=true
+has_tech player=1 tech=7 known=false
+has_tech player=1 tech=8 known=false
+has_tech player=1 tech=9 known=true
+has_tech player=1 tech=10 known=true
+has_tech player=1 tech=11 known=true
+has_tech player=1 tech=12 known=false
+has_tech player=1 tech=13 known=false
+has_tech player=1 tech=14 known=false
+has_tech player=1 tech=15 known=false
+has_tech player=1 tech=16 known=false
+has_tech player=1 tech=17 known=true
+has_tech player=1 tech=18 known=false
+has_tech player=1 tech=19 known=true
+has_tech player=1 tech=20 known=false
+has_tech player=1 tech=21 known=true
+has_tech player=1 tech=22 known=true
+has_tech player=1 tech=23 known=false
+has_tech player=1 tech=24 known=false
+knows_tech_with_flags player=1 flags=0x0 known=true
+knows_tech_with_flags player=1 flags=0x1 known=true
+knows_tech_with_flags player=1 flags=0x20000 known=true
+knows_tech_with_flags player=1 flags=0x400000 known=true
+knows_tech_with_flags player=1 flags=0x2001 known=true
+wonder_count player=1 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=1 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=1 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=1 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=1 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=1 flags=0x2000 wonder_flag_count=1 small_wonder_flag_count=0 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=1 building=-1 doubles_happiness=false
+wonder player=1 building=0 doubles_happiness=false present=false
+wonder player=1 building=1 doubles_happiness=false present=false
+wonder player=1 building=2 doubles_happiness=false present=false
+wonder player=1 building=3 doubles_happiness=false present=false
+wonder player=1 building=4 doubles_happiness=false present=false
+wonder player=1 building=5 doubles_happiness=false present=false
+wonder player=1 building=6 doubles_happiness=false present=false
+wonder player=1 building=7 doubles_happiness=false present=false
+wonder player=1 building=8 doubles_happiness=false present=false
+wonder player=1 building=9 doubles_happiness=false present=false
+wonder player=1 building=10 doubles_happiness=false present=false
+wonder player=1 building=11 doubles_happiness=false present=false
+wonder player=1 building=12 doubles_happiness=false present=false
+wonder player=1 building=13 doubles_happiness=false present=false
+wonder player=1 building=14 doubles_happiness=false present=false
+wonder player=1 building=15 doubles_happiness=false present=false
+wonder player=1 building=16 doubles_happiness=false present=false
+wonder player=1 building=17 doubles_happiness=false present=true
+wonder player=1 building=18 doubles_happiness=false present=false
+wonder player=1 building=19 doubles_happiness=false present=false
+wonder player=1 building=20 doubles_happiness=false present=false
+wonder player=1 building=21 doubles_happiness=false present=false
+wonder player=1 building=22 doubles_happiness=false present=false
+wonder player=1 building=23 doubles_happiness=false present=false
+tile_visibility player=1 x=0 y=0 visible=true
+tile_visibility player=1 x=2 y=0 visible=false
+tile_visibility player=1 x=4 y=0 visible=false
+tile_visibility player=1 x=6 y=0 visible=true
+tile_visibility player=1 x=8 y=0 visible=true
+tile_visibility player=1 x=10 y=0 visible=true
+tile_visibility player=1 x=1 y=1 visible=true
+tile_visibility player=1 x=3 y=1 visible=true
+tile_visibility player=1 x=5 y=1 visible=true
+tile_visibility player=1 x=7 y=1 visible=true
+tile_visibility player=1 x=9 y=1 visible=true
+tile_visibility player=1 x=11 y=1 visible=true
+tile_visibility player=1 x=0 y=2 visible=true
+tile_visibility player=1 x=2 y=2 visible=true
+tile_visibility player=1 x=4 y=2 visible=true
+tile_visibility player=1 x=6 y=2 visible=true
+tile_visibility player=1 x=8 y=2 visible=true
+tile_visibility player=1 x=10 y=2 visible=true
+tile_visibility player=1 x=1 y=3 visible=true
+tile_visibility player=1 x=3 y=3 visible=true
+tile_visibility player=1 x=5 y=3 visible=true
+tile_visibility player=1 x=7 y=3 visible=true
+tile_visibility player=1 x=9 y=3 visible=true
+tile_visibility player=1 x=11 y=3 visible=false
+tile_visibility player=1 x=0 y=4 visible=true
+tile_visibility player=1 x=2 y=4 visible=true
+tile_visibility player=1 x=4 y=4 visible=true
+tile_visibility player=1 x=6 y=4 visible=true
+tile_visibility player=1 x=8 y=4 visible=true
+tile_visibility player=1 x=10 y=4 visible=true
+tile_visibility player=1 x=1 y=5 visible=true
+tile_visibility player=1 x=3 y=5 visible=true
+tile_visibility player=1 x=5 y=5 visible=true
+tile_visibility player=1 x=7 y=5 visible=true
+tile_visibility player=1 x=9 y=5 visible=false
+tile_visibility player=1 x=11 y=5 visible=true
+tile_visibility player=1 x=0 y=6 visible=false
+tile_visibility player=1 x=2 y=6 visible=true
+tile_visibility player=1 x=4 y=6 visible=true
+tile_visibility player=1 x=6 y=6 visible=true
+tile_visibility player=1 x=8 y=6 visible=true
+tile_visibility player=1 x=10 y=6 visible=true
+tile_visibility player=1 x=1 y=7 visible=true
+tile_visibility player=1 x=3 y=7 visible=true
+tile_visibility player=1 x=5 y=7 visible=true
+tile_visibility player=1 x=7 y=7 visible=true
+tile_visibility player=1 x=9 y=7 visible=false
+tile_visibility player=1 x=11 y=7 visible=true
+happiness player=1 value=2
+units_at player=1 state=0 x=0 y=0 count=0
+units_at player=1 state=0 x=2 y=1 count=0
+units_at player=1 state=0 x=4 y=2 count=0
+units_at player=1 state=0 x=6 y=3 count=0
+units_at player=1 state=0 x=8 y=4 count=0
+units_at player=1 state=0 x=10 y=5 count=0
+units_on_landmass player=1 state=0 landmass=-1 count=0
+units_on_landmass player=1 state=0 landmass=0 count=0
+units_on_landmass player=1 state=0 landmass=1 count=0
+units_on_landmass player=1 state=0 landmass=2 count=0
+units_on_landmass player=1 state=0 landmass=3 count=0
+units_at player=1 state=3 x=0 y=0 count=0
+units_at player=1 state=3 x=2 y=1 count=0
+units_at player=1 state=3 x=4 y=2 count=0
+units_at player=1 state=3 x=6 y=3 count=0
+units_at player=1 state=3 x=8 y=4 count=0
+units_at player=1 state=3 x=10 y=5 count=0
+units_on_landmass player=1 state=3 landmass=-1 count=0
+units_on_landmass player=1 state=3 landmass=0 count=0
+units_on_landmass player=1 state=3 landmass=1 count=0
+units_on_landmass player=1 state=3 landmass=2 count=0
+units_on_landmass player=1 state=3 landmass=3 count=0
+units_at player=1 state=6 x=0 y=0 count=0
+units_at player=1 state=6 x=2 y=1 count=0
+units_at player=1 state=6 x=4 y=2 count=0
+units_at player=1 state=6 x=6 y=3 count=0
+units_at player=1 state=6 x=8 y=4 count=0
+units_at player=1 state=6 x=10 y=5 count=0
+units_on_landmass player=1 state=6 landmass=-1 count=0
+units_on_landmass player=1 state=6 landmass=0 count=0
+units_on_landmass player=1 state=6 landmass=1 count=0
+units_on_landmass player=1 state=6 landmass=2 count=0
+units_on_landmass player=1 state=6 landmass=3 count=0
+units_at player=1 state=9 x=0 y=0 count=0
+units_at player=1 state=9 x=2 y=1 count=0
+units_at player=1 state=9 x=4 y=2 count=0
+units_at player=1 state=9 x=6 y=3 count=0
+units_at player=1 state=9 x=8 y=4 count=0
+units_at player=1 state=9 x=10 y=5 count=0
+units_on_landmass player=1 state=9 landmass=-1 count=0
+units_on_landmass player=1 state=9 landmass=0 count=0
+units_on_landmass player=1 state=9 landmass=1 count=0
+units_on_landmass player=1 state=9 landmass=2 count=0
+units_on_landmass player=1 state=9 landmass=3 count=0
+units_at player=1 state=12 x=0 y=0 count=0
+units_at player=1 state=12 x=2 y=1 count=0
+units_at player=1 state=12 x=4 y=2 count=0
+units_at player=1 state=12 x=6 y=3 count=0
+units_at player=1 state=12 x=8 y=4 count=0
+units_at player=1 state=12 x=10 y=5 count=0
+units_on_landmass player=1 state=12 landmass=-1 count=0
+units_on_landmass player=1 state=12 landmass=0 count=0
+units_on_landmass player=1 state=12 landmass=1 count=0
+units_on_landmass player=1 state=12 landmass=2 count=0
+units_on_landmass player=1 state=12 landmass=3 count=0
+units_at player=1 state=15 x=0 y=0 count=0
+units_at player=1 state=15 x=2 y=1 count=0
+units_at player=1 state=15 x=4 y=2 count=0
+units_at player=1 state=15 x=6 y=3 count=0
+units_at player=1 state=15 x=8 y=4 count=0
+units_at player=1 state=15 x=10 y=5 count=0
+units_on_landmass player=1 state=15 landmass=-1 count=0
+units_on_landmass player=1 state=15 landmass=0 count=0
+units_on_landmass player=1 state=15 landmass=1 count=0
+units_on_landmass player=1 state=15 landmass=2 count=0
+units_on_landmass player=1 state=15 landmass=3 count=0
+units_at player=1 state=18 x=0 y=0 count=0
+units_at player=1 state=18 x=2 y=1 count=0
+units_at player=1 state=18 x=4 y=2 count=0
+units_at player=1 state=18 x=6 y=3 count=0
+units_at player=1 state=18 x=8 y=4 count=0
+units_at player=1 state=18 x=10 y=5 count=0
+units_on_landmass player=1 state=18 landmass=-1 count=0
+units_on_landmass player=1 state=18 landmass=0 count=0
+units_on_landmass player=1 state=18 landmass=1 count=0
+units_on_landmass player=1 state=18 landmass=2 count=0
+units_on_landmass player=1 state=18 landmass=3 count=0
+capital_landmass player=1 landmass=1
+landmass_occupancy player=1 landmass=0 rivals=4 foreign_cities=3
+landmass_occupancy player=1 landmass=1 rivals=5 foreign_cities=4
+landmass_occupancy player=1 landmass=2 rivals=5 foreign_cities=3
+hostile_unit player=1 unit=0 hostile=true
+hostile_unit player=1 unit=1 hostile=true
+hostile_unit player=1 unit=2 hostile=true
+hostile_unit player=1 unit=3 hostile=true
+hostile_unit player=1 unit=4 hostile=true
+hostile_unit player=1 unit=5 hostile=true
+hostile_unit player=1 unit=6 hostile=true
+hostile_unit player=1 unit=7 hostile=true
+hostile_unit player=1 unit=8 hostile=true
+hostile_unit player=1 unit=9 hostile=true
+hostile_unit player=1 unit=10 hostile=true
+hostile_unit player=1 unit=11 hostile=true
+hostile_unit player=1 unit=12 hostile=true
+hostile_unit player=1 unit=13 hostile=true
+hostile_unit player=1 unit=14 hostile=true
+hostile_unit player=1 unit=15 hostile=true
+hostile_unit player=1 unit=16 hostile=true
+hostile_unit player=1 unit=17 hostile=true
+hostile_unit player=1 unit=18 hostile=false
+hostile_unit player=1 unit=19 hostile=true
+hostile_unit player=1 unit=20 hostile=true
+hostile_unit player=1 unit=21 hostile=true
+hostile_unit player=1 unit=22 hostile=true
+hostile_unit player=1 unit=23 hostile=true
+viewer_has_tech viewer=0 tech=-1 known=true
+viewer_has_tech viewer=0 tech=0 known=false
+viewer_has_tech viewer=0 tech=1 known=false
+viewer_has_tech viewer=0 tech=2 known=true
+viewer_has_tech viewer=0 tech=3 known=false
+viewer_has_tech viewer=0 tech=4 known=true
+viewer_has_tech viewer=0 tech=5 known=false
+viewer_has_tech viewer=0 tech=6 known=true
+viewer_has_tech viewer=0 tech=7 known=true
+viewer_has_tech viewer=0 tech=8 known=true
+viewer_has_tech viewer=0 tech=9 known=true
+viewer_has_tech viewer=0 tech=10 known=false
+viewer_has_tech viewer=0 tech=11 known=true
+viewer_has_tech viewer=0 tech=12 known=false
+viewer_has_tech viewer=0 tech=13 known=false
+viewer_has_tech viewer=0 tech=14 known=false
+viewer_has_tech viewer=0 tech=15 known=true
+viewer_has_tech viewer=0 tech=16 known=false
+viewer_has_tech viewer=0 tech=17 known=false
+viewer_has_tech viewer=0 tech=18 known=false
+viewer_has_tech viewer=0 tech=19 known=true
+viewer_has_tech viewer=0 tech=20 known=false
+viewer_has_tech viewer=0 tech=21 known=true
+viewer_has_tech viewer=0 tech=22 known=true
+viewer_has_tech viewer=0 tech=23 known=true
+viewer_has_tech viewer=0 tech=24 known=false
+has_tech player=2 tech=-1 known=true
+has_tech player=2 tech=0 known=false
+has_tech player=2 tech=1 known=true
+has_tech player=2 tech=2 known=false
+has_tech player=2 tech=3 known=false
+has_tech player=2 tech=4 known=false
+has_tech player=2 tech=5 known=true
+has_tech player=2 tech=6 known=false
+has_tech player=2 tech=7 known=true
+has_tech player=2 tech=8 known=true
+has_tech player=2 tech=9 known=false
+has_tech player=2 tech=10 known=false
+has_tech player=2 tech=11 known=true
+has_tech player=2 tech=12 known=true
+has_tech player=2 tech=13 known=false
+has_tech player=2 tech=14 known=true
+has_tech player=2 tech=15 known=true
+has_tech player=2 tech=16 known=true
+has_tech player=2 tech=17 known=true
+has_tech player=2 tech=18 known=true
+has_tech player=2 tech=19 known=false
+has_tech player=2 tech=20 known=false
+has_tech player=2 tech=21 known=false
+has_tech player=2 tech=22 known=true
+has_tech player=2 tech=23 known=true
+has_tech player=2 tech=24 known=false
+knows_tech_with_flags player=2 flags=0x0 known=true
+knows_tech_with_flags player=2 flags=0x1 known=true
+knows_tech_with_flags player=2 flags=0x20000 known=true
+knows_tech_with_flags player=2 flags=0x400000 known=true
+knows_tech_with_flags player=2 flags=0x2001 known=true
+wonder_count player=2 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=2 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=2 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=2 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=2 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=2 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=2 building=-1 doubles_happiness=false
+wonder player=2 building=0 doubles_happiness=false present=false
+wonder player=2 building=1 doubles_happiness=false present=false
+wonder player=2 building=2 doubles_happiness=false present=false
+wonder player=2 building=3 doubles_happiness=false present=false
+wonder player=2 building=4 doubles_happiness=false present=false
+wonder player=2 building=5 doubles_happiness=false present=false
+wonder player=2 building=6 doubles_happiness=false present=false
+wonder player=2 building=7 doubles_happiness=false present=false
+wonder player=2 building=8 doubles_happiness=false present=false
+wonder player=2 building=9 doubles_happiness=false present=false
+wonder player=2 building=10 doubles_happiness=false present=false
+wonder player=2 building=11 doubles_happiness=false present=false
+wonder player=2 building=12 doubles_happiness=false present=false
+wonder player=2 building=13 doubles_happiness=false present=false
+wonder player=2 building=14 doubles_happiness=false present=false
+wonder player=2 building=15 doubles_happiness=false present=false
+wonder player=2 building=16 doubles_happiness=false present=false
+wonder player=2 building=17 doubles_happiness=false present=false
+wonder player=2 building=18 doubles_happiness=false present=false
+wonder player=2 building=19 doubles_happiness=false present=false
+wonder player=2 building=20 doubles_happiness=false present=false
+wonder player=2 building=21 doubles_happiness=false present=false
+wonder player=2 building=22 doubles_happiness=false present=true
+wonder player=2 building=23 doubles_happiness=false present=false
+tile_visibility player=2 x=0 y=0 visible=true
+tile_visibility player=2 x=2 y=0 visible=true
+tile_visibility player=2 x=4 y=0 visible=true
+tile_visibility player=2 x=6 y=0 visible=true
+tile_visibility player=2 x=8 y=0 visible=true
+tile_visibility player=2 x=10 y=0 visible=true
+tile_visibility player=2 x=1 y=1 visible=false
+tile_visibility player=2 x=3 y=1 visible=true
+tile_visibility player=2 x=5 y=1 visible=true
+tile_visibility player=2 x=7 y=1 visible=true
+tile_visibility player=2 x=9 y=1 visible=true
+tile_visibility player=2 x=11 y=1 visible=true
+tile_visibility player=2 x=0 y=2 visible=true
+tile_visibility player=2 x=2 y=2 visible=true
+tile_visibility player=2 x=4 y=2 visible=true
+tile_visibility player=2 x=6 y=2 visible=true
+tile_visibility player=2 x=8 y=2 visible=true
+tile_visibility player=2 x=10 y=2 visible=true
+tile_visibility player=2 x=1 y=3 visible=true
+tile_visibility player=2 x=3 y=3 visible=true
+tile_visibility player=2 x=5 y=3 visible=true
+tile_visibility player=2 x=7 y=3 visible=true
+tile_visibility player=2 x=9 y=3 visible=true
+tile_visibility player=2 x=11 y=3 visible=true
+tile_visibility player=2 x=0 y=4 visible=true
+tile_visibility player=2 x=2 y=4 visible=true
+tile_visibility player=2 x=4 y=4 visible=true
+tile_visibility player=2 x=6 y=4 visible=true
+tile_visibility player=2 x=8 y=4 visible=true
+tile_visibility player=2 x=10 y=4 visible=true
+tile_visibility player=2 x=1 y=5 visible=true
+tile_visibility player=2 x=3 y=5 visible=true
+tile_visibility player=2 x=5 y=5 visible=true
+tile_visibility player=2 x=7 y=5 visible=true
+tile_visibility player=2 x=9 y=5 visible=true
+tile_visibility player=2 x=11 y=5 visible=true
+tile_visibility player=2 x=0 y=6 visible=true
+tile_visibility player=2 x=2 y=6 visible=true
+tile_visibility player=2 x=4 y=6 visible=true
+tile_visibility player=2 x=6 y=6 visible=true
+tile_visibility player=2 x=8 y=6 visible=true
+tile_visibility player=2 x=10 y=6 visible=true
+tile_visibility player=2 x=1 y=7 visible=true
+tile_visibility player=2 x=3 y=7 visible=true
+tile_visibility player=2 x=5 y=7 visible=false
+tile_visibility player=2 x=7 y=7 visible=true
+tile_visibility player=2 x=9 y=7 visible=true
+tile_visibility player=2 x=11 y=7 visible=true
+happiness player=2 value=0
+units_at player=2 state=0 x=0 y=0 count=0
+units_at player=2 state=0 x=2 y=1 count=0
+units_at player=2 state=0 x=4 y=2 count=0
+units_at player=2 state=0 x=6 y=3 count=0
+units_at player=2 state=0 x=8 y=4 count=0
+units_at player=2 state=0 x=10 y=5 count=0
+units_on_landmass player=2 state=0 landmass=-1 count=0
+units_on_landmass player=2 state=0 landmass=0 count=0
+units_on_landmass player=2 state=0 landmass=1 count=0
+units_on_landmass player=2 state=0 landmass=2 count=0
+units_on_landmass player=2 state=0 landmass=3 count=0
+units_at player=2 state=3 x=0 y=0 count=0
+units_at player=2 state=3 x=2 y=1 count=0
+units_at player=2 state=3 x=4 y=2 count=0
+units_at player=2 state=3 x=6 y=3 count=0
+units_at player=2 state=3 x=8 y=4 count=0
+units_at player=2 state=3 x=10 y=5 count=0
+units_on_landmass player=2 state=3 landmass=-1 count=0
+units_on_landmass player=2 state=3 landmass=0 count=0
+units_on_landmass player=2 state=3 landmass=1 count=0
+units_on_landmass player=2 state=3 landmass=2 count=0
+units_on_landmass player=2 state=3 landmass=3 count=0
+units_at player=2 state=6 x=0 y=0 count=0
+units_at player=2 state=6 x=2 y=1 count=0
+units_at player=2 state=6 x=4 y=2 count=0
+units_at player=2 state=6 x=6 y=3 count=0
+units_at player=2 state=6 x=8 y=4 count=0
+units_at player=2 state=6 x=10 y=5 count=0
+units_on_landmass player=2 state=6 landmass=-1 count=0
+units_on_landmass player=2 state=6 landmass=0 count=0
+units_on_landmass player=2 state=6 landmass=1 count=1
+units_on_landmass player=2 state=6 landmass=2 count=0
+units_on_landmass player=2 state=6 landmass=3 count=0
+units_at player=2 state=9 x=0 y=0 count=0
+units_at player=2 state=9 x=2 y=1 count=0
+units_at player=2 state=9 x=4 y=2 count=0
+units_at player=2 state=9 x=6 y=3 count=0
+units_at player=2 state=9 x=8 y=4 count=0
+units_at player=2 state=9 x=10 y=5 count=0
+units_on_landmass player=2 state=9 landmass=-1 count=0
+units_on_landmass player=2 state=9 landmass=0 count=0
+units_on_landmass player=2 state=9 landmass=1 count=0
+units_on_landmass player=2 state=9 landmass=2 count=0
+units_on_landmass player=2 state=9 landmass=3 count=0
+units_at player=2 state=12 x=0 y=0 count=0
+units_at player=2 state=12 x=2 y=1 count=0
+units_at player=2 state=12 x=4 y=2 count=0
+units_at player=2 state=12 x=6 y=3 count=0
+units_at player=2 state=12 x=8 y=4 count=0
+units_at player=2 state=12 x=10 y=5 count=0
+units_on_landmass player=2 state=12 landmass=-1 count=0
+units_on_landmass player=2 state=12 landmass=0 count=0
+units_on_landmass player=2 state=12 landmass=1 count=0
+units_on_landmass player=2 state=12 landmass=2 count=0
+units_on_landmass player=2 state=12 landmass=3 count=0
+units_at player=2 state=15 x=0 y=0 count=0
+units_at player=2 state=15 x=2 y=1 count=0
+units_at player=2 state=15 x=4 y=2 count=0
+units_at player=2 state=15 x=6 y=3 count=0
+units_at player=2 state=15 x=8 y=4 count=0
+units_at player=2 state=15 x=10 y=5 count=0
+units_on_landmass player=2 state=15 landmass=-1 count=0
+units_on_landmass player=2 state=15 landmass=0 count=0
+units_on_landmass player=2 state=15 landmass=1 count=0
+units_on_landmass player=2 state=15 landmass=2 count=0
+units_on_landmass player=2 state=15 landmass=3 count=0
+units_at player=2 state=18 x=0 y=0 count=0
+units_at player=2 state=18 x=2 y=1 count=0
+units_at player=2 state=18 x=4 y=2 count=0
+units_at player=2 state=18 x=6 y=3 count=0
+units_at player=2 state=18 x=8 y=4 count=0
+units_at player=2 state=18 x=10 y=5 count=0
+units_on_landmass player=2 state=18 landmass=-1 count=0
+units_on_landmass player=2 state=18 landmass=0 count=0
+units_on_landmass player=2 state=18 landmass=1 count=0
+units_on_landmass player=2 state=18 landmass=2 count=0
+units_on_landmass player=2 state=18 landmass=3 count=0
+capital_landmass player=2 landmass=0
+landmass_occupancy player=2 landmass=0 rivals=5 foreign_cities=3
+landmass_occupancy player=2 landmass=1 rivals=5 foreign_cities=4
+landmass_occupancy player=2 landmass=2 rivals=5 foreign_cities=2
+hostile_unit player=2 unit=0 hostile=true
+hostile_unit player=2 unit=1 hostile=true
+hostile_unit player=2 unit=2 hostile=true
+hostile_unit player=2 unit=3 hostile=true
+hostile_unit player=2 unit=4 hostile=true
+hostile_unit player=2 unit=5 hostile=true
+hostile_unit player=2 unit=6 hostile=true
+hostile_unit player=2 unit=7 hostile=true
+hostile_unit player=2 unit=8 hostile=true
+hostile_unit player=2 unit=9 hostile=true
+hostile_unit player=2 unit=10 hostile=true
+hostile_unit player=2 unit=11 hostile=false
+hostile_unit player=2 unit=12 hostile=true
+hostile_unit player=2 unit=13 hostile=true
+hostile_unit player=2 unit=14 hostile=true
+hostile_unit player=2 unit=15 hostile=true
+hostile_unit player=2 unit=16 hostile=true
+hostile_unit player=2 unit=17 hostile=true
+hostile_unit player=2 unit=18 hostile=true
+hostile_unit player=2 unit=19 hostile=true
+hostile_unit player=2 unit=20 hostile=true
+hostile_unit player=2 unit=21 hostile=true
+hostile_unit player=2 unit=22 hostile=true
+hostile_unit player=2 unit=23 hostile=true
+viewer_has_tech viewer=1 tech=-1 known=true
+viewer_has_tech viewer=1 tech=0 known=true
+viewer_has_tech viewer=1 tech=1 known=true
+viewer_has_tech viewer=1 tech=2 known=true
+viewer_has_tech viewer=1 tech=3 known=true
+viewer_has_tech viewer=1 tech=4 known=true
+viewer_has_tech viewer=1 tech=5 known=false
+viewer_has_tech viewer=1 tech=6 known=true
+viewer_has_tech viewer=1 tech=7 known=false
+viewer_has_tech viewer=1 tech=8 known=false
+viewer_has_tech viewer=1 tech=9 known=true
+viewer_has_tech viewer=1 tech=10 known=true
+viewer_has_tech viewer=1 tech=11 known=true
+viewer_has_tech viewer=1 tech=12 known=false
+viewer_has_tech viewer=1 tech=13 known=false
+viewer_has_tech viewer=1 tech=14 known=false
+viewer_has_tech viewer=1 tech=15 known=false
+viewer_has_tech viewer=1 tech=16 known=false
+viewer_has_tech viewer=1 tech=17 known=true
+viewer_has_tech viewer=1 tech=18 known=false
+viewer_has_tech viewer=1 tech=19 known=true
+viewer_has_tech viewer=1 tech=20 known=false
+viewer_has_tech viewer=1 tech=21 known=true
+viewer_has_tech viewer=1 tech=22 known=true
+viewer_has_tech viewer=1 tech=23 known=false
+viewer_has_tech viewer=1 tech=24 known=false
+has_tech player=3 tech=-1 known=true
+has_tech player=3 tech=0 known=false
+has_tech player=3 tech=1 known=false
+has_tech player=3 tech=2 known=true
+has_tech player=3 tech=3 known=true
+has_tech player=3 tech=4 known=false
+has_tech player=3 tech=5 known=true
+has_tech player=3 tech=6 known=true
+has_tech player=3 tech=7 known=false
+has_tech player=3 tech=8 known=true
+has_tech player=3 tech=9 known=true
+has_tech player=3 tech=10 known=false
+has_tech player=3 tech=11 known=true
+has_tech player=3 tech=12 known=true
+has_tech player=3 tech=13 known=false
+has_tech player=3 tech=14 known=true
+has_tech player=3 tech=15 known=false
+has_tech player=3 tech=16 known=true
+has_tech player=3 tech=17 known=false
+has_tech player=3 tech=18 known=false
+has_tech player=3 tech=19 known=false
+has_tech player=3 tech=20 known=true
+has_tech player=3 tech=21 known=true
+has_tech player=3 tech=22 known=false
+has_tech player=3 tech=23 known=false
+has_tech player=3 tech=24 known=false
+knows_tech_with_flags player=3 flags=0x0 known=true
+knows_tech_with_flags player=3 flags=0x1 known=true
+knows_tech_with_flags player=3 flags=0x20000 known=true
+knows_tech_with_flags player=3 flags=0x400000 known=true
+knows_tech_with_flags player=3 flags=0x2001 known=true
+wonder_count player=3 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=3 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=1 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=3 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=1 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=3 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=3 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=3 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=3 building=-1 doubles_happiness=false
+wonder player=3 building=0 doubles_happiness=false present=false
+wonder player=3 building=1 doubles_happiness=false present=false
+wonder player=3 building=2 doubles_happiness=false present=false
+wonder player=3 building=3 doubles_happiness=false present=false
+wonder player=3 building=4 doubles_happiness=false present=true
+wonder player=3 building=5 doubles_happiness=false present=false
+wonder player=3 building=6 doubles_happiness=false present=false
+wonder player=3 building=7 doubles_happiness=false present=false
+wonder player=3 building=8 doubles_happiness=false present=false
+wonder player=3 building=9 doubles_happiness=false present=false
+wonder player=3 building=10 doubles_happiness=false present=false
+wonder player=3 building=11 doubles_happiness=false present=false
+wonder player=3 building=12 doubles_happiness=false present=true
+wonder player=3 building=13 doubles_happiness=false present=false
+wonder player=3 building=14 doubles_happiness=false present=false
+wonder player=3 building=15 doubles_happiness=false present=false
+wonder player=3 building=16 doubles_happiness=false present=false
+wonder player=3 building=17 doubles_happiness=false present=false
+wonder player=3 building=18 doubles_happiness=false present=false
+wonder player=3 building=19 doubles_happiness=false present=false
+wonder player=3 building=20 doubles_happiness=false present=false
+wonder player=3 building=21 doubles_happiness=false present=false
+wonder player=3 building=22 doubles_happiness=false present=false
+wonder player=3 building=23 doubles_happiness=false present=false
+tile_visibility player=3 x=0 y=0 visible=true
+tile_visibility player=3 x=2 y=0 visible=true
+tile_visibility player=3 x=4 y=0 visible=true
+tile_visibility player=3 x=6 y=0 visible=true
+tile_visibility player=3 x=8 y=0 visible=true
+tile_visibility player=3 x=10 y=0 visible=true
+tile_visibility player=3 x=1 y=1 visible=true
+tile_visibility player=3 x=3 y=1 visible=true
+tile_visibility player=3 x=5 y=1 visible=true
+tile_visibility player=3 x=7 y=1 visible=true
+tile_visibility player=3 x=9 y=1 visible=true
+tile_visibility player=3 x=11 y=1 visible=false
+tile_visibility player=3 x=0 y=2 visible=true
+tile_visibility player=3 x=2 y=2 visible=true
+tile_visibility player=3 x=4 y=2 visible=true
+tile_visibility player=3 x=6 y=2 visible=true
+tile_visibility player=3 x=8 y=2 visible=true
+tile_visibility player=3 x=10 y=2 visible=true
+tile_visibility player=3 x=1 y=3 visible=true
+tile_visibility player=3 x=3 y=3 visible=true
+tile_visibility player=3 x=5 y=3 visible=true
+tile_visibility player=3 x=7 y=3 visible=true
+tile_visibility player=3 x=9 y=3 visible=true
+tile_visibility player=3 x=11 y=3 visible=true
+tile_visibility player=3 x=0 y=4 visible=true
+tile_visibility player=3 x=2 y=4 visible=true
+tile_visibility player=3 x=4 y=4 visible=true
+tile_visibility player=3 x=6 y=4 visible=true
+tile_visibility player=3 x=8 y=4 visible=true
+tile_visibility player=3 x=10 y=4 visible=true
+tile_visibility player=3 x=1 y=5 visible=true
+tile_visibility player=3 x=3 y=5 visible=true
+tile_visibility player=3 x=5 y=5 visible=true
+tile_visibility player=3 x=7 y=5 visible=true
+tile_visibility player=3 x=9 y=5 visible=true
+tile_visibility player=3 x=11 y=5 visible=true
+tile_visibility player=3 x=0 y=6 visible=true
+tile_visibility player=3 x=2 y=6 visible=true
+tile_visibility player=3 x=4 y=6 visible=true
+tile_visibility player=3 x=6 y=6 visible=true
+tile_visibility player=3 x=8 y=6 visible=true
+tile_visibility player=3 x=10 y=6 visible=false
+tile_visibility player=3 x=1 y=7 visible=true
+tile_visibility player=3 x=3 y=7 visible=true
+tile_visibility player=3 x=5 y=7 visible=true
+tile_visibility player=3 x=7 y=7 visible=true
+tile_visibility player=3 x=9 y=7 visible=true
+tile_visibility player=3 x=11 y=7 visible=true
+happiness player=3 value=-8
+units_at player=3 state=0 x=0 y=0 count=0
+units_at player=3 state=0 x=2 y=1 count=0
+units_at player=3 state=0 x=4 y=2 count=0
+units_at player=3 state=0 x=6 y=3 count=0
+units_at player=3 state=0 x=8 y=4 count=0
+units_at player=3 state=0 x=10 y=5 count=0
+units_on_landmass player=3 state=0 landmass=-1 count=0
+units_on_landmass player=3 state=0 landmass=0 count=0
+units_on_landmass player=3 state=0 landmass=1 count=0
+units_on_landmass player=3 state=0 landmass=2 count=0
+units_on_landmass player=3 state=0 landmass=3 count=0
+units_at player=3 state=3 x=0 y=0 count=0
+units_at player=3 state=3 x=2 y=1 count=0
+units_at player=3 state=3 x=4 y=2 count=0
+units_at player=3 state=3 x=6 y=3 count=0
+units_at player=3 state=3 x=8 y=4 count=0
+units_at player=3 state=3 x=10 y=5 count=0
+units_on_landmass player=3 state=3 landmass=-1 count=0
+units_on_landmass player=3 state=3 landmass=0 count=0
+units_on_landmass player=3 state=3 landmass=1 count=0
+units_on_landmass player=3 state=3 landmass=2 count=0
+units_on_landmass player=3 state=3 landmass=3 count=0
+units_at player=3 state=6 x=0 y=0 count=0
+units_at player=3 state=6 x=2 y=1 count=0
+units_at player=3 state=6 x=4 y=2 count=0
+units_at player=3 state=6 x=6 y=3 count=0
+units_at player=3 state=6 x=8 y=4 count=0
+units_at player=3 state=6 x=10 y=5 count=0
+units_on_landmass player=3 state=6 landmass=-1 count=0
+units_on_landmass player=3 state=6 landmass=0 count=0
+units_on_landmass player=3 state=6 landmass=1 count=0
+units_on_landmass player=3 state=6 landmass=2 count=0
+units_on_landmass player=3 state=6 landmass=3 count=0
+units_at player=3 state=9 x=0 y=0 count=0
+units_at player=3 state=9 x=2 y=1 count=0
+units_at player=3 state=9 x=4 y=2 count=0
+units_at player=3 state=9 x=6 y=3 count=0
+units_at player=3 state=9 x=8 y=4 count=0
+units_at player=3 state=9 x=10 y=5 count=0
+units_on_landmass player=3 state=9 landmass=-1 count=0
+units_on_landmass player=3 state=9 landmass=0 count=0
+units_on_landmass player=3 state=9 landmass=1 count=0
+units_on_landmass player=3 state=9 landmass=2 count=0
+units_on_landmass player=3 state=9 landmass=3 count=0
+units_at player=3 state=12 x=0 y=0 count=0
+units_at player=3 state=12 x=2 y=1 count=0
+units_at player=3 state=12 x=4 y=2 count=0
+units_at player=3 state=12 x=6 y=3 count=0
+units_at player=3 state=12 x=8 y=4 count=0
+units_at player=3 state=12 x=10 y=5 count=0
+units_on_landmass player=3 state=12 landmass=-1 count=0
+units_on_landmass player=3 state=12 landmass=0 count=0
+units_on_landmass player=3 state=12 landmass=1 count=0
+units_on_landmass player=3 state=12 landmass=2 count=0
+units_on_landmass player=3 state=12 landmass=3 count=0
+units_at player=3 state=15 x=0 y=0 count=0
+units_at player=3 state=15 x=2 y=1 count=0
+units_at player=3 state=15 x=4 y=2 count=0
+units_at player=3 state=15 x=6 y=3 count=0
+units_at player=3 state=15 x=8 y=4 count=0
+units_at player=3 state=15 x=10 y=5 count=0
+units_on_landmass player=3 state=15 landmass=-1 count=0
+units_on_landmass player=3 state=15 landmass=0 count=0
+units_on_landmass player=3 state=15 landmass=1 count=0
+units_on_landmass player=3 state=15 landmass=2 count=0
+units_on_landmass player=3 state=15 landmass=3 count=0
+units_at player=3 state=18 x=0 y=0 count=0
+units_at player=3 state=18 x=2 y=1 count=0
+units_at player=3 state=18 x=4 y=2 count=0
+units_at player=3 state=18 x=6 y=3 count=0
+units_at player=3 state=18 x=8 y=4 count=0
+units_at player=3 state=18 x=10 y=5 count=0
+units_on_landmass player=3 state=18 landmass=-1 count=0
+units_on_landmass player=3 state=18 landmass=0 count=0
+units_on_landmass player=3 state=18 landmass=1 count=2
+units_on_landmass player=3 state=18 landmass=2 count=0
+units_on_landmass player=3 state=18 landmass=3 count=0
+capital_landmass player=3 landmass=0
+landmass_occupancy player=3 landmass=0 rivals=4 foreign_cities=2
+landmass_occupancy player=3 landmass=1 rivals=5 foreign_cities=3
+landmass_occupancy player=3 landmass=2 rivals=5 foreign_cities=3
+hostile_unit player=3 unit=0 hostile=true
+hostile_unit player=3 unit=1 hostile=true
+hostile_unit player=3 unit=2 hostile=true
+hostile_unit player=3 unit=3 hostile=true
+hostile_unit player=3 unit=4 hostile=true
+hostile_unit player=3 unit=5 hostile=true
+hostile_unit player=3 unit=6 hostile=true
+hostile_unit player=3 unit=7 hostile=true
+hostile_unit player=3 unit=8 hostile=true
+hostile_unit player=3 unit=9 hostile=true
+hostile_unit player=3 unit=10 hostile=true
+hostile_unit player=3 unit=11 hostile=true
+hostile_unit player=3 unit=12 hostile=true
+hostile_unit player=3 unit=13 hostile=false
+hostile_unit player=3 unit=14 hostile=true
+hostile_unit player=3 unit=15 hostile=true
+hostile_unit player=3 unit=16 hostile=true
+hostile_unit player=3 unit=17 hostile=true
+hostile_unit player=3 unit=18 hostile=true
+hostile_unit player=3 unit=19 hostile=true
+hostile_unit player=3 unit=20 hostile=true
+hostile_unit player=3 unit=21 hostile=true
+hostile_unit player=3 unit=22 hostile=true
+hostile_unit player=3 unit=23 hostile=true
+viewer_has_tech viewer=2 tech=-1 known=true
+viewer_has_tech viewer=2 tech=0 known=false
+viewer_has_tech viewer=2 tech=1 known=true
+viewer_has_tech viewer=2 tech=2 known=false
+viewer_has_tech viewer=2 tech=3 known=false
+viewer_has_tech viewer=2 tech=4 known=false
+viewer_has_tech viewer=2 tech=5 known=true
+viewer_has_tech viewer=2 tech=6 known=false
+viewer_has_tech viewer=2 tech=7 known=true
+viewer_has_tech viewer=2 tech=8 known=true
+viewer_has_tech viewer=2 tech=9 known=false
+viewer_has_tech viewer=2 tech=10 known=false
+viewer_has_tech viewer=2 tech=11 known=true
+viewer_has_tech viewer=2 tech=12 known=true
+viewer_has_tech viewer=2 tech=13 known=false
+viewer_has_tech viewer=2 tech=14 known=true
+viewer_has_tech viewer=2 tech=15 known=true
+viewer_has_tech viewer=2 tech=16 known=true
+viewer_has_tech viewer=2 tech=17 known=true
+viewer_has_tech viewer=2 tech=18 known=true
+viewer_has_tech viewer=2 tech=19 known=false
+viewer_has_tech viewer=2 tech=20 known=false
+viewer_has_tech viewer=2 tech=21 known=false
+viewer_has_tech viewer=2 tech=22 known=true
+viewer_has_tech viewer=2 tech=23 known=true
+viewer_has_tech viewer=2 tech=24 known=false
+has_tech player=4 tech=-1 known=true
+has_tech player=4 tech=0 known=false
+has_tech player=4 tech=1 known=true
+has_tech player=4 tech=2 known=false
+has_tech player=4 tech=3 known=true
+has_tech player=4 tech=4 known=true
+has_tech player=4 tech=5 known=true
+has_tech player=4 tech=6 known=true
+has_tech player=4 tech=7 known=false
+has_tech player=4 tech=8 known=false
+has_tech player=4 tech=9 known=true
+has_tech player=4 tech=10 known=false
+has_tech player=4 tech=11 known=true
+has_tech player=4 tech=12 known=true
+has_tech player=4 tech=13 known=true
+has_tech player=4 tech=14 known=false
+has_tech player=4 tech=15 known=false
+has_tech player=4 tech=16 known=false
+has_tech player=4 tech=17 known=true
+has_tech player=4 tech=18 known=false
+has_tech player=4 tech=19 known=true
+has_tech player=4 tech=20 known=false
+has_tech player=4 tech=21 known=false
+has_tech player=4 tech=22 known=true
+has_tech player=4 tech=23 known=false
+has_tech player=4 tech=24 known=false
+knows_tech_with_flags player=4 flags=0x0 known=true
+knows_tech_with_flags player=4 flags=0x1 known=true
+knows_tech_with_flags player=4 flags=0x20000 known=true
+knows_tech_with_flags player=4 flags=0x400000 known=true
+knows_tech_with_flags player=4 flags=0x2001 known=true
+wonder_count player=4 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=4 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=4 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=4 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=4 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=4 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=4 building=-1 doubles_happiness=false
+wonder player=4 building=0 doubles_happiness=false present=false
+wonder player=4 building=1 doubles_happiness=false present=false
+wonder player=4 building=2 doubles_happiness=false present=false
+wonder player=4 building=3 doubles_happiness=false present=false
+wonder player=4 building=4 doubles_happiness=false present=false
+wonder player=4 building=5 doubles_happiness=false present=false
+wonder player=4 building=6 doubles_happiness=false present=false
+wonder player=4 building=7 doubles_happiness=false present=true
+wonder player=4 building=8 doubles_happiness=false present=false
+wonder player=4 building=9 doubles_happiness=false present=false
+wonder player=4 building=10 doubles_happiness=false present=false
+wonder player=4 building=11 doubles_happiness=false present=false
+wonder player=4 building=12 doubles_happiness=false present=false
+wonder player=4 building=13 doubles_happiness=false present=false
+wonder player=4 building=14 doubles_happiness=false present=false
+wonder player=4 building=15 doubles_happiness=false present=false
+wonder player=4 building=16 doubles_happiness=false present=false
+wonder player=4 building=17 doubles_happiness=false present=false
+wonder player=4 building=18 doubles_happiness=false present=false
+wonder player=4 building=19 doubles_happiness=false present=false
+wonder player=4 building=20 doubles_happiness=false present=false
+wonder player=4 building=21 doubles_happiness=false present=false
+wonder player=4 building=22 doubles_happiness=false present=false
+wonder player=4 building=23 doubles_happiness=false present=false
+tile_visibility player=4 x=0 y=0 visible=true
+tile_visibility player=4 x=2 y=0 visible=true
+tile_visibility player=4 x=4 y=0 visible=true
+tile_visibility player=4 x=6 y=0 visible=true
+tile_visibility player=4 x=8 y=0 visible=true
+tile_visibility player=4 x=10 y=0 visible=true
+tile_visibility player=4 x=1 y=1 visible=true
+tile_visibility player=4 x=3 y=1 visible=true
+tile_visibility player=4 x=5 y=1 visible=true
+tile_visibility player=4 x=7 y=1 visible=true
+tile_visibility player=4 x=9 y=1 visible=true
+tile_visibility player=4 x=11 y=1 visible=false
+tile_visibility player=4 x=0 y=2 visible=true
+tile_visibility player=4 x=2 y=2 visible=true
+tile_visibility player=4 x=4 y=2 visible=true
+tile_visibility player=4 x=6 y=2 visible=true
+tile_visibility player=4 x=8 y=2 visible=true
+tile_visibility player=4 x=10 y=2 visible=true
+tile_visibility player=4 x=1 y=3 visible=true
+tile_visibility player=4 x=3 y=3 visible=true
+tile_visibility player=4 x=5 y=3 visible=true
+tile_visibility player=4 x=7 y=3 visible=true
+tile_visibility player=4 x=9 y=3 visible=true
+tile_visibility player=4 x=11 y=3 visible=true
+tile_visibility player=4 x=0 y=4 visible=true
+tile_visibility player=4 x=2 y=4 visible=true
+tile_visibility player=4 x=4 y=4 visible=true
+tile_visibility player=4 x=6 y=4 visible=false
+tile_visibility player=4 x=8 y=4 visible=true
+tile_visibility player=4 x=10 y=4 visible=true
+tile_visibility player=4 x=1 y=5 visible=true
+tile_visibility player=4 x=3 y=5 visible=true
+tile_visibility player=4 x=5 y=5 visible=true
+tile_visibility player=4 x=7 y=5 visible=true
+tile_visibility player=4 x=9 y=5 visible=false
+tile_visibility player=4 x=11 y=5 visible=true
+tile_visibility player=4 x=0 y=6 visible=true
+tile_visibility player=4 x=2 y=6 visible=true
+tile_visibility player=4 x=4 y=6 visible=true
+tile_visibility player=4 x=6 y=6 visible=true
+tile_visibility player=4 x=8 y=6 visible=true
+tile_visibility player=4 x=10 y=6 visible=true
+tile_visibility player=4 x=1 y=7 visible=true
+tile_visibility player=4 x=3 y=7 visible=true
+tile_visibility player=4 x=5 y=7 visible=true
+tile_visibility player=4 x=7 y=7 visible=false
+tile_visibility player=4 x=9 y=7 visible=true
+tile_visibility player=4 x=11 y=7 visible=true
+happiness player=4 value=0
+units_at player=4 state=0 x=0 y=0 count=0
+units_at player=4 state=0 x=2 y=1 count=0
+units_at player=4 state=0 x=4 y=2 count=0
+units_at player=4 state=0 x=6 y=3 count=0
+units_at player=4 state=0 x=8 y=4 count=0
+units_at player=4 state=0 x=10 y=5 count=0
+units_on_landmass player=4 state=0 landmass=-1 count=0
+units_on_landmass player=4 state=0 landmass=0 count=0
+units_on_landmass player=4 state=0 landmass=1 count=0
+units_on_landmass player=4 state=0 landmass=2 count=0
+units_on_landmass player=4 state=0 landmass=3 count=0
+units_at player=4 state=3 x=0 y=0 count=0
+units_at player=4 state=3 x=2 y=1 count=0
+units_at player=4 state=3 x=4 y=2 count=0
+units_at player=4 state=3 x=6 y=3 count=0
+units_at player=4 state=3 x=8 y=4 count=0
+units_at player=4 state=3 x=10 y=5 count=0
+units_on_landmass player=4 state=3 landmass=-1 count=0
+units_on_landmass player=4 state=3 landmass=0 count=0
+units_on_landmass player=4 state=3 landmass=1 count=0
+units_on_landmass player=4 state=3 landmass=2 count=0
+units_on_landmass player=4 state=3 landmass=3 count=0
+units_at player=4 state=6 x=0 y=0 count=0
+units_at player=4 state=6 x=2 y=1 count=0
+units_at player=4 state=6 x=4 y=2 count=0
+units_at player=4 state=6 x=6 y=3 count=0
+units_at player=4 state=6 x=8 y=4 count=0
+units_at player=4 state=6 x=10 y=5 count=0
+units_on_landmass player=4 state=6 landmass=-1 count=0
+units_on_landmass player=4 state=6 landmass=0 count=0
+units_on_landmass player=4 state=6 landmass=1 count=0
+units_on_landmass player=4 state=6 landmass=2 count=0
+units_on_landmass player=4 state=6 landmass=3 count=0
+units_at player=4 state=9 x=0 y=0 count=0
+units_at player=4 state=9 x=2 y=1 count=0
+units_at player=4 state=9 x=4 y=2 count=0
+units_at player=4 state=9 x=6 y=3 count=0
+units_at player=4 state=9 x=8 y=4 count=0
+units_at player=4 state=9 x=10 y=5 count=0
+units_on_landmass player=4 state=9 landmass=-1 count=0
+units_on_landmass player=4 state=9 landmass=0 count=0
+units_on_landmass player=4 state=9 landmass=1 count=0
+units_on_landmass player=4 state=9 landmass=2 count=0
+units_on_landmass player=4 state=9 landmass=3 count=0
+units_at player=4 state=12 x=0 y=0 count=0
+units_at player=4 state=12 x=2 y=1 count=0
+units_at player=4 state=12 x=4 y=2 count=0
+units_at player=4 state=12 x=6 y=3 count=0
+units_at player=4 state=12 x=8 y=4 count=0
+units_at player=4 state=12 x=10 y=5 count=0
+units_on_landmass player=4 state=12 landmass=-1 count=0
+units_on_landmass player=4 state=12 landmass=0 count=0
+units_on_landmass player=4 state=12 landmass=1 count=0
+units_on_landmass player=4 state=12 landmass=2 count=0
+units_on_landmass player=4 state=12 landmass=3 count=0
+units_at player=4 state=15 x=0 y=0 count=0
+units_at player=4 state=15 x=2 y=1 count=0
+units_at player=4 state=15 x=4 y=2 count=0
+units_at player=4 state=15 x=6 y=3 count=0
+units_at player=4 state=15 x=8 y=4 count=0
+units_at player=4 state=15 x=10 y=5 count=0
+units_on_landmass player=4 state=15 landmass=-1 count=0
+units_on_landmass player=4 state=15 landmass=0 count=0
+units_on_landmass player=4 state=15 landmass=1 count=0
+units_on_landmass player=4 state=15 landmass=2 count=0
+units_on_landmass player=4 state=15 landmass=3 count=0
+units_at player=4 state=18 x=0 y=0 count=0
+units_at player=4 state=18 x=2 y=1 count=0
+units_at player=4 state=18 x=4 y=2 count=0
+units_at player=4 state=18 x=6 y=3 count=0
+units_at player=4 state=18 x=8 y=4 count=0
+units_at player=4 state=18 x=10 y=5 count=0
+units_on_landmass player=4 state=18 landmass=-1 count=0
+units_on_landmass player=4 state=18 landmass=0 count=0
+units_on_landmass player=4 state=18 landmass=1 count=0
+units_on_landmass player=4 state=18 landmass=2 count=0
+units_on_landmass player=4 state=18 landmass=3 count=0
+capital_landmass player=4 landmass=1
+landmass_occupancy player=4 landmass=0 rivals=5 foreign_cities=3
+landmass_occupancy player=4 landmass=1 rivals=6 foreign_cities=5
+landmass_occupancy player=4 landmass=2 rivals=6 foreign_cities=3
+hostile_unit player=4 unit=0 hostile=true
+hostile_unit player=4 unit=1 hostile=true
+hostile_unit player=4 unit=2 hostile=true
+hostile_unit player=4 unit=3 hostile=true
+hostile_unit player=4 unit=4 hostile=true
+hostile_unit player=4 unit=5 hostile=true
+hostile_unit player=4 unit=6 hostile=false
+hostile_unit player=4 unit=7 hostile=true
+hostile_unit player=4 unit=8 hostile=true
+hostile_unit player=4 unit=9 hostile=false
+hostile_unit player=4 unit=10 hostile=true
+hostile_unit player=4 unit=11 hostile=false
+hostile_unit player=4 unit=12 hostile=false
+hostile_unit player=4 unit=13 hostile=true
+hostile_unit player=4 unit=14 hostile=true
+hostile_unit player=4 unit=15 hostile=true
+hostile_unit player=4 unit=16 hostile=true
+hostile_unit player=4 unit=17 hostile=true
+hostile_unit player=4 unit=18 hostile=true
+hostile_unit player=4 unit=19 hostile=true
+hostile_unit player=4 unit=20 hostile=false
+hostile_unit player=4 unit=21 hostile=true
+hostile_unit player=4 unit=22 hostile=true
+hostile_unit player=4 unit=23 hostile=true
+viewer_has_tech viewer=3 tech=-1 known=true
+viewer_has_tech viewer=3 tech=0 known=false
+viewer_has_tech viewer=3 tech=1 known=false
+viewer_has_tech viewer=3 tech=2 known=true
+viewer_has_tech viewer=3 tech=3 known=true
+viewer_has_tech viewer=3 tech=4 known=false
+viewer_has_tech viewer=3 tech=5 known=true
+viewer_has_tech viewer=3 tech=6 known=true
+viewer_has_tech viewer=3 tech=7 known=false
+viewer_has_tech viewer=3 tech=8 known=true
+viewer_has_tech viewer=3 tech=9 known=true
+viewer_has_tech viewer=3 tech=10 known=false
+viewer_has_tech viewer=3 tech=11 known=true
+viewer_has_tech viewer=3 tech=12 known=true
+viewer_has_tech viewer=3 tech=13 known=false
+viewer_has_tech viewer=3 tech=14 known=true
+viewer_has_tech viewer=3 tech=15 known=false
+viewer_has_tech viewer=3 tech=16 known=true
+viewer_has_tech viewer=3 tech=17 known=false
+viewer_has_tech viewer=3 tech=18 known=false
+viewer_has_tech viewer=3 tech=19 known=false
+viewer_has_tech viewer=3 tech=20 known=true
+viewer_has_tech viewer=3 tech=21 known=true
+viewer_has_tech viewer=3 tech=22 known=false
+viewer_has_tech viewer=3 tech=23 known=false
+viewer_has_tech viewer=3 tech=24 known=false
+has_tech player=5 tech=-1 known=true
+has_tech player=5 tech=0 known=true
+has_tech player=5 tech=1 known=false
+has_tech player=5 tech=2 known=false
+has_tech player=5 tech=3 known=true
+has_tech player=5 tech=4 known=true
+has_tech player=5 tech=5 known=false
+has_tech player=5 tech=6 known=false
+has_tech player=5 tech=7 known=false
+has_tech player=5 tech=8 known=false
+has_tech player=5 tech=9 known=false
+has_tech player=5 tech=10 known=false
+has_tech player=5 tech=11 known=true
+has_tech player=5 tech=12 known=true
+has_tech player=5 tech=13 known=true
+has_tech player=5 tech=14 known=true
+has_tech player=5 tech=15 known=true
+has_tech player=5 tech=16 known=false
+has_tech player=5 tech=17 known=true
+has_tech player=5 tech=18 known=false
+has_tech player=5 tech=19 known=true
+has_tech player=5 tech=20 known=false
+has_tech player=5 tech=21 known=false
+has_tech player=5 tech=22 known=true
+has_tech player=5 tech=23 known=true
+has_tech player=5 tech=24 known=false
+knows_tech_with_flags player=5 flags=0x0 known=true
+knows_tech_with_flags player=5 flags=0x1 known=true
+knows_tech_with_flags player=5 flags=0x20000 known=true
+knows_tech_with_flags player=5 flags=0x400000 known=true
+knows_tech_with_flags player=5 flags=0x2001 known=true
+wonder_count player=5 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=5 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=5 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=5 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=5 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=5 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=5 building=-1 doubles_happiness=false
+wonder player=5 building=0 doubles_happiness=false present=false
+wonder player=5 building=1 doubles_happiness=false present=false
+wonder player=5 building=2 doubles_happiness=false present=false
+wonder player=5 building=3 doubles_happiness=false present=false
+wonder player=5 building=4 doubles_happiness=false present=false
+wonder player=5 building=5 doubles_happiness=false present=false
+wonder player=5 building=6 doubles_happiness=false present=false
+wonder player=5 building=7 doubles_happiness=false present=false
+wonder player=5 building=8 doubles_happiness=false present=false
+wonder player=5 building=9 doubles_happiness=false present=false
+wonder player=5 building=10 doubles_happiness=false present=false
+wonder player=5 building=11 doubles_happiness=false present=false
+wonder player=5 building=12 doubles_happiness=false present=false
+wonder player=5 building=13 doubles_happiness=false present=false
+wonder player=5 building=14 doubles_happiness=false present=false
+wonder player=5 building=15 doubles_happiness=false present=false
+wonder player=5 building=16 doubles_happiness=false present=false
+wonder player=5 building=17 doubles_happiness=false present=false
+wonder player=5 building=18 doubles_happiness=false present=false
+wonder player=5 building=19 doubles_happiness=false present=false
+wonder player=5 building=20 doubles_happiness=false present=false
+wonder player=5 building=21 doubles_happiness=false present=false
+wonder player=5 building=22 doubles_happiness=false present=false
+wonder player=5 building=23 doubles_happiness=false present=false
+tile_visibility player=5 x=0 y=0 visible=true
+tile_visibility player=5 x=2 y=0 visible=true
+tile_visibility player=5 x=4 y=0 visible=true
+tile_visibility player=5 x=6 y=0 visible=true
+tile_visibility player=5 x=8 y=0 visible=false
+tile_visibility player=5 x=10 y=0 visible=true
+tile_visibility player=5 x=1 y=1 visible=true
+tile_visibility player=5 x=3 y=1 visible=false
+tile_visibility player=5 x=5 y=1 visible=true
+tile_visibility player=5 x=7 y=1 visible=true
+tile_visibility player=5 x=9 y=1 visible=true
+tile_visibility player=5 x=11 y=1 visible=true
+tile_visibility player=5 x=0 y=2 visible=true
+tile_visibility player=5 x=2 y=2 visible=true
+tile_visibility player=5 x=4 y=2 visible=true
+tile_visibility player=5 x=6 y=2 visible=true
+tile_visibility player=5 x=8 y=2 visible=true
+tile_visibility player=5 x=10 y=2 visible=true
+tile_visibility player=5 x=1 y=3 visible=true
+tile_visibility player=5 x=3 y=3 visible=true
+tile_visibility player=5 x=5 y=3 visible=false
+tile_visibility player=5 x=7 y=3 visible=true
+tile_visibility player=5 x=9 y=3 visible=false
+tile_visibility player=5 x=11 y=3 visible=true
+tile_visibility player=5 x=0 y=4 visible=true
+tile_visibility player=5 x=2 y=4 visible=true
+tile_visibility player=5 x=4 y=4 visible=true
+tile_visibility player=5 x=6 y=4 visible=true
+tile_visibility player=5 x=8 y=4 visible=true
+tile_visibility player=5 x=10 y=4 visible=true
+tile_visibility player=5 x=1 y=5 visible=true
+tile_visibility player=5 x=3 y=5 visible=true
+tile_visibility player=5 x=5 y=5 visible=true
+tile_visibility player=5 x=7 y=5 visible=true
+tile_visibility player=5 x=9 y=5 visible=true
+tile_visibility player=5 x=11 y=5 visible=true
+tile_visibility player=5 x=0 y=6 visible=true
+tile_visibility player=5 x=2 y=6 visible=true
+tile_visibility player=5 x=4 y=6 visible=false
+tile_visibility player=5 x=6 y=6 visible=true
+tile_visibility player=5 x=8 y=6 visible=true
+tile_visibility player=5 x=10 y=6 visible=true
+tile_visibility player=5 x=1 y=7 visible=true
+tile_visibility player=5 x=3 y=7 visible=true
+tile_visibility player=5 x=5 y=7 visible=true
+tile_visibility player=5 x=7 y=7 visible=true
+tile_visibility player=5 x=9 y=7 visible=true
+tile_visibility player=5 x=11 y=7 visible=true
+happiness player=5 value=0
+units_at player=5 state=0 x=0 y=0 count=0
+units_at player=5 state=0 x=2 y=1 count=0
+units_at player=5 state=0 x=4 y=2 count=0
+units_at player=5 state=0 x=6 y=3 count=0
+units_at player=5 state=0 x=8 y=4 count=0
+units_at player=5 state=0 x=10 y=5 count=0
+units_on_landmass player=5 state=0 landmass=-1 count=0
+units_on_landmass player=5 state=0 landmass=0 count=0
+units_on_landmass player=5 state=0 landmass=1 count=0
+units_on_landmass player=5 state=0 landmass=2 count=0
+units_on_landmass player=5 state=0 landmass=3 count=0
+units_at player=5 state=3 x=0 y=0 count=0
+units_at player=5 state=3 x=2 y=1 count=0
+units_at player=5 state=3 x=4 y=2 count=0
+units_at player=5 state=3 x=6 y=3 count=0
+units_at player=5 state=3 x=8 y=4 count=0
+units_at player=5 state=3 x=10 y=5 count=0
+units_on_landmass player=5 state=3 landmass=-1 count=0
+units_on_landmass player=5 state=3 landmass=0 count=0
+units_on_landmass player=5 state=3 landmass=1 count=0
+units_on_landmass player=5 state=3 landmass=2 count=0
+units_on_landmass player=5 state=3 landmass=3 count=0
+units_at player=5 state=6 x=0 y=0 count=0
+units_at player=5 state=6 x=2 y=1 count=0
+units_at player=5 state=6 x=4 y=2 count=0
+units_at player=5 state=6 x=6 y=3 count=0
+units_at player=5 state=6 x=8 y=4 count=0
+units_at player=5 state=6 x=10 y=5 count=0
+units_on_landmass player=5 state=6 landmass=-1 count=0
+units_on_landmass player=5 state=6 landmass=0 count=0
+units_on_landmass player=5 state=6 landmass=1 count=0
+units_on_landmass player=5 state=6 landmass=2 count=0
+units_on_landmass player=5 state=6 landmass=3 count=0
+units_at player=5 state=9 x=0 y=0 count=0
+units_at player=5 state=9 x=2 y=1 count=0
+units_at player=5 state=9 x=4 y=2 count=0
+units_at player=5 state=9 x=6 y=3 count=0
+units_at player=5 state=9 x=8 y=4 count=0
+units_at player=5 state=9 x=10 y=5 count=0
+units_on_landmass player=5 state=9 landmass=-1 count=0
+units_on_landmass player=5 state=9 landmass=0 count=0
+units_on_landmass player=5 state=9 landmass=1 count=0
+units_on_landmass player=5 state=9 landmass=2 count=0
+units_on_landmass player=5 state=9 landmass=3 count=0
+units_at player=5 state=12 x=0 y=0 count=0
+units_at player=5 state=12 x=2 y=1 count=0
+units_at player=5 state=12 x=4 y=2 count=0
+units_at player=5 state=12 x=6 y=3 count=0
+units_at player=5 state=12 x=8 y=4 count=0
+units_at player=5 state=12 x=10 y=5 count=0
+units_on_landmass player=5 state=12 landmass=-1 count=0
+units_on_landmass player=5 state=12 landmass=0 count=0
+units_on_landmass player=5 state=12 landmass=1 count=0
+units_on_landmass player=5 state=12 landmass=2 count=0
+units_on_landmass player=5 state=12 landmass=3 count=0
+units_at player=5 state=15 x=0 y=0 count=0
+units_at player=5 state=15 x=2 y=1 count=0
+units_at player=5 state=15 x=4 y=2 count=0
+units_at player=5 state=15 x=6 y=3 count=0
+units_at player=5 state=15 x=8 y=4 count=0
+units_at player=5 state=15 x=10 y=5 count=0
+units_on_landmass player=5 state=15 landmass=-1 count=0
+units_on_landmass player=5 state=15 landmass=0 count=0
+units_on_landmass player=5 state=15 landmass=1 count=0
+units_on_landmass player=5 state=15 landmass=2 count=0
+units_on_landmass player=5 state=15 landmass=3 count=0
+units_at player=5 state=18 x=0 y=0 count=0
+units_at player=5 state=18 x=2 y=1 count=0
+units_at player=5 state=18 x=4 y=2 count=0
+units_at player=5 state=18 x=6 y=3 count=0
+units_at player=5 state=18 x=8 y=4 count=0
+units_at player=5 state=18 x=10 y=5 count=0
+units_on_landmass player=5 state=18 landmass=-1 count=0
+units_on_landmass player=5 state=18 landmass=0 count=0
+units_on_landmass player=5 state=18 landmass=1 count=0
+units_on_landmass player=5 state=18 landmass=2 count=0
+units_on_landmass player=5 state=18 landmass=3 count=0
+capital_landmass player=5 landmass=1
+landmass_occupancy player=5 landmass=0 rivals=4 foreign_cities=3
+landmass_occupancy player=5 landmass=1 rivals=5 foreign_cities=5
+landmass_occupancy player=5 landmass=2 rivals=5 foreign_cities=3
+hostile_unit player=5 unit=0 hostile=true
+hostile_unit player=5 unit=1 hostile=false
+hostile_unit player=5 unit=2 hostile=true
+hostile_unit player=5 unit=3 hostile=true
+hostile_unit player=5 unit=4 hostile=true
+hostile_unit player=5 unit=5 hostile=true
+hostile_unit player=5 unit=6 hostile=true
+hostile_unit player=5 unit=7 hostile=true
+hostile_unit player=5 unit=8 hostile=true
+hostile_unit player=5 unit=9 hostile=true
+hostile_unit player=5 unit=10 hostile=true
+hostile_unit player=5 unit=11 hostile=true
+hostile_unit player=5 unit=12 hostile=true
+hostile_unit player=5 unit=13 hostile=false
+hostile_unit player=5 unit=14 hostile=true
+hostile_unit player=5 unit=15 hostile=true
+hostile_unit player=5 unit=16 hostile=true
+hostile_unit player=5 unit=17 hostile=true
+hostile_unit player=5 unit=18 hostile=true
+hostile_unit player=5 unit=19 hostile=false
+hostile_unit player=5 unit=20 hostile=true
+hostile_unit player=5 unit=21 hostile=true
+hostile_unit player=5 unit=22 hostile=false
+hostile_unit player=5 unit=23 hostile=true
+viewer_has_tech viewer=4 tech=-1 known=true
+viewer_has_tech viewer=4 tech=0 known=false
+viewer_has_tech viewer=4 tech=1 known=true
+viewer_has_tech viewer=4 tech=2 known=false
+viewer_has_tech viewer=4 tech=3 known=true
+viewer_has_tech viewer=4 tech=4 known=true
+viewer_has_tech viewer=4 tech=5 known=true
+viewer_has_tech viewer=4 tech=6 known=true
+viewer_has_tech viewer=4 tech=7 known=false
+viewer_has_tech viewer=4 tech=8 known=false
+viewer_has_tech viewer=4 tech=9 known=true
+viewer_has_tech viewer=4 tech=10 known=false
+viewer_has_tech viewer=4 tech=11 known=true
+viewer_has_tech viewer=4 tech=12 known=true
+viewer_has_tech viewer=4 tech=13 known=true
+viewer_has_tech viewer=4 tech=14 known=false
+viewer_has_tech viewer=4 tech=15 known=false
+viewer_has_tech viewer=4 tech=16 known=false
+viewer_has_tech viewer=4 tech=17 known=true
+viewer_has_tech viewer=4 tech=18 known=false
+viewer_has_tech viewer=4 tech=19 known=true
+viewer_has_tech viewer=4 tech=20 known=false
+viewer_has_tech viewer=4 tech=21 known=false
+viewer_has_tech viewer=4 tech=22 known=true
+viewer_has_tech viewer=4 tech=23 known=false
+viewer_has_tech viewer=4 tech=24 known=false
+has_tech player=6 tech=-1 known=true
+has_tech player=6 tech=0 known=false
+has_tech player=6 tech=1 known=false
+has_tech player=6 tech=2 known=true
+has_tech player=6 tech=3 known=false
+has_tech player=6 tech=4 known=true
+has_tech player=6 tech=5 known=true
+has_tech player=6 tech=6 known=true
+has_tech player=6 tech=7 known=false
+has_tech player=6 tech=8 known=false
+has_tech player=6 tech=9 known=false
+has_tech player=6 tech=10 known=true
+has_tech player=6 tech=11 known=false
+has_tech player=6 tech=12 known=false
+has_tech player=6 tech=13 known=false
+has_tech player=6 tech=14 known=false
+has_tech player=6 tech=15 known=false
+has_tech player=6 tech=16 known=false
+has_tech player=6 tech=17 known=false
+has_tech player=6 tech=18 known=false
+has_tech player=6 tech=19 known=false
+has_tech player=6 tech=20 known=true
+has_tech player=6 tech=21 known=false
+has_tech player=6 tech=22 known=true
+has_tech player=6 tech=23 known=false
+has_tech player=6 tech=24 known=false
+knows_tech_with_flags player=6 flags=0x0 known=true
+knows_tech_with_flags player=6 flags=0x1 known=true
+knows_tech_with_flags player=6 flags=0x20000 known=true
+knows_tech_with_flags player=6 flags=0x400000 known=true
+knows_tech_with_flags player=6 flags=0x2001 known=false
+wonder_count player=6 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=6 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=6 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=6 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=6 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=6 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=6 building=-1 doubles_happiness=false
+wonder player=6 building=0 doubles_happiness=false present=false
+wonder player=6 building=1 doubles_happiness=false present=false
+wonder player=6 building=2 doubles_happiness=false present=false
+wonder player=6 building=3 doubles_happiness=false present=false
+wonder player=6 building=4 doubles_happiness=false present=false
+wonder player=6 building=5 doubles_happiness=false present=false
+wonder player=6 building=6 doubles_happiness=false present=false
+wonder player=6 building=7 doubles_happiness=false present=false
+wonder player=6 building=8 doubles_happiness=false present=false
+wonder player=6 building=9 doubles_happiness=false present=false
+wonder player=6 building=10 doubles_happiness=false present=false
+wonder player=6 building=11 doubles_happiness=false present=false
+wonder player=6 building=12 doubles_happiness=false present=false
+wonder player=6 building=13 doubles_happiness=false present=false
+wonder player=6 building=14 doubles_happiness=false present=false
+wonder player=6 building=15 doubles_happiness=false present=false
+wonder player=6 building=16 doubles_happiness=false present=false
+wonder player=6 building=17 doubles_happiness=false present=false
+wonder player=6 building=18 doubles_happiness=false present=false
+wonder player=6 building=19 doubles_happiness=false present=true
+wonder player=6 building=20 doubles_happiness=false present=false
+wonder player=6 building=21 doubles_happiness=false present=false
+wonder player=6 building=22 doubles_happiness=false present=false
+wonder player=6 building=23 doubles_happiness=false present=false
+tile_visibility player=6 x=0 y=0 visible=false
+tile_visibility player=6 x=2 y=0 visible=true
+tile_visibility player=6 x=4 y=0 visible=true
+tile_visibility player=6 x=6 y=0 visible=true
+tile_visibility player=6 x=8 y=0 visible=true
+tile_visibility player=6 x=10 y=0 visible=true
+tile_visibility player=6 x=1 y=1 visible=false
+tile_visibility player=6 x=3 y=1 visible=true
+tile_visibility player=6 x=5 y=1 visible=true
+tile_visibility player=6 x=7 y=1 visible=true
+tile_visibility player=6 x=9 y=1 visible=true
+tile_visibility player=6 x=11 y=1 visible=true
+tile_visibility player=6 x=0 y=2 visible=true
+tile_visibility player=6 x=2 y=2 visible=true
+tile_visibility player=6 x=4 y=2 visible=true
+tile_visibility player=6 x=6 y=2 visible=true
+tile_visibility player=6 x=8 y=2 visible=true
+tile_visibility player=6 x=10 y=2 visible=true
+tile_visibility player=6 x=1 y=3 visible=true
+tile_visibility player=6 x=3 y=3 visible=true
+tile_visibility player=6 x=5 y=3 visible=true
+tile_visibility player=6 x=7 y=3 visible=true
+tile_visibility player=6 x=9 y=3 visible=true
+tile_visibility player=6 x=11 y=3 visible=true
+tile_visibility player=6 x=0 y=4 visible=true
+tile_visibility player=6 x=2 y=4 visible=true
+tile_visibility player=6 x=4 y=4 visible=false
+tile_visibility player=6 x=6 y=4 visible=true
+tile_visibility player=6 x=8 y=4 visible=true
+tile_visibility player=6 x=10 y=4 visible=false
+tile_visibility player=6 x=1 y=5 visible=true
+tile_visibility player=6 x=3 y=5 visible=true
+tile_visibility player=6 x=5 y=5 visible=true
+tile_visibility player=6 x=7 y=5 visible=true
+tile_visibility player=6 x=9 y=5 visible=true
+tile_visibility player=6 x=11 y=5 visible=true
+tile_visibility player=6 x=0 y=6 visible=true
+tile_visibility player=6 x=2 y=6 visible=true
+tile_visibility player=6 x=4 y=6 visible=true
+tile_visibility player=6 x=6 y=6 visible=true
+tile_visibility player=6 x=8 y=6 visible=true
+tile_visibility player=6 x=10 y=6 visible=true
+tile_visibility player=6 x=1 y=7 visible=true
+tile_visibility player=6 x=3 y=7 visible=true
+tile_visibility player=6 x=5 y=7 visible=true
+tile_visibility player=6 x=7 y=7 visible=true
+tile_visibility player=6 x=9 y=7 visible=true
+tile_visibility player=6 x=11 y=7 visible=true
+happiness player=6 value=0
+units_at player=6 state=0 x=0 y=0 count=0
+units_at player=6 state=0 x=2 y=1 count=0
+units_at player=6 state=0 x=4 y=2 count=0
+units_at player=6 state=0 x=6 y=3 count=0
+units_at player=6 state=0 x=8 y=4 count=0
+units_at player=6 state=0 x=10 y=5 count=0
+units_on_landmass player=6 state=0 landmass=-1 count=0
+units_on_landmass player=6 state=0 landmass=0 count=0
+units_on_landmass player=6 state=0 landmass=1 count=0
+units_on_landmass player=6 state=0 landmass=2 count=0
+units_on_landmass player=6 state=0 landmass=3 count=0
+units_at player=6 state=3 x=0 y=0 count=0
+units_at player=6 state=3 x=2 y=1 count=0
+units_at player=6 state=3 x=4 y=2 count=0
+units_at player=6 state=3 x=6 y=3 count=0
+units_at player=6 state=3 x=8 y=4 count=0
+units_at player=6 state=3 x=10 y=5 count=0
+units_on_landmass player=6 state=3 landmass=-1 count=0
+units_on_landmass player=6 state=3 landmass=0 count=0
+units_on_landmass player=6 state=3 landmass=1 count=0
+units_on_landmass player=6 state=3 landmass=2 count=0
+units_on_landmass player=6 state=3 landmass=3 count=0
+units_at player=6 state=6 x=0 y=0 count=0
+units_at player=6 state=6 x=2 y=1 count=0
+units_at player=6 state=6 x=4 y=2 count=0
+units_at player=6 state=6 x=6 y=3 count=0
+units_at player=6 state=6 x=8 y=4 count=0
+units_at player=6 state=6 x=10 y=5 count=0
+units_on_landmass player=6 state=6 landmass=-1 count=0
+units_on_landmass player=6 state=6 landmass=0 count=0
+units_on_landmass player=6 state=6 landmass=1 count=0
+units_on_landmass player=6 state=6 landmass=2 count=0
+units_on_landmass player=6 state=6 landmass=3 count=0
+units_at player=6 state=9 x=0 y=0 count=0
+units_at player=6 state=9 x=2 y=1 count=0
+units_at player=6 state=9 x=4 y=2 count=0
+units_at player=6 state=9 x=6 y=3 count=0
+units_at player=6 state=9 x=8 y=4 count=0
+units_at player=6 state=9 x=10 y=5 count=0
+units_on_landmass player=6 state=9 landmass=-1 count=0
+units_on_landmass player=6 state=9 landmass=0 count=0
+units_on_landmass player=6 state=9 landmass=1 count=0
+units_on_landmass player=6 state=9 landmass=2 count=0
+units_on_landmass player=6 state=9 landmass=3 count=0
+units_at player=6 state=12 x=0 y=0 count=0
+units_at player=6 state=12 x=2 y=1 count=0
+units_at player=6 state=12 x=4 y=2 count=0
+units_at player=6 state=12 x=6 y=3 count=0
+units_at player=6 state=12 x=8 y=4 count=0
+units_at player=6 state=12 x=10 y=5 count=0
+units_on_landmass player=6 state=12 landmass=-1 count=0
+units_on_landmass player=6 state=12 landmass=0 count=0
+units_on_landmass player=6 state=12 landmass=1 count=0
+units_on_landmass player=6 state=12 landmass=2 count=0
+units_on_landmass player=6 state=12 landmass=3 count=0
+units_at player=6 state=15 x=0 y=0 count=0
+units_at player=6 state=15 x=2 y=1 count=0
+units_at player=6 state=15 x=4 y=2 count=0
+units_at player=6 state=15 x=6 y=3 count=0
+units_at player=6 state=15 x=8 y=4 count=0
+units_at player=6 state=15 x=10 y=5 count=0
+units_on_landmass player=6 state=15 landmass=-1 count=0
+units_on_landmass player=6 state=15 landmass=0 count=0
+units_on_landmass player=6 state=15 landmass=1 count=0
+units_on_landmass player=6 state=15 landmass=2 count=0
+units_on_landmass player=6 state=15 landmass=3 count=0
+units_at player=6 state=18 x=0 y=0 count=0
+units_at player=6 state=18 x=2 y=1 count=0
+units_at player=6 state=18 x=4 y=2 count=0
+units_at player=6 state=18 x=6 y=3 count=0
+units_at player=6 state=18 x=8 y=4 count=0
+units_at player=6 state=18 x=10 y=5 count=0
+units_on_landmass player=6 state=18 landmass=-1 count=0
+units_on_landmass player=6 state=18 landmass=0 count=0
+units_on_landmass player=6 state=18 landmass=1 count=0
+units_on_landmass player=6 state=18 landmass=2 count=0
+units_on_landmass player=6 state=18 landmass=3 count=0
+capital_landmass player=6 landmass=0
+landmass_occupancy player=6 landmass=0 rivals=4 foreign_cities=1
+landmass_occupancy player=6 landmass=1 rivals=5 foreign_cities=5
+landmass_occupancy player=6 landmass=2 rivals=5 foreign_cities=1
+hostile_unit player=6 unit=0 hostile=true
+hostile_unit player=6 unit=1 hostile=true
+hostile_unit player=6 unit=2 hostile=true
+hostile_unit player=6 unit=3 hostile=true
+hostile_unit player=6 unit=4 hostile=true
+hostile_unit player=6 unit=5 hostile=true
+hostile_unit player=6 unit=6 hostile=true
+hostile_unit player=6 unit=7 hostile=true
+hostile_unit player=6 unit=8 hostile=true
+hostile_unit player=6 unit=9 hostile=true
+hostile_unit player=6 unit=10 hostile=true
+hostile_unit player=6 unit=11 hostile=true
+hostile_unit player=6 unit=12 hostile=true
+hostile_unit player=6 unit=13 hostile=false
+hostile_unit player=6 unit=14 hostile=true
+hostile_unit player=6 unit=15 hostile=true
+hostile_unit player=6 unit=16 hostile=true
+hostile_unit player=6 unit=17 hostile=true
+hostile_unit player=6 unit=18 hostile=false
+hostile_unit player=6 unit=19 hostile=true
+hostile_unit player=6 unit=20 hostile=true
+hostile_unit player=6 unit=21 hostile=true
+hostile_unit player=6 unit=22 hostile=true
+hostile_unit player=6 unit=23 hostile=true
+viewer_has_tech viewer=5 tech=-1 known=true
+viewer_has_tech viewer=5 tech=0 known=true
+viewer_has_tech viewer=5 tech=1 known=false
+viewer_has_tech viewer=5 tech=2 known=false
+viewer_has_tech viewer=5 tech=3 known=true
+viewer_has_tech viewer=5 tech=4 known=true
+viewer_has_tech viewer=5 tech=5 known=false
+viewer_has_tech viewer=5 tech=6 known=false
+viewer_has_tech viewer=5 tech=7 known=false
+viewer_has_tech viewer=5 tech=8 known=false
+viewer_has_tech viewer=5 tech=9 known=false
+viewer_has_tech viewer=5 tech=10 known=false
+viewer_has_tech viewer=5 tech=11 known=true
+viewer_has_tech viewer=5 tech=12 known=true
+viewer_has_tech viewer=5 tech=13 known=true
+viewer_has_tech viewer=5 tech=14 known=true
+viewer_has_tech viewer=5 tech=15 known=true
+viewer_has_tech viewer=5 tech=16 known=false
+viewer_has_tech viewer=5 tech=17 known=true
+viewer_has_tech viewer=5 tech=18 known=false
+viewer_has_tech viewer=5 tech=19 known=true
+viewer_has_tech viewer=5 tech=20 known=false
+viewer_has_tech viewer=5 tech=21 known=false
+viewer_has_tech viewer=5 tech=22 known=true
+viewer_has_tech viewer=5 tech=23 known=true
+viewer_has_tech viewer=5 tech=24 known=false
+has_tech player=7 tech=-1 known=true
+has_tech player=7 tech=0 known=false
+has_tech player=7 tech=1 known=true
+has_tech player=7 tech=2 known=true
+has_tech player=7 tech=3 known=false
+has_tech player=7 tech=4 known=true
+has_tech player=7 tech=5 known=true
+has_tech player=7 tech=6 known=false
+has_tech player=7 tech=7 known=false
+has_tech player=7 tech=8 known=true
+has_tech player=7 tech=9 known=false
+has_tech player=7 tech=10 known=true
+has_tech player=7 tech=11 known=true
+has_tech player=7 tech=12 known=true
+has_tech player=7 tech=13 known=false
+has_tech player=7 tech=14 known=true
+has_tech player=7 tech=15 known=true
+has_tech player=7 tech=16 known=false
+has_tech player=7 tech=17 known=true
+has_tech player=7 tech=18 known=true
+has_tech player=7 tech=19 known=true
+has_tech player=7 tech=20 known=true
+has_tech player=7 tech=21 known=false
+has_tech player=7 tech=22 known=false
+has_tech player=7 tech=23 known=true
+has_tech player=7 tech=24 known=false
+knows_tech_with_flags player=7 flags=0x0 known=true
+knows_tech_with_flags player=7 flags=0x1 known=true
+knows_tech_with_flags player=7 flags=0x20000 known=true
+knows_tech_with_flags player=7 flags=0x400000 known=true
+knows_tech_with_flags player=7 flags=0x2001 known=true
+wonder_count player=7 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=7 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=7 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=7 flags=0x10 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=7 flags=0x100 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder_count player=7 flags=0x2000 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
+wonder player=7 building=-1 doubles_happiness=false
+wonder player=7 building=0 doubles_happiness=false present=false
+wonder player=7 building=1 doubles_happiness=false present=false
+wonder player=7 building=2 doubles_happiness=false present=false
+wonder player=7 building=3 doubles_happiness=false present=false
+wonder player=7 building=4 doubles_happiness=false present=false
+wonder player=7 building=5 doubles_happiness=false present=false
+wonder player=7 building=6 doubles_happiness=false present=false
+wonder player=7 building=7 doubles_happiness=false present=false
+wonder player=7 building=8 doubles_happiness=false present=false
+wonder player=7 building=9 doubles_happiness=false present=false
+wonder player=7 building=10 doubles_happiness=false present=false
+wonder player=7 building=11 doubles_happiness=false present=false
+wonder player=7 building=12 doubles_happiness=false present=false
+wonder player=7 building=13 doubles_happiness=false present=false
+wonder player=7 building=14 doubles_happiness=false present=false
+wonder player=7 building=15 doubles_happiness=false present=false
+wonder player=7 building=16 doubles_happiness=false present=false
+wonder player=7 building=17 doubles_happiness=false present=false
+wonder player=7 building=18 doubles_happiness=false present=false
+wonder player=7 building=19 doubles_happiness=false present=false
+wonder player=7 building=20 doubles_happiness=false present=false
+wonder player=7 building=21 doubles_happiness=false present=false
+wonder player=7 building=22 doubles_happiness=false present=false
+wonder player=7 building=23 doubles_happiness=false present=false
+tile_visibility player=7 x=0 y=0 visible=true
+tile_visibility player=7 x=2 y=0 visible=true
+tile_visibility player=7 x=4 y=0 visible=true
+tile_visibility player=7 x=6 y=0 visible=true
+tile_visibility player=7 x=8 y=0 visible=true
+tile_visibility player=7 x=10 y=0 visible=true
+tile_visibility player=7 x=1 y=1 visible=true
+tile_visibility player=7 x=3 y=1 visible=true
+tile_visibility player=7 x=5 y=1 visible=true
+tile_visibility player=7 x=7 y=1 visible=true
+tile_visibility player=7 x=9 y=1 visible=true
+tile_visibility player=7 x=11 y=1 visible=true
+tile_visibility player=7 x=0 y=2 visible=true
+tile_visibility player=7 x=2 y=2 visible=true
+tile_visibility player=7 x=4 y=2 visible=true
+tile_visibility player=7 x=6 y=2 visible=true
+tile_visibility player=7 x=8 y=2 visible=true
+tile_visibility player=7 x=10 y=2 visible=true
+tile_visibility player=7 x=1 y=3 visible=true
+tile_visibility player=7 x=3 y=3 visible=true
+tile_visibility player=7 x=5 y=3 visible=true
+tile_visibility player=7 x=7 y=3 visible=true
+tile_visibility player=7 x=9 y=3 visible=true
+tile_visibility player=7 x=11 y=3 visible=true
+tile_visibility player=7 x=0 y=4 visible=true
+tile_visibility player=7 x=2 y=4 visible=true
+tile_visibility player=7 x=4 y=4 visible=true
+tile_visibility player=7 x=6 y=4 visible=true
+tile_visibility player=7 x=8 y=4 visible=true
+tile_visibility player=7 x=10 y=4 visible=true
+tile_visibility player=7 x=1 y=5 visible=true
+tile_visibility player=7 x=3 y=5 visible=true
+tile_visibility player=7 x=5 y=5 visible=true
+tile_visibility player=7 x=7 y=5 visible=true
+tile_visibility player=7 x=9 y=5 visible=true
+tile_visibility player=7 x=11 y=5 visible=true
+tile_visibility player=7 x=0 y=6 visible=true
+tile_visibility player=7 x=2 y=6 visible=true
+tile_visibility player=7 x=4 y=6 visible=true
+tile_visibility player=7 x=6 y=6 visible=true
+tile_visibility player=7 x=8 y=6 visible=true
+tile_visibility player=7 x=10 y=6 visible=true
+tile_visibility player=7 x=1 y=7 visible=true
+tile_visibility player=7 x=3 y=7 visible=true
+tile_visibility player=7 x=5 y=7 visible=true
+tile_visibility player=7 x=7 y=7 visible=true
+tile_visibility player=7 x=9 y=7 visible=true
+tile_visibility player=7 x=11 y=7 visible=true
+happiness player=7 value=0
+units_at player=7 state=0 x=0 y=0 count=0
+units_at player=7 state=0 x=2 y=1 count=0
+units_at player=7 state=0 x=4 y=2 count=0
+units_at player=7 state=0 x=6 y=3 count=0
+units_at player=7 state=0 x=8 y=4 count=0
+units_at player=7 state=0 x=10 y=5 count=0
+units_on_landmass player=7 state=0 landmass=-1 count=0
+units_on_landmass player=7 state=0 landmass=0 count=0
+units_on_landmass player=7 state=0 landmass=1 count=0
+units_on_landmass player=7 state=0 landmass=2 count=0
+units_on_landmass player=7 state=0 landmass=3 count=0
+units_at player=7 state=3 x=0 y=0 count=0
+units_at player=7 state=3 x=2 y=1 count=0
+units_at player=7 state=3 x=4 y=2 count=0
+units_at player=7 state=3 x=6 y=3 count=0
+units_at player=7 state=3 x=8 y=4 count=0
+units_at player=7 state=3 x=10 y=5 count=0
+units_on_landmass player=7 state=3 landmass=-1 count=0
+units_on_landmass player=7 state=3 landmass=0 count=0
+units_on_landmass player=7 state=3 landmass=1 count=1
+units_on_landmass player=7 state=3 landmass=2 count=0
+units_on_landmass player=7 state=3 landmass=3 count=0
+units_at player=7 state=6 x=0 y=0 count=0
+units_at player=7 state=6 x=2 y=1 count=0
+units_at player=7 state=6 x=4 y=2 count=0
+units_at player=7 state=6 x=6 y=3 count=0
+units_at player=7 state=6 x=8 y=4 count=0
+units_at player=7 state=6 x=10 y=5 count=0
+units_on_landmass player=7 state=6 landmass=-1 count=0
+units_on_landmass player=7 state=6 landmass=0 count=0
+units_on_landmass player=7 state=6 landmass=1 count=0
+units_on_landmass player=7 state=6 landmass=2 count=0
+units_on_landmass player=7 state=6 landmass=3 count=0
+units_at player=7 state=9 x=0 y=0 count=0
+units_at player=7 state=9 x=2 y=1 count=0
+units_at player=7 state=9 x=4 y=2 count=0
+units_at player=7 state=9 x=6 y=3 count=0
+units_at player=7 state=9 x=8 y=4 count=0
+units_at player=7 state=9 x=10 y=5 count=0
+units_on_landmass player=7 state=9 landmass=-1 count=0
+units_on_landmass player=7 state=9 landmass=0 count=0
+units_on_landmass player=7 state=9 landmass=1 count=0
+units_on_landmass player=7 state=9 landmass=2 count=0
+units_on_landmass player=7 state=9 landmass=3 count=0
+units_at player=7 state=12 x=0 y=0 count=0
+units_at player=7 state=12 x=2 y=1 count=0
+units_at player=7 state=12 x=4 y=2 count=0
+units_at player=7 state=12 x=6 y=3 count=0
+units_at player=7 state=12 x=8 y=4 count=0
+units_at player=7 state=12 x=10 y=5 count=0
+units_on_landmass player=7 state=12 landmass=-1 count=0
+units_on_landmass player=7 state=12 landmass=0 count=0
+units_on_landmass player=7 state=12 landmass=1 count=0
+units_on_landmass player=7 state=12 landmass=2 count=0
+units_on_landmass player=7 state=12 landmass=3 count=0
+units_at player=7 state=15 x=0 y=0 count=0
+units_at player=7 state=15 x=2 y=1 count=0
+units_at player=7 state=15 x=4 y=2 count=0
+units_at player=7 state=15 x=6 y=3 count=0
+units_at player=7 state=15 x=8 y=4 count=0
+units_at player=7 state=15 x=10 y=5 count=0
+units_on_landmass player=7 state=15 landmass=-1 count=0
+units_on_landmass player=7 state=15 landmass=0 count=0
+units_on_landmass player=7 state=15 landmass=1 count=0
+units_on_landmass player=7 state=15 landmass=2 count=0
+units_on_landmass player=7 state=15 landmass=3 count=0
+units_at player=7 state=18 x=0 y=0 count=0
+units_at player=7 state=18 x=2 y=1 count=0
+units_at player=7 state=18 x=4 y=2 count=0
+units_at player=7 state=18 x=6 y=3 count=0
+units_at player=7 state=18 x=8 y=4 count=0
+units_at player=7 state=18 x=10 y=5 count=0
+units_on_landmass player=7 state=18 landmass=-1 count=0
+units_on_landmass player=7 state=18 landmass=0 count=0
+units_on_landmass player=7 state=18 landmass=1 count=0
+units_on_landmass player=7 state=18 landmass=2 count=0
+units_on_landmass player=7 state=18 landmass=3 count=0
+capital_landmass player=7 landmass=-1
+landmass_occupancy player=7 landmass=0 rivals=4 foreign_cities=3
+landmass_occupancy player=7 landmass=1 rivals=5 foreign_cities=5
+landmass_occupancy player=7 landmass=2 rivals=5 foreign_cities=3
+hostile_unit player=7 unit=0 hostile=true
+hostile_unit player=7 unit=1 hostile=false
+hostile_unit player=7 unit=2 hostile=true
+hostile_unit player=7 unit=3 hostile=true
+hostile_unit player=7 unit=4 hostile=true
+hostile_unit player=7 unit=5 hostile=true
+hostile_unit player=7 unit=6 hostile=true
+hostile_unit player=7 unit=7 hostile=true
+hostile_unit player=7 unit=8 hostile=true
+hostile_unit player=7 unit=9 hostile=true
+hostile_unit player=7 unit=10 hostile=true
+hostile_unit player=7 unit=11 hostile=true
+hostile_unit player=7 unit=12 hostile=true
+hostile_unit player=7 unit=13 hostile=true
+hostile_unit player=7 unit=14 hostile=true
+hostile_unit player=7 unit=15 hostile=true
+hostile_unit player=7 unit=16 hostile=true
+hostile_unit player=7 unit=17 hostile=true
+hostile_unit player=7 unit=18 hostile=true
+hostile_unit player=7 unit=19 hostile=false
+hostile_unit player=7 unit=20 hostile=true
+hostile_unit player=7 unit=21 hostile=true
+hostile_unit player=7 unit=22 hostile=false
+hostile_unit player=7 unit=23 hostile=true
+viewer_has_tech viewer=6 tech=-1 known=true
+viewer_has_tech viewer=6 tech=0 known=false
+viewer_has_tech viewer=6 tech=1 known=false
+viewer_has_tech viewer=6 tech=2 known=true
+viewer_has_tech viewer=6 tech=3 known=false
+viewer_has_tech viewer=6 tech=4 known=true
+viewer_has_tech viewer=6 tech=5 known=true
+viewer_has_tech viewer=6 tech=6 known=true
+viewer_has_tech viewer=6 tech=7 known=false
+viewer_has_tech viewer=6 tech=8 known=false
+viewer_has_tech viewer=6 tech=9 known=false
+viewer_has_tech viewer=6 tech=10 known=true
+viewer_has_tech viewer=6 tech=11 known=false
+viewer_has_tech viewer=6 tech=12 known=false
+viewer_has_tech viewer=6 tech=13 known=false
+viewer_has_tech viewer=6 tech=14 known=false
+viewer_has_tech viewer=6 tech=15 known=false
+viewer_has_tech viewer=6 tech=16 known=false
+viewer_has_tech viewer=6 tech=17 known=false
+viewer_has_tech viewer=6 tech=18 known=false
+viewer_has_tech viewer=6 tech=19 known=false
+viewer_has_tech viewer=6 tech=20 known=true
+viewer_has_tech viewer=6 tech=21 known=false
+viewer_has_tech viewer=6 tech=22 known=true
+viewer_has_tech viewer=6 tech=23 known=false
+viewer_has_tech viewer=6 tech=24 known=false
+relations_after_aggression player=0 other=0 aggression=3 aggression_now=0
+relations_after_aggression player=0 other=1 aggression=5 aggression_now=0
+relations_after_aggression player=0 other=2 aggression=5 aggression_now=1
+relations_after_aggression player=0 other=3 aggression=3 aggression_now=1
+relations_after_aggression player=0 other=4 aggression=2 aggression_now=4
+relations_after_aggression player=0 other=5 aggression=1 aggression_now=1
+relations_after_aggression player=0 other=6 aggression=4 aggression_now=4
+relations_after_aggression player=0 other=7 aggression=4 aggression_now=3
+strategy_after_unit_loss player=0 unit_type=0 strategy=0 count=1
+strategy_after_unit_loss player=0 unit_type=0 strategy=1 count=0
+strategy_after_unit_loss player=0 unit_type=0 strategy=2 count=4
+strategy_after_unit_loss player=0 unit_type=0 strategy=3 count=0
+strategy_after_unit_loss player=0 unit_type=0 strategy=4 count=1
+strategy_after_unit_loss player=0 unit_type=0 strategy=5 count=0
+strategy_after_unit_loss player=0 unit_type=0 strategy=6 count=1
+strategy_after_unit_loss player=0 unit_type=0 strategy=7 count=1
+strategy_after_unit_loss player=0 unit_type=0 strategy=8 count=4
+strategy_after_unit_loss player=0 unit_type=0 strategy=9 count=4
+strategy_after_unit_loss player=0 unit_type=0 strategy=10 count=8
+strategy_after_unit_loss player=0 unit_type=0 strategy=11 count=8
+strategy_after_unit_loss player=0 unit_type=0 strategy=12 count=6
+strategy_after_unit_loss player=0 unit_type=0 strategy=13 count=5
+strategy_after_unit_loss player=0 unit_type=0 strategy=14 count=0
+strategy_after_unit_loss player=0 unit_type=0 strategy=15 count=0
+strategy_after_unit_loss player=0 unit_type=0 strategy=16 count=4
+strategy_after_unit_loss player=0 unit_type=0 strategy=17 count=0
+strategy_after_unit_loss player=0 unit_type=0 strategy=18 count=3
+strategy_after_unit_loss player=0 unit_type=0 strategy=19 count=3
+strategy_after_unit_loss player=0 unit_type=0 strategy=20 count=4
+strategy_after_unit_loss player=0 unit_type=0 strategy=21 count=3
+strategy_after_unit_loss player=0 unit_type=0 strategy=22 count=9
+strategy_after_unit_loss player=0 unit_type=0 strategy=23 count=6
+strategy_after_unit_loss player=0 unit_type=0 strategy=24 count=4
+strategy_after_unit_loss player=0 unit_type=0 strategy=25 count=9
+strategy_after_unit_loss player=0 unit_type=0 strategy=26 count=9
+strategy_after_unit_loss player=0 unit_type=0 strategy=27 count=5
+strategy_after_unit_loss player=0 unit_type=0 strategy=28 count=9
+strategy_after_unit_loss player=0 unit_type=0 strategy=29 count=8
+strategy_after_unit_loss player=0 unit_type=0 strategy=30 count=2
+strategy_after_unit_loss player=0 unit_type=0 strategy=31 count=3
+relations_after_aggression player=1 other=0 aggression=5 aggression_now=4
+relations_after_aggression player=1 other=1 aggression=0 aggression_now=1
+relations_after_aggression player=1 other=2 aggression=5 aggression_now=5
+relations_after_aggression player=1 other=3 aggression=9 aggression_now=4
+relations_after_aggression player=1 other=4 aggression=6 aggression_now=8
+relations_after_aggression player=1 other=5 aggression=10 aggression_now=10
+relations_after_aggression player=1 other=6 aggression=11 aggression_now=11
+relations_after_aggression player=1 other=7 aggression=9 aggression_now=12
+strategy_after_unit_loss player=1 unit_type=1 strategy=0 count=5
+strategy_after_unit_loss player=1 unit_type=1 strategy=1 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=2 count=7
+strategy_after_unit_loss player=1 unit_type=1 strategy=3 count=0
+strategy_after_unit_loss player=1 unit_type=1 strategy=4 count=9
+strategy_after_unit_loss player=1 unit_type=1 strategy=5 count=4
+strategy_after_unit_loss player=1 unit_type=1 strategy=6 count=1
+strategy_after_unit_loss player=1 unit_type=1 strategy=7 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=8 count=4
+strategy_after_unit_loss player=1 unit_type=1 strategy=9 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=10 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=11 count=1
+strategy_after_unit_loss player=1 unit_type=1 strategy=12 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=13 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=14 count=5
+strategy_after_unit_loss player=1 unit_type=1 strategy=15 count=0
+strategy_after_unit_loss player=1 unit_type=1 strategy=16 count=6
+strategy_after_unit_loss player=1 unit_type=1 strategy=17 count=4
+strategy_after_unit_loss player=1 unit_type=1 strategy=18 count=7
+strategy_after_unit_loss player=1 unit_type=1 strategy=19 count=3
+strategy_after_unit_loss player=1 unit_type=1 strategy=20 count=0
+strategy_after_unit_loss player=1 unit_type=1 strategy=21 count=1
+strategy_after_unit_loss player=1 unit_type=1 strategy=22 count=0
+strategy_after_unit_loss player=1 unit_type=1 strategy=23 count=4
+strategy_after_unit_loss player=1 unit_type=1 strategy=24 count=8
+strategy_after_unit_loss player=1 unit_type=1 strategy=25 count=6
+strategy_after_unit_loss player=1 unit_type=1 strategy=26 count=8
+strategy_after_unit_loss player=1 unit_type=1 strategy=27 count=3
+strategy_after_unit_loss player=1 unit_type=1 strategy=28 count=6
+strategy_after_unit_loss player=1 unit_type=1 strategy=29 count=2
+strategy_after_unit_loss player=1 unit_type=1 strategy=30 count=3
+strategy_after_unit_loss player=1 unit_type=1 strategy=31 count=3
+relations_after_aggression player=2 other=0 aggression=2 aggression_now=0
+relations_after_aggression player=2 other=1 aggression=7 aggression_now=5
+relations_after_aggression player=2 other=2 aggression=0 aggression_now=1
+relations_after_aggression player=2 other=3 aggression=8 aggression_now=7
+relations_after_aggression player=2 other=4 aggression=10 aggression_now=5
+relations_after_aggression player=2 other=5 aggression=11 aggression_now=10
+relations_after_aggression player=2 other=6 aggression=12 aggression_now=7
+relations_after_aggression player=2 other=7 aggression=13 aggression_now=9
+strategy_after_unit_loss player=2 unit_type=2 strategy=0 count=3
+strategy_after_unit_loss player=2 unit_type=2 strategy=1 count=6
+strategy_after_unit_loss player=2 unit_type=2 strategy=2 count=3
+strategy_after_unit_loss player=2 unit_type=2 strategy=3 count=1
+strategy_after_unit_loss player=2 unit_type=2 strategy=4 count=6
+strategy_after_unit_loss player=2 unit_type=2 strategy=5 count=2
+strategy_after_unit_loss player=2 unit_type=2 strategy=6 count=2
+strategy_after_unit_loss player=2 unit_type=2 strategy=7 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=8 count=2
+strategy_after_unit_loss player=2 unit_type=2 strategy=9 count=5
+strategy_after_unit_loss player=2 unit_type=2 strategy=10 count=8
+strategy_after_unit_loss player=2 unit_type=2 strategy=11 count=3
+strategy_after_unit_loss player=2 unit_type=2 strategy=12 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=13 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=14 count=9
+strategy_after_unit_loss player=2 unit_type=2 strategy=15 count=1
+strategy_after_unit_loss player=2 unit_type=2 strategy=16 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=17 count=1
+strategy_after_unit_loss player=2 unit_type=2 strategy=18 count=1
+strategy_after_unit_loss player=2 unit_type=2 strategy=19 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=20 count=8
+strategy_after_unit_loss player=2 unit_type=2 strategy=21 count=3
+strategy_after_unit_loss player=2 unit_type=2 strategy=22 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=23 count=9
+strategy_after_unit_loss player=2 unit_type=2 strategy=24 count=3
+strategy_after_unit_loss player=2 unit_type=2 strategy=25 count=7
+strategy_after_unit_loss player=2 unit_type=2 strategy=26 count=0
+strategy_after_unit_loss player=2 unit_type=2 strategy=27 count=9
+strategy_after_unit_loss player=2 unit_type=2 strategy=28 count=1
+strategy_after_unit_loss player=2 unit_type=2 strategy=29 count=5
+strategy_after_unit_loss player=2 unit_type=2 strategy=30 count=4
+strategy_after_unit_loss player=2 unit_type=2 strategy=31 count=9
+relations_after_aggression player=3 other=0 aggression=2 aggression_now=2
+relations_after_aggression player=3 other=1 aggression=7 aggression_now=2
+relations_after_aggression player=3 other=2 aggression=8 aggression_now=6
+relations_after_aggression player=3 other=3 aggression=2 aggression_now=2
+relations_after_aggression player=3 other=4 aggression=6 aggression_now=5
+relations_after_aggression player=3 other=5 aggression=10 aggression_now=6
+relations_after_aggression player=3 other=6 aggression=7 aggression_now=9
+relations_after_aggression player=3 other=7 aggression=9 aggression_now=8
+strategy_after_unit_loss player=3 unit_type=3 strategy=0 count=8
+strategy_after_unit_loss player=3 unit_type=3 strategy=1 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=2 count=2
+strategy_after_unit_loss player=3 unit_type=3 strategy=3 count=5
+strategy_after_unit_loss player=3 unit_type=3 strategy=4 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=5 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=6 count=4
+strategy_after_unit_loss player=3 unit_type=3 strategy=7 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=8 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=9 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=10 count=7
+strategy_after_unit_loss player=3 unit_type=3 strategy=11 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=12 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=13 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=14 count=6
+strategy_after_unit_loss player=3 unit_type=3 strategy=15 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=16 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=17 count=5
+strategy_after_unit_loss player=3 unit_type=3 strategy=18 count=6
+strategy_after_unit_loss player=3 unit_type=3 strategy=19 count=3
+strategy_after_unit_loss player=3 unit_type=3 strategy=20 count=5
+strategy_after_unit_loss player=3 unit_type=3 strategy=21 count=5
+strategy_after_unit_loss player=3 unit_type=3 strategy=22 count=2
+strategy_after_unit_loss player=3 unit_type=3 strategy=23 count=8
+strategy_after_unit_loss player=3 unit_type=3 strategy=24 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=25 count=0
+strategy_after_unit_loss player=3 unit_type=3 strategy=26 count=5
+strategy_after_unit_loss player=3 unit_type=3 strategy=27 count=1
+strategy_after_unit_loss player=3 unit_type=3 strategy=28 count=2
+strategy_after_unit_loss player=3 unit_type=3 strategy=29 count=6
+strategy_after_unit_loss player=3 unit_type=3 strategy=30 count=7
+strategy_after_unit_loss player=3 unit_type=3 strategy=31 count=8
+relations_after_aggression player=4 other=0 aggression=3 aggression_now=2
+relations_after_aggression player=4 other=1 aggression=6 aggression_now=6
+relations_after_aggression player=4 other=2 aggression=8 aggression_now=5
+relations_after_aggression player=4 other=3 aggression=7 aggression_now=5
+relations_after_aggression player=4 other=4 aggression=4 aggression_now=3
+relations_after_aggression player=4 other=5 aggression=10 aggression_now=7
+relations_after_aggression player=4 other=6 aggression=10 aggression_now=9
+relations_after_aggression player=4 other=7 aggression=11 aggression_now=12
+strategy_after_unit_loss player=4 unit_type=4 strategy=0 count=3
+strategy_after_unit_loss player=4 unit_type=4 strategy=1 count=5
+strategy_after_unit_loss player=4 unit_type=4 strategy=2 count=3
+strategy_after_unit_loss player=4 unit_type=4 strategy=3 count=0
+strategy_after_unit_loss player=4 unit_type=4 strategy=4 count=3
+strategy_after_unit_loss player=4 unit_type=4 strategy=5 count=6
+strategy_after_unit_loss player=4 unit_type=4 strategy=6 count=2
+strategy_after_unit_loss player=4 unit_type=4 strategy=7 count=6
+strategy_after_unit_loss player=4 unit_type=4 strategy=8 count=4
+strategy_after_unit_loss player=4 unit_type=4 strategy=9 count=7
+strategy_after_unit_loss player=4 unit_type=4 strategy=10 count=4
+strategy_after_unit_loss player=4 unit_type=4 strategy=11 count=5
+strategy_after_unit_loss player=4 unit_type=4 strategy=12 count=4
+strategy_after_unit_loss player=4 unit_type=4 strategy=13 count=4
+strategy_after_unit_loss player=4 unit_type=4 strategy=14 count=0
+strategy_after_unit_loss player=4 unit_type=4 strategy=15 count=3
+strategy_after_unit_loss player=4 unit_type=4 strategy=16 count=0
+strategy_after_unit_loss player=4 unit_type=4 strategy=17 count=5
+strategy_after_unit_loss player=4 unit_type=4 strategy=18 count=0
+strategy_after_unit_loss player=4 unit_type=4 strategy=19 count=6
+strategy_after_unit_loss player=4 unit_type=4 strategy=20 count=5
+strategy_after_unit_loss player=4 unit_type=4 strategy=21 count=0
+strategy_after_unit_loss player=4 unit_type=4 strategy=22 count=1
+strategy_after_unit_loss player=4 unit_type=4 strategy=23 count=2
+strategy_after_unit_loss player=4 unit_type=4 strategy=24 count=4
+strategy_after_unit_loss player=4 unit_type=4 strategy=25 count=1
+strategy_after_unit_loss player=4 unit_type=4 strategy=26 count=8
+strategy_after_unit_loss player=4 unit_type=4 strategy=27 count=1
+strategy_after_unit_loss player=4 unit_type=4 strategy=28 count=7
+strategy_after_unit_loss player=4 unit_type=4 strategy=29 count=8
+strategy_after_unit_loss player=4 unit_type=4 strategy=30 count=3
+strategy_after_unit_loss player=4 unit_type=4 strategy=31 count=3
+relations_after_aggression player=5 other=0 aggression=1 aggression_now=2
+relations_after_aggression player=5 other=1 aggression=3 aggression_now=2
+relations_after_aggression player=5 other=2 aggression=6 aggression_now=3
+relations_after_aggression player=5 other=3 aggression=5 aggression_now=5
+relations_after_aggression player=5 other=4 aggression=6 aggression_now=6
+relations_after_aggression player=5 other=5 aggression=4 aggression_now=3
+relations_after_aggression player=5 other=6 aggression=10 aggression_now=9
+relations_after_aggression player=5 other=7 aggression=8 aggression_now=8
+strategy_after_unit_loss player=5 unit_type=5 strategy=0 count=8
+strategy_after_unit_loss player=5 unit_type=5 strategy=1 count=9
+strategy_after_unit_loss player=5 unit_type=5 strategy=2 count=6
+strategy_after_unit_loss player=5 unit_type=5 strategy=3 count=5
+strategy_after_unit_loss player=5 unit_type=5 strategy=4 count=0
+strategy_after_unit_loss player=5 unit_type=5 strategy=5 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=6 count=0
+strategy_after_unit_loss player=5 unit_type=5 strategy=7 count=5
+strategy_after_unit_loss player=5 unit_type=5 strategy=8 count=9
+strategy_after_unit_loss player=5 unit_type=5 strategy=9 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=10 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=11 count=3
+strategy_after_unit_loss player=5 unit_type=5 strategy=12 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=13 count=6
+strategy_after_unit_loss player=5 unit_type=5 strategy=14 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=15 count=9
+strategy_after_unit_loss player=5 unit_type=5 strategy=16 count=6
+strategy_after_unit_loss player=5 unit_type=5 strategy=17 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=18 count=6
+strategy_after_unit_loss player=5 unit_type=5 strategy=19 count=9
+strategy_after_unit_loss player=5 unit_type=5 strategy=20 count=4
+strategy_after_unit_loss player=5 unit_type=5 strategy=21 count=4
+strategy_after_unit_loss player=5 unit_type=5 strategy=22 count=6
+strategy_after_unit_loss player=5 unit_type=5 strategy=23 count=4
+strategy_after_unit_loss player=5 unit_type=5 strategy=24 count=2
+strategy_after_unit_loss player=5 unit_type=5 strategy=25 count=8
+strategy_after_unit_loss player=5 unit_type=5 strategy=26 count=1
+strategy_after_unit_loss player=5 unit_type=5 strategy=27 count=6
+strategy_after_unit_loss player=5 unit_type=5 strategy=28 count=9
+strategy_after_unit_loss player=5 unit_type=5 strategy=29 count=8
+strategy_after_unit_loss player=5 unit_type=5 strategy=30 count=7
+strategy_after_unit_loss player=5 unit_type=5 strategy=31 count=2
+relations_after_aggression player=6 other=0 aggression=5 aggression_now=4
+relations_after_aggression player=6 other=1 aggression=7 aggression_now=3
+relations_after_aggression player=6 other=2 aggression=8 aggression_now=4
+relations_after_aggression player=6 other=3 aggression=7 aggression_now=8
+relations_after_aggression player=6 other=4 aggression=10 aggression_now=8
+relations_after_aggression player=6 other=5 aggression=11 aggression_now=8
+relations_after_aggression player=6 other=6 aggression=3 aggression_now=2
+relations_after_aggression player=6 other=7 aggression=9 aggression_now=9
+strategy_after_unit_loss player=6 unit_type=6 strategy=0 count=1
+strategy_after_unit_loss player=6 unit_type=6 strategy=1 count=4
+strategy_after_unit_loss player=6 unit_type=6 strategy=2 count=8
+strategy_after_unit_loss player=6 unit_type=6 strategy=3 count=1
+strategy_after_unit_loss player=6 unit_type=6 strategy=4 count=4
+strategy_after_unit_loss player=6 unit_type=6 strategy=5 count=3
+strategy_after_unit_loss player=6 unit_type=6 strategy=6 count=0
+strategy_after_unit_loss player=6 unit_type=6 strategy=7 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=8 count=0
+strategy_after_unit_loss player=6 unit_type=6 strategy=9 count=4
+strategy_after_unit_loss player=6 unit_type=6 strategy=10 count=9
+strategy_after_unit_loss player=6 unit_type=6 strategy=11 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=12 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=13 count=6
+strategy_after_unit_loss player=6 unit_type=6 strategy=14 count=1
+strategy_after_unit_loss player=6 unit_type=6 strategy=15 count=0
+strategy_after_unit_loss player=6 unit_type=6 strategy=16 count=4
+strategy_after_unit_loss player=6 unit_type=6 strategy=17 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=18 count=6
+strategy_after_unit_loss player=6 unit_type=6 strategy=19 count=3
+strategy_after_unit_loss player=6 unit_type=6 strategy=20 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=21 count=9
+strategy_after_unit_loss player=6 unit_type=6 strategy=22 count=6
+strategy_after_unit_loss player=6 unit_type=6 strategy=23 count=0
+strategy_after_unit_loss player=6 unit_type=6 strategy=24 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=25 count=3
+strategy_after_unit_loss player=6 unit_type=6 strategy=26 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=27 count=5
+strategy_after_unit_loss player=6 unit_type=6 strategy=28 count=2
+strategy_after_unit_loss player=6 unit_type=6 strategy=29 count=8
+strategy_after_unit_loss player=6 unit_type=6 strategy=30 count=6
+strategy_after_unit_loss player=6 unit_type=6 strategy=31 count=3
+relations_after_aggression player=7 other=0 aggression=1 aggression_now=4
+relations_after_aggression player=7 other=1 aggression=7 aggression_now=2
+relations_after_aggression player=7 other=2 aggression=3 aggression_now=6
+relations_after_aggression player=7 other=3 aggression=6 aggression_now=6
+relations_after_aggression player=7 other=4 aggression=7 aggression_now=5
+relations_after_aggression player=7 other=5 aggression=6 aggression_now=8
+relations_after_aggression player=7 other=6 aggression=10 aggression_now=11
+relations_after_aggression player=7 other=7 aggression=3 aggression_now=3
+strategy_after_unit_loss player=7 unit_type=7 strategy=0 count=6
+strategy_after_unit_loss player=7 unit_type=7 strategy=1 count=0
+strategy_after_unit_loss player=7 unit_type=7 strategy=2 count=5
+strategy_after_unit_loss player=7 unit_type=7 strategy=3 count=5
+strategy_after_unit_loss player=7 unit_type=7 strategy=4 count=1
+strategy_after_unit_loss player=7 unit_type=7 strategy=5 count=3
+strategy_after_unit_loss player=7 unit_type=7 strategy=6 count=6
+strategy_after_unit_loss player=7 unit_type=7 strategy=7 count=6
+strategy_after_unit_loss player=7 unit_type=7 strategy=8 count=0
+strategy_after_unit_loss player=7 unit_type=7 strategy=9 count=1
+strategy_after_unit_loss player=7 unit_type=7 strategy=10 count=2
+strategy_after_unit_loss player=7 unit_type=7 strategy=11 count=0
+strategy_after_unit_loss player=7 unit_type=7 strategy=12 count=6
+strategy_after_unit_loss player=7 unit_type=7 strategy=13 count=4
+strategy_after_unit_loss player=7 unit_type=7 strategy=14 count=9
+strategy_after_unit_loss player=7 unit_type=7 strategy=15 count=6
+strategy_after_unit_loss player=7 unit_type=7 strategy=16 count=9
+strategy_after_unit_loss player=7 unit_type=7 strategy=17 count=0
+strategy_after_unit_loss player=7 unit_type=7 strategy=18 count=9
+strategy_after_unit_loss player=7 unit_type=7 strategy=19 count=9
+strategy_after_unit_loss player=7 unit_type=7 strategy=20 count=4
+strategy_after_unit_loss player=7 unit_type=7 strategy=21 count=4
+strategy_after_unit_loss player=7 unit_type=7 strategy=22 count=7
+strategy_after_unit_loss player=7 unit_type=7 strategy=23 count=2
+strategy_after_unit_loss player=7 unit_type=7 strategy=24 count=6
+strategy_after_unit_loss player=7 unit_type=7 strategy=25 count=8
+strategy_after_unit_loss player=7 unit_type=7 strategy=26 count=3
+strategy_after_unit_loss player=7 unit_type=7 strategy=27 count=3
+strategy_after_unit_loss player=7 unit_type=7 strategy=28 count=9
+strategy_after_unit_loss player=7 unit_type=7 strategy=29 count=2
+strategy_after_unit_loss player=7 unit_type=7 strategy=30 count=9
+strategy_after_unit_loss player=7 unit_type=7 strategy=31 count=2

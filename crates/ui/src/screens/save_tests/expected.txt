@@ -1,19 +1,533 @@
-# Expected palace view, Historical Ranking, replay map and events, and player
-# setup outputs on committed saves (save_tests.rs): part, save, line count,
-# and FNV-1a 64 digest of the text.
-palace benchmark_civ3complete.SAV 13 574b477e7103a08d
-palace rome_golden_ages.SAV 13 fdfaf12a55e98a8e
-palace persia_cultures_modern.SAV 13 36809ff87bc0e5e9
-palace xerxes_after_score_win_america_peace.SAV 9 ce5b567d799f7e8f
-rank benchmark_civ3complete.SAV 87 c01ae993811cb6e2
-rank hiewatha_after_score_win.SAV 87 9c16c5af6332b62d
-rank space_win.SAV 87 8239c32de818498a
-replay middle_ages_histograph.SAV 4 8f5bd878069b4d2e
-replay rome_city_fate.SAV 6 a80d9e5dc389a064
-replay huns_fall_of_rome_battles.SAV 4 ad5758499f6b5084
-replay benchmark_civ3complete.SAV 6 a5e753a7078e5273
-replay rome_golden_ages.SAV 6 4d2a6a7c57431c77
-setup huns_fall_of_rome_battles.SAV 27 9c2553c381622489
-setup pacific_victory_points.SAV 23 427e0d66d7504b53
-setup benchmark_civ3complete.SAV 69 5d52ef16235d9856
-setup rome_regicide.SAV 69 753ae9c2a935cec3
+# Readable palace view, Historical Ranking, replay, and player setup outputs.
+# Pixel fields retain FNV-1a 64 rendering digests; state fields are concrete values.
+palace benchmark_civ3complete.SAV load=0 most=17 style=3 counts 17 17 17 17 17
+palace benchmark_civ3complete.SAV choices=95f282b0bc123234
+palace benchmark_civ3complete.SAV paint=8410849686156228
+palace benchmark_civ3complete.SAV at 287,201 hover=7
+palace benchmark_civ3complete.SAV hovered=f0840b56a2d1de58
+palace benchmark_civ3complete.SAV clicked levels=1/15 built=130751 parts=[3, 3, 3, 3, 3, 3, -1, 3, -1, 3, 3, 3, 3, 3, 3, 3, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] hover=255 choices=4fa326decef39d6c
+palace benchmark_civ3complete.SAV repaint=e4411af35c7bfb36
+palace benchmark_civ3complete.SAV style 0=8d094dd1d33e0efc
+palace benchmark_civ3complete.SAV style 1=b7d09582bf4b0885
+palace benchmark_civ3complete.SAV style 2=2a311ac85985e1c5
+palace benchmark_civ3complete.SAV style 3=4fa326decef39d6c
+palace benchmark_civ3complete.SAV style 4=8c9052a00b2e3975
+palace benchmark_civ3complete.SAV closed loaded=1 counts 0 0 0 0 0
+palace rome_golden_ages.SAV load=0 most=17 style=2 counts 17 17 17 17 17
+palace rome_golden_ages.SAV choices=27c35b7d8e96e77a
+palace rome_golden_ages.SAV paint=ed2a6973a7446176
+palace rome_golden_ages.SAV at 313,368 hover=9
+palace rome_golden_ages.SAV hovered=ead978d66136cba2
+palace rome_golden_ages.SAV clicked levels=1/1 built=512 parts=[-1, -1, -1, -1, -1, -1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] hover=255 choices=d5356f9d3f61f7da
+palace rome_golden_ages.SAV repaint=781c3ae75d31035b
+palace rome_golden_ages.SAV style 0=024ee9cee492a291
+palace rome_golden_ages.SAV style 1=3c9bb5894753467a
+palace rome_golden_ages.SAV style 2=d5356f9d3f61f7da
+palace rome_golden_ages.SAV style 3=b7f51aded41efb95
+palace rome_golden_ages.SAV style 4=dda3c215fc9d08da
+palace rome_golden_ages.SAV closed loaded=1 counts 0 0 0 0 0
+palace persia_cultures_modern.SAV load=0 most=17 style=3 counts 17 17 17 17 17
+palace persia_cultures_modern.SAV choices=b7f51aded41efb95
+palace persia_cultures_modern.SAV paint=eb25dfe654398d3d
+palace persia_cultures_modern.SAV at 323,283 hover=11
+palace persia_cultures_modern.SAV hovered=f2069b9e881414de
+palace persia_cultures_modern.SAV clicked levels=1/2 built=2560 parts=[-1, -1, -1, -1, -1, -1, -1, -1, -1, 3, -1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] hover=255 choices=c37d320e7ccf9895
+palace persia_cultures_modern.SAV repaint=faed36ec16c01cb1
+palace persia_cultures_modern.SAV style 0=d7629b4c3e77d084
+palace persia_cultures_modern.SAV style 1=22b72cfda0cfa84b
+palace persia_cultures_modern.SAV style 2=a758de5d37fef30a
+palace persia_cultures_modern.SAV style 3=c37d320e7ccf9895
+palace persia_cultures_modern.SAV style 4=df9eb9b5def10f4b
+palace persia_cultures_modern.SAV closed loaded=1 counts 0 0 0 0 0
+palace xerxes_after_score_win_america_peace.SAV load=0 most=17 style=3 counts 17 17 17 17 17
+palace xerxes_after_score_win_america_peace.SAV choices=997e1b1838c22325
+palace xerxes_after_score_win_america_peace.SAV paint=fe19ecdb11e37bcd
+palace xerxes_after_score_win_america_peace.SAV style 0=997e1b1838c22325
+palace xerxes_after_score_win_america_peace.SAV style 1=997e1b1838c22325
+palace xerxes_after_score_win_america_peace.SAV style 2=997e1b1838c22325
+palace xerxes_after_score_win_america_peace.SAV style 3=997e1b1838c22325
+palace xerxes_after_score_win_america_peace.SAV style 4=997e1b1838c22325
+palace xerxes_after_score_win_america_peace.SAV closed loaded=1 counts 0 0 0 0 0
+rank benchmark_civ3complete.SAV set_up 1024x768 closed=0
+rank benchmark_civ3complete.SAV 727.043 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank benchmark_civ3complete.SAV 727.043 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank benchmark_civ3complete.SAV 727.043 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank benchmark_civ3complete.SAV 727.043 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank benchmark_civ3complete.SAV 727.043 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 727.043 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 727.043 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 727.043 1 1300 2be7773d7dc670ef bulb=2 done=0 sounded=100
+rank benchmark_civ3complete.SAV 727.043 1 2000 f86f807c08091c61 bulb=2 done=1 sounded=100
+rank benchmark_civ3complete.SAV 727.043 2 100 45438048632e36d0 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 727.043 2 600 0bde94122ba5d35a bulb=2 done=0 sounded=110
+rank benchmark_civ3complete.SAV 727.043 2 1100 e9cfd6862e01b00a bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 727.043 2 1300 0d75ee7c4d92c0b3 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 727.043 2 1500 0d75ee7c4d92c0b3 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 0 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank benchmark_civ3complete.SAV 0 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank benchmark_civ3complete.SAV 0 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank benchmark_civ3complete.SAV 0 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank benchmark_civ3complete.SAV 0 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 0 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 0 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 0 1 1300 19d4cc9e2e3f7f63 bulb=0 done=0 sounded=100
+rank benchmark_civ3complete.SAV 0 1 2000 3640012d899cc863 bulb=0 done=1 sounded=100
+rank benchmark_civ3complete.SAV 0 2 100 2ddf45e6da844603 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 0 2 600 2266214bf7cb3534 bulb=0 done=0 sounded=110
+rank benchmark_civ3complete.SAV 0 2 1100 5a0a0c2bb61c79d5 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 0 2 1300 28c059ecf97c344e bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 0 2 1500 28c059ecf97c344e bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1000 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank benchmark_civ3complete.SAV 1000 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank benchmark_civ3complete.SAV 1000 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank benchmark_civ3complete.SAV 1000 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank benchmark_civ3complete.SAV 1000 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1000 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1000 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1000 1 1300 b9898a8fac041f8d bulb=4 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1000 1 2000 7f2a08ee6aab6bb6 bulb=4 done=1 sounded=100
+rank benchmark_civ3complete.SAV 1000 2 100 bdc946bb1c6ba9d0 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1000 2 600 6d91acb231ba9551 bulb=4 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1000 2 1100 a4e376ca1cf97989 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1000 2 1300 2227ac1e905b2c18 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1000 2 1500 2227ac1e905b2c18 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1600 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank benchmark_civ3complete.SAV 1600 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank benchmark_civ3complete.SAV 1600 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank benchmark_civ3complete.SAV 1600 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank benchmark_civ3complete.SAV 1600 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1600 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1600 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1600 1 1300 5091403dd97ab3aa bulb=6 done=0 sounded=100
+rank benchmark_civ3complete.SAV 1600 1 2000 5ba3ef9d2c236257 bulb=6 done=1 sounded=100
+rank benchmark_civ3complete.SAV 1600 2 100 5a7090cd79357a5b bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1600 2 600 3e545106e2f6a01f bulb=6 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1600 2 1100 c177c6b2a92ede00 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1600 2 1300 ffcb77bae203a1b6 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 1600 2 1500 ffcb77bae203a1b6 bulb=-1 done=0 sounded=110
+rank benchmark_civ3complete.SAV 2600 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank benchmark_civ3complete.SAV 2600 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank benchmark_civ3complete.SAV 2600 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank benchmark_civ3complete.SAV 2600 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank benchmark_civ3complete.SAV 2600 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 2600 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 2600 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 2600 1 1300 1782419184057de6 bulb=9 done=0 sounded=100
+rank benchmark_civ3complete.SAV 2600 1 2000 d5c6be0533b6651a bulb=10 done=1 sounded=100
+rank benchmark_civ3complete.SAV 2600 2 100 bcef842a64bbf736 bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 2600 2 600 11339a110c480202 bulb=10 done=0 sounded=101
+rank benchmark_civ3complete.SAV 2600 2 1100 ce672dfb760edbf2 bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 2600 2 1300 e58b144e9aecd934 bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 2600 2 1500 e58b144e9aecd934 bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 3300 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank benchmark_civ3complete.SAV 3300 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank benchmark_civ3complete.SAV 3300 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank benchmark_civ3complete.SAV 3300 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank benchmark_civ3complete.SAV 3300 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 3300 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 3300 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank benchmark_civ3complete.SAV 3300 1 1300 3bf66e9c4661de0d bulb=12 done=0 sounded=100
+rank benchmark_civ3complete.SAV 3300 1 2000 9000ba50d6dd183d bulb=13 done=1 sounded=100
+rank benchmark_civ3complete.SAV 3300 2 100 e8e60bfe16819bc9 bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 3300 2 600 479567d86a0ccfb1 bulb=13 done=0 sounded=101
+rank benchmark_civ3complete.SAV 3300 2 1100 8bb9808a3000a7d3 bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 3300 2 1300 e8a569782841e18b bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV 3300 2 1500 e8a569782841e18b bulb=-1 done=0 sounded=101
+rank benchmark_civ3complete.SAV paint 95a9c4c1f7f8988b 12a2b4f4c0d640c8
+rank benchmark_civ3complete.SAV input 31 -1 1 1 1 closed=1
+rank hiewatha_after_score_win.SAV set_up 1024x768 closed=0
+rank hiewatha_after_score_win.SAV 2373.06 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 2373.06 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 2373.06 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 2373.06 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank hiewatha_after_score_win.SAV 2373.06 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2373.06 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2373.06 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2373.06 1 1300 f2a39ffb156066e4 bulb=8 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2373.06 1 2000 291d421441ad8d0c bulb=9 done=1 sounded=100
+rank hiewatha_after_score_win.SAV 2373.06 2 100 5925368e4e99bc9c bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2373.06 2 600 aaefcef37eef5e30 bulb=9 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2373.06 2 1100 7c922adfde7dd40a bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2373.06 2 1300 edc7f02010f5d744 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2373.06 2 1500 edc7f02010f5d744 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 0 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 0 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 0 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 0 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank hiewatha_after_score_win.SAV 0 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 0 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 0 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 0 1 1300 19d4cc9e2e3f7f63 bulb=0 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 0 1 2000 58414ab5d343449f bulb=0 done=1 sounded=100
+rank hiewatha_after_score_win.SAV 0 2 100 e642f6e34e19439f bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 0 2 600 947ff8da51d22dc4 bulb=0 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 0 2 1100 99c755bb6c866e65 bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 0 2 1300 4f9ade46274540da bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 0 2 1500 4f9ade46274540da bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1000 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 1000 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 1000 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 1000 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank hiewatha_after_score_win.SAV 1000 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1000 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1000 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1000 1 1300 b9898a8fac041f8d bulb=4 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1000 1 2000 22335dff9dd71c45 bulb=4 done=1 sounded=100
+rank hiewatha_after_score_win.SAV 1000 2 100 1b0cca98ed05ece3 bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1000 2 600 7450e1794d1afbce bulb=4 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1000 2 1100 e3707fcf723b6052 bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1000 2 1300 4e92f45c528c0e07 bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1000 2 1500 4e92f45c528c0e07 bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1600 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 1600 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 1600 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 1600 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank hiewatha_after_score_win.SAV 1600 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1600 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1600 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1600 1 1300 5091403dd97ab3aa bulb=6 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 1600 1 2000 8ca021bc6b0a45a1 bulb=6 done=1 sounded=100
+rank hiewatha_after_score_win.SAV 1600 2 100 ea26efef91c0776d bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1600 2 600 ebe7aa62695db6b5 bulb=6 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1600 2 1100 00bb6a8dbf947d0a bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1600 2 1300 88e1f1e286a2b72c bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 1600 2 1500 88e1f1e286a2b72c bulb=-1 done=0 sounded=110
+rank hiewatha_after_score_win.SAV 2600 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 2600 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 2600 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 2600 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank hiewatha_after_score_win.SAV 2600 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2600 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2600 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2600 1 1300 1782419184057de6 bulb=9 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 2600 1 2000 71ad2e21b9e509bf bulb=10 done=1 sounded=100
+rank hiewatha_after_score_win.SAV 2600 2 100 8c52312cf71d30ef bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2600 2 600 49d78e33c6646d97 bulb=10 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2600 2 1100 5621d83991db8f27 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2600 2 1300 db7056b01d3cebd9 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 2600 2 1500 db7056b01d3cebd9 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 3300 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 3300 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 3300 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank hiewatha_after_score_win.SAV 3300 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank hiewatha_after_score_win.SAV 3300 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 3300 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 3300 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 3300 1 1300 3bf66e9c4661de0d bulb=12 done=0 sounded=100
+rank hiewatha_after_score_win.SAV 3300 1 2000 67e52ac812f00855 bulb=13 done=1 sounded=100
+rank hiewatha_after_score_win.SAV 3300 2 100 764077ae444030a5 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 3300 2 600 236ac05d744dc219 bulb=13 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 3300 2 1100 3dd04b321cbfb9b3 bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 3300 2 1300 46781ca317cafc7b bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV 3300 2 1500 46781ca317cafc7b bulb=-1 done=0 sounded=101
+rank hiewatha_after_score_win.SAV paint 95a9c4c1f7f8988b 12a2b4f4c0d640c8
+rank hiewatha_after_score_win.SAV input 31 -1 1 1 1 closed=1
+rank space_win.SAV set_up 1024x768 closed=0
+rank space_win.SAV 2724.28 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank space_win.SAV 2724.28 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank space_win.SAV 2724.28 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank space_win.SAV 2724.28 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank space_win.SAV 2724.28 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank space_win.SAV 2724.28 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank space_win.SAV 2724.28 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank space_win.SAV 2724.28 1 1300 1782419184057de6 bulb=9 done=0 sounded=100
+rank space_win.SAV 2724.28 1 2000 abe3a6ccd32c44f7 bulb=10 done=1 sounded=100
+rank space_win.SAV 2724.28 2 100 286af6b918e4684f bulb=-1 done=0 sounded=101
+rank space_win.SAV 2724.28 2 600 494cf99f3d7d617f bulb=10 done=0 sounded=101
+rank space_win.SAV 2724.28 2 1100 fcd80a250acb076b bulb=-1 done=0 sounded=101
+rank space_win.SAV 2724.28 2 1300 4461a02da52c05c5 bulb=-1 done=0 sounded=101
+rank space_win.SAV 2724.28 2 1500 4461a02da52c05c5 bulb=-1 done=0 sounded=101
+rank space_win.SAV 0 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank space_win.SAV 0 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank space_win.SAV 0 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank space_win.SAV 0 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank space_win.SAV 0 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank space_win.SAV 0 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank space_win.SAV 0 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank space_win.SAV 0 1 1300 19d4cc9e2e3f7f63 bulb=0 done=0 sounded=100
+rank space_win.SAV 0 1 2000 63e112c5e8d15c1e bulb=0 done=1 sounded=100
+rank space_win.SAV 0 2 100 de941b02801d6e6e bulb=-1 done=0 sounded=110
+rank space_win.SAV 0 2 600 5453ebe5c3f89d89 bulb=0 done=0 sounded=110
+rank space_win.SAV 0 2 1100 a1e49daba8f0ed84 bulb=-1 done=0 sounded=110
+rank space_win.SAV 0 2 1300 689c20ddf5b58bdb bulb=-1 done=0 sounded=110
+rank space_win.SAV 0 2 1500 689c20ddf5b58bdb bulb=-1 done=0 sounded=110
+rank space_win.SAV 1000 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank space_win.SAV 1000 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank space_win.SAV 1000 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank space_win.SAV 1000 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank space_win.SAV 1000 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank space_win.SAV 1000 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank space_win.SAV 1000 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank space_win.SAV 1000 1 1300 b9898a8fac041f8d bulb=4 done=0 sounded=100
+rank space_win.SAV 1000 1 2000 9fe5293b7c0b5a3c bulb=4 done=1 sounded=100
+rank space_win.SAV 1000 2 100 085d207afdc6beb6 bulb=-1 done=0 sounded=110
+rank space_win.SAV 1000 2 600 1836569f8c1966c3 bulb=4 done=0 sounded=110
+rank space_win.SAV 1000 2 1100 2d945e2ae120ada7 bulb=-1 done=0 sounded=110
+rank space_win.SAV 1000 2 1300 ccc358f99a90a802 bulb=-1 done=0 sounded=110
+rank space_win.SAV 1000 2 1500 ccc358f99a90a802 bulb=-1 done=0 sounded=110
+rank space_win.SAV 1600 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank space_win.SAV 1600 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank space_win.SAV 1600 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank space_win.SAV 1600 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank space_win.SAV 1600 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank space_win.SAV 1600 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank space_win.SAV 1600 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank space_win.SAV 1600 1 1300 5091403dd97ab3aa bulb=6 done=0 sounded=100
+rank space_win.SAV 1600 1 2000 9e00c0dfb44b47d7 bulb=6 done=1 sounded=100
+rank space_win.SAV 1600 2 100 23b29b44e3793d67 bulb=-1 done=0 sounded=110
+rank space_win.SAV 1600 2 600 84092c78a951ae9f bulb=6 done=0 sounded=110
+rank space_win.SAV 1600 2 1100 e4b1f9c93acc4bc8 bulb=-1 done=0 sounded=110
+rank space_win.SAV 1600 2 1300 6b636f362b81d2be bulb=-1 done=0 sounded=110
+rank space_win.SAV 1600 2 1500 6b636f362b81d2be bulb=-1 done=0 sounded=110
+rank space_win.SAV 2600 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank space_win.SAV 2600 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank space_win.SAV 2600 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank space_win.SAV 2600 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank space_win.SAV 2600 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank space_win.SAV 2600 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank space_win.SAV 2600 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank space_win.SAV 2600 1 1300 1782419184057de6 bulb=9 done=0 sounded=100
+rank space_win.SAV 2600 1 2000 abe3a6ccd32c44f7 bulb=10 done=1 sounded=100
+rank space_win.SAV 2600 2 100 286af6b918e4684f bulb=-1 done=0 sounded=101
+rank space_win.SAV 2600 2 600 494cf99f3d7d617f bulb=10 done=0 sounded=101
+rank space_win.SAV 2600 2 1100 fcd80a250acb076b bulb=-1 done=0 sounded=101
+rank space_win.SAV 2600 2 1300 4461a02da52c05c5 bulb=-1 done=0 sounded=101
+rank space_win.SAV 2600 2 1500 4461a02da52c05c5 bulb=-1 done=0 sounded=101
+rank space_win.SAV 3300 0 0 3590d2b9fbe80a08 bulb=1 done=0 sounded=000
+rank space_win.SAV 3300 0 700 0ad4aa8d66b41e17 bulb=12 done=0 sounded=000
+rank space_win.SAV 3300 0 1600 6f469a8399db1862 bulb=2 done=0 sounded=000
+rank space_win.SAV 3300 0 3100 3590d2b9fbe80a08 bulb=1 done=1 sounded=000
+rank space_win.SAV 3300 1 100 4d773dfdc4fdb5e0 bulb=-1 done=0 sounded=100
+rank space_win.SAV 3300 1 500 932fe6f48be25027 bulb=-1 done=0 sounded=100
+rank space_win.SAV 3300 1 900 825d1388bea6fe5b bulb=-1 done=0 sounded=100
+rank space_win.SAV 3300 1 1300 3bf66e9c4661de0d bulb=12 done=0 sounded=100
+rank space_win.SAV 3300 1 2000 3da14cf3d0d298d5 bulb=13 done=1 sounded=100
+rank space_win.SAV 3300 2 100 3bc6cd4fa399e745 bulb=-1 done=0 sounded=101
+rank space_win.SAV 3300 2 600 095089884c4a4699 bulb=13 done=0 sounded=101
+rank space_win.SAV 3300 2 1100 a699589751610f5b bulb=-1 done=0 sounded=101
+rank space_win.SAV 3300 2 1300 026bd0447a6d89c3 bulb=-1 done=0 sounded=101
+rank space_win.SAV 3300 2 1500 026bd0447a6d89c3 bulb=-1 done=0 sounded=101
+rank space_win.SAV paint 95a9c4c1f7f8988b 12a2b4f4c0d640c8
+rank space_win.SAV input 31 -1 1 1 1 closed=1
+replay middle_ages_histograph.SAV drawn turns=1 seq=6720fbbca5267054 last=9373f77221c74ebe/2293c5bfa185ae65 tile_count=0 tiles=[]
+replay middle_ages_histograph.SAV undrawn 0 9373f77221c74ebe/2293c5bfa185ae65
+replay middle_ages_histograph.SAV listed entries=1145 rows=0 texts=b8c9e5b89340bcd5 at 0,0
+replay middle_ages_histograph.SAV paint b4177b2af4b9ae72 700c300ffb63e5b4 b4177b2af4b9ae72
+replay rome_city_fate.SAV drawn turns=14 seq=87599acfe78b9aa2 last=fe0b8b3ea72a0222/b26a180e43d97b09 tile_count=10 tiles=[(51, 39), (45, 45), (46, 52), (58, 44), (46, 42), (47, 47), (24, 46), (26, 48), (26, 44), (48, 40)]
+replay rome_city_fate.SAV undrawn 6 96e466b50d950aaf/0f5053353fd34d3d
+replay rome_city_fate.SAV undrawn 5 654c3f6d6bab4a4b/201d719c2d4af0dc
+replay rome_city_fate.SAV undrawn 4 654c3f6d6bab4a4b/201d719c2d4af0dc
+replay rome_city_fate.SAV listed entries=253 rows=24 texts=99b921b416e9d706 at 0,0
+replay rome_city_fate.SAV paint c614c63de2b4bcef b141ad212bfe7329 5e4e60e2fe10b983
+replay huns_fall_of_rome_battles.SAV drawn turns=1 seq=d0416d404c226f98 last=9d11ce54124b0c74/2293c5bfa185ae65 tile_count=0 tiles=[]
+replay huns_fall_of_rome_battles.SAV undrawn 0 9d11ce54124b0c74/2293c5bfa185ae65
+replay huns_fall_of_rome_battles.SAV listed entries=1418 rows=1 texts=67fe37dc1b1b68de at 0,0
+replay huns_fall_of_rome_battles.SAV paint 1df4754c469fd0e7 67c81b6832019df9 1df4754c469fd0e7
+replay benchmark_civ3complete.SAV drawn turns=549 seq=29379c2968515871 last=109b7359cd7aa6c0/7d0aa46e6e086ecb tile_count=10 tiles=[(125, 27), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1)]
+replay benchmark_civ3complete.SAV undrawn 540 109b7359cd7aa6c0/46b6a55d4ff2647e
+replay benchmark_civ3complete.SAV undrawn 539 109b7359cd7aa6c0/46b6a55d4ff2647e
+replay benchmark_civ3complete.SAV undrawn 538 109b7359cd7aa6c0/46b6a55d4ff2647e
+replay benchmark_civ3complete.SAV listed entries=7491 rows=351 texts=4b4220046298a2d8 at 0,0
+replay benchmark_civ3complete.SAV paint 126e44c7a100eecc 056cb3d0e5e72ce2 0bf75dbe04c05f0d
+replay rome_golden_ages.SAV drawn turns=10 seq=8410de2dc5ef8e46 last=5699622e1b6ee8dc/4e704a47d1a690d5 tile_count=0 tiles=[]
+replay rome_golden_ages.SAV undrawn 5 5699622e1b6ee8dc/5699622e1b6ee8dc
+replay rome_golden_ages.SAV undrawn 4 5699622e1b6ee8dc/5699622e1b6ee8dc
+replay rome_golden_ages.SAV undrawn 3 5699622e1b6ee8dc/5699622e1b6ee8dc
+replay rome_golden_ages.SAV listed entries=90 rows=9 texts=82741a0eafbce83a at 0,0
+replay rome_golden_ages.SAV paint ffc16a669080a874 3e68ebe8cdcdbc4e 99dc2476f73ef4d0
+setup huns_fall_of_rome_battles.SAV lists civ=11 rules=304128 fixed=511 free_civs=Some([1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1])
+setup huns_fall_of_rome_battles.SAV victory point_limit=35000 cities_to_eliminate=8 one_city_culture=20000 all_cities_culture=100000 domination_terrain=40 domination_population=40 points_wonders=10 points_kills=10 points_advances=5 points_cities=100 points_locations=25 points_princess=1000 gold_for_capture=0
+setup huns_fall_of_rome_battles.SAV civs [1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV paint=4163761652b78797 map=6953b7fbfebe8165
+setup huns_fall_of_rome_battles.SAV draws 379b48d518a3f48e 3fe01b4acfe22325 5ec6e19fe8d3736b 27169a38b6d32855 9119112569d9aff2
+setup huns_fall_of_rome_battles.SAV spot 2 at 94,89 hover=2 civ=2 diff=0 rules=304128 aggr=2 hovered=2 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 3 at 230,89 hover=3 civ=3 diff=0 rules=304128 aggr=2 hovered=3 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 4 at 94,169 hover=4 civ=4 diff=0 rules=304128 aggr=2 hovered=4 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 5 at 230,169 hover=5 civ=5 diff=0 rules=304128 aggr=2 hovered=5 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 6 at 94,249 hover=6 civ=6 diff=0 rules=304128 aggr=2 hovered=6 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 7 at 230,249 hover=7 civ=7 diff=0 rules=304128 aggr=2 hovered=7 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 8 at 94,329 hover=8 civ=8 diff=0 rules=304128 aggr=2 hovered=8 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 9 at 230,329 hover=9 civ=9 diff=0 rules=304128 aggr=2 hovered=9 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 11 at 94,409 hover=11 civ=11 diff=0 rules=304128 aggr=2 hovered=11 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 13 at 84,690 hover=13 civ=11 diff=0 rules=304128 aggr=2 hovered=13 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 14 at 191,690 hover=14 civ=11 diff=1 rules=304128 aggr=2 hovered=14 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 15 at 298,690 hover=15 civ=11 diff=2 rules=304128 aggr=2 hovered=15 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 16 at 405,690 hover=16 civ=11 diff=3 rules=304128 aggr=2 hovered=16 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 17 at 512,690 hover=17 civ=11 diff=4 rules=304128 aggr=2 hovered=17 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 18 at 619,690 hover=18 civ=11 diff=5 rules=304128 aggr=2 hovered=18 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 19 at 726,690 hover=19 civ=11 diff=6 rules=304128 aggr=2 hovered=19 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 20 at 833,690 hover=20 civ=11 diff=7 rules=304128 aggr=2 hovered=20 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 41 at 790,510 hover=41 civ=11 diff=7 rules=304128 aggr=0 hovered=41 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 42 at 790,533 hover=42 civ=11 diff=7 rules=304128 aggr=1 hovered=42 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 43 at 790,556 hover=43 civ=11 diff=7 rules=304128 aggr=2 hovered=43 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 44 at 790,579 hover=44 civ=11 diff=7 rules=304128 aggr=3 hovered=44 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV spot 45 at 790,602 hover=45 civ=11 diff=7 rules=304128 aggr=4 hovered=45 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup huns_fall_of_rome_battles.SAV repaint=943ed96e30db8a5b map=6953b7fbfebe8165
+setup huns_fall_of_rome_battles.SAV placed civ=6 civs=[1, 10, 9, 4, 5, 8, 7, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] leaders 6 1 10 9 4 5 8 7 2 3
+setup pacific_victory_points.SAV lists civ=6 rules=270857 fixed=15 free_civs=Some([1, 1, 1, 1, 1, 0, 1])
+setup pacific_victory_points.SAV victory point_limit=40000 cities_to_eliminate=10 one_city_culture=20000 all_cities_culture=100000 domination_terrain=66 domination_population=46 points_wonders=0 points_kills=5 points_advances=0 points_cities=100 points_locations=30 points_princess=0 gold_for_capture=0
+setup pacific_victory_points.SAV civs [5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV paint=6eaa636aefe850bf map=e92ae7002d7de155
+setup pacific_victory_points.SAV draws e230c9ef6f6461c6 3fe01b4acfe22325 5ec6e19fe8d3736b 9c4786a75fa46c45 9119112569d9aff2
+setup pacific_victory_points.SAV spot 1 at 94,109 hover=1 civ=1 diff=0 rules=270857 aggr=2 hovered=1 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 2 at 230,109 hover=2 civ=2 diff=0 rules=270857 aggr=2 hovered=2 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 3 at 94,149 hover=3 civ=3 diff=0 rules=270857 aggr=2 hovered=3 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 4 at 230,149 hover=4 civ=4 diff=0 rules=270857 aggr=2 hovered=4 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 6 at 94,189 hover=6 civ=6 diff=0 rules=270857 aggr=2 hovered=6 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 8 at 84,690 hover=8 civ=6 diff=0 rules=270857 aggr=2 hovered=8 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 9 at 191,690 hover=9 civ=6 diff=1 rules=270857 aggr=2 hovered=9 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 10 at 298,690 hover=10 civ=6 diff=2 rules=270857 aggr=2 hovered=10 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 11 at 405,690 hover=11 civ=6 diff=3 rules=270857 aggr=2 hovered=11 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 12 at 512,690 hover=12 civ=6 diff=4 rules=270857 aggr=2 hovered=12 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 13 at 619,690 hover=13 civ=6 diff=5 rules=270857 aggr=2 hovered=13 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 14 at 726,690 hover=14 civ=6 diff=6 rules=270857 aggr=2 hovered=14 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 15 at 833,690 hover=15 civ=6 diff=7 rules=270857 aggr=2 hovered=15 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 36 at 790,510 hover=36 civ=6 diff=7 rules=270857 aggr=0 hovered=36 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 37 at 790,533 hover=37 civ=6 diff=7 rules=270857 aggr=1 hovered=37 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 38 at 790,556 hover=38 civ=6 diff=7 rules=270857 aggr=2 hovered=38 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 39 at 790,579 hover=39 civ=6 diff=7 rules=270857 aggr=3 hovered=39 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV spot 40 at 790,602 hover=40 civ=6 diff=7 rules=270857 aggr=4 hovered=40 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup pacific_victory_points.SAV repaint=be4f6a4fa076909f map=e92ae7002d7de155
+setup pacific_victory_points.SAV placed civ=4 civs=[5, 2, 1, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] leaders 4 5 2 1 3
+setup benchmark_civ3complete.SAV lists civ=32 rules=295391 fixed=0 free_civs=None
+setup benchmark_civ3complete.SAV victory point_limit=50000 cities_to_eliminate=1 one_city_culture=20000 all_cities_culture=100000 domination_terrain=66 domination_population=66 points_wonders=10 points_kills=5 points_advances=5 points_cities=100 points_locations=25 points_princess=1000 gold_for_capture=0
+setup benchmark_civ3complete.SAV civs [32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV paint=cb1d2b4e81749059 map=92b5ad8e8a915f95
+setup benchmark_civ3complete.SAV draws 25d3030f50ff6868 6eeecb93c611e722 5ec6e19fe8d3736b 5169cad14fb57c66 9119112569d9aff2
+setup benchmark_civ3complete.SAV spot 1 at 94,119 hover=1 civ=1 diff=0 rules=295391 aggr=2 hovered=1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 2 at 230,119 hover=2 civ=2 diff=0 rules=295391 aggr=2 hovered=2 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 3 at 94,140 hover=3 civ=3 diff=0 rules=295391 aggr=2 hovered=3 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 4 at 230,140 hover=4 civ=4 diff=0 rules=295391 aggr=2 hovered=4 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 5 at 94,161 hover=5 civ=5 diff=0 rules=295391 aggr=2 hovered=5 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 6 at 230,161 hover=6 civ=6 diff=0 rules=295391 aggr=2 hovered=6 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 7 at 94,182 hover=7 civ=7 diff=0 rules=295391 aggr=2 hovered=7 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 8 at 230,182 hover=8 civ=8 diff=0 rules=295391 aggr=2 hovered=8 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 9 at 94,203 hover=9 civ=9 diff=0 rules=295391 aggr=2 hovered=9 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 10 at 230,203 hover=10 civ=10 diff=0 rules=295391 aggr=2 hovered=10 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 11 at 94,224 hover=11 civ=11 diff=0 rules=295391 aggr=2 hovered=11 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 12 at 230,224 hover=12 civ=12 diff=0 rules=295391 aggr=2 hovered=12 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 13 at 94,245 hover=13 civ=13 diff=0 rules=295391 aggr=2 hovered=13 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 14 at 230,245 hover=14 civ=14 diff=0 rules=295391 aggr=2 hovered=14 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 15 at 94,266 hover=15 civ=15 diff=0 rules=295391 aggr=2 hovered=15 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 16 at 230,266 hover=16 civ=16 diff=0 rules=295391 aggr=2 hovered=16 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 17 at 94,287 hover=17 civ=17 diff=0 rules=295391 aggr=2 hovered=17 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 18 at 230,287 hover=18 civ=18 diff=0 rules=295391 aggr=2 hovered=18 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 19 at 94,308 hover=19 civ=19 diff=0 rules=295391 aggr=2 hovered=19 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 20 at 230,308 hover=20 civ=20 diff=0 rules=295391 aggr=2 hovered=20 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 21 at 94,329 hover=21 civ=21 diff=0 rules=295391 aggr=2 hovered=21 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 22 at 230,329 hover=22 civ=22 diff=0 rules=295391 aggr=2 hovered=22 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 23 at 94,350 hover=23 civ=23 diff=0 rules=295391 aggr=2 hovered=23 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 24 at 230,350 hover=24 civ=24 diff=0 rules=295391 aggr=2 hovered=24 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 25 at 94,371 hover=25 civ=25 diff=0 rules=295391 aggr=2 hovered=25 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 26 at 230,371 hover=26 civ=26 diff=0 rules=295391 aggr=2 hovered=26 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 27 at 94,392 hover=27 civ=27 diff=0 rules=295391 aggr=2 hovered=27 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 28 at 230,392 hover=28 civ=28 diff=0 rules=295391 aggr=2 hovered=28 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 29 at 94,413 hover=29 civ=29 diff=0 rules=295391 aggr=2 hovered=29 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 30 at 230,413 hover=30 civ=30 diff=0 rules=295391 aggr=2 hovered=30 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 31 at 94,434 hover=31 civ=31 diff=0 rules=295391 aggr=2 hovered=31 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 32 at 230,434 hover=32 civ=32 diff=0 rules=295391 aggr=2 hovered=32 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 34 at 84,690 hover=34 civ=32 diff=0 rules=295391 aggr=2 hovered=34 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 35 at 191,690 hover=35 civ=32 diff=1 rules=295391 aggr=2 hovered=35 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 36 at 298,690 hover=36 civ=32 diff=2 rules=295391 aggr=2 hovered=36 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 37 at 405,690 hover=37 civ=32 diff=3 rules=295391 aggr=2 hovered=37 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 38 at 512,690 hover=38 civ=32 diff=4 rules=295391 aggr=2 hovered=38 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 39 at 619,690 hover=39 civ=32 diff=5 rules=295391 aggr=2 hovered=39 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 40 at 726,690 hover=40 civ=32 diff=6 rules=295391 aggr=2 hovered=40 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 41 at 833,690 hover=41 civ=32 diff=7 rules=295391 aggr=2 hovered=41 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 42 at 75,510 hover=42 civ=32 diff=7 rules=295390 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 43 at 75,523 hover=43 civ=32 diff=7 rules=295388 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 44 at 75,536 hover=44 civ=32 diff=7 rules=295384 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 45 at 75,549 hover=45 civ=32 diff=7 rules=295376 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 46 at 75,562 hover=46 civ=32 diff=7 rules=295360 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 47 at 75,575 hover=47 civ=32 diff=7 rules=360896 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 48 at 75,588 hover=48 civ=32 diff=7 rules=360832 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 49 at 75,601 hover=49 civ=32 diff=7 rules=360704 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 50 at 75,614 hover=50 civ=32 diff=7 rules=360448 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 51 at 363,510 hover=51 civ=32 diff=7 rules=360960 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 52 at 363,523 hover=52 civ=32 diff=7 rules=361984 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 53 at 363,536 hover=53 civ=32 diff=7 rules=364032 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 54 at 363,549 hover=54 civ=32 diff=7 rules=368128 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 55 at 363,562 hover=55 civ=32 diff=7 rules=376320 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 56 at 363,575 hover=56 civ=32 diff=7 rules=392704 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 57 at 363,588 hover=57 civ=32 diff=7 rules=359936 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 59 at 363,614 hover=59 civ=32 diff=7 rules=97792 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 60 at 308,473 hover=60 civ=32 diff=7 rules=295391 aggr=2 hovered=60 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 61 at 661,434 hover=61 civ=32 diff=7 rules=295391 aggr=2 hovered=61 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 62 at 790,510 hover=62 civ=32 diff=7 rules=295391 aggr=0 hovered=62 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 63 at 790,533 hover=63 civ=32 diff=7 rules=295391 aggr=1 hovered=63 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 64 at 790,556 hover=64 civ=32 diff=7 rules=295391 aggr=2 hovered=64 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 65 at 790,579 hover=65 civ=32 diff=7 rules=295391 aggr=3 hovered=65 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV spot 66 at 790,602 hover=66 civ=32 diff=7 rules=295391 aggr=4 hovered=66 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup benchmark_civ3complete.SAV repaint=31b01e00f37c1389 map=92b5ad8e8a915f95
+setup benchmark_civ3complete.SAV placed civ=32 civs=[32, 32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] leaders
+setup rome_regicide.SAV lists civ=32 rules=295391 fixed=0 free_civs=None
+setup rome_regicide.SAV victory point_limit=50000 cities_to_eliminate=1 one_city_culture=20000 all_cities_culture=100000 domination_terrain=66 domination_population=66 points_wonders=10 points_kills=10 points_advances=5 points_cities=100 points_locations=25 points_princess=1000 gold_for_capture=0
+setup rome_regicide.SAV civs [32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV paint=235bae891aa40dad map=f82e807270015a15
+setup rome_regicide.SAV draws 04f1748b27c2a868 32a81a2fcea42722 5ec6e19fe8d3736b 5169cad14fb57c66 9119112569d9aff2
+setup rome_regicide.SAV spot 1 at 94,119 hover=1 civ=1 diff=0 rules=295391 aggr=2 hovered=1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 2 at 230,119 hover=2 civ=2 diff=0 rules=295391 aggr=2 hovered=2 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 3 at 94,139 hover=3 civ=3 diff=0 rules=295391 aggr=2 hovered=3 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 4 at 230,139 hover=4 civ=4 diff=0 rules=295391 aggr=2 hovered=4 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 5 at 94,159 hover=5 civ=5 diff=0 rules=295391 aggr=2 hovered=5 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 6 at 230,159 hover=6 civ=6 diff=0 rules=295391 aggr=2 hovered=6 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 7 at 94,179 hover=7 civ=7 diff=0 rules=295391 aggr=2 hovered=7 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 8 at 230,179 hover=8 civ=8 diff=0 rules=295391 aggr=2 hovered=8 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 9 at 94,199 hover=9 civ=9 diff=0 rules=295391 aggr=2 hovered=9 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 10 at 230,199 hover=10 civ=10 diff=0 rules=295391 aggr=2 hovered=10 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 11 at 94,219 hover=11 civ=11 diff=0 rules=295391 aggr=2 hovered=11 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 12 at 230,219 hover=12 civ=12 diff=0 rules=295391 aggr=2 hovered=12 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 13 at 94,239 hover=13 civ=13 diff=0 rules=295391 aggr=2 hovered=13 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 14 at 230,239 hover=14 civ=14 diff=0 rules=295391 aggr=2 hovered=14 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 15 at 94,259 hover=15 civ=15 diff=0 rules=295391 aggr=2 hovered=15 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 16 at 230,259 hover=16 civ=16 diff=0 rules=295391 aggr=2 hovered=16 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 17 at 94,279 hover=17 civ=17 diff=0 rules=295391 aggr=2 hovered=17 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 18 at 230,279 hover=18 civ=18 diff=0 rules=295391 aggr=2 hovered=18 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 19 at 94,299 hover=19 civ=19 diff=0 rules=295391 aggr=2 hovered=19 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 20 at 230,299 hover=20 civ=20 diff=0 rules=295391 aggr=2 hovered=20 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 21 at 94,319 hover=21 civ=21 diff=0 rules=295391 aggr=2 hovered=21 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 22 at 230,319 hover=22 civ=22 diff=0 rules=295391 aggr=2 hovered=22 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 23 at 94,339 hover=23 civ=23 diff=0 rules=295391 aggr=2 hovered=23 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 24 at 230,339 hover=24 civ=24 diff=0 rules=295391 aggr=2 hovered=24 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 25 at 94,359 hover=25 civ=25 diff=0 rules=295391 aggr=2 hovered=25 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 26 at 230,359 hover=26 civ=26 diff=0 rules=295391 aggr=2 hovered=26 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 27 at 94,379 hover=27 civ=27 diff=0 rules=295391 aggr=2 hovered=27 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 28 at 230,379 hover=28 civ=28 diff=0 rules=295391 aggr=2 hovered=28 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 29 at 94,399 hover=29 civ=29 diff=0 rules=295391 aggr=2 hovered=29 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 30 at 230,399 hover=30 civ=30 diff=0 rules=295391 aggr=2 hovered=30 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 31 at 94,419 hover=31 civ=31 diff=0 rules=295391 aggr=2 hovered=31 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 32 at 230,419 hover=32 civ=32 diff=0 rules=295391 aggr=2 hovered=32 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 34 at 84,690 hover=34 civ=32 diff=0 rules=295391 aggr=2 hovered=34 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 35 at 191,690 hover=35 civ=32 diff=1 rules=295391 aggr=2 hovered=35 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 36 at 298,690 hover=36 civ=32 diff=2 rules=295391 aggr=2 hovered=36 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 37 at 405,690 hover=37 civ=32 diff=3 rules=295391 aggr=2 hovered=37 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 38 at 512,690 hover=38 civ=32 diff=4 rules=295391 aggr=2 hovered=38 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 39 at 619,690 hover=39 civ=32 diff=5 rules=295391 aggr=2 hovered=39 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 40 at 726,690 hover=40 civ=32 diff=6 rules=295391 aggr=2 hovered=40 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 41 at 833,690 hover=41 civ=32 diff=7 rules=295391 aggr=2 hovered=41 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 42 at 75,510 hover=42 civ=32 diff=7 rules=295390 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 43 at 75,523 hover=43 civ=32 diff=7 rules=295388 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 44 at 75,536 hover=44 civ=32 diff=7 rules=295384 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 45 at 75,549 hover=45 civ=32 diff=7 rules=295376 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 46 at 75,562 hover=46 civ=32 diff=7 rules=295360 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 47 at 75,575 hover=47 civ=32 diff=7 rules=360896 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 48 at 75,588 hover=48 civ=32 diff=7 rules=360832 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 49 at 75,601 hover=49 civ=32 diff=7 rules=360704 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 50 at 75,614 hover=50 civ=32 diff=7 rules=360448 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 51 at 363,510 hover=51 civ=32 diff=7 rules=360960 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 52 at 363,523 hover=52 civ=32 diff=7 rules=361984 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 53 at 363,536 hover=53 civ=32 diff=7 rules=364032 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 54 at 363,549 hover=54 civ=32 diff=7 rules=368128 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 55 at 363,562 hover=55 civ=32 diff=7 rules=376320 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 56 at 363,575 hover=56 civ=32 diff=7 rules=392704 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 57 at 363,588 hover=57 civ=32 diff=7 rules=359936 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 59 at 363,614 hover=59 civ=32 diff=7 rules=97792 aggr=2 hovered=-1 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 60 at 308,473 hover=60 civ=32 diff=7 rules=295391 aggr=2 hovered=60 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 61 at 661,437 hover=61 civ=32 diff=7 rules=295391 aggr=2 hovered=61 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 62 at 790,510 hover=62 civ=32 diff=7 rules=295391 aggr=0 hovered=62 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 63 at 790,533 hover=63 civ=32 diff=7 rules=295391 aggr=1 hovered=63 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 64 at 790,556 hover=64 civ=32 diff=7 rules=295391 aggr=2 hovered=64 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 65 at 790,579 hover=65 civ=32 diff=7 rules=295391 aggr=3 hovered=65 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV spot 66 at 790,602 hover=66 civ=32 diff=7 rules=295391 aggr=4 hovered=66 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+setup rome_regicide.SAV repaint=332f80e69d1f925d map=f82e807270015a15
+setup rome_regicide.SAV placed civ=32 civs=[32, 32, 32, 32, 32, 32, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] leaders

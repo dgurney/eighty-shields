@@ -263,54 +263,7 @@ mod tests {
 		assert!(move_queued(&gs, 2));
 	}
 
-	/// FNV-1a digest over the first 24 entries of each animation queue array.
-	fn digest(gs: &GameState) -> u64 {
-		let q = &gs.mp_object.animation_queues;
-		let mut h = 0xcbf2_9ce4_8422_2325u64;
-		let mut bytes = |b: &[u8]| {
-			for &x in b {
-				h ^= u64::from(x);
-				h = h.wrapping_mul(0x0100_0000_01b3);
-			}
-		};
-		let ints = |a: &[i32]| {
-			a[..24]
-				.iter()
-				.flat_map(|v| v.to_le_bytes())
-				.collect::<Vec<u8>>()
-		};
-		let words = |a: &[u32]| {
-			a[..24]
-				.iter()
-				.flat_map(|v| v.to_le_bytes())
-				.collect::<Vec<u8>>()
-		};
-		bytes(&q.started[..24]);
-		bytes(&ints(&q.unit[..]));
-		bytes(&ints(&q.kind[..]));
-		bytes(&ints(&q.player[..]));
-		bytes(&q.played[..24]);
-		bytes(&q.flag_b[..24]);
-		bytes(&ints(&q.action[..]));
-		bytes(&ints(&q.by[..]));
-		bytes(&ints(&q.facing[..]));
-		bytes(&q.byte_38268[..24]);
-		bytes(&words(&q.time[..]));
-		bytes(&q.move_started[..24]);
-		bytes(&ints(&q.move_unit[..]));
-		bytes(&ints(&q.move_x[..]));
-		bytes(&ints(&q.move_y[..]));
-		bytes(&ints(&q.move_step[..]));
-		bytes(&q.move_follow[..24]);
-		bytes(&q.move_fast[..24]);
-		bytes(&q.move_done[..24]);
-		bytes(&words(&q.move_time[..]));
-		bytes(&[q.moves_changed]);
-		bytes(&ints(&q.other[..]));
-		h
-	}
-
-	/// Verifies the queue digest after a scripted sequence of inserts (including
+	/// Verifies every queue field after a scripted sequence of inserts (including
 	/// a started entry), moves (including a mid-queue removal), forgets, and a
 	/// reset.
 	#[test]
@@ -331,10 +284,45 @@ mod tests {
 		gs.mp_object.animation_queues.move_time[1] = 0;
 		queue_move(&mut gs, 4, 9, 10, 5, 2, 150);
 		queue_move(&mut gs, 5, 1, 1, 6, 3, 50);
-		assert_eq!(digest(&gs), 0xcffb_ee03_f0c8_7dc4);
+
+		let q = &gs.mp_object.animation_queues;
+		assert_eq!(&q.unit[..7], &[1, 4, 3, 6, 2, 5, -1]);
+		assert_eq!(&q.kind[..6], &[6, 10, 7, 1, 3, 1]);
+		assert_eq!(&q.player[..6], &[0, 2, -1, 3, 1, 3]);
+		assert_eq!(&q.time[..7], &[100, 50, 200, 250, 300, 300, 0]);
+		assert_eq!(&q.started[..6], &[1, 0, 0, 0, 0, 0]);
+		assert_eq!(&q.played[..6], &[0; 6]);
+		assert_eq!(&q.flag_b[..6], &[0, 1, 0, 0, 1, 0]);
+		assert_eq!(&q.action[..6], &[-1, 5, -1, -1, -1, -1]);
+		assert_eq!(&q.by[..6], &[-1, 6, -1, -1, 9, -1]);
+		assert_eq!(&q.facing[..6], &[-1, 7, -1, -1, 4, -1]);
+		assert_eq!(&q.byte_38268[..6], &[0, 1, 0, 0, 0, 0]);
+		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
+		assert_eq!(&q.move_unit[..5], &[5, 1, 4, 2, -1]);
+		assert_eq!(&q.move_x[..4], &[1, 3, 9, 5]);
+		assert_eq!(&q.move_y[..4], &[1, 4, 10, 6]);
+		assert_eq!(&q.move_step[..4], &[6, 2, 5, 3]);
+		assert_eq!(&q.move_time[..5], &[50, 100, 150, 300, 0]);
+		assert_eq!(&q.move_follow[..4], &[3, 5, 2, 1]);
+		assert_eq!(&q.move_fast[..4], &[0; 4]);
+		assert_eq!(&q.move_done[..4], &[0; 4]);
+		assert_eq!(q.moves_changed, 1);
+
 		forget_unit(&mut gs, 3);
 		forget_unit(&mut gs, 1);
-		assert_eq!(digest(&gs), 0xd462_430c_10a9_0e44);
+		let q = &gs.mp_object.animation_queues;
+		assert_eq!(&q.unit[..6], &[-1, 4, -1, 6, 2, 5]);
+		assert_eq!(&q.kind[..6], &[0, 10, 0, 1, 3, 1]);
+		assert_eq!(&q.player[..6], &[-1, 2, -1, 3, 1, 3]);
+		assert_eq!(&q.time[..6], &[0, 50, 0, 250, 300, 300]);
+		assert_eq!(&q.started[..6], &[1, 0, 0, 0, 0, 0]);
+		assert_eq!(&q.action[..6], &[-1, 5, -1, -1, -1, -1]);
+		assert_eq!(&q.move_unit[..4], &[5, -1, 4, 2]);
+		assert_eq!(&q.move_x[..4], &[1, -1, 9, 5]);
+		assert_eq!(&q.move_y[..4], &[1, -1, 10, 6]);
+		assert_eq!(&q.move_step[..4], &[6, 0, 5, 3]);
+		assert_eq!(&q.move_time[..4], &[50, 0, 150, 300]);
+		assert_eq!(&q.move_follow[..4], &[3, 0, 2, 1]);
 		assert_eq!(
 			(
 				animation_queued(&gs, 3),
@@ -344,8 +332,31 @@ mod tests {
 			),
 			(false, false, true, true)
 		);
+
 		reset_queues(&mut gs);
-		assert_eq!(digest(&gs), 0x283f_158a_5e98_c463);
+		let q = &gs.mp_object.animation_queues;
+		assert!(q.unit.iter().all(|&v| v == -1));
+		assert!(q.kind.iter().all(|&v| v == 0));
+		assert!(q.player.iter().all(|&v| v == -1));
+		assert!(q.action.iter().all(|&v| v == -1));
+		assert!(q.by.iter().all(|&v| v == -1));
+		assert!(q.facing.iter().all(|&v| v == -1));
+		assert!(q.time.iter().all(|&v| v == 0));
+		assert!(q.started.iter().all(|&v| v == 0));
+		assert!(q.played.iter().all(|&v| v == 0));
+		assert!(q.flag_b.iter().all(|&v| v == 0));
+		assert!(q.byte_38268.iter().all(|&v| v == 0));
+		assert!(q.move_unit.iter().all(|&v| v == -1));
+		assert!(q.move_x.iter().all(|&v| v == -1));
+		assert!(q.move_y.iter().all(|&v| v == -1));
+		assert!(q.move_step.iter().all(|&v| v == 0));
+		assert!(q.move_time.iter().all(|&v| v == 0));
+		assert!(q.move_started.iter().all(|&v| v == 0));
+		assert!(q.move_follow.iter().all(|&v| v == 0));
+		assert!(q.move_fast.iter().all(|&v| v == 0));
+		assert!(q.move_done.iter().all(|&v| v == 0));
+		assert_eq!(q.moves_changed, 0);
+		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
 	}
 
 	#[test]

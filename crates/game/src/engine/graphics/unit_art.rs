@@ -417,7 +417,7 @@ pub fn units_set_animations(cx: &mut Cx<'_>) {
 
 #[cfg(test)]
 mod tests {
-	use std::fmt::Write;
+	use std::{collections::BTreeMap, fmt::Write};
 
 	use civ3_base::text::cstr;
 	use civ3_engine::animation::Animation;
@@ -462,9 +462,9 @@ mod tests {
 		entries
 	}
 
-	/// Formats an animation and its art for digesting: identifies the art by
-	/// the first animation that loaded it, or `-1` when checking after freed
-	/// arts may have been reallocated.
+	/// Formats an animation and its art for expected-output comparison:
+	/// identifies the art by the first animation that loaded it, or `-1` when
+	/// checking after freed arts may have been reallocated.
 	fn describe(
 		out: &mut String,
 		es: &EngineState,
@@ -526,11 +526,19 @@ mod tests {
 		writeln!(out, " loaded {}", t.loaded.count).unwrap();
 	}
 
+	fn assert_loaded(a: &Animation) {
+		assert_eq!(a.base_unknown_34, u32::MAX as i32);
+		assert_eq!(a.race, 0);
+		assert_eq!(a.holds_art, 1);
+		assert!(a.art().is_some());
+	}
+
 	/// Loads every unit entry from the install's icons file in the first and
-	/// last eras (sharing one art across animations of its INI), releases a
-	/// third of the animations, runs eleven refreshes to free unreferenced arts,
-	/// and reloads the first entry, checking the digest of each art, animation,
-	/// and art list. Without `CIV3_DIR` the test does nothing.
+	/// last eras, releases a third of the animations, runs eleven refreshes to
+	/// free unreferenced arts, and reloads the first entry. Checks the art and
+	/// animation data against readable expected output, and the sharing, release,
+	/// unload, and reload invariants directly. Without `CIV3_DIR` the test does
+	/// nothing.
 	#[test]
 	fn install_unit_arts_match_expected() {
 		let Some(install) = std::env::var_os("CIV3_DIR") else {
@@ -582,6 +590,8 @@ mod tests {
 		let mut animations = Vec::new();
 		let mut firsts = Vec::new();
 		let mut paths = Vec::new();
+		let mut arts_by_ini = BTreeMap::new();
+		let mut users: BTreeMap<UnitTypeArtRef, i32> = BTreeMap::new();
 		for t in 0..entries.len() as i32 {
 			for era in 0..2 {
 				let mut path = [0u8; 0x1000];
@@ -601,11 +611,32 @@ mod tests {
 				1,
 				sounds,
 			);
-			let art = cx.es.animations[a].art().unwrap();
+			let animation = &cx.es.animations[a];
+			assert_loaded(animation);
+			let art = animation.art().unwrap();
+			let ini = AnimationInfo::ini_path(cx.es, art)
+				.expect("a loaded art has its INI path")
+				.to_vec();
+			if let Some(previous) = arts_by_ini.insert(ini, art) {
+				assert_eq!(previous, art, "an INI has one shared art");
+			}
+			*users.entry(art).or_default() += 1;
 			if !firsts.contains(&art) {
 				firsts.push(art);
 			}
 			animations.push(a);
+		}
+		assert_eq!(animations.len(), 252);
+		assert_eq!(firsts.len(), 130);
+		assert_eq!(arts_by_ini.len(), firsts.len());
+		assert_eq!(
+			(cx.es.unit_art.loaded_count, cx.es.unit_art.released_count),
+			(firsts.len() as u32, 0)
+		);
+		for (&art, &expected) in &users {
+			let t = &cx.es.unit_type_arts[art];
+			assert_eq!(t.users, expected);
+			assert_eq!(t.release_countdown, 0);
 		}
 		for &a in &animations {
 			describe(&mut out, cx.es, Some(&firsts), &cx.es.animations[a]);
@@ -617,18 +648,69 @@ mod tests {
 			)
 		};
 		out += &lists(cx.es);
+
+		let mut unreferenced = Vec::new();
 		for (i, &a) in animations.iter().enumerate() {
-			if i % 3 == 0 {
-				let mut animation = std::mem::take(&mut cx.es.animations[a]);
-				UnitArt::release_animation(cx.es, &mut animation);
-				cx.es.animations[a] = animation;
+			if i % 3 != 0 {
+				continue;
+			}
+			let art = cx.es.animations[a].art().unwrap();
+			let mut animation = std::mem::take(&mut cx.es.animations[a]);
+			UnitArt::release_animation(cx.es, &mut animation);
+			assert_eq!(animation.holds_art, 0);
+			assert_eq!(animation.art(), Some(art));
+			assert!(animation.sounds.iter().all(|sound| sound.is_none()));
+			cx.es.animations[a] = animation;
+			let remaining = users
+				.get_mut(&art)
+				.expect("each animation's art is counted");
+			*remaining -= 1;
+			if *remaining == 0 {
+				unreferenced.push(art);
 			}
 		}
+		assert_eq!(cx.es.unit_art.loaded_count, firsts.len() as u32);
+		assert_eq!(cx.es.unit_art.released_count, unreferenced.len() as u32);
+		for (&art, &expected) in &users {
+			let t = &cx.es.unit_type_arts[art];
+			assert_eq!(t.users, expected);
+			assert_eq!(t.release_countdown, if expected == 0 { 10 } else { 0 });
+		}
 		out += &lists(cx.es);
-		for _ in 0..11 {
+
+		for refresh in 1..=11 {
 			UnitArt::refresh(cx.es);
+			if refresh < 10 {
+				for &art in &unreferenced {
+					assert_eq!(cx.es.unit_type_arts[art].release_countdown, 10 - refresh);
+				}
+			} else {
+				for &art in &unreferenced {
+					assert!(!cx.es.unit_type_arts.contains(art));
+				}
+			}
+			let unloaded = if refresh < 10 { 0 } else { unreferenced.len() };
+			assert_eq!(
+				cx.es.unit_art.loaded_count,
+				(firsts.len() - unloaded) as u32
+			);
+			let released = if refresh < 10 {
+				unreferenced.len() as u32
+			} else {
+				0
+			};
+			assert_eq!(cx.es.unit_art.released_count, released);
 			out += &lists(cx.es);
 		}
+
+		let first_art = cx.es.animations[animations[0]].art().unwrap();
+		let first_was_loaded = cx.es.unit_type_arts.contains(first_art);
+		let previous_users = if first_was_loaded {
+			cx.es.unit_type_arts[first_art].users
+		} else {
+			0
+		};
+		let loaded_before = cx.es.unit_art.loaded_count;
 		let again = cx.es.animations.insert(Animation::default());
 		UnitArt::load_animation(
 			&mut cx,
@@ -639,14 +721,28 @@ mod tests {
 			1,
 			true,
 		);
+		assert_loaded(&cx.es.animations[again]);
+		let reloaded = cx.es.animations[again].art().unwrap();
+		if first_was_loaded {
+			assert_eq!(reloaded, first_art, "reload shares the loaded INI art");
+		} else {
+			assert_ne!(reloaded, first_art, "reload allocates a fresh art");
+		}
+		assert_eq!(cx.es.unit_type_arts[reloaded].users, previous_users + 1);
+		assert_eq!(cx.es.unit_type_arts[reloaded].release_countdown, 0);
+		assert_eq!(
+			cx.es.unit_art.loaded_count,
+			loaded_before + u32::from(!first_was_loaded)
+		);
+		assert_eq!(cx.es.unit_art.released_count, 0);
 		describe(&mut out, cx.es, None, &cx.es.animations[again]);
 		out += &lists(cx.es);
 
-		let digest = civ3_base::hash::fnv1a64(out.as_bytes(), civ3_base::hash::FNV_BASIS);
 		assert!(ui.errors.is_empty(), "every entry is the file's");
-		assert_eq!(
-			(animations.len(), firsts.len(), out.len(), digest),
-			(252, 130, 142402, 3333409357786440041)
-		);
+		let expected = include_str!("unit_art_expected.txt");
+		for (line, (got, want)) in out.lines().zip(expected.lines()).enumerate() {
+			assert_eq!(got, want, "line {}", line + 1);
+		}
+		assert_eq!(out, expected);
 	}
 }

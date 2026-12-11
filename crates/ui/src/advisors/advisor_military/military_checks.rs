@@ -29,7 +29,7 @@ use crate::advisors_form::AdvisorsForm;
 use crate::art::interface_art::units_load_art;
 use crate::art::scenario_art::unit_art_load_palettes;
 use crate::city::city_form_life::city_form_static_initialize;
-use crate::city::saved_games::{children, load, pixels_digest, report, words_digest};
+use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::city_form::CityForm;
 use crate::civilopedia::Civilopedia;
 use crate::controls::interface_start_up::fonts_init;
@@ -61,12 +61,14 @@ fn military_advisor_and_spaceship_checks() {
 		CHILD_SAVE,
 		&SAVES,
 	);
-	let actual = lines.join("\n");
 	let expected: Vec<&str> = include_str!("military_checks.txt")
 		.lines()
 		.filter(|l| !l.starts_with('#') && !l.is_empty())
 		.collect();
-	assert_eq!(actual, expected.join("\n"));
+	for (k, (actual, expected)) in lines.iter().zip(&expected).enumerate() {
+		assert_eq!(actual, expected, "line {}", k + 1);
+	}
+	assert_eq!(lines.len(), expected.len());
 }
 
 fn screen<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MilitaryAdvisor {
@@ -82,22 +84,31 @@ fn fill(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32, w: u32, h: u32, colour
 	cx.with_surface(at, |calls, s| s.fill(calls.es(), x, y, w, h, colour));
 }
 
-fn rows_digest(rows: &UnitRows) -> u64 {
-	let mut words = vec![
+fn rows_text(rows: &UnitRows) -> String {
+	let mut text = format!(
+		"listed={} row_count={} player={}",
 		i32::from(rows.listed),
 		rows.row_count,
-		rows.player.unwrap_or(-1),
-	];
-	for row in &rows.rows {
-		words.extend([
-			row.r#type,
-			row.count,
-			i32::from(row.listed),
-			row.units.len() as i32,
-		]);
-		words.extend(&row.units);
+		rows.player.unwrap_or(-1)
+	);
+	for (index, row) in rows.rows.iter().enumerate() {
+		if !row.listed {
+			continue;
+		}
+		let units: Vec<i32> = row
+			.units
+			.iter()
+			.copied()
+			.take(row.count.max(0) as usize)
+			.collect();
+		write!(
+			text,
+			" row={index} type={} count={} units={units:?}",
+			row.r#type, row.count,
+		)
+		.unwrap();
 	}
-	words_digest(&words)
+	text
 }
 
 fn list(values: &[i32]) -> String {
@@ -292,9 +303,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let rows = |cx: &mut UiCx<'_>| {
 		let s = screen(cx, id);
 		format!(
-			" ours={:016x} shown={:016x}",
-			rows_digest(&s.our_rows),
-			rows_digest(&s.shown_rows)
+			" ours=[{}] shown=[{}]",
+			rows_text(&s.our_rows),
+			rows_text(&s.shown_rows)
 		)
 	};
 	step(
@@ -411,25 +422,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	if shown > 0 {
 		MilitaryAdvisor::draw_cities(cx, id, shown);
 	}
-	let mut words = Vec::new();
-	let mut found = 0;
-	for y in (0..0x300).step_by(5) {
-		for x in (0..0x400).step_by(5) {
-			let mut unit: Option<UnitRef> = None;
-			let mut city: Option<CityRef> = None;
-			MilitaryAdvisor::hit(cx, id, x, y, &mut unit, &mut city);
-			let u = unit.map_or(-1, |u| cx.gs.units[u].id);
-			let c = city.map_or(-1, |c| cx.gs.cities[c].id);
-			if u != -1 || c != -1 {
-				found += 1;
-			}
-			words.extend([u, c]);
-		}
-	}
-	out.push(format!(
-		"{save} hits {:016x} found={found}",
-		words_digest(&words)
-	));
+	hits(cx, id, save, "hits", out);
 	// Both sides by type: the lists as made, then made anew.
 	{
 		let s = screen(cx, id);
@@ -453,8 +446,10 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			s.our_cities = by_city;
 			s.shown_cities = by_city;
 		}
-		let mut words = Vec::new();
+		let mut previous_row = None;
 		for y in (0..0x300).step_by(7) {
+			let mut previous = None;
+			let mut row = Vec::new();
 			for x in (0..0x400).step_by(7) {
 				MilitaryAdvisor::mouse_move(cx, id, x as u32, y as u32);
 				let (pointed, lit, at, high, unit, city, cursor) = {
@@ -474,7 +469,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 					.windows
 					.part::<crate::advisor_base::Advisor>(id)
 					.mouse_away;
-				words.extend([
+				let state = [
 					pointed,
 					lit,
 					i32::from(at),
@@ -483,13 +478,22 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 					city.map_or(-1, |c| cx.gs.cities[c].id),
 					i32::from(cursor),
 					away,
-				]);
+				];
+				if previous != Some(state) {
+					row.push((x, state));
+					previous = Some(state);
+				}
+			}
+			if previous_row.as_ref() != Some(&row) {
+				for (x, state) in &row {
+					out.push(format!(
+						"{save} moves {by_city} x={x} y={y} state={}",
+						list(state)
+					));
+				}
+				previous_row = Some(row);
 			}
 		}
-		out.push(format!(
-			"{save} moves {by_city} {:016x}",
-			words_digest(&words)
-		));
 	}
 	// The wheel over the lists, their rows and the panels, both ways, by
 	// city then by type.
@@ -500,7 +504,6 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			s.shown_cities = by_city;
 		}
 		MilitaryAdvisor::arrange(cx, id);
-		let mut words = Vec::new();
 		for (x, y) in [
 			(0x100, 0x150),
 			(0x300, 0x150),
@@ -516,60 +519,76 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			for delta in [-120, -120, 120, -120] {
 				MilitaryAdvisor::wheel(cx, id, delta, x, y);
 				let s = screen(cx, id);
-				words.extend(s.row_columns.iter().flatten());
-				words.extend(s.panel_columns);
-				words.extend(s.first_city_row);
-				words.extend(s.first_type_row);
+				let mut state = Vec::new();
+				state.extend(s.row_columns.iter().flatten());
+				state.extend(s.panel_columns);
+				state.extend(s.first_city_row);
+				state.extend(s.first_type_row);
+				out.push(format!(
+					"{save} wheel {by_city} x={x} y={y} delta={delta} state={}",
+					list(&state)
+				));
 			}
 		}
-		out.push(format!(
-			"{save} wheel {by_city} {:016x}",
-			words_digest(&words)
-		));
 	}
 	// The bars' positions and the buttons' scrolls.
-	let mut words = Vec::new();
 	for bar in [0, 1, 2, 3, 4, 7, 11, 12, 15, 19, 20, 23, 24, -1] {
 		MilitaryAdvisor::set_scroll(cx, id, bar, 2);
 		MilitaryAdvisor::track_scroll(cx, id, bar, 3);
 		let s = screen(cx, id);
-		words.extend(s.row_columns.iter().flatten());
-		words.extend(s.panel_columns);
-		words.extend(s.first_city_row);
-		words.extend(s.first_type_row);
+		let mut state = Vec::new();
+		state.extend(s.row_columns.iter().flatten());
+		state.extend(s.panel_columns);
+		state.extend(s.first_city_row);
+		state.extend(s.first_type_row);
+		out.push(format!("{save} scrolls bar={bar} state={}", list(&state)));
 	}
 	for button in [0, 1, 2, 3, 5, 6, 0x13, 0x16, 0x18, 0x19, 0x1a, 0x1b, 0x1c] {
 		MilitaryAdvisor::scrolled(cx, id, button);
 		let s = screen(cx, id);
-		words.extend(s.row_columns.iter().flatten());
-		words.extend(s.first_city_row);
-		words.extend(s.first_type_row);
+		let mut state = Vec::new();
+		state.extend(s.row_columns.iter().flatten());
+		state.extend(s.first_city_row);
+		state.extend(s.first_type_row);
+		out.push(format!(
+			"{save} scrolls button={button} state={}",
+			list(&state)
+		));
 	}
-	out.push(format!("{save} scrolls {:016x}", words_digest(&words)));
 }
 
 /// The hit test over a grid of the screen: the unit's or the city's id
 /// under each point, or -1.
 fn hits(cx: &mut UiCx<'_>, id: WindowId, save: &str, name: &str, out: &mut Vec<String>) {
-	let mut words = Vec::new();
 	let mut found = 0;
+	let mut previous_row = None;
 	for y in (0..0x300).step_by(5) {
+		let mut previous = None;
+		let mut row = Vec::new();
 		for x in (0..0x400).step_by(5) {
 			let mut unit: Option<UnitRef> = None;
 			let mut city: Option<CityRef> = None;
 			MilitaryAdvisor::hit(cx, id, x, y, &mut unit, &mut city);
-			let u = unit.map_or(-1, |u| cx.gs.units[u].id);
-			let c = city.map_or(-1, |c| cx.gs.cities[c].id);
-			if u != -1 || c != -1 {
+			let state = (
+				unit.map_or(-1, |u| cx.gs.units[u].id),
+				city.map_or(-1, |c| cx.gs.cities[c].id),
+			);
+			if state.0 != -1 || state.1 != -1 {
 				found += 1;
 			}
-			words.extend([u, c]);
+			if previous != Some(state) {
+				row.push((x, state.0, state.1));
+				previous = Some(state);
+			}
+		}
+		if previous_row.as_ref() != Some(&row) {
+			for (x, unit, city) in &row {
+				out.push(format!("{save} {name} x={x} y={y} unit={unit} city={city}"));
+			}
+			previous_row = Some(row);
 		}
 	}
-	out.push(format!(
-		"{save} {name} {:016x} found={found}",
-		words_digest(&words)
-	));
+	out.push(format!("{save} {name} found={found}"));
 }
 
 fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
@@ -627,20 +646,23 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	));
 	// The mouse's moves over the screen: the hot spot under it and the
 	// parts' fades.
-	let mut words = Vec::new();
+	let mut previous: Option<Vec<i32>> = None;
 	for y in (0..0x300).step_by(9) {
 		for x in (0..0x400).step_by(9) {
 			Spaceship::r#move(cx, id, x, y);
 			let s = cx.ui.windows.part::<Spaceship>(id);
-			words.push(s.hover);
-			words.extend(s.state);
-			words.extend(s.started.map(|v| v as i32));
+			let mut state = vec![s.hover];
+			state.extend(s.state);
+			state.extend(s.started.map(|v| v as i32));
+			if previous.as_deref() != Some(&state) {
+				out.push(format!(
+					"{save} spaceship_moves x={x} y={y} state={}",
+					list(&state)
+				));
+				previous = Some(state);
+			}
 		}
 	}
-	out.push(format!(
-		"{save} spaceship_moves {:016x}",
-		words_digest(&words)
-	));
 	Spaceship::close_screen(cx, id);
 }
 

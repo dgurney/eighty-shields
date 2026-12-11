@@ -2,11 +2,10 @@
 //! against `expected.txt`. For each save's first cities, opens the view as
 //! `AerialView::open_on` does and paints onto a screen-sized form surface
 //! (skipping window creation, close button, and modal loop), comparing the
-//! layout metadata (layout, terrain, water, culture, era, road grid, building
-//! art) and FNV-1a 64 digests of the rendered pixels and hit map. Skipped
-//! without `CIV3_DIR`.
+//! layout metadata (layout, terrain, water, culture, and era), labeled road
+//! grid and building-art arrays, and FNV-1a 64 digests of the rendered pixels
+//! and hit map. Skipped without `CIV3_DIR`.
 
-use std::fmt::Write as _;
 use std::path::Path;
 
 use civ3_engine::pcx::SurfaceOwner;
@@ -16,7 +15,7 @@ use civ3_game::scenario::Scenario;
 use civ3_game::state::player;
 
 use crate::aerial_view::AerialView;
-use crate::city::saved_games::{children, load, pixels_digest, report, words_digest};
+use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::engine::form::{Form, SurfaceAt};
 use crate::state::UiCx;
 
@@ -33,9 +32,18 @@ const SAVES: [(&str, i32); 9] = [
 	("aztecs_telepads.SAV", 3),
 ];
 
+/// Appends an array in indexed chunks so expected-output diffs identify values.
+fn append_words(lines: &mut Vec<String>, prefix: &str, name: &str, words: &[i32]) {
+	for (index, chunk) in words.chunks(16).enumerate() {
+		let start = index * 16;
+		let end = start + chunk.len();
+		lines.push(format!("{prefix} {name}[{start}..{end}]={chunk:?}"));
+	}
+}
+
 /// The view opened on the city of the city list's slot `slot` and painted,
-/// but for the window's own steps: its line of results.
-fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String> {
+/// but for the window's own steps: its lines of results.
+fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<Vec<String>> {
 	let city = cx.gs.city_list.object(slot)?;
 	// AerialView::open_on, from the era to the tables.
 	let era = player(cx.gs, u32::from(cx.gs.cities[city].owner)).era;
@@ -86,24 +94,15 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<String
 	let form = pixels_digest(cx, SurfaceAt::Form(id));
 	let hit = pixels_digest(cx, SurfaceAt::Engine(hit_map));
 	let v = cx.ui.windows.part::<AerialView>(id);
-	let mut line = String::new();
-	write!(
-		line,
-		"{save} {} layout={} terrain={} water={} culture={} era={} river={} mouth={} roads={:016x} arts={:016x} form={form:016x} hit={hit:016x}",
-		cx.gs.cities[city].id,
-		v.layout,
-		v.terrain,
-		v.water,
-		v.culture,
-		v.era,
-		v.near_river,
-		v.river_mouth,
-		words_digest(&v.roads),
-		words_digest(&v.art_of),
-	)
-	.unwrap();
+	let prefix = format!("{save} {}", cx.gs.cities[city].id);
+	let mut lines = vec![format!(
+		"{prefix} layout={} terrain={} water={} culture={} era={} river={} mouth={} form={form:016x} hit={hit:016x}",
+		v.layout, v.terrain, v.water, v.culture, v.era, v.near_river, v.river_mouth,
+	)];
+	append_words(&mut lines, &prefix, "roads", &v.roads);
+	append_words(&mut lines, &prefix, "arts", &v.art_of);
 	AerialView::release_art(cx, id);
-	Some(line)
+	Some(lines)
 }
 
 /// The child's environment variable that names its save.
@@ -134,6 +133,7 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 	let id = cx.ui.aerial_view.id;
 	(0..count)
 		.filter_map(|slot| draw(&mut cx, id, save, slot))
+		.flatten()
 		.collect()
 }
 

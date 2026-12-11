@@ -951,6 +951,14 @@ mod tests {
 			options: &o,
 			tag: String::new(),
 		};
+		let same_session = s.clone();
+		let same = Job {
+			exe: a.exe,
+			session: &same_session,
+			options: &o,
+			tag: String::new(),
+		};
+		assert!(same_fixture(&a, &same));
 		let b = Job {
 			exe: Path::new("off"),
 			session: &s,

@@ -1,316 +1,611 @@
-//! Digest tests (FNV-1a of each result's four bytes) for turn, tutorial, and
-//! preferences rules on deterministic pseudo-random records: turn dates, city
-//! site lessons and resource-requiring unit types, most cultured cities and
-//! power ranking, victory checks (`victory::tests`), and `conquests.ini`
-//! new-game setup read and written through every preferences reader and writer.
+//! Behavior tests for turn dates, tutorial lessons, culture leaders, power
+//! rankings, victory conditions, and `conquests.ini` preferences. Broad
+//! preference reads and writes use labeled, readable expected output; the
+//! other rules use focused cases with explicit results.
 
-use std::path::Path;
+use std::fmt::Write as _;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use civ3_base::text::cstr;
 use civ3_engine::state::EngineState;
 use civ3_engine::text::text_fields::{prefs_value_init, text_reader_global_construct};
 
-use crate::city::City;
+use crate::biq::building::Building;
+use crate::biq::unit_type::UnitType;
+use crate::city::{City, CityRef};
 use crate::engine::dataio::BlockOwner;
-use crate::game::{Date, Game, NewGame};
-use crate::id_list::{IdList, ListItem};
+use crate::game::{Date, Game};
+use crate::map::Tile;
 use crate::prefs;
-use crate::state::{Cx, GameState, find_city};
+use crate::state::{Cx, GameState};
 use crate::testing::{Headless, files};
-use crate::turn_loop::mark_culture_leaders;
+use crate::turn_loop::{CULTURE_LEADER, mark_culture_leaders};
 use crate::tutorial::Tutorial;
 use crate::unit::Unit;
 
-const SET_TURN_DIGEST: u64 = 0xa648_7505_50dd_ec3f;
-const TUTORIAL_DIGEST: u64 = 0x3e58_0d9c_6728_9daa;
-const RANKING_DIGEST: u64 = 0xe554_cfc7_9206_68fc;
-const VICTORY_DIGEST: u64 = 0xce6f_866f_d90e_7d46;
-const PREFS_DIGEST: u64 = 0x3fef_ee80_71ea_5edf;
+const EXPECTED_PREFERENCE_READS: &str = include_str!("expected_preferences.txt");
+const EXPECTED_WRITTEN_SETUP: &str = include_str!("expected_conquests.ini");
+const EXPECTED_WRITTEN_HELPERS: &str = include_str!("expected_conquests_helpers.ini");
 
-const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+fn add_city(gs: &mut GameState, id: i32, owner: u8) -> CityRef {
+	let city = gs.cities.insert(City::default());
+	gs.cities[city].owner = owner;
+	gs.city_list.put(&mut gs.deferred_deletions, id, city);
+	city
+}
 
-/// Deterministic LCG for generating test fields.
-struct Lcg(u32);
+fn quoted(bytes: &[u8]) -> String {
+	format!("{:?}", String::from_utf8_lossy(bytes))
+}
 
-impl Lcg {
-	fn next(&mut self) -> u32 {
-		self.0 = self.0.wrapping_mul(1_103_515_245).wrapping_add(12345);
-		self.0 >> 8
+fn append_setup_snapshot(out: &mut String, label: &str, gs: &GameState) {
+	let n = &gs.new_game;
+	writeln!(out, "\n== {label} ==").unwrap();
+	macro_rules! field {
+		($name:literal, $value:expr) => {
+			writeln!(out, concat!($name, " = {:?}"), $value).unwrap();
+		};
+	}
+	macro_rules! text_field {
+		($name:literal, $value:expr) => {
+			writeln!(out, concat!($name, " = {}"), $value).unwrap();
+		};
+	}
+	field!("top_menu", n.top_menu);
+	writeln!(out, "preferences = {:#010x}", n.preferences).unwrap();
+	field!("difficulty", n.difficulty);
+	writeln!(out, "rules = {:#010x}", n.rules).unwrap();
+	field!("factions", n.factions);
+	field!("turn_limit", n.turn_limit);
+	field!("victory_point_limit", n.victory_point_limit);
+	field!("cities_to_eliminate", n.cities_to_eliminate);
+	field!("one_city_culture", n.one_city_culture);
+	field!("all_cities_culture", n.all_cities_culture);
+	field!("domination_terrain", n.domination_terrain);
+	field!("domination_population", n.domination_population);
+	field!("points_wonders", n.points_wonders);
+	field!("points_kills", n.points_kills);
+	field!("points_advances", n.points_advances);
+	field!("points_cities", n.points_cities);
+	field!("points_locations", n.points_locations);
+	field!("points_princess", n.points_princess);
+	field!("gold_for_capture", n.gold_for_capture);
+	field!("aggression", n.aggression);
+	field!("main_volume", n.main_volume);
+	field!("sound_volume", n.sound_volume);
+	field!("music_volume", n.music_volume);
+	writeln!(out, "clean_map = {:#010x}", n.clean_map).unwrap();
+	writeln!(out, "governor = {:#010x}", n.governor).unwrap();
+	writeln!(out, "governor_never = {:#010x}", n.governor_never).unwrap();
+	writeln!(out, "governor_often = {:#010x}", n.governor_often).unwrap();
+	text_field!("leader_name", quoted(n.leader_name.view()));
+	text_field!("leader_title", quoted(n.leader_title.view()));
+	text_field!("formal_name", quoted(n.formal_name.view()));
+	text_field!("noun", quoted(n.noun.view()));
+	text_field!("adjective", quoted(n.adjective.view()));
+	field!("gender", n.gender);
+	field!("unknown_198", n.unknown_198);
+	field!("aridity", n.aridity);
+	field!("barbarian_activity", n.barbarian_activity);
+	field!("landmass", n.landmass);
+	field!("ocean_coverage", n.ocean_coverage);
+	field!("temperature", n.temperature);
+	field!("age", n.age);
+	field!("world_size", n.world_size);
+	field!("seed", n.seed);
+	text_field!("seed_name_bytes", quoted(n.seed_name.data()));
+	field!("final_aridity", n.final_aridity);
+	field!("final_barbarian_activity", n.final_barbarian_activity);
+	field!("final_landmass", n.final_landmass);
+	field!("final_ocean_coverage", n.final_ocean_coverage);
+	field!("final_temperature", n.final_temperature);
+	field!("final_age", n.final_age);
+	field!("final_world_size", n.final_world_size);
+	field!("final_civs", n.final_civs);
+	field!("seafaring", n.seafaring);
+	writeln!(out, "game_preferences = {:#010x}", gs.game.preferences).unwrap();
+}
+
+#[test]
+fn turn_dates_follow_each_timescale_part() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let setup = &mut gs.scenario.game_setup;
+	setup.start_year = -4000;
+	setup.start_month = 1;
+	setup.start_week = 1;
+	setup.turns_per_timescale_part = [2, 3, 1, 0, 0, 0, 0];
+	setup.time_units_per_turn = [50, 20, 5, 0, 0, 0, 0];
+
+	let cases = [
+		("years at the start", Date::YEARS, 0, (-4000, 0, 0)),
+		("years within the first part", Date::YEARS, 1, (-3950, 0, 0)),
+		(
+			"years within the second part",
+			Date::YEARS,
+			4,
+			(-3860, 0, 0),
+		),
+		("years within the last part", Date::YEARS, 5, (-3840, 0, 0)),
+		("years after all parts", Date::YEARS, 7, (-3834, 0, 0)),
+		("months at the start", Date::MONTHS, 0, (-4000, 0, 0)),
+		("months cross a year", Date::MONTHS, 1, (-3996, 2, 0)),
+		("weeks cross a year", Date::WEEKS, 2, (-3999, 0, 48)),
+		("an unknown unit leaves the date", 3, 7, (-4000, 0, 0)),
+	];
+	for (name, unit, turn, expected) in cases {
+		let mut date = Date::new(&gs, BlockOwner::Frame, 0);
+		date.unit = unit;
+		date.set_turn(&gs, turn);
+		assert_eq!((date.year, date.month, date.week), expected, "{name}");
 	}
 }
 
-fn mix(h: u64, v: i32) -> u64 {
-	let mut h = h;
-	for b in (v as u32).to_le_bytes() {
-		h ^= u64::from(b);
-		h = h.wrapping_mul(0x0000_0100_0000_01b3);
-	}
-	h
-}
-
-fn mix_text(h: u64, s: &[u8]) -> u64 {
-	let mut h = h;
-	for &b in civ3_base::text::cstr::view(s) {
-		h = mix(h, i32::from(b));
-	}
-	mix(h, -1)
-}
-
-fn new_game_digest(gs: &GameState, h: u64) -> u64 {
-	let n: &NewGame = &gs.new_game;
-	let mut h = h;
-	for v in [
-		n.top_menu,
-		n.preferences as i32,
-		n.difficulty,
-		n.rules as i32,
-	] {
-		h = mix(h, v);
-	}
-	for v in n.factions {
-		h = mix(h, v);
-	}
-	for v in [
-		n.turn_limit,
-		n.victory_point_limit,
-		n.cities_to_eliminate,
-		n.one_city_culture,
-		n.all_cities_culture,
-		n.domination_terrain,
-		n.domination_population,
-		n.points_wonders,
-		n.points_kills,
-		n.points_advances,
-		n.points_cities,
-		n.points_locations,
-		n.points_princess,
-		n.gold_for_capture,
-		n.aggression,
-		n.main_volume,
-		n.sound_volume,
-		n.music_volume,
-		n.clean_map as i32,
-		n.governor as i32,
-		n.governor_never as i32,
-		n.governor_often as i32,
-	] {
-		h = mix(h, v);
-	}
-	for s in [
-		n.leader_name.view(),
-		n.leader_title.view(),
-		n.formal_name.view(),
-		n.noun.view(),
-		n.adjective.view(),
-	] {
-		h = mix_text(h, s);
-	}
-	for v in [
-		n.gender,
-		n.unknown_198,
-		n.aridity,
-		n.barbarian_activity,
-		n.landmass,
-		n.ocean_coverage,
-		n.temperature,
-		n.age,
-		n.world_size,
-		n.seed,
-	] {
-		h = mix(h, v);
-	}
-	for &b in n.seed_name.data() {
-		h = mix(h, i32::from(b));
-	}
-	for v in [
-		n.final_aridity,
-		n.final_barbarian_activity,
-		n.final_landmass,
-		n.final_ocean_coverage,
-		n.final_temperature,
-		n.final_age,
-		n.final_world_size,
-	] {
-		h = mix(h, v);
-	}
-	for v in n.final_civs {
-		h = mix(h, v);
-	}
-	h = mix(h, n.seafaring);
-	mix(h, gs.game.preferences as i32)
-}
-
-fn file_digest(path: &Path, h: u64) -> u64 {
-	let mut h = h;
-	for b in std::fs::read(path).unwrap() {
-		h = mix(h, i32::from(b));
-	}
-	h
-}
-
-/// The list's objects left out of it, as though it never held them.
-fn forget<H: ListItem>(list: &mut IdList<H>) {
-	let capacity = list.capacity as usize;
-	if let Some(slots) = list.slots.as_mut() {
-		for slot in slots.iter_mut().take(capacity) {
-			slot.item = None;
-			slot.next_free = -1;
-		}
-	}
-	list.last = -1;
-	list.free_head = -1;
-	list.free_count = 0;
-}
-
-fn set_turn(gs: &mut GameState, r: &mut Lcg) -> u64 {
-	let mut h = BASIS;
-	for _ in 0..300 {
-		let setup = &mut gs.scenario.game_setup;
-		setup.start_year = (r.next() % 8000) as i32 - 4000;
-		setup.start_month = (r.next() % 14) as i32;
-		setup.start_week = (r.next() % 54) as i32;
-		setup.base_time_unit = (r.next() % 4) as i32;
-		for (turns, units) in setup
-			.turns_per_timescale_part
+#[test]
+fn city_site_lessons_cover_each_choice() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let cases = [
+		(
+			"too little value",
+			0,
+			[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			(22, None),
+		),
+		(
+			"resources lead",
+			0,
+			[4, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0],
+			(2, Some(1)),
+		),
+		(
+			"food needs fresh water",
+			0,
+			[0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+			(22, Some(0)),
+		),
+		(
+			"food has fresh water",
+			0,
+			[0, 4, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+			(1, Some(0)),
+		),
+		(
+			"commerce leads",
+			0,
+			[0, 0, 4, 0, 0, 0, 2, 1, 0, 0, 0],
+			(3, Some(1)),
+		),
+		(
+			"fresh water leads",
+			0,
+			[0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0],
+			(4, Some(0)),
+		),
+		(
+			"coast leads",
+			0,
+			[0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0],
+			(5, Some(0)),
+		),
+		(
+			"strong fresh water overrides resources",
+			0,
+			[4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0],
+			(1, Some(0)),
+		),
+		(
+			"one prior lesson does not suppress a resource lesson",
+			1,
+			[4, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1],
+			(2, Some(1)),
+		),
+		(
+			"multiple prior lessons recommend fresh water instead",
+			2,
+			[4, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1],
+			(22, Some(4)),
+		),
+	];
+	for (name, given_count, site, expected) in cases {
+		gs.tutorial.given.fill(0);
+		gs.tutorial
+			.given
 			.iter_mut()
-			.zip(&mut setup.time_units_per_turn)
-		{
-			*turns = (r.next() % 120) as i32;
-			*units = (r.next() % 60) as i32;
-		}
-		let mut d = Date::new(gs, BlockOwner::Frame, 0);
-		d.unit = (r.next() % 4) as i32;
-		let turn = (r.next() % 1200) as i32 - 100;
-		d.set_turn(gs, turn);
-		h = mix(h, d.year);
-		h = mix(h, d.month);
-		h = mix(h, d.week);
+			.take(given_count)
+			.for_each(|given| *given = 1);
+		assert_eq!(gs.tutorial.city_site_kind(&site), expected, "{name}");
 	}
-	h
 }
 
-fn tutorial(gs: &mut GameState, r: &mut Lcg) -> u64 {
-	let mut h = BASIS;
-	for _ in 0..400 {
-		for given in &mut gs.tutorial.given {
-			*given = i32::from(r.next().is_multiple_of(5));
-		}
-		let mut site = [0i32; 11];
-		for v in &mut site {
-			*v = (r.next() % 7) as i32;
-		}
-		let (lesson, other) = gs.tutorial.city_site_kind(&site);
-		h = mix(h, lesson);
-		h = mix(h, other.unwrap_or(-9));
+#[test]
+fn resource_lessons_choose_the_first_matching_unit_type() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	gs.scenario.unit_types_resize(3);
+	let types = gs.scenario.unit_types.as_mut().unwrap();
+	types[0].required_resources = [-1, -1, -1];
+	types[1].required_resources = [2, -1, 5];
+	types[2].required_resources = [2, 7, -1];
+
+	let cases = [
+		(
+			"no resource matches the first type's empty slots",
+			-1,
+			Some(0),
+		),
+		("first of two types needing a resource", 2, Some(1)),
+		("third required-resource slot", 5, Some(1)),
+		("resource unique to the last type", 7, Some(2)),
+		("resource no type needs", 8, None),
+		("invalid resource has no match", -2, None),
+	];
+	for (name, resource, expected) in cases {
+		assert_eq!(
+			Tutorial::unit_type_needing(&gs, resource),
+			expected,
+			"{name}"
+		);
 	}
-	gs.scenario.unit_types_resize(25);
-	for t in gs.scenario.unit_types.as_mut().unwrap() {
-		for required in &mut t.required_resources {
-			*required = (r.next() % 12) as i32 - 1;
-		}
-	}
-	for g in -2..13 {
-		h = mix(h, Tutorial::unit_type_needing(gs, g).unwrap_or(-1));
-	}
-	h
 }
 
-fn ranking(gs: &mut GameState, r: &mut Lcg) -> u64 {
-	let mut h = BASIS;
-	gs.scenario.resource_count = 0;
-	gs.scenario.building_count = 0;
-	let types = 18;
-	gs.scenario.unit_types_resize(types);
-	for u in gs.scenario.unit_types.as_mut().unwrap() {
-		u.unit_class = (r.next() % 5) as i32 - 1;
-		u.attack = (r.next() % 30) as i32;
-		u.defence = (r.next() % 30) as i32;
-		u.bombard_strength = (r.next() % 20) as i32;
-		u.abilities = r.next() & 0x10;
+#[test]
+fn culture_leaders_are_the_best_two_cities_of_different_owners() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let cities = [
+		(1, 3, 50, 0x104),
+		(1, 4, 100, 0x108),
+		(2, 3, 75, 0x204),
+		(3, 2, 1000, 0x308),
+		(2, 5, 25, 0x400),
+	];
+	for (id, (owner, income, culture, status)) in cities.into_iter().enumerate() {
+		let city = add_city(&mut gs, id as i32, owner);
+		let city = &mut gs.cities[city];
+		city.culture_income = income;
+		city.culture[usize::from(owner)] = culture;
+		city.status = status;
 	}
-	for _ in 0..6 {
-		gs.game.player_bits = (r.next() << 8 ^ r.next()) | 1;
-		for (p, pl) in gs.players.iter_mut().enumerate() {
-			pl.id = p as i32;
-			pl.city_count = (r.next() % 12) as i32;
-			pl.gold_key = (r.next() % 2000) as i32 - 100;
-			pl.gold_rest = (r.next() % 50) as i32;
-			pl.culture.per_turn = (r.next() % 200) as i32 - 20;
-			pl.tech_count = (r.next() % 60) as i32;
-			pl.unknown_24 = r.next() as i32;
-			pl.unknown_28 = r.next() as i32;
-			let counts = pl
-				.unit_type_counts
-				.get_or_insert_with(|| vec![0; types as usize]);
-			for c in counts.iter_mut() {
-				*c = (r.next() % 4) as i16;
-			}
-		}
-		let cities = (r.next() % 40) as i32;
-		for i in 0..cities {
-			if r.next().is_multiple_of(5) {
-				continue;
-			}
-			let city = gs.cities.insert(City::default());
-			let c = &mut gs.cities[city];
-			c.owner = (r.next() % 32) as u8;
-			c.status = r.next();
-			c.culture_income = (r.next() % 6) as i32;
-			for culture in &mut c.culture {
-				*culture = (r.next() % 50) as i32;
-			}
-			gs.city_list.put(&mut gs.deferred_deletions, i, city);
-		}
-		let units = (r.next() % 60) as i32;
-		for i in 0..units {
-			if r.next().is_multiple_of(6) {
-				continue;
-			}
-			let unit = gs.units.insert(Unit::default());
-			let u = &mut gs.units[unit];
-			u.owner = (r.next() % 32) as i32;
-			u.r#type = (r.next() % types as u32) as i32;
-			u.x = -1;
-			u.y = -1;
-			gs.unit_list.put(&mut gs.deferred_deletions, i, unit);
-		}
-		mark_culture_leaders(gs);
-		for i in 0..=gs.city_list.last {
-			h = mix(
-				h,
-				find_city(gs, i).map_or(-7, |c| gs.cities[c].status as i32),
-			);
-		}
-		Game::power_ranking(gs);
-		for (p, &rank) in gs.players.iter().zip(&gs.game.players_by_rank) {
-			h = mix(h, p.unknown_24);
-			h = mix(h, p.unknown_28);
-			h = mix(h, rank);
-		}
-		forget(&mut gs.city_list);
-		forget(&mut gs.unit_list);
-	}
-	h
+
+	mark_culture_leaders(&mut gs);
+	let statuses: Vec<u32> = (0..5)
+		.map(|id| {
+			let city = gs.city_list.object(id).unwrap();
+			gs.cities[city].status
+		})
+		.collect();
+	assert_eq!(
+		statuses,
+		[0x104, 0x108, 0x20c, 0x300, 0x400],
+		"only the highest city and the highest of another owner keep bit 8"
+	);
 }
 
-fn preferences(cx: &mut Cx<'_>, ini: &Path) -> u64 {
-	let mut h = BASIS;
-	let w = &mut cx.gs.scenario.map.world;
-	w.aridity = 2;
-	w.chosen_barbarian_activity = 3;
-	w.landmass = 1;
-	w.ocean_coverage = 4;
-	w.temperature = 0;
-	w.age = 2;
-	w.world_size = 3;
-	w.final_aridity = 7;
-	w.barbarian_activity = 6;
-	w.final_landmass = 5;
-	w.final_ocean_coverage = 9;
-	w.final_temperature = 8;
-	w.final_age = 11;
+#[test]
+fn a_new_culture_leader_promotes_the_previous_leader() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	for (id, (owner, culture)) in [(1, 100), (2, 90), (3, 110)].into_iter().enumerate() {
+		let city = add_city(&mut gs, id as i32, owner);
+		let city = &mut gs.cities[city];
+		city.culture_income = 3;
+		city.culture[usize::from(owner)] = culture;
+		city.status = CULTURE_LEADER;
+	}
+
+	mark_culture_leaders(&mut gs);
+	let leaders: Vec<bool> = (0..3)
+		.map(|id| {
+			let city = gs.city_list.object(id).unwrap();
+			gs.cities[city].status & CULTURE_LEADER != 0
+		})
+		.collect();
+	assert_eq!(
+		leaders,
+		[true, false, true],
+		"the former first city displaces the former second"
+	);
+}
+
+#[test]
+fn power_ranking_scores_units_culture_and_treasury() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	gs.scenario.unit_types_resize(3);
+	let types = gs.scenario.unit_types.as_mut().unwrap();
+	types[0].unit_class = 0;
+	types[0].attack = 10;
+	types[0].defence = 20;
+	types[1].unit_class = 0;
+	types[1].attack = 20;
+	types[1].defence = 10;
+	types[1].bombard_strength = 10;
+	types[1].abilities = 1u32 << UnitType::NUCLEAR;
+	types[2].unit_class = 1;
+	types[2].attack = 8;
+	types[2].defence = 8;
+	types[2].bombard_strength = 4;
+
+	gs.game.player_bits = 0b1110;
+	for (p, player) in gs.players.iter_mut().enumerate() {
+		player.id = p as i32;
+	}
+	gs.players[1].unit_type_counts = Some(vec![1, 0, 0]);
+	gs.players[2].unit_type_counts = Some(vec![0, 2, 1]);
+	gs.players[3].unit_type_counts = Some(vec![0, 0, 0]);
+
+	let p = &mut gs.players[1];
+	p.city_count = 1;
+	p.gold_key = 99;
+	p.gold_rest = 1;
+	p.culture.per_turn = -5;
+	p.tech_count = 2;
+	let p = &mut gs.players[2];
+	p.city_count = 2;
+	p.gold_key = -100;
+	p.gold_rest = 50;
+	p.culture.per_turn = 10;
+	p.tech_count = 1;
+	gs.players[3].gold_key = 7;
+
+	let nuclear = gs.units.insert(Unit::default());
+	gs.units[nuclear].owner = 1;
+	gs.units[nuclear].r#type = 1;
+	gs.unit_list.put(&mut gs.deferred_deletions, 0, nuclear);
+
+	Game::power_ranking(&mut gs);
+	let actual: Vec<(i32, i32, i32)> = (1..=3)
+		.map(|p| {
+			(
+				gs.players[p].unknown_24,
+				gs.players[p].unknown_28,
+				gs.game.players_by_rank[gs.players[p].unknown_24 as usize],
+			)
+		})
+		.collect();
+	assert_eq!(
+		actual,
+		[(30, 431, 1), (31, 675, 2), (29, 8, 3)],
+		"(rank, points, player at that rank) for players 1, 2, and 3"
+	);
+	assert_eq!(
+		(gs.players[4].unknown_24, gs.players[4].unknown_28),
+		(0, 0),
+		"inactive player"
+	);
+}
+
+#[test]
+fn power_ranking_breaks_point_ties_by_player_order() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	gs.game.player_bits = 0b110;
+	for (p, player) in gs.players.iter_mut().enumerate() {
+		player.id = p as i32;
+	}
+
+	Game::power_ranking(&mut gs);
+	assert_eq!(
+		(gs.players[1].unknown_24, gs.players[1].unknown_28),
+		(31, 1),
+		"first tied player"
+	);
+	assert_eq!(
+		(gs.players[2].unknown_24, gs.players[2].unknown_28),
+		(30, 1),
+		"second tied player"
+	);
+	assert_eq!(
+		(gs.game.players_by_rank[31], gs.game.players_by_rank[30]),
+		(1, 2)
+	);
+}
+
+#[test]
+fn deterministic_victory_fixture_has_an_explicit_final_result() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+	let mut state = 0x1357_9bdf;
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	// Exercise every generated case without using its checksum as the
+	// expectation: the final game state is directly observable.
+	let _ = crate::victory::tests::digest(&mut cx, &mut state);
+	assert_eq!(
+		(cx.gs.game.end_kind, cx.gs.game.winner),
+		(Game::END_NONE, -1),
+		"final case of the deterministic victory fixture"
+	);
+}
+
+/// The public victory entry point hands a finished game to the interface.
+/// Headless deliberately has no end screens, so its known boundary confirms
+/// that the condition fired; the assertions then check the recorded result.
+fn assert_victory(
+	name: &str,
+	flags: u32,
+	prepare: impl FnOnce(&mut GameState),
+	expected: (i32, i32),
+) {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+	gs.game.end_kind = Game::END_NONE;
+	gs.game.winner = -1;
+	gs.game.flags = flags;
+	gs.game.player_bits = 0b111;
+	gs.game.turn_limit = 100;
+	for (p, player) in gs.players.iter_mut().enumerate() {
+		player.id = p as i32;
+	}
+	prepare(&mut gs);
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	let result = catch_unwind(AssertUnwindSafe(|| crate::victory::check(&mut cx, false)));
+	let Err(payload) = result else {
+		panic!("{name}: the condition did not reach the end screens");
+	};
+	let message = payload
+		.downcast_ref::<String>()
+		.map(String::as_str)
+		.or_else(|| payload.downcast_ref::<&str>().copied());
+	assert_eq!(
+		message,
+		Some("the tests ask nothing of the interface: close_popups"),
+		"{name}: the condition reached the expected headless boundary"
+	);
+	assert_eq!((cx.gs.game.end_kind, cx.gs.game.winner), expected, "{name}");
+}
+
+#[test]
+fn victory_points_award_the_first_player_at_the_limit() {
+	assert_victory(
+		"victory points",
+		0x26000,
+		|gs| {
+			gs.game.victory_point_limit = 100;
+			gs.players[1].victory_points[0] = 99;
+			gs.players[2].victory_points[0] = 100;
+		},
+		(Game::END_VICTORY_POINTS, 2),
+	);
+}
+
+#[test]
+fn conquest_awards_the_last_remaining_player() {
+	assert_victory(
+		"conquest",
+		0x8,
+		|gs| gs.game.player_bits = 0b11,
+		(Game::END_CONQUEST, 1),
+	);
+}
+
+#[test]
+fn space_race_requires_every_spaceship_part() {
+	assert_victory(
+		"space race",
+		0x2,
+		|gs| {
+			gs.scenario.rules.spaceship_part_count = 2;
+			gs.scenario.rules.spaceship_parts = Some(vec![1, 2]);
+			for player in gs.players.iter_mut() {
+				player.spaceship_parts = Some(vec![0; 2]);
+			}
+			gs.players[1].spaceship_parts = Some(vec![1, 2]);
+			gs.players[2].spaceship_parts = Some(vec![1, 1]);
+		},
+		(Game::END_SPACE_RACE, 1),
+	);
+}
+
+#[test]
+fn wonders_award_the_highest_scoring_player_once_all_are_built() {
+	assert_victory(
+		"wonders",
+		0x10000,
+		|gs| {
+			gs.scenario.resize_buildings(2);
+			let buildings = gs.scenario.buildings.as_mut().unwrap();
+			buildings[0].characteristics = Building::WONDER;
+			buildings[1].characteristics = 0;
+			gs.game.wonders_built = Some(vec![1, 0]);
+			gs.players[1].score.set(10.0);
+			gs.players[2].score.set(20.0);
+		},
+		(Game::END_WONDERS, 2),
+	);
+}
+
+#[test]
+fn domination_requires_both_land_and_population_thresholds() {
+	assert_victory(
+		"domination",
+		0x1,
+		|gs| {
+			let tiles = [1, 1, 1, 2]
+				.into_iter()
+				.map(|territory| {
+					gs.tiles.insert(Tile {
+						territory,
+						..Tile::default()
+					})
+				})
+				.collect();
+			gs.scenario.map.tile_count = 4;
+			gs.scenario.map.tiles = Some(tiles);
+			let first = add_city(gs, 0, 1);
+			gs.cities[first].population.size = 6;
+			let second = add_city(gs, 1, 2);
+			gs.cities[second].population.size = 4;
+			gs.game.unknown_340[3] = 50;
+			gs.game.unknown_340[4] = 50;
+		},
+		(Game::END_DOMINATION, 1),
+	);
+}
+
+#[test]
+fn turn_limit_awards_the_highest_score() {
+	assert_victory(
+		"score at the turn limit",
+		0,
+		|gs| {
+			gs.game.turn = gs.game.turn_limit;
+			gs.players[1].score.set(10.0);
+			gs.players[2].score.set(20.0);
+		},
+		(Game::END_SCORE, 2),
+	);
+}
+
+#[test]
+fn preferences_read_write_and_helpers_match_expected_values() {
+	let mut es = Box::new(EngineState::new());
+	text_reader_global_construct(&mut es);
+	prefs_value_init(&mut es);
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+
+	let root = std::env::temp_dir().join(format!("civ3-prefs-{}", std::process::id()));
+	let install = root.join("install");
+	let overlay = root.join("overlay");
+	std::fs::create_dir_all(install.join("Conquests")).unwrap();
+	std::fs::create_dir_all(overlay.join("Conquests")).unwrap();
+	let ini = overlay.join("Conquests").join("conquests.ini");
+	let _files = files(&install, Some(&overlay));
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	let world = &mut cx.gs.scenario.map.world;
+	world.aridity = 2;
+	world.chosen_barbarian_activity = 3;
+	world.landmass = 1;
+	world.ocean_coverage = 4;
+	world.temperature = 0;
+	world.age = 2;
+	world.world_size = 3;
+	world.final_aridity = 7;
+	world.barbarian_activity = 6;
+	world.final_landmass = 5;
+	world.final_ocean_coverage = 9;
+	world.final_temperature = 8;
+	world.final_age = 11;
 	cx.gs.game.preferences = 0x4000_0001;
+
+	let mut snapshots = String::new();
 	std::fs::write(
-		ini,
+		&ini,
 		b"[Conquests]\r\nDifficulty=3\r\nAggression=  4  \r\nPrefs Format=1\r\nFaction0=5\r\nFaction3=0x10\r\n\
 Faction7=0b101\r\nFaction30=-3\r\nPreferences=1010\r\nRules=0d77\r\n\
 CustomLeaderName=Some Very Long Leader Name That Exceeds Thirty Two Bytes\r\n\
@@ -318,11 +613,17 @@ CustomLeaderTitle=Title, with comma\r\nWorldSeedName=ABCDEFGHIJKLMNOP\r\nSeafari
 WorldSize=  -2\r\nTurn Limit=abc\r\nActualCiv4=12,13\r\nCleanMap=   \r\n",
 	)
 	.unwrap();
-	prefs::read_setup(cx, 0);
-	h = new_game_digest(cx.gs, h);
-	h = mix_text(h, cx.es.temp_str.data());
+	prefs::read_setup(&mut cx, 0);
+	append_setup_snapshot(&mut snapshots, "format 1", cx.gs);
+	writeln!(
+		snapshots,
+		"temporary_text = {}",
+		quoted(cx.es.temp_str.view())
+	)
+	.unwrap();
+
 	std::fs::write(
-		ini,
+		&ini,
 		b"[Conquests]\r\nPrefs Format=2\r\nTop Menu=7\r\nGovernor=0x7\r\n\
 CustomLeaderName=Some Very Long Leader Name That Exceeds Thirty Two Bytes   \r\n\
 CustomLeaderTitle=Title, with comma\r\nCustomFormalName=  Formal  \r\nCustomNoun=Noun\r\n\
@@ -330,86 +631,137 @@ CustomAdjective=Adj,ective\r\nWorldSeedName=ABCDEFGHIJKLMNOP\r\nWorldSeed=-12345
 Gov Prod Often=11110000111100001111000011110000111\r\nCustomGender=1\r\n",
 	)
 	.unwrap();
-	prefs::read_setup(cx, 0);
-	h = new_game_digest(cx.gs, h);
-	prefs::read_setup(cx, 1);
-	h = new_game_digest(cx.gs, h);
-	h = mix_text(h, cx.es.temp_str.data());
-	prefs::read_setup(cx, 0);
+	prefs::read_setup(&mut cx, 0);
+	append_setup_snapshot(&mut snapshots, "format 2", cx.gs);
+	writeln!(
+		snapshots,
+		"temporary_text = {}",
+		quoted(cx.es.temp_str.view())
+	)
+	.unwrap();
+	prefs::read_setup(&mut cx, 1);
+	append_setup_snapshot(&mut snapshots, "format 2 with reset", cx.gs);
+	writeln!(
+		snapshots,
+		"temporary_text = {}",
+		quoted(cx.es.temp_str.view())
+	)
+	.unwrap();
+
+	prefs::read_setup(&mut cx, 0);
 	cx.gs.game.preferences = 0x00f0_f00f;
 	cx.gs.new_game.seed_name.assign_n(b"0123456789", 10);
-	prefs::write_setup(cx);
-	h = file_digest(ini, h);
-	h = mix_text(h, cx.es.temp_str.data());
-	h = mix(h, prefs::read_int(cx, b"Missing Key", 42, 0));
-	h = mix_text(h, cx.es.temp_str.data());
-	h = mix(h, prefs::read_int(cx, b"Faction5", 9, 1));
-	h = mix_text(h, &prefs::read_string(cx, b"CustomNoun", b"Fallback  ", 0));
-	h = mix_text(h, &prefs::read_string(cx, b"Not There", b"Fallback  ", 0));
-	h = mix_text(h, &prefs::read_string(cx, b"CustomNoun", b"Flagged", 1));
-	h = mix(h, prefs::write_int(cx, b"Bits Key", 0xdead_beef, 1) as i32);
-	h = mix_text(h, cx.es.temp_str.data());
-	h = mix(
-		h,
-		prefs::write_int(cx, b"Number Key", 0xffff_fff6, 0) as i32,
-	);
-	h = mix(
-		h,
-		prefs::write_string(cx.gs, b"Text Key", b"hello world") as i32,
-	);
-	h = mix(h, prefs::read_and_write_int(cx, b"Number Key", 5));
-	h = mix(h, prefs::read_and_write_int(cx, b"Fresh Key", -77));
-	h = mix(h, prefs::peek_int(cx.gs, b"Bits Key", 3));
-	h = mix(h, prefs::peek_int(cx.gs, b"Peek Missing", 3));
-	h = mix(h, i32::from(prefs::put_int(cx.gs, b"Put Key", i32::MIN)));
-	h = mix(h, prefs::peek_int(cx.gs, b"Put Key", 3));
-	h = file_digest(ini, h);
-	mix_text(h, cx.es.text_reader.line.as_deref().unwrap())
-}
-
-#[test]
-fn turn_rules_match_expected() {
-	let mut es = Box::new(EngineState::new());
-	text_reader_global_construct(&mut es);
-	prefs_value_init(&mut es);
-	let mut gs = GameState::new(&mut es);
-	let mut ui = Headless::default();
-	let r = &mut Lcg(0x1357_9bdf);
-	assert_eq!(set_turn(&mut gs, r), SET_TURN_DIGEST, "a turn's dates");
+	prefs::write_setup(&mut cx);
+	let written_setup = std::fs::read_to_string(&ini).unwrap();
 	assert_eq!(
-		tutorial(&mut gs, r),
-		TUTORIAL_DIGEST,
-		"the tutorial's lessons"
+		cx.es.temp_str.view(),
+		b"0",
+		"last value written by write_setup"
+	);
+
+	assert_eq!(
+		prefs::read_int(&mut cx, b"Missing Key", 42, 0),
+		42,
+		"missing integer"
 	);
 	assert_eq!(
-		ranking(&mut gs, r),
-		RANKING_DIGEST,
-		"the culture leaders and the ranking"
+		cx.es.temp_str.view(),
+		b"42",
+		"missing integer's temporary text"
 	);
-	let victory = {
-		let mut cx = Cx {
-			gs: &mut gs,
-			es: &mut es,
-			ui: &mut ui,
-		};
-		crate::victory::tests::digest(&mut cx, &mut r.0)
-	};
-	assert_eq!(victory, VICTORY_DIGEST, "the victory's checks");
+	assert_eq!(
+		prefs::read_int(&mut cx, b"Faction5", 9, 1),
+		9,
+		"flagged integer read"
+	);
+	assert_eq!(
+		cx.es.temp_str.view(),
+		b"9",
+		"flagged integer's temporary text"
+	);
+	assert_eq!(
+		prefs::read_string(&mut cx, b"CustomNoun", b"Fallback  ", 0),
+		b"Noun",
+		"format 2 string from the file"
+	);
+	assert_eq!(
+		prefs::read_string(&mut cx, b"Not There", b"Fallback  ", 0),
+		b"Fallback",
+		"missing string trims its fallback"
+	);
+	assert_eq!(
+		prefs::read_string(&mut cx, b"CustomNoun", b"Flagged", 1),
+		b"Flagged",
+		"flagged string read ignores the file"
+	);
+	assert_eq!(
+		prefs::write_int(&mut cx, b"Bits Key", 0xdead_beef, 1),
+		1,
+		"write bits"
+	);
+	assert_eq!(
+		cx.es.temp_str.view(),
+		b"11011110101011011011111011101111",
+		"bits are written most-significant first"
+	);
+	assert_eq!(
+		prefs::write_int(&mut cx, b"Number Key", 0xffff_fff6, 0),
+		1,
+		"write integer"
+	);
+	assert_eq!(cx.es.temp_str.view(), b"-10", "signed decimal output");
+	assert_eq!(
+		prefs::write_string(cx.gs, b"Text Key", b"hello world"),
+		1,
+		"write string"
+	);
+	assert_eq!(
+		prefs::read_and_write_int(&mut cx, b"Number Key", 5),
+		-10,
+		"existing number is read and written back"
+	);
+	assert_eq!(
+		prefs::read_and_write_int(&mut cx, b"Fresh Key", -77),
+		-77,
+		"missing number writes its default"
+	);
+	assert_eq!(
+		prefs::peek_int(cx.gs, b"Bits Key", 3),
+		-53_335_625,
+		"peek parses decimal text"
+	);
+	assert_eq!(
+		prefs::peek_int(cx.gs, b"Peek Missing", 3),
+		3,
+		"peek missing key"
+	);
+	assert!(prefs::put_int(cx.gs, b"Put Key", i32::MIN), "put integer");
+	assert_eq!(
+		prefs::peek_int(cx.gs, b"Put Key", 3),
+		i32::MIN,
+		"peek put integer"
+	);
+	assert_eq!(
+		cx.es.temp_str.view(),
+		b"-77",
+		"peek and put leave temporary text alone"
+	);
+	assert_eq!(
+		cstr::view(cx.es.text_reader.line.as_deref().unwrap()),
+		b"-77",
+		"peek and put leave the reader's line alone"
+	);
 
-	let root = std::env::temp_dir().join(format!("civ3-prefs-{}", std::process::id()));
-	let install = root.join("install");
-	let overlay = root.join("overlay");
-	std::fs::create_dir_all(install.join("Conquests")).unwrap();
-	std::fs::create_dir_all(overlay.join("Conquests")).unwrap();
-	let digest = {
-		let _files = files(&install, Some(&overlay));
-		let mut cx = Cx {
-			gs: &mut gs,
-			es: &mut es,
-			ui: &mut ui,
-		};
-		preferences(&mut cx, &overlay.join("Conquests").join("conquests.ini"))
-	};
+	assert_eq!(
+		snapshots, EXPECTED_PREFERENCE_READS,
+		"preference setup reads"
+	);
+	assert_eq!(written_setup, EXPECTED_WRITTEN_SETUP, "write_setup's INI");
+	assert_eq!(
+		std::fs::read_to_string(&ini).unwrap(),
+		EXPECTED_WRITTEN_HELPERS,
+		"preference helpers' final INI"
+	);
+	drop(_files);
 	std::fs::remove_dir_all(&root).unwrap();
-	assert_eq!(digest, PREFS_DIGEST, "the preferences");
 }

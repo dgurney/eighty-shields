@@ -1,0 +1,510 @@
+player=0 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=6 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=6 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=6 good=3 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=0 other=6 good=4 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=0 other=6 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=0 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=6 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=6 good=2 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=1 other=6 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=6 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=6 good=5 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=1 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=1 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=6 good=1 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=2 other=6 good=2 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=2 other=6 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=6 good=4 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=2 other=6 good=5 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=2 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=2 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=6 good=1 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=3 other=6 good=2 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=3 other=6 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=6 good=4 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=3 other=6 good=5 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=3 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=3 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=6 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=6 good=2 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=4 other=6 good=3 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=4 other=6 good=4 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=4 other=6 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=4 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=6 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=6 good=2 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=5 other=6 good=3 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=5 other=6 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=6 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=5 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=7 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=7 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=7 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=7 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=6 other=7 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=7 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=6 other=7 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=true
+player=7 other=0 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=0 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=0 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=0 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=0 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=0 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=0 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=1 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=2 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=3 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=4 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=3 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=4 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=5 good=5 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=6 good=-1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=6 good=0 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=6 good=1 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=6 good=2 export_any_forbid_war=false export_spare_allow_war=false import_any_allow_war=false
+player=7 other=6 good=3 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=7 other=6 good=4 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+player=7 other=6 good=5 export_any_forbid_war=true export_spare_allow_war=true import_any_allow_war=false
+record_attempt=0 player=0 other=1 good=3 recorded=false
+  player=0 trade_states_by_other=0:1/0/0 1:0/1/1 2:0/1/0 3:0/0/0 4:1/0/1 5:0/1/1 6:0/1/1 7:0/0/0 spare=2
+  player=1 trade_states_by_other=0:1/0/0 1:0/0/1 2:1/0/1 3:0/0/0 4:0/0/0 5:0/0/0 6:0/0/1 7:0/0/0 spare=0
+record_attempt=1 player=1 other=6 good=3 recorded=false
+  player=1 trade_states_by_other=0:1/0/0 1:0/0/1 2:1/0/1 3:0/0/0 4:0/0/0 5:0/0/0 6:0/0/1 7:0/0/0 spare=0
+  player=6 trade_states_by_other=0:0/1/0 1:0/1/0 2:0/0/1 3:0/1/1 4:1/0/0 5:0/0/0 6:1/0/0 7:1/1/1 spare=2
+record_attempt=2 player=7 other=1 good=4 recorded=false
+  player=7 trade_states_by_other=0:1/0/0 1:0/0/1 2:1/0/0 3:0/1/0 4:1/1/0 5:0/1/1 6:0/1/0 7:0/1/0 spare=2
+  player=1 trade_states_by_other=0:0/1/0 1:0/0/0 2:0/0/1 3:0/0/0 4:0/0/1 5:1/0/1 6:0/1/0 7:0/1/0 spare=0
+record_attempt=3 player=5 other=4 good=4 recorded=false
+  player=5 trade_states_by_other=0:0/1/0 1:0/0/0 2:1/0/0 3:0/0/0 4:0/1/1 5:0/0/0 6:1/1/1 7:0/0/0 spare=2
+  player=4 trade_states_by_other=0:0/0/0 1:1/0/1 2:0/1/1 3:0/1/0 4:0/0/0 5:1/1/0 6:0/0/0 7:1/0/1 spare=1
+record_attempt=4 player=6 other=2 good=4 recorded=false
+  player=6 trade_states_by_other=0:0/1/0 1:1/0/1 2:1/0/0 3:0/0/0 4:0/0/1 5:0/1/0 6:0/1/0 7:1/0/0 spare=1
+  player=2 trade_states_by_other=0:0/0/0 1:1/1/1 2:0/0/1 3:0/0/0 4:0/1/0 5:1/0/0 6:0/0/1 7:0/1/0 spare=2
+record_attempt=5 player=6 other=0 good=2 recorded=false
+  player=6 trade_states_by_other=0:0/0/0 1:1/0/1 2:0/0/1 3:0/0/1 4:0/0/1 5:0/0/0 6:0/0/0 7:0/0/0 spare=0
+  player=0 trade_states_by_other=0:0/0/0 1:0/0/0 2:0/1/0 3:0/0/0 4:0/0/1 5:0/0/1 6:0/0/0 7:1/0/0 spare=0
+record_attempt=6 player=6 other=3 good=1 recorded=false
+  player=6 trade_states_by_other=0:0/1/1 1:0/0/0 2:0/0/0 3:0/0/0 4:1/1/0 5:0/0/0 6:1/0/0 7:0/1/0 spare=2
+  player=3 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:1/0/0 4:1/0/0 5:0/0/0 6:0/1/0 7:0/1/1 spare=1
+record_attempt=7 player=6 other=3 good=4 recorded=false
+  player=6 trade_states_by_other=0:0/1/0 1:1/0/1 2:1/0/0 3:0/0/0 4:0/0/1 5:0/1/0 6:0/1/0 7:1/0/0 spare=1
+  player=3 trade_states_by_other=0:0/1/1 1:1/0/0 2:0/0/1 3:0/1/0 4:0/0/0 5:0/0/1 6:0/0/0 7:1/1/1 spare=1
+record_attempt=8 player=2 other=6 good=4 recorded=false
+  player=2 trade_states_by_other=0:0/0/0 1:1/1/1 2:0/0/1 3:0/0/0 4:0/1/0 5:1/0/0 6:0/0/1 7:0/1/0 spare=2
+  player=6 trade_states_by_other=0:0/1/0 1:1/0/1 2:1/0/0 3:0/0/0 4:0/0/1 5:0/1/0 6:0/1/0 7:1/0/0 spare=1
+record_attempt=9 player=4 other=3 good=2 recorded=false
+  player=4 trade_states_by_other=0:0/0/0 1:1/0/0 2:0/1/0 3:1/0/0 4:1/1/0 5:0/0/0 6:0/0/0 7:0/1/1 spare=2
+  player=3 trade_states_by_other=0:0/0/1 1:0/1/1 2:0/0/0 3:1/0/0 4:0/0/0 5:0/0/1 6:0/1/0 7:0/0/0 spare=1
+record_attempt=10 player=4 other=1 good=1 recorded=false
+  player=4 trade_states_by_other=0:0/1/0 1:0/1/0 2:0/0/0 3:0/0/0 4:0/0/0 5:0/0/1 6:1/0/0 7:0/0/1 spare=2
+  player=1 trade_states_by_other=0:0/0/0 1:0/0/1 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:1/0/0 7:0/0/0 spare=0
+record_attempt=11 player=2 other=6 good=1 recorded=false
+  player=2 trade_states_by_other=0:0/1/0 1:0/1/1 2:0/0/0 3:1/0/0 4:0/0/0 5:0/1/0 6:0/0/0 7:1/0/1 spare=2
+  player=6 trade_states_by_other=0:0/1/1 1:0/0/0 2:0/0/0 3:0/0/0 4:1/1/0 5:0/0/0 6:1/0/0 7:0/1/0 spare=2
+record_attempt=12 player=7 other=0 good=3 recorded=false
+  player=7 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:0/0/1 7:0/0/1 spare=2
+  player=0 trade_states_by_other=0:1/0/0 1:0/1/1 2:0/1/0 3:0/0/0 4:1/0/1 5:0/1/1 6:0/1/1 7:0/0/0 spare=2
+record_attempt=13 player=7 other=3 good=0 recorded=false
+  player=7 trade_states_by_other=0:0/0/1 1:0/0/1 2:1/0/1 3:0/0/1 4:0/0/0 5:0/0/0 6:0/1/0 7:0/1/1 spare=1
+  player=3 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/0/0 4:1/0/0 5:1/0/1 6:0/0/1 7:0/0/0 spare=2
+record_attempt=14 player=5 other=0 good=5 recorded=false
+  player=5 trade_states_by_other=0:1/0/0 1:0/0/0 2:1/1/0 3:0/0/0 4:0/0/1 5:1/0/0 6:1/0/1 7:1/1/0 spare=0
+  player=0 trade_states_by_other=0:0/0/1 1:1/0/1 2:0/1/0 3:0/0/1 4:1/0/0 5:1/0/0 6:0/1/1 7:0/0/0 spare=0
+record_attempt=15 player=5 other=2 good=4 recorded=false
+  player=5 trade_states_by_other=0:0/1/0 1:0/0/0 2:1/0/0 3:0/0/0 4:0/1/1 5:0/0/0 6:1/1/1 7:0/0/0 spare=2
+  player=2 trade_states_by_other=0:0/0/0 1:1/1/1 2:0/0/1 3:0/0/0 4:0/1/0 5:1/0/0 6:0/0/1 7:0/1/0 spare=2
+record_attempt=16 player=3 other=5 good=3 recorded=false
+  player=3 trade_states_by_other=0:0/1/0 1:1/1/0 2:0/1/1 3:0/0/1 4:1/0/1 5:0/1/1 6:0/0/0 7:1/0/0 spare=0
+  player=5 trade_states_by_other=0:1/0/0 1:0/0/1 2:0/0/0 3:0/1/0 4:0/0/1 5:1/1/0 6:0/0/0 7:0/0/1 spare=1
+record_attempt=17 player=3 other=6 good=0 recorded=false
+  player=3 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/0/0 4:1/0/0 5:1/0/1 6:0/0/1 7:0/0/0 spare=2
+  player=6 trade_states_by_other=0:1/0/0 1:0/1/0 2:0/1/1 3:0/0/0 4:1/1/0 5:0/1/0 6:0/0/0 7:0/0/0 spare=2
+record_attempt=18 player=7 other=5 good=1 recorded=false
+  player=7 trade_states_by_other=0:0/1/0 1:0/0/0 2:1/1/1 3:0/1/0 4:0/0/0 5:1/0/1 6:1/0/1 7:0/0/0 spare=1
+  player=5 trade_states_by_other=0:0/0/0 1:0/0/0 2:1/0/1 3:1/0/1 4:1/0/0 5:0/1/1 6:1/1/1 7:1/1/0 spare=0
+record_attempt=19 player=3 other=0 good=3 recorded=false
+  player=3 trade_states_by_other=0:0/1/0 1:1/1/0 2:0/1/1 3:0/0/1 4:1/0/1 5:0/1/1 6:0/0/0 7:1/0/0 spare=0
+  player=0 trade_states_by_other=0:1/0/0 1:0/1/1 2:0/1/0 3:0/0/0 4:1/0/1 5:0/1/1 6:0/1/1 7:0/0/0 spare=2
+record_attempt=20 player=7 other=1 good=3 recorded=false
+  player=7 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:0/0/1 7:0/0/1 spare=2
+  player=1 trade_states_by_other=0:1/0/0 1:0/0/1 2:1/0/1 3:0/0/0 4:0/0/0 5:0/0/0 6:0/0/1 7:0/0/0 spare=0
+record_attempt=21 player=4 other=6 good=4 recorded=false
+  player=4 trade_states_by_other=0:0/0/0 1:1/0/1 2:0/1/1 3:0/1/0 4:0/0/0 5:1/1/0 6:0/0/0 7:1/0/1 spare=1
+  player=6 trade_states_by_other=0:0/1/0 1:1/0/1 2:1/0/0 3:0/0/0 4:0/0/1 5:0/1/0 6:0/1/0 7:1/0/0 spare=1
+record_attempt=22 player=4 other=1 good=0 recorded=false
+  player=4 trade_states_by_other=0:0/1/0 1:0/0/0 2:0/0/1 3:1/0/0 4:0/0/0 5:0/0/0 6:0/0/0 7:1/1/0 spare=2
+  player=1 trade_states_by_other=0:1/1/0 1:0/1/0 2:0/1/1 3:0/0/1 4:0/1/0 5:0/1/0 6:1/0/0 7:1/0/1 spare=0
+record_attempt=23 player=7 other=7 good=2 skipped=self_trade
+record_attempt=24 player=2 other=0 good=3 recorded=false
+  player=2 trade_states_by_other=0:0/0/1 1:0/1/0 2:0/0/1 3:1/1/1 4:1/1/0 5:1/0/0 6:0/1/0 7:0/0/0 spare=0
+  player=0 trade_states_by_other=0:1/0/0 1:0/1/1 2:0/1/0 3:0/0/0 4:1/0/1 5:0/1/1 6:0/1/1 7:0/0/0 spare=2
+record_attempt=25 player=5 other=0 good=1 recorded=false
+  player=5 trade_states_by_other=0:0/0/0 1:0/0/0 2:1/0/1 3:1/0/1 4:1/0/0 5:0/1/1 6:1/1/1 7:1/1/0 spare=0
+  player=0 trade_states_by_other=0:1/0/1 1:1/1/0 2:1/0/0 3:0/1/0 4:0/0/0 5:1/0/0 6:1/0/0 7:0/0/0 spare=1
+record_attempt=26 player=1 other=3 good=1 recorded=false
+  player=1 trade_states_by_other=0:0/0/0 1:0/0/1 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:1/0/0 7:0/0/0 spare=0
+  player=3 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:1/0/0 4:1/0/0 5:0/0/0 6:0/1/0 7:0/1/1 spare=1
+record_attempt=27 player=7 other=1 good=3 recorded=false
+  player=7 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:0/0/1 7:0/0/1 spare=2
+  player=1 trade_states_by_other=0:1/0/0 1:0/0/1 2:1/0/1 3:0/0/0 4:0/0/0 5:0/0/0 6:0/0/1 7:0/0/0 spare=0
+record_attempt=28 player=7 other=5 good=5 recorded=false
+  player=7 trade_states_by_other=0:1/0/1 1:0/0/0 2:0/0/0 3:1/0/0 4:0/0/1 5:0/0/0 6:0/1/0 7:0/0/0 spare=1
+  player=5 trade_states_by_other=0:1/0/0 1:0/0/0 2:1/1/0 3:0/0/0 4:0/0/1 5:1/0/0 6:1/0/1 7:1/1/0 spare=0
+record_attempt=29 player=3 other=0 good=0 recorded=false
+  player=3 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/0/0 4:1/0/0 5:1/0/1 6:0/0/1 7:0/0/0 spare=2
+  player=0 trade_states_by_other=0:0/0/0 1:0/0/1 2:1/1/0 3:1/1/1 4:0/0/0 5:1/1/0 6:1/1/1 7:0/0/1 spare=2
+record_attempt=30 player=2 other=5 good=2 recorded=false
+  player=2 trade_states_by_other=0:0/0/1 1:1/1/1 2:0/1/1 3:0/0/0 4:1/0/0 5:1/1/0 6:0/1/0 7:0/1/0 spare=1
+  player=5 trade_states_by_other=0:1/0/0 1:0/0/0 2:0/0/0 3:0/0/0 4:0/0/1 5:0/0/0 6:0/1/1 7:0/0/0 spare=1
+record_attempt=31 player=4 other=3 good=4 recorded=false
+  player=4 trade_states_by_other=0:0/0/0 1:1/0/1 2:0/1/1 3:0/1/0 4:0/0/0 5:1/1/0 6:0/0/0 7:1/0/1 spare=1
+  player=3 trade_states_by_other=0:0/1/1 1:1/0/0 2:0/0/1 3:0/1/0 4:0/0/0 5:0/0/1 6:0/0/0 7:1/1/1 spare=1
+record_attempt=32 player=1 other=5 good=0 recorded=false
+  player=1 trade_states_by_other=0:1/1/0 1:0/1/0 2:0/1/1 3:0/0/1 4:0/1/0 5:0/1/0 6:1/0/0 7:1/0/1 spare=0
+  player=5 trade_states_by_other=0:0/0/0 1:0/0/1 2:0/0/1 3:1/1/0 4:0/0/0 5:0/0/0 6:1/0/0 7:0/0/1 spare=2
+record_attempt=33 player=2 other=1 good=3 recorded=false
+  player=2 trade_states_by_other=0:0/0/1 1:0/1/0 2:0/0/1 3:1/1/1 4:1/1/0 5:1/0/0 6:0/1/0 7:0/0/0 spare=0
+  player=1 trade_states_by_other=0:1/0/0 1:0/0/1 2:1/0/1 3:0/0/0 4:0/0/0 5:0/0/0 6:0/0/1 7:0/0/0 spare=0
+record_attempt=34 player=3 other=4 good=5 recorded=false
+  player=3 trade_states_by_other=0:1/0/0 1:1/0/1 2:1/1/0 3:0/1/1 4:1/0/1 5:0/0/0 6:0/0/0 7:0/0/0 spare=1
+  player=4 trade_states_by_other=0:0/1/0 1:0/0/0 2:1/1/0 3:1/0/0 4:0/1/1 5:0/0/0 6:1/0/0 7:0/1/0 spare=2
+record_attempt=35 player=5 other=1 good=1 recorded=false
+  player=5 trade_states_by_other=0:0/0/0 1:0/0/0 2:1/0/1 3:1/0/1 4:1/0/0 5:0/1/1 6:1/1/1 7:1/1/0 spare=0
+  player=1 trade_states_by_other=0:0/0/0 1:0/0/1 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:1/0/0 7:0/0/0 spare=0
+record_attempt=36 player=5 other=4 good=3 recorded=false
+  player=5 trade_states_by_other=0:1/0/0 1:0/0/1 2:0/0/0 3:0/1/0 4:0/0/1 5:1/1/0 6:0/0/0 7:0/0/1 spare=1
+  player=4 trade_states_by_other=0:0/1/1 1:0/0/1 2:0/0/1 3:0/0/1 4:0/1/0 5:0/1/0 6:0/0/0 7:1/0/0 spare=2
+record_attempt=37 player=5 other=0 good=2 recorded=false
+  player=5 trade_states_by_other=0:1/0/0 1:0/0/0 2:0/0/0 3:0/0/0 4:0/0/1 5:0/0/0 6:0/1/1 7:0/0/0 spare=1
+  player=0 trade_states_by_other=0:0/0/0 1:0/0/0 2:0/1/0 3:0/0/0 4:0/0/1 5:0/0/1 6:0/0/0 7:1/0/0 spare=0
+record_attempt=38 player=7 other=4 good=3 recorded=false
+  player=7 trade_states_by_other=0:1/0/0 1:1/0/0 2:0/0/0 3:0/1/1 4:0/1/0 5:0/0/0 6:0/0/1 7:0/0/1 spare=2
+  player=4 trade_states_by_other=0:0/1/1 1:0/0/1 2:0/0/1 3:0/0/1 4:0/1/0 5:0/1/0 6:0/0/0 7:1/0/0 spare=2
+record_attempt=39 player=4 other=7 good=5 recorded=false
+  player=4 trade_states_by_other=0:0/1/0 1:0/0/0 2:1/1/0 3:1/0/0 4:0/1/1 5:0/0/0 6:1/0/0 7:0/1/0 spare=2
+  player=7 trade_states_by_other=0:1/0/1 1:0/0/0 2:0/0/0 3:1/0/0 4:0/0/1 5:0/0/0 6:0/1/0 7:0/0/0 spare=1

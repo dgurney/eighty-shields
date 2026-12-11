@@ -322,15 +322,13 @@ mod tests {
 		// A single coefficient in row 0, column 1: pass 1 leaves column 1's
 		// DC in every row; pass 2 spreads it with the odd half.
 		let mut block = [0; 64];
-		block[1] = 64;
+		block[1] = 1024;
 		let quant = [2048; 64];
 		let out = idct(&block, &quant);
-		let row = transform(std::array::from_fn(|i| {
-			Wrapping(if i == 1 { 64 } else { 0 })
-		}));
+		let expected = [4, 3, 2, 1, -1, -2, -3, -4];
 		for r in 0..8 {
 			for i in 0..8 {
-				assert_eq!(out[8 * r + i], (row[i].0 + 127) >> 8);
+				assert_eq!(out[8 * r + i], expected[i]);
 			}
 		}
 	}

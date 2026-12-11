@@ -1,0 +1,207 @@
+# Details are food, shields, commerce, fresh water, sea, luxuries,
+# food+shields, food+commerce, rich, some, and barren, in that order.
+# 30583 is the 0x7777 sentinel: an early return left that array untouched.
+
+[standard_random]
+ordinary tile=3086 xy=73,61
+  tile rivers=31 territory=0 resource=25 landmass=0 overlays=0 terrain_flags=8704 features=0
+  values plain=1000023 fussy=7812
+  plain_details=[0, 3, 1, 4, 0, 1, 3, 0, 3, 9, 3]
+  fussy_details=[0, 3, 1, 4, 0, 1, 3, 0, 3, 9, 3]
+city-area tile=3937 xy=74,78
+  tile rivers=0 territory=0 resource=-1 landmass=0 overlays=32 terrain_flags=8704 features=2228224
+  values plain=1000039 fussy=651
+  plain_details=[3, 1, 1, 0, 8, 2, 11, 0, 5, 2, 0]
+  fussy_details=[3, 1, 1, 0, 0, 2, 11, 0, 5, 2, 0]
+territory tile=2986 xy=73,59
+  tile rivers=112 territory=2 resource=25 landmass=0 overlays=0 terrain_flags=8704 features=0
+  values plain=1000032 fussy=3906
+  plain_details=[3, 1, 1, 4, 0, 1, 7, 0, 2, 7, 2]
+  fussy_details=[3, 1, 1, 4, 0, 1, 7, 0, 2, 7, 2]
+city-area+territory tile=1424 xy=48,28
+  tile rivers=0 territory=5 resource=-1 landmass=1 overlays=0 terrain_flags=4352 features=131072
+  values plain=1000013 fussy=122
+  plain_details=[3, 1, 1, 0, 0, 0, 6, 0, 8, 4, 0]
+  fussy_details=[3, 1, 1, 0, 0, 0, 6, 0, 8, 4, 0]
+fussy-early-return tile=1092 xy=85,21
+  tile rivers=112 territory=0 resource=9 landmass=0 overlays=0 terrain_flags=29184 features=2097152
+  values plain=1000039 fussy=0
+  plain_details=[2, 1, 2, 4, 8, 1, 9, 0, 5, 4, 0]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+water-at-origin tile=0 xy=0,0
+  tile rivers=0 territory=0 resource=-1 landmass=5 overlays=0 terrain_flags=56576 features=0
+  values plain=0 fussy=0
+  plain_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+
+[tiny_archipelago]
+ordinary tile=961 xy=2,32
+  tile rivers=0 territory=0 resource=-1 landmass=1 overlays=0 terrain_flags=8704 features=65536
+  values plain=1000018 fussy=976
+  plain_details=[0, 3, 5, 4, 8, 1, 1, 0, 11, 4, 2]
+  fussy_details=[0, 3, 5, 4, 0, 1, 1, 0, 11, 4, 2]
+city-area tile=563 xy=46,18
+  tile rivers=0 territory=0 resource=25 landmass=4 overlays=0 terrain_flags=8704 features=2228224
+  values plain=1000013 fussy=1
+  plain_details=[1, 3, 1, 0, 8, 0, 3, 0, 12, 2, 1]
+  fussy_details=[1, 3, 1, 0, 0, 0, 3, 0, 12, 2, 1]
+territory tile=720 xy=0,24
+  tile rivers=0 territory=1 resource=-1 landmass=1 overlays=0 terrain_flags=0 features=2097152
+  values plain=1000019 fussy=1
+  plain_details=[1, 2, 3, 0, 8, 3, 1, 0, 6, 7, 4]
+  fussy_details=[1, 2, 3, 0, 0, 3, 1, 0, 6, 7, 4]
+city-area+territory tile=962 xy=4,32
+  tile rivers=0 territory=3 resource=-1 landmass=1 overlays=0 terrain_flags=8704 features=196608
+  values plain=1000023 fussy=976
+  plain_details=[2, 0, 2, 0, 8, 1, 3, 0, 11, 3, 1]
+  fussy_details=[2, 0, 2, 0, 0, 1, 3, 0, 11, 3, 1]
+fussy-early-return tile=630 xy=1,21
+  tile rivers=0 territory=0 resource=11 landmass=1 overlays=0 terrain_flags=0 features=2097152
+  values plain=1000025 fussy=0
+  plain_details=[2, 1, 2, 0, 8, 3, 1, 0, 11, 5, 1]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+foreign-below-limit-3 tile=1590 xy=1,53
+  tile rivers=0 territory=0 resource=4 landmass=3 overlays=0 terrain_flags=13056 features=2097152
+  values plain=1000019 fussy=0
+  plain_details=[1, 2, 1, 0, 8, 0, 1, 0, 7, 11, 0]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+foreign-limit-4 tile=839 xy=59,27
+  tile rivers=0 territory=0 resource=-1 landmass=1 overlays=0 terrain_flags=29184 features=0
+  values plain=0 fussy=0
+  plain_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+
+[large_continents]
+ordinary tile=2119 xy=78,32
+  tile rivers=4 territory=0 resource=8 landmass=1 overlays=0 terrain_flags=8704 features=0
+  values plain=1000047 fussy=7812
+  plain_details=[3, 2, 1, 4, 0, 2, 11, 0, 6, 1, 0]
+  fussy_details=[3, 2, 1, 4, 0, 2, 11, 0, 6, 1, 0]
+city-area tile=1669 xy=89,25
+  tile rivers=0 territory=0 resource=19 landmass=1 overlays=0 terrain_flags=8704 features=2228224
+  values plain=1000027 fussy=3906
+  plain_details=[3, 2, 1, 0, 0, 1, 13, 0, 0, 4, 1]
+  fussy_details=[3, 2, 1, 0, 0, 1, 13, 0, 0, 4, 1]
+territory tile=2183 xy=77,33
+  tile rivers=0 territory=4 resource=8 landmass=1 overlays=0 terrain_flags=8704 features=0
+  values plain=1000034 fussy=30
+  plain_details=[3, 2, 1, 0, 0, 2, 7, 0, 8, 2, 0]
+  fussy_details=[3, 2, 1, 0, 0, 2, 7, 0, 8, 2, 0]
+city-area+territory tile=7430 xy=40,114
+  tile rivers=64 territory=1 resource=-1 landmass=0 overlays=0 terrain_flags=8704 features=2293760
+  values plain=1000029 fussy=7812
+  plain_details=[1, 3, 3, 4, 0, 1, 4, 0, 0, 14, 0]
+  fussy_details=[1, 3, 3, 4, 0, 1, 4, 0, 0, 14, 0]
+fussy-early-return tile=2247 xy=74,34
+  tile rivers=7 territory=0 resource=5 landmass=1 overlays=0 terrain_flags=28928 features=0
+  values plain=1000029 fussy=0
+  plain_details=[0, 3, 1, 4, 8, 1, 1, 0, 11, 3, 2]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+
+[small_pangaea_tiles]
+ordinary tile=2186 xy=52,54
+  tile rivers=0 territory=0 resource=8 landmass=0 overlays=0 terrain_flags=4352 features=0
+  values plain=1000019 fussy=3906
+  plain_details=[2, 2, 1, 0, 0, 3, 3, 0, 8, 5, 2]
+  fussy_details=[2, 2, 1, 0, 0, 3, 3, 0, 8, 5, 2]
+city-area tile=1067 xy=54,26
+  tile rivers=64 territory=0 resource=-1 landmass=0 overlays=0 terrain_flags=8704 features=196608
+  values plain=1000028 fussy=7812
+  plain_details=[0, 3, 1, 4, 0, 1, 5, 1, 4, 4, 4]
+  fussy_details=[0, 3, 1, 4, 0, 1, 5, 1, 4, 4, 4]
+territory tile=918 xy=76,22
+  tile rivers=0 territory=4 resource=19 landmass=0 overlays=0 terrain_flags=8704 features=2097152
+  values plain=1000021 fussy=15
+  plain_details=[3, 1, 1, 0, 0, 2, 7, 0, 5, 7, 0]
+  fussy_details=[3, 1, 1, 0, 0, 2, 7, 0, 5, 7, 0]
+city-area+territory tile=1116 xy=73,27
+  tile rivers=0 territory=2 resource=-1 landmass=0 overlays=0 terrain_flags=4352 features=2228224
+  values plain=1000022 fussy=3
+  plain_details=[2, 1, 2, 0, 8, 1, 5, 0, 11, 2, 0]
+  fussy_details=[2, 1, 2, 0, 0, 1, 5, 0, 11, 2, 0]
+fussy-early-return tile=1024 xy=49,25
+  tile rivers=64 territory=0 resource=9 landmass=0 overlays=0 terrain_flags=28928 features=2097152
+  values plain=1000024 fussy=0
+  plain_details=[2, 2, 1, 4, 0, 2, 0, 0, 10, 6, 2]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+
+[standard_random_tiles]
+ordinary tile=1471 xy=43,29
+  tile rivers=199 territory=0 resource=22 landmass=0 overlays=0 terrain_flags=4352 features=2097152
+  values plain=1000032 fussy=1000032
+  plain_details=[2, 2, 1, 4, 0, 1, 1, 0, 14, 4, 0]
+  fussy_details=[2, 2, 1, 4, 0, 1, 1, 0, 14, 4, 0]
+city-area tile=1522 xy=44,30
+  tile rivers=15 territory=0 resource=22 landmass=0 overlays=0 terrain_flags=4352 features=131072
+  values plain=1000035 fussy=122
+  plain_details=[2, 2, 1, 4, 0, 1, 4, 0, 10, 4, 0]
+  fussy_details=[2, 2, 1, 4, 0, 1, 4, 0, 10, 4, 0]
+territory tile=3019 xy=38,60
+  tile rivers=0 territory=5 resource=25 landmass=0 overlays=0 terrain_flags=8704 features=0
+  values plain=1000021 fussy=7
+  plain_details=[1, 2, 2, 0, 0, 1, 8, 0, 1, 8, 1]
+  fussy_details=[1, 2, 2, 0, 0, 1, 8, 0, 1, 8, 1]
+city-area+territory tile=3118 xy=36,62
+  tile rivers=0 territory=4 resource=8 landmass=0 overlays=0 terrain_flags=8704 features=131072
+  values plain=1000025 fussy=15
+  plain_details=[0, 3, 5, 0, 0, 2, 6, 0, 2, 9, 1]
+  fussy_details=[0, 3, 5, 0, 0, 2, 6, 0, 2, 9, 1]
+fussy-early-return tile=1520 xy=40,30
+  tile rivers=3 territory=0 resource=6 landmass=0 overlays=0 terrain_flags=20992 features=2097152
+  values plain=1000025 fussy=0
+  plain_details=[0, 3, 1, 4, 0, 1, 2, 0, 5, 10, 1]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+
+[narrow_wet]
+ordinary tile=1110 xy=44,34
+  tile rivers=0 territory=0 resource=0 landmass=0 overlays=0 terrain_flags=4352 features=0
+  values plain=1000027 fussy=61
+  plain_details=[2, 2, 1, 4, 8, 1, 1, 0, 12, 6, 0]
+  fussy_details=[2, 2, 1, 4, 0, 1, 1, 0, 12, 6, 0]
+city-area tile=430 xy=29,13
+  tile rivers=0 territory=0 resource=-1 landmass=1 overlays=0 terrain_flags=8704 features=131072
+  values plain=1000024 fussy=3906
+  plain_details=[1, 3, 1, 4, 8, 1, 5, 0, 4, 7, 2]
+  fussy_details=[1, 3, 1, 4, 0, 1, 5, 0, 4, 7, 2]
+territory tile=467 xy=38,14
+  tile rivers=0 territory=3 resource=-1 landmass=1 overlays=0 terrain_flags=8704 features=2162688
+  values plain=1000018 fussy=500005
+  plain_details=[1, 2, 1, 4, 8, 1, 4, 0, 5, 6, 3]
+  fussy_details=[1, 2, 1, 4, 0, 1, 4, 0, 5, 6, 3]
+city-area+territory tile=577 xy=2,18
+  tile rivers=0 territory=3 resource=-1 landmass=3 overlays=0 terrain_flags=4352 features=131072
+  values plain=1000017 fussy=30
+  plain_details=[4, 3, 1, 0, 8, 0, 3, 0, 12, 3, 0]
+  fussy_details=[4, 3, 1, 0, 0, 0, 3, 0, 12, 3, 0]
+fussy-early-return tile=184 xy=49,5
+  tile rivers=0 territory=0 resource=9 landmass=1 overlays=0 terrain_flags=13056 features=2097152
+  values plain=1000022 fussy=0
+  plain_details=[2, 1, 2, 0, 8, 2, 0, 0, 13, 6, 0]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]
+
+[wide_continents_tiles]
+ordinary tile=1936 xy=32,32
+  tile rivers=7 territory=0 resource=0 landmass=0 overlays=0 terrain_flags=8704 features=0
+  values plain=1000048 fussy=1000048
+  plain_details=[3, 1, 1, 4, 0, 1, 14, 0, 1, 3, 1]
+  fussy_details=[3, 1, 1, 4, 0, 1, 14, 0, 1, 3, 1]
+city-area tile=2418 xy=36,40
+  tile rivers=30 territory=0 resource=22 landmass=0 overlays=0 terrain_flags=4352 features=131072
+  values plain=1000034 fussy=1000034
+  plain_details=[1, 2, 1, 4, 0, 1, 9, 0, 5, 3, 1]
+  fussy_details=[1, 2, 1, 4, 0, 1, 9, 0, 5, 3, 1]
+territory tile=1941 xy=42,32
+  tile rivers=0 territory=2 resource=8 landmass=0 overlays=0 terrain_flags=8704 features=0
+  values plain=1000028 fussy=7
+  plain_details=[1, 3, 1, 0, 8, 2, 8, 0, 7, 1, 1]
+  fussy_details=[1, 3, 1, 0, 0, 2, 8, 0, 7, 1, 1]
+city-area+territory tile=2656 xy=32,44
+  tile rivers=0 territory=2 resource=-1 landmass=0 overlays=0 terrain_flags=0 features=131072
+  values plain=1000030 fussy=1
+  plain_details=[1, 4, 1, 0, 0, 0, 11, 0, 2, 5, 0]
+  fussy_details=[1, 4, 1, 0, 0, 0, 11, 0, 2, 5, 0]
+fussy-early-return tile=1218 xy=36,20
+  tile rivers=129 territory=0 resource=12 landmass=0 overlays=0 terrain_flags=28928 features=2097152
+  values plain=1000042 fussy=0
+  plain_details=[3, 2, 1, 4, 8, 1, 5, 0, 10, 4, 0]
+  fussy_details=[30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583, 30583]

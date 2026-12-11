@@ -256,8 +256,9 @@ mod tests {
 	}
 
 	/// Checks `type_art_path` across all four eras for every `#ANIMNAME_` unit
-	/// entry in the install's Conquests icons file (comparing the digest of
-	/// `"type era found path"` lines). Without `CIV3_DIR` the test does nothing.
+	/// entry in the install's Conquests icons file against every
+	/// `"type era found path"` line in `unit_type_paths_expected.txt`. Without
+	/// `CIV3_DIR` the test does nothing.
 	#[test]
 	fn install_unit_type_paths_match_expected() {
 		use civ3_engine::state::EngineState;
@@ -341,11 +342,10 @@ mod tests {
 				out.push(b'\n');
 			}
 		}
-		let digest = civ3_base::hash::fnv1a64(&out, civ3_base::hash::FNV_BASIS);
 		assert!(ui.errors.is_empty(), "every entry is the file's");
 		assert_eq!(
-			(entries.len(), out.len(), digest),
-			(126, 21900, 0x04ed_728a_eb5a_7e91)
+			std::str::from_utf8(&out).unwrap(),
+			include_str!("unit_type_paths_expected.txt")
 		);
 	}
 }

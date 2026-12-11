@@ -1,9 +1,51 @@
-fit start e17ad3c6c52da97b
-fit 1280x800 d567ac516c67bebf
-fit 1920x1080 5db9c0e38e3d4080
-fit 1366x768 b1212e330f29f47d
-fit 1024x768 e17ad3c6c52da97b
-fit 2560x1440 c043cd61d59ffe58
+fit start boxes map_box=0,92,1023,508 citizens_box=487,433,637,483 unknown_687c=0,488,1024,508 unknown_688c=0,92,1024,116 improvements_box=2,512,152,772 unknown_682c=155,522,276,1 culture_box=710,1,838,88 shields_box=282,510,833,570
+fit start boxes unknown_66dc=282,360,895,360 surplus_box=535,570,771,590 eaten_box=288,570,504,590 commerce_box=282,606,702,768 tax_box=484,621,674,641 science_box=484,652,674,672 luxury_box=484,685,674,705 corruption_box=298,653,446,681
+fit start boxes food_box=771,579,900,760 shields_stock_box=903,621,1024,768 units_box=295,715,768,768 pollution_box=142,726,280,768 unknown_686c=0,508,1024,768 queue_window_box=814,128,1017,488 previous_box=368,35,408,75 next_box=609,35,649,75
+fit start boxes city_view_box=871,22,943,64 close_box=956,22,992,58 hurry_box=860,520,888,548 resources_box=17,40,89,82 governor_box=837,520,865,548 draft_box=886,524,906,545 production_box=905,516,1019,611
+fit start window city left=0 top=0 area_left=0 area_top=0 area_right=1024 area_bottom=768
+fit start window units_scroll_bar left=0 top=0 area_left=374 area_top=718 area_right=762 area_bottom=728
+fit start window queue_window left=0 top=0 area_left=814 area_top=128 area_right=1017 area_bottom=488
+fit start corners centred_block=0,0 background=0,0
+fit 1280x800 boxes map_box=128,108,1151,524 citizens_box=615,449,765,499 unknown_687c=128,504,1152,524 unknown_688c=128,108,1152,132 improvements_box=130,528,280,788 unknown_682c=283,538,404,17 culture_box=838,17,966,104 shields_box=410,526,961,586
+fit 1280x800 boxes unknown_66dc=410,376,1023,376 surplus_box=663,586,899,606 eaten_box=416,586,632,606 commerce_box=410,622,830,784 tax_box=612,637,802,657 science_box=612,668,802,688 luxury_box=612,701,802,721 corruption_box=426,669,574,697
+fit 1280x800 boxes food_box=899,595,1028,776 shields_stock_box=1031,637,1152,784 units_box=423,731,896,784 pollution_box=270,742,408,784 unknown_686c=128,524,1152,784 queue_window_box=942,144,1145,504 previous_box=496,51,536,91 next_box=737,51,777,91
+fit 1280x800 boxes city_view_box=999,38,1071,80 close_box=1084,38,1120,74 hurry_box=988,536,1016,564 resources_box=145,56,217,98 governor_box=965,536,993,564 draft_box=1014,540,1034,561 production_box=1033,532,1147,627
+fit 1280x800 window city left=0 top=0 area_left=0 area_top=0 area_right=1280 area_bottom=800
+fit 1280x800 window units_scroll_bar left=0 top=0 area_left=502 area_top=734 area_right=890 area_bottom=744
+fit 1280x800 window queue_window left=0 top=0 area_left=942 area_top=144 area_right=1145 area_bottom=504
+fit 1280x800 corners centred_block=128,16 background=128,16
+fit 1920x1080 boxes map_box=448,248,1471,664 citizens_box=935,589,1085,639 unknown_687c=448,644,1472,664 unknown_688c=448,248,1472,272 improvements_box=450,668,600,928 unknown_682c=603,678,724,157 culture_box=1158,157,1286,244 shields_box=730,666,1281,726
+fit 1920x1080 boxes unknown_66dc=730,516,1343,516 surplus_box=983,726,1219,746 eaten_box=736,726,952,746 commerce_box=730,762,1150,924 tax_box=932,777,1122,797 science_box=932,808,1122,828 luxury_box=932,841,1122,861 corruption_box=746,809,894,837
+fit 1920x1080 boxes food_box=1219,735,1348,916 shields_stock_box=1351,777,1472,924 units_box=743,871,1216,924 pollution_box=590,882,728,924 unknown_686c=448,664,1472,924 queue_window_box=1262,284,1465,644 previous_box=816,191,856,231 next_box=1057,191,1097,231
+fit 1920x1080 boxes city_view_box=1319,178,1391,220 close_box=1404,178,1440,214 hurry_box=1308,676,1336,704 resources_box=465,196,537,238 governor_box=1285,676,1313,704 draft_box=1334,680,1354,701 production_box=1353,672,1467,767
+fit 1920x1080 window city left=0 top=0 area_left=0 area_top=0 area_right=1920 area_bottom=1080
+fit 1920x1080 window units_scroll_bar left=0 top=0 area_left=822 area_top=874 area_right=1210 area_bottom=884
+fit 1920x1080 window queue_window left=0 top=0 area_left=1262 area_top=284 area_right=1465 area_bottom=644
+fit 1920x1080 corners centred_block=448,156 background=448,156
+fit 1366x768 boxes map_box=171,92,1194,508 citizens_box=658,433,808,483 unknown_687c=171,488,1195,508 unknown_688c=171,92,1195,116 improvements_box=173,512,323,772 unknown_682c=326,522,447,1 culture_box=881,1,1009,88 shields_box=453,510,1004,570
+fit 1366x768 boxes unknown_66dc=453,360,1066,360 surplus_box=706,570,942,590 eaten_box=459,570,675,590 commerce_box=453,606,873,768 tax_box=655,621,845,641 science_box=655,652,845,672 luxury_box=655,685,845,705 corruption_box=469,653,617,681
+fit 1366x768 boxes food_box=942,579,1071,760 shields_stock_box=1074,621,1195,768 units_box=466,715,939,768 pollution_box=313,726,451,768 unknown_686c=171,508,1195,768 queue_window_box=985,128,1188,488 previous_box=539,35,579,75 next_box=780,35,820,75
+fit 1366x768 boxes city_view_box=1042,22,1114,64 close_box=1127,22,1163,58 hurry_box=1031,520,1059,548 resources_box=188,40,260,82 governor_box=1008,520,1036,548 draft_box=1057,524,1077,545 production_box=1076,516,1190,611
+fit 1366x768 window city left=0 top=0 area_left=0 area_top=0 area_right=1366 area_bottom=768
+fit 1366x768 window units_scroll_bar left=0 top=0 area_left=545 area_top=718 area_right=933 area_bottom=728
+fit 1366x768 window queue_window left=0 top=0 area_left=985 area_top=128 area_right=1188 area_bottom=488
+fit 1366x768 corners centred_block=171,0 background=171,0
+fit 1024x768 boxes map_box=0,92,1023,508 citizens_box=487,433,637,483 unknown_687c=0,488,1024,508 unknown_688c=0,92,1024,116 improvements_box=2,512,152,772 unknown_682c=155,522,276,1 culture_box=710,1,838,88 shields_box=282,510,833,570
+fit 1024x768 boxes unknown_66dc=282,360,895,360 surplus_box=535,570,771,590 eaten_box=288,570,504,590 commerce_box=282,606,702,768 tax_box=484,621,674,641 science_box=484,652,674,672 luxury_box=484,685,674,705 corruption_box=298,653,446,681
+fit 1024x768 boxes food_box=771,579,900,760 shields_stock_box=903,621,1024,768 units_box=295,715,768,768 pollution_box=142,726,280,768 unknown_686c=0,508,1024,768 queue_window_box=814,128,1017,488 previous_box=368,35,408,75 next_box=609,35,649,75
+fit 1024x768 boxes city_view_box=871,22,943,64 close_box=956,22,992,58 hurry_box=860,520,888,548 resources_box=17,40,89,82 governor_box=837,520,865,548 draft_box=886,524,906,545 production_box=905,516,1019,611
+fit 1024x768 window city left=0 top=0 area_left=0 area_top=0 area_right=1024 area_bottom=768
+fit 1024x768 window units_scroll_bar left=0 top=0 area_left=374 area_top=718 area_right=762 area_bottom=728
+fit 1024x768 window queue_window left=0 top=0 area_left=814 area_top=128 area_right=1017 area_bottom=488
+fit 1024x768 corners centred_block=0,0 background=0,0
+fit 2560x1440 boxes map_box=768,428,1791,844 citizens_box=1255,769,1405,819 unknown_687c=768,824,1792,844 unknown_688c=768,428,1792,452 improvements_box=770,848,920,1108 unknown_682c=923,858,1044,337 culture_box=1478,337,1606,424 shields_box=1050,846,1601,906
+fit 2560x1440 boxes unknown_66dc=1050,696,1663,696 surplus_box=1303,906,1539,926 eaten_box=1056,906,1272,926 commerce_box=1050,942,1470,1104 tax_box=1252,957,1442,977 science_box=1252,988,1442,1008 luxury_box=1252,1021,1442,1041 corruption_box=1066,989,1214,1017
+fit 2560x1440 boxes food_box=1539,915,1668,1096 shields_stock_box=1671,957,1792,1104 units_box=1063,1051,1536,1104 pollution_box=910,1062,1048,1104 unknown_686c=768,844,1792,1104 queue_window_box=1582,464,1785,824 previous_box=1136,371,1176,411 next_box=1377,371,1417,411
+fit 2560x1440 boxes city_view_box=1639,358,1711,400 close_box=1724,358,1760,394 hurry_box=1628,856,1656,884 resources_box=785,376,857,418 governor_box=1605,856,1633,884 draft_box=1654,860,1674,881 production_box=1673,852,1787,947
+fit 2560x1440 window city left=0 top=0 area_left=0 area_top=0 area_right=2560 area_bottom=1440
+fit 2560x1440 window units_scroll_bar left=0 top=0 area_left=1142 area_top=1054 area_right=1530 area_bottom=1064
+fit 2560x1440 window queue_window left=0 top=0 area_left=1582 area_top=464 area_right=1785 area_bottom=824
+fit 2560x1440 corners centred_block=768,336 background=768,336
 fit city 0 980,769,1680,819
 fit city 1 955,769,1705,819
 fit city 2 880,769,1780,819
@@ -46,17 +88,162 @@ fit city 38 955,769,1705,819
 fit city 39 955,769,1705,819
 fit city 40 955,769,1705,819
 fit city 41 930,769,1730,819
-fit back e17ad3c6c52da97b
-scenario1 biq 0e95e247bc1401ae 16
-scenario1 bix c972f01062d83935 58
-scenario1 bic 02f54da9d394e024 31
-scenario1 labels 5a4bdb2cf893febd
+fit back boxes map_box=0,92,1023,508 citizens_box=487,433,637,483 unknown_687c=0,488,1024,508 unknown_688c=0,92,1024,116 improvements_box=2,512,152,772 unknown_682c=155,522,276,1 culture_box=710,1,838,88 shields_box=282,510,833,570
+fit back boxes unknown_66dc=282,360,895,360 surplus_box=535,570,771,590 eaten_box=288,570,504,590 commerce_box=282,606,702,768 tax_box=484,621,674,641 science_box=484,652,674,672 luxury_box=484,685,674,705 corruption_box=298,653,446,681
+fit back boxes food_box=771,579,900,760 shields_stock_box=903,621,1024,768 units_box=295,715,768,768 pollution_box=142,726,280,768 unknown_686c=0,508,1024,768 queue_window_box=814,128,1017,488 previous_box=368,35,408,75 next_box=609,35,649,75
+fit back boxes city_view_box=871,22,943,64 close_box=956,22,992,58 hurry_box=860,520,888,548 resources_box=17,40,89,82 governor_box=837,520,865,548 draft_box=886,524,906,545 production_box=905,516,1019,611
+fit back window city left=0 top=0 area_left=0 area_top=0 area_right=1024 area_bottom=768
+fit back window units_scroll_bar left=0 top=0 area_left=374 area_top=718 area_right=762 area_bottom=728
+fit back window queue_window left=0 top=0 area_left=814 area_top=128 area_right=1017 area_bottom=488
+fit back corners centred_block=0,0 background=0,0
+scenario1 biq count=16
+scenario1 biq entry=0 id=0 name="1 MP Mesopotamia.biq" tag=1363364162
+scenario1 biq entry=1 id=1 name="2 MP Rise of Rome.biq" tag=1363364162
+scenario1 biq entry=2 id=2 name="3 MP Fall of Rome.biq" tag=1363364162
+scenario1 biq entry=3 id=3 name="4 MP Middle Ages.biq" tag=1363364162
+scenario1 biq entry=4 id=4 name="5 MP Mesoamerica.biq" tag=1363364162
+scenario1 biq entry=5 id=5 name="6 MP Age of Discovery.biq" tag=1363364162
+scenario1 biq entry=6 id=6 name="7 MP Sengoku - Sword of the Shogun.biq" tag=1363364162
+scenario1 biq entry=7 id=7 name="8 MP Napoleonic Europe.biq" tag=1363364162
+scenario1 biq entry=8 id=8 name="9 MP WWII in the Pacific.biq" tag=1363364162
+scenario1 biq entry=9 id=9 name="Cheaper Upgrades.biq" tag=1363364162
+scenario1 biq entry=10 id=10 name="MPFastCiv3Conquests.biq" tag=1363364162
+scenario1 biq entry=11 id=11 name="MPTournament.biq" tag=1363364162
+scenario1 biq entry=12 id=12 name="No Civ Traits.biq" tag=1363364162
+scenario1 biq entry=13 id=13 name="No Unique Units.biq" tag=1363364162
+scenario1 biq entry=14 id=14 name="Quick Civ.biq" tag=1363364162
+scenario1 biq entry=15 id=15 name="With Plague.biq" tag=1363364162
+scenario1 bix count=58
+scenario1 bix entry=0 id=16 name="age of bronze.bix" tag=1480804674
+scenario1 bix entry=1 id=17 name="Ancient Mediterranean.bix" tag=1480804674
+scenario1 bix entry=2 id=18 name="Ancient World.bix" tag=1480804674
+scenario1 bix entry=3 id=19 name="Apshai Ancient.bix" tag=1480804674
+scenario1 bix entry=4 id=20 name="Balancer.bix" tag=1480804674
+scenario1 bix entry=5 id=21 name="Barbarian Stronghold 2.bix" tag=1480804674
+scenario1 bix entry=6 id=22 name="Barbarian Stronghold.bix" tag=1480804674
+scenario1 bix entry=7 id=23 name="BTM_Basic.4.1.bix" tag=1480804674
+scenario1 bix entry=8 id=24 name="BTM_Basic.bix" tag=1480804674
+scenario1 bix entry=9 id=25 name="Close quarters v1.2.bix" tag=1480804674
+scenario1 bix entry=10 id=26 name="dinobarbs.bix" tag=1480804674
+scenario1 bix entry=11 id=27 name="Double Your Pleasure.bix" tag=1480804674
+scenario1 bix entry=12 id=28 name="EarlyCombat.bix" tag=1480804674
+scenario1 bix entry=13 id=29 name="Earth_(Standard)_Matt.bix" tag=1480804674
+scenario1 bix entry=14 id=30 name="Europe.bix" tag=1480804674
+scenario1 bix entry=15 id=31 name="European Terrain.bix" tag=1480804674
+scenario1 bix entry=16 id=32 name="Future Era Start.bix" tag=1480804674
+scenario1 bix entry=17 id=33 name="gameboard-120x106.bix" tag=1480804674
+scenario1 bix entry=18 id=34 name="gandagoosta harbor.bix" tag=1480804674
+scenario1 bix entry=19 id=35 name="Industrial Sprawl.bix" tag=1480804674
+scenario1 bix entry=20 id=36 name="Industrial start.bix" tag=1480804674
+scenario1 bix entry=21 id=37 name="Island Hop.bix" tag=1480804674
+scenario1 bix entry=22 id=38 name="Japan (Huge).bix" tag=1480804674
+scenario1 bix entry=23 id=39 name="Kal-Els Clean 180x180 Earth v2.0.bix" tag=1480804674
+scenario1 bix entry=24 id=40 name="Kal-Els Earth 180x180 v1.6.bix" tag=1480804674
+scenario1 bix entry=25 id=41 name="Long Distance Relationship.bix" tag=1480804674
+scenario1 bix entry=26 id=42 name="Lord Nelson.bix" tag=1480804674
+scenario1 bix entry=27 id=43 name="Lush Cities.bix" tag=1480804674
+scenario1 bix entry=28 id=44 name="Marla Singer's World Map.bix" tag=1480804674
+scenario1 bix entry=29 id=45 name="Mediterranean Small by Truelight.bix" tag=1480804674
+scenario1 bix entry=30 id=46 name="mid island.bix" tag=1480804674
+scenario1 bix entry=31 id=47 name="middle ages start.bix" tag=1480804674
+scenario1 bix entry=32 id=48 name="modern start.bix" tag=1480804674
+scenario1 bix entry=33 id=49 name="player1mod.bix" tag=1480804674
+scenario1 bix entry=34 id=50 name="Plenty.bix" tag=1480804674
+scenario1 bix entry=35 id=51 name="Quad Damage.bix" tag=1480804674
+scenario1 bix entry=36 id=52 name="Quaysan by Mizaq (Rev.).bix" tag=1480804674
+scenario1 bix entry=37 id=53 name="Raan by Mizaq.bix" tag=1480804674
+scenario1 bix entry=38 id=54 name="Sean Morgan's Great Lakes.bix" tag=1480804674
+scenario1 bix entry=39 id=55 name="sgb7 - naval hex 140x140.bix" tag=1480804674
+scenario1 bix entry=40 id=56 name="Sn00pys Terrain.bix" tag=1480804674
+scenario1 bix entry=41 id=57 name="Sn00pys TerrainG.bix" tag=1480804674
+scenario1 bix entry=42 id=58 name="Sn00pys TerrainX.bix" tag=1480804674
+scenario1 bix entry=43 id=59 name="stiansworld.bix" tag=1480804674
+scenario1 bix entry=44 id=60 name="Strategic Conquest (Small).bix" tag=1480804674
+scenario1 bix entry=45 id=61 name="TETurkhan Test of Time (Cities).bix" tag=1480804674
+scenario1 bix entry=46 id=62 name="TETurkhan Test of Time (Regular).bix" tag=1480804674
+scenario1 bix entry=47 id=63 name="TETurkhan Test of Time (start position only).bix" tag=1480804674
+scenario1 bix entry=48 id=64 name="TETurkhan Test of Time (with cities).bix" tag=1480804674
+scenario1 bix entry=49 id=65 name="TETurkhan.bix" tag=1480804674
+scenario1 bix entry=50 id=66 name="thebay.bix" tag=1480804674
+scenario1 bix entry=51 id=67 name="Tower of Babel.bix" tag=1480804674
+scenario1 bix entry=52 id=68 name="Traders Delight.bix" tag=1480804674
+scenario1 bix entry=53 id=69 name="Traped.bix" tag=1480804674
+scenario1 bix entry=54 id=70 name="vally of death.bix" tag=1480804674
+scenario1 bix entry=55 id=71 name="Warlust.bix" tag=1480804674
+scenario1 bix entry=56 id=72 name="Warpstorm Watercolor Terrain.bix" tag=1480804674
+scenario1 bix entry=57 id=73 name="Winter Terrain.bix" tag=1480804674
+scenario1 bic count=31
+scenario1 bic entry=0 id=76 name="8 Kingdoms.bic" tag=1480804674
+scenario1 bic entry=1 id=77 name="An Eye in the sea.bic" tag=1480804674
+scenario1 bic entry=2 id=78 name="andrew small.bic" tag=1480804674
+scenario1 bic entry=3 id=79 name="Antartida H.bic" tag=1480804674
+scenario1 bic entry=4 id=80 name="Antartida L.bic" tag=1480804674
+scenario1 bic entry=5 id=81 name="Antartida S.bic" tag=1480804674
+scenario1 bic entry=6 id=82 name="barbaria_huge.bic" tag=1480804674
+scenario1 bic entry=7 id=83 name="Boatless Journey v1.1.bic" tag=1480804674
+scenario1 bic entry=8 id=84 name="Bulls Eye Standard.bic" tag=1480804674
+scenario1 bic entry=9 id=85 name="Bulls Eye.bic" tag=1480804674
+scenario1 bic entry=10 id=86 name="Dominatrix1_1.bic" tag=1480804674
+scenario1 bic entry=11 id=74 name="Earth (Huge).bic" tag=541280578
+scenario1 bic entry=12 id=75 name="Earth (Standard).bic" tag=541280578
+scenario1 bic entry=13 id=87 name="Firaxis logo.bic" tag=1480804674
+scenario1 bic entry=14 id=88 name="Great lakes G.bic" tag=1480804674
+scenario1 bic entry=15 id=89 name="Great lakes S.bic" tag=1480804674
+scenario1 bic entry=16 id=90 name="Imperialism.bic" tag=1480804674
+scenario1 bic entry=17 id=91 name="islands.bic" tag=1480804674
+scenario1 bic entry=18 id=92 name="Kal-Els Clean 180x180 Earth v1.3.bic" tag=1480804674
+scenario1 bic entry=19 id=93 name="Kal-Els Earth 180x180 v1.3.bic" tag=1480804674
+scenario1 bic entry=20 id=94 name="merilinja_huge.bic" tag=1480804674
+scenario1 bic entry=21 id=95 name="RingWorld (Large) v2.bic" tag=1480804674
+scenario1 bic entry=22 id=96 name="Rome.bic" tag=1480804674
+scenario1 bic entry=23 id=97 name="Skull_Island.bic" tag=1480804674
+scenario1 bic entry=24 id=98 name="starmap.bic" tag=1480804674
+scenario1 bic entry=25 id=99 name="Ten Bands.bic" tag=1480804674
+scenario1 bic entry=26 id=100 name="The Beach.bic" tag=1480804674
+scenario1 bic entry=27 id=101 name="The One.bic" tag=1480804674
+scenario1 bic entry=28 id=102 name="The Promised Land.bic" tag=1480804674
+scenario1 bic entry=29 id=103 name="Tiger H.bic" tag=1480804674
+scenario1 bic entry=30 id=104 name="UK.bic" tag=1480804674
+scenario1 labels count=11
+scenario1 label=0 text="Cancel"
+scenario1 label=1 text="OK"
+scenario1 label=2 text="--No Preview Available--"
+scenario1 label=3 text="Generating Preview..."
+scenario1 label=4 text="Players:"
+scenario1 label=5 text="Map Size:"
+scenario1 label=6 text="*Base Rules Modified. Please Consult Civilopedia."
+scenario1 label=7 text="This scenario uses standard game rules."
+scenario1 label=8 text="*All game settings allowed."
+scenario1 label=9 text="*All victory conditions allowed."
+scenario1 label=10 text="LOAD SCENARIO"
 scenario1 shown rows 105 selected 0 previewed 2 path Scenarios\1 MP Mesopotamia.biq
 scenario1 paint a7300e8a5f6c8e53
-scenario0 biq a992d71cac9f2aa1 11
-scenario0 bix cbf29ce484222325 0
-scenario0 bic cbf29ce484222325 0
-scenario0 labels 5a4bdb2cf893febd
+scenario0 biq count=11
+scenario0 biq entry=0 id=0 name="1 Mesopotamia.biq" tag=1363364162
+scenario0 biq entry=1 id=1 name="3 Fall of Rome.biq" tag=1363364162
+scenario0 biq entry=2 id=2 name="4 Middle Ages.biq" tag=1363364162
+scenario0 biq entry=3 id=3 name="5 Mesoamerica.biq" tag=1363364162
+scenario0 biq entry=4 id=4 name="6 Age of Discovery.biq" tag=1363364162
+scenario0 biq entry=5 id=5 name="7 Sengoku - Sword of the Shogun.biq" tag=1363364162
+scenario0 biq entry=6 id=6 name="8 Napoleonic Europe.biq" tag=1363364162
+scenario0 biq entry=7 id=7 name="9 WWII in the Pacific.biq" tag=1363364162
+scenario0 biq entry=8 id=8 name="Intro1 Ancient Treasures.biq" tag=1363364162
+scenario0 biq entry=9 id=9 name="Intro2 The Three Sisters.biq" tag=1363364162
+scenario0 biq entry=10 id=10 name="Intro3 New Alliances.biq" tag=1363364162
+scenario0 bix count=0
+scenario0 bic count=0
+scenario0 labels count=11
+scenario0 label=0 text="Cancel"
+scenario0 label=1 text="OK"
+scenario0 label=2 text="--No Preview Available--"
+scenario0 label=3 text="Generating Preview..."
+scenario0 label=4 text="Players:"
+scenario0 label=5 text="Map Size:"
+scenario0 label=6 text="*Base Rules Modified. Please Consult Civilopedia."
+scenario0 label=7 text="This scenario uses standard game rules."
+scenario0 label=8 text="*All game settings allowed."
+scenario0 label=9 text="*All victory conditions allowed."
+scenario0 label=10 text="LOAD SCENARIO"
 scenario0 shown rows 11 selected 0 previewed 2 path Conquests\1 Mesopotamia.biq
 scenario0 paint 6d1307cca0506891
 status middle_ages_histograph.SAV 0 1c5d5d0c45acbc66 scrolls 0
@@ -74,35 +261,35 @@ status rome_multiplayer.SAV 1 8b8a77334905853e scrolls 0
 status iroquois_wonders.SAV 0 d64d556dc91442af scrolls 0
 status iroquois_wonders.SAV 1 d64d556dc91442af scrolls 0
 victory domination leaders 1,2,3,4,5,6,7,8, count 8
-victory domination new 9962af72332b70fe speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 3750785579
-victory domination shown 9962af72332b70fe speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 1
-victory domination fading 3ce39e2d02ff796f speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 1
-victory domination gone 081c6991e849be97 speaker 7 lines 2 at 581,502 remark 12589cf160c844f1 rand 1
+victory domination new 9962af72332b70fe speaker 7 lines 2 at 581,502 remark "Congratu - ma - freaking - lations!" rand 3750785579
+victory domination shown 9962af72332b70fe speaker 7 lines 2 at 581,502 remark "Congratu - ma - freaking - lations!" rand 1
+victory domination fading 3ce39e2d02ff796f speaker 7 lines 2 at 581,502 remark "Congratu - ma - freaking - lations!" rand 1
+victory domination gone 081c6991e849be97 speaker 7 lines 2 at 581,502 remark "Congratu - ma - freaking - lations!" rand 1
 victory culture leaders 1,2,3,4,5,6,7,8, count 8
-victory culture new b60bb7d5dde437c8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 3750785579
-victory culture shown b60bb7d5dde437c8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
-victory culture fading 26605f354af21f48 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
-victory culture gone 4a917f3d6476bdad speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory culture new b60bb7d5dde437c8 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 3750785579
+victory culture shown b60bb7d5dde437c8 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 1
+victory culture fading 26605f354af21f48 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 1
+victory culture gone 4a917f3d6476bdad speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 1
 victory space leaders 1,2,3,4,5,6,7,8, count 8
-victory space new 9448e4758457338e speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 3750785579
-victory space shown 9448e4758457338e speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 1
-victory space fading 38c7a8a05735811a speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 1
-victory space gone cb66c8f7c862deb4 speaker 7 lines 1 at 581,510 remark b1d8f783059ee07b rand 1
+victory space new 9448e4758457338e speaker 7 lines 1 at 581,510 remark "Luck, it was all luck!" rand 3750785579
+victory space shown 9448e4758457338e speaker 7 lines 1 at 581,510 remark "Luck, it was all luck!" rand 1
+victory space fading 38c7a8a05735811a speaker 7 lines 1 at 581,510 remark "Luck, it was all luck!" rand 1
+victory space gone cb66c8f7c862deb4 speaker 7 lines 1 at 581,510 remark "Luck, it was all luck!" rand 1
 victory defeat leaders 1,3,2,4,5,6,7,8, count 8
-victory defeat new 624a2ce68d7a53e6 speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 3750785579
-victory defeat shown 624a2ce68d7a53e6 speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 1
-victory defeat fading 5919ff9d45224bfe speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 1
-victory defeat gone e2d24db6b2e9b3e5 speaker 7 lines 1 at 578,531 remark cb8d5720ee8d6f28 rand 1
+victory defeat new 624a2ce68d7a53e6 speaker 7 lines 1 at 578,531 remark "Consider your lawn MOWED!" rand 3750785579
+victory defeat shown 624a2ce68d7a53e6 speaker 7 lines 1 at 578,531 remark "Consider your lawn MOWED!" rand 1
+victory defeat fading 5919ff9d45224bfe speaker 7 lines 1 at 578,531 remark "Consider your lawn MOWED!" rand 1
+victory defeat gone e2d24db6b2e9b3e5 speaker 7 lines 1 at 578,531 remark "Consider your lawn MOWED!" rand 1
 victory retirement leaders 1,2,3,4,5,6,7,8, count 8
-victory retirement new 7bc7dffa1942a8ae speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 3750785579
-victory retirement shown 7bc7dffa1942a8ae speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 1
-victory retirement fading ef70e54a578e048f speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 1
-victory retirement gone fad9ba04a34f4489 speaker 7 lines 3 at 578,515 remark 9775f7fa0ff06498 rand 1
+victory retirement new 7bc7dffa1942a8ae speaker 7 lines 3 at 578,515 remark "If you practice a little more, I might break a sweat next time." rand 3750785579
+victory retirement shown 7bc7dffa1942a8ae speaker 7 lines 3 at 578,515 remark "If you practice a little more, I might break a sweat next time." rand 1
+victory retirement fading ef70e54a578e048f speaker 7 lines 3 at 578,515 remark "If you practice a little more, I might break a sweat next time." rand 1
+victory retirement gone fad9ba04a34f4489 speaker 7 lines 3 at 578,515 remark "If you practice a little more, I might break a sweat next time." rand 1
 victory diplomatic leaders 1,2,3,4,5,6,7,8, count 8
-victory diplomatic new 5694c1eef71471b8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 3750785579
-victory diplomatic shown 5694c1eef71471b8 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
-victory diplomatic fading f572f13c2a2c2dd2 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
-victory diplomatic gone 71adec9a6004e070 speaker 7 lines 3 at 581,494 remark 834c68e3e7e3fd8b rand 1
+victory diplomatic new 5694c1eef71471b8 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 3750785579
+victory diplomatic shown 5694c1eef71471b8 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 1
+victory diplomatic fading f572f13c2a2c2dd2 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 1
+victory diplomatic gone 71adec9a6004e070 speaker 7 lines 3 at 581,494 remark "Our bards will write ballads of your deeds and accomplishments." rand 1
 world 0 a7f08cbdced7e4e1 08196b28a102fbe5
 world 1 ed1ab32b0bcd3a15 08196b28a102fbe5
 world 2 2470437e436854df 08196b28a102fbe5

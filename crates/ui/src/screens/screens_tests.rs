@@ -4,12 +4,12 @@
 //! - `fit`: the city screen's boxes, its buttons' boxes and its window's,
 //! its units' scroll bar's and its queue window's places, the 1024 by 768
 //! block's corner and its background's, as the start-up leaves them and
-//! after the screen's fit to each of five sizes and back (`fit_city_form`),
-//! as FNV-1a 64 digests of their text; then the citizens' box of each of
-//! the save's first cities (`CityForm::place_boxes`).
+//! after the screen's fit to each of five sizes and back (`fit_city_form`);
+//! then the citizens' box of each of the save's first cities
+//! (`CityForm::place_boxes`).
 //! - `scenario<n>`: the scenario screen of the Scenarios folders (1) and of
-//! Conquests!' (0): its three lists' ids, names and tags, and its labels,
-//! as digests; its list box's rows, selection, preview and path after
+//! Conquests!' (0): its three lists' ids, names and tags, and its labels;
+//! its list box's rows, selection, preview and path after
 //! `show_screen` (which chooses the first file and loads it for its
 //! description); and its paint's pixels.
 //! - `status`: the victory status's first page painted on each save, with
@@ -25,12 +25,11 @@
 //! little-endian, row by row. Each case runs in a child process of its
 //! own; without CIV3_DIR the test does nothing.
 
-use std::path::Path;
-
-use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use civ3_engine::flc::Sprite;
 use civ3_engine::pcx::SurfaceOwner;
 use civ3_engine::regions::WindowId;
+use std::fmt::Write as _;
+use std::path::Path;
 
 use crate::city::city_form_life::city_form_static_initialize;
 use crate::city::city_form_methods::luxury_list_static_initialize;
@@ -97,8 +96,12 @@ fn hex(v: u64) -> String {
 	format!("{v:016x}")
 }
 
-fn digest(text: &[u8]) -> u64 {
-	fnv1a64(text, FNV_BASIS)
+/// Game text quoted for a one-line expected result, without losing non-UTF-8 bytes.
+fn quoted(text: &[u8]) -> String {
+	match std::str::from_utf8(text) {
+		Ok(text) => format!("{text:?}"),
+		Err(_) => format!("\"{}\"", text.escape_ascii()),
+	}
 }
 
 /// The interface's static objects that the cases take, constructed before
@@ -174,22 +177,23 @@ fn fill(cx: &mut UiCx<'_>, at: SurfaceAt, width: u32, height: u32, colour: u32) 
 	});
 }
 
-fn list_text(cx: &mut UiCx<'_>, which: ScenarioList) -> (u64, i32) {
-	let mut text = Vec::new();
+fn list_entries(cx: &mut UiCx<'_>, which: ScenarioList) -> Vec<String> {
 	list_mut(cx.ui, which).list.rewind();
 	let count = list_mut(cx.ui, which).list.count;
-	for _ in 0..count {
+	let mut entries = Vec::new();
+	for index in 0..count {
 		let node = list_mut(cx.ui, which).list.cursor.expect("a cursor");
 		let id = cx.es.name_nodes[node].id;
 		let item = cx.es.name_nodes[node].item.expect("an item");
 		let item = &cx.es.name_items[item];
-		text.extend_from_slice(format!("{id}:").as_bytes());
-		text.extend_from_slice(item.name.as_deref().unwrap_or_default());
-		text.extend_from_slice(format!(":{}", hex(u64::from(item.tag))).as_bytes());
-		text.push(b';');
+		entries.push(format!(
+			"entry={index} id={id} name={} tag={}",
+			quoted(item.name.as_deref().unwrap_or_default()),
+			item.tag
+		));
 		list_mut(cx.ui, which).list.advance(&cx.es.name_nodes);
 	}
-	(digest(&text), count)
+	entries
 }
 
 fn scenario(cx: &mut UiCx<'_>) {
@@ -200,18 +204,25 @@ fn scenario(cx: &mut UiCx<'_>) {
 		ScenarioScreen::load_art(cx);
 		ScenarioScreen::fill_list(cx, id);
 		let tag = format!("scenario{scenarios}");
-		let (h, n) = list_text(cx, ScenarioList::Biq);
-		report(&format!("{tag} biq {} {n}", hex(h)));
-		let (h, n) = list_text(cx, ScenarioList::Bix);
-		report(&format!("{tag} bix {} {n}", hex(h)));
-		let (h, n) = list_text(cx, ScenarioList::Bic);
-		report(&format!("{tag} bic {} {n}", hex(h)));
-		let mut labels = Vec::new();
-		for label in &cx.ui.windows.part::<ScenarioScreen>(id).labels {
-			labels.extend_from_slice(label.view());
-			labels.push(b'|');
+		for (which, name) in [
+			(ScenarioList::Biq, "biq"),
+			(ScenarioList::Bix, "bix"),
+			(ScenarioList::Bic, "bic"),
+		] {
+			let entries = list_entries(cx, which);
+			report(&format!("{tag} {name} count={}", entries.len()));
+			for entry in entries {
+				report(&format!("{tag} {name} {entry}"));
+			}
 		}
-		report(&format!("{tag} labels {}", hex(digest(&labels))));
+		let labels = &cx.ui.windows.part::<ScenarioScreen>(id).labels;
+		report(&format!("{tag} labels count={}", labels.len()));
+		for (index, label) in labels.iter().enumerate() {
+			report(&format!(
+				"{tag} label={index} text={}",
+				quoted(label.view())
+			));
+		}
 		let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		Form::create(cx, id, 0, 0, w, h, None, 0, None, None, None);
 		ScenarioScreen::make_buttons(cx, id);
@@ -302,7 +313,7 @@ fn victory_case(cx: &mut UiCx<'_>, name: &str, kind: i32, winner: i32) {
 			v.remark_lines,
 			v.bubble_x,
 			v.bubble_y,
-			hex(digest(v.remark.view())),
+			quoted(v.remark.view()),
 			cx.es.rand.state()
 		));
 	};
@@ -371,55 +382,62 @@ fn fit(cx: &mut UiCx<'_>) {
 	let record = |cx: &mut UiCx<'_>, what: &str| {
 		let f = cx.ui.windows.part::<CityForm>(city);
 		let boxes = [
-			&f.map_box,
-			&f.citizens_box,
-			&f.unknown_687c,
-			&f.unknown_688c,
-			&f.improvements_box,
-			&f.unknown_682c,
-			&f.culture_box,
-			&f.shields_box,
-			&f.unknown_66dc,
-			&f.surplus_box,
-			&f.eaten_box,
-			&f.commerce_box,
-			&f.tax_box,
-			&f.science_box,
-			&f.luxury_box,
-			&f.corruption_box,
-			&f.food_box,
-			&f.shields_stock_box,
-			&f.units_box,
-			&f.pollution_box,
-			&f.unknown_686c,
-			&f.queue_window_box,
-			&f.previous_box,
-			&f.next_box,
-			&f.city_view_box,
-			&f.close_box,
-			&f.hurry_box,
-			&f.resources_box,
-			&f.governor_box,
-			&f.draft_box,
-			&f.production_box,
+			("map_box", &f.map_box),
+			("citizens_box", &f.citizens_box),
+			("unknown_687c", &f.unknown_687c),
+			("unknown_688c", &f.unknown_688c),
+			("improvements_box", &f.improvements_box),
+			("unknown_682c", &f.unknown_682c),
+			("culture_box", &f.culture_box),
+			("shields_box", &f.shields_box),
+			("unknown_66dc", &f.unknown_66dc),
+			("surplus_box", &f.surplus_box),
+			("eaten_box", &f.eaten_box),
+			("commerce_box", &f.commerce_box),
+			("tax_box", &f.tax_box),
+			("science_box", &f.science_box),
+			("luxury_box", &f.luxury_box),
+			("corruption_box", &f.corruption_box),
+			("food_box", &f.food_box),
+			("shields_stock_box", &f.shields_stock_box),
+			("units_box", &f.units_box),
+			("pollution_box", &f.pollution_box),
+			("unknown_686c", &f.unknown_686c),
+			("queue_window_box", &f.queue_window_box),
+			("previous_box", &f.previous_box),
+			("next_box", &f.next_box),
+			("city_view_box", &f.city_view_box),
+			("close_box", &f.close_box),
+			("hurry_box", &f.hurry_box),
+			("resources_box", &f.resources_box),
+			("governor_box", &f.governor_box),
+			("draft_box", &f.draft_box),
+			("production_box", &f.production_box),
 		];
-		let mut t = String::new();
-		for b in boxes {
-			t += &box_text(b);
-			t += ";";
+		for group in boxes.chunks(8) {
+			let mut line = format!("fit {what} boxes");
+			for (name, b) in group {
+				write!(line, " {name}={}", box_text(b)).unwrap();
+			}
+			report(&line);
 		}
 		let (units, queue) = (f.units_scroll_bar.id, f.queue_window.id);
-		for window in [city, units, queue] {
+		for (name, window) in [
+			("city", city),
+			("units_scroll_bar", units),
+			("queue_window", queue),
+		] {
 			let w: &Window = cx.ui.windows.window(window);
-			t += &format!(
-				"{},{},{},{},{},{};",
+			report(&format!(
+				"fit {what} window {name} left={} top={} area_left={} area_top={} area_right={} area_bottom={}",
 				w.left, w.top, w.area_left, w.area_top, w.area_right, w.area_bottom
-			);
+			));
 		}
 		let (bx, by) = centred_block_corner(cx);
 		let (x, y) = CityForm::background_corner(cx, city);
-		t += &format!("{bx},{by},{x},{y}");
-		report(&format!("fit {what} {}", hex(digest(t.as_bytes()))));
+		report(&format!(
+			"fit {what} corners centred_block={bx},{by} background={x},{y}"
+		));
 	};
 	record(cx, "start");
 	// Its places over sizes, as the screen's fit moves them.

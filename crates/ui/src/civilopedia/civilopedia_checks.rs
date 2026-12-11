@@ -1,5 +1,5 @@
 //! Checks Civilopedia parsing, rendering, navigation, and diplomacy screen art
-//! loading on a committed save against expected FNV-1a 64 digests: each entry's
+//! loading on a committed save against readable expected lines: each entry's
 //! metadata and link tables, each entry's pages drawn via `show_entry` (with
 //! modal depth at its limit so no modal loop runs), state and surface digests
 //! along a history walk, and the diplomacy screen's art tables and names.
@@ -307,15 +307,6 @@ fn navigation(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<Stri
 	lines
 }
 
-fn digest_lines(lines: &[String]) -> u64 {
-	let mut h = Fnv::new();
-	for line in lines {
-		h.bytes(line.as_bytes());
-		h.bytes(b"\n");
-	}
-	h.0
-}
-
 #[test]
 fn civilopedia_and_diplomacy_checks() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
@@ -390,23 +381,23 @@ fn civilopedia_and_diplomacy_checks() {
 
 	assert_eq!(count, 480);
 	assert_eq!(
-		format!("{:016x}", digest_lines(&entry_lines)),
-		"cb261d7bde2203d0",
+		entry_lines.join("\n"),
+		include_str!("civilopedia_entries_expected.txt").trim_end(),
 		"the entries"
 	);
 	assert_eq!(
-		format!("{:016x}", digest_lines(&page_lines)),
-		"c3ed4bf80db334ef",
+		page_lines.join("\n"),
+		include_str!("civilopedia_pages_expected.txt").trim_end(),
 		"the pages"
 	);
 	assert_eq!(
-		format!("{:016x}", digest_lines(&navigation_lines)),
-		"aace48e94ffc0bb7",
+		navigation_lines.join("\n"),
+		include_str!("civilopedia_navigation_expected.txt").trim_end(),
 		"the navigation"
 	);
 	assert_eq!(
-		format!("{:016x}", digest_lines(&diplomacy_lines)),
-		"fdf035f5a817ff33",
+		diplomacy_lines.join("\n"),
+		include_str!("civilopedia_diplomacy_expected.txt").trim_end(),
 		"the diplomacy screen's art"
 	);
 

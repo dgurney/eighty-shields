@@ -1,6 +1,6 @@
-//! Checks city screen and governor outputs on committed saves against
-//! `city_screen_tests/expected.txt` (line counts and FNV-1a 64 digests with
-//! game and CRT RNGs seeded to 1):
+//! Checks city screen and governor outputs on committed saves against the
+//! readable lines in `city_screen_tests/expected.txt` (with game and CRT RNGs
+//! seeded to 1):
 //!
 //! - `orders`: `CityForm::order_text` of each unit type the city can build
 //! (City::can_build_unit, leaving out the upgradable) and each improvement
@@ -21,6 +21,8 @@
 //! Each save loads in a child process (`saved_games`), the city screen,
 //! the luxuries' list and the governor made by their static constructors
 //! before the engine's start; none of what is compared reads their art.
+//! Expected lines retain valid UTF-8 and render any other line as escaped
+//! ASCII bytes, making arbitrary game text lossless and visible in failures.
 //!
 //! The draw checks (`city_screen_tests/draws.txt`) use the same start-up and
 //! save load plus fonts, scenario art, city screen art, and mirrored unit
@@ -32,7 +34,6 @@
 
 use std::path::Path;
 
-use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use civ3_game::city::City;
 use civ3_game::state::find_city;
 
@@ -71,27 +72,28 @@ const SAVES: [&str; 5] = [
 /// Output categories per save, in expected-output order.
 const TEXTS: [&str; 6] = ["orders", "places", "centers", "rows", "reads", "applied"];
 
-/// A text's lines.
+/// A text's output.
 #[derive(Default)]
 struct Out {
 	text: Vec<u8>,
-	lines: usize,
 }
 
 impl Out {
 	fn line(&mut self, line: impl AsRef<[u8]>) {
 		self.text.extend_from_slice(line.as_ref());
 		self.text.push(b'\n');
-		self.lines += 1;
 	}
 
-	/// The text's line of the results: its line count and digest.
-	fn result(&self, save: &str, what: &str) -> String {
-		format!(
-			"{save} {what} {} {:016x}",
-			self.lines,
-			fnv1a64(&self.text, FNV_BASIS)
-		)
+	/// The text's readable lines of results.
+	fn results(&self) -> Vec<String> {
+		self.text
+			.split(|&b| b == b'\n')
+			.take(self.text.iter().filter(|&&b| b == b'\n').count())
+			.map(|line| match std::str::from_utf8(line) {
+				Ok(text) => text.to_owned(),
+				Err(_) => line.escape_ascii().to_string(),
+			})
+			.collect()
 	}
 }
 
@@ -120,7 +122,7 @@ fn city_screen_and_governor() {
 	assert_eq!(actual, expected.join("\n"));
 }
 
-/// The save loaded in this process, then its texts' lines of results.
+/// The save loaded in this process, then all its texts' readable lines.
 fn run_save(install: &Path, save: &str) {
 	let mut loaded = load(
 		install,
@@ -136,7 +138,10 @@ fn run_save(install: &Path, save: &str) {
 	let mut cx = loaded.cx();
 	let outs = run(&mut cx);
 	for (what, out) in TEXTS.iter().zip(&outs) {
-		report(&out.result(save, what));
+		report(&format!("== {save} {what} =="));
+		for line in out.results() {
+			report(&line);
+		}
 	}
 }
 
@@ -259,7 +264,15 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 		}
 		Governor::apply(&mut cx, governor, last, me, &general, &production);
 		cities_state(&cx, applied);
+		let mut before = Out::default();
+		cities_state(&cx, &mut before);
 		Governor::apply(&mut cx, governor, first, me + 1, &general, &production);
+		let mut after = Out::default();
+		cities_state(&cx, &mut after);
+		assert_eq!(
+			after.text, before.text,
+			"another player's governor changes nothing"
+		);
 	}
 	outs
 }
