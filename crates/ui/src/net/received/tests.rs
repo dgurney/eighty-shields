@@ -114,6 +114,12 @@ fn setup_lines(lines: &mut Vec<String>, case: &str, s: &MpSetup) {
 		"{case} gold_for_capture={} aggression={}",
 		s.gold_for_capture, s.aggression
 	));
+	// Field values alone cannot catch a change to the packet layout.
+	let mut wire = [0; MpSetup::SIZE as usize];
+	civ3_base::layout::save_range(s, 0, MpSetup::SIZE, &mut wire);
+	for (row, chunk) in wire.chunks(16).enumerate() {
+		lines.push(format!("{case} wire +{:#05x} {chunk:02x?}", row * 16));
+	}
 }
 
 fn mp_lines(lines: &mut Vec<String>, case: &str, cx: &UiCx<'_>) {

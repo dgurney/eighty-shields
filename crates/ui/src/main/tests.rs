@@ -285,7 +285,7 @@ fn targets(cx: &mut UiCx<'_>) -> String {
 						);
 						target_y = y;
 						target_row.push(bit(MainScreen::mode_target(cx, id, x, y)));
-						goto_row.push(bit(screen_mut(cx).goto_shown != 0));
+						write!(goto_row, "{}", screen_mut(cx).goto_shown).unwrap();
 					}
 					writeln!(
 						out,

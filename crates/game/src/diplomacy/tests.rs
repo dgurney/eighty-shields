@@ -484,7 +484,7 @@ fn check_deal_lists(gs: &mut GameState, r: &mut Lcg) {
 		writeln!(
 			actual,
 			"  hotseat_accepted_after_toggle={}",
-			player.is_hotseat_accepted(q) != 0,
+			player.is_hotseat_accepted(q),
 		)
 		.unwrap();
 		let list = &mut player.lists[q as usize];

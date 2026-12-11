@@ -226,20 +226,35 @@ fn front(out: &mut String) {
 	Credits::set_up(cx, credits);
 	Credits::load(cx, credits);
 	let c = cx.ui.windows.part::<Credits>(credits);
+	// Check the parser against the installed text without distributing the
+	// credits. Keep the fingerprint so changes to the source are visible too.
+	let path = civ3_io::vfs::resolve(br"Text\complete_credits.txt").unwrap();
+	let source = civ3_io::cp1252::to_utf8(&std::fs::read(path).unwrap());
+	let expected = source
+		.lines()
+		.skip_while(|line| *line != "#CREDITS")
+		.skip(1)
+		.take_while(|line| !line.starts_with('#'))
+		.map(|line| line.trim_end_matches(' '));
+	let lines = &c.stack[..c.count as usize];
+	civ3_game::testing::assert_lines(
+		"complete_credits.txt #CREDITS",
+		lines.iter().map(|line| game_text(line.as_deref().unwrap())),
+		expected,
+	);
+	let mut fingerprint = Fnv::new();
+	for line in lines {
+		for &byte in cstr::view(line.as_deref().unwrap()) {
+			fingerprint.byte(byte);
+		}
+		fingerprint.byte(0);
+	}
 	writeln!(
 		out,
-		"credits {} lines widest {} line {}",
-		c.count, c.max_line_width, c.line_height
+		"credits {} lines {:016x} widest {} line {}",
+		c.count, fingerprint.0, c.max_line_width, c.line_height
 	)
 	.unwrap();
-	for (index, line) in c.stack[..c.count as usize].iter().enumerate() {
-		writeln!(
-			out,
-			"credit {index}: {:?}",
-			game_text(line.as_deref().unwrap_or_default())
-		)
-		.unwrap();
-	}
 	let mut entry = c.entries.as_deref();
 	let logos = c.sprites;
 	while let Some(e) = entry {
