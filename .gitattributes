@@ -1,0 +1,2 @@
+# The preferences writer's exact CRLF bytes are under test.
+crates/game/src/turn_loop/expected_conquests*.ini -text whitespace=cr-at-eol

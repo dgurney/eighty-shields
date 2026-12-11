@@ -21,7 +21,7 @@ use crate::player::score::turn_score;
 use crate::player::{CustomText, Player};
 use crate::score::{History, HistoryTurn};
 use crate::state::{Cx, GameState, find_city, find_unit};
-use crate::testing::Headless;
+use crate::testing::{Headless, Lcg, assert_expected};
 use crate::unit::Unit;
 
 const T: i32 = 24;
@@ -38,19 +38,6 @@ const MW: i32 = 12;
 const MH: i32 = 8;
 const L: i32 = 3;
 const R: i32 = 6;
-
-/// Deterministic LCG for generating test fields.
-struct Lcg(u32);
-
-impl Lcg {
-	fn next(&mut self) -> u32 {
-		self.0 = self.0.wrapping_mul(1_103_515_245).wrapping_add(12345);
-		self.0 >> 8
-	}
-	fn below(&mut self, n: i32) -> i32 {
-		(self.next() % n as u32) as i32
-	}
-}
 
 fn text<const N: usize>(field: &mut FixedString<N>, s: &str) {
 	field.assign(s.as_bytes());
@@ -770,7 +757,7 @@ fn choices(gs: &mut GameState) -> String {
 		writeln!(
 			out,
 			"civilization player={p} war_weariness={war_weariness} leader_gender={leader_gender} civilization_player={civ_player} in_play={civ_in_play} adjective={:?}",
-			String::from_utf8_lossy(&adjective)
+			std::str::from_utf8(&adjective).unwrap()
 		)
 		.unwrap();
 		let (score, parts) = turn_score(gs, p);
@@ -987,11 +974,11 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 			"custom_text step={k} field={:?} input={:?} adjective={:?} noun={:?} formal_name={:?} leader_name={:?} leader_title={:?} custom_gender={} custom_198={} arrays_allocated={} destroyed_by={} victory_points={:?}",
 			fields[k],
 			texts[k],
-			String::from_utf8_lossy(&adjective),
-			String::from_utf8_lossy(&noun),
-			String::from_utf8_lossy(&formal_name),
-			String::from_utf8_lossy(&leader_name),
-			String::from_utf8_lossy(&leader_title),
+			std::str::from_utf8(&adjective).unwrap(),
+			std::str::from_utf8(&noun).unwrap(),
+			std::str::from_utf8(&formal_name).unwrap(),
+			std::str::from_utf8(&leader_name).unwrap(),
+			std::str::from_utf8(&leader_title).unwrap(),
 			p.custom_gender,
 			p.custom_198,
 			p.arrays_allocated,
@@ -1013,8 +1000,8 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 			out,
 			"tech_source step={k} second={} input={noun:?} first={:?} second_text={:?} acquired_tech={} era={}",
 			k & 1 != 0,
-			String::from_utf8_lossy(p.tech_acquired_first_source.view()),
-			String::from_utf8_lossy(p.tech_acquired_second_source.view()),
+			std::str::from_utf8(p.tech_acquired_first_source.view()).unwrap(),
+			std::str::from_utf8(p.tech_acquired_second_source.view()).unwrap(),
 			p.acquired_tech,
 			p.era
 		)
@@ -1094,19 +1081,10 @@ fn world() -> (Box<EngineState>, Box<GameState>, Headless) {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	build(cx, &mut Lcg(0x5eed_1234));
+	let mut r = Lcg::new(0x5eed_1234);
+	build(cx, &mut r);
+	assert_eq!(r.draws, 10605, "player scenario draws");
 	(es, gs, ui)
-}
-
-fn assert_expected(name: &str, actual: &str, expected: &str) {
-	for (line, (got, want)) in actual.lines().zip(expected.lines()).enumerate() {
-		assert_eq!(got, want, "{name} line {}", line + 1);
-	}
-	assert_eq!(
-		actual.lines().count(),
-		expected.lines().count(),
-		"{name} line count"
-	);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

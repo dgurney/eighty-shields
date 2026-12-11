@@ -1,8 +1,6 @@
-//! Behavioral tests for AI city site values on the generated test maps after
-//! marking simulated city areas and player territories. Fixed cross-sections
-//! check concrete tile fields, plain and fussy values, and their detail arrays;
-//! focused checks cover the rejection thresholds. Without `CIV3_DIR` the
-//! generated-map test does nothing.
+//! Both scoring modes and their detail arrays on every tile of seven
+//! generated maps, plus exact rejection boundaries on a known viable site.
+//! Requires the game's default rules from CIV3_DIR.
 
 use std::fmt::Write as _;
 
@@ -22,90 +20,6 @@ use crate::testing::{Headless, files, game_path};
 
 const CITY_AREA: u32 = 1 << 17;
 const UNTOUCHED_DETAILS: [i32; 11] = [0x7777; 11];
-const OUTPUT_HEADER: &str = "# Details are food, shields, commerce, fresh water, sea, luxuries,\n\
-# food+shields, food+commerce, rich, some, and barren, in that order.\n\
-# 30583 is the 0x7777 sentinel: an early return left that array untouched.\n\n";
-
-/// A small fixed cross-section of every generated map: each combination of the
-/// two marks, an unmarked site, and a fussy early return. The extra samples
-/// cover a map boundary and natural foreign-count rejection on either side of
-/// its limit. Indices are map tile indices, and labels explain each sample's
-/// purpose in the expected output.
-const SAMPLES: [(&str, &[(i32, &str)]); 7] = [
-	(
-		"standard_random",
-		&[
-			(3086, "ordinary"),
-			(3937, "city-area"),
-			(2986, "territory"),
-			(1424, "city-area+territory"),
-			(1092, "fussy-early-return"),
-			(0, "water-at-origin"),
-		],
-	),
-	(
-		"tiny_archipelago",
-		&[
-			(961, "ordinary"),
-			(563, "city-area"),
-			(720, "territory"),
-			(962, "city-area+territory"),
-			(630, "fussy-early-return"),
-			(1590, "foreign-below-limit-3"),
-			(839, "foreign-limit-4"),
-		],
-	),
-	(
-		"large_continents",
-		&[
-			(2119, "ordinary"),
-			(1669, "city-area"),
-			(2183, "territory"),
-			(7430, "city-area+territory"),
-			(2247, "fussy-early-return"),
-		],
-	),
-	(
-		"small_pangaea_tiles",
-		&[
-			(2186, "ordinary"),
-			(1067, "city-area"),
-			(918, "territory"),
-			(1116, "city-area+territory"),
-			(1024, "fussy-early-return"),
-		],
-	),
-	(
-		"standard_random_tiles",
-		&[
-			(1471, "ordinary"),
-			(1522, "city-area"),
-			(3019, "territory"),
-			(3118, "city-area+territory"),
-			(1520, "fussy-early-return"),
-		],
-	),
-	(
-		"narrow_wet",
-		&[
-			(1110, "ordinary"),
-			(430, "city-area"),
-			(467, "territory"),
-			(577, "city-area+territory"),
-			(184, "fussy-early-return"),
-		],
-	),
-	(
-		"wide_continents_tiles",
-		&[
-			(1936, "ordinary"),
-			(2418, "city-area"),
-			(1941, "territory"),
-			(2656, "city-area+territory"),
-			(1218, "fussy-early-return"),
-		],
-	),
-];
 
 /// Tiles marked as in cities' areas and claimed, as a city would leave
 /// them: every 7th tile's area bit, every 11th tile's territory.
@@ -122,24 +36,22 @@ fn mark(gs: &mut GameState) {
 	}
 }
 
-fn tile_xy(gs: &GameState, i: i32) -> (i32, i32) {
-	let half = gs.scenario.map.width >> 1;
-	let y = i / half;
-	((y & 1) + (i % half) * 2, y)
-}
-
-fn samples(gs: &mut GameState, samples: &[(i32, &str)]) -> String {
-	let mut out = String::new();
-	for &(i, label) in samples {
-		let (x, y) = tile_xy(gs, i);
-		let (mut plain_details, mut fussy_details) = (UNTOUCHED_DETAILS, UNTOUCHED_DETAILS);
-		let plain = Game::city_site_value(gs, x, y, -1, false, Some(&mut plain_details));
-		let fussy = Game::city_site_value(gs, x, y, -1, true, Some(&mut fussy_details));
+/// Most tiles are blocked before either call writes its details. Spell out
+/// that result once, preserving any partial writes on a rejected site.
+fn site_values(gs: &mut GameState, name: &str, out: &mut String) {
+	writeln!(
+		out,
+		"[{name}] tile x,y rivers territory resource landmass overlays terrain features | plain fussy"
+	)
+	.unwrap();
+	for i in 0..i32::from(gs.scenario.map.tile_count) {
+		let p = gs.scenario.map.tile_coords(i, "city site test");
 		let t = &gs.tiles[gs.scenario.map.tile_unchecked(i)];
-		writeln!(out, "{label} tile={i} xy={x},{y}").unwrap();
-		writeln!(
+		write!(
 			out,
-			"  tile rivers={} territory={} resource={} landmass={} overlays={} terrain_flags={} features={}",
+			"{i} {},{} {} {} {} {} {} {} {} |",
+			p.x,
+			p.y,
 			t.rivers,
 			t.territory,
 			t.resource,
@@ -149,11 +61,23 @@ fn samples(gs: &mut GameState, samples: &[(i32, &str)]) -> String {
 			t.flags[Tile::FEATURES]
 		)
 		.unwrap();
-		writeln!(out, "  values plain={plain} fussy={fussy}").unwrap();
-		writeln!(out, "  plain_details={plain_details:?}").unwrap();
-		writeln!(out, "  fussy_details={fussy_details:?}").unwrap();
+		let mut plain = UNTOUCHED_DETAILS;
+		let mut fussy = UNTOUCHED_DETAILS;
+		let a = Game::city_site_value(gs, p.x, p.y, -1, false, Some(&mut plain));
+		let b = Game::city_site_value(gs, p.x, p.y, -1, true, Some(&mut fussy));
+		if (a, b) == (0, 0) && plain == UNTOUCHED_DETAILS && fussy == UNTOUCHED_DETAILS {
+			out.push_str(" blocked\n");
+			continue;
+		}
+		write!(out, " {a} {b} plain={plain:?}").unwrap();
+		if fussy == UNTOUCHED_DETAILS {
+			out.push_str(" fussy=untouched\n");
+		} else if fussy == plain {
+			out.push_str(" fussy=same\n");
+		} else {
+			writeln!(out, " fussy={fussy:?}").unwrap();
+		}
 	}
-	out
 }
 
 /// Evaluates a site with exact city-area and foreign counts in its 21-tile
@@ -197,10 +121,10 @@ fn value_with_marks(
 /// Nine city-area tiles and three foreign tiles are accepted; ten and four are
 /// rejected. Rejection leaves the caller's details untouched.
 fn assert_rejection_thresholds(gs: &mut GameState, i: i32) {
-	let (x, y) = tile_xy(gs, i);
+	let site = gs.scenario.map.tile_coords(i, "city site test");
 	for (areas, foreign, accepted) in [(9, 0, true), (10, 0, false), (0, 3, true), (0, 4, false)] {
 		let mut details = UNTOUCHED_DETAILS;
-		let value = value_with_marks(gs, x, y, areas, foreign, &mut details);
+		let value = value_with_marks(gs, site.x, site.y, areas, foreign, &mut details);
 		let context = format!("{areas} city-area tiles and {foreign} foreign tiles");
 		if accepted {
 			assert!(value > 0, "{context}");
@@ -245,20 +169,22 @@ fn site_values_match_expected() {
 	let loaded = Scenario::load_file(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
 	assert_eq!(loaded, 0, "the default rules' load");
 
-	let mut actual = String::from(OUTPUT_HEADER);
-	for (case_number, (c, (name, selected))) in CASES.iter().zip(SAMPLES).enumerate() {
-		assert_eq!(c.name, name);
-		set_up(&mut cx, c);
-		run(&mut cx, c);
+	let mut actual = String::from(
+		"Details: food, shields, commerce, fresh water, sea, luxuries, food+shields, food+commerce, rich, some, barren\n\
+		blocked = both scores zero and both detail arrays untouched\n",
+	);
+	for case in &CASES {
+		set_up(&mut cx, case);
+		run(&mut cx, case);
 		mark(cx.gs);
-		if case_number != 0 {
-			actual.push('\n');
-		}
-		writeln!(actual, "[{name}]").unwrap();
-		actual.push_str(&samples(cx.gs, selected));
-		if name == "standard_random" {
+		site_values(cx.gs, case.name, &mut actual);
+		if case.name == "standard_random" {
 			assert_rejection_thresholds(cx.gs, 3086);
 		}
 	}
-	assert_eq!(actual, include_str!("expected_site_values.txt"));
+	crate::testing::assert_expected(
+		"expected_site_values.txt",
+		&actual,
+		include_str!("expected_site_values.txt"),
+	);
 }

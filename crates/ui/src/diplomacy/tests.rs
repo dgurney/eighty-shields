@@ -343,7 +343,7 @@ fn lists_and_deal_texts_match_expected() {
 			std::fs::write(texts.join(format!("{file}.txt")), &out).unwrap();
 		}
 		let actual = String::from_utf8(out).unwrap();
-		assert_eq!(actual, expected, "{file}");
+		civ3_game::testing::assert_expected(file, &actual, expected);
 	}
 }
 

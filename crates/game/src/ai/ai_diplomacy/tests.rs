@@ -44,10 +44,7 @@ fn gold_makeweights_match_expected() {
 			}
 		}
 	}
-	for (line, (got, want)) in s.lines().zip(EXPECTED_GOLD.lines()).enumerate() {
-		assert_eq!(got, want, "line {}", line + 1);
-	}
-	assert_eq!(s.lines().count(), EXPECTED_GOLD.lines().count());
+	crate::testing::assert_expected("expected_gold.txt", &s, EXPECTED_GOLD);
 }
 
 /// Player 1's markup of values to player 2 without its attitude, haggling
@@ -74,8 +71,5 @@ fn markups_match_expected() {
 			}
 		}
 	}
-	for (line, (got, want)) in s.lines().zip(EXPECTED_MARKUP.lines()).enumerate() {
-		assert_eq!(got, want, "line {}", line + 1);
-	}
-	assert_eq!(s.lines().count(), EXPECTED_MARKUP.lines().count());
+	crate::testing::assert_expected("expected_markup.txt", &s, EXPECTED_MARKUP);
 }

@@ -120,17 +120,6 @@ fn ring_text(ring: &civ3_game::player::Ring) -> String {
 	format!("start={} count={} items=[{items}]", ring.start, ring.count)
 }
 
-fn assert_readable(behavior: &str, actual: &str, expected: &str) {
-	for (line, (actual, expected)) in actual.lines().zip(expected.lines()).enumerate() {
-		assert_eq!(actual, expected, "{behavior}, line {}", line + 1);
-	}
-	assert_eq!(
-		actual.lines().count(),
-		expected.lines().count(),
-		"{behavior}: line count"
-	);
-}
-
 fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	let me = cx.ui.screen_player();
 	let tree = cx.ui.tech_tree.id;
@@ -573,47 +562,29 @@ fn advisors_compute_and_draw_saves() {
 		assert_eq!(me, 1, "{file}: expected screen player 1");
 		probe(cx, file, &expected, &mut actual);
 	}
-	let expectations = [
-		(
-			"tech rows",
-			"tech_rows.txt",
-			actual.rows.as_str(),
-			include_str!("save_tests/tech_rows.txt"),
-		),
-		(
-			"research queues",
-			"research_queues.txt",
-			actual.queue.as_str(),
-			include_str!("save_tests/research_queues.txt"),
-		),
-		(
-			"hit tests",
-			"hit_tests.txt",
-			actual.hits.as_str(),
-			include_str!("save_tests/hit_tests.txt"),
-		),
-		(
-			"trade results and advice",
-			"trade.txt",
-			actual.trade.as_str(),
-			include_str!("save_tests/trade.txt"),
-		),
-		(
-			"condition evaluation",
-			"conditions.txt",
-			actual.evaluate.as_str(),
-			include_str!("save_tests/conditions.txt"),
-		),
-	];
-	// Opt-in regeneration keeps ordinary test runs read-only.
-	if std::env::var_os("CIV3R_WRITE_ADVISOR_EXPECTED").is_some() {
-		let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/advisors/save_tests");
-		for (_, name, contents, _) in &expectations {
-			std::fs::write(directory.join(name), contents).unwrap();
-		}
-		return;
-	}
-	for (behavior, _, actual, expected) in expectations {
-		assert_readable(behavior, actual, expected);
-	}
+	civ3_game::testing::assert_expected(
+		"tech_rows.txt",
+		&actual.rows,
+		include_str!("save_tests/tech_rows.txt"),
+	);
+	civ3_game::testing::assert_expected(
+		"research_queues.txt",
+		&actual.queue,
+		include_str!("save_tests/research_queues.txt"),
+	);
+	civ3_game::testing::assert_expected(
+		"hit_tests.txt",
+		&actual.hits,
+		include_str!("save_tests/hit_tests.txt"),
+	);
+	civ3_game::testing::assert_expected(
+		"trade.txt",
+		&actual.trade,
+		include_str!("save_tests/trade.txt"),
+	);
+	civ3_game::testing::assert_expected(
+		"conditions.txt",
+		&actual.evaluate,
+		include_str!("save_tests/conditions.txt"),
+	);
 }

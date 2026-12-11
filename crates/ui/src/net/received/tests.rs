@@ -1,6 +1,6 @@
 //! Checks received-message handlers, network-object resets, and non-host setup
 //! message handling on a committed save against the labeled fields and arrays
-//! in `tests/readable.txt`. Skipped without `CIV3_DIR`.
+//! in `tests/expected.txt`. Skipped without `CIV3_DIR`.
 
 use std::fmt::Debug;
 use std::path::Path;
@@ -477,16 +477,9 @@ fn received_handlers_match_expected() {
 		CHILD_SAVE,
 		&[SAVE],
 	);
-	let expected: Vec<&str> = include_str!("tests/readable.txt").lines().collect();
-	for (k, (got, want)) in lines.iter().zip(&expected).enumerate() {
-		let case = got.split_whitespace().next().unwrap_or("unknown");
-		let expected_case = want.split_whitespace().next().unwrap_or("unknown");
-		assert_eq!(
-			got,
-			want,
-			"case {case} (expected {expected_case}), output line {}",
-			k + 1
-		);
-	}
-	assert_eq!(lines.len(), expected.len(), "state dump line count");
+	civ3_game::testing::assert_lines(
+		"received",
+		lines,
+		include_str!("tests/expected.txt").lines(),
+	);
 }

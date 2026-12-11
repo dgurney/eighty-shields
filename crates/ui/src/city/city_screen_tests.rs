@@ -114,12 +114,10 @@ fn city_screen_and_governor() {
 		CHILD_SAVE,
 		&SAVES,
 	);
-	let actual = lines.join("\n");
-	let expected: Vec<&str> = include_str!("city_screen_tests/expected.txt")
+	let expected = include_str!("city_screen_tests/expected.txt")
 		.lines()
-		.filter(|l| !l.starts_with('#') && !l.is_empty())
-		.collect();
-	assert_eq!(actual, expected.join("\n"));
+		.filter(|l| !l.starts_with('#') && !l.is_empty());
+	civ3_game::testing::assert_lines("city_screen_tests/expected.txt", lines, expected);
 }
 
 /// The save loaded in this process, then all its texts' readable lines.
@@ -461,10 +459,8 @@ fn city_screen_draws_saves() {
 		DRAW_CHILD_SAVE,
 		&names,
 	);
-	let actual = lines.join("\n");
-	let expected: Vec<&str> = include_str!("city_screen_tests/draws.txt")
+	let expected = include_str!("city_screen_tests/draws.txt")
 		.lines()
-		.filter(|l| !l.starts_with('#') && !l.is_empty())
-		.collect();
-	assert_eq!(actual, expected.join("\n"));
+		.filter(|l| !l.starts_with('#') && !l.is_empty());
+	civ3_game::testing::assert_lines("city_screen_tests/draws.txt", lines, expected);
 }

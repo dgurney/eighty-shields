@@ -3205,6 +3205,10 @@ mod tests {
 				writeln!(out, "command {w} {k} {:08x}", MainGui::command_at(w, k)).unwrap();
 			}
 		}
-		assert_eq!(out, include_str!("main_gui_expected.txt"));
+		civ3_game::testing::assert_expected(
+			"main_gui_expected.txt",
+			&out,
+			include_str!("main_gui_expected.txt"),
+		);
 	}
 }

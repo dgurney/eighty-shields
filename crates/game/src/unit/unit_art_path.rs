@@ -343,9 +343,10 @@ mod tests {
 			}
 		}
 		assert!(ui.errors.is_empty(), "every entry is the file's");
-		assert_eq!(
+		crate::testing::assert_expected(
+			"unit_type_paths_expected.txt",
 			std::str::from_utf8(&out).unwrap(),
-			include_str!("unit_type_paths_expected.txt")
+			include_str!("unit_type_paths_expected.txt"),
 		);
 	}
 }

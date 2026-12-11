@@ -739,10 +739,10 @@ mod tests {
 		out += &lists(cx.es);
 
 		assert!(ui.errors.is_empty(), "every entry is the file's");
-		let expected = include_str!("unit_art_expected.txt");
-		for (line, (got, want)) in out.lines().zip(expected.lines()).enumerate() {
-			assert_eq!(got, want, "line {}", line + 1);
-		}
-		assert_eq!(out, expected);
+		crate::testing::assert_expected(
+			"unit_art_expected.txt",
+			&out,
+			include_str!("unit_art_expected.txt"),
+		);
 	}
 }

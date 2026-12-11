@@ -117,7 +117,5 @@ fn city_parts_draw_saves() {
 		CHILD_SAVE,
 		&names,
 	);
-	let actual = lines.join("\n");
-	let expected = include_str!("expected.txt").trim_end();
-	assert_eq!(actual, expected);
+	civ3_game::testing::assert_lines("city_draw", lines, include_str!("expected.txt").lines());
 }

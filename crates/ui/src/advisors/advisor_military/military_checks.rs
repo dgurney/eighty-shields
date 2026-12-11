@@ -61,14 +61,10 @@ fn military_advisor_and_spaceship_checks() {
 		CHILD_SAVE,
 		&SAVES,
 	);
-	let expected: Vec<&str> = include_str!("military_checks.txt")
+	let expected = include_str!("military_checks.txt")
 		.lines()
-		.filter(|l| !l.starts_with('#') && !l.is_empty())
-		.collect();
-	for (k, (actual, expected)) in lines.iter().zip(&expected).enumerate() {
-		assert_eq!(actual, expected, "line {}", k + 1);
-	}
-	assert_eq!(lines.len(), expected.len());
+		.filter(|l| !l.starts_with('#') && !l.is_empty());
+	civ3_game::testing::assert_lines("military_checks.txt", lines, expected);
 }
 
 fn screen<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MilitaryAdvisor {
@@ -93,14 +89,26 @@ fn rows_text(rows: &UnitRows) -> String {
 	);
 	for (index, row) in rows.rows.iter().enumerate() {
 		if !row.listed {
+			assert_eq!(
+				(row.r#type, row.count, row.units.len()),
+				(-1, 0, 0),
+				"unlisted row {index}"
+			);
 			continue;
 		}
-		let units: Vec<i32> = row
-			.units
-			.iter()
-			.copied()
-			.take(row.count.max(0) as usize)
-			.collect();
+		// The list reserves ten slots at a time, keeping one spare.
+		let used = row.count as usize;
+		let slots = if used == 0 {
+			0
+		} else {
+			used.div_ceil(9) * 9 + 1
+		};
+		assert_eq!(row.units.len(), slots, "allocated slots for row {index}");
+		let (units, unused) = row.units.split_at(used);
+		assert!(
+			unused.iter().all(|&id| id == 0),
+			"unused slots for row {index}: {unused:?}"
+		);
 		write!(
 			text,
 			" row={index} type={} count={} units={units:?}",

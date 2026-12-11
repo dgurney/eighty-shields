@@ -1,5 +1,5 @@
 //! Checks multiplayer message senders on a committed save against the labeled
-//! byte dumps in `tests/readable.txt`.
+//! byte dumps in `tests/expected.txt`.
 //!
 //! Loads the save as session host with a started network game (type 2, step
 //! 10, records 1 and 2 mapped to the local loopback player), invokes each
@@ -361,16 +361,5 @@ fn senders_match_expected() {
 		CHILD_SAVE,
 		&[SAVE],
 	);
-	let expected: Vec<&str> = include_str!("tests/readable.txt").lines().collect();
-	for (k, (got, want)) in lines.iter().zip(&expected).enumerate() {
-		let case = got.split_whitespace().next().unwrap_or("unknown");
-		let expected_case = want.split_whitespace().next().unwrap_or("unknown");
-		assert_eq!(
-			got,
-			want,
-			"case {case} (expected {expected_case}), output line {}",
-			k + 1
-		);
-	}
-	assert_eq!(lines.len(), expected.len(), "message dump line count");
+	civ3_game::testing::assert_lines("senders", lines, include_str!("tests/expected.txt").lines());
 }

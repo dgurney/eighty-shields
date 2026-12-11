@@ -438,7 +438,7 @@ mod tests {
 		let bytes = std::fs::read(conquests.join("LSANS.TTF")).unwrap();
 		let mut fonts = Fonts::new();
 		fonts.register(Arc::new(Face::new(bytes).unwrap()));
-		let baseline = include_str!("fonts_lucida_sans_expected.txt");
+		let baseline = include_str!("fonts_lucida_sans_expected.txt").replace("\r\n", "\n");
 
 		// Check every size, style, and CP1252 byte against FreeType v35's layout.
 		for size in 6..=42 {
@@ -450,7 +450,7 @@ mod tests {
 					fonts.create(b"Lucida Sans", size, style & 1 != 0, style & 2 != 0, false);
 				let font = fonts.instance(handle).unwrap();
 				let section =
-					baseline_section(baseline, &format!("layout size={size} style={name}"));
+					baseline_section(&baseline, &format!("layout size={size} style={name}"));
 				let mut lines = section.lines();
 				let expected_metrics: Vec<i32> = lines
 					.next()
@@ -517,7 +517,7 @@ mod tests {
 				"geometry for byte {byte}, size {size}, mono {mono}",
 			);
 			let section = baseline_section(
-				baseline,
+				&baseline,
 				&format!("mask size={size} byte={byte:02x} mono={mono}"),
 			);
 			let expected_coverage: Vec<u8> = section

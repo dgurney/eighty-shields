@@ -155,7 +155,5 @@ fn aerial_city_view_draws_saves() {
 		CHILD_SAVE,
 		&names,
 	);
-	let actual = lines.join("\n");
-	let expected = include_str!("expected.txt").trim_end();
-	assert_eq!(actual, expected);
+	civ3_game::testing::assert_lines("aerial_view", lines, include_str!("expected.txt").lines());
 }

@@ -325,9 +325,9 @@ fn advisor_calculations() {
 		let cx = &mut UiCx::new(&mut s.gs, &mut s.es, &mut ui);
 		dump(cx, save, &mut out);
 	}
-	let expected = include_str!("advisor_checks.txt");
-	for (k, (actual, expected)) in out.lines().zip(expected.lines()).enumerate() {
-		assert_eq!(actual, expected, "line {}", k + 1);
-	}
-	assert_eq!(out.lines().count(), expected.lines().count());
+	civ3_game::testing::assert_expected(
+		"advisor_checks.txt",
+		&out,
+		include_str!("advisor_checks.txt"),
+	);
 }

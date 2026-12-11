@@ -380,25 +380,25 @@ fn civilopedia_and_diplomacy_checks() {
 	let diplomacy_lines = diplomacy(cx);
 
 	assert_eq!(count, 480);
-	assert_eq!(
-		entry_lines.join("\n"),
-		include_str!("civilopedia_entries_expected.txt").trim_end(),
-		"the entries"
+	civ3_game::testing::assert_lines(
+		"civilopedia_entries_expected.txt",
+		entry_lines,
+		include_str!("civilopedia_entries_expected.txt").lines(),
 	);
-	assert_eq!(
-		page_lines.join("\n"),
-		include_str!("civilopedia_pages_expected.txt").trim_end(),
-		"the pages"
+	civ3_game::testing::assert_lines(
+		"civilopedia_pages_expected.txt",
+		page_lines,
+		include_str!("civilopedia_pages_expected.txt").lines(),
 	);
-	assert_eq!(
-		navigation_lines.join("\n"),
-		include_str!("civilopedia_navigation_expected.txt").trim_end(),
-		"the navigation"
+	civ3_game::testing::assert_lines(
+		"civilopedia_navigation_expected.txt",
+		navigation_lines,
+		include_str!("civilopedia_navigation_expected.txt").lines(),
 	);
-	assert_eq!(
-		diplomacy_lines.join("\n"),
-		include_str!("civilopedia_diplomacy_expected.txt").trim_end(),
-		"the diplomacy screen's art"
+	civ3_game::testing::assert_lines(
+		"civilopedia_diplomacy_expected.txt",
+		diplomacy_lines,
+		include_str!("civilopedia_diplomacy_expected.txt").lines(),
 	);
 
 	// Its entries freed with it: the 17 sections' lists, and the scroll bar

@@ -263,6 +263,39 @@ mod tests {
 		assert!(move_queued(&gs, 2));
 	}
 
+	// Only the first six animations and four moves have been queued. Inserts
+	// and removals must leave the rest of the parallel arrays untouched.
+	fn check_unused_slots(q: &Queues) {
+		macro_rules! check_tail {
+			($field:ident, $first:expr, $empty:expr) => {
+				for i in $first..QUEUE_ENTRIES {
+					assert_eq!(q.$field[i], $empty, "{}[{i}]", stringify!($field));
+				}
+			};
+		}
+		check_tail!(unit, 6, -1);
+		check_tail!(kind, 6, 0);
+		check_tail!(player, 6, -1);
+		check_tail!(time, 6, 0);
+		check_tail!(started, 6, 0);
+		check_tail!(played, 0, 0);
+		check_tail!(flag_b, 6, 0);
+		check_tail!(action, 6, -1);
+		check_tail!(by, 6, -1);
+		check_tail!(facing, 6, -1);
+		check_tail!(byte_38268, 6, 0);
+		check_tail!(other, 6, 0);
+		check_tail!(move_unit, 4, -1);
+		check_tail!(move_x, 4, -1);
+		check_tail!(move_y, 4, -1);
+		check_tail!(move_step, 4, 0);
+		check_tail!(move_time, 4, 0);
+		check_tail!(move_follow, 4, 0);
+		check_tail!(move_started, 0, 0);
+		check_tail!(move_fast, 0, 0);
+		check_tail!(move_done, 0, 0);
+	}
+
 	/// Verifies every queue field after a scripted sequence of inserts (including
 	/// a started entry), moves (including a mid-queue removal), forgets, and a
 	/// reset.
@@ -291,7 +324,6 @@ mod tests {
 		assert_eq!(&q.player[..6], &[0, 2, -1, 3, 1, 3]);
 		assert_eq!(&q.time[..7], &[100, 50, 200, 250, 300, 300, 0]);
 		assert_eq!(&q.started[..6], &[1, 0, 0, 0, 0, 0]);
-		assert_eq!(&q.played[..6], &[0; 6]);
 		assert_eq!(&q.flag_b[..6], &[0, 1, 0, 0, 1, 0]);
 		assert_eq!(&q.action[..6], &[-1, 5, -1, -1, -1, -1]);
 		assert_eq!(&q.by[..6], &[-1, 6, -1, -1, 9, -1]);
@@ -304,8 +336,7 @@ mod tests {
 		assert_eq!(&q.move_step[..4], &[6, 2, 5, 3]);
 		assert_eq!(&q.move_time[..5], &[50, 100, 150, 300, 0]);
 		assert_eq!(&q.move_follow[..4], &[3, 5, 2, 1]);
-		assert_eq!(&q.move_fast[..4], &[0; 4]);
-		assert_eq!(&q.move_done[..4], &[0; 4]);
+		check_unused_slots(q);
 		assert_eq!(q.moves_changed, 1);
 
 		forget_unit(&mut gs, 3);
@@ -323,6 +354,13 @@ mod tests {
 		assert_eq!(&q.move_step[..4], &[6, 0, 5, 3]);
 		assert_eq!(&q.move_time[..4], &[50, 0, 150, 300]);
 		assert_eq!(&q.move_follow[..4], &[3, 0, 2, 1]);
+		assert_eq!(&q.flag_b[..6], &[0, 1, 0, 0, 1, 0]);
+		assert_eq!(&q.by[..6], &[-1, 6, -1, -1, 9, -1]);
+		assert_eq!(&q.facing[..6], &[-1, 7, -1, -1, 4, -1]);
+		assert_eq!(&q.byte_38268[..6], &[0, 1, 0, 0, 0, 0]);
+		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
+		assert_eq!(q.moves_changed, 1);
+		check_unused_slots(q);
 		assert_eq!(
 			(
 				animation_queued(&gs, 3),
@@ -356,6 +394,7 @@ mod tests {
 		assert!(q.move_fast.iter().all(|&v| v == 0));
 		assert!(q.move_done.iter().all(|&v| v == 0));
 		assert_eq!(q.moves_changed, 0);
+		assert!(q.other[6..].iter().all(|&v| v == 0));
 		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
 	}
 

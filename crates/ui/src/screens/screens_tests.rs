@@ -85,11 +85,10 @@ fn screens_compute_and_draw() {
 		CHILD_CASE,
 		&CASES,
 	);
-	let expected: Vec<&str> = include_str!("screens_tests/expected.txt")
+	let expected = include_str!("screens_tests/expected.txt")
 		.lines()
-		.filter(|l| !l.is_empty())
-		.collect();
-	assert_eq!(lines.join("\n"), expected.join("\n"));
+		.filter(|l| !l.is_empty());
+	civ3_game::testing::assert_lines("screens_tests/expected.txt", lines, expected);
 }
 
 fn hex(v: u64) -> String {

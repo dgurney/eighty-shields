@@ -662,23 +662,6 @@ mod tests {
 			("stamp comparable", "true"),
 		];
 		let base = key(&fields);
-		assert_eq!(key(&fields), base, "the same fields have the same key");
-		let equivalent = [
-			("kind", "session"),
-			("session", "sp/a"),
-			("definition", "d"),
-			("expected", "e"),
-			("executable", "x"),
-			("tester", "t"),
-			("environment", "v"),
-			("game", "g"),
-			("stamp comparable", "true"),
-		];
-		assert_eq!(
-			key(&equivalent),
-			base,
-			"equivalent fields have the same key"
-		);
 		for k in 0..fields.len() {
 			let mut changed = fields;
 			let other = format!("{}'", fields[k].1);

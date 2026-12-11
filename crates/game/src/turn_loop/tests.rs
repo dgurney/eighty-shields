@@ -1,7 +1,5 @@
 //! Behavior tests for turn dates, tutorial lessons, culture leaders, power
-//! rankings, victory conditions, and `conquests.ini` preferences. Broad
-//! preference reads and writes use labeled, readable expected output; the
-//! other rules use focused cases with explicit results.
+//! rankings, victory conditions, and `conquests.ini` preferences.
 
 use std::fmt::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -15,10 +13,11 @@ use crate::biq::unit_type::UnitType;
 use crate::city::{City, CityRef};
 use crate::engine::dataio::BlockOwner;
 use crate::game::{Date, Game};
+use crate::id_list::{IdList, ListItem};
 use crate::map::Tile;
 use crate::prefs;
-use crate::state::{Cx, GameState};
-use crate::testing::{Headless, files};
+use crate::state::{Cx, GameState, find_city};
+use crate::testing::{Headless, Lcg, files};
 use crate::turn_loop::{CULTURE_LEADER, mark_culture_leaders};
 use crate::tutorial::Tutorial;
 use crate::unit::Unit;
@@ -35,7 +34,7 @@ fn add_city(gs: &mut GameState, id: i32, owner: u8) -> CityRef {
 }
 
 fn quoted(bytes: &[u8]) -> String {
-	format!("{:?}", String::from_utf8_lossy(bytes))
+	format!("{:?}", std::str::from_utf8(bytes).unwrap())
 }
 
 fn append_setup_snapshot(out: &mut String, label: &str, gs: &GameState) {
@@ -402,24 +401,190 @@ fn power_ranking_breaks_point_ties_by_player_order() {
 	);
 }
 
+/// The list's objects left out of it, as though it never held them.
+fn forget<H: ListItem>(list: &mut IdList<H>) {
+	let capacity = list.capacity as usize;
+	if let Some(slots) = list.slots.as_mut() {
+		for slot in slots.iter_mut().take(capacity) {
+			slot.item = None;
+			slot.next_free = -1;
+		}
+	}
+	list.last = -1;
+	list.free_head = -1;
+	list.free_count = 0;
+}
+
 #[test]
-fn deterministic_victory_fixture_has_an_explicit_final_result() {
+fn generated_dates() {
 	let mut es = Box::new(EngineState::new());
-	let mut gs = GameState::new(&mut es);
-	let mut ui = Headless::default();
-	let mut state = 0x1357_9bdf;
-	let mut cx = Cx {
-		gs: &mut gs,
-		es: &mut es,
-		ui: &mut ui,
-	};
-	// Exercise every generated case without using its checksum as the
-	// expectation: the final game state is directly observable.
-	let _ = crate::victory::tests::digest(&mut cx, &mut state);
-	assert_eq!(
-		(cx.gs.game.end_kind, cx.gs.game.winner),
-		(Game::END_NONE, -1),
-		"final case of the deterministic victory fixture"
+	let gs = &mut GameState::new(&mut es);
+	let mut r = Lcg::new(0x1357_9bdf);
+	let mut actual = String::new();
+	for case in 0..300 {
+		let setup = &mut gs.scenario.game_setup;
+		setup.start_year = (r.next() % 8000) as i32 - 4000;
+		setup.start_month = (r.next() % 14) as i32;
+		setup.start_week = (r.next() % 54) as i32;
+		setup.base_time_unit = (r.next() % 4) as i32;
+		for (turns, units) in setup
+			.turns_per_timescale_part
+			.iter_mut()
+			.zip(&mut setup.time_units_per_turn)
+		{
+			*turns = (r.next() % 120) as i32;
+			*units = (r.next() % 60) as i32;
+		}
+		let mut d = Date::new(gs, BlockOwner::Frame, 0);
+		d.unit = (r.next() % 4) as i32;
+		let turn = (r.next() % 1200) as i32 - 100;
+		d.set_turn(gs, turn);
+		writeln!(
+			actual,
+			"case={case} unit={} turn={turn} year={} month={} week={}",
+			d.unit, d.year, d.month, d.week
+		)
+		.unwrap();
+	}
+	crate::testing::assert_expected(
+		"expected_dates.txt",
+		&actual,
+		include_str!("expected_dates.txt"),
+	);
+}
+
+#[test]
+fn generated_lessons() {
+	let mut es = Box::new(EngineState::new());
+	let gs = &mut GameState::new(&mut es);
+	let mut r = Lcg::new(0x9bb5_d96f);
+	let mut actual = String::new();
+	for case in 0..400 {
+		for given in &mut gs.tutorial.given {
+			*given = i32::from(r.next().is_multiple_of(5));
+		}
+		let mut site = [0i32; 11];
+		for v in &mut site {
+			*v = (r.next() % 7) as i32;
+		}
+		let (lesson, other) = gs.tutorial.city_site_kind(&site);
+		writeln!(
+			actual,
+			"case={case} site={site:?} lesson={lesson} other={other:?}"
+		)
+		.unwrap();
+	}
+	gs.scenario.unit_types_resize(25);
+	for t in gs.scenario.unit_types.as_mut().unwrap() {
+		for required in &mut t.required_resources {
+			*required = (r.next() % 12) as i32 - 1;
+		}
+	}
+	for g in -2..13 {
+		writeln!(
+			actual,
+			"resource={g} first_unit={:?}",
+			Tutorial::unit_type_needing(gs, g)
+		)
+		.unwrap();
+	}
+	crate::testing::assert_expected(
+		"expected_lessons.txt",
+		&actual,
+		include_str!("expected_lessons.txt"),
+	);
+}
+
+#[test]
+fn generated_rankings() {
+	let mut es = Box::new(EngineState::new());
+	let gs = &mut GameState::new(&mut es);
+	let mut r = Lcg::new(0x2242_1ea2);
+	let mut actual = String::new();
+	gs.scenario.resource_count = 0;
+	gs.scenario.building_count = 0;
+	let types = 18;
+	gs.scenario.unit_types_resize(types);
+	for u in gs.scenario.unit_types.as_mut().unwrap() {
+		u.unit_class = (r.next() % 5) as i32 - 1;
+		u.attack = (r.next() % 30) as i32;
+		u.defence = (r.next() % 30) as i32;
+		u.bombard_strength = (r.next() % 20) as i32;
+		u.abilities = r.next() & 0x10;
+	}
+	for case in 0..6 {
+		gs.game.player_bits = (r.next() << 8 ^ r.next()) | 1;
+		for (p, pl) in gs.players.iter_mut().enumerate() {
+			pl.id = p as i32;
+			pl.city_count = (r.next() % 12) as i32;
+			pl.gold_key = (r.next() % 2000) as i32 - 100;
+			pl.gold_rest = (r.next() % 50) as i32;
+			pl.culture.per_turn = (r.next() % 200) as i32 - 20;
+			pl.tech_count = (r.next() % 60) as i32;
+			pl.unknown_24 = r.next() as i32;
+			pl.unknown_28 = r.next() as i32;
+			let counts = pl
+				.unit_type_counts
+				.get_or_insert_with(|| vec![0; types as usize]);
+			for c in counts.iter_mut() {
+				*c = (r.next() % 4) as i16;
+			}
+		}
+		let cities = (r.next() % 40) as i32;
+		for i in 0..cities {
+			if r.next().is_multiple_of(5) {
+				continue;
+			}
+			let city = gs.cities.insert(City::default());
+			let c = &mut gs.cities[city];
+			c.owner = (r.next() % 32) as u8;
+			c.status = r.next();
+			c.culture_income = (r.next() % 6) as i32;
+			for culture in &mut c.culture {
+				*culture = (r.next() % 50) as i32;
+			}
+			gs.city_list.put(&mut gs.deferred_deletions, i, city);
+		}
+		let units = (r.next() % 60) as i32;
+		for i in 0..units {
+			if r.next().is_multiple_of(6) {
+				continue;
+			}
+			let unit = gs.units.insert(Unit::default());
+			let u = &mut gs.units[unit];
+			u.owner = (r.next() % 32) as i32;
+			u.r#type = (r.next() % types as u32) as i32;
+			u.x = -1;
+			u.y = -1;
+			gs.unit_list.put(&mut gs.deferred_deletions, i, unit);
+		}
+		mark_culture_leaders(gs);
+		for i in 0..=gs.city_list.last {
+			let status = find_city(gs, i).map(|c| gs.cities[c].status);
+			writeln!(actual, "case={case} city={i} status={status:?}").unwrap();
+		}
+		Game::power_ranking(gs);
+		for (p, player) in gs.players.iter().enumerate() {
+			writeln!(
+				actual,
+				"case={case} player={p} rank={} points={}",
+				player.unknown_24, player.unknown_28
+			)
+			.unwrap();
+		}
+		writeln!(
+			actual,
+			"case={case} players_by_rank={:?}",
+			gs.game.players_by_rank
+		)
+		.unwrap();
+		forget(&mut gs.city_list);
+		forget(&mut gs.unit_list);
+	}
+	crate::testing::assert_expected(
+		"expected_rankings.txt",
+		&actual,
+		include_str!("expected_rankings.txt"),
 	);
 }
 
@@ -500,10 +665,12 @@ fn space_race_requires_every_spaceship_part() {
 			for player in gs.players.iter_mut() {
 				player.spaceship_parts = Some(vec![0; 2]);
 			}
-			gs.players[1].spaceship_parts = Some(vec![1, 2]);
-			gs.players[2].spaceship_parts = Some(vec![1, 1]);
+			// The incomplete ship is checked first so ignoring its last
+			// missing part would award the wrong player.
+			gs.players[1].spaceship_parts = Some(vec![1, 1]);
+			gs.players[2].spaceship_parts = Some(vec![1, 2]);
 		},
-		(Game::END_SPACE_RACE, 1),
+		(Game::END_SPACE_RACE, 2),
 	);
 }
 
@@ -752,16 +919,26 @@ Gov Prod Often=11110000111100001111000011110000111\r\nCustomGender=1\r\n",
 		"peek and put leave the reader's line alone"
 	);
 
-	assert_eq!(
-		snapshots, EXPECTED_PREFERENCE_READS,
-		"preference setup reads"
+	crate::testing::assert_expected(
+		"preference setup reads",
+		&snapshots,
+		EXPECTED_PREFERENCE_READS,
 	);
-	assert_eq!(written_setup, EXPECTED_WRITTEN_SETUP, "write_setup's INI");
-	assert_eq!(
-		std::fs::read_to_string(&ini).unwrap(),
-		EXPECTED_WRITTEN_HELPERS,
-		"preference helpers' final INI"
-	);
+	// The INI writer must preserve the game's CRLF even on Unix.
+	for (name, actual, expected) in [
+		("write_setup", written_setup, EXPECTED_WRITTEN_SETUP),
+		(
+			"preference helpers",
+			std::fs::read_to_string(&ini).unwrap(),
+			EXPECTED_WRITTEN_HELPERS,
+		),
+	] {
+		crate::testing::assert_lines(
+			name,
+			actual.split_inclusive('\n'),
+			expected.split_inclusive('\n'),
+		);
+	}
 	drop(_files);
 	std::fs::remove_dir_all(&root).unwrap();
 }

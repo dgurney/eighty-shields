@@ -10,20 +10,7 @@ use crate::city::{Bitmap, Citizen, City, CityRef, cities};
 use crate::game::Game;
 use crate::id_list::CitizensList;
 use crate::state::GameState;
-
-/// Deterministic LCG for generating test records and citizen variations.
-struct Lcg(u32);
-
-impl Lcg {
-	fn next(&mut self) -> u32 {
-		self.0 = self.0.wrapping_mul(1_103_515_245).wrapping_add(12345);
-		self.0 >> 8
-	}
-
-	fn small(&mut self) -> i32 {
-		(self.next() % 3) as i32 - 1
-	}
-}
+use crate::testing::Lcg;
 
 fn records(gs: &mut GameState, r: &mut Lcg) {
 	const B: i32 = 40;
@@ -48,15 +35,15 @@ fn records(gs: &mut GameState, r: &mut Lcg) {
 		} else {
 			-1
 		};
-		rec.bombard_defence = r.small();
-		rec.defence_bonus = r.small();
-		rec.naval_bombard_defence = r.small();
-		rec.naval_power = r.small();
-		rec.air_power = r.small();
-		rec.culture = r.small();
-		rec.production = r.small();
-		rec.happy = r.small();
-		rec.happy_all_cities = r.small();
+		rec.bombard_defence = r.below(3) - 1;
+		rec.defence_bonus = r.below(3) - 1;
+		rec.naval_bombard_defence = r.below(3) - 1;
+		rec.naval_power = r.below(3) - 1;
+		rec.air_power = r.below(3) - 1;
+		rec.culture = r.below(3) - 1;
+		rec.production = r.below(3) - 1;
+		rec.happy = r.below(3) - 1;
+		rec.happy_all_cities = r.below(3) - 1;
 		rec.doubles_happiness_of = if r.next() % 4 == 0 {
 			(r.next() % B as u32) as i32
 		} else {
@@ -107,7 +94,7 @@ fn records(gs: &mut GameState, r: &mut Lcg) {
 fn build_kinds_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
-	let r = &mut Lcg(0x2468_ace1);
+	let r = &mut Lcg::new(0x2468_ace1);
 	records(&mut gs, r);
 
 	let mut actual = String::from("normal/often are governor production-category bit masks.\n");
@@ -133,59 +120,71 @@ fn build_kinds_match_expected() {
 		let kinds = Game::kinds_of_tech(&gs, t);
 		writeln!(actual, "tech {t:02}: kinds={kinds:#06x}").unwrap();
 	}
-	assert_eq!(actual, include_str!("expected/build_kinds.txt"));
+	assert_eq!(r.draws, 886, "scenario record draws");
+	crate::testing::assert_expected(
+		"build_kinds.txt",
+		&actual,
+		include_str!("expected/build_kinds.txt"),
+	);
 }
 
 #[test]
 fn culture_opinions_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
-	let ratios = [100, 0, 200, 50, 300, 150];
-	gs.scenario.resize_cultures(ratios.len() as i32);
-	for (c, ratio) in gs
-		.scenario
-		.cultures
-		.as_mut()
-		.unwrap()
-		.iter_mut()
-		.zip(ratios)
-	{
-		c.ratio_percent = ratio;
-	}
-	let values = [
-		0,
-		1,
-		5,
-		20,
-		99,
-		100,
-		101,
-		150,
-		199,
-		200,
-		300,
-		1000,
-		-5,
-		0x7fff_ffff,
-	];
-
+	let mut r = Lcg::new(0x678d_5af3);
+	let generated = std::array::from_fn(|_| (r.next() % 300) as i32);
 	let mut actual = String::new();
-	writeln!(actual, "culture ratio_percent by record index: {ratios:?}").unwrap();
-	writeln!(actual, "mine/theirs values: {values:?}").unwrap();
-	for lowest in [-1, 2] {
-		gs.scenario.lowest_culture_ratio_index = lowest;
-		for mine in values {
-			for theirs in values {
-				let result = opinion(&gs, mine, theirs);
-				writeln!(
-					actual,
-					"lowest={lowest} mine={mine} theirs={theirs}: opinion={result}"
-				)
-				.unwrap();
+	for ratios in [[100, 0, 200, 50, 300, 150], generated] {
+		gs.scenario.resize_cultures(ratios.len() as i32);
+		for (c, ratio) in gs
+			.scenario
+			.cultures
+			.as_mut()
+			.unwrap()
+			.iter_mut()
+			.zip(ratios)
+		{
+			c.ratio_percent = ratio;
+		}
+		let values = [
+			0,
+			1,
+			5,
+			20,
+			99,
+			100,
+			101,
+			150,
+			199,
+			200,
+			300,
+			1000,
+			-5,
+			0x7fff_ffff,
+		];
+
+		writeln!(actual, "culture ratio_percent by record index: {ratios:?}").unwrap();
+		writeln!(actual, "mine/theirs values: {values:?}").unwrap();
+		for lowest in [-1, 2] {
+			gs.scenario.lowest_culture_ratio_index = lowest;
+			for mine in values {
+				for theirs in values {
+					let result = opinion(&gs, mine, theirs);
+					writeln!(
+						actual,
+						"lowest={lowest} mine={mine} theirs={theirs}: opinion={result}"
+					)
+					.unwrap();
+				}
 			}
 		}
 	}
-	assert_eq!(actual, include_str!("expected/culture_opinions.txt"));
+	crate::testing::assert_expected(
+		"culture_opinions.txt",
+		&actual,
+		include_str!("expected/culture_opinions.txt"),
+	);
 }
 
 fn insert_city(gs: &mut GameState) -> CityRef {
@@ -222,10 +221,31 @@ fn mood_state(gs: &GameState, city: CityRef) -> String {
 
 #[test]
 fn citizen_moods_and_queries_match_expected() {
+	let mut actual = String::new();
+	for generated in [false, true] {
+		writeln!(actual, "generated_changes={generated}").unwrap();
+		citizen_moods(&mut actual, generated);
+	}
+	crate::testing::assert_expected(
+		"citizens.txt",
+		&actual,
+		include_str!("expected/citizens.txt"),
+	);
+}
+
+fn citizen_moods(actual: &mut String, generated: bool) {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
-	let r = &mut Lcg(0x2468_ace1);
-	gs.scenario.resize_citizens(5);
+	let mut r = Lcg::new(0x2468_ace1);
+	if generated {
+		records(&mut gs, &mut r);
+		gs.scenario.resize_cultures(6);
+		for c in gs.scenario.cultures.as_mut().unwrap() {
+			c.ratio_percent = (r.next() % 300) as i32;
+		}
+	} else {
+		gs.scenario.resize_citizens(5);
+	}
 	gs.scenario.resize_difficulties(4);
 	for (d, content) in gs
 		.scenario
@@ -235,15 +255,18 @@ fn citizen_moods_and_queries_match_expected() {
 		.iter_mut()
 		.zip([2, 4, 3, 5])
 	{
-		d.content_citizens = content;
+		d.content_citizens = if generated {
+			(r.next() % 6) as i32
+		} else {
+			content
+		};
 	}
 	gs.scenario.default_citizen = 0;
 	gs.game.turn = 57;
 	gs.game.random.state = 0x0123_4567;
 	let city = insert_city(&mut gs);
 
-	let mut actual =
-		String::from("mood indexes: 0=happy 1=content 2=unhappy 3=resisting 4=specialist\n");
+	actual.push_str("mood indexes: 0=happy 1=content 2=unhappy 3=resisting 4=specialist\n");
 	for k in 0..14 {
 		let (z, id) = gs.cities[city].citizens.add(&mut gs.citizens);
 		let cid = gs.cities[city].id;
@@ -267,22 +290,33 @@ fn citizen_moods_and_queries_match_expected() {
 
 	City::set_base_moods(&mut gs, city);
 	writeln!(actual, "base: {}", mood_state(&gs, city)).unwrap();
-	let changes = [
-		(2, Citizen::CONTENT, Citizen::HAPPY),
-		(1, Citizen::HAPPY, Citizen::UNHAPPY),
-		(2, Citizen::UNHAPPY, Citizen::CONTENT),
-		(2, Citizen::UNHAPPY, Citizen::CONTENT),
-		(1, Citizen::CONTENT, Citizen::UNHAPPY),
-		(20, Citizen::CONTENT, Citizen::HAPPY),
-		(20, Citizen::HAPPY, Citizen::UNHAPPY),
-		(2, Citizen::RESISTING, Citizen::HAPPY),
-		(2, Citizen::CONTENT, Citizen::RESISTING),
-		(2, Citizen::SPECIALIST, Citizen::HAPPY),
-		(2, Citizen::CONTENT, Citizen::SPECIALIST),
-		(0, Citizen::CONTENT, Citizen::HAPPY),
-	];
+	let changes = if generated {
+		std::array::from_fn(|_| {
+			(
+				(r.next() % 5) as i32,
+				(r.next() % 5) as i32,
+				(r.next() % 5) as i32,
+			)
+		})
+	} else {
+		[
+			(2, Citizen::CONTENT, Citizen::HAPPY),
+			(1, Citizen::HAPPY, Citizen::UNHAPPY),
+			(2, Citizen::UNHAPPY, Citizen::CONTENT),
+			(2, Citizen::UNHAPPY, Citizen::CONTENT),
+			(1, Citizen::CONTENT, Citizen::UNHAPPY),
+			(20, Citizen::CONTENT, Citizen::HAPPY),
+			(20, Citizen::HAPPY, Citizen::UNHAPPY),
+			(2, Citizen::RESISTING, Citizen::HAPPY),
+			(2, Citizen::CONTENT, Citizen::RESISTING),
+			(2, Citizen::SPECIALIST, Citizen::HAPPY),
+			(2, Citizen::CONTENT, Citizen::SPECIALIST),
+			(0, Citizen::CONTENT, Citizen::HAPPY),
+		]
+	};
+	let aggression_step = if generated { 4 } else { 3 };
 	for (k, (n, from, to)) in changes.into_iter().enumerate() {
-		if k == 3 {
+		if k == aggression_step {
 			gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize] = 3;
 		}
 		let changed = City::change_moods(&mut gs, city, n, from, to);
@@ -326,7 +360,10 @@ fn citizen_moods_and_queries_match_expected() {
 		City::nationals_share(&gs, city)
 	)
 	.unwrap();
-	assert_eq!(actual, include_str!("expected/citizens.txt"));
+	if generated {
+		assert_eq!(r.draws, 976, "scenario and citizen draws");
+	}
+	writeln!(actual, "rng={:#010x}", gs.game.random.state).unwrap();
 }
 
 fn queued_orders(city: &City) -> Vec<(i32, i32)> {
@@ -336,6 +373,66 @@ fn queued_orders(city: &City) -> Vec<(i32, i32)> {
 			(order.r#type, order.id)
 		})
 		.collect()
+}
+
+#[test]
+fn generated_queue_operations() {
+	let mut city = City::default();
+	let mut r = Lcg::new(0x482e_c691);
+	let mut actual = String::new();
+	for step in 0..60 {
+		let op = r.next() % 3;
+		let kind = (1 + r.next() % 2) as i32;
+		let id = (r.next() % 6) as i32;
+		let index = (r.next() % 11) as i32 - 1;
+		write!(actual, "step={step} kind={kind} id={id} ").unwrap();
+		if op == 0 {
+			let insert = r.next() % 2 == 0;
+			let added = city.queue_add(kind, id, index, insert);
+			write!(actual, "add index={index} insert={insert} added={added}").unwrap();
+		} else if op == 1 && (0..City::QUEUE_CAPACITY).contains(&index) {
+			let mode = (r.next() % 2) as i32;
+			city.queue_set(kind, id, index, mode);
+			write!(actual, "set index={index} mode={mode}").unwrap();
+		} else {
+			write!(actual, "has={}", city.queue_has(kind, id)).unwrap();
+		}
+		// Inactive slots can retain an earlier order after a removal.
+		let slots = city.queue.map(|order| (order.r#type, order.id));
+		writeln!(actual, " count={} slots={slots:?}", city.queue_count).unwrap();
+	}
+	assert_eq!(r.draws, 284, "production queue draws");
+	crate::testing::assert_expected("queue.txt", &actual, include_str!("expected/queue.txt"));
+}
+
+#[test]
+fn generated_improvement_updates() {
+	let mut r = Lcg::new(0x1692_b1f5);
+	let mut bitmap = Bitmap::default();
+	bitmap.init(200, true);
+	let mut expected = [false; 256];
+	for step in 0..300 {
+		let index = (r.next() % 256) as usize;
+		let on = r.next() % 3 != 0;
+		bitmap.set(index as i32, on);
+		expected[index] = on;
+		let probe = (r.next() % 256) as usize;
+		assert_eq!(
+			bitmap.contains(probe as i32),
+			expected[probe],
+			"step {step}, bit {probe}"
+		);
+	}
+	assert_eq!(r.draws, 900, "bitmap draws");
+	bitmap.init(77, false);
+	assert_eq!((bitmap.bit_count, bitmap.byte_count), (77, 10));
+	for (byte, bits) in expected.chunks_exact(8).enumerate() {
+		let value = bits
+			.iter()
+			.enumerate()
+			.fold(0u8, |v, (i, &on)| v | (u8::from(on) << i));
+		assert_eq!(bitmap.bits[byte], value, "byte {byte} after resizing");
+	}
 }
 
 #[test]
@@ -443,7 +540,11 @@ fn ai_hurry_prices_match_expected() {
 			}
 		}
 	}
-	assert_eq!(actual, include_str!("expected/ai_hurry_prices.txt"));
+	crate::testing::assert_expected(
+		"ai_hurry_prices.txt",
+		&actual,
+		include_str!("expected/ai_hurry_prices.txt"),
+	);
 }
 
 #[test]

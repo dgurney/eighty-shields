@@ -455,15 +455,7 @@ struct Expected {
 }
 
 fn check_expected(file: &str, category: &str, got: String, expected: &str) {
-	for (line, (got, want)) in got.lines().zip(expected.lines()).enumerate() {
-		assert_eq!(got, want, "{file}: {category}: line {}", line + 1);
-	}
-	assert_eq!(
-		got.lines().count(),
-		expected.lines().count(),
-		"{file}: {category}: line count"
-	);
-	assert!(got == expected, "{file}: {category}: line ending");
+	civ3_game::testing::assert_expected(&format!("{file}: {category}"), &got, expected);
 }
 
 #[test]

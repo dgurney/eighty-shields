@@ -205,7 +205,11 @@ fn map_draws_expected_pixels() {
 		draw_info_tile(cx, 2, 0x200, 0x137, own, 0, 39);
 	});
 	assert_eq!(digest(cx, 1024, 768), 0x8a08_efb1_3e45_f409);
-	assert_eq!(points(cx), include_str!("points_expected.txt"));
+	civ3_game::testing::assert_expected(
+		"points_expected.txt",
+		&points(cx),
+		include_str!("points_expected.txt"),
+	);
 }
 
 /// The main screen's points of tiles on and off the map, for three views
@@ -368,7 +372,7 @@ fn saved_maps_draw_expected_pixels() {
 			("animator collection", collection, units.collection),
 			("frame rectangles", frames, units.frames),
 		] {
-			assert_eq!(actual, expected, "{file}: {category}");
+			civ3_game::testing::assert_expected(&format!("{file}: {category}"), &actual, expected);
 		}
 		assert_eq!(pixels, units.pixels, "{file}: unit rendering");
 	}

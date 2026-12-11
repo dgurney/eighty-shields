@@ -1,3 +1,4 @@
+generated_changes=false
 mood indexes: 0=happy 1=content 2=unhappy 3=resisting 4=specialist
 citizen 00: draw=0 race=5 status=0 worker_type=3 tile=3
 citizen 01: draw=1 race=3 status=1 worker_type=0 tile=1
@@ -48,3 +49,56 @@ tile 2: worker=10
 tile 3: worker=11
 tile 4: worker=none
 nationals_share=0.642857
+rng=0x61916bf1
+generated_changes=true
+mood indexes: 0=happy 1=content 2=unhappy 3=resisting 4=specialist
+citizen 00: draw=0 race=5 status=1 worker_type=0 tile=3
+citizen 01: draw=1 race=3 status=0 worker_type=0 tile=0
+citizen 02: draw=0 race=3 status=1 worker_type=0 tile=0
+citizen 03: draw=1 race=5 status=0 worker_type=0 tile=0
+citizen 04: draw=1 race=3 status=0 worker_type=0 tile=0
+citizen 05: draw=1 race=3 status=1 worker_type=0 tile=0
+citizen 06: draw=1 race=5 status=0 worker_type=0 tile=0
+citizen 07: draw=1 race=3 status=0 worker_type=0 tile=4
+citizen 08: draw=0 race=3 status=0 worker_type=0 tile=3
+citizen 09: draw=1 race=5 status=1 worker_type=0 tile=2
+citizen 10: draw=0 race=3 status=0 worker_type=2 tile=0
+citizen 11: draw=0 race=3 status=0 worker_type=0 tile=2
+citizen 12: draw=0 race=5 status=0 worker_type=0 tile=4
+citizen 13: draw=1 race=3 status=0 worker_type=4 tile=4
+base: moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 0, 0, 0, 0, 0, 0]
+change 00: n=0 from=content(1) to=happy(0) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 0, 0, 0, 0, 0, 0]
+change 01: n=0 from=specialist(4) to=resisting(3) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 0, 0, 0, 0, 0, 0]
+change 02: n=3 from=specialist(4) to=resisting(3) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 0, 0, 0, 0, 0, 0]
+change 03: n=4 from=resisting(3) to=resisting(3) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 0, 0, 0, 0, 0, 0]
+change 04: n=4 from=happy(0) to=unhappy(2) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 05: n=4 from=specialist(4) to=happy(0) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 06: n=1 from=resisting(3) to=content(1) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 07: n=3 from=resisting(3) to=specialist(4) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 08: n=3 from=specialist(4) to=unhappy(2) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 09: n=2 from=happy(0) to=specialist(4) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 10: n=0 from=specialist(4) to=specialist(4) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+change 11: n=0 from=happy(0) to=content(1) changed=0 moods=[1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1] unhappiness=[0, 4, 0, 3, 0, 0, 0, 0, 0]
+race -1: resisting=4 citizens=0
+race 3: resisting=2 citizens=9
+race 5: resisting=2 citizens=5
+race 7: resisting=0 citizens=0
+mood 0: citizens=0
+mood 1: citizens=10
+mood 2: citizens=4
+mood 3: citizens=0
+mood 4: citizens=0
+worker_type 0: specialists=0
+worker_type 1: specialists=0
+worker_type 2: specialists=1
+worker_type 3: specialists=0
+worker_type 4: specialists=1
+citizen_count=14
+idle_workers=4
+tile 0: worker=1
+tile 1: worker=none
+tile 2: worker=11
+tile 3: worker=8
+tile 4: worker=7
+nationals_share=0.642857
+rng=0x61916bf1

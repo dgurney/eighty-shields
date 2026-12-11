@@ -653,10 +653,8 @@ fn screens_match_expected_on_saves() {
 		CHILD_CASE,
 		&names,
 	);
-	let actual = lines.join("\n");
-	let expected: Vec<&str> = include_str!("save_tests/expected.txt")
+	let expected = include_str!("save_tests/expected.txt")
 		.lines()
-		.filter(|l| !l.starts_with('#') && !l.is_empty())
-		.collect();
-	assert_eq!(actual, expected.join("\n"));
+		.filter(|l| !l.starts_with('#') && !l.is_empty());
+	civ3_game::testing::assert_lines("save_tests/expected.txt", lines, expected);
 }

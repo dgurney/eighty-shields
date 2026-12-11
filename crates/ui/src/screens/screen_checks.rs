@@ -113,11 +113,7 @@ fn run_in_child(test: &str, name: &str, expected: &str) {
 				.map(|at| line[at + RESULT_PREFIX.len()..].to_string())
 		})
 		.collect();
-	let want: Vec<&str> = expected.lines().collect();
-	for (k, (g, w)) in got.iter().zip(&want).enumerate() {
-		assert_eq!(g, w, "{name}: line {}", k + 1);
-	}
-	assert_eq!(got.len(), want.len(), "{name}: the lines' count");
+	civ3_game::testing::assert_lines(name, got, expected.lines());
 }
 
 /// The engine's start as the rule tests' runner's, to the window's start,
