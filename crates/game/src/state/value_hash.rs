@@ -200,6 +200,14 @@ pub fn walk(h: &mut Hasher<'_>, gs: &GameState, es: &EngineState) {
 
 	h.field("game", &gs.game);
 	h.group("scenario", |h| scenario.visit_in(h, &gs.tiles));
+	if let Some(extra) = &gs.expanded_civs {
+		h.field("races_high", &extra.in_play);
+		h.array(
+			"unit_masks_high",
+			Some(&extra.unit_masks),
+			extra.unit_masks.len() as i64,
+		);
+	}
 	h.field("players", &*gs.players);
 	h.field("unit_list", &gs.unit_list);
 	h.group("units", |h| {

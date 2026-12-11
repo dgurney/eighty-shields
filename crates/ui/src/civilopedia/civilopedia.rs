@@ -844,9 +844,11 @@ impl Civilopedia {
 			cx.es.temp_str.append(&key);
 			let section = cx.es.temp_str.view().to_vec();
 			if reader.open(cx.es, Some(&icons_at), Some(&section)) {
+				let large = cx.gs.extra_icon(&section, 0).map(<[u8]>::to_vec);
+				let small = cx.gs.extra_icon(&section, 1).map(<[u8]>::to_vec);
 				let e = form_mut(cx, id).entry_mut(i).entry_mut();
-				icon(&mut e.large_picture, None);
-				icon(&mut e.small_picture, None);
+				icon(&mut e.large_picture, large.as_deref());
+				icon(&mut e.small_picture, small.as_deref());
 			} else {
 				let large = reader.read_line().map(<[u8]>::to_vec);
 				let e = form_mut(cx, id).entry_mut(i).entry_mut();

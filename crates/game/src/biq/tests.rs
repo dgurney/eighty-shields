@@ -374,3 +374,178 @@ fn the_installs_scenarios() {
 		failures.join("\n")
 	);
 }
+
+const AUSTRIA: &[u8] = include_bytes!("../../../../scenarios/Austria.biq");
+
+#[test]
+fn austria_regicide_save() {
+	use crate::biq::unit_type::UnitType;
+	use crate::interface::Interface;
+	use crate::player::Player;
+	use crate::state::{find_unit, scenario};
+	use crate::testing::load::Session;
+	use crate::testing::rules::TempOverlay;
+
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let scratch = TempOverlay::new("expanded-civs");
+	let overlay = scratch.path();
+	let _files = files(&std::fs::canonicalize(install).unwrap(), Some(overlay));
+	let mut s = Session::start();
+	let path = overlay.join("Conquests/Austria.biq");
+	std::fs::write(path, AUSTRIA).unwrap();
+	let all = [u32::MAX; 5];
+	assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
+	let original = s.gs.scenario.civilizations.clone().unwrap();
+	assert_eq!(original.len(), 32);
+	assert_eq!(
+		Scenario::load(&mut s.cx(), Some(b"Austria.biq"), None, &all, 0),
+		0
+	);
+	let rules = &s.gs.scenario;
+	assert_eq!((rules.version.major, rules.version.minor), (13, 0));
+	assert_eq!(rules.civilization_count, 33);
+	assert!(rules.civilizations.as_ref().unwrap().starts_with(&original));
+	assert!((1..33).all(|civ| rules.game_setup.is_playable(civ)));
+	let at = scenario::civilization(&s.gs, 32);
+	assert_eq!(at.name.view(), b"Austria");
+	assert_eq!(at.leader_name.view(), b"Charles V");
+	assert_eq!(at.traits, 33);
+	assert_eq!(at.free_techs, [1, 5, -1, -1]);
+	assert_eq!(at.diplomacy_text, 26);
+	assert_eq!(at.city_name_count, 25);
+	assert_eq!(at.city_names.as_ref().unwrap()[0].text.view(), b"Vienna");
+	assert_eq!(at.scientific_leader_count, 5);
+	let king = at.king_unit;
+	assert_eq!(scenario::unit_type(&s.gs, king).name.view(), b"Charles V");
+	assert!(scenario::unit_type(&s.gs, king).has_ability(UnitType::KING as i32));
+	let cavalry = 17;
+	let hussar = scenario::unit_type(&s.gs, cavalry).upgrade_to;
+	let unit = scenario::unit_type(&s.gs, hussar);
+	assert_eq!(unit.name.view(), b"Hussar");
+	assert_eq!(
+		(unit.attack, unit.defence, unit.movement, unit.shield_cost),
+		(7, 3, 3, 80)
+	);
+	assert!(unit.has_ability(UnitType::STARTS_GOLDEN_AGE as i32));
+	assert!((0..32).all(|id| !s.gs.unit_available_to(hussar, id)));
+
+	// Use the automatic setup with the loaded scenario and fixed opponents.
+	s.ui.set_screen_player(1);
+	s.gs.scenario.map.world.world_size = 0;
+	s.gs.new_game.seed = 584;
+	s.gs.new_game.rules |= 0x800; // Regicide
+	s.gs.new_game.factions = [0; 31];
+	s.gs.new_game.factions[..4].copy_from_slice(&[32, 1, 31, 33]);
+	assert_eq!(crate::new_game::set_up(&mut s.cx(), 2), 0);
+	assert!(Player::has_tech(&s.gs, 1, 1) && Player::has_tech(&s.gs, 1, 5));
+	assert!(
+		(0..=s.gs.unit_list.last)
+			.filter_map(|i| find_unit(&s.gs, i))
+			.any(|u| s.gs.units[u].owner == 1 && s.gs.units[u].r#type == king)
+	);
+	assert!(s.save(b"Austria.SAV") > 0);
+	let save = std::fs::read(overlay.join("Conquests/Austria.SAV")).unwrap();
+	assert_eq!(&save[..6], b"CIVR\0\x1a");
+	assert!(crate::save::save::save_present_with_guid(
+		b"Austria.SAV",
+		save[14..30].try_into().unwrap()
+	));
+	assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
+	assert_eq!(s.gs.scenario.civilization_count, 32);
+	assert!(s.gs.expanded_civs.is_none());
+	assert_eq!(s.load(b"Austria.SAV"), crate::save::load::LOADED);
+	assert_eq!(s.gs.players[1].race, 32);
+	assert_eq!(s.gs.players[2].race, 1);
+	assert_eq!(s.gs.players[3].race, 31);
+	assert!(Player::may_build_unit_type(&s.gs, 1, hussar));
+	assert!(!Player::may_build_unit_type(&s.gs, 1, cavalry));
+	assert!(Player::may_build_unit_type(&s.gs, 2, cavalry));
+	assert!(Player::may_build_unit_type(&s.gs, 1, 0));
+	assert!(!Player::may_build_unit_type(&s.gs, 0, 0));
+	let mut art = [0; 260];
+	Scenario::type_art_path(&mut s.cx(), hussar, 0, &mut art);
+	assert_eq!(
+		civ3_base::text::until_nul(&art),
+		br"Art\Units\Hussar\Hussar.INI"
+	);
+	assert_ne!(scenario::civilization(&s.gs, 32).in_play(&s.gs), 0);
+	s.gs.set_civ_in_play(32, false);
+	assert_eq!(scenario::civilization(&s.gs, 32).in_play(&s.gs), 0);
+	assert_ne!(scenario::civilization(&s.gs, 0).in_play(&s.gs), 0);
+	assert!(s.ui.errors.is_empty());
+}
+
+#[test]
+fn expanded_civ_limit_requires_opt_in() {
+	use crate::state::scenario;
+	use crate::testing::load::Scratch;
+
+	let scratch = Scratch::new("roster");
+	let _files = files(scratch.path(), None);
+	let path = scratch.path().join("rules.biq");
+	let name = game_path(&path);
+	let mask = [0xc00, 0, 0, 0, 0]; // PRTO and RACE
+	let mut es = EngineState::new();
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Headless::default();
+	let mut cx = Cx {
+		gs: &mut gs,
+		es: &mut es,
+		ui: &mut ui,
+	};
+	std::fs::write(&path, without_flavors(exploded(AUSTRIA), false)).unwrap();
+	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_eq!(cx.gs.scenario.civilization_count, 33);
+	assert_ne!(cx.gs.civ_bit(0), cx.gs.civ_bit(32));
+
+	// Check the last bit of the high word independently of the low one.
+	let hussar = scenario::unit_type(cx.gs, 17).upgrade_to;
+	let rules = &mut cx.gs.scenario;
+	let civs = rules.civilizations.as_mut().unwrap();
+	for id in 33..64 {
+		let mut next = civs[32].clone();
+		next.id = id;
+		civs.push(next);
+	}
+	rules.civilization_count = 64;
+	cx.gs.expanded_civs.as_mut().unwrap().unit_masks[hussar as usize] |= 1 << 31;
+	cx.gs.set_civ_in_play(63, true);
+	assert!(Scenario::write_file(cx.gs, &name, mask));
+	cx.gs.expanded_civs = None;
+	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_eq!(cx.gs.scenario.civilization_count, 64);
+	assert_ne!(scenario::civilization(cx.gs, 63).in_play(cx.gs), 0);
+	assert_eq!(scenario::civilization(cx.gs, 31).in_play(cx.gs), 0);
+	assert!(cx.gs.unit_available_to(hussar, 63));
+	assert!(!cx.gs.unit_available_to(hussar, 31));
+	assert_eq!(cx.gs.civ_bit(64), 0);
+
+	// Version 1 has no space for a 65th record.
+	let mut bytes = std::fs::read(&path).unwrap();
+	assert_eq!((dword(&bytes, 24), dword(&bytes, 28)), (13, 0));
+	let marker = bytes.windows(4).position(|w| w == b"XCIV").unwrap();
+	let count = marker + 12 + dword(&bytes, marker + 8) as usize + 4;
+	bytes[count..count + 4].copy_from_slice(&65u32.to_le_bytes());
+	std::fs::write(&path, &bytes).unwrap();
+	assert_ne!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	bytes[count..count + 4].copy_from_slice(&64u32.to_le_bytes());
+
+	// Both markers are required. A missing high word must not silently
+	// truncate the roster, and legacy readers skip unknown sections.
+	bytes[marker..marker + 4].copy_from_slice(b"SKIP");
+	std::fs::write(&path, &bytes).unwrap();
+	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 7);
+	bytes[marker..marker + 4].copy_from_slice(b"XCIV");
+	bytes[24..28].copy_from_slice(&12u32.to_le_bytes());
+	bytes[28..32].copy_from_slice(&8u32.to_le_bytes());
+	std::fs::write(&path, bytes).unwrap();
+	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_eq!(cx.gs.scenario.civilization_count, 32);
+	assert!(cx.gs.expanded_civs.is_none());
+	assert!(Scenario::write_file(cx.gs, &name, mask));
+	let bytes = std::fs::read(path).unwrap();
+	assert_eq!((dword(&bytes, 24), dword(&bytes, 28)), (12, 8));
+	assert!(!bytes.windows(4).any(|w| w == b"XCIV"));
+}

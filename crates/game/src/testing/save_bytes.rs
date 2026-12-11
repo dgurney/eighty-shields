@@ -80,7 +80,6 @@ const REWRITTEN: &[Ranges] = &[
 	(b"CITY", 0x24, &[(0x00, 0x23)]),
 ];
 
-const MAGIC: &[u8] = b"CIV3\0\x1a";
 /// The header's GUID, which save_game makes anew.
 const HEADER_GUID: (usize, usize) = (0x0e, 0x1d);
 const GAME_NONCE: usize = 0x00;
@@ -295,7 +294,9 @@ fn clear_lead_resources(data: &mut [u8], recs: &[Record], counts: &Counts, playe
 /// The file's bytes as the comparison sees them.
 pub fn compared(file: &[u8], counts: &Counts) -> Vec<u8> {
 	let mut data = file.to_vec();
-	if !data.starts_with(MAGIC) {
+	if !crate::save::save::matches_magic(&data)
+		|| data.get(5) != Some(&crate::save::SaveHeader::END_OF_TEXT_MARK)
+	{
 		return data;
 	}
 	let recs = records(&data);

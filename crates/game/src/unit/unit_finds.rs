@@ -725,7 +725,7 @@ impl Player {
 			let tech = r#type.required_tech;
 			let fits = !r#type.has_ability(0)
 				&& r#type.available_to & 1 != 0
-				&& r#type.available_to & (1u32 << (race as u32 & 31)) != 0
+				&& gs.unit_available_to(t, race)
 				&& r#type.unit_class == cls
 				&& era
 					== if tech == -1 {

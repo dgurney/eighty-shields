@@ -95,6 +95,10 @@ const PLAIN: usize = 0;
 const UNDER_MOUSE: usize = 1;
 const CHOSEN: usize = 2;
 
+// Two columns of 16 at the original button height, plus Random.
+const CIVS_PER_PAGE: i32 = 32;
+pub(super) const CHANGE_PAGE: i32 = 0xfe;
+
 /// A choice's style and button state: chosen, else under the mouse, else
 /// plain.
 fn style_choice(cx: &mut UiCx<'_>, id: WindowId, is_chosen: bool, hovered: bool) -> usize {
@@ -197,12 +201,24 @@ impl PlayerSetup {
 		// are of the whole column and random is left out; with fewer than
 		// seven, 0x28 high; else as high as two columns of them share out.
 		let mut takes = 0;
-		for k in 0..count {
+		// In expanded games only count visible choices towards a page.
+		let first = if count > CIVS_PER_PAGE { 1 } else { 0 };
+		for k in first..count {
 			if may_take(cx, id, k) {
 				takes += 1;
 			}
 		}
-		let (row, last) = if count <= 0 || takes < 2 {
+		let paged = takes > CIVS_PER_PAGE;
+		let page = setup(cx, id).civilization_page;
+		let (row, last) = if paged {
+			// Clear choices left by the longer page.
+			spot(cx, id, 0x5e, 0x77, 0x111, 340, 0xff);
+			spot(cx, id, 300, 80, 68, 24, CHANGE_PAGE);
+			style_choice(cx, id, false, setup(cx, id).hovered == CHANGE_PAGE);
+			let text = if page == 0 { b"1 / 2  >" } else { b"<  2 / 2" };
+			Surface::draw_text_right(cx, SurfaceAt::Form(id), text, 364, 84, text.len() as i32);
+			(0x14, count)
+		} else if count <= 0 || takes < 2 {
 			(0x140, count - 1)
 		} else {
 			(if takes < 7 { 0x28 } else { 0x140 / (takes / 2) }, count)
@@ -211,6 +227,7 @@ impl PlayerSetup {
 		// one last, in two columns of 0x88, the first's spot the whole row's
 		// where it is random.
 		let mut n = 0;
+		let mut choice = 0;
 		let mut k = 0;
 		while k <= last {
 			if k == 0 {
@@ -220,6 +237,13 @@ impl PlayerSetup {
 			k += 1;
 			if !may_take(cx, id, civ) {
 				continue;
+			}
+			if paged && civ != count {
+				let on_page = choice / CIVS_PER_PAGE == page;
+				choice += 1;
+				if !on_page {
+					continue;
+				}
 			}
 			let y = (n >> 1) * row + 0x77;
 			let second = n & 1 != 0;

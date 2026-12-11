@@ -173,8 +173,9 @@ impl Civilization {
 	/// the flavours in bits 8 to 14 of traits, which it moves to 0 to 6.
 	pub const CURRENT_FORMAT: i32 = 3;
 	pub const OLD_FLAVOURS: u32 = 0x7f00;
-	/// The most records the section's reader keeps.
-	pub const MOST: i32 = 32;
+	/// One availability word in PRTO and optionally another in XCIV.
+	pub const LEGACY_LIMIT: i32 = u32::BITS as i32;
+	pub const EXPANDED_LIMIT: i32 = u64::BITS as i32;
 
 	/// The base class's constructor: no names or lists, no culture group,
 	/// governments, techs or king unit, a neutral aggression through
@@ -489,24 +490,35 @@ impl Scenario {
 	}
 
 	/// The section's reader: a local record of the base class, the tag and
-	/// count, the array resized to at most 32 records (inline, as the resize
+	/// count, the array resized to the roster limit (inline, as the resize
 	/// does), and each of the file's records read into the local one, which
-	/// keeps what a record lacks from the one before. Each of the first 32
+	/// keeps what a record lacks from the one before. Each within the limit
 	/// is assigned to the scenario's record at its id, or 0 for an id above
 	/// the count. An id equal to the count, or a negative one, names a
 	/// record past the array, which the original writes over; here the
 	/// record goes nowhere. Then the local one's lists freed.
-	pub fn read_civilizations(&mut self, es: &mut EngineState, file: &mut CrtFile) {
+	pub fn read_civilizations(
+		&mut self,
+		es: &mut EngineState,
+		file: &mut CrtFile,
+		expanded: bool,
+	) -> bool {
 		// The local record's bytes are 0 before its base's constructor runs:
 		// the fields it leaves (the flavours and the format), which the
 		// original's frame has unset, reach the records.
 		let mut temp = Civilization::new_base();
 		let count = read_header(file) as i32;
-		// The resize, which the original inlines.
-		self.resize_civilizations(count.min(Civilization::MOST));
+		if expanded && count > Civilization::EXPANDED_LIMIT {
+			return false;
+		}
+		self.resize_civilizations(if expanded {
+			count
+		} else {
+			count.min(Civilization::LEGACY_LIMIT)
+		});
 		for k in 0..count {
 			temp.read(file);
-			if k >= Civilization::MOST {
+			if k >= self.civilization_count {
 				continue;
 			}
 			let id = temp.id;
@@ -519,6 +531,7 @@ impl Scenario {
 				record.assign(es, &temp);
 			}
 		}
+		true
 	}
 }
 

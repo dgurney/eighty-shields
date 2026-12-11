@@ -485,8 +485,7 @@ impl ForeignAdvisor {
 			draw(cx, id, highlight, MARKS[k as usize].0, MARKS[k as usize].1);
 		}
 		// The leaders' pictures, by era and mood; an embassy's mark on
-		// those known. A race past the pictures' 32 (a scenario of more
-		// civilizations) has none.
+		// those known.
 		let picture = |cx: &UiCx<'_>, p: i32, face: u32| {
 			let who = player(cx, p);
 			let index = (who.era as u32).wrapping_add((who.race as u32).wrapping_mul(4));

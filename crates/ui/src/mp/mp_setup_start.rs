@@ -511,7 +511,7 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	for p in 0..Player::COUNT as i32 {
 		Player::start(&mut cx.rules(), p, -1);
 	}
-	cx.gs.game.races |= 1;
+	cx.gs.set_civ_in_play(0, true);
 	cx.gs.game.player_bits |= 1;
 	Player::start(&mut cx.rules(), 0, 0);
 	// The records' custom names given to their players: the hosts' and the
@@ -557,16 +557,14 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	// The civilizations chosen, then a random one for each played record of
 	// random: of a culture whose players share a landmass with it where the
 	// culturally linked starts are on, else any not yet in play.
-	let mut races = cx.gs.game.races;
 	for i in 1..=count {
 		let civ = cx.ui.net.record(i as u32).civ;
 		if taken[i as usize] || start(cx, i) < 0 || civ >= civ_count(cx) {
 			continue;
 		}
 		taken[i as usize] = true;
-		races |= bit(civ);
+		cx.gs.set_civ_in_play(civ, true);
 	}
-	cx.gs.game.races = races;
 	let random_civ = |cx: &mut UiCx<'_>, fits: &dyn Fn(&UiCx<'_>, i32) -> bool| -> i32 {
 		let n = civ_count(cx);
 		let from = (cx.gs.game.random.draw((n - 1) as u32) as u32 & 0xffff) as i32;
@@ -620,7 +618,7 @@ pub fn mp_start_players(cx: &mut UiCx<'_>) {
 		}
 		if civ >= 0 {
 			cx.ui.net.record_mut(i as u32).civ = civ;
-			cx.gs.game.races |= bit(civ);
+			cx.gs.set_civ_in_play(civ, true);
 			taken[i as usize] = true;
 			continue;
 		}

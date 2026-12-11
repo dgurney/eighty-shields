@@ -486,7 +486,7 @@ pub struct InterfaceState {
 	pub title_button_sprites: [SpriteRef; 4],
 	/// The initializer at 0x00549730 covers cities followed by their walls.
 	pub city_sprites: [SpriteRef; 80],
-	pub leader_pictures: [SpriteRef; 384],
+	pub leader_pictures: Vec<SpriteRef>,
 	pub ui_colors_a: EditFieldStyle,
 	pub ui_colors_b: EditFieldColors,
 	/// The engine's frame sprites for a new window, kept here because its initial
@@ -1119,7 +1119,9 @@ impl InterfaceState {
 			movement_led_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			title_button_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			city_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			leader_pictures: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
+			leader_pictures: (0..384)
+				.map(|_| es.sprites.insert(Sprite::default()))
+				.collect(),
 			ui_colors_a: EditFieldStyle::INITIAL,
 			ui_colors_b: EditFieldColors::default(),
 			window_frame_initial: [None; 11],

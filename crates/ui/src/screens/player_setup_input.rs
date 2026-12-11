@@ -27,7 +27,7 @@ use crate::screens::player_setup::{
 	civ_name, civ_of, civilization_count, difficulty_count, has_human_leader, label, leader_at,
 	picker, picker_fields, picker_fonts, players, set_civ_of, setup, setup_mut,
 };
-use crate::screens::player_setup_draw::player_setup_all_rules;
+use crate::screens::player_setup_draw::{CHANGE_PAGE, player_setup_all_rules};
 use crate::source_literals::*;
 use crate::state::UiCx;
 use crate::text_field_group::TextFieldGroupState;
@@ -154,6 +154,11 @@ impl PlayerSetup {
 		let spot = setup(cx, id).hovered;
 		let count = civilization_count(cx);
 		let d = difficulty_count(cx);
+		if spot == CHANGE_PAGE {
+			sound(cx, SOUND_CHOICE);
+			setup_mut(cx, id).civilization_page ^= 1;
+			return refresh(cx, id);
+		}
 		if spot <= count {
 			// A civilization: its leader shown (but for random), and the
 			// other players that had it made random but those the scenario
@@ -651,12 +656,12 @@ impl PlayerSetupPicker {
 		// The civilizations taken: the player's and the other players'.
 		let civilization = setup(cx, screen).civilization;
 		let mut taken = if civilization >= 0 && civilization != count {
-			bit(civilization)
+			cx.gs.civ_bit(civilization)
 		} else {
 			0
 		};
 		for k in 0..players(cx) {
-			taken |= bit(civ_of(cx, screen, k));
+			taken |= cx.gs.civ_bit(civ_of(cx, screen, k));
 		}
 		// Its list emptied.
 		let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
@@ -694,7 +699,7 @@ impl PlayerSetupPicker {
 			} else if k == civilization_count(cx) && own(cx) != civilization_count(cx) {
 				let text = label(cx, 0x884);
 				add(cx, text, k);
-			} else if !taken & bit(k) != 0 && cx.gs.scenario.game_setup.is_playable(k) {
+			} else if !taken & cx.gs.civ_bit(k) != 0 && cx.gs.scenario.game_setup.is_playable(k) {
 				let text = civ_name(cx, k);
 				add(cx, Some(text), k);
 			} else {

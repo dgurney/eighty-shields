@@ -420,7 +420,7 @@ impl Player {
 		// The unit types it makes available to the civilization.
 		for i in 0..gs.scenario.unit_type_count {
 			let r#type = scenario::unit_type(gs, i);
-			if r#type.available_to & bit(gs.players[p].race) == 0 || r#type.required_tech != tech {
+			if !gs.unit_available_to(i, gs.players[p].race) || r#type.required_tech != tech {
 				continue;
 			}
 			v += 2;

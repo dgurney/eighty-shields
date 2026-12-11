@@ -316,6 +316,11 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			chosen_civilization
 		};
 		cx.ui.player_setup_close(cx.gs, cx.es);
+		// Back keeps the chosen civilization. Keep its edited or cleared
+		// names with it instead of restoring the previous game's leader.
+		if done || cx.gs.expanded_civs.is_some() {
+			save_leader(&mut cx.gs.new_game, &leader);
+		}
 		if !done {
 			return 1;
 		}
@@ -323,7 +328,6 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 	};
 	cx.gs.scenario.map.civ_count = count.clamp(1, 31);
 	cx.gs.scenario.game_setup.unknown_1a72 = u8::from(mode == MODE_SCENARIO);
-	save_leader(&mut cx.gs.new_game, &leader);
 	// The seafaring civilizations, whose players start by the sea; the AI's
 	// random ones drawn on rand, but where the start draws them: one not
 	// playable, or one no player has.
@@ -475,6 +479,9 @@ pub fn reset(cx: &mut Cx<'_>) {
 	g.human_players = 0;
 	g.player_bits = 0;
 	g.races = 0;
+	if let Some(extra) = &mut cx.gs.expanded_civs {
+		extra.in_play = 0;
+	}
 	g.end_kind = -1;
 	g.winner = -1;
 	g.un_countdown = 0;

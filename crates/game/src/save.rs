@@ -28,7 +28,7 @@ use civ3_base::{Fields, FixedString};
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
 #[layout(pack = 1)]
 pub struct SaveHeader {
-	/// 0x00, "CIV3" and its NUL
+	/// 0x00, "CIV3" or "CIVR" (expanded rosters) and its NUL
 	pub magic: FixedString<5>,
 	/// 0x05, 0x1a (^Z)
 	pub end_of_text: u8,

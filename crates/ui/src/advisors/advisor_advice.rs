@@ -293,11 +293,10 @@ impl AdvisorWords {
 		match cx.ui.advisor_words.said[2] {
 			0 => {
 				let shown = MilitaryAdvisor::player_shown(cx, military);
-				if cx.gs.players[shown as usize].id == 0 {
-					return false;
-				}
-				let shown = MilitaryAdvisor::player_shown(cx, military);
-				if !in_game(cx.gs, shown as usize) {
+				if shown == -1
+					|| cx.gs.players[shown as usize].id == 0
+					|| !in_game(cx.gs, shown as usize)
+				{
 					return false;
 				}
 				let (mut mine, mut theirs) = (0i32, 0i32);
@@ -306,9 +305,9 @@ impl AdvisorWords {
 						continue;
 					};
 					let owner = cx.gs.units[u].owner;
-					if owner == MilitaryAdvisor::player_shown(cx, military) {
+					if owner == shown {
 						theirs = theirs.wrapping_add(military_weight(cx.gs, u));
-					} else if owner == screen_player(cx) {
+					} else if owner == me {
 						mine = mine.wrapping_add(military_weight(cx.gs, u));
 					}
 				}

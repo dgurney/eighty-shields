@@ -466,7 +466,7 @@ impl PlayerSetup {
 		let count = civilization_count(cx);
 		let civilization = setup(cx, id).civilization;
 		let mut taken = if civilization != count && civilization != 0 {
-			bit(civilization)
+			cx.gs.civ_bit(civilization)
 		} else {
 			0
 		};
@@ -483,11 +483,11 @@ impl PlayerSetup {
 			let count = civilization_count(cx);
 			if v == 0 || v == count {
 				set_civ_of(cx, id, k, v);
-			} else if v >= 0 && v <= count && playable(cx, v) && taken & bit(v) == 0 {
+			} else if v >= 0 && v <= count && playable(cx, v) && taken & cx.gs.civ_bit(v) == 0 {
 				set_civ_of(cx, id, k, v);
 				let c = civ_of(cx, id, k);
 				if c != civilization_count(cx) && c != 0 {
-					taken |= bit(c);
+					taken |= cx.gs.civ_bit(c);
 				}
 			} else if k >= 7 && !Game::has_setup_kind(cx.gs, 2) {
 				set_civ_of(cx, id, k, 0);
@@ -539,12 +539,12 @@ impl PlayerSetup {
 	/// leader's. A player past the scenario's leaders is taken as one whose
 	/// leader has none.
 	pub fn count_civs(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut leaders_civs = 0u32;
+		let mut leaders_civs = 0u64;
 		for k in 0..cx.gs.scenario.leader_count {
 			if let Some(v) = leader_at(cx, k).map(|l| l.civ)
 				&& v > -1
 			{
-				leaders_civs |= bit(v);
+				leaders_civs |= cx.gs.civ_bit(v);
 			}
 		}
 		for k in 0..players(cx) {
@@ -552,7 +552,7 @@ impl PlayerSetup {
 			let v = leader_at(cx, if k < human { k } else { k + 1 }).map_or(-3, |l| l.civ);
 			if v == -3 {
 				let own = civ_of(cx, id, k);
-				if own == 0 || leaders_civs & bit(own) != 0 || !playable(cx, own) {
+				if own == 0 || leaders_civs & cx.gs.civ_bit(own) != 0 || !playable(cx, own) {
 					set_civ_of(cx, id, k, civilization_count(cx));
 				}
 				continue;

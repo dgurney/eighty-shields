@@ -5,7 +5,7 @@ use civ3_base::FixedString;
 use civ3_base::literals::source::{STR_PCX, STR_PEDIA_ICONS, STR_ZERO};
 use civ3_base::text::cstr;
 use civ3_engine::files::{TextReader, text_open, text_read_line};
-use civ3_engine::flc::Palette;
+use civ3_engine::flc::{Palette, Sprite};
 use civ3_engine::pcx::Surface;
 use civ3_engine::regions::WindowId;
 use civ3_game::state::scenario;
@@ -208,29 +208,38 @@ impl MainScreen {
 	pub fn load_leaders(cx: &mut UiCx<'_>) {
 		let mut surface = Surface::new(cx);
 		let count = cx.gs.scenario.civilization_count;
+		while cx.ui.leader_pictures.len() < 12 * count as usize {
+			cx.ui
+				.leader_pictures
+				.push(cx.es.sprites.insert(Sprite::new()));
+		}
 		for i in 0..count {
 			let first = (12 * i as u32) as usize;
 			let icons = Art::resolve(cx, STR_PEDIA_ICONS);
 			let key = scenario::civilization(cx.gs, i).civilopedia.view().to_vec();
-			if text_open(cx.es, Some(&icons), Some(&key)) {
+			let sheet = if text_open(cx.es, Some(&icons), Some(&key)) {
+				cx.gs.extra_icon(&key, 1).map(<[u8]>::to_vec)
+			} else {
+				text_read_line(cx.es);
+				Some(line_or_empty(text_read_line(cx.es)))
+			};
+			let Some(name) = sheet else {
 				let mystery = Art::resolve(cx, source_literals::STR_FOREIGN_MYSTERY);
 				surface.read_pcx(cx, &mystery, None, 0, 0x100, Surface::OWN_PALETTE_MODE);
 				for to in first..first + 12 {
 					let sprite = cx.ui.leader_pictures[to];
 					copy_from(cx, sprite, &mut surface, 0, 0, 0x72, 0x72, 1, 1);
 				}
-			} else {
-				text_read_line(cx.es);
-				let name = line_or_empty(text_read_line(cx.es));
-				let sheet = Art::resolve(cx, &name);
-				surface.read_pcx(cx, &sheet, None, 0, 0x100, Surface::FROM_LIST);
-				// Four columns of three, each 0x73 pixels apart.
-				let cells =
-					(0..4).flat_map(|column| (0..3).map(move |row| (column * 0x73, row * 0x73)));
-				for (to, (x, y)) in (first..).zip(cells) {
-					let sprite = cx.ui.leader_pictures[to];
-					cut_from(cx, sprite, &surface, x, y, 0x72, 0x72, 1, 1);
-				}
+				continue;
+			};
+			let sheet = Art::resolve(cx, &name);
+			surface.read_pcx(cx, &sheet, None, 0, 0x100, Surface::FROM_LIST);
+			// Four columns of three, each 0x73 pixels apart.
+			let cells =
+				(0..4).flat_map(|column| (0..3).map(move |row| (column * 0x73, row * 0x73)));
+			for (to, (x, y)) in (first..).zip(cells) {
+				let sprite = cx.ui.leader_pictures[to];
+				cut_from(cx, sprite, &surface, x, y, 0x72, 0x72, 1, 1);
 			}
 		}
 		surface.destruct(cx);

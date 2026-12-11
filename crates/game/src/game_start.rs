@@ -543,7 +543,7 @@ pub fn start_players(
 	}
 	log_label(cx, LABEL_CIVILIZATIONS, 1);
 	cx.gs.game.player_bits |= 1;
-	cx.gs.game.races |= 1;
+	cx.gs.set_civ_in_play(0, true);
 	start(cx, 0, 0);
 
 	// Which players of the game have a start location and a civilization.
@@ -568,7 +568,7 @@ pub fn start_players(
 			}
 			cx.gs.game.human_players |= bit(i);
 			placed[at(i)] = 1;
-			cx.gs.game.races |= bit(civ);
+			cx.gs.set_civ_in_play(civ, true);
 			copy_mp_leader(cx, i);
 		}
 		for i in 1..=count {
@@ -581,7 +581,7 @@ pub fn start_players(
 				continue;
 			}
 			placed[at(i)] = 1;
-			cx.gs.game.races |= bit(r.civ);
+			cx.gs.set_civ_in_play(r.civ, true);
 		}
 		for i in 1..=count {
 			let r = record(cx, i);
@@ -596,7 +596,7 @@ pub fn start_players(
 			if civ == -1 {
 				continue;
 			}
-			cx.gs.game.races |= bit(civ);
+			cx.gs.set_civ_in_play(civ, true);
 			placed[at(i)] = 1;
 		}
 	} else {
@@ -613,7 +613,7 @@ pub fn start_players(
 		} else if screen_civ != -1 {
 			placed[at(screen)] = 1;
 			cx.gs.game.human_players |= bit(screen);
-			cx.gs.game.races |= bit(screen_civ);
+			cx.gs.set_civ_in_play(screen_civ, true);
 			copy_leader(cx.gs, &leader, screen);
 		}
 		for i in 1..=count {
@@ -626,7 +626,7 @@ pub fn start_players(
 				continue;
 			}
 			placed[at(i)] = 1;
-			cx.gs.game.races |= bit(civ);
+			cx.gs.set_civ_in_play(civ, true);
 		}
 		for i in 1..=count {
 			let screen = cx.ui.screen_player();
@@ -642,7 +642,7 @@ pub fn start_players(
 			if civ == -1 {
 				continue;
 			}
-			cx.gs.game.races |= bit(civ);
+			cx.gs.set_civ_in_play(civ, true);
 			placed[at(i)] = 1;
 		}
 	}

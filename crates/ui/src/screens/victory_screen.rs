@@ -538,6 +538,9 @@ impl VictoryScreen {
 			if !reader.open(cx.es, Some(&icons), Some(&key)) {
 				return Some(line_or_empty(reader.read_line()));
 			}
+			if let Some(path) = cx.gs.extra_icon(&key, 0) {
+				return Some(path.to_vec());
+			}
 			let icons = resolve(cx, STR_PEDIA_ICONS);
 			text_param_string(
 				cx.es,

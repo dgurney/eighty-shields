@@ -136,6 +136,7 @@ impl Scenario {
 		s.set_folder(ANSI_EMPTY.get());
 		s.biq_size = 0;
 		empty_rules_sections(s);
+		cx.gs.expanded_civs = None;
 		Scenario::renew_flavors(cx);
 		let s = &mut cx.gs.scenario;
 		s.dated_tech_count = 0;
