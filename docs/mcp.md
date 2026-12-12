@@ -23,11 +23,14 @@ or a script.
   and the game refuses to start if it cannot listen there. Use it, with a
   per-instance `CIV3R_OVERLAY`, for agents' runs.
 
-The server listens on `http://127.0.0.1:<port>/mcp` only. Claude Code, run
-in this repository, connects to the default port as the `civ3` server
-(`.mcp.json`, approved in `.claude/settings.json` once the folder is
-trusted). Start the game first, or reconnect from `/mcp` once it is up. For
-another port:
+The server listens on `http://127.0.0.1:<port>/mcp` only. Once you trust
+this repository, Codex (`.codex/config.toml`) and Claude Code (`.mcp.json`,
+approved in `.claude/settings.json`) use the default port for the `civ3`
+server. Start the development build before opening a session. For a
+deterministic run, set `CIV3R_MCP=7303` explicitly.
+
+In Claude Code, you can also reconnect from `/mcp` once the game is up.
+For another port:
 
 ```sh
 claude mcp add --transport http civ3 http://127.0.0.1:<port>/mcp
