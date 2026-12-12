@@ -254,27 +254,23 @@ impl Resources {
 		self.total += 1;
 	}
 
-	/// The first tile in the shuffled order from the first that `wants`, its
-	/// place in `p` and its position after it in `i`, which `wants` is given;
-	/// false where none does.
+	/// Strategic and bonus resources only add restrictions as they fill
+	/// tiles. A rejected site stays rejected for that resource, so its next
+	/// search can resume after the last placement without changing the order.
 	fn scan(
 		&self,
 		gs: &mut GameState,
-		p: &mut Place,
-		i: &mut i32,
-		wants: &mut dyn FnMut(&mut GameState, Place, i32) -> bool,
-	) -> bool {
-		*i = 0;
-		loop {
-			*p = self.at(gs, *i as u32);
-			*i += 1;
-			if wants(gs, *p, *i) {
-				return true;
-			}
-			if *i >= i32::from(gs.scenario.map.tile_count) {
-				return false;
+		next: &mut i32,
+		wants: impl Fn(&mut GameState, Place, i32) -> bool,
+	) -> Option<Place> {
+		while *next < i32::from(gs.scenario.map.tile_count) {
+			let p = self.at(gs, *next as u32);
+			*next += 1;
+			if wants(gs, p, *next) {
+				return Some(p);
 			}
 		}
+		None
 	}
 
 	/// A luxury: its first tile on any landmass, the rest of its rounds on
@@ -287,14 +283,12 @@ impl Resources {
 		let early_end = ((u32::from(gs.scenario.map.tile_count) & 0xffff) << 1) as i32 / 3;
 		let mut placed = 0;
 		loop {
-			let mut p = Place::default();
 			let mut i = 0;
 			let want = landmasses[good as usize];
-			let found = self.scan(gs, &mut p, &mut i, &mut |gs, q, i| {
+			if let Some(p) = self.scan(gs, &mut i, |gs, q, i| {
 				(want == -1 || want == landmass_of(gs, tile_at_xy(gs, q.x, q.y)))
 					&& Resources::accepts(gs, q.x, q.y, good, i < early_end)
-			});
-			if found {
+			}) {
 				landmasses[good as usize] = landmass_of(gs, tile_at_xy(gs, p.x, p.y));
 				self.put(gs, p.x, p.y, good);
 				let cx = (p.x as u32 & 0xffff) as i32;
@@ -340,23 +334,21 @@ impl Resources {
 	/// A strategic resource: `count` rounds, each the first tile in the
 	/// order that the check accepts.
 	fn strategic(&mut self, gs: &mut GameState, good: i32, count: i32) {
-		let mut left = count;
-		while left != 0 {
-			let mut p = Place::default();
-			let mut i = 0;
-			if self.scan(gs, &mut p, &mut i, &mut |gs, q, _| {
+		let mut next = 0;
+		for _ in 0..count {
+			let Some(p) = self.scan(gs, &mut next, |gs, q, _| {
 				Resources::accepts(gs, q.x, q.y, good, true)
-			}) {
-				self.put(gs, p.x, p.y, good);
-			}
-			left -= 1;
+			}) else {
+				break;
+			};
+			self.put(gs, p.x, p.y, good);
 		}
 	}
 
 	/// A bonus resource: where a draw of 6 (a share of 1 or less), 4 (2 or
 	/// 3) or 2 gives 0 or 1, the first tile in the order that the check
 	/// accepts.
-	fn bonus(&mut self, gs: &mut GameState, good: i32) {
+	fn bonus(&mut self, gs: &mut GameState, good: i32, next: &mut i32) {
 		let n = self.share(gs, good);
 		if n == 0 {
 			return;
@@ -374,9 +366,8 @@ impl Resources {
 		{
 			return;
 		}
-		let mut p = Place::default();
-		let mut i = 0;
-		if self.scan(gs, &mut p, &mut i, &mut |gs, q, _| {
+		// Even an exhausted search still takes its draw each round.
+		if let Some(p) = self.scan(gs, next, |gs, q, _| {
 			Resources::accepts(gs, q.x, q.y, good, true)
 		}) {
 			self.put(gs, p.x, p.y, good);
@@ -696,12 +687,13 @@ impl Map {
 		}
 		Map::progress(cx);
 		if goods > 0 {
+			let mut next = vec![0; goods as usize];
 			loop {
 				let before = r.total;
 				for g in 0..goods {
 					let kind = resource_at(cx.gs, g).r#type;
 					if kind != Resource::LUXURY && kind != Resource::STRATEGIC {
-						r.bonus(cx.gs, g);
+						r.bonus(cx.gs, g, &mut next[g as usize]);
 					}
 				}
 				if r.total == before || r.total >= i32::from(cx.gs.scenario.map.tile_count >> 5) {

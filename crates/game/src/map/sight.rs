@@ -18,11 +18,26 @@ const WITHIN_1: i32 = 9;
 const WITHIN_2: i32 = 25;
 const WITHIN_3: i32 = 49;
 const SEARCHED: i32 = 81;
-const FIRST_RING_END: i32 = 9;
-const AROUND: i32 = 25;
 
-const RING2_BETWEEN: [i32; 32] = [
-	8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0,
+// First-ring directions leading to each second-ring tile (9..25). Zero
+// pads a single path, since direction zero is the centre itself.
+const RING2_BETWEEN: [[i32; 2]; 16] = [
+	[8, 1],
+	[0, 1],
+	[1, 2],
+	[2, 3],
+	[0, 3],
+	[3, 4],
+	[4, 5],
+	[0, 5],
+	[5, 6],
+	[6, 7],
+	[0, 7],
+	[7, 8],
+	[8, 0],
+	[2, 0],
+	[4, 0],
+	[6, 0],
 ];
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
@@ -114,11 +129,6 @@ fn on_map(map: &Map, p: Place) -> bool {
 
 fn terrain(gs: &GameState, p: Place) -> i32 {
 	gs.tiles[gs.scenario.map.tile_xy(p.x, p.y)].terrain_type()
-}
-
-/// Pairs ordered by second-ring tile indices (9 to 24).
-fn between(n: i32, k: u32) -> i32 {
-	RING2_BETWEEN[((n as u32).wrapping_sub(9) * 2 + k) as usize]
 }
 
 impl Player {
@@ -263,102 +273,87 @@ impl Map {
 	/// Recomputes the 25-tile line-of-sight mask around (x, y).
 	pub fn refresh_tile(gs: &mut GameState, x: i32, y: i32) {
 		let t = map::tile_at(gs, x, y);
-		gs.tiles[t].sight_mask = 0;
+		let map = &gs.scenario.map;
 		let centre = Place { x, y };
-		for n in 0..AROUND {
-			let map = &gs.scenario.map;
+		let mut mask = 0;
+		for n in 0..WITHIN_2 {
 			let target = step(map, centre, n);
-			if !on_map(map, target) {
-				continue;
-			}
-			if refresh_sees(gs, centre, target, n) {
-				let t = map::tile_at(gs, x, y);
-				gs.tiles[t].sight_mask |= 1u32 << n;
+			if on_map(map, target) && (n < WITHIN_1 || refresh_sees(gs, centre, target, n)) {
+				mask |= 1u32 << n;
 			}
 		}
+		gs.tiles[t].sight_mask = mask;
 	}
 }
 
-/// Whether a unit at `centre` sees `target`, the n-th tile around it.
+fn sees_over(endpoint: i32, middle: i32) -> bool {
+	match middle {
+		Tile::MOUNTAINS | Tile::VOLCANO => false,
+		Tile::HILLS | Tile::FOREST | Tile::JUNGLE => {
+			matches!(endpoint, Tile::MOUNTAINS | Tile::VOLCANO)
+		}
+		_ => matches!(endpoint, Tile::MOUNTAINS | Tile::VOLCANO | Tile::HILLS),
+	}
+}
+
+/// The original searches outward from the centre but uses the direction
+/// table looking back from the target. Both find the same paths unless
+/// wrapping makes distinct second-ring offsets coincide.
 fn refresh_sees(gs: &GameState, centre: Place, target: Place, n: i32) -> bool {
 	let map = &gs.scenario.map;
-	let beyond = |a: Place, d: i32| {
-		step(map, a, d) == target
-			|| step(map, a, DIRECTION_PREVIOUS[d as usize]) == target
-			|| step(map, a, DIRECTION_NEXT[d as usize]) == target
-	};
-	if n < FIRST_RING_END {
-		return true;
-	}
-	for d in 1..FIRST_RING_END {
+	let from = terrain(gs, centre);
+	let to = terrain(gs, target);
+	for d in RING2_BETWEEN[(n - WITHIN_1) as usize] {
+		if d == 0 {
+			continue;
+		}
 		let a = step(map, centre, d);
-		if !on_map(map, a) {
+		if !on_map(map, a) || a == centre {
 			continue;
 		}
-		let t = &gs.tiles[map.tile_xy(a.x, a.y)];
-		if t.is_water() && beyond(a, d) {
+		let tile = &gs.tiles[map.tile_xy(a.x, a.y)];
+		let middle = tile.terrain_type();
+		if tile.is_water() || sees_over(from, middle) || sees_over(to, middle) {
 			return true;
 		}
 	}
-	if terrain(gs, centre) == Tile::MOUNTAINS || terrain(gs, centre) == Tile::VOLCANO {
-		for d in 1..FIRST_RING_END {
+	// The second ring spans offsets -4..=4 along either axis.
+	if map.width <= 8 || map.height <= 8 {
+		for d in 1..WITHIN_1 {
 			let a = step(map, centre, d);
-			if !on_map(map, a)
-				|| terrain(gs, a) == Tile::MOUNTAINS
-				|| terrain(gs, a) == Tile::VOLCANO
+			if !on_map(map, a) {
+				continue;
+			}
+			let tile = &gs.tiles[map.tile_xy(a.x, a.y)];
+			if (tile.is_water() || sees_over(from, tile.terrain_type()))
+				&& (step(map, a, d) == target
+					|| step(map, a, DIRECTION_PREVIOUS[d as usize]) == target
+					|| step(map, a, DIRECTION_NEXT[d as usize]) == target)
 			{
-				continue;
-			}
-			if beyond(a, d) {
 				return true;
 			}
-		}
-	}
-	if terrain(gs, centre) == Tile::HILLS {
-		for d in 1..FIRST_RING_END {
-			let a = step(map, centre, d);
-			if !on_map(map, a)
-				|| terrain(gs, a) == Tile::MOUNTAINS
-				|| terrain(gs, a) == Tile::VOLCANO
-				|| terrain(gs, a) == Tile::HILLS
-				|| terrain(gs, a) == Tile::FOREST
-				|| terrain(gs, a) == Tile::JUNGLE
-			{
-				continue;
-			}
-			if beyond(a, d) {
-				return true;
-			}
-		}
-	}
-	if terrain(gs, target) == Tile::MOUNTAINS || terrain(gs, target) == Tile::VOLCANO {
-		for k in 0..2 {
-			let a = step(map, centre, between(n, k));
-			if !on_map(map, a) || a == centre || terrain(gs, a) == Tile::MOUNTAINS {
-				continue;
-			}
-			if terrain(gs, a) != Tile::VOLCANO {
-				return true;
-			}
-		}
-	}
-	if terrain(gs, target) != Tile::HILLS {
-		return false;
-	}
-	for k in 0..2 {
-		let a = step(map, centre, between(n, k));
-		if !on_map(map, a)
-			|| a == centre
-			|| terrain(gs, a) == Tile::MOUNTAINS
-			|| terrain(gs, a) == Tile::HILLS
-			|| terrain(gs, a) == Tile::VOLCANO
-			|| terrain(gs, a) == Tile::FOREST
-		{
-			continue;
-		}
-		if terrain(gs, a) != Tile::JUNGLE {
-			return true;
 		}
 	}
 	false
+}
+
+#[test]
+fn second_ring_paths_match_outward_steps() {
+	for (i, paths) in RING2_BETWEEN.iter().enumerate() {
+		let target = neighbor_offset(WITHIN_1 + i as i32);
+		for d in 1..WITHIN_1 {
+			let (x, y) = neighbor_offset(d);
+			let reaches = [
+				d,
+				DIRECTION_PREVIOUS[d as usize],
+				DIRECTION_NEXT[d as usize],
+			]
+			.into_iter()
+			.any(|next| {
+				let (dx, dy) = neighbor_offset(next);
+				(x + dx, y + dy) == target
+			});
+			assert_eq!(paths.contains(&d), reaches, "target {target:?} via {d}");
+		}
+	}
 }

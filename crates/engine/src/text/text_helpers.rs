@@ -51,69 +51,62 @@ pub fn text_spread(text: &mut [u8], fill: u8, gap: u32) {
 	}
 }
 
-/// sort_by_values(count, indices, values, descending): both arrays put in
-/// the order of the values, in place: for each value from the greatest
-/// down (with `descending`, from the least up), its entries swapped (as the
-/// original's xors) to the end of the part not yet sorted, which a value's
-/// span of passes walk. The original keeps the walk's index in count's
-/// slot, which no caller reads: it returns the value after the last pass's.
+/// The original moves each value to the end of the remaining prefix,
+/// least first for descending order. It returns the maximum decremented
+/// once per integer in the range, including the values it never found.
 pub fn sort_by_values(
 	count: i32,
 	indices: &mut [u32],
 	values: &mut [i32],
 	descending: bool,
 ) -> u32 {
-	let value = |values: &[i32], i: i32| values[i as usize] as u32;
-	let mut least = 0x7fff_ffffu32;
-	let mut most = 0x8000_0000u32;
-	for i in 0..count {
-		if (value(values, i) as i32) < least as i32 {
-			least = value(values, i);
-		}
+	if count <= 0 {
+		// With no entries the original's initial extrema give two empty passes.
+		return 0x7fff_fffe;
 	}
-	for i in 0..count {
-		if (value(values, i) as i32) > most as i32 {
-			most = value(values, i);
-		}
+	// Starting sites can have scores a million apart. Skip the empty passes,
+	// but keep the exact swaps within each pass: ties decide who starts where.
+	let mut targets = values[..count as usize].to_vec();
+	targets.sort_unstable();
+	targets.dedup();
+	let least = targets[0];
+	let most = targets[targets.len() - 1];
+	if most.wrapping_sub(least) < 0 {
+		return most as u32;
 	}
-	let mut last = count - 1;
-	let span = most.wrapping_sub(least) as i32;
-	let mut down = most;
-	let mut k = 0;
-	while span >= 0 && k <= span {
-		let target = if descending {
-			(k as u32).wrapping_add(least)
-		} else {
-			down
-		};
-		if last >= 0 {
-			let mut i = 0;
-			loop {
-				if value(values, i) == target {
-					if i != last {
-						let (a, b) = (i as usize, last as usize);
-						values.swap(a, b);
-						indices.swap(a, b);
-					}
-					last -= 1;
-				} else {
-					i += 1;
-				}
-				if i > last {
-					break;
-				}
+	if !descending {
+		targets.reverse();
+	}
+	let mut end = count as usize;
+	for target in targets {
+		let mut i = 0;
+		while i < end {
+			if values[i] == target {
+				end -= 1;
+				values.swap(i, end);
+				indices.swap(i, end);
+			} else {
+				i += 1;
 			}
 		}
-		k += 1;
-		down = down.wrapping_sub(1);
 	}
-	down
+	least.wrapping_sub(1) as u32
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
 	use std::fmt::Write as _;
+
+	#[test]
+	fn sparse_site_scores_keep_the_original_tie_order() {
+		let mut indices = [0, 1, 2, 3, 4, 5, 6];
+		let mut scores = [3, 1, 1_000_000, 3, 2, 1_000_000, 0];
+		let last = sort_by_values(7, &mut indices, &mut scores, true);
+		assert_eq!(indices, [5, 2, 3, 0, 4, 1, 6]);
+		assert_eq!(scores, [1_000_000, 1_000_000, 3, 3, 2, 1, 0]);
+		assert_eq!(last, u32::MAX);
+	}
 
 	/// Verifies text spreading, case conversion, and value-based sorting.
 	#[test]

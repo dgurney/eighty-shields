@@ -150,27 +150,62 @@ fn shuffle_words(map: &Map, rng: &mut Random, order: &mut [u16]) {
 	}
 }
 
-/// Slot 0x80's chore: from the year 2003 on (GetLocalTime) and where
-/// Extras\Jaimo.zip can't be read, Civ3XInf.dat decompressed (a temporary
-/// file) and moved there; the move fails where there is no Extras folder,
-/// as in the GOG install. It is no generation: it changes no game state.
-/// The temporary file goes as slot 0x80's frame ends.
+/// The Jaimo Easter egg unlocks in 2003. The game never creates Extras,
+/// so on installs without it the temporary archive has nowhere to go.
 fn unpack_jaimo() {
+	if civ3_core::timer::local_time().year + 1900 < 2003
+		|| civ3_io::file::attributes(STR_JAIMO_ZIP).is_ok()
+		|| !civ3_io::file::attributes(b"Extras").is_ok_and(|a| a.directory)
+	{
+		return;
+	}
 	let mut temp = TempFile::new();
-	unpack_jaimo_through(&mut temp);
+	let file = temp.decompress_file(STR_CIV3XINF_DAT, None);
+	// On failure decompress_file returns the original install file.
+	if file != STR_CIV3XINF_DAT {
+		let _ = civ3_io::file::rename(file, STR_JAIMO_ZIP);
+	}
 	temp.delete_file();
 }
 
-fn unpack_jaimo_through(temp: &mut TempFile) {
-	if civ3_core::timer::local_time().year + 1900 < 2003 {
-		return;
+#[test]
+fn jaimo_only_unpacks_into_an_existing_folder_once() {
+	use std::fs;
+
+	let install = tempfile::tempdir().unwrap();
+	let dir = install.path().join("Conquests");
+	fs::create_dir(&dir).unwrap();
+	let source = dir.join("Civ3XInf.dat");
+	let archive = dir.join("Extras/Jaimo.zip");
+	let scratch = dir.join("save0.tmp");
+	let payload = b"Jaimo test archive";
+	fs::write(&source, payload).unwrap();
+	let _files = crate::testing::files(install.path(), None);
+	assert_eq!(TempFile::new().compress_file(STR_CIV3XINF_DAT, None), 0);
+
+	// Opening the temporary file would truncate it even if the move failed.
+	fs::write(&scratch, b"untouched").unwrap();
+	unpack_jaimo();
+	assert_eq!(fs::read(&scratch).unwrap(), b"untouched");
+	assert!(!dir.join("Extras").exists());
+	fs::remove_file(&scratch).unwrap();
+
+	civ3_io::file::make_directory(b"Extras").unwrap();
+	unpack_jaimo();
+	assert_eq!(fs::read(&archive).unwrap(), payload);
+	assert!(!scratch.exists());
+	fs::write(&archive, b"already here").unwrap();
+	unpack_jaimo();
+	assert_eq!(fs::read(&archive).unwrap(), b"already here");
+
+	// If no temporary file can be opened, the source must stay in place.
+	civ3_io::file::remove(STR_JAIMO_ZIP).unwrap();
+	for n in 0..TempFile::NAME_COUNT {
+		civ3_io::file::make_directory(format!("save{n}.tmp").as_bytes()).unwrap();
 	}
-	if civ3_io::file::attributes(STR_JAIMO_ZIP).is_ok() {
-		return;
-	}
-	temp.name.data_mut()[0] = 0;
-	let file = temp.decompress_file(STR_CIV3XINF_DAT, None);
-	let _ = civ3_io::file::rename(civ3_base::text::until_nul(file), STR_JAIMO_ZIP);
+	unpack_jaimo();
+	assert!(source.is_file());
+	assert!(!archive.exists());
 }
 
 impl Map {

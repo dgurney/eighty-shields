@@ -8,6 +8,11 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 
 ## Gameplay, UI, and rendering fixes
 
+- **Jaimo Easter egg.** From 2003 onward, map generation still unpacks
+  `Civ3XInf.dat` into `Extras/Jaimo.zip` when the folder exists and the
+  archive is missing. Without the folder, the original decompresses the
+  file on every map and discards it. We skip that work and leave the
+  source file in place if decompression fails.
 - **Browser build.** Multiplayer shows an in-game notice because browsers
   lack UDP sockets. The game's file picker uses the browser's own saved
   games. The first input enables sound if autoplay is blocked.
