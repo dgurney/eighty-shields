@@ -6,12 +6,26 @@ use std::io::{BufWriter, Write};
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::SeqCst};
 use std::sync::{Mutex, OnceLock};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use jiff::{Timestamp, tz::TimeZone};
 
 use crate::log::{Level, log};
+
+// Single-threaded Emscripten implements nanosleep as a busy wait. Suspending
+// the Wasm stack lets the browser deliver input and play audio during waits.
+#[cfg(target_os = "emscripten")]
+#[allow(unsafe_code)]
+pub fn sleep(duration: Duration) {
+	unsafe extern "C" {
+		fn emscripten_sleep(ms: u32);
+	}
+	// SAFETY: JSPI runs main on a suspendable stack.
+	unsafe { emscripten_sleep(duration.as_millis() as u32) };
+}
+
+#[cfg(not(target_os = "emscripten"))]
+pub use std::thread::sleep;
 
 const QUERY_STEP_US: u64 = 10;
 // 2026-01-01 12:00:00 UTC.
@@ -120,7 +134,7 @@ pub fn advance_us(us: u64) {
 		if watching() {
 			let delay = WATCH.delay(elapsed().as_micros() as i64, virtual_us as i64);
 			if !delay.is_zero() {
-				thread::sleep(delay);
+				sleep(delay);
 			}
 		}
 	}

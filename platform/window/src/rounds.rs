@@ -207,7 +207,7 @@ pub fn frame_wait(game: &mut dyn Game, end: RoundEnd, still_until: Option<u32>) 
 		let end = slot_end(SLOT_END.get(), now, SLOT_US);
 		SLOT_END.set(end);
 		if end - now >= 1000 {
-			std::thread::sleep(Duration::from_micros(end - now));
+			clock::sleep(Duration::from_micros(end - now));
 		}
 	}
 }

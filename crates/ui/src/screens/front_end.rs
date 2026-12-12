@@ -1437,6 +1437,18 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				return 1;
 			}
 		}
+		if choice == 8 && !civ3_net::AVAILABLE {
+			Popup::clear_choices(cx, form, 0, 0);
+			Popup::set_title(cx, form, Some(b"Multiplayer"));
+			Popup::add_text(
+				cx,
+				form,
+				Some(b"^Multiplayer is unavailable in the browser."),
+				false,
+			);
+			Popup::show(cx, form, 0, None);
+			continue;
+		}
 		cx.gs.new_game.top_menu = choice;
 		prefs::write_setup(&mut cx.rules());
 		let ids = (

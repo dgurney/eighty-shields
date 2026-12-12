@@ -3,7 +3,6 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use civ3_audio::playback::Playback as Output;
@@ -136,7 +135,7 @@ pub(crate) fn waiting(movie: &Movie) -> bool {
 	if ahead <= 0.0 {
 		return false;
 	}
-	thread::sleep(Duration::from_secs_f64(ahead.min(0.002)));
+	civ3_core::clock::sleep(Duration::from_secs_f64(ahead.min(0.002)));
 	true
 }
 

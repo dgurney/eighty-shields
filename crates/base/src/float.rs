@@ -4,9 +4,12 @@ use std::fmt;
 
 /// ARM's default NaN has the opposite sign to the x87 indefinite, so a NaN's
 /// sign is turned over between memory and arithmetic: a record then holds
-/// the bits that the original's x87 code would store.
+/// the bits that the original's x87 code would store. Wasm leaves the sign
+/// and payload of arithmetic NaNs to the engine. Use the x87 indefinite.
 pub const fn float_value_f32(value: f32) -> f32 {
-	if cfg!(target_arch = "aarch64") && value.is_nan() {
+	if cfg!(target_arch = "wasm32") && value.is_nan() {
+		f32::from_bits(0xffc0_0000)
+	} else if cfg!(target_arch = "aarch64") && value.is_nan() {
 		-value
 	} else {
 		value
@@ -15,7 +18,9 @@ pub const fn float_value_f32(value: f32) -> f32 {
 
 /// The same for a double.
 pub const fn float_value_f64(value: f64) -> f64 {
-	if cfg!(target_arch = "aarch64") && value.is_nan() {
+	if cfg!(target_arch = "wasm32") && value.is_nan() {
+		f64::from_bits(0xfff8_0000_0000_0000)
+	} else if cfg!(target_arch = "aarch64") && value.is_nan() {
 		-value
 	} else {
 		value
@@ -115,25 +120,32 @@ mod tests {
 
 	#[test]
 	fn stored_bits_are_the_x87_bits() {
-		// 0.0 / 0.0 is the x87 indefinite, negative, on x86; ARM makes the
-		// positive default NaN, which memory holds negated.
+		// Force the host to produce its own NaN at run time. Wasm engines
+		// may return either sign, even within a single run.
 		let nan = std::hint::black_box(0.0f32) / std::hint::black_box(0.0f32);
-		let indefinite = if cfg!(target_arch = "aarch64") {
-			-nan
-		} else {
-			nan
-		};
-		assert_eq!(indefinite.to_bits(), 0xffc0_0000);
 		let x = F32::new(nan);
 		assert_eq!(x.stored(), 0xffc0_0000);
-		assert_eq!(x.get().to_bits(), nan.to_bits());
+		if cfg!(target_arch = "wasm32") {
+			assert_eq!(F32::new(f32::from_bits(0x7fc0_1234)).stored(), x.stored());
+			assert_eq!(x.get().to_bits(), x.stored());
+		} else {
+			assert_eq!(x.get().to_bits(), nan.to_bits());
+		}
 		assert_eq!(F32::new(1.5).stored(), 0x3fc0_0000);
 		assert_eq!(F32::new(-0.0).get().to_bits(), 0x8000_0000);
 
 		let nan = std::hint::black_box(0.0f64) / std::hint::black_box(0.0f64);
 		let x = F64::new(nan);
 		assert_eq!(x.stored(), 0xfff8_0000_0000_0000);
-		assert_eq!(x.get().to_bits(), nan.to_bits());
+		if cfg!(target_arch = "wasm32") {
+			assert_eq!(
+				F64::new(f64::from_bits(0x7ff8_0000_0000_1234)).stored(),
+				x.stored()
+			);
+			assert_eq!(x.get().to_bits(), x.stored());
+		} else {
+			assert_eq!(x.get().to_bits(), nan.to_bits());
+		}
 		assert_eq!(F64::from_stored(0x3ff0_0000_0000_0000).get(), 1.0);
 		let mut y = F64::default();
 		y.set(2.0);

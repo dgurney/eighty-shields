@@ -1,8 +1,8 @@
 //! The game's clocks (timeGetTime, QueryPerformanceCounter, GetLocalTime),
 //! Sleep, the waits in place of the original's clock spins, and the
 //! threaded timers (the multimedia timer's), which run on threads of their
-//! own, or in deterministic mode on the window's thread as it takes in the
-//! host's events.
+//! own, or in browsers and deterministic mode on the window's thread as it
+//! takes in the host's events.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
@@ -90,10 +90,10 @@ pub fn sleep(ms: u32) {
 	if clock::deterministic() {
 		clock::advance_us(if ms == 0 { 100 } else { u64::from(ms) * 1_000 });
 		clock::trace(format_args!("sleep {ms}"));
-	} else if ms == 0 {
+	} else if ms == 0 && !cfg!(target_os = "emscripten") {
 		thread::yield_now();
 	} else {
-		thread::sleep(Duration::from_millis(u64::from(ms)));
+		clock::sleep(Duration::from_millis(u64::from(ms)));
 	}
 }
 
@@ -163,18 +163,22 @@ pub fn wait_until(spin: Spin, due: u32) {
 		(true, Err(now)) => fatal(format_args!(
 			"clock wait {address:#x}: wait_until: the due {due:08x} is not ahead of the clock's {now:08x}"
 		)),
-		(false, Ok(due_us)) => thread::sleep(Duration::from_micros(due_us - now_us)),
+		(false, Ok(due_us)) => clock::sleep(Duration::from_micros(due_us - now_us)),
 		(false, Err(_)) => {}
 	}
+}
+
+// Browsers have just the window thread, with a real clock.
+fn on_window_thread() -> bool {
+	cfg!(target_os = "emscripten") || clock::deterministic()
 }
 
 static TIMERS: LazyLock<Arc<Timers>> = LazyLock::new(Timers::new);
 
 // A threaded timer started: its id, or 0 where none could be made. `tick`
-// runs off the game's thread in real time, so it reaches the game only
-// through what the platform lets any thread do (posting to the window's
-// queue); in deterministic mode it runs on the window's thread at the first
-// taking in of the host's events once it is due.
+// runs on a worker in native real time, so it reaches the game only by
+// posting to the window's queue. In browsers and deterministic mode the
+// window thread runs it on the first event pump after it falls due.
 pub fn start_threaded(
 	interval: u32,
 	periodic: bool,
@@ -184,7 +188,7 @@ pub fn start_threaded(
 	let id = TIMERS.start(
 		interval,
 		periodic,
-		clock::deterministic().then(clock::now_us),
+		on_window_thread().then(clock::now_us),
 		move |id| {
 			rounds::game_code_ran();
 			clock::trace(format_args!("timer {id}"));
@@ -203,9 +207,9 @@ pub fn cancel_threaded(id: u32) -> bool {
 }
 
 // The window's thread, as it takes in the host's events: the threaded
-// timers due, in deterministic mode.
+// timers due, in deterministic mode and browsers.
 pub fn run_due() {
-	if clock::deterministic() {
+	if on_window_thread() {
 		TIMERS.run_due(clock::now_us);
 	}
 }
@@ -243,13 +247,13 @@ impl Timers {
 		})))
 	}
 
-	// A virtual timer is driven by the event pump. Wall-clock timers own
+	// A timer with a start time is driven by the event pump. Others own
 	// a worker, with the same stack budget as the game thread.
 	pub(crate) fn start(
 		self: &Arc<Self>,
 		delay_ms: u32,
 		periodic: bool,
-		virtual_now_us: Option<u64>,
+		pump_now_us: Option<u64>,
 		tick: impl Fn(u32) + Send + Sync + 'static,
 	) -> u32 {
 		let period = Duration::from_millis(u64::from(delay_ms.max(1)));
@@ -264,7 +268,7 @@ impl Timers {
 				cancelled: AtomicBool::new(false),
 				tick: Box::new(tick),
 			});
-			let due_us = virtual_now_us.map_or(0, |time| time + period.as_micros() as u64);
+			let due_us = pump_now_us.map_or(0, |time| time + period.as_micros() as u64);
 			entries.timers.insert(
 				id,
 				Entry {
@@ -275,7 +279,7 @@ impl Timers {
 			timer
 		};
 		let id = timer.id;
-		if virtual_now_us.is_none() {
+		if pump_now_us.is_none() {
 			let timers = Arc::clone(self);
 			host_thread::start(8 << 20, move || timers.worker(&timer));
 		}

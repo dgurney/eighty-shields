@@ -130,6 +130,29 @@ Useful env vars:
   committed save headlessly, checking value-dump and resaved-file digests
   against `crates/game/src/save/load_tests/expected.txt`.
 
+## Browser smoke test
+
+After [building the site](../README.md#web-browser), copy it to a subdirectory
+of an empty document root to catch absolute URLs and missing files.
+
+```sh
+site=$(mktemp -d)
+cp -R target/web "$site/play"
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$site"
+# After stopping the server
+rm -rf "$site"
+```
+
+In a fresh browser profile, open [the copy](http://127.0.0.1:8000/play/).
+Check that the intro starts without a click and Escape brings up the menu.
+At 150% display scaling, check the copyright and version for even strokes.
+Multiplayer should open a game popup and return to the menu.
+
+Choose **Civ-Content → Austria**, start as Austria, found Vienna, and save
+with Ctrl+S. Reload, load the saved game, and check that Vienna is there.
+Repeat with WebGL disabled to cover SDL's software renderer. The native
+gate does not run the browser build.
+
 ## Instruments
 
 Commands below run through `tools/tests/tool.sh` (which builds `civ3-golden` on

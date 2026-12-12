@@ -8,6 +8,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 
 ## Gameplay, UI, and rendering fixes
 
+- **Browser build.** Multiplayer shows an in-game notice because browsers
+  lack UDP sockets. The game's file picker uses the browser's own saved
+  games. The first input enables sound if autoplay is blocked.
 - **Expanded civilization rosters.** A BIQ can opt in with version 13.00 and an
   [`XCIV` section](../scenarios/README.md#expanded-rosters). This raises
   the limit from 32 to 64 `RACE` records, including barbarians. Setup adds a

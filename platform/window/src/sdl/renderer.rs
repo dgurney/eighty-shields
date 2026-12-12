@@ -14,13 +14,19 @@ use super::{Surface, Window, error, string, video::hint};
 pub struct Renderer {
 	renderer: NonNull<SDL_Renderer>,
 	texture: Option<NonNull<SDL_Texture>>,
+	#[cfg(target_os = "emscripten")]
+	upscaled: Option<NonNull<SDL_Texture>>,
 }
 
 impl Renderer {
 	pub fn new(window: Window) -> Option<Self> {
 		hint(
 			SDL_HINT_RENDER_DRIVER,
-			c"vulkan,metal,direct3d12,opengl,software",
+			if cfg!(target_os = "emscripten") {
+				c"opengles2,software"
+			} else {
+				c"vulkan,metal,direct3d12,opengl,software"
+			},
 		);
 		let renderer = unsafe { SDL_CreateRenderer(window.raw(), ptr::null()) };
 		let Some(renderer) = NonNull::new(renderer) else {
@@ -52,6 +58,8 @@ impl Renderer {
 		Some(Self {
 			renderer,
 			texture: None,
+			#[cfg(target_os = "emscripten")]
+			upscaled: None,
 		})
 	}
 
@@ -73,6 +81,49 @@ impl Renderer {
 		};
 		unsafe { SDL_SetTextureScaleMode(texture.as_ptr(), SDL_SCALEMODE_PIXELART) };
 		self.texture = Some(texture);
+		#[cfg(target_os = "emscripten")]
+		self.prepare_scaling(size);
+	}
+
+	// SDL's GLES2 pixel-art filter falls back to nearest sampling. At 1.5x,
+	// adjacent strokes can end up one or two pixels wide. Enlarge by the
+	// nearest whole factor first, then blend only at the pixel boundaries.
+	#[cfg(target_os = "emscripten")]
+	fn prepare_scaling(&mut self, size: Size) {
+		use sdl3_sys::surface::{SDL_SCALEMODE_LINEAR, SDL_SCALEMODE_NEAREST};
+		let renderer = self.renderer.as_ptr();
+		if let Some(old) = self.upscaled.take() {
+			unsafe { SDL_DestroyTexture(old.as_ptr()) };
+		}
+		let (mut w, mut h) = (0, 0);
+		unsafe { SDL_GetRenderOutputSize(renderer, &mut w, &mut h) };
+		let scale = (w as f32 / size.width as f32).min(h as f32 / size.height as f32);
+		if scale.fract() == 0.0 {
+			return;
+		}
+		let factor = scale.round() as i32;
+		if factor > 1 {
+			self.upscaled = NonNull::new(unsafe {
+				SDL_CreateTexture(
+					renderer,
+					SDL_PIXELFORMAT_XRGB8888,
+					SDL_TEXTUREACCESS_TARGET,
+					size.width as i32 * factor,
+					size.height as i32 * factor,
+				)
+			});
+		}
+		// Downscaling and devices without a large enough render target use
+		// linear sampling directly on the original texture.
+		let source = self.texture.unwrap().as_ptr();
+		if let Some(target) = self.upscaled {
+			unsafe {
+				SDL_SetTextureScaleMode(source, SDL_SCALEMODE_NEAREST);
+				SDL_SetTextureScaleMode(target.as_ptr(), SDL_SCALEMODE_LINEAR);
+			}
+		} else {
+			unsafe { SDL_SetTextureScaleMode(source, SDL_SCALEMODE_LINEAR) };
+		}
 	}
 
 	fn upload(&self, frame: &Frame<'_>) {
@@ -96,6 +147,19 @@ impl Renderer {
 	fn draw(&self, layout: Layout, width: i32, height: i32) {
 		let renderer = self.renderer.as_ptr();
 		let r = layout.rect(width, height);
+		let source = self.texture.unwrap().as_ptr();
+		#[cfg(target_os = "emscripten")]
+		let source = if let Some(target) = self.upscaled {
+			unsafe {
+				let destination = SDL_GetRenderTarget(renderer);
+				SDL_SetRenderTarget(renderer, target.as_ptr());
+				SDL_RenderTexture(renderer, source, ptr::null(), ptr::null());
+				SDL_SetRenderTarget(renderer, destination);
+			}
+			target.as_ptr()
+		} else {
+			source
+		};
 		let dst = SDL_FRect {
 			x: r.left as f32,
 			y: r.top as f32,
@@ -106,7 +170,7 @@ impl Renderer {
 		unsafe {
 			SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 			SDL_RenderClear(renderer);
-			SDL_RenderTexture(renderer, self.texture.unwrap().as_ptr(), ptr::null(), &dst);
+			SDL_RenderTexture(renderer, source, ptr::null(), &dst);
 		}
 	}
 

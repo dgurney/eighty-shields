@@ -209,7 +209,7 @@ fn hide_from_env(overlay: bool) -> Result<(), Failure> {
 // SDL's video and the VFS.
 fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	set_log_level_from_env()?;
-	#[cfg(unix)]
+	#[cfg(all(unix, not(target_os = "emscripten")))]
 	civ3_core::process::raise_open_file_limit();
 	let game_dir = parse_options(args)?;
 	let bundled = bundled_conquests_dir()?;

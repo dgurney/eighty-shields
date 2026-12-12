@@ -10,28 +10,39 @@
 //! remaster, over UDP with ENet: on the local network, found by broadcast,
 //! or at an address (Direct IP). It speaks its own protocol, not DirectPlay's.
 
+#[cfg(not(target_os = "emscripten"))]
 mod discovery;
+#[cfg(not(target_os = "emscripten"))]
 mod identity;
+#[cfg_attr(target_os = "emscripten", path = "offline.rs")]
 mod process;
+#[cfg(not(target_os = "emscripten"))]
 mod session;
+#[cfg(not(target_os = "emscripten"))]
 mod transport;
 mod types;
+#[cfg(not(target_os = "emscripten"))]
 mod wire;
 
+#[cfg(not(target_os = "emscripten"))]
 use civ3_core::log::{Level, log};
 
+#[cfg(not(target_os = "emscripten"))]
 pub use identity::{comparable, identity, identity_differences, options_from_environment};
 pub use process::{
 	description, dispatch, find_hosts, flush, host, join, leave, leave_silently, next_due_us,
 	player_info, send, set_local_info, start, stop, stop_finding, stop_joining, take, wait_players,
 };
+#[cfg(not(target_os = "emscripten"))]
 pub use session::{Callbacks, Session, new_session};
 pub use types::{
 	Address, Answer, BuildIdentity, Description, EVERYONE, Event, Listener, Options, Player,
 	PlayerInfo, Reason, Status,
 };
 
-#[cfg(test)]
+pub const AVAILABLE: bool = !cfg!(target_os = "emscripten");
+
+#[cfg(all(test, not(target_os = "emscripten")))]
 fn test_options() -> Options {
 	Options {
 		base: 0,
@@ -47,6 +58,7 @@ fn test_options() -> Options {
 	}
 }
 
+#[cfg(not(target_os = "emscripten"))]
 #[derive(Clone)]
 struct Member {
 	id: u32,
@@ -54,6 +66,7 @@ struct Member {
 	addr: Address,
 }
 
+#[cfg(not(target_os = "emscripten"))]
 enum Arrival {
 	Welcome {
 		you: u32,
@@ -81,6 +94,7 @@ enum Arrival {
 	Found(Address, u32, Description, Vec<u8>),
 }
 
+#[cfg(not(target_os = "emscripten"))]
 impl Arrival {
 	// Discovery and incoming requests have their own nonce or link identity.
 	// A cancelled outgoing join can discard all other arrivals from that session.
@@ -92,6 +106,7 @@ impl Arrival {
 	}
 }
 
+#[cfg(not(target_os = "emscripten"))]
 impl Options {
 	fn log(&self, message: &str, warning: bool) {
 		let level = if warning { Level::Warn } else { Level::Info };

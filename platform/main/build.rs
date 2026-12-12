@@ -58,6 +58,25 @@ fn link() {
 			// as Linux and macOS give.
 			arg("/STACK:8388608");
 		}
+		"emscripten" => {
+			let library = Path::new(&var("CARGO_MANIFEST_DIR")).join("../web/library.js");
+			println!("cargo::rerun-if-changed={}", library.display());
+			arg("--js-library");
+			arg(&library.display().to_string());
+			// rustc still passes -sWASM_BIGINT, now the only ABI in emcc.
+			arg("-Wno-deprecated");
+			arg("-sENVIRONMENT=web");
+			arg("-sMODULARIZE");
+			arg("-sEXPORT_ES6");
+			arg("-sJSPI");
+			arg("-sSTACK_SIZE=16MB");
+			arg("-sALLOW_MEMORY_GROWTH");
+			arg("-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,ENV,callMain");
+			// SDL's software framebuffer calls Browser.createContext from
+			// inline JavaScript, invisible to the linker.
+			arg("-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=$Browser");
+			arg("-lidbfs.js");
+		}
 		"ios" => {
 			// SDL3's `@available` checks call compiler-rt's
 			// __isPlatformVersionAtLeast. Rust's std defines it, but as an

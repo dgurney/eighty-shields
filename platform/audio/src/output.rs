@@ -95,6 +95,10 @@ impl PlaybackOpener {
 		run: impl FnOnce() -> T + Send + 'static,
 		on_late: impl FnOnce() + Send + 'static,
 	) -> Result<T, OpenError> {
+		// Web Audio opens on the browser thread and has no blocking device lock.
+		if cfg!(target_os = "emscripten") {
+			return Ok(run());
+		}
 		if self.busy.swap(true, Ordering::AcqRel) {
 			return Err(OpenError::Busy);
 		}

@@ -5,7 +5,8 @@
 Run Civilization III Complete (Conquests 1.22) natively on Linux, macOS,
 Windows, iPadOS, and iOS with a modern platform layer (arbitrary
 resolutions, live resizing, HiDPI scaling, Vulkan/Metal presentation, ENet
-multiplayer, and a software audio engine).
+multiplayer, and a software audio engine). The same game also runs in a
+[browser](#webassembly) for single-player games.
 
 **Game logic matches the original**, gameplay bugs included, in everything a
 player observes or a `.SAV` file stores. Fixable crashes and memory-unsafety
@@ -194,7 +195,9 @@ allocated and freed automatically with their owning window.
 - **Division:** zero divisors and `i32::MIN / -1` fault via `checked_div` /
   `checked_rem` (`divide_error`) where reachable.
 - **Floats:** IEEE `f32`/`f64` with no FMA (`mul_add` forbidden). Stored fields
-  use `F32`/`F64` to preserve x87 NaN sign bits on ARM64. Float-to-int
+  use `F32`/`F64` to preserve x87 NaN sign bits on ARM64. WebAssembly can
+  produce either sign and different payloads, so arithmetic NaNs are stored
+  as the x87 indefinite. Float-to-int
   truncation uses `civ3_base::x86::ftol` (never `as`, which saturates).
 - **CRT:** `civ3_base::crt` provides deterministic MSVC 6 `Rand` (owned per
   state, e.g. `es.rand`), `qsort` (matching tie order), `sprintf` formatting
@@ -293,6 +296,31 @@ and iOS/iPadOS (Metal on device, `SDL_Renderer` on simulator, 16 MiB
 game stack). Value hashes and saves match across x86-64 and ARM64. On a
 new architecture, check the x87 NaN bits with `cargo test -p civ3-base`,
 then verify the golden session hashes and save round-trips.
+
+### WebAssembly
+
+`tools/bundle-web.py` builds `civ3-main` for `wasm32-unknown-emscripten`
+with stock SDL3 linked statically. The browser runs the game on one thread.
+[JSPI](https://emscripten.org/docs/porting/asyncify.html) suspends the Wasm
+stack during waits and asset fetches. Input and Web Audio can then run
+without unwinding the game's nested modal loops. The event pump services
+timers against the real clock. SDL opens audio on that thread and presents
+through WebGL or its software renderer. The offline implementation of
+`civ3-net` keeps UDP and network discovery out of the build.
+
+The site uses only relative URLs. `assets.txt` lists each gzip pack followed
+by the byte count and relative path of each file in order. The player
+creates the directory tree under `/game` in
+[MEMFS](https://emscripten.org/docs/api_reference/Filesystem-API.html)
+so case-insensitive lookups, sizes, and scenario lists work immediately.
+Before handing a file to a reader, the VFS asks the player to fetch its
+pack if needed. Neighbouring files share a pack up to 2 MiB. Larger files
+stand alone. Naming packs by content lets the browser reuse unchanged
+downloads across builds.
+
+The writable overlay at `/eighty-shields` uses IDBFS. The player restores
+it before startup and enables automatic persistence. Where available, a
+Web Lock keeps two tabs from writing the same origin's saves concurrently.
 
 ## Testing and debugging aids
 

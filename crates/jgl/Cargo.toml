@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-civ3-autotest = { path = "../../platform/autotest" }
+civ3-autotest = { path = "../../platform/autotest", default-features = false }
 civ3-base = { path = "../base" }
 civ3-core = { path = "../../platform/core" }
 civ3-io = { path = "../../platform/io" }

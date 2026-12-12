@@ -94,6 +94,14 @@ crisp and only the 1-output-pixel boundary between texels blends (exact nearest
 at integer scales, even stroke widths at 1.5×, plain bilinear when
 downscaling).
 
+The browser uses `SDL_Renderer` with GLES2 (WebGL) or software. SDL's
+GLES2 pixel-art mode falls back to nearest sampling, which makes lettering
+uneven at fractional display scales. For fractional enlargement the browser
+build first enlarges to the nearest whole multiple, then scales linearly
+to the window. At 1.5× this blends the same pixel boundaries as the GPU
+shader. If the intermediate texture would be too large, it uses linear
+sampling directly.
+
 With `HighDPI=1` (default), the window uses `SDL_WINDOW_HIGH_PIXEL_DENSITY`
 and defaults game resolution to `window_pixels / desktop_scale`.
 
@@ -163,5 +171,5 @@ or malformed lines are fatal on startup.
 - Script step `pshot <file.png> [w h]` renders the exact presenter output
   offscreen (`shot` captures the raw game screen buffer).
 - Known gaps: macOS Metal lacks mailbox (uses paced FIFO); downscaling below
-  ~0.5× aliases (no mipmaps); `SDL_Renderer` fallback uses SDL's pixel-art scale
+  ~0.5× aliases (no mipmaps); native `SDL_Renderer` fallback uses SDL's pixel-art scale
   mode.

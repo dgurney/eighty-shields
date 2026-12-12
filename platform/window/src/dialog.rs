@@ -76,11 +76,10 @@ pub fn answer(path: Option<PathBuf>) {
 	ANSWERS.lock().unwrap().push_back(path);
 }
 
-// Whether the host has file dialogs; without them (iOS) choose always
-// cancels. SDL builds no file dialog for iOS: its stub cancels every one at
-// once.
+// iOS and browsers use the in-game file picker because SDL has no native
+// file dialog on these hosts.
 pub fn has_file_box() -> bool {
-	!cfg!(target_os = "ios")
+	!cfg!(any(target_os = "ios", target_os = "emscripten"))
 }
 
 fn start(file: &[u8], folder: &[u8]) -> Option<PathBuf> {

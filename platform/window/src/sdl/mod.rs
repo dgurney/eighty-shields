@@ -192,6 +192,22 @@ impl Event {
 	}
 }
 
+// SDL cannot block the browser's event loop waiting for its own callbacks.
+// Recheck at least once per frame, even during a long idle wait.
+#[cfg(target_os = "emscripten")]
+pub fn wait_event(ms: i32) -> Option<Event> {
+	poll_event().or_else(|| {
+		use civ3_core::{clock, timer};
+		let due = timer::next_due_us()
+			.saturating_sub(clock::now_us())
+			.div_ceil(1000);
+		clock::sleep(std::time::Duration::from_millis(due.min(ms as u64).min(16)));
+		timer::run_due();
+		poll_event()
+	})
+}
+
+#[cfg(not(target_os = "emscripten"))]
 pub fn wait_event(ms: i32) -> Option<Event> {
 	let mut event = SDL_Event::default();
 	// SAFETY: SDL writes one event into the initialized output on success.

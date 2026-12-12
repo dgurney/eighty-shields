@@ -246,6 +246,19 @@ fn weakly_canonical(path: &Path) -> PathBuf {
 	normal
 }
 
+// The browser mounts the directory tree first. Materialise a file before
+// handing its path to a reader or copying it into the writable overlay.
+#[cfg(target_os = "emscripten")]
+#[allow(unsafe_code)]
+fn load_asset(path: &Path) {
+	unsafe extern "C" {
+		fn web_load_asset(path: *const u8, len: usize);
+	}
+	let bytes = path.as_os_str().as_encoded_bytes();
+	// SAFETY: the import reads exactly this slice before it can suspend.
+	unsafe { web_load_asset(bytes.as_ptr(), bytes.len()) };
+}
+
 impl Vfs {
 	pub fn init(&mut self, install: PathBuf, cwd: &[u8]) {
 		self.install = install;
@@ -311,12 +324,20 @@ impl Vfs {
 		resolved
 	}
 
-	pub fn resolve(&mut self, path: &[u8]) -> Option<PathBuf> {
+	// File attributes and directory searches need only the index in a browser.
+	pub fn lookup(&mut self, path: &[u8]) -> Option<PathBuf> {
 		let full = self.absolute(path);
 		match components(&full) {
 			Some(parts) => Some(self.resolve_install(parts).visible().to_owned()),
 			None => outside(&full),
 		}
+	}
+
+	pub fn resolve(&mut self, path: &[u8]) -> Option<PathBuf> {
+		let real = self.lookup(path)?;
+		#[cfg(target_os = "emscripten")]
+		load_asset(&real);
+		Some(real)
 	}
 
 	pub fn install_path(&mut self, path: &[u8]) -> Option<PathBuf> {
@@ -330,6 +351,8 @@ impl Vfs {
 				.unwrap_or_else(|| to_utf8(part).into());
 			real.push(name);
 		}
+		#[cfg(target_os = "emscripten")]
+		load_asset(&real);
 		Some(real)
 	}
 
@@ -361,6 +384,8 @@ impl Vfs {
 				&& resolved.hidden_depth == 0
 				&& resolved.install.is_file()
 			{
+				#[cfg(target_os = "emscripten")]
+				load_asset(&resolved.install);
 				fs::copy(&resolved.install, &resolved.overlay).unwrap_or_else(|e| {
 					fatal(format_args!(
 						"overlay: cannot copy {}: {e}",

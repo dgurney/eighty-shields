@@ -14,7 +14,7 @@ Playing requires your own copy of Civilization III Complete for all game assets.
 
 All game functionality, to the best of my knowledge, works identically to the original. All deviations from the original are fixing visual/crash issues or very minor UX improvements, so you will still find that the AI sucks at using armies, or that the scientific age doesn't work correctly, and so on.
 
-Multiplayer is functional, but I have not personally tested it much, so it might have more rough edges than single player.
+Multiplayer is functional on native platforms, but I have not personally tested it much, so it might have more rough edges than single player. The [web build](#web-browser) is single-player only.
 
 ## Game files
 
@@ -27,8 +27,8 @@ tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # in
 ```
 
 Choose **Civ-Content → Austria** to play with or as Austria without replacing
-any of the original civilizations. The Linux installer and the macOS and iOS
-app bundles include the scenario. For other builds, copy
+any of the original civilizations. The Linux installer, macOS and iOS app
+bundles, and web build include the scenario. For other builds, copy
 [Austria.biq](scenarios/Austria.biq) into `Conquests/Scenarios/` first.
 
 ## Building
@@ -75,6 +75,34 @@ rustup target add aarch64-apple-ios       # device
 rustup target add aarch64-apple-ios-sim   # simulator
 ```
 
+### Web browser
+
+Install stable Rust, CMake, Python 3, and the
+[Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html)
+(tested with 7.0.5). With your [game files](#game-files) in `game_gog/`
+or `CIV3_DIR`, run the following from the repository root.
+
+```sh
+rustup target add wasm32-unknown-emscripten
+source /path/to/emsdk/emsdk_env.sh
+tools/bundle-web.py
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/web
+```
+
+Open [localhost:8000](http://localhost:8000/) in a browser with
+[WebAssembly Promise Integration](https://emscripten.org/docs/porting/asyncify.html)
+(tested in Chrome and Firefox). The game starts automatically. If the browser
+blocks audio, the first click or keypress enables it.
+
+To move the game, copy **all of `target/web/`** to any directory on a
+private static HTTP server. Keep it private because it contains your game
+assets. The page uses relative URLs and ordinary file requests. It needs no
+application server, special isolation headers, or separate game install.
+
+Saves and settings live in the browser's site data. Use the same browser
+profile and origin (scheme, host, and port) to return to them. Clearing site
+data deletes them. Keep one game tab open at a time.
+
 ## Running
 
 With the game files in `game_gog/`, run `./run.sh` on Linux or macOS, or
@@ -102,8 +130,9 @@ Saves, settings, and screenshots go in a separate data folder.
 | Linux | `tools/install-linux.sh` | `~/.local/bin/eighty-shields` and a desktop entry | `~/.local/share/EightyShields` |
 | macOS | `tools/bundle-macos.sh` | `target/release-lto/EightyShields.app` | `~/Library/Application Support/EightyShields` |
 | [iPad](#ipad) | `./deploy-ios.sh` | App on the connected device | The app's Documents folder in Files |
+| [Browser](#web-browser) | `tools/bundle-web.py` | `target/web/` | IndexedDB for the site |
 
-Linux and macOS use `CIV3_DIR` if set, otherwise `game_gog/`. On Linux,
+Linux, macOS, and web use `CIV3_DIR` if set, otherwise `game_gog/`. On Linux,
 `tools/install-linux.sh --uninstall` keeps your saves.
 
 ### iPad

@@ -354,7 +354,7 @@ pub fn attributes(name: &[u8]) -> Result<Attributes, Error> {
 		return Err(Error::InvalidName);
 	}
 	let mut vfs = VFS.lock().unwrap();
-	let host = vfs.resolve(name).ok_or(Error::PathNotFound)?;
+	let host = vfs.lookup(name).ok_or(Error::PathNotFound)?;
 	let metadata = fs::metadata(&host).map_err(|_| missing(&mut vfs, name))?;
 	Ok(Attributes {
 		directory: metadata.is_dir(),

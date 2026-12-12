@@ -489,7 +489,7 @@ pub fn handle(game: &mut dyn Game, event: sdl::Event) {
 	}
 }
 
-// Takes in the host's events: the threaded timers due (deterministic mode),
+// Takes in the host's events: the timers due on this thread,
 // the network session's events, the virtual clock's sound, the scripted
 // session's steps, then SDL's events.
 pub fn pump(game: &mut dyn Game) {

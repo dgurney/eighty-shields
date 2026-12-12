@@ -7,7 +7,7 @@ publish = false
 autobins = false
 
 [dependencies]
-civ3-autotest = { path = "../../platform/autotest" }
+civ3-autotest = { path = "../../platform/autotest", default-features = false }
 civ3-base = { path = "../base" }
 civ3-jgl = { path = "../jgl" }
 civ3-engine = { path = "../engine" }

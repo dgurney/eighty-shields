@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eighty Shields</title>
+<link rel="icon" href="data:,">
+<style>
+	body { --background: #10191e; margin: 0; background: var(--background); color: #f8edd0; font: 1rem system-ui; }
+	canvas { display: block; touch-action: none; }
+	main { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--background); padding: 2rem; }
+	h1 { margin: 0; font: 2.5rem Georgia, serif; }
+	output { position: fixed; inset: auto 1rem 1rem auto; padding: .5rem 1rem; background: var(--background); pointer-events: none; }
+</style>
+<canvas id="canvas" tabindex="0"></canvas>
+<main>
+	<h1>Eighty Shields</h1>
+	<p role="status">Loading game…</p>
+</main>
+<script type="module" src="player.js"></script>
+</html>

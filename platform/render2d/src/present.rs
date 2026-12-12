@@ -177,7 +177,7 @@ pub fn charge_window_blit(deadline: &mut u64, area: u64, screen_area: u64) -> u6
 		due
 	} else if due >= 1000 {
 		// Sub-millisecond charges accumulate instead of paying a full sleep.
-		std::thread::sleep(Duration::from_micros(due));
+		clock::sleep(Duration::from_micros(due));
 		clock::now_us() - now
 	} else {
 		0

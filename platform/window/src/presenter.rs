@@ -27,7 +27,7 @@ pub enum Presenter {
 
 impl Presenter {
 	pub fn new(window: Window, config: &Config) -> Self {
-		if config.backend != Backend::Renderer {
+		if !cfg!(target_os = "emscripten") && config.backend != Backend::Renderer {
 			if let Some(gpu) = Gpu::new(window, config, &config.gpu_driver) {
 				return Self::Gpu(gpu);
 			}

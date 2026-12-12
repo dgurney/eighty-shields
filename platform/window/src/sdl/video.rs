@@ -24,6 +24,9 @@ impl Window {
 		fullscreen: bool,
 	) -> Result<Self, String> {
 		let mut flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
+		if cfg!(target_os = "emscripten") {
+			flags |= SDL_WINDOW_FILL_DOCUMENT;
+		}
 		if config.high_dpi {
 			flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 		}
@@ -46,7 +49,7 @@ impl Window {
 		// On macOS an implicit OpenGL context would need EGL even offscreen.
 		properties.boolean(
 			SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN,
-			true,
+			!cfg!(target_os = "emscripten"),
 		);
 		// SDL starts its video for a window when nothing has, as a test that
 		// makes the game's window without the game's start does.
