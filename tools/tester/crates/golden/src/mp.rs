@@ -401,7 +401,7 @@ fn launch(
 		.env("CIV3R_DETERMINISTIC", "1")
 		.env("CIV3R_CONTROL", sockets(ports).join(format!("ctl-{name}")))
 		.env("CIV3R_OVERLAY", &overlay)
-		.env("CIV3R_OVERLAY_HIDE", "Conquests/Saves")
+		.env("CIV3R_OVERLAY_HIDE", crate::play::OVERLAY_HIDE)
 		// Not the one beside the executable, which a player's changes reach.
 		.env("CIV3R_SETTINGS", overlay.join("eightyshields.ini"))
 		.env("CIV3_DIR", &o.game)

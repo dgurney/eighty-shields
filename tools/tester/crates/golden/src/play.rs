@@ -18,6 +18,10 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+// Both scenario pickers select by row. The optional Austria scenario
+// shifts those rows in installations also used for play.
+pub(crate) const OVERLAY_HIDE: &str = "Conquests/Saves,Conquests/Scenarios/Austria.biq";
+
 /// What a run asks of each session, beyond playing it.
 #[derive(Clone, Default)]
 pub struct Options {
@@ -234,7 +238,7 @@ fn launch(
 	let mut cmd = Command::new(exe);
 	cmd.env("CIV3R_DETERMINISTIC", "1")
 		.env("CIV3R_OVERLAY", &overlay)
-		.env("CIV3R_OVERLAY_HIDE", "Conquests/Saves")
+		.env("CIV3R_OVERLAY_HIDE", OVERLAY_HIDE)
 		.env("CIV3R_SCRIPT", &s.script)
 		.env("CIV3_DIR", &o.game)
 		.stdin(Stdio::null())

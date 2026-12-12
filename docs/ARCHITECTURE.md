@@ -306,8 +306,9 @@ game stack). Value hashes and saves match across x86-64 and ARM64.
     (pair with `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`). Programs
     other than the game's executable (tests) skip it anyway on the offscreen
     or dummy video driver.
-  - `CIV3R_OVERLAY=<dir>`, `CIV3R_OVERLAY_HIDE=<dirs>`: redirect writes out of
-    the install and hide install subdirectories.
+  - `CIV3R_OVERLAY=<dir>`, `CIV3R_OVERLAY_HIDE=<paths>`: redirect writes out of
+    the install and hide individual installed files or the contents of
+    directories. Paths are comma-separated and relative to the install.
   - `CIV3R_SETTINGS=<file>`, `CIV3R_GAME_DISPLAY=1`: override settings path or
     let `conquests.ini` display settings pass through.
   - `CIV3R_SCRIPT="<steps>"` or `@<file>`: scripted input in 1024×768

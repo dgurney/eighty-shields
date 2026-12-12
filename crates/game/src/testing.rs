@@ -28,6 +28,11 @@ pub fn files(install: &Path, overlay: Option<&Path>) -> MutexGuard<'static, ()> 
 	guard
 }
 
+/// The recorded scenario lists use the stock installation's row order.
+pub fn hide_optional_scenarios() {
+	vfs::hide(br"Scenarios\Austria.biq");
+}
+
 /// The game's name of an OS file path.
 pub fn game_path(path: &Path) -> Vec<u8> {
 	vfs::game_path(path).expect("test path fits the game's CP1252 and MAX_PATH limits")

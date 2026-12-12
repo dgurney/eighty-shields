@@ -179,8 +179,7 @@ fn user_data_dir() -> Result<PathBuf, Failure> {
 	make_overlay(&dir)
 }
 
-// CIV3R_OVERLAY_HIDE (tests): folders of the install, separated by commas
-// and relative to it, whose contents the overlay hides.
+// CIV3R_OVERLAY_HIDE (tests): comma-separated paths relative to the install.
 fn hide_from_env(overlay: bool) -> Result<(), Failure> {
 	let Some(hide) = env::var_os("CIV3R_OVERLAY_HIDE").filter(|hide| !hide.is_empty()) else {
 		return Ok(());
@@ -189,14 +188,14 @@ fn hide_from_env(overlay: bool) -> Result<(), Failure> {
 		return Err(usage_error("CIV3R_OVERLAY_HIDE needs CIV3R_OVERLAY"));
 	}
 	let hide = hide.to_string_lossy();
-	for folder in hide.split(',') {
-		if folder.is_empty() {
+	for entry in hide.split(',') {
+		if entry.is_empty() {
 			continue;
 		}
 		let mut path = vfs::INSTALL.to_vec();
 		path.push(b'\\');
 		path.extend(
-			civ3_io::cp1252::from_utf8(folder.as_bytes())
+			civ3_io::cp1252::from_utf8(entry.as_bytes())
 				.into_iter()
 				.map(|byte| if byte == b'/' { b'\\' } else { byte }),
 		);

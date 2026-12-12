@@ -196,6 +196,7 @@ fn list_entries(cx: &mut UiCx<'_>, which: ScenarioList) -> Vec<String> {
 }
 
 fn scenario(cx: &mut UiCx<'_>) {
+	civ3_game::testing::hide_optional_scenarios();
 	for scenarios in [1, 0] {
 		let id = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
 		ScenarioScreen::construct(cx, id, scenarios);

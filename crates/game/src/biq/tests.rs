@@ -1,8 +1,8 @@
-//! Tests the scenario loader and writer on every `.biq`, `.bix`, and `.bic`
-//! file shipped in `CIV3_DIR` against expected digests in `tests/expected.txt`:
-//! the scenario's value-hash dump after loading, the rewritten scenario file,
-//! the saved game's `"BIC "` record (including its BIQ payload), and the
-//! loader's return code. Without `CIV3_DIR` the test does nothing.
+//! Tests the scenario loader and writer on the files in `tests/expected.txt`.
+//! Each row names a scenario under `CIV3_DIR` and records the loader's
+//! return code and digests of the loaded state, the rewritten scenario,
+//! and the saved game's `"BIC "` record (including its BIQ payload).
+//! Without `CIV3_DIR` the test does nothing.
 //!
 //! Each file is exploded as during a normal load, then loaded into a scenario
 //! cleared by the BIQ resets for the requested mask. Sections that reach beyond
@@ -13,7 +13,7 @@
 //! BIQ sections (the record base, paths and folders, battle, map, and
 //! post-BIQ game fields).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use civ3_base::dcl;
 use civ3_base::hash::{FNV_BASIS, Hasher, fnv1a64};
@@ -61,34 +61,6 @@ const UNSET_FIELDS: [&str; 21] = [
 	"fighter",
 	"map",
 ];
-
-/// The install's scenario files, by their path from the install, in byte
-/// order.
-fn scenario_files(install: &Path) -> Vec<String> {
-	fn walk(dir: &Path, base: &Path, out: &mut Vec<String>) {
-		let Ok(entries) = std::fs::read_dir(dir) else {
-			return;
-		};
-		for entry in entries.flatten() {
-			let path = entry.path();
-			if path.is_dir() {
-				walk(&path, base, out);
-				continue;
-			}
-			let extension = path
-				.extension()
-				.map(|e| e.to_string_lossy().to_ascii_lowercase());
-			if matches!(extension.as_deref(), Some("biq" | "bix" | "bic")) {
-				let relative = path.strip_prefix(base).unwrap();
-				out.push(relative.to_string_lossy().replace('\\', "/"));
-			}
-		}
-	}
-	let mut files = Vec::new();
-	walk(install, install, &mut files);
-	files.sort();
-	files
-}
 
 /// The DCL's callbacks on a file in memory.
 struct Memory<'a> {
@@ -268,7 +240,7 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn the_installs_scenarios() {
+fn scenario_load_and_write_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
@@ -287,19 +259,12 @@ fn the_installs_scenarios() {
 	gs.scenario.game_setup = GameSetup::new();
 	gs.scenario.rules = Rules::new();
 
-	let files = scenario_files(&install);
-	let expected_lines: Vec<&str> = EXPECTED.lines().collect();
-	assert_eq!(
-		files.len(),
-		expected_lines.len(),
-		"the install's scenario files"
-	);
 	let mut failures = Vec::new();
-	for (index, (relative, line)) in files.iter().zip(&expected_lines).enumerate() {
-		let name = line.splitn(5, ' ').nth(4).unwrap();
-		assert_eq!(name, relative, "the install's scenario files");
-
-		let bytes = exploded(&std::fs::read(install.join(relative)).unwrap());
+	for (index, line) in EXPECTED.lines().enumerate() {
+		let relative = line.splitn(5, ' ').nth(4).unwrap();
+		let source = std::fs::read(install.join(relative))
+			.unwrap_or_else(|e| panic!("cannot read scenario {relative}: {e}"));
+		let bytes = exploded(&source);
 		let file_version = version(&bytes);
 		let file_version = crate::biq::version::Version::of(&file_version);
 		let mut rules = RULES_BITS;
@@ -353,7 +318,7 @@ fn the_installs_scenarios() {
 
 		let got =
 			format!("{digest:016x} {written_digest:016x} {record_digest:016x} {r} {relative}");
-		if got != *line || !w {
+		if got != line || !w {
 			// What differs, kept for inspection.
 			let kept_dir = std::env::temp_dir().join("civ3-biq-differences");
 			std::fs::create_dir_all(&kept_dir).unwrap();

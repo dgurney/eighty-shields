@@ -84,7 +84,8 @@ for s in "${sessions[@]}"; do
 			for y in $seeded; do cp "$repo/$seed" "$overlay/Conquests/Saves/Auto/Conquests Autosave $y AD.SAV"; done
 		fi
 		times=$work/$s-$r.time
-		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" CIV3R_OVERLAY_HIDE=Conquests/Saves \
+		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" \
+			CIV3R_OVERLAY_HIDE=Conquests/Saves,Conquests/Scenarios/Austria.biq \
 			CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 			SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 \
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \

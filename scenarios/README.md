@@ -4,8 +4,9 @@ Choose **Civ-Content → Austria** in the macOS and iOS app bundles. For other
 builds, first copy [Austria.biq](Austria.biq) into the game's
 `Conquests/Scenarios/` folder. The scenario uses the
 art and text already installed with Conquests. It leaves the default game
-alone. For a development checkout, you can put the file under
-`$CIV3R_OVERLAY/Conquests/Scenarios/` to keep the test install clean.
+alone. In a development checkout, you can leave the file in
+`game_gog/Conquests/Scenarios/` for `./run.sh`. Tests and benchmarks hide
+the installed copy so their scenario lists keep the original order.
 
 All 31 original civilizations are selectable alongside Austria. Charles V
 leads the Austrians and appears as their king in Regicide. Austria is

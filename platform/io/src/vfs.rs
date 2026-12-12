@@ -89,11 +89,10 @@ pub fn overlay_dir() -> PathBuf {
 	VFS.lock().unwrap().overlay.clone()
 }
 
-// With an overlay, leaves what the install holds in a folder out of the
-// game's view, as if the overlay had deleted it; what the game writes there
-// goes to the overlay as ever.
-pub fn hide(dir: &[u8]) {
-	VFS.lock().unwrap().hide(dir);
+// Hide an installed file or a folder's contents. The overlay's own
+// entries stay visible in either case.
+pub fn hide(path: &[u8]) {
+	VFS.lock().unwrap().hide(path);
 }
 
 // The current directory (GetCurrentDirectoryA's), a game path.
@@ -470,8 +469,8 @@ impl Vfs {
 		!self.overlay.as_os_str().is_empty()
 	}
 
-	pub fn hide(&mut self, dir: &[u8]) {
-		let full = self.absolute(dir);
+	pub fn hide(&mut self, path: &[u8]) {
+		let full = self.absolute(path);
 		let Some(parts) = components(&full) else {
 			fatal(format_args!(
 				"overlay: {} is not in the install, so it cannot be hidden",
@@ -484,18 +483,17 @@ impl Vfs {
 				to_utf8(&full)
 			));
 		}
-		let mut key = Vec::new();
-		for part in parts {
-			key.push(b'/');
-			key.extend(lowercase(part));
+		let resolved = self.resolve_install(parts);
+		if resolved.install.is_file() {
+			// A file must disappear from its parent's listing. A hidden
+			// folder stays in the listing so the game can write into it.
+			self.whiteouts.insert(resolved.key);
+		} else {
+			self.hidden.insert(resolved.key);
 		}
-		self.hidden.insert(key);
 		log(
 			Level::Info,
-			format_args!(
-				"the overlay hides what the install holds in {}",
-				to_utf8(&full)
-			),
+			format_args!("the overlay hides install data at {}", to_utf8(&full)),
 		);
 	}
 
@@ -625,6 +623,36 @@ mod tests {
 		fs::write(&new, "overlay").unwrap();
 		vfs.written(path);
 		assert_eq!(vfs.resolve(path), Some(new));
+	}
+
+	#[test]
+	fn hiding_one_installed_file_keeps_its_siblings_and_overlay_replacements() {
+		let root = tempfile::tempdir().unwrap();
+		let install = root.path().join("install");
+		let scenarios = install.join("Conquests/Scenarios");
+		let overlay = root.path().join("overlay");
+		fs::create_dir_all(&scenarios).unwrap();
+		fs::create_dir(&overlay).unwrap();
+		let austria = scenarios.join("Austria.biq");
+		fs::write(&austria, "installed").unwrap();
+		fs::write(scenarios.join("No Civ Traits.biq"), "stock").unwrap();
+		let mut vfs = Vfs::default();
+		vfs.init(install, GAME_FOLDER);
+		vfs.set_overlay(overlay);
+		let path = b"Scenarios\\Austria.biq";
+		assert_eq!(vfs.list(b"Scenarios").len(), 2);
+		vfs.hide(b"scenarios\\AUSTRIA.BIQ");
+		assert!(!vfs.resolve(path).unwrap().exists());
+		let visible = vfs.list(b"Scenarios");
+		assert_eq!(visible.len(), 1);
+		assert_eq!(visible[0].name, b"No Civ Traits.biq");
+		let replacement = vfs.resolve_write(path, true).unwrap();
+		assert!(!replacement.exists());
+		fs::write(&replacement, "replacement").unwrap();
+		vfs.written(path);
+		assert_eq!(vfs.resolve(path), Some(replacement));
+		assert_eq!(vfs.list(b"Scenarios").len(), 2);
+		assert_eq!(fs::read(austria).unwrap(), b"installed");
 	}
 
 	#[test]
