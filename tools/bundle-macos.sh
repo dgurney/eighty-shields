@@ -64,6 +64,8 @@ for dir in . civ3PTW Conquests; do
 		-o -iname 'civ3-*.png' -o -iname 'eighty-shields-*.png' -o -iname 'goggame-*.ico' \
 		-o -name Civ3Remaster -o -name EightyShields \) -exec rm -rf {} +
 done
+mkdir -p "$contents/Resources/game/Conquests/Scenarios"
+cp "$repo/scenarios/Austria.biq" "$contents/Resources/game/Conquests/Scenarios/"
 
 # Copy every library outside /usr/lib and /System, and what those need, and
 # point their references at the copies. A library's @rpath and @loader_path

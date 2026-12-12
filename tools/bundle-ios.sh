@@ -66,6 +66,8 @@ for dir in . civ3PTW Conquests; do
 		-o -name Civ3Remaster -o -name EightyShields \) -exec rm -rf {} +
 done
 find "$root/game" -name .DS_Store -delete
+mkdir -p "$root/game/Conquests/Scenarios"
+cp "$repo/scenarios/Austria.biq" "$root/game/Conquests/Scenarios/"
 
 # An iPhone and iPad app in landscape only, always fullscreen. The trackpad
 # and mouse are a pointer with buttons rather than touches (indirect input

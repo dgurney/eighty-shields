@@ -1,7 +1,8 @@
 # Austria
 
-Copy [Austria.biq](Austria.biq) into the game's `Conquests/Scenarios/` folder
-and choose **Civ-Content → Austria** in the remaster. The scenario uses the
+Choose **Civ-Content → Austria** in the macOS and iOS app bundles. For other
+builds, first copy [Austria.biq](Austria.biq) into the game's
+`Conquests/Scenarios/` folder. The scenario uses the
 art and text already installed with Conquests. It leaves the default game
 alone. For a development checkout, you can put the file under
 `$CIV3R_OVERLAY/Conquests/Scenarios/` to keep the test install clean.

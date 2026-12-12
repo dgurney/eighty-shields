@@ -43,7 +43,8 @@ tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # in
 
 To play as Charles V without replacing any of the original civilizations,
 copy [Austria.biq](scenarios/Austria.biq) into `Conquests/Scenarios/` and
-choose **Civ-Content → Austria**.
+choose **Civ-Content → Austria**. The macOS and iOS app bundles already
+include the scenario.
 
 ## Building
 
