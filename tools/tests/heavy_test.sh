@@ -38,10 +38,13 @@ expect() {
 	fi
 }
 
-gone() {
+wait_for_exit() {
 	local k
 	for ((k = 0; k < 100; k++)); do
 		kill -0 "$1" 2>/dev/null || return 0
+		# A container's PID 1 may never reap a detached child. Its zombie
+		# still passes kill -0 even though it has exited.
+		[[ $(ps -o stat= -p "$1") == Z* ]] && return 0
 		sleep 0.1
 	done
 	return 1
@@ -61,7 +64,7 @@ if [[ -r /proc/meminfo ]]; then
 	expect 74 "the heavy lock's watchdog ended the run memory test: available memory (MemAvailable) stayed under the floor" \
 		"the watchdog ends a holder under the memory floor" \
 		env CIV3R_MEM_FLOOR_MB=100000000 "$tool" golden lock memory test -- bash -c "echo \$\$ >$tmp/memory.pid; exec sleep 60"
-	gone "$(cat "$tmp/memory.pid")" || fail "the watchdog left the run's process"
+	wait_for_exit "$(cat "$tmp/memory.pid")" || fail "the watchdog left the run's process"
 fi
 
 expect 74 "refused to start a heavy run: " "the disk floor refuses a run" \
@@ -108,7 +111,7 @@ if [[ -n $left ]]; then
 fi
 expect 0 "ended: waiting pid $golden_waiter" "golden stop --now" "$tool" golden stop --now
 for p in "${procs[@]}"; do
-	gone "$p" || fail "golden stop --now left pid $p: $(ps -o args= -p "$p")"
+	wait_for_exit "$p" || fail "golden stop --now left pid $p: $(ps -o args= -p "$p")"
 done
 status=0
 wait "$golden_holder" || status=$?
@@ -120,6 +123,5 @@ wait "$golden_waiter" || waited=$?
 ((waited == 143 || waited == 75)) || fail "the waiter exited $waited (expected SIGTERM or a drain refusal)"
 [[ ! -e $tmp/waiter-ran ]] || fail "the waiter ran its command"
 "$tool" golden resume >/dev/null
+((failures == 0)) || exit 1
 echo "ok: golden stop --now ended the holder (exit $status), its run${left:+ (a process that left its tree too)} and the waiter (exit $waited)"
-
-((failures == 0))
