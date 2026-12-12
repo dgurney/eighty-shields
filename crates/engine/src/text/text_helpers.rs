@@ -61,7 +61,9 @@ pub fn sort_by_values(
 	descending: bool,
 ) -> u32 {
 	if count <= 0 {
-		// With no entries the original's initial extrema give two empty passes.
+		// With no entries, the maximum stays at i32::MIN and the minimum
+		// at i32::MAX. Their difference wraps to 1, so the original runs
+		// passes 0 and 1, decrementing the return value from 0x8000_0000 twice.
 		return 0x7fff_fffe;
 	}
 	// Starting sites can have scores a million apart. Skip the empty passes,
