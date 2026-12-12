@@ -1,35 +1,20 @@
 # Eighty Shields
 
-Eighty Shields is an unofficial, fan-made remaster of **Sid Meier's
-Civilization III Complete** (Conquests 1.22) for Linux, macOS, Windows,
-iPadOS, and iOS. Its native Rust engine supports any resolution, live window
-resizing, HiDPI scaling, Vulkan/Metal presentation, uncapped or vsynced frame
-rates, cross-platform LAN/Direct IP multiplayer, and a new audio engine.
+Eighty Shields is an unofficial remaster of **Sid Meier's
+Civilization III Complete**. It's called Eighty Shields because the Cavalry is my favourite military unit in the game.
 
-Eighty Shields is an independent project. It is not affiliated with or
-endorsed by Firaxis Games, 2K, or Take-Two Interactive. Civilization and Civ
-are trademarks of Take-Two Interactive Software, Inc.
+The game logic and engine are written in safe Rust and preserve the original game's rules, AI, RNG, combat, and `.SAV` compatibility. Building requires no game files.
 
-The game logic and engine (`crates/`) are written in safe Rust and preserve
-the original game's rules, AI, RNG, combat, and `.SAV` compatibility.
-Building requires no game files. **Playing requires your own copy of
-Civilization III Complete** for the art, rules, text, movies, and sounds.
+Playing requires your own copy of Civilization III Complete for all game assets.
 
 > [!NOTE]
 > Yes, it's quite obviously AI-written. My own part was planning, playtesting, and telling the agents to stop doing stupid things.
 
 ## Status
 
-| Area | State |
-|---|---|
-| Game code | Safe Rust: menus, new games, saves, player and AI turns, scenarios, victory/hall of fame |
-| Display | Any resolution, live resize, HiDPI, windowed/fullscreen (`Alt+Enter`), sharp pixel-art scaling, non-blocking vsync |
-| Text, input | Rust glyph rasterization with GDI metrics; mouse, keyboard, wheel, clipboard, touch/Apple Pencil on iOS |
-| Saves | Original `.SAV` format for ordinary games. [Expanded scenarios](scenarios/README.md) require the remaster |
-| Sound, music, movies | Rust mixer with Symphonia decoding and SDL3 playback. Bink movies by a Rust decoder |
-| Multiplayer | Hot seat, PBEM, and cross-platform LAN / Direct IP between remaster builds (ENet); legacy GameSpy servers not supported |
+All game functionality, to the best of my knowledge, works identically to the original. All deviations from the original are fixing visual or crash issues or very minor UX improvements, so you will still find that the AI sucks at using armies, or that the scientific age doesn't work correctly, and so on.
 
-Out of these, multiplayer has received the least amount of testing, so it may have more rough edges.
+Multiplayer is functional, but I have not personally tested it much, so it might have more rough edges than single player.
 
 ## Game files
 
@@ -41,125 +26,100 @@ extract GOG's offline installer with
 tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # into ./game_gog
 ```
 
-To play as Charles V without replacing any of the original civilizations,
+To play with or as Austria without replacing any of the original civilizations,
 copy [Austria.biq](scenarios/Austria.biq) into `Conquests/Scenarios/` and
 choose **Civ-Content → Austria**. The macOS and iOS app bundles already
 include the scenario.
 
 ## Building
 
-Cargo builds everything; building requires no `CIV3_DIR` or game files.
-Warnings fail the build (`.cargo/config.toml`). A fresh clone's git hooks are
-set by `tools/hooks/install.sh`, which `./run.sh` and `tools/tests/tool.sh`
-run.
+### Linux, macOS, and Windows
 
-### Linux and macOS
+Install stable Rust with Cargo and the dependencies for your platform.
 
-Requirements: a recent stable Rust with Cargo, a C compiler for the link,
-SDL3 3.4 or newer with its development files (found with pkg-config), and on
-Linux the Vulkan loader. On macOS, install Xcode command line tools plus:
+- **Linux** requires GCC or Clang, pkg-config, SDL3 3.4+ development files,
+  and the Vulkan loader.
+- **macOS** requires Xcode Command Line Tools, SDL3 3.4+, and pkg-config
+  (`brew install sdl3 pkgconf`).
+- **Windows** requires the MSVC Rust toolchain and Visual Studio 2022+ with
+  "Desktop development with C++" and "C++ CMake tools for Windows".
+  Run Cargo in Developer PowerShell so it can find CMake.
 
-```sh
-brew install rust sdl3 pkgconf innoextract
-```
-
-```sh
-cargo build --release --locked -p civ3-main   # target/release/EightyShields
-```
-
-Where the system has no SDL3 3.4, `--features sdl3-from-source` builds it
-from source, which takes CMake and, on Linux, SDL's
-[build dependencies](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies),
-X11's extensions' headers among them. Cargo builds the game, the audio engine with
-Symphonia, the Bink movie decoder, the ENet transport, the debug overlay
-with egui, and the MCP server for agents ([docs/mcp.md](docs/mcp.md)). The
-release build that players get has fat LTO, one codegen unit, and neither the
-debug overlay nor the MCP server (`./run.sh --release` builds and runs it with
-thin LTO instead, which builds much faster, in `target/release-thin/`):
+The standard build puts `EightyShields` (`EightyShields.exe` on Windows)
+in `target/release/`.
 
 ```sh
-cargo build --profile release-lto --no-default-features --locked -p civ3-main   # target/release-lto/EightyShields
+cargo build --release --locked -p civ3-main
 ```
 
-### Windows
+For the best game performance, use `release-lto`. This command also disables
+the debug overlay and MCP server.
 
-Install Visual Studio 2022+ with "Desktop development with C++" (the MSVC
-compiler, Windows SDK, and linker) and "C++ CMake tools for Windows", and a
-recent stable Rust with Cargo and the MSVC Rust target for the build
-architecture. SDL3 is built from source and linked statically, so the
-executable needs no extra DLLs. With CMake on the path (a Developer
-PowerShell for VS has Visual Studio's):
-
-```powershell
-cargo build --release --locked -p civ3-main   # target\release\EightyShields.exe
+```sh
+cargo build --profile release-lto --no-default-features --locked -p civ3-main
 ```
+
+The executable goes in `target/release-lto/`. For a quicker build, replace
+`release-lto` with `release-thin`.
+
+If SDL3 3.4+ is unavailable on Linux or macOS, add `--features sdl3-from-source`
+to either command. This requires CMake and, on Linux, [SDL's build dependencies](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies).
 
 ### iOS and iPadOS
 
-For iPhone and iPad builds, install CMake (`brew install cmake`; SDL3 is
-built from source) and a recent stable Rust with rustup, and add the target
-for the device or simulator on the build Mac:
+On a Mac with Xcode, CMake, and Rust installed via rustup, add the target
+for your device or simulator, then follow the [iPad instructions](#ipad).
 
 ```sh
 rustup target add aarch64-apple-ios       # device
-rustup target add aarch64-apple-ios-sim   # Apple silicon simulator
+rustup target add aarch64-apple-ios-sim   # simulator
 ```
 
 ## Running
 
+With the game files in `game_gog/`, run `./run.sh` on Linux or macOS, or
+`.\run.ps1` in PowerShell on Windows. Both scripts build and launch the game.
+
+If you've already [built the game](#building), put `EightyShields`
+(`EightyShields.exe` on Windows) in `Conquests/` and run it there.
+To run it from elsewhere, point `CIV3_DIR` or `--game-dir` at the folder
+containing `Conquests/`.
+
 ```sh
-./run.sh                                       # build and run against ./game_gog
 target/release/EightyShields --game-dir "<install>"
-CIV3_DIR="<install>" target/release/EightyShields
-install -s target/release-lto/EightyShields "<install>/Conquests"
 ```
 
-On Windows, `.\run.ps1` builds and runs against `game_gog` from any
-PowerShell; `game_gog` can be a junction to the install
-(`New-Item -ItemType Junction game_gog -Target <install>`).
-
-The game writes saves and `conquests.ini` to the install. Press **F12** to
-save a numbered screenshot in the `Conquests` folder.
+The game writes saves and `conquests.ini` to your install. Press **F12** to
+save a screenshot in `Conquests/`.
 
 ## Packaging
 
-These scripts copy game files from your install into a self-contained
-package for personal use. Keep the package private. Settings, saves,
-`conquests.ini`, and screenshots stay in a per-user data folder.
+These scripts bundle a copy of your game files, so keep the packages private.
+Saves, settings, and screenshots go in a separate data folder.
 
-| Platform | Command | Result | Data folder |
+| Platform | Command | Result | Default data folder |
 |---|---|---|---|
+| Linux | `tools/install-linux.sh` | `~/.local/bin/eighty-shields` and a desktop entry | `~/.local/share/EightyShields` |
 | macOS | `tools/bundle-macos.sh` | `target/release-lto/EightyShields.app` | `~/Library/Application Support/EightyShields` |
-| Linux | `tools/install-linux.sh` | `~/.local/bin/eighty-shields`, desktop entry | `~/.local/share/EightyShields` |
-| iOS, iPadOS | `./deploy-ios.sh` | App on the connected iPhone or iPad | App's Documents folder (Files app) |
+| [iPad](#ipad) | `./deploy-ios.sh` | App on the connected device | The app's Documents folder in Files |
 
-- On **macOS**, the script builds the release version, bundles `game_gog`,
-  and signs the app ad hoc. You can specify an executable, an install, and
-  an app path. Set `CODESIGN_IDENTITY` to sign with a different identity.
-- On **Linux**, the installer puts the release build and a copy of `game_gog`
-  in `~/.local/lib/eighty-shields` by default. You can specify an executable,
-  an install, and a prefix. Pass `--uninstall` to remove the app and keep
-  your saves.
+Linux and macOS use `CIV3_DIR` if set, otherwise `game_gog/`. On Linux,
+`tools/install-linux.sh --uninstall` keeps your saves.
 
-### iPhone and iPad
+### iPad
 
-Requires a Mac with Xcode and `jq` (included on macOS 15+, else
-`brew install jq`). One universal app runs on both iPhone and iPad in
-landscape fullscreen:
+You'll need the [iOS build tools](#ios-and-ipados), `jq` (`brew install jq`
+if needed), and the game files in `game_gog/`. Device builds use your
+Apple Development identity and provisioning profile.
 
-```sh
-./deploy-ios.sh [--release]    # build and install on the connected device
-./deploy-ios.sh --thin         # same, release build with thin LTO
-./run.sh [--release] --ios     # build, install, and launch with console output
-./run.sh [--release] --ios-sim # same in a simulator (IOS_DEVICE selects a device)
-```
+To install and launch in one step, use `./run.sh --ios` on a connected iPad
+or `./run.sh --ios-sim` in the simulator.
 
-Device builds sign with your Apple Development identity and provisioning
-profile (`IOS_BUNDLE_ID`, `DEVELOPMENT_TEAM`, and `IOS_DEVICE` override
-defaults). Tap to left-click, drag to left-drag, hold for half a second to
-right-click, drag with two fingers to pan the map, and pinch to zoom (Apple
-Pencil works for single-contact gestures); keyboards, mice, and trackpads work
-as on desktop (`Cmd+1`–`0` and the two keys right of `0` send `F1`–`F12`).
+Tap to click, hold to right-click, drag with two fingers to pan, and pinch
+to zoom. Hold `Cmd` and press one of the 12 keys starting at `1` on the
+number row for `F1` through `F12`.
+
+The app also targets iPhone, but the interface is impractical on a phone screen.
 
 ## Settings
 
@@ -189,9 +149,14 @@ when it closes.
 ## License
 
 The project's code is available under the [MIT License](LICENSE).
-The license does not cover the original game's assets or trademarks.
 
 ## Prior art
 
 - [C3X](https://github.com/maxpetul/C3X), [OpenCiv3](https://github.com/C7-Game/OpenCiv3),
   and the CivFanatics community documented the game's internals and file formats, and were extremely useful references.
+
+## Legalese
+
+Eighty Shields is an independent project. It is not affiliated with or
+endorsed by Firaxis Games, 2K, or Take-Two Interactive. Civilization and Civ
+are trademarks of Take-Two Interactive Software, Inc.
