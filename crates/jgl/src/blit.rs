@@ -368,7 +368,7 @@ fn run(
 	to_pixels: &mut [u8],
 	reads: Reads<'_>,
 	bytes: u32,
-	pixel: &mut dyn FnMut(u8, &mut [u8], u32),
+	pixel: &mut impl FnMut(u8, &mut [u8], u32),
 ) {
 	match walk {
 		Walk::Unscaled {
@@ -381,11 +381,27 @@ fn run(
 			to_next,
 		} => {
 			for _ in 0..rows {
-				for _ in 0..width {
-					let index = reads.index(to_pixels, from);
-					pixel(index, to_pixels, to);
-					from += step;
-					to += bytes;
+				// The map draws whole rows from separate sprites. Check
+				// their bounds once, keeping the pixel walk for overlapping
+				// surfaces, mirrored rows and reads past the sprite.
+				if step == 1
+					&& let Reads::Apart(pixels) = reads
+					&& let Some(row) = pixels
+						.get(from as usize..)
+						.and_then(|p| p.get(..width as usize))
+				{
+					for &index in row {
+						pixel(index, to_pixels, to);
+						to += bytes;
+					}
+					from += width;
+				} else {
+					for _ in 0..width {
+						let index = reads.index(to_pixels, from);
+						pixel(index, to_pixels, to);
+						from += step;
+						to += bytes;
+					}
 				}
 				from += next;
 				to += to_next;

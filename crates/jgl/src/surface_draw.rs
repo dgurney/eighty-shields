@@ -56,14 +56,18 @@ fn to_pixel(jgl: &JglState, surface: SurfaceRef, colour: i32, global: Global) ->
 
 /// `rep stos` of `n` elements of `size` bytes of `v` from `to` on, forwards
 /// as the originals store them; returns where it ends.
-fn store(pixels: &mut [u8], mut to: u32, v: u32, size: u32, n: u32) -> u32 {
-	let bytes = v.to_le_bytes();
-	for _ in 0..n {
-		let at = to as usize;
-		pixels[at..at + size as usize].copy_from_slice(&bytes[..size as usize]);
-		to += size;
+#[inline]
+fn store(pixels: &mut [u8], to: u32, v: u32, size: u32, n: u32) -> u32 {
+	if n == 0 {
+		return to;
 	}
-	to
+	let end = to + n * size;
+	let bytes = v.to_le_bytes();
+	let value = &bytes[..size as usize];
+	for word in pixels[to as usize..end as usize].chunks_exact_mut(size as usize) {
+		word.copy_from_slice(value);
+	}
+	end
 }
 
 impl Surface {

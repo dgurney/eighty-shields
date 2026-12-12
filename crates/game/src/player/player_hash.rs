@@ -76,6 +76,28 @@ fn rehash(h: &mut PlayerHash, size: i32) {
 }
 
 impl PlayerHash {
+	/// Insertion uses the first empty bucket and keys are never removed
+	/// individually. A miss can stop there, even after wrapping around.
+	pub fn look_up(&self, key: i32, value: Option<&mut i32>) -> bool {
+		let Some(buckets) = &self.buckets else {
+			return false;
+		};
+		let mut i = self.bucket_for(key);
+		loop {
+			let bucket = &buckets[i as usize];
+			if bucket.key == key {
+				if let Some(value) = value {
+					*value = bucket.value as i32;
+				}
+				return true;
+			}
+			if bucket.key == NONE {
+				return false;
+			}
+			i = (i + 1) & self.mask;
+		}
+	}
+
 	/// Its first 32 buckets, empty, the old ones freed.
 	pub fn allocate_buckets(&mut self) {
 		self.bucket_count = FIRST_BUCKETS;
@@ -144,5 +166,30 @@ impl Player {
 			let key = (landmass + 1) * gs.scenario.building_count + continent;
 			insert(&mut gs.players[p].hash, key, 0);
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn lookup_across_wraparound_and_rehash() {
+		let mut h = PlayerHash::new_base();
+		let mut value = -1;
+		assert!(!h.look_up(31, Some(&mut value)));
+		// All these keys start at the last bucket even after the first growth.
+		for i in 0..18 {
+			insert(&mut h, 63 + i * 64, i as u32);
+			for j in 0..=i {
+				assert!(h.look_up(63 + j * 64, Some(&mut value)));
+				assert_eq!(value, j);
+			}
+			assert!(!h.look_up(63 + (i + 1) * 64, Some(&mut value)));
+			assert_eq!(value, i);
+		}
+		assert_eq!(h.bucket_count, 64);
+		empty(&mut h);
+		assert!(!h.look_up(63, None));
 	}
 }

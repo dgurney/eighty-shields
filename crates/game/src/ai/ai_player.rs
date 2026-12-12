@@ -1072,6 +1072,7 @@ impl Player {
 			}
 			return;
 		}
+		let outer = cx.gs.order_tiles.replace(Default::default());
 		for pass in 0..ORDER_PASSES {
 			let mut id = 0;
 			while id <= cx.gs.unit_list.last {
@@ -1101,6 +1102,7 @@ impl Player {
 				Unit::standing_orders(cx, u, pass);
 			}
 		}
+		cx.gs.order_tiles = outer;
 	}
 
 	/// The city it would attack on a landmass (0x00443f80), of the players it

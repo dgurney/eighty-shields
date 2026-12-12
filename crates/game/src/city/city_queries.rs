@@ -20,7 +20,7 @@ use crate::game::Date;
 use crate::map::map::neighbor_offset;
 use crate::map::{Map, wrap_coord};
 use crate::object_lifetimes::frame_place;
-use crate::player::{Culture, Espionage, Player, PlayerHash};
+use crate::player::{Culture, Espionage, Player};
 use crate::state::{Cx, GameState, find_city, find_unit, player, scenario, units};
 use crate::unit::{Unit, UnitRef};
 
@@ -49,30 +49,9 @@ fn owner_of(gs: &GameState, city: CityRef) -> i32 {
 	i32::from(gs.cities[city].owner)
 }
 
-/// Whether the owner's table of improvements without building them has
-/// `key`: from the bucket its mask gives (PlayerHash::bucket_for), each in
-/// turn round to it, for a table with buckets.
-fn owner_auto_has(gs: &GameState, city: CityRef, key: i32) -> bool {
-	let h = &player(gs, u32::from(gs.cities[city].owner)).hash;
-	let Some(buckets) = h.buckets.as_ref() else {
-		return false;
-	};
-	let start = h.mask & key as u32;
-	let key_at = |i: u32| buckets[i as i32 as usize].key;
-	if key_at(start) == key {
-		return true;
-	}
-	let count = h.bucket_count;
-	let mut i = start as i32;
-	loop {
-		i = if i + 1 < count { i + 1 } else { 0 };
-		if i as u32 == start {
-			return false;
-		}
-		if key_at(i as u32) == key {
-			return true;
-		}
-	}
+fn granted_by_wonder(gs: &GameState, city: CityRef, b: i32) -> bool {
+	let hash = &player(gs, u32::from(gs.cities[city].owner)).hash;
+	hash.count != 0 && (hash.look_up(b, None) || hash.look_up(landmass_key(gs, city, b), None))
 }
 
 /// The key of a building on the landmass of the city's tile.
@@ -92,19 +71,14 @@ fn obsolete(gs: &GameState, city: CityRef, b: i32) -> bool {
 	tech >= 0 && Player::has_tech(gs, owner_of(gs, city), tech)
 }
 
-/// How many of the buildings it has, of those that are not obsolete, have a
-/// flag; the building count is read again after each.
-fn count_with(gs: &GameState, city: CityRef, flag: u32) -> i32 {
-	let mut count = 0;
-	for b in 0..gs.scenario.building_count {
-		if City::has_improvement(gs, city, b, true)
+/// Few buildings have a given flag. Only those need a check for ownership,
+/// including improvements granted by a wonder on the city's continent.
+fn improvements_with_flag(gs: &GameState, city: CityRef, flag: u32) -> impl Iterator<Item = i32> {
+	(0..gs.scenario.building_count).filter(move |&b| {
+		scenario::building(gs, b).flags & flag != 0
+			&& City::has_improvement(gs, city, b, true)
 			&& !obsolete(gs, city, b)
-			&& scenario::building(gs, b).flags & flag != 0
-		{
-			count += 1;
-		}
-	}
-	count
+	})
 }
 
 /// The first building with a flag, or -1.
@@ -241,12 +215,7 @@ impl City {
 		if required != -1 && required != player(gs, u32::from(gs.cities[city].owner)).government {
 			return false;
 		}
-		if include_auto
-			&& (owner_auto_has(gs, city, b) || owner_auto_has(gs, city, landmass_key(gs, city, b)))
-		{
-			return true;
-		}
-		gs.cities[city].improvements.contains(b)
+		gs.cities[city].improvements.contains(b) || (include_auto && granted_by_wonder(gs, city, b))
 	}
 
 	/// Whether the improvement is obsolete for its owner.
@@ -312,11 +281,11 @@ impl City {
 	/// Whether one of its improvements that are not obsolete allows trade by
 	/// air (an airport) or by water (a harbour).
 	pub fn can_trade_via_air(gs: &GameState, city: CityRef) -> bool {
-		count_with(gs, city, Building::ALLOWS_AIR_TRADE) > 0
+		working_with_flag(gs, city, Building::ALLOWS_AIR_TRADE)
 	}
 
 	pub fn can_trade_via_water(gs: &GameState, city: CityRef) -> bool {
-		count_with(gs, city, Building::ALLOWS_WATER_TRADE) > 0
+		working_with_flag(gs, city, Building::ALLOWS_WATER_TRADE)
 	}
 
 	/// What an improvement costs it a turn: nothing for one its owner's
@@ -324,10 +293,7 @@ impl City {
 	/// owner has a wonder that pays for them, else its maintenance.
 	pub fn improvement_maintenance(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
 		let owner = owner_of(gs, city);
-		if gs.players[owner as usize].hash.look_up(b, None) {
-			return 0;
-		}
-		if owner_auto_has(gs, city, landmass_key(gs, city, b)) {
+		if granted_by_wonder(gs, city, b) {
 			return 0;
 		}
 		if Player::count_wonders_with_flag(gs, owner, PAYS_TRADE_MAINTENANCE, None) > 0
@@ -413,7 +379,7 @@ impl City {
 		let size = gs.cities[city].population.size;
 		let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		if size >= city_level_max_size(gs, 0)
-			&& count_with(gs, city, Building::ALLOWS_CITY_LEVEL_2) == 0
+			&& !working_with_flag(gs, city, Building::ALLOWS_CITY_LEVEL_2)
 			&& !Map::has_fresh_water(gs, x, y)
 		{
 			let b = first_with(gs, Building::ALLOWS_CITY_LEVEL_2);
@@ -422,7 +388,7 @@ impl City {
 			}
 		}
 		if gs.cities[city].population.size >= city_level_max_size(gs, 1)
-			&& count_with(gs, city, Building::ALLOWS_CITY_LEVEL_3) == 0
+			&& !working_with_flag(gs, city, Building::ALLOWS_CITY_LEVEL_3)
 		{
 			return first_with(gs, Building::ALLOWS_CITY_LEVEL_3);
 		}
@@ -577,7 +543,9 @@ impl City {
 				}
 			}
 		}
-		!owner_auto_has(gs, city, landmass_key(gs, city, b))
+		!gs.players[owner as usize]
+			.hash
+			.look_up(landmass_key(gs, city, b), None)
 	}
 
 	/// The defence bonus of its improvements: the largest of those that are
@@ -849,7 +817,7 @@ impl City {
 	/// More of its queries: its improvements that are not obsolete with a
 	/// flag.
 	pub fn count_improvements_with_flag(gs: &GameState, city: CityRef, flag: u32) -> i32 {
-		count_with(gs, city, flag)
+		improvements_with_flag(gs, city, flag).count() as i32
 	}
 
 	/// Whether it has an improvement that a bombardment can destroy (no
@@ -1006,11 +974,12 @@ impl City {
 	}
 
 	/// The defences of its improvements against aircraft.
-	pub fn air_defence(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn air_defence(gs: &GameState, city: CityRef) -> i32 {
 		let mut sum = 0;
 		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
-				sum += scenario::building(gs, b).air_power;
+			let power = scenario::building(gs, b).air_power;
+			if power != 0 && City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
+				sum += power;
 			}
 		}
 		sum
@@ -1097,12 +1066,7 @@ fn each_working(
 }
 
 fn working_with_flag(gs: &GameState, city: CityRef, flag: u32) -> bool {
-	let mut found = false;
-	each_working(gs, city, true, |_, b| {
-		found = b.flags & flag != 0;
-		found
-	});
-	found
+	improvements_with_flag(gs, city, flag).next().is_some()
 }
 
 impl CityBuildings {
@@ -1158,33 +1122,6 @@ impl Culture {
 			points = (points + 1) / 2;
 		}
 		points
-	}
-}
-
-impl PlayerHash {
-	/// Whether the table holds `key`, and its value into `value` unless that
-	/// is null.
-	pub fn look_up(&mut self, key: i32, value: Option<&mut i32>) -> bool {
-		let h = &*self;
-		let Some(buckets) = h.buckets.as_ref() else {
-			return false;
-		};
-		let start = h.mask & key as u32;
-		let mut i = start;
-		while buckets[i as i32 as usize].key != key {
-			i = if ((i + 1) as i32) < h.bucket_count {
-				i + 1
-			} else {
-				0
-			};
-			if i == start {
-				return false;
-			}
-		}
-		if let Some(value) = value {
-			*value = buckets[i as i32 as usize].value as i32;
-		}
-		true
 	}
 }
 

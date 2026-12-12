@@ -2,6 +2,7 @@
 //! (x, y), and the count of the units there that pass a filter.
 
 use crate::biq::unit_type::UnitType;
+use crate::map::Tile;
 use crate::player::Player;
 use crate::state::units::Stack;
 use crate::state::{GameState, scenario};
@@ -265,6 +266,24 @@ pub fn occupier_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) 
 /// here, unlike the usual unowned value of -1.
 pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) -> i32 {
 	let map = &gs.scenario.map;
+	holder_of(
+		gs,
+		&gs.tiles[map.tile_at(gs, x, y)],
+		player,
+		by_sight,
+		map.in_bounds(x, y),
+	)
+}
+
+/// The unit list is only walked on the map. A city, building or camp on
+/// the tile given by an out-of-bounds index can still have an owner.
+pub(crate) fn holder_of(
+	gs: &GameState,
+	here: &Tile,
+	player: i32,
+	by_sight: bool,
+	on_map: bool,
+) -> i32 {
 	let list = &gs.tile_units;
 	// Whether the player sees the unit, and its owner as the player sees it.
 	let seen = |u: UnitRef| !by_sight || player == -1 || visible_to(gs, u, player);
@@ -273,9 +292,8 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 	// of the first unit seen that is not the barbarians', or theirs.
 	let walk = || {
 		let mut found = NONE;
-		let t = gs.scenario.map.tile_at(gs, x, y);
 		let mut next = 0;
-		let mut slot = step(list, gs.tiles[t].unit(), &mut next);
+		let mut slot = step(list, here.unit(), &mut next);
 		while slot != -1 {
 			if let Some(u) = find_unit(&gs.unit_list, slot)
 				&& seen(u)
@@ -289,19 +307,20 @@ pub fn holder_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) ->
 		}
 		found
 	};
-	let here = &gs.tiles[map.tile_at(gs, x, y)];
-	let mut result;
-	if here.has_city() {
-		result = here.city_owner(gs);
-	} else if here.has_building() {
-		result = here.building_owner(gs);
-		let found = if map.in_bounds(x, y) { walk() } else { NONE };
-		if found != NONE {
-			result = found;
-		}
+	let result = if here.has_city() {
+		here.city_owner(gs)
 	} else {
-		result = if map.in_bounds(x, y) { walk() } else { NONE };
-	}
+		let found = if on_map && here.has_units() {
+			walk()
+		} else {
+			NONE
+		};
+		if found == NONE && here.has_building() {
+			here.building_owner(gs)
+		} else {
+			found
+		}
+	};
 	if result == NONE {
 		let camp_of = if player == -1 { 0 } else { player as u32 };
 		if here.has_camp(camp_of) {

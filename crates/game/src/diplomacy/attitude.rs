@@ -95,7 +95,7 @@ pub(crate) fn flavors(gs: &GameState) -> &Flavors {
 
 impl Player {
 	/// Weighted attitude toward `other` (higher is more hostile; `alone` skips halving against stronger players).
-	pub fn attitude_toward(gs: &mut GameState, player: i32, other: i32, alone: bool) -> i32 {
+	pub fn attitude_toward(gs: &GameState, player: i32, other: i32, alone: bool) -> i32 {
 		let p = player;
 		let r = |gs: &GameState, k: u32| gs.players[at(p)].relations[at(other)][k as usize];
 		let pid = gs.players[at(p)].id;
@@ -231,7 +231,7 @@ impl Player {
 	}
 
 	/// Mood level 0..4 (gracious to furious), bucketed from attitude against map size.
-	pub fn mood_toward(gs: &mut GameState, player: i32, other: i32, alone: bool) -> i32 {
+	pub fn mood_toward(gs: &GameState, player: i32, other: i32, alone: bool) -> i32 {
 		let attitude = Player::attitude_toward(gs, player, other, alone);
 		let half = half_map(gs);
 		if attitude < -half / 10 {

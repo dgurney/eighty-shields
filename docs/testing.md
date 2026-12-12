@@ -199,6 +199,18 @@ another worktree's `target`; any other build is played as it is.
 - **Benchmarks:** `tools/tests/bench.sh <build> [session ...]` runs sessions
   serially (default 5 runs) and prints median wall/CPU times. Use
   `CIV3R_SCAN_MEMO=on` to benchmark without deterministic memo cross-checking.
+- **Turn times:** `tools/tests/bench.sh --turns <build> [session ...]`
+  loads each save, switches off animations and move displays in Preferences,
+  and times End Turn through the next autosave and idle map. It checks the
+  preferences and compares the game, screen, and autosave hashes across
+  runs. Compare those hashes between builds too. The timer excludes
+  loading, setup, and hashing. Pauses advance on the virtual clock.
+  The reported wall time includes work the game does during notices,
+  prompts, and each 500 ms virtual idle check. A check can overlap a
+  notice, so subtracting the whole interval would omit game work.
+  This mode uses the player build's path search settings by default.
+  Supported sessions are `benchmark`, `doomstacked`, `idleworkers`, `unvote`, `table`,
+  `stealthattack`, and `growthlimit`. Omit the list to run all seven.
 
 ## Concurrency, lock, and caches
 

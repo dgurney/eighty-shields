@@ -584,21 +584,13 @@ impl Map {
 		}
 	}
 
-	/// neighbor_offset's offsets are locals 0x28 and 0x24 below the entry
-	/// esp. The masks: the players at war with a tile's new owner, or with
+	/// The masks: the players at war with a tile's new owner, or with
 	/// one of the old and new owners but not the other, are told of a tile
 	/// with a road (roads) and of a water tile without one (waters); `lost`
 	/// has the players that lost a tile to another owner in the first two
 	/// passes.
 	pub fn recompute_borders(cx: &mut Cx<'_>) {
-		let mut dy_storage = 0;
-		let mut dx_storage = 0;
 		let mut changes = Changes::default();
-		let mut offset_squared = |n: i32| {
-			(dx_storage, dy_storage) = neighbor_offset(n);
-			let (ox, oy) = (dx_storage, dy_storage);
-			(oy as u32 * oy as u32 + ox as u32 * ox as u32) as i32
-		};
 
 		// The claims: of the cities around each tile within their reach, the
 		// first found, unless a later one's claim wins and it is no farther
@@ -611,39 +603,25 @@ impl Map {
 			let x = s.x & 0xffff;
 			let y = s.y & 0xffff;
 			let mut best: Option<CityRef> = None;
-			let mut best_n = 0;
-			for n in 0..CLAIM_TILES {
-				let p = neighbor(map, n, x, y);
-				if !on_map(map, p) || (ocean_tile && n >= AREA_TILES) {
+			let mut reach = radius(RADIUS_LEVELS);
+			let count = if ocean_tile { AREA_TILES } else { CLAIM_TILES };
+			for n in 0..count {
+				let (dx, dy) = neighbor_offset(n);
+				let distance = dx * dx + dy * dy;
+				if distance > reach {
 					continue;
 				}
-				let Some(city) = city_at(gs, p.x, p.y) else {
+				let Some(city) = city_at(gs, map.wrap_x(x + dx), map.wrap_y(y + dy)) else {
 					continue;
 				};
-				if offset_squared(n) > radius(gs.cities[city].culture_level) {
+				if distance > radius(gs.cities[city].culture_level) {
 					continue;
 				}
-				if best.is_none() {
-					best_n = n;
-					best = Some(city);
+				if best.is_some() && Map::stronger_claim(gs, best, Some(city)) == best {
 					continue;
 				}
-				if Map::stronger_claim(gs, best, Some(city)) == best {
-					continue;
-				}
-				let mut level = RADIUS_LEVELS;
-				let mut i = 0;
-				while i < RADIUS_LEVELS && level == RADIUS_LEVELS {
-					if offset_squared(best_n) <= radius(i) {
-						level = i;
-					}
-					i += 1;
-				}
-				if offset_squared(n) > radius(level) {
-					continue;
-				}
-				best_n = n;
 				best = Some(city);
+				reach = *CLAIM_RADII.iter().find(|&&r| r >= distance).unwrap();
 			}
 			let Some(best) = best else {
 				if territory_there(gs, s.x, s.y) != 0 {

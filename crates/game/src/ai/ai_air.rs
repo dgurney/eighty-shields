@@ -173,7 +173,7 @@ impl Unit {
 	/// an air defence, and one more for each enemy aircraft it sees on air
 	/// superiority (state 0xf) within half its range (at least 1, none for a
 	/// range of 0), by half the distances.
-	pub fn ai_air_danger_at(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
+	pub fn ai_air_danger_at(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
 		let u = unit;
 		let owner = gs.units[u].owner;
 		let mut danger = 0;
@@ -190,17 +190,14 @@ impl Unit {
 			let Some(v) = find_unit(gs, i) else {
 				continue;
 			};
-			if !Unit::is_enemy_of_unit(gs, u, Some(v), false) {
+			if gs.units[v].state != SUPERIORITY {
 				continue;
 			}
-			let class = scenario::unit_type(gs, gs.units[v].r#type).unit_class;
-			if class != UnitType::AIR || gs.units[v].state != SUPERIORITY {
+			let t = scenario::unit_type(gs, gs.units[v].r#type);
+			if t.unit_class != UnitType::AIR {
 				continue;
 			}
-			if !Unit::is_visible_to(gs, v, owner, 1) {
-				continue;
-			}
-			let range = scenario::unit_type(gs, gs.units[v].r#type).operational_range;
+			let range = t.operational_range;
 			let reach = if range == 0 {
 				0
 			} else if range / 2 > 1 {
@@ -209,7 +206,10 @@ impl Unit {
 				1
 			};
 			let (vx, vy) = place(gs, v);
-			if half_distance(&gs.scenario.map, x, y, vx, vy) <= reach {
+			if half_distance(&gs.scenario.map, x, y, vx, vy) <= reach
+				&& Unit::is_enemy_of_unit(gs, u, Some(v), false)
+				&& Unit::is_visible_to(gs, v, owner, 1)
+			{
 				danger += 1;
 			}
 		}
@@ -875,6 +875,9 @@ impl Unit {
 			|gs| scenario::unit_type(gs, gs.units[u].r#type).operational_range,
 			|cx, bx, by| {
 				let value = Unit::ai_bombard_value(cx, u, bx, by);
+				if value <= 0 {
+					return 0;
+				}
 				let danger = Unit::ai_air_danger_at(cx.gs, u, bx, by);
 				checked_div(value, danger + 1, "Unit::ai_air_defence")
 			},
@@ -923,6 +926,11 @@ impl Unit {
 					continue;
 				}
 				let value = Unit::ai_bombard_value(cx, u, x, y);
+				// Danger can only lower a positive score, and ties keep
+				// the first target. Most tiles offer nothing to bombard.
+				if value <= best {
+					continue;
+				}
 				let danger = Unit::ai_air_danger_at(cx.gs, u, x, y);
 				let v = checked_div(value, danger + 1, "Unit::ai_air_bombard");
 				if v > best {

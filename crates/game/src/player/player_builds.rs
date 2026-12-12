@@ -101,31 +101,6 @@ fn queued_count(gs: &GameState, city: CityRef, b: i32) -> usize {
 		.count()
 }
 
-/// Whether the table of the improvements its cities have without building
-/// them has `key`: from the bucket its mask gives (PlayerHash::bucket_for),
-/// each in turn round to it.
-fn auto_has(p: &Player, key: i32) -> bool {
-	let h = &p.hash;
-	let Some(buckets) = h.buckets.as_ref() else {
-		return false;
-	};
-	let start = h.mask & key as u32;
-	let mut i = start;
-	loop {
-		if buckets[i as usize].key == key {
-			return true;
-		}
-		i = if ((i + 1) as i32) < h.bucket_count {
-			i + 1
-		} else {
-			0
-		};
-		if i == start {
-			return false;
-		}
-	}
-}
-
 /// The cost factor, which the costs inline.
 fn factor(gs: &GameState, p: &Player, full: bool) -> i32 {
 	let game = &gs.game;
@@ -321,7 +296,7 @@ impl Player {
 		{
 			return false;
 		}
-		!auto_has(p, b)
+		!p.hash.look_up(b, None)
 	}
 
 	/// The type's base type of none for a person; a king only with

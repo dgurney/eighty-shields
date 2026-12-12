@@ -40,6 +40,37 @@ fn connection_mut(net: &mut TradeNet, i: i32, j: i32) -> &mut i32 {
 	&mut net.connections.0[i as usize][j as usize]
 }
 
+/// A sea search has no unit. Which steps it can take depends only on the
+/// player, the flags and the map, all fixed for this pass. If an exhausted
+/// search reached a but missed b, no route from a can lead to b either.
+fn sea_route_ruled_out(gs: &GameState, player: i32, flags: u32, a: CityRef, b: CityRef) -> bool {
+	let net = &gs.trade_net;
+	if net.key_player != player || net.key_flags != flags {
+		return false;
+	}
+	let reached = |city: CityRef| {
+		let c = &gs.cities[city];
+		net.back_direction(i32::from(c.x), i32::from(c.y), 1) != 0
+	};
+	let frontier = net.kept_frontier.as_ref().expect("a kept sea search");
+	frontier[0].next == 0 && reached(a) && !reached(b)
+}
+
+fn sea_route(cx: &mut Cx<'_>, player: i32, flags: u32, a: CityRef, b: CityRef) -> bool {
+	let (a, b) = (&cx.gs.cities[a], &cx.gs.cities[b]);
+	TradeNet::set_unit_path(
+		cx,
+		i32::from(a.x),
+		i32::from(a.y),
+		i32::from(b.x),
+		i32::from(b.y),
+		None,
+		player,
+		flags,
+		None,
+	) > 0
+}
+
 impl PathFinder {
 	/// The fields its constructor sets: its dword at 0x18, which nothing else
 	/// writes, and its building flags.
@@ -230,30 +261,22 @@ impl TradeNet {
 					}
 				}
 				let gs = &mut *cx.gs;
-				let mut i = 0;
-				while i <= gs.city_list.last {
-					let Some(a) = gs.city_list.object(i) else {
-						i += 1;
-						continue;
-					};
-					let reached = gs.tiles[tile_of(gs, a)].connected_city[player as usize];
-					if reached == -1 {
-						i += 1;
-						continue;
-					}
-					let mut j = i + 1;
-					while j <= gs.city_list.last {
-						if let Some(b) = gs.city_list.object(j)
-							&& gs.tiles[tile_of(gs, b)].connected_city[player as usize] == reached
-						{
+				let reached: Vec<_> = (0..=last)
+					.filter_map(|i| {
+						let a = gs.city_list.object(i)?;
+						let road = gs.tiles[tile_of(gs, a)].connected_city[player as usize];
+						(road != -1).then_some((i, road))
+					})
+					.collect();
+				for (index, &(i, road)) in reached.iter().enumerate() {
+					for &(j, other) in &reached[index + 1..] {
+						if road == other {
 							let c = connection_mut(&mut gs.trade_net, i, j);
 							*c = (*c as u32 | bit) as i32;
 							let c = connection_mut(&mut gs.trade_net, j, i);
 							*c = (*c as u32 | bit) as i32;
 						}
-						j += 1;
 					}
-					i += 1;
 				}
 				continue;
 			}
@@ -265,29 +288,27 @@ impl TradeNet {
 					City::can_trade_via_water(gs, k)
 				}
 			};
-			let mut i = 0;
-			while i <= cx.gs.city_list.last {
-				let slot = i;
-				i += 1;
-				let Some(a) = cx.gs.city_list.object(slot) else {
-					continue;
+			// Joining routes changes connectivity, never the cities' buildings.
+			// Keep slot order because sea searches reuse the preceding path.
+			let eligible: Vec<_> = (0..=last)
+				.filter_map(|slot| {
+					let city = cx.gs.city_list.object(slot)?;
+					can_trade(cx.gs, city).then_some((slot, city))
+				})
+				.collect();
+			let flags = PathFlag::KEEP_ARRAYS
+				| PathFlag::SEA_TRADE
+				| if avoid_enemy_units {
+					PathFlag::NO_WAR_UNITS
+				} else {
+					0
 				};
-				if !can_trade(cx.gs, a) {
-					continue;
-				}
-				let mut j = slot + 1;
-				while j <= cx.gs.city_list.last {
-					let other = j;
-					j += 1;
+			let mut deferred = None;
+			for (index, &(slot, a)) in eligible.iter().enumerate() {
+				for &(other, b) in &eligible[index + 1..] {
 					let gs = &*cx.gs;
-					let Some(b) = gs.city_list.object(other) else {
-						continue;
-					};
 					let a_owner = usize::from(gs.cities[a].owner);
-					if gs.players[a_owner].at_war[usize::from(gs.cities[b].owner)] != 0 {
-						continue;
-					}
-					if !can_trade(gs, b)
+					if gs.players[a_owner].at_war[usize::from(gs.cities[b].owner)] != 0
 						|| *connection(&gs.trade_net, slot, other) as u32 & bit != 0
 					{
 						continue;
@@ -298,23 +319,29 @@ impl TradeNet {
 							continue;
 						}
 					} else {
-						let flags = PathFlag::KEEP_ARRAYS
-							| PathFlag::SEA_TRADE
-							| if avoid_enemy_units {
-								PathFlag::NO_WAR_UNITS
-							} else {
-								0
-							};
-						let (ax, ay) = (i32::from(gs.cities[a].x), i32::from(gs.cities[a].y));
-						let (bx, by) = (i32::from(gs.cities[b].x), i32::from(gs.cities[b].y));
-						let length =
-							TradeNet::set_unit_path(cx, ax, ay, bx, by, None, player, flags, None);
-						if length <= 0 {
+						if sea_route_ruled_out(gs, player, flags, a, b) {
+							if deferred.is_none_or(|(start, _)| start != a) {
+								deferred = Some((a, b));
+							}
+							continue;
+						}
+						// The first miss exhausts the search. Its exact steps
+						// matter only if another destination uses that start,
+						// or if these are the arrays kept at the end of the pass.
+						if let Some((start, first)) = deferred.take()
+							&& start == a
+						{
+							sea_route(cx, player, flags, a, first);
+						}
+						if !sea_route(cx, player, flags, a, b) {
 							continue;
 						}
 					}
 					TradeNet::join_connections(cx.gs, player, slot, other);
 				}
+			}
+			if let Some((a, b)) = deferred {
+				sea_route(cx, player, flags, a, b);
 			}
 		}
 	}
@@ -340,13 +367,10 @@ impl TradeNet {
 			join(net, a, k);
 			join(net, k, a);
 		}
-		for i in 0..=last {
-			for j in 0..=last {
-				if !joined(net, a, i) || !joined(net, a, j) {
-					continue;
-				}
+		let group: Vec<_> = (0..=last).filter(|&i| joined(net, a, i)).collect();
+		for &i in &group {
+			for &j in &group {
 				join(net, i, j);
-				join(net, j, i);
 			}
 		}
 	}

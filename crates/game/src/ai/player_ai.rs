@@ -4,7 +4,7 @@
 //! research it suggests, and the value of another player's map. The person's
 //! players go through them too where the person asks the advisors.
 
-use civ3_base::x86::{bit, checked_div, divide_error, ftol};
+use civ3_base::x86::{bit, checked_div, ftol};
 
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
@@ -629,69 +629,40 @@ impl Player {
 	/// explored, 8 more for a person where at most one player in the game
 	/// has, 1 for water, and 2 where other's view of the tile is up to date
 	/// and its own is not.
-	pub fn map_value(gs: &mut GameState, player: i32, other: i32, own_territory: bool) -> i32 {
-		let p = player as usize;
+	pub fn map_value(gs: &GameState, player: i32, other: i32, own_territory: bool) -> i32 {
 		let map = &gs.scenario.map;
-		let count = i32::from(map.tile_count);
-		let mut v = 0;
-		if count == 0 {
-			return 0;
-		}
-		for i in 0..count {
-			let half = map.width >> 1;
-			if half == 0 {
-				divide_error("Player::map_value");
+		let id = gs.players[player as usize].id;
+		let ours = bit(id);
+		let theirs = bit(gs.players[other as usize].id);
+		let human = player_is_human(gs, id);
+		let mut value = 0;
+		for i in 0..i32::from(map.tile_count) {
+			let t = &gs.tiles[map.tile_unchecked(i)];
+			if t.explored & theirs == 0 || (own_territory && i32::from(t.territory()) != other) {
+				continue;
 			}
-			let y = (i64::from(i) / i64::from(half)) as i32;
-			let x = ((i64::from(i) % i64::from(half)) * 2 + i64::from(y & 1)) as i32;
-			let at = || {
-				let index = (((map.width >> 1) * y) as u32 + ((x as u32 >> 1) & 0x7fff)) & 0xffff;
-				&gs.tiles[map.tile(gs, index as i32)]
-			};
-			if own_territory {
-				let index = ((half * y) as u32 + ((x as u32 >> 1) & 0x7fff)) & 0xffff;
-				let t = &gs.tiles[map.tile(gs, index as i32)];
-				if u32::from(t.territory()) != other as u32 {
+			if t.explored & ours == 0 {
+				if t.is_water() {
+					value += 1;
 					continue;
 				}
-			}
-			if at().explored & bit(gs.players[other as usize].id) == 0 {
-				continue;
-			}
-			if at().explored & bit(gs.players[p].id) == 0 {
-				if gs.tiles[map.tile(gs, i)].is_water() {
-					v += 1;
-					continue;
-				}
-				if player_is_human(gs, gs.players[p].id) {
-					let mut explorers = 0;
-					for q in 1..Player::COUNT as usize {
-						if player_in_game(gs, gs.players[q].id)
-							&& at().explored & bit(gs.players[q].id) != 0
-						{
-							explorers += 1;
-						}
-					}
-					if explorers < 2 {
-						v += 8;
+				value += 4;
+				if human {
+					let mut explorers = gs.players[1..]
+						.iter()
+						.filter(|p| player_in_game(gs, p.id) && t.explored & bit(p.id) != 0);
+					if explorers.nth(1).is_none() {
+						value += 8;
 					}
 				}
-				v += 4;
-				continue;
-			}
-			let truth = at().overlays(0) as i32;
-			if at().overlays(other as u32) as i32 != truth {
-				continue;
-			}
-			if at().overlays(gs.players[p].id as u32) as i32 != truth {
-				v += 2;
+			} else {
+				let truth = t.overlays(0);
+				if t.overlays(other as u32) == truth && t.overlays(id as u32) != truth {
+					value += 2;
+				}
 			}
 		}
-		if v <= 0 {
-			return v;
-		}
-		v /= 16;
-		if v < 1 { 1 } else { v }
+		if value == 0 { 0 } else { (value / 16).max(1) }
 	}
 }
 

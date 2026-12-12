@@ -112,7 +112,27 @@ impl Map {
 /// first ring through the corners, the last of the eight being the north
 /// one; in the others along the four sides only, and then the corners,
 /// north, east, south and west. A negative n gives (n, n).
+#[inline]
 pub fn neighbor_offset(n: i32) -> (i32, i32) {
+	// City radii, borders and most AI searches repeat the same inner rings.
+	const RINGS: usize = 8;
+	const COUNT: usize = (2 * RINGS + 1).pow(2);
+	static OFFSETS: [(i32, i32); COUNT] = {
+		let mut offsets = [(0, 0); COUNT];
+		let mut i = 0;
+		while i < COUNT {
+			offsets[i] = ring_offset(i as i32);
+			i += 1;
+		}
+		offsets
+	};
+	OFFSETS
+		.get(n as usize)
+		.copied()
+		.unwrap_or_else(|| ring_offset(n))
+}
+
+const fn ring_offset(n: i32) -> (i32, i32) {
 	if n == 0 {
 		return (0, 0);
 	}

@@ -202,8 +202,8 @@ pub struct PlayerHashBucket {
 /// A hash table, not saved (C3X's Hash_Table), its base
 /// (player_hash_base_vtable, with its destructor and pure slots) and the
 /// hash (player_hash_vtable) one class: `buckets` holds {key, value} pairs,
-/// which a look-up probes from the slot key_index gives, one after another
-/// round to it. The player's holds the improvements its cities have
+/// which a look-up probes from the key's bucket up to the first empty
+/// one. The player's holds the improvements its cities have
 /// without building them (C3X's Auto_Improvements): a building's index for
 /// all of them, (landmass + 1) * the building count + the index for those
 /// on a landmass.

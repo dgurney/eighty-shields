@@ -367,6 +367,8 @@ pub struct GameState {
 	/// The path search's memos of its tiles (path_tile_memos and
 	/// path_memo_depth), the host's, which no walk or save reads.
 	pub path_tile_memos: PathTileMemos,
+	/// Host index for the duration of a player's standing orders.
+	pub(crate) order_tiles: Option<crate::ai::ai_units::LandmassTiles>,
 }
 
 impl GameState {
@@ -511,6 +513,7 @@ impl GameState {
 			replay_turn_nodes: Arena::new(),
 			replay_entry_nodes: Arena::new(),
 			path_tile_memos: PathTileMemos::default(),
+			order_tiles: None,
 		})
 	}
 }

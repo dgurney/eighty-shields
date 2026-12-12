@@ -242,7 +242,7 @@ impl Unit {
 	/// else its war. A unit of hidden nationality is also the enemy of a player
 	/// its owner's mood is not 0 toward.
 	pub fn is_enemy_of_player(
-		gs: &mut GameState,
+		gs: &GameState,
 		unit: UnitRef,
 		player: i32,
 		by_contact: bool,
@@ -265,7 +265,7 @@ impl Unit {
 	/// Through the vtable's is_enemy_of_player: of the barbarians (0) for a unit
 	/// of hidden nationality of another player, else of its owner.
 	pub fn is_enemy_of_unit(
-		gs: &mut GameState,
+		gs: &GameState,
 		unit: UnitRef,
 		other: Option<UnitRef>,
 		by_contact: bool,

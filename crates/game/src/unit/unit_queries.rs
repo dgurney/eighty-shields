@@ -115,14 +115,14 @@ impl Unit {
 	/// Whether it has an ability: its type has it, or the type of the units in it
 	/// if it is an army of one type (army_type), but for the army ability itself.
 	pub fn has_ability(gs: &GameState, unit: UnitRef, ability: i32) -> bool {
-		let of_army = if ability as u32 != UnitType::ARMY {
-			Unit::army_type(gs, unit)
-		} else {
-			NO_TYPE
-		};
-		if type_has(gs, gs.units[unit].r#type, ability as u32) {
+		let own = scenario::unit_type(gs, gs.units[unit].r#type);
+		if own.has_ability(ability) {
 			return true;
 		}
+		if !own.has_ability(UnitType::ARMY as i32) {
+			return false;
+		}
+		let of_army = Unit::army_member_type(gs, unit);
 		of_army != NO_TYPE && type_has(gs, of_army, ability as u32)
 	}
 
@@ -145,9 +145,13 @@ impl Unit {
 	/// The type of the units in it if it is an army on the map and they are all
 	/// of one type, else -1.
 	pub fn army_type(gs: &GameState, unit: UnitRef) -> i32 {
-		if !unit_has(gs, unit, UnitType::ARMY) {
+		if !type_has(gs, gs.units[unit].r#type, UnitType::ARMY) {
 			return NO_TYPE;
 		}
+		Unit::army_member_type(gs, unit)
+	}
+
+	fn army_member_type(gs: &GameState, unit: UnitRef) -> i32 {
 		let map = &gs.scenario.map;
 		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		if x < 0 || x >= map.width || y < 0 || y >= map.height {
@@ -161,17 +165,12 @@ impl Unit {
 		while slot != -1 {
 			if let Some(other) = find_unit(gs, slot)
 				&& other != unit
+				&& find_unit(gs, gs.units[other].container) == Some(unit)
 			{
-				let container = find_unit(gs, gs.units[other].container);
-				if let Some(container) = container
-					&& unit_has(gs, container, UnitType::ARMY)
-					&& container == unit
-				{
-					if r#type == NO_TYPE {
-						r#type = gs.units[other].r#type;
-					} else if r#type != gs.units[other].r#type {
-						return NO_TYPE;
-					}
+				if r#type == NO_TYPE {
+					r#type = gs.units[other].r#type;
+				} else if r#type != gs.units[other].r#type {
+					return NO_TYPE;
 				}
 			}
 			slot = s.after(gs);

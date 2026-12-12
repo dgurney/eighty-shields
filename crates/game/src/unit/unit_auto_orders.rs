@@ -211,7 +211,7 @@ fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i3
 			if landmass_of(cx.gs, x, y) != landmass {
 				continue;
 			}
-			if !owned(cx.gs, x, y) {
+			if !owned(cx.gs, x, y) || !kind(tile_of(cx.gs, x, y)) {
 				continue;
 			}
 			let unit = &cx.gs.units[u];
@@ -220,9 +220,6 @@ fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i3
 				&& !(unit.goto_x == x && unit.goto_y == y)
 				&& Player::workers_at(cx.gs, owner, x, y) > 1
 			{
-				continue;
-			}
-			if !kind(tile_of(cx.gs, x, y)) {
 				continue;
 			}
 			let (step, length) = search(cx, u, x, y, CLEAR_FLAGS);

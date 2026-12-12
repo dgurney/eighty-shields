@@ -8,7 +8,9 @@
 //! The original keeps the offsets that neighbor_offset gives and the length
 //! that the path search gives in its frame; here they are locals.
 
-use civ3_base::x86::{bit, checked_div, divide_error, ftol};
+use std::collections::HashMap;
+
+use civ3_base::x86::{bit, checked_div, ftol};
 
 use crate::biq::unit_type::UnitType;
 use crate::biq::worker_job::WorkerJob;
@@ -25,6 +27,7 @@ use crate::state::{Cx, GameState, find_city, find_unit, scenario};
 use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
+use super::ai_units::landmass_tiles;
 use super::player_ai::landmass_count;
 
 const FLOAT_1_COMMERCE: f32 = 1.0;
@@ -147,6 +150,7 @@ impl City {
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let mut best = 0;
 		let mut choice = 0;
+		let mut workers_at = Player::worker_counts(owner);
 		for i in 1..AREA {
 			let (mut dx, mut dy) = neighbor_offset(i);
 			let (cx0, cy0) = city_xy(cx.gs, city);
@@ -156,10 +160,7 @@ impl City {
 			if let Some(u) = unit {
 				let (ux, uy) = unit_xy(cx.gs, u);
 				let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
-				if !(ux == x && uy == y)
-					&& !(gx == x && gy == y)
-					&& Player::workers_at(cx.gs, city_owner, x, y) > 1
-				{
+				if !(ux == x && uy == y) && !(gx == x && gy == y) && workers_at(cx.gs, x, y) > 1 {
 					continue;
 				}
 			}
@@ -518,32 +519,44 @@ impl City {
 	}
 }
 
+/// A terraformer counts at both its current tile and its destination,
+/// but only once where they coincide.
+fn worker_tiles(gs: &GameState, player: i32) -> impl Iterator<Item = (i32, i32)> {
+	let id = gs.players[player as usize].id;
+	(0..=gs.unit_list.last)
+		.filter_map(|i| find_unit(gs, i))
+		.map(|u| &gs.units[u])
+		.filter(move |u| {
+			u.owner == id && scenario::unit_type(gs, u.r#type).ai_strategies & (1 << 12) != 0
+		})
+		.flat_map(|u| {
+			let here = (u.x, u.y);
+			let goal = (u.goto_x, u.goto_y);
+			let going = u.state == STATE_GOTO || (0x16..=0x19).contains(&u.state);
+			std::iter::once(here).chain((going && goal != here).then_some(goal))
+		})
+}
+
 impl Player {
-	/// Its terraformers on (x, y) or bound for it by the go-to (states 0x10
-	/// and 0x16 to 0x19).
-	pub fn workers_at(gs: &mut GameState, player: i32, x: i32, y: i32) -> i32 {
-		let id = gs.players[player as usize].id;
-		let mut n = 0;
-		let mut i = 0;
-		while i <= gs.unit_list.last {
-			if let Some(u) = find_unit(gs, i) {
-				let unit = &gs.units[u];
-				if unit.owner == id
-					&& scenario::unit_type(gs, unit.r#type).ai_strategies & (1 << 12) != 0
-				{
-					let s = unit.state;
-					if (unit.x == x && unit.y == y)
-						|| ((s == STATE_GOTO || (0x16..=0x19).contains(&s))
-							&& unit.goto_x == x
-							&& unit.goto_y == y)
-					{
-						n += 1;
-					}
+	/// Its terraformers on (x, y) or bound for it by the go-to.
+	pub fn workers_at(gs: &GameState, player: i32, x: i32, y: i32) -> i32 {
+		worker_tiles(gs, player).filter(|&p| p == (x, y)).count() as i32
+	}
+
+	/// While choosing a job no worker moves or changes orders. Walk the
+	/// units once, and only if a candidate needs the count.
+	pub(crate) fn worker_counts(player: i32) -> impl FnMut(&GameState, i32, i32) -> i32 {
+		let mut counts = None;
+		move |gs, x, y| {
+			let counts = counts.get_or_insert_with(|| {
+				let mut counts = HashMap::new();
+				for tile in worker_tiles(gs, player) {
+					*counts.entry(tile).or_insert(0) += 1;
 				}
-			}
-			i += 1;
+				counts
+			});
+			counts.get(&(x, y)).copied().unwrap_or(0)
 		}
-		n
 	}
 
 	/// Its terraformers, or units of worker action 2 [guess: road], building
@@ -711,18 +724,8 @@ impl Worker {
 	}
 	/// A scan of the map's tiles of its landmass, until `visit` says so.
 	fn each_tile(self, cx: &mut Cx<'_>, visit: &mut dyn FnMut(&mut Cx<'_>, i32, i32) -> bool) {
-		let count = i32::from(cx.gs.scenario.map.tile_count);
-		for i in 0..count {
-			let half = cx.gs.scenario.map.width >> 1;
-			if half == 0 {
-				divide_error("Unit::ai_move_terraformer");
-			}
-			let y = (i64::from(i) / i64::from(half)) as i32;
-			let x = ((i64::from(i) % i64::from(half)) * 2 + i64::from(y & 1)) as i32;
-			if cx.gs.tiles[tile_at(cx.gs, x, y)].landmass() != self.home {
-				continue;
-			}
-			if visit(cx, x, y) {
+		for &(_, p) in landmass_tiles(cx.gs, i32::from(self.home)).iter() {
+			if visit(cx, p.x, p.y) {
 				break;
 			}
 		}
@@ -1301,6 +1304,7 @@ impl Unit {
 			best = 9999;
 			bx = -1;
 			by = -1;
+			let mut workers_at = Player::worker_counts(owner);
 			w.each_tile(cx, &mut |cx, x, y| {
 				if !w.territory(cx.gs, x, y) {
 					return false;
@@ -1319,7 +1323,7 @@ impl Unit {
 				if !w.job_here(cx, JOB_RADAR_TOWER, tx, ty) {
 					return false;
 				}
-				if !w.at(cx.gs, tx, ty) && Player::workers_at(cx.gs, owner, tx, ty) != 0 {
+				if !w.at(cx.gs, tx, ty) && workers_at(cx.gs, tx, ty) != 0 {
 					return false;
 				}
 				let gs = &mut *cx.gs;
@@ -1441,6 +1445,7 @@ impl Unit {
 		// or a fortress, the nearest, less where workers are at work
 		// already.
 		let worker_actions = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[2];
+		let mut workers_at = Player::worker_counts(owner);
 		best = 9999;
 		bx = -1;
 		by = -1;
@@ -1456,7 +1461,7 @@ impl Unit {
 			if count_units_at(cx.gs, tx, ty, 3, 1, -1, -1) == 0 {
 				return false;
 			}
-			if !w.at(cx.gs, tx, ty) && Player::workers_at(cx.gs, owner, tx, ty) >= 2 {
+			if !w.at(cx.gs, tx, ty) && workers_at(cx.gs, tx, ty) >= 2 {
 				return false;
 			}
 			if !w.job_here(cx, JOB_FORTRESS, tx, ty)
@@ -1513,7 +1518,7 @@ impl Unit {
 			}
 			let tx = x & 0xffff;
 			let ty = y & 0xffff;
-			if !w.at(cx.gs, tx, ty) && Player::workers_at(cx.gs, owner, tx, ty) >= 2 {
+			if !w.at(cx.gs, tx, ty) && workers_at(cx.gs, tx, ty) >= 2 {
 				return false;
 			}
 			if !w.job_here(cx, JOB_ROAD, tx, ty) && !w.job_here(cx, JOB_RAILROAD, tx, ty) {

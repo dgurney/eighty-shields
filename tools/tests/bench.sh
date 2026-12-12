@@ -7,6 +7,7 @@
 # and its hashes, which must be the same for every build that plays the same
 # game: a build whose hashes differ plays another game, whatever its speed.
 #   tools/tests/bench.sh <build> [session ...]   (default: benchmark doomstacked hugeworld)
+#   tools/tests/bench.sh --turns <build> [session ...]   (one turn, animations off)
 #
 # The build is the game's executable, a directory that holds it, or a cargo
 # target directory, whose release build it plays.
@@ -17,7 +18,7 @@
 {
 set -euo pipefail
 
-: "${1:?usage: $0 <build> [session ...]}"
+: "${1:?usage: $0 [--turns] <build> [session ...]}"
 : "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 if [[ $1 == --slots-held ]]; then
@@ -27,10 +28,23 @@ else
 	# Acquire before timing starts and keep the same reservation between runs.
 	exec "$repo/tools/tests/tool.sh" golden slot --slots=all -- "$BASH" "$0" --slots-held "$@"
 fi
-build=$1
+turns=false
+if [[ $1 == --turns ]]; then
+	turns=true
+	shift
+	# The normal player build trusts the path search's memos.
+	export CIV3R_SCAN_MEMO=${CIV3R_SCAN_MEMO:-on}
+fi
+build=${1:?expected a build}
 shift
 sessions=("$@")
-((${#sessions[@]})) || sessions=(benchmark doomstacked hugeworld)
+if ((${#sessions[@]} == 0)); then
+	if $turns; then
+		sessions=(benchmark doomstacked idleworkers unvote table stealthattack growthlimit)
+	else
+		sessions=(benchmark doomstacked hugeworld)
+	fi
+fi
 runs=${RUNS:-5}
 if [[ -f $build ]]; then
 	exe=$(cd "$(dirname "$build")" && pwd)/$(basename "$build")
@@ -43,6 +57,50 @@ work=$(mktemp -d)
 [[ -n ${BENCH_KEEP:-} ]] && echo "bench.sh: keeping $work" >&2
 trap '[[ -n ${BENCH_KEEP:-} ]] || rm -rf "$work"' EXIT
 list=$("$repo/tools/tests/tool.sh" golden list)
+
+# These saves start with autosave and all nine movement and animation
+# preferences on. Loading a save replaces the ini's preferences, so change
+# them in the game. The map can report idle during a notice as well as a
+# prompt. Advance through both until the first idle map after autosave.
+turn_script() {
+	local end=shift+RETURN advances i xy
+	case $1 in
+		benchmark) advances=10 ;;
+		doomstacked) advances=0 ;;
+		idleworkers) advances=2; end=RETURN ;;
+		unvote) advances=4 ;;
+		table) advances=15 ;;
+		stealthattack) advances=5 ;;
+		growthlimit) advances=20 ;;
+		*) echo "bench.sh: no turn script for $1" >&2; exit 2 ;;
+	esac
+	script='wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle;click 726 232;wait idle;key ctrl+p;wait idle'
+	for xy in '110 353' '110 375' '110 397' '110 419' '406 353' '406 375' '406 397' '406 419' '406 441'; do
+		script+=";click $xy;wait idle"
+	done
+	script+=";click 968 740;wait idle;key $end;wait idle"
+	for ((i = 0; i < advances; i++)); do script+=';key RETURN;wait idle'; done
+	script+=';hash;quit'
+}
+
+turn_ms() {
+	local prefs autosaves
+	prefs=$(sed -n 's/^Preferences=\([01]*\).*/\1/p' "$1/Conquests/conquests.ini")
+	autosaves=("$1"/Conquests/Saves/Auto/*.SAV)
+	if [[ ${#prefs} != 32 || ${#autosaves[@]} != 1 || ! -f ${autosaves[0]} ]] ||
+		(( (2#$prefs & 0x018007f2) != 2 )); then
+		echo "bench.sh: expected one autosave and all animations and move displays off" >&2
+		return 1
+	fi
+	# The log's wall clock brackets End Turn to the final hash. The game
+	# clock includes simulated waits. The outer event loop (1003d430)
+	# takes input, unlike the loop that discards keys during a notice.
+	LC_ALL=C awk -F '[][]' '
+		/autotest: key (shift\+)?RETURN / && !start { start = $2 }
+		/autotest: hash .* idle [0-9]+ms in 1003d430, cursor arrow/ { finish = $2 }
+		END { if (!start || !finish) exit 1; printf "%.0f\n", (finish - start) * 1000 }
+	' "$2"
+}
 
 # Bash's own timing, as macOS has no GNU time: wall and user seconds, in the
 # locale's numbers.
@@ -63,7 +121,14 @@ for s in "${sessions[@]}"; do
 	line=$(awk -F'\t' -v s="$s" '$1 == s' <<<"$list")
 	[[ -n $line ]] || { echo "bench.sh: no session $s" >&2; exit 2; }
 	arg() { tr '\t' '\n' <<<"$line" | sed -n "s/^$1=//p"; }
-	save=$(arg save) script=$(arg script) ini=$(arg ini) seed=$(arg seed) seeded=$(arg seeded)
+	save=$(arg save)
+	if $turns; then
+		turn_script "$s"
+		hashes=1 ini= seed=
+	else
+		script=$(arg script) ini=$(arg ini) seed=$(arg seed) seeded=$(arg seeded)
+		hashes=$(cut -f3 <<<"$line")
+	fi
 	walls=() users=()
 	for ((r = 0; r < runs; r++)); do
 		# The overlay as the golden master sets it up (set_up in
@@ -84,6 +149,7 @@ for s in "${sessions[@]}"; do
 			for y in $seeded; do cp "$repo/$seed" "$overlay/Conquests/Saves/Auto/Conquests Autosave $y AD.SAV"; done
 		fi
 		times=$work/$s-$r.time
+		if $turns; then export CIV3R_SETTINGS="$overlay/eightyshields.ini"; fi
 		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" \
 			CIV3R_OVERLAY_HIDE=Conquests/Saves,Conquests/Scenarios/Austria.biq \
 			CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
@@ -91,25 +157,39 @@ for s in "${sessions[@]}"; do
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \
 			"$exe" </dev/null >"$work/$s-$r.log" 2>&1; } 2>"$times" ||
 			{ echo "bench.sh: $s failed:" >&2; show_log "$work/$s-$r.log"; exit 1; }
-		# The locale's decimal comma, where there is one.
-		read -r wall user < <(tr , . <"$times")
-		walls+=("$wall") users+=("$user")
+		if $turns; then
+			wall=$(turn_ms "$overlay" "$work/$s-$r.log") ||
+				{ echo "bench.sh: incomplete $s turn" >&2; show_log "$work/$s-$r.log"; exit 1; }
+		else
+			# The locale's decimal comma, where there is one.
+			read -r wall user < <(tr , . <"$times")
+			users+=("$user")
+		fi
+		walls+=("$wall")
 		grep -oE '(value|screen) hash [0-9a-f]+' "$work/$s-$r.log" >"$work/$s-$r.hashes" || true
 		# A value hash and a screen hash per `hash` step: fewer, and the
 		# session ended before its script did.
-		if (($(wc -l <"$work/$s-$r.hashes") != 2 * $(cut -f3 <<<"$line"))); then
-			echo "bench.sh: $s left $(wc -l <"$work/$s-$r.hashes") hashes, not $((2 * $(cut -f3 <<<"$line")))" >&2
+		if (($(wc -l <"$work/$s-$r.hashes") != 2 * hashes)); then
+			echo "bench.sh: $s left $(wc -l <"$work/$s-$r.hashes") hashes, not $((2 * hashes))" >&2
 			show_log "$work/$s-$r.log"
 			exit 1
+		fi
+		if $turns; then
+			sha256 <"$overlay"/Conquests/Saves/Auto/*.SAV >>"$work/$s-$r.hashes"
 		fi
 		if ((r > 0)) && ! cmp -s "$work/$s-0.hashes" "$work/$s-$r.hashes"; then
 			echo "bench.sh: $s's hashes differ between runs" >&2
 			exit 1
 		fi
 	done
-	printf '%s: wall %ss user %ss (median of %d; walls %s)\n' "$s" \
-		"$(printf '%s\n' "${walls[@]}" | median)" "$(printf '%s\n' "${users[@]}" | median)" \
-		"$runs" "${walls[*]}"
+	if $turns; then
+		printf '%s: turn %sms (median of %d; runs %s)\n' "$s" \
+			"$(printf '%s\n' "${walls[@]}" | median)" "$runs" "${walls[*]}"
+	else
+		printf '%s: wall %ss user %ss (median of %d; walls %s)\n' "$s" \
+			"$(printf '%s\n' "${walls[@]}" | median)" "$(printf '%s\n' "${users[@]}" | median)" \
+			"$runs" "${walls[*]}"
+	fi
 	printf '%s: hashes %s\n' "$s" "$(sha256 <"$work/$s-0.hashes" | cut -c1-64)"
 done
 exit

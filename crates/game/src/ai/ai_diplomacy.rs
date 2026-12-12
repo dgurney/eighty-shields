@@ -1191,10 +1191,11 @@ impl Player {
 			if Player::can_trade_maps(cx.gs, p, q) && gives != gets {
 				if gives < gets {
 					map_out = true;
-					if Player::map_value(cx.gs, q, pid, false) + gives >= gets {
+					let value = Player::map_value(cx.gs, q, pid, false);
+					if value + gives >= gets {
 						gives = gets;
 					} else {
-						gives += Player::map_value(cx.gs, q, pid, false);
+						gives += value;
 						rest(
 							cx.gs,
 							&mut gets,
@@ -1207,10 +1208,11 @@ impl Player {
 					}
 				} else {
 					map_in = true;
-					if Player::map_value(cx.gs, p, q, false) + gets >= gives {
+					let value = Player::map_value(cx.gs, p, q, false);
+					if value + gets >= gives {
 						gets = gives;
 					} else {
-						gets += Player::map_value(cx.gs, p, q, false);
+						gets += value;
 						rest(
 							cx.gs,
 							&mut gets,

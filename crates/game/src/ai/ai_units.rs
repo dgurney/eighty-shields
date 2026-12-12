@@ -8,6 +8,9 @@
 //! and the walks of a tile's units and of a unit's escorters in its frame;
 //! here they are locals.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use civ3_base::x86::{bit, checked_div, ftol};
 
 use crate::biq::unit_type::UnitType;
@@ -18,8 +21,10 @@ use crate::game::clamp_int;
 use crate::id_list::IdList;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::{military_owner_at, nearest_city, tile_defended};
-use crate::map::occupancy::{combat_occupier_at, count_at, count_units_at, holder_at, occupier_at};
-use crate::map::{Map, TileRef, wrap_coord};
+use crate::map::occupancy::{
+	combat_occupier_at, count_at, count_units_at, holder_at, holder_of, occupier_at,
+};
+use crate::map::{Map, TileCoords, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Player;
 use crate::state::game::player_is_human;
@@ -766,21 +771,25 @@ impl Nearest {
 	}
 }
 
-/// The map's tiles of the landmass, in order: their places, as the low words
-/// and as the columns and rows, of a search that has `function`'s name.
-fn map_tiles(gs: &GameState, land: i32, function: &str) -> Vec<(i32, i32, i32, i32)> {
+pub(crate) type LandmassTiles = HashMap<i32, Arc<[(TileRef, TileCoords)]>>;
+
+/// Landmasses are fixed while units carry out orders. Keep the tiles in
+/// map order for tie breaks, reading their occupants and terrain live.
+pub(super) fn landmass_tiles(gs: &mut GameState, land: i32) -> Arc<[(TileRef, TileCoords)]> {
 	let map = &gs.scenario.map;
-	let mut tiles = Vec::new();
-	for i in 0..i32::from(map.tile_count) {
-		let half = map.width >> 1;
-		let row = checked_div(i & 0xffff, half, function);
-		let column = (row & 1) + (i & 0xffff) % half * 2;
-		if i32::from(landmass_at(gs, column, row)) != land {
-			continue;
-		}
-		tiles.push((column & 0xffff, row & 0xffff, column, row));
+	let scan = || {
+		(0..i32::from(map.tile_count))
+			.filter_map(|i| {
+				let t = map.tile_unchecked(i);
+				(i32::from(gs.tiles[t].landmass()) == land)
+					.then(|| (t, map.tile_coords(i, "landmass_tiles")))
+			})
+			.collect()
+	};
+	match &mut gs.order_tiles {
+		Some(tiles) => Arc::clone(tiles.entry(land).or_insert_with(scan)),
+		None => scan(),
 	}
-	tiles
 }
 
 /// The unit's moves of a patrol: a random neighbour on its landmass that it
@@ -2037,30 +2046,21 @@ impl Unit {
 		let mut cheapest = 9999;
 		let mut bx = -1;
 		let mut by = -1;
-		let count = i32::from(cx.gs.scenario.map.tile_count);
-		for i in 0..count {
-			let half = cx.gs.scenario.map.width >> 1;
-			let ty = checked_div(i & 0xffff, half, "Unit::ai_work_fortress");
-			let tx = (ty & 1) + (i & 0xffff) % half * 2;
-			let gs = &mut *cx.gs;
-			if landmass_at(gs, tx, ty) != land {
-				continue;
-			}
-			let t = &gs.tiles[tile_at(gs, tx, ty)];
+		let mut workers_at = Player::worker_counts(cx.gs.units[u].owner);
+		for &(tile, TileCoords { x, y }) in landmass_tiles(cx.gs, i32::from(land)).iter() {
+			let gs = &*cx.gs;
+			let t = &gs.tiles[tile];
 			if u32::from(t.territory()) & 0xff != gs.units[u].owner as u32 {
 				continue;
 			}
 			if !t.is_chokepoint() {
 				continue;
 			}
-			let x = tx & 0xffff;
-			let y = ty & 0xffff;
 			if count_units_at(cx.gs, x, y, 3, 1, -1, -1) == 0 {
 				continue;
 			}
 			let here = xy(cx.gs, u) == (x, y);
-			let owner = cx.gs.units[u].owner;
-			if !here && Player::workers_at(cx.gs, owner, x, y) > 1 {
+			if !here && workers_at(cx.gs, x, y) > 1 {
 				continue;
 			}
 			if !can(cx, u, JOB_FORTRESS, x, y)
@@ -2747,18 +2747,9 @@ impl Unit {
 			let mut fewest = 9999;
 			let mut bx = -1;
 			let mut by = -1;
-			let count = i32::from(cx.gs.scenario.map.tile_count);
-			for i in 0..count {
-				let half = cx.gs.scenario.map.width >> 1;
-				let row = checked_div(i & 0xffff, half, "Unit::ai_army");
-				let column = (row & 1) + (i & 0xffff) % half * 2;
-				if i32::from(landmass_at(cx.gs, column, row)) != land {
-					continue;
-				}
-				let x = column & 0xffff;
-				let y = row & 0xffff;
-				let owner = cx.gs.units[u].owner;
-				let holder = holder_at(cx.gs, x, y, owner, true);
+			for &(tile, TileCoords { x, y }) in landmass_tiles(cx.gs, land).iter() {
+				let gs = &*cx.gs;
+				let holder = holder_of(gs, &gs.tiles[tile], gs.units[u].owner, true, true);
 				if holder == -1 || holder == 0 {
 					continue;
 				}
@@ -2767,10 +2758,10 @@ impl Unit {
 				}
 				let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
 				let gs = &mut *cx.gs;
-				if gs.tiles[tile_at(gs, column, row)].has_building() {
+				if gs.tiles[tile].has_building() {
 					value += 1;
 				}
-				let city = gs.tiles[tile_at(gs, column, row)].has_city();
+				let city = gs.tiles[tile].has_city();
 				if city {
 					value += 2;
 				}
@@ -3208,12 +3199,9 @@ impl Unit {
 				let mut fewest = 9999;
 				let mut bx = -1;
 				let mut by = -1;
-				for (x, y, column, row) in map_tiles(cx.gs, land, "Unit::ai_defence") {
-					let t = &cx.gs.tiles[tile_at(cx.gs, column, row)];
-					if !t.is_chokepoint() {
-						continue;
-					}
-					if !not_rival(cx.gs, u32::from(t.territory())) {
+				for &(tile, TileCoords { x, y }) in landmass_tiles(cx.gs, land).iter() {
+					let t = &cx.gs.tiles[tile];
+					if !t.is_chokepoint() || !not_rival(cx.gs, u32::from(t.territory())) {
 						continue;
 					}
 					let owner = cx.gs.units[u].owner;
@@ -3251,7 +3239,7 @@ impl Unit {
 				let mut fewest = 9999;
 				let mut bx = -1;
 				let mut by = -1;
-				for (x, y, _, _) in map_tiles(cx.gs, land, "Unit::ai_defence") {
+				for &(_, TileCoords { x, y }) in landmass_tiles(cx.gs, land).iter() {
 					if Unit::ai_pillage_value(cx.gs, u, x, y) <= 0 {
 						continue;
 					}
@@ -3745,18 +3733,10 @@ impl Unit {
 				let mut bx = -1;
 				let mut by = -1;
 				let mut target = -1;
-				let count = i32::from(cx.gs.scenario.map.tile_count);
-				for i in 0..count {
-					let half = cx.gs.scenario.map.width >> 1;
-					let row = checked_div(i & 0xffff, half, "Unit::ai_offence");
-					let column = (row & 1) + (i & 0xffff) % half * 2;
-					if i32::from(landmass_at(cx.gs, column, row)) != land {
-						continue;
-					}
-					let x = column & 0xffff;
-					let y = row & 0xffff;
-					let holder = holder_at(cx.gs, x, y, cx.gs.units[u].owner, true);
-					if holder == -1 || (holder == 0 && owner_flags(cx.gs) & 2 != 0) {
+				for &(tile, TileCoords { x, y }) in landmass_tiles(cx.gs, land).iter() {
+					let gs = &*cx.gs;
+					let holder = holder_of(gs, &gs.tiles[tile], gs.units[u].owner, true, true);
+					if holder == -1 || (holder == 0 && owner_flags(gs) & 2 != 0) {
 						continue;
 					}
 					if !Unit::is_enemy_of_player(cx.gs, u, holder, true) {
@@ -3764,10 +3744,10 @@ impl Unit {
 					}
 					let mut value = Fighter::eval_tile_vulnerability(cx, u, x, y) / 64;
 					let gs = &mut *cx.gs;
-					if gs.tiles[tile_at(gs, column, row)].has_building() {
+					if gs.tiles[tile].has_building() {
 						value += 1;
 					}
-					let city = gs.tiles[tile_at(gs, column, row)].has_city();
+					let city = gs.tiles[tile].has_city();
 					if city {
 						value += 2;
 					}
