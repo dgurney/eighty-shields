@@ -12,9 +12,10 @@
 //! round to the start only if the file was open already or the key's
 //! offset was known.
 
+use std::collections::HashMap;
 use std::fmt;
 
-use civ3_base::crt::streams::{CrtFile, at_eof, fclose, fgets, fopen, fseek, rewind};
+use civ3_base::crt::streams::{CrtFile, at_eof, fclose, fgets, fopen, fseek, ftell, rewind};
 use civ3_base::crt::strings::{is_space, same_ignoring_case, starts_ignoring_case};
 use civ3_base::raw::copy_forward;
 use civ3_base::text::cstr;
@@ -83,6 +84,92 @@ pub struct TextIndex {
 impl TextIndex {
 	pub const SIZE: u32 = 0x124;
 	pub const COUNT_OF: u32 = 4;
+}
+
+/// Unit animations and Civilopedia entries repeatedly search the same two
+/// files. A scenario can supply its own and still use the base game's text.
+#[derive(Debug, Default)]
+pub struct PediaIndexes {
+	files: HashMap<Vec<u8>, SectionOffsets>,
+}
+
+#[derive(Debug, Default)]
+struct SectionOffsets {
+	keys: HashMap<Vec<u8>, Vec<i32>>,
+	last_line: i32,
+}
+
+// Both the index and the search must see the same line breaks, including
+// long lines split by fgets and the untrimmed last line at EOF.
+fn read_section_line(stream: &mut CrtFile, line: &mut [u8]) -> bool {
+	if !fgets(line, TextReader::LINE_MAX as i32, stream) {
+		return false;
+	}
+	if !at_eof(stream) {
+		string_strip_newline(line);
+		string_trim(line);
+	}
+	true
+}
+
+impl SectionOffsets {
+	fn build(stream: &mut CrtFile) -> Option<Self> {
+		rewind(stream);
+		let mut index = Self::default();
+		let mut line = [0; TextReader::LINE_MAX as usize];
+		while !at_eof(stream) {
+			let offset = ftell(stream);
+			if !read_section_line(stream, &mut line) {
+				break;
+			}
+			index.last_line = offset;
+			if line[0] == b'#' {
+				let key = cstr::view(&line).to_ascii_lowercase();
+				index.keys.entry(key).or_default().push(offset);
+			}
+		}
+		// A read error must not turn the rest of the file into cached misses.
+		at_eof(stream).then_some(index)
+	}
+}
+
+impl PediaIndexes {
+	/// Seek to the first match from the cursor, wrapping for duplicate
+	/// keys. On a miss let the reader process the last line to leave its
+	/// buffer and EOF flag as a full scan would.
+	fn seek(&mut self, stream: &mut CrtFile, path: &[u8], key: &[u8]) -> bool {
+		let name = path.rsplit(|&b| b == b'\\' || b == b'/').next().unwrap();
+		if !name.eq_ignore_ascii_case(b"PediaIcons.txt")
+			&& !name.eq_ignore_ascii_case(b"Civilopedia.txt")
+		{
+			return false;
+		}
+		let pos = if at_eof(stream) { 0 } else { ftell(stream) };
+		let index = if let Some(index) = self.files.get(path) {
+			index
+		} else {
+			let Some(index) = SectionOffsets::build(stream) else {
+				fseek(stream, pos, 0);
+				return false;
+			};
+			self.files.entry(path.to_vec()).or_insert(index)
+		};
+		// Just past a final newline, the first failed fgets compares the
+		// reader's existing line before it rewinds.
+		if pos > index.last_line {
+			fseek(stream, pos, 0);
+			return false;
+		}
+		let offset = match index.keys.get(&key.to_ascii_lowercase()) {
+			Some(offsets) => offsets
+				.iter()
+				.copied()
+				.find(|&at| at >= pos)
+				.unwrap_or(offsets[0]),
+			None => index.last_line,
+		};
+		fseek(stream, offset, 0) == 0
+	}
 }
 
 /// The string pool, an arena that keeps copies of strings, 0x1c bytes; the
@@ -314,8 +401,7 @@ impl TextReader {
 			// Where it was found, cut to `path`: the original's strcpy of a
 			// folder and a name of over 0x103 characters together runs on
 			// over the reader's pointers, but Windows opens no file by a path
-			// that long, so only the rewrite's platform reaches it. Nothing
-			// reads `path`.
+			// that long, so only the rewrite's platform reaches it.
 			self.path
 				.assign_truncated(cstr::view(&es.search_paths[BUFFER..]));
 		}
@@ -334,6 +420,10 @@ impl TextReader {
 		if offset >= 0 {
 			fseek(stream, offset, 0);
 			may_rewind = true;
+		} else if let Some(indexes) = &mut es.load_pedia_indexes
+			&& indexes.seek(stream, self.path.view(), key_buffer.view())
+		{
+			may_rewind = false;
 		}
 		let line = self.line.as_deref_mut().expect("the reader has a line");
 		loop {
@@ -344,13 +434,9 @@ impl TextReader {
 				may_rewind = false;
 				rewind(stream);
 			}
-			if !fgets(line, TextReader::LINE_MAX as i32, stream) && !at_eof(stream) {
+			if !read_section_line(stream, line) && !at_eof(stream) {
 				self.close();
 				return true;
-			}
-			if !at_eof(stream) {
-				string_strip_newline(line);
-				string_trim(line);
 			}
 			if same_ignoring_case(key_buffer.view(), cstr::view(line)) {
 				break;
@@ -538,6 +624,80 @@ mod tests {
 	use crate::testing::{Tree, install, shown};
 	use crate::text::text_fields::{text_close, text_read_field, text_reader_global_construct};
 	use std::fmt::Write as _;
+
+	#[test]
+	fn indexed_sections_match_scans_at_duplicates_and_eof() {
+		let mut icons = b"  #Key \t\r\nfirst\r\n#KEY\nsecond\n".to_vec();
+		icons.extend([b'x'; TextReader::LINE_MAX as usize - 1]);
+		icons.extend_from_slice(b"#SPLIT\r\nvalue\r\n#END\r\n");
+		let tree = Tree::new(&[
+			("Text/PediaIcons.txt", &icons),
+			(
+				"Text/Civilopedia.txt",
+				b"#Key\nbase\n#FINAL \x1a\n#hidden\n",
+			),
+		]);
+		let _install = install(tree.root());
+		let mut scan = EngineState::new();
+		let mut indexed = EngineState::new();
+		text_reader_global_construct(&mut scan);
+		text_reader_global_construct(&mut indexed);
+		indexed.load_pedia_indexes = Some(PediaIndexes::default());
+		for (file, keys) in [
+			(
+				"text\\pediaicons",
+				"key Key KEY split missing key end end missing",
+			),
+			("Text\\Civilopedia.txt", "key hidden final key missing"),
+		] {
+			for key in keys.split_whitespace() {
+				let check = |es: &mut EngineState| {
+					let missing = text_open(es, Some(file.as_bytes()), Some(key.as_bytes()));
+					let reader = &mut es.text_reader;
+					let stream = reader.stream.as_deref_mut().unwrap();
+					let pos = ftell(stream);
+					let eof = at_eof(stream);
+					let line = reader.current_line().to_vec();
+					let value = if key == "end" {
+						None
+					} else {
+						reader.read_line().map(<[u8]>::to_vec)
+					};
+					(missing, pos, eof, line, value)
+				};
+				assert_eq!(check(&mut indexed), check(&mut scan), "{file} {key}");
+			}
+		}
+		assert_eq!(indexed.load_pedia_indexes.unwrap().files.len(), 2);
+	}
+
+	#[test]
+	fn pedia_indexes_use_the_resolved_scenario_path() {
+		let tree = Tree::new(&[
+			("Text/Civilopedia.txt", b"#KEY\nbase\n"),
+			(
+				"Scenarios/X/Text/Civilopedia.txt",
+				b"#OTHER\nscenario\n#KEY\noverride\n",
+			),
+			("Text/Labels.txt", b"#KEY\nlabel\n"),
+		]);
+		let _install = install(tree.root());
+		let mut es = EngineState::new();
+		es.load_pedia_indexes = Some(PediaIndexes::default());
+		let mut reader = TextReader::with_size(0x200);
+		for (folder, expected) in [
+			(None, "base"),
+			(Some(b"Scenarios\\X\\".as_slice()), "override"),
+			(None, "base"),
+		] {
+			search_path_set_folder(&mut es, folder);
+			assert!(!reader.open(&mut es, Some(b"Text\\Civilopedia.txt"), Some(b"KEY")));
+			assert_eq!(reader.read_line(), Some(expected.as_bytes()));
+			reader.close();
+		}
+		assert!(!reader.open(&mut es, Some(b"Text\\Labels.txt"), Some(b"KEY")));
+		assert_eq!(es.load_pedia_indexes.unwrap().files.len(), 2);
+	}
 
 	#[test]
 	fn dropping_mapped_files_closes_and_flushes_them() {

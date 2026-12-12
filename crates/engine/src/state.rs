@@ -11,7 +11,7 @@ use crate::arena::{Arena as MemoryArena, ArenaRef};
 use crate::arena_list::ArenaListNode;
 use crate::audio::{Sound, SoundDevice, SoundMember, SoundRef};
 use crate::drawing::{DrawingFont, DrawingFontRef, LineRenderer};
-use crate::files::{MappedFile, StringPool, TextIndex, TextReader};
+use crate::files::{MappedFile, PediaIndexes, StringPool, TextIndex, TextReader};
 use crate::flc::{
 	ByteAt, Flc, Palette, PaletteList, PaletteListItem, PaletteRef, Sprite, SpriteRef,
 };
@@ -179,6 +179,8 @@ pub struct EngineState {
 	/// `prefs_value2_init` points it to.
 	pub prefs_value2: Option<ByteAt>,
 	pub text_indexes: [TextIndex; 4],
+	/// Host offsets shared by the readers of one saved game, outside the game's own indexes.
+	pub load_pedia_indexes: Option<PediaIndexes>,
 	/// With no original address: whether the text buffer is constructed.
 	pub text_buffer_live: bool,
 	/// With no original address: whether the text indexes are constructed.
@@ -319,6 +321,7 @@ impl EngineState {
 			timer_system_users: 0,
 			prefs_value2: None,
 			text_indexes: std::array::from_fn(|_| TextIndex::default()),
+			load_pedia_indexes: None,
 			text_buffer_live: false,
 			text_indexes_live: false,
 			region_entries_moving: 0,
