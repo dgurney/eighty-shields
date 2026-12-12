@@ -410,3 +410,31 @@ impl DiplomacyForm {
 		DiplomacyForm::reset_form(cx, id);
 	}
 }
+
+#[test]
+fn player_text_is_visible_in_every_unit_palette() {
+	use civ3_engine::state::EngineState;
+	use civ3_game::player::Player;
+	use civ3_game::state::GameState;
+
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let _files = crate::testing::files(install.into(), civ3_io::vfs::GAME_FOLDER, None);
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Box::new(crate::state::InterfaceState::new(&mut es));
+	let mut cx = UiCx::new(&mut gs, &mut es, &mut ui);
+	civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).expect("the graphics object");
+	cx.es.color_key = 0x8000_7c1f;
+	assert_eq!(unit_art_load_palettes(&mut cx), 0);
+	for scheme in 0..cx.es.unit_art.palettes.len() {
+		cx.gs.players[1].colour = scheme as i32;
+		let text = Player::text_color(&mut cx.rules(), 1);
+		assert_ne!(text, cx.es.color_key, "palette {scheme}");
+		if scheme == 23 {
+			assert_eq!(text, Player::color(&mut cx.rules(), 1));
+			assert_ne!(text, Player::civ_color(&mut cx.rules(), 1));
+		}
+	}
+}

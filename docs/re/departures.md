@@ -15,6 +15,8 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   same. Expanded saves begin with `CIVR` after decompression. The original
   game rejects both formats before it reads the expanded data. Ordinary
   rules and saves keep the original limit and file format.
+- **Invisible player names.** When a civilization's text colour (palette
+  entry `0x45`) matches the transparency key, use entry `0x44` for text.
 - **Diplomacy trade freeze:** A blocking map message (such as resistance ending
   after trading a city in diplomacy) shown while a queue drain mutes timers no
   longer hangs the game; its initial 1-second wait completes cleanly.

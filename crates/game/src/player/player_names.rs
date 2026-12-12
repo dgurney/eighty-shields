@@ -203,7 +203,14 @@ impl Player {
 	}
 
 	pub fn text_color(cx: &mut Cx<'_>, player: i32) -> u32 {
-		scheme_pixel(cx.es, cx.gs.players[player as usize].colour, 0x45)
+		let text = scheme_pixel(cx.es, cx.gs.players[player as usize].colour, 0x45);
+		// Palette 23 uses the transparency key for text. Its adjacent
+		// shade keeps the label visible without changing the unit art.
+		if text == cx.es.color_key {
+			Player::color(cx, player)
+		} else {
+			text
+		}
 	}
 }
 
