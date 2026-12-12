@@ -12,7 +12,7 @@ Playing requires your own copy of Civilization III Complete for all game assets.
 
 ## Status
 
-All game functionality, to the best of my knowledge, works identically to the original. All deviations from the original are fixing visual or crash issues or very minor UX improvements, so you will still find that the AI sucks at using armies, or that the scientific age doesn't work correctly, and so on.
+All game functionality, to the best of my knowledge, works identically to the original. All deviations from the original are fixing visual/crash issues or very minor UX improvements, so you will still find that the AI sucks at using armies, or that the scientific age doesn't work correctly, and so on.
 
 Multiplayer is functional, but I have not personally tested it much, so it might have more rough edges than single player.
 
