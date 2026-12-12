@@ -144,7 +144,8 @@ when it closes.
 - [docs/testing.md](docs/testing.md): verification gate (`golden gate`), tests, golden sessions, and tooling
 - [docs/mcp.md](docs/mcp.md): the MCP server for agents
 - [docs/presentation.md](docs/presentation.md), [docs/audio.md](docs/audio.md), [docs/movies.md](docs/movies.md), [docs/opengl.md](docs/opengl.md): presentation, sound, Bink movies, and line drawing
-- [docs/re/](docs/re/): documented departures from the original and install reference
+- [Departures from the original](docs/departures.md)
+- [Installation and Bink format references](docs/re/)
 
 ## License
 

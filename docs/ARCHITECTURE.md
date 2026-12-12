@@ -10,7 +10,7 @@ multiplayer, and a software audio engine).
 **Game logic matches the original**, gameplay bugs included, in everything a
 player observes or a `.SAV` file stores. Fixable crashes and memory-unsafety
 bugs (null dereferences, out-of-bounds accesses, buffer overruns) are fixed
-cleanly and recorded in `docs/re/departures.md`. Original hex addresses remain
+cleanly and recorded in `docs/departures.md`. Original hex addresses remain
 in function comments and `civ3_base::symbols` for cross-referencing the
 original binaries (`docs/re/install.md`).
 
@@ -232,7 +232,7 @@ its editor, and messages from another copy of the game) are fixed cleanly.
 States that only hand-crafted or corrupted files can hold are not supported: a
 panic or the original's own crash (`civ3_base::x86::divide_error`) there is
 fine. Every deliberate departure from original behaviour is recorded in
-`docs/re/departures.md`.
+`docs/departures.md`.
 
 ## Runtime subsystems
 

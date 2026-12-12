@@ -15,7 +15,7 @@ GitHub issues (`gh issue list`), not notes in docs.
   scenarios made by the game or its editor, and messages from another copy of
   the game. Do not accommodate states that only hand-crafted or corrupted files
   can hold; a panic or the original's own crash there is fine. Record
-  deliberate departures in `docs/re/departures.md`.
+  deliberate departures in `docs/departures.md`.
 - **Loop pacing:**
   - *Clock-spin loops:* replace busy-waits only with
     `civ3_core::timer::wait_until` and a proven spin token
