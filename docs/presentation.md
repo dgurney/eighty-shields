@@ -123,7 +123,7 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 - Device creation prefers the low-power GPU. macOS defaults to Metal (avoiding
   MoltenVK).
 
-## Settings (`civ3remaster.ini`)
+## Settings (`eightyshields.ini`)
 
 `Science`, `Luxuries`, `Fullscreen`, `Scale`, `SkipIntro`, `MenuMusic`,
 `EdgeScroll`, and `conquests.ini`'s `WindowsFileBox` can also be changed

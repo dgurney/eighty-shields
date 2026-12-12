@@ -95,8 +95,8 @@ fn discovery_lists_the_tools() {
 		r#""supportedVersions":["#,
 		VERSION,
 		r#""tools":{"#,
-		"Civilization III",
-		r#""name":"civ3-remaster""#,
+		"unofficial remaster of Civilization III",
+		r#""name":"eighty-shields""#,
 	] {
 		expect_in(&discovered, needle);
 	}

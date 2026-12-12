@@ -34,5 +34,5 @@ if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
 cargo build --release --locked -p civ3-main
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $env:CIV3_DIR = $game
-& '.\target\release\Civ3Remaster.exe' @args
+& '.\target\release\EightyShields.exe' @args
 exit $LASTEXITCODE

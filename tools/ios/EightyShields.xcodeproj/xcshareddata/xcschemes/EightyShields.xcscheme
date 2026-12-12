@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "C3A000000000000000000009"
-               BuildableName = "Civ3Remaster.app"
-               BlueprintName = "Civ3Remaster"
-               ReferencedContainer = "container:Civ3Remaster.xcodeproj">
+               BuildableName = "EightyShields.app"
+               BlueprintName = "EightyShields"
+               ReferencedContainer = "container:EightyShields.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -37,9 +37,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "C3A000000000000000000009"
-            BuildableName = "Civ3Remaster.app"
-            BlueprintName = "Civ3Remaster"
-            ReferencedContainer = "container:Civ3Remaster.xcodeproj">
+            BuildableName = "EightyShields.app"
+            BlueprintName = "EightyShields"
+            ReferencedContainer = "container:EightyShields.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>

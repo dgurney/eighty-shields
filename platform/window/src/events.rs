@@ -406,7 +406,7 @@ fn save_screenshot() {
 	let path = (1..)
 		.map(|n| {
 			let mut path = vfs::INSTALL.to_vec();
-			path.extend_from_slice(format!("\\Conquests\\civ3-{n:04}.png").as_bytes());
+			path.extend_from_slice(format!("\\Conquests\\eighty-shields-{n:04}.png").as_bytes());
 			path
 		})
 		.find(|path| !vfs::resolve(path).unwrap().exists())

@@ -79,7 +79,7 @@ install (`CIV3_DIR`) and the built game (`CIV3_GAME`):
 
 - `civ3-checks` covers `json_ban` and `statics`; `civ3-stamp` the build's
   stamps and, on Unix, their inputs key against `inputs-tree.sh`'s.
-- `civ3-game-runs` runs the built `Civ3Remaster`: headless startup and CLI
+- `civ3-game-runs` runs the built `EightyShields`: headless startup and CLI
   validation (`launch::*`), closing the window (`window_close::*`), dynamic
   resize equivalence (`window_resize::*`), the Remaster Settings popup
   (`remaster_settings::*`), a new game's starting rates (`start_rates::*`),
@@ -95,7 +95,7 @@ install (`CIV3_DIR`) and the built game (`CIV3_GAME`):
 CIV3_DIR=$PWD/game_gog cargo test --workspace --release --locked
 cargo test -p civ3-game --test rules [<group>]
 cargo test -p civ3-checks
-CIV3_DIR=$PWD/game_gog CIV3_GAME=$PWD/target/release/Civ3Remaster cargo test -p civ3-game-runs [<case>]
+CIV3_DIR=$PWD/game_gog CIV3_GAME=$PWD/target/release/EightyShields cargo test -p civ3-game-runs [<case>]
 ```
 
 Every program but the game's executable defaults SDL to its offscreen video
@@ -156,7 +156,7 @@ another worktree's `target`; any other build is played as it is.
   except unset padding and fields intentionally refreshed on load/save (GUID,
   save nonce/play time, viewport, recomputed trade-network/happiness fields).
   When changing save serialization, also verify a `--keep` save in original
-  `Civ3Conquests.exe` (load, end a turn, save, reload in `Civ3Remaster`).
+  `Civ3Conquests.exe` (load, end a turn, save, reload in `EightyShields`).
 - **Single-build run:** `tools/tests/tool.sh golden [--watch[=...]] [--sessions=...] [--unset] [build [save dir]]`
   (`golden list` lists sessions; with a save dir, keeps saves for
   `tools/tests/tool.sh savediff [--unset]`).

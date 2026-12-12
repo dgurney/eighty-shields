@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 
 use crate::clock;
 
+pub const APP_NAME: &str = "Eighty Shields";
+pub const APP_ID: &str = "dev.gurney.eightyshields";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Copy, Debug)]
@@ -36,9 +38,8 @@ pub fn commit_hash() -> &'static str {
 	stamp().commit
 }
 
-// Suffix appended to the title screen's version line
-// (" (remaster v<version>, <hash>)"), or empty in deterministic mode so that
-// golden and benchmark screen hashes stay the same across commits.
+// Deterministic runs omit the build details so golden and benchmark screen
+// hashes stay the same across commits.
 pub fn title_suffix() -> &'static str {
 	suffix_for(commit_hash())
 }
@@ -48,6 +49,6 @@ pub(crate) fn suffix_for(commit: &str) -> &'static str {
 	if clock::deterministic() {
 		""
 	} else {
-		SUFFIX.get_or_init(|| format!(" (remaster v{VERSION}, {commit})"))
+		SUFFIX.get_or_init(|| format!(" ({APP_NAME} v{VERSION}, {commit})"))
 	}
 }

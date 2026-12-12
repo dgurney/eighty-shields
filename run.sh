@@ -53,7 +53,7 @@ if [[ -n $ios ]]; then
 	IOS_DEVICE=$(tools/ios-device.sh $sim)
 	export IOS_DEVICE
 	./deploy-ios.sh $thin $sim
-	bundle_id=$(plutil -extract CFBundleIdentifier raw "$target/$triple/$profile/Civ3Remaster.app/Info.plist")
+	bundle_id=$(plutil -extract CFBundleIdentifier raw "$target/$triple/$profile/EightyShields.app/Info.plist")
 	if [[ $ios == --ios ]]; then
 		exec xcrun devicectl device process launch --console --terminate-existing --device "$IOS_DEVICE" "$bundle_id"
 	fi
@@ -63,7 +63,7 @@ fi
 if [[ ${1:-} == --release ]]; then
 	shift
 	heavy_cargo build --profile release-thin --no-default-features --locked -p civ3-main
-	exec env CIV3_DIR="$game" "$target/release-thin/Civ3Remaster" "$@"
+	exec env CIV3_DIR="$game" "$target/release-thin/EightyShields" "$@"
 fi
 heavy_cargo build --release --locked -p civ3-main
-exec env CIV3_DIR="$game" "$target/release/Civ3Remaster" "$@"
+exec env CIV3_DIR="$game" "$target/release/EightyShields" "$@"

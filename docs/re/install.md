@@ -6,7 +6,7 @@ offline installer `setup_civilization3_complete_2.0.0.7.exe` (GOG game id
 with `innoextract` into `game_gog/` (including copying `conquests.biq`,
 `conquests.mb`, and `LSANS.TTF` out of `__support/save/`).
 
-Building requires no game files. At run time, `Civ3Remaster` reads assets from
+Building requires no game files. At run time, `EightyShields` reads assets from
 `CIV3_DIR` (or `--game-dir`, defaulting to `./game_gog`).
 
 ## Reference binaries

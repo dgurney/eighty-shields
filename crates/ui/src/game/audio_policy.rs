@@ -61,7 +61,7 @@ pub fn available_menu_music() -> Vec<(MenuMusic, &'static [u8])> {
 		.collect()
 }
 
-/// Reopens `menu_music` with the track selected in civ3remaster.ini,
+/// Reopens `menu_music` with the track selected in eightyshields.ini,
 /// restarting playback immediately when on the main menu with music on.
 pub fn reload_menu_music(cx: &mut UiCx<'_>) {
 	if cx.es.sound_initialized == 0 {

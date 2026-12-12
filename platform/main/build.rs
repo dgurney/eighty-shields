@@ -41,7 +41,7 @@ fn stamps() {
 }
 
 fn link() {
-	let arg = |arg: &str| println!("cargo::rustc-link-arg-bin=Civ3Remaster={arg}");
+	let arg = |arg: &str| println!("cargo::rustc-link-arg-bin=EightyShields={arg}");
 	match var("CARGO_CFG_TARGET_OS").as_str() {
 		// The dynamic symbol table keeps the functions' names for the
 		// backtraces of a stripped executable (tools/install-linux.sh).
@@ -49,7 +49,7 @@ fn link() {
 		"windows" if var("CARGO_CFG_TARGET_ENV") == "msvc" => {
 			// The application manifest: narrow strings are UTF-8.
 			let manifest =
-				Path::new(&var("CARGO_MANIFEST_DIR")).join("win32/civ3remaster.manifest");
+				Path::new(&var("CARGO_MANIFEST_DIR")).join("win32/eightyshields.manifest");
 			println!("cargo::rerun-if-changed={}", manifest.display());
 			arg("/MANIFEST:EMBED");
 			arg(&format!("/MANIFESTINPUT:{}", manifest.display()));

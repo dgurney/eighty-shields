@@ -75,6 +75,6 @@ pub fn unknown_key_warning(e: &Error) -> String {
 	format!(
 		"the source tree's inputs key could not be taken ({e}): this build can't be compared \
 		 with another, so network games refuse such builds unless both players allow them \
-		 ([Network] AllowUncomparedBuilds in civ3remaster.ini)"
+		 ([Network] AllowUncomparedBuilds in eightyshields.ini)"
 	)
 }

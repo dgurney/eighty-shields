@@ -11,7 +11,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		C3A000000000000000000004 /* Civ3Remaster.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Civ3Remaster.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C3A000000000000000000004 /* EightyShields.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EightyShields.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3A000000000000000000005 /* main.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -27,7 +27,7 @@
 		C3A000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				C3A000000000000000000004 /* Civ3Remaster.app */,
+				C3A000000000000000000004 /* EightyShields.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -35,9 +35,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		C3A000000000000000000009 /* Civ3Remaster */ = {
+		C3A000000000000000000009 /* EightyShields */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C3A00000000000000000000C /* Build configuration list for PBXNativeTarget "Civ3Remaster" */;
+			buildConfigurationList = C3A00000000000000000000C /* Build configuration list for PBXNativeTarget "EightyShields" */;
 			buildPhases = (
 				C3A000000000000000000007 /* Sources */,
 			);
@@ -45,9 +45,9 @@
 			);
 			dependencies = (
 			);
-			name = Civ3Remaster;
-			productName = Civ3Remaster;
-			productReference = C3A000000000000000000004 /* Civ3Remaster.app */;
+			name = EightyShields;
+			productName = EightyShields;
+			productReference = C3A000000000000000000004 /* EightyShields.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -59,7 +59,7 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastUpgradeCheck = 1500;
 			};
-			buildConfigurationList = C3A00000000000000000000A /* Build configuration list for PBXProject "Civ3Remaster" */;
+			buildConfigurationList = C3A00000000000000000000A /* Build configuration list for PBXProject "EightyShields" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -72,7 +72,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				C3A000000000000000000009 /* Civ3Remaster */,
+				C3A000000000000000000009 /* EightyShields */,
 			);
 		};
 /* End PBXProject section */
@@ -111,7 +111,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		C3A00000000000000000000A /* Build configuration list for PBXProject "Civ3Remaster" */ = {
+		C3A00000000000000000000A /* Build configuration list for PBXProject "EightyShields" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				C3A00000000000000000000B /* Debug */,
@@ -119,7 +119,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		C3A00000000000000000000C /* Build configuration list for PBXNativeTarget "Civ3Remaster" */ = {
+		C3A00000000000000000000C /* Build configuration list for PBXNativeTarget "EightyShields" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				C3A00000000000000000000D /* Debug */,

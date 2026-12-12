@@ -70,9 +70,8 @@ fn init_engine_and_scenario(cx: &mut UiCx<'_>) {
 	cx.es.rand.srand(1);
 	cx.ui.add_list_defaults_flags(4);
 	flavors::read_prefs(&mut cx.rules());
-	let title = b"Sid Meier's Civilization III: Complete";
 	assert_eq!(
-		engine_start(cx, Some(b"jgl.dll"), title, 0x9a87, 0x8b),
+		engine_start(cx, Some(b"jgl.dll"), 0x9a87),
 		0,
 		"engine_start failed"
 	);
@@ -148,12 +147,12 @@ impl Front for Interfaced {
 	/// WinMain's start-up. The exit destructors' order is dropped with the
 	/// process, which ends at the shard's end.
 	fn start(overlay: &Path) -> (Box<EngineState>, Box<GameState>, Box<InterfaceState>) {
-		civ3_io::config::load_settings(overlay.join("civ3remaster.ini"));
+		civ3_io::config::load_settings(overlay.join("eightyshields.ini"));
 		civ3_autotest::init();
 		civ3_window::start::init_video(
-			"Civilization III Remaster",
+			civ3_core::version::APP_NAME,
 			env!("CARGO_PKG_VERSION"),
-			"dev.gurney.civ3remaster",
+			civ3_core::version::APP_ID,
 		)
 		.expect("SDL_Init failed");
 		let mut process = initialize_game_process();

@@ -57,7 +57,7 @@ cd "$repo"
 source tools/tests/heavy-build.sh
 heavy_cargo build --release --locked -p civ3-main --target "$host" --target-dir "$build" \
 	--config "target.$host.rustflags = [\"-Cinstrument-coverage\", \"--cfg\", \"civ3_coverage\", \"--remap-path-prefix=$repo=.\"]"
-exe=$build/$host/release/Civ3Remaster
+exe=$build/$host/release/EightyShields
 if ! grep -q __llvm_profile_runtime < <(nm "$exe"); then
 	echo "coverage.sh: $exe counts no coverage" >&2
 	exit 1

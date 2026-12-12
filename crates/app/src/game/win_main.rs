@@ -45,14 +45,12 @@ const STR_NO_FORCE_FEEDBACK: &[u8] = b"NoForceFeedback";
 const STR_QUICK_START: &[u8] = b"QuickStart";
 const STR_REFRESH: &[u8] = b"Refresh";
 const STR_VIDEO_MODE: &[u8] = b"Video Mode";
-const STR_WINDOW_TITLE: &[u8] = b"Sid Meier's Civilization III: Complete";
 const STR_YUMBO: &[u8] = b"Yumbo";
 
 /// The start's flags (jgl's window, the interface, the palettes, the
 /// engine's state, the fonts, the file dialog's labels, the cursor's
-/// metrics and the timers) and the window's icon.
+/// metrics and the timers).
 const START_FLAGS: u32 = 0x9a87;
-const ICON: u32 = 0x8b;
 
 /// The bits of the screen's colours.
 const DEPTH_BITS: i32 = 16;
@@ -188,7 +186,7 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 		)
 	};
 	civ3_core::process::debug_output(STR_NEWLINE);
-	let failed = engine_start(cx, Some(STR_JGL_DLL), STR_WINDOW_TITLE, START_FLAGS, ICON);
+	let failed = engine_start(cx, Some(STR_JGL_DLL), START_FLAGS);
 	if failed == 0 {
 		let graphics = cx
 			.es

@@ -474,7 +474,7 @@ fn set_embassies(cx: &mut Cx<'_>, count: i32) {
 /// locations and their civilizations (`civs`, the screen player's own
 /// `screen_civ`), and each one's start (players::start). The screen player
 /// takes `leader`. `hotseat`: an offline multiplayer game. Outside one, the
-/// screen player's first turn is to take civ3remaster.ini's starting rates.
+/// screen player's first turn is to take eightyshields.ini's starting rates.
 pub fn start_players(
 	cx: &mut Cx<'_>,
 	count: i32,

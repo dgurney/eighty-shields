@@ -4,7 +4,7 @@
 // entries.txt lists extra function entry points (one hex address per line),
 // e.g. vtable slots auto-analysis missed; they are created before
 // decompiling. With "only", just those functions are written.
-//@category Civ3Remaster
+//@category EightyShields
 
 import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.decompiler.*;

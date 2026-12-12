@@ -7,7 +7,7 @@ publish = false
 # The game's executable. It holds the process's main, so it has no tests of
 # its own.
 [[bin]]
-name = "Civ3Remaster"
+name = "EightyShields"
 path = "src/main.rs"
 test = false
 

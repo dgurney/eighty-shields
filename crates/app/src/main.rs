@@ -34,7 +34,7 @@ struct Failure(String, u8);
 fn usage_error(message: &str) -> Failure {
 	Failure(
 		format!(
-			"{message}\nusage: Civ3Remaster [--game-dir <Civilization III Complete directory>]"
+			"{message}\nusage: EightyShields [--game-dir <Civilization III Complete directory>]"
 		),
 		2,
 	)
@@ -169,7 +169,7 @@ fn user_data_dir() -> Result<PathBuf, Failure> {
 			)
 		})?
 	} else {
-		start::pref_path("", "Civ3Remaster").map_err(|error| {
+		start::pref_path("", "EightyShields").map_err(|error| {
 			Failure(
 				format!("cannot find a folder for settings and saves: {error}"),
 				1,
@@ -241,8 +241,8 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	let settings = match env::var_os("CIV3R_SETTINGS").filter(|path| !path.is_empty()) {
 		Some(path) => PathBuf::from(path),
 		None => match (&overlay, in_bundle) {
-			(Some(overlay), true) => overlay.join("civ3remaster.ini"),
-			_ => self_dir()?.join("civ3remaster.ini"),
+			(Some(overlay), true) => overlay.join("eightyshields.ini"),
+			_ => self_dir()?.join("eightyshields.ini"),
 		},
 	};
 	if !config::load_settings(settings) {
@@ -250,9 +250,9 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	}
 	civ3_autotest::init();
 	start::init_video(
-		"Civilization III Remaster",
+		version::APP_NAME,
 		env!("CARGO_PKG_VERSION"),
-		"dev.gurney.civ3remaster",
+		version::APP_ID,
 	)
 	.map_err(|error| Failure(format!("SDL_Init failed: {error}"), 1))?;
 	vfs::init(root, vfs::GAME_FOLDER);
@@ -264,7 +264,8 @@ fn start(args: impl IntoIterator<Item = OsString>) -> Result<(), Failure> {
 	log(
 		Level::Info,
 		format_args!(
-			"Civ3 Remaster v{} (commit {commit}, inputs key {inputs_key})",
+			"{} v{} (commit {commit}, inputs key {inputs_key})",
+			version::APP_NAME,
 			version::VERSION,
 		),
 	);
@@ -295,17 +296,17 @@ mod tests {
 	#[test]
 	fn options_take_the_game_dir_and_refuse_others() {
 		assert_eq!(
-			parse_options(args(&["Civ3Remaster", "--game-dir", "/games/civ3"]))
+			parse_options(args(&["EightyShields", "--game-dir", "/games/civ3"]))
 				.ok()
 				.flatten(),
 			Some(PathBuf::from("/games/civ3"))
 		);
-		assert!(parse_options(args(&["Civ3Remaster"])).is_ok_and(|dir| dir.is_none()));
-		let Err(Failure(message, 2)) = parse_options(args(&["Civ3Remaster", "--fast"])) else {
+		assert!(parse_options(args(&["EightyShields"])).is_ok_and(|dir| dir.is_none()));
+		let Err(Failure(message, 2)) = parse_options(args(&["EightyShields", "--fast"])) else {
 			panic!("an unknown argument is a usage error");
 		};
-		assert!(message.starts_with("unknown argument: --fast\nusage: Civ3Remaster"));
-		assert!(parse_options(args(&["Civ3Remaster", "--game-dir"])).is_err());
+		assert!(message.starts_with("unknown argument: --fast\nusage: EightyShields"));
+		assert!(parse_options(args(&["EightyShields", "--game-dir"])).is_err());
 	}
 
 	#[test]

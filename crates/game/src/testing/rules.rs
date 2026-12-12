@@ -557,7 +557,7 @@ impl TempOverlay {
 			b"[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n",
 		)
 		.unwrap();
-		std::fs::write(dir.join("civ3remaster.ini"), b"").unwrap();
+		std::fs::write(dir.join("eightyshields.ini"), b"").unwrap();
 		TempOverlay(dir)
 	}
 

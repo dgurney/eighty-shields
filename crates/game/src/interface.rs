@@ -801,7 +801,7 @@ pub trait Interface: Network + Any {
 	fn loading(&self) -> bool;
 	fn set_loading(&mut self, loading: bool);
 	/// The players, a bit each, whose first turn of the game ahead on this
-	/// machine takes civ3remaster.ini's starting rates: the screen player at
+	/// machine takes eightyshields.ini's starting rates: the screen player at
 	/// the start of a new single-player game, none at a hotseat or
 	/// play-by-email game's start or at a load. New, with no original
 	/// counterpart.

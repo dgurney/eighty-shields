@@ -205,7 +205,7 @@ pub fn choose(request: &Request) -> Option<Vec<u8>> {
 			format_args!("file dialog: {} refused: {refused}", path.display()),
 		);
 		if !scripted {
-			sdl::warn("Civilization III", refused);
+			sdl::warn(civ3_core::version::APP_NAME, refused);
 		}
 	}
 }

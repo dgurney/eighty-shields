@@ -34,10 +34,10 @@ sessions=("$@")
 runs=${RUNS:-5}
 if [[ -f $build ]]; then
 	exe=$(cd "$(dirname "$build")" && pwd)/$(basename "$build")
-elif [[ -f $build/Civ3Remaster ]]; then
-	exe=$(cd "$build" && pwd)/Civ3Remaster
+elif [[ -f $build/EightyShields ]]; then
+	exe=$(cd "$build" && pwd)/EightyShields
 else
-	exe=$(cd "$build" && pwd)/release/Civ3Remaster
+	exe=$(cd "$build" && pwd)/release/EightyShields
 fi
 work=$(mktemp -d)
 [[ -n ${BENCH_KEEP:-} ]] && echo "bench.sh: keeping $work" >&2

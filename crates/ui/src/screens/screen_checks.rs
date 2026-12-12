@@ -119,13 +119,7 @@ fn run_in_child(test: &str, name: &str, expected: &str) {
 /// The engine's start as the rule tests' runner's, to the window's start,
 /// the fonts and the controls' art.
 fn start(cx: &mut UiCx<'_>) {
-	let started = crate::engine::engine_start::engine_start(
-		cx,
-		Some(b"jgl.dll"),
-		b"Sid Meier's Civilization III: Complete",
-		0x9a87,
-		0x8b,
-	);
+	let started = crate::engine::engine_start::engine_start(cx, Some(b"jgl.dll"), 0x9a87);
 	assert_eq!(started, 0, "the engine's start");
 	let graphics = cx.es.window_graphics().unwrap();
 	assert_eq!(Graphsy::set_mode(cx, graphics, 1024, 768, 16), 0);

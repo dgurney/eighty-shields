@@ -75,11 +75,7 @@ pub fn load(
 	{
 		let mut cx = loaded.cx();
 		before(&mut cx);
-		let title = b"Sid Meier's Civilization III: Complete";
-		assert_eq!(
-			engine_start(&mut cx, Some(b"jgl.dll"), title, 0x9a87, 0x8b),
-			0
-		);
+		assert_eq!(engine_start(&mut cx, Some(b"jgl.dll"), 0x9a87), 0);
 		let graphics = cx.es.window_graphics().expect("the engine's graphics");
 		assert_eq!(Graphsy::set_mode(&mut cx, graphics, 1024, 768, 16), 0);
 		Graphsy::start(&mut cx);

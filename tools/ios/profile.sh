@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Has Xcode register the iOS app's bundle identifier with a team and make
 # its development provisioning profile, for the devices registered with the team, by building
-# a stand-in app (Civ3Remaster.xcodeproj) with automatic signing. Xcode must be signed
+# a stand-in app (EightyShields.xcodeproj) with automatic signing. Xcode must be signed
 # in to the team's Apple ID. tools/bundle-ios.sh runs this when it finds no
 # profile.
 #
@@ -22,10 +22,10 @@ destination=generic/platform=iOS
 # command-line build settings, which override the project's. The project's
 # shared scheme is what makes xcodebuild honour the destination.
 mkdir -p "$3"
-rm -rf "$3/Civ3Remaster.xcodeproj"
-cp -R "$here/Civ3Remaster.xcodeproj" "$3/"
+rm -rf "$3/EightyShields.xcodeproj"
+cp -R "$here/EightyShields.xcodeproj" "$3/"
 echo 'int main(void) { return 0; }' >"$3/main.c"
-xcodebuild -project "$3/Civ3Remaster.xcodeproj" -scheme Civ3Remaster -configuration Debug \
+xcodebuild -project "$3/EightyShields.xcodeproj" -scheme EightyShields -configuration Debug \
 	-destination "$destination" -derivedDataPath "$3/DerivedData" \
 	-allowProvisioningUpdates -allowProvisioningDeviceRegistration \
 	DEVELOPMENT_TEAM="$1" PRODUCT_BUNDLE_IDENTIFIER="$2" build >"$3/xcodebuild.log" 2>&1 || {

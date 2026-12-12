@@ -730,7 +730,7 @@ pub struct InterfaceState {
 	/// walk reads.
 	pub remaster_button: crate::screens::preferences_screen::RemasterButtonState,
 	/// The players, a bit each, whose first turn of the new game ahead
-	/// still takes civ3remaster.ini's starting rates on this machine: the
+	/// still takes eightyshields.ini's starting rates on this machine: the
 	/// host's, which no original global stands for.
 	pub start_rates_pending: u32,
 	/// Last screen position of an active middle-mouse drag pan (host-only).

@@ -596,7 +596,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 /// each other player [guess: deals] (DiploForm_do_diplomacy), then its
 /// production phase and the United Nations' vote; its start of turn
 /// (unless loading says it had it), on its first turn of a new
-/// single-player game civ3remaster.ini's starting rates, and autosave; its
+/// single-player game eightyshields.ini's starting rates, and autosave; its
 /// turn on the main screen [guess]; and in a play-by-email game the next
 /// person's offer (MP_PBEM_QUESTION), whose acceptance runs the turn
 /// between the players' where it wraps round and saves the game. The original keeps the player

@@ -347,13 +347,7 @@ fn civilopedia_and_diplomacy_checks() {
 	// The start: as the rule tests' runner's, to the window's start, the
 	// fonts and the controls' art; then the interface's art that the pages
 	// draw.
-	crate::engine::engine_start::engine_start(
-		cx,
-		Some(b"jgl.dll"),
-		b"Sid Meier's Civilization III: Complete",
-		0x9a87,
-		0x8b,
-	);
+	crate::engine::engine_start::engine_start(cx, Some(b"jgl.dll"), 0x9a87);
 	let graphics = cx.es.window_graphics().unwrap();
 	Graphsy::set_mode(cx, graphics, 1024, 768, 16);
 	cx.es.color_key = 0x80007c1f;

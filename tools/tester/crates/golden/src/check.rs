@@ -16,7 +16,7 @@ pub struct Pair {
 	pub label_off: String,
 }
 
-pub const ON: &str = "Civ3Remaster";
+pub const ON: &str = "EightyShields";
 
 /// A build to play: its executable, and the checkout and cargo target directory
 /// that build it where it is a checkout's own.

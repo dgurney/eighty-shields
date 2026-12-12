@@ -5,12 +5,13 @@ use std::env;
 use std::path::PathBuf;
 
 use civ3_core::log::{Level, log};
+use civ3_core::version::APP_NAME;
 
 use crate::discovery::PORTS;
 use crate::wire::{PROTOCOL, comparable_key};
 use crate::{BuildIdentity, Options, Status};
 
-const UNCOMPARED_ADVICE: &str = "\nTo play anyway, both players set AllowUncomparedBuilds=1 in the [Network] section of civ3remaster.ini. If the builds differ, the game can go out of step between the two machines.";
+const UNCOMPARED_ADVICE: &str = "\nTo play anyway, both players set AllowUncomparedBuilds=1 in the [Network] section of eightyshields.ini. If the builds differ, the game can go out of step between the two machines.";
 
 // Whether the key names a source tree, so that two builds can be compared.
 pub fn comparable(key: &str) -> bool {
@@ -87,28 +88,30 @@ pub(crate) fn warn_refused(
 			"A player tried to join this game and was turned away: "
 		};
 		(
-			"Civ3 Remaster: builds that can't be compared",
+			format!("{APP_NAME}: builds that can't be compared"),
 			format!(
 				"{who}neither build knows the source code it was made from, so they may be different builds.\n\n{why}{UNCOMPARED_ADVICE}"
 			),
 		)
 	} else {
 		let who = if other_is_host {
-			"This game's host runs another build of Civ3 Remaster, so this one can't join it.\n\n"
+			format!("This game's host runs another build of {APP_NAME}, so this one can't join it.")
 		} else {
-			"A player with another build of Civ3 Remaster tried to join this game and was turned away.\n\n"
+			format!(
+				"A player with another build of {APP_NAME} tried to join this game and was turned away."
+			)
 		};
 		(
-			"Civ3 Remaster: another build",
+			format!("{APP_NAME}: another build"),
 			format!(
-				"{who}{why}\nBoth players need the same build, made from the same source code."
+				"{who}\n\n{why}\nBoth players need the same build, made from the same source code."
 			),
 		)
 	};
 	log(Level::Warn, format_args!("net: {title}: {message}"));
 	let headless = env::var_os("CIV3R_HEADLESS").is_some_and(|v| !v.is_empty() && v != "0");
 	if !options.gated && !headless {
-		civ3_core::process::alert(title, &message);
+		civ3_core::process::alert(&title, &message);
 	}
 	message
 }

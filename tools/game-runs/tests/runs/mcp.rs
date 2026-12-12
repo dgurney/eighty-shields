@@ -2,7 +2,7 @@
 //! loaded by its input tool, read by its other tools, a popup opened and
 //! the game ended by input; and the session's recording (CIV3R_CONTROL_LOG)
 //! keeps the input but not the reads. Through it, too, a new game's person
-//! starts with civ3remaster.ini's starting rates, and a loaded game keeps
+//! starts with eightyshields.ini's starting rates, and a loaded game keeps
 //! its own. The settings' port serves only outside deterministic runs.
 
 use std::io::{Read, Write};
@@ -85,7 +85,7 @@ fn key(name: &str) -> String {
 /// recorded in the scratch folder's session.txt.
 fn start(case: &Case, settings: &str) -> (Running, Client) {
 	let overlay = case.bench_overlay("ov_mcp");
-	let path = case.scratch().join("civ3remaster.ini");
+	let path = case.scratch().join("eightyshields.ini");
 	std::fs::write(&path, settings).unwrap();
 	let mut command = case.command();
 	command
@@ -266,7 +266,7 @@ fn settings_port_outside_deterministic_runs() {
 			let port = free_port();
 			let path = case
 				.scratch()
-				.join(format!("civ3remaster_{name}_{attempt}.ini"));
+				.join(format!("eightyshields_{name}_{attempt}.ini"));
 			std::fs::write(&path, format!("[MCP]\nPort={port}\n")).unwrap();
 			let serving = format!("MCP: serving at http://127.0.0.1:{port}/mcp");
 			let overlay = case.scratch().join(format!("ov_{name}_{attempt}"));

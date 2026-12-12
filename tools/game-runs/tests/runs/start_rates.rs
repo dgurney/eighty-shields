@@ -1,4 +1,4 @@
-//! A new game's starting rates (civ3remaster.ini's [NewGame]): in a hotseat
+//! A new game's starting rates (eightyshields.ini's [NewGame]): in a hotseat
 //! game, whose people share the computer, so the settings are no one
 //! person's, each keeps the game's own rates on its first turn; under a
 //! starting government's rate cap, the rates asked for are held to it, and
@@ -55,7 +55,7 @@ fn hotseat_keeps_the_games_rates() {
 	let dumps = case.scratch().join("dumps");
 	std::fs::create_dir(&overlay).unwrap();
 	std::fs::create_dir(&dumps).unwrap();
-	let settings = case.scratch().join("civ3remaster.ini");
+	let settings = case.scratch().join("eightyshields.ini");
 	std::fs::write(&settings, "[NewGame]\nScience=70\nLuxuries=20\n").unwrap();
 	let mut command = case.command();
 	command
@@ -145,7 +145,7 @@ fn capped_quick_start(science: u32, luxuries: u32) -> Option<[String; 2]> {
 	let dumps = case.scratch().join("dumps");
 	std::fs::create_dir(&dumps).unwrap();
 	despotism_capped(&case, &overlay, 6);
-	let settings = case.scratch().join("civ3remaster.ini");
+	let settings = case.scratch().join("eightyshields.ini");
 	std::fs::write(
 		&settings,
 		format!("[NewGame]\nScience={science}\nLuxuries={luxuries}\n"),

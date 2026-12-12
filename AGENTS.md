@@ -49,7 +49,7 @@ Building requires no `CIV3_DIR` or game files:
 
 ```sh
 cargo build --release --locked -p civ3-main
-CIV3_DIR=$PWD/game_gog ./target/release/Civ3Remaster
+CIV3_DIR=$PWD/game_gog ./target/release/EightyShields
 ```
 
 - `./run.sh [args]` builds and runs against `game_gog` (`--release` builds the

@@ -403,7 +403,7 @@ fn launch(
 		.env("CIV3R_OVERLAY", &overlay)
 		.env("CIV3R_OVERLAY_HIDE", "Conquests/Saves")
 		// Not the one beside the executable, which a player's changes reach.
-		.env("CIV3R_SETTINGS", overlay.join("civ3remaster.ini"))
+		.env("CIV3R_SETTINGS", overlay.join("eightyshields.ini"))
 		.env("CIV3_DIR", &o.game)
 		.env("CIV3R_NET_PORT", ports.base.to_string())
 		.env("CIV3R_NET_LAN", dir.join("lan"))

@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use crate::log::{Level, fatal, log};
 
 fn lock_key(name: &str, overlay: &Path) -> String {
-	let mut key = String::from("civ3remaster-");
+	let mut key = String::from("eightyshields-");
 	#[cfg(unix)]
 	{
 		use std::fmt::Write;

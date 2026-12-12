@@ -9,7 +9,7 @@ use civ3_io::config::{self, EdgeScroll, MenuMusic, PresentMode, RemasterSettings
 #[test]
 fn settings_written_read_and_kept() {
 	let root = tempfile::tempdir().unwrap();
-	let path = root.path().join("civ3remaster.ini");
+	let path = root.path().join("eightyshields.ini");
 	let contents = || fs::read_to_string(&path).unwrap();
 
 	// The first run writes the defaults.

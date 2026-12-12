@@ -1999,7 +1999,7 @@ fn move_rate(cx: &mut UiCx<'_>, mut delta: i32, science: bool) {
 	}
 }
 
-/// civ3remaster.ini's starting rates taken by the screen player, where its
+/// eightyshields.ini's starting rates taken by the screen player, where its
 /// first turn of a new game is played on this machine: science moved, then
 /// luxury, as the sliders move them, to what its government's cap leaves of
 /// them (`start_rates_within`). The defaults, the game's own starting

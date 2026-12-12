@@ -1,16 +1,19 @@
-# Civilization III remaster
+# Eighty Shields
 
-A native Rust remaster of **Sid Meier's Civilization III Complete**
-(Conquests 1.22) for Linux, macOS, Windows, iPadOS, and iOS,
-with a modern platform layer: any resolution, live window resizing, HiDPI
-scaling, Vulkan/Metal presentation, uncapped or vsynced frame rates,
-cross-platform LAN/Direct IP multiplayer, and a new audio engine.
+Eighty Shields is an unofficial, fan-made remaster of **Sid Meier's
+Civilization III Complete** (Conquests 1.22) for Linux, macOS, Windows,
+iPadOS, and iOS. Its native Rust engine supports any resolution, live window
+resizing, HiDPI scaling, Vulkan/Metal presentation, uncapped or vsynced frame
+rates, cross-platform LAN/Direct IP multiplayer, and a new audio engine.
 
-The game logic and engine (`crates/`) are written in safe Rust, preserving
+Eighty Shields is an independent project. It is not affiliated with or
+endorsed by Firaxis Games, 2K, or Take-Two Interactive. Civilization and Civ
+are trademarks of Take-Two Interactive Software, Inc.
+
+The game logic and engine (`crates/`) are written in safe Rust and preserve
 the original game's rules, AI, RNG, combat, and `.SAV` compatibility.
-Configuring and building require no game files; at run time the executable
-reads art, rules, text, movies, and sounds from your Civilization III Complete
-install.
+Building requires no game files. **Playing requires your own copy of
+Civilization III Complete** for the art, rules, text, movies, and sounds.
 
 > [!NOTE]
 > Yes, it's quite obviously AI-written. My own part was planning, playtesting, and telling the agents to stop doing stupid things.
@@ -60,7 +63,7 @@ brew install rust sdl3 pkgconf innoextract
 ```
 
 ```sh
-cargo build --release --locked -p civ3-main   # target/release/Civ3Remaster
+cargo build --release --locked -p civ3-main   # target/release/EightyShields
 ```
 
 Where the system has no SDL3 3.4, `--features sdl3-from-source` builds it
@@ -74,7 +77,7 @@ debug overlay nor the MCP server (`./run.sh --release` builds and runs it with
 thin LTO instead, which builds much faster, in `target/release-thin/`):
 
 ```sh
-cargo build --profile release-lto --no-default-features --locked -p civ3-main   # target/release-lto/Civ3Remaster
+cargo build --profile release-lto --no-default-features --locked -p civ3-main   # target/release-lto/EightyShields
 ```
 
 ### Windows
@@ -87,7 +90,7 @@ executable needs no extra DLLs. With CMake on the path (a Developer
 PowerShell for VS has Visual Studio's):
 
 ```powershell
-cargo build --release --locked -p civ3-main   # target\release\Civ3Remaster.exe
+cargo build --release --locked -p civ3-main   # target\release\EightyShields.exe
 ```
 
 ### iOS and iPadOS
@@ -104,36 +107,38 @@ rustup target add aarch64-apple-ios-sim   # Apple silicon simulator
 ## Running
 
 ```sh
-./run.sh                                                         # build if needed, run against ./game_gog
-CIV3_DIR=<install> target/release/Civ3Remaster                   # or: target/release/Civ3Remaster --game-dir <install>
-install -s target/release-lto/Civ3Remaster "<install>/Conquests"  # install next to Civ3Conquests.exe
+./run.sh                                       # build and run against ./game_gog
+target/release/EightyShields --game-dir "<install>"
+CIV3_DIR="<install>" target/release/EightyShields
+install -s target/release-lto/EightyShields "<install>/Conquests"
 ```
 
 On Windows, `.\run.ps1` builds and runs against `game_gog` from any
 PowerShell; `game_gog` can be a junction to the install
 (`New-Item -ItemType Junction game_gog -Target <install>`).
 
-Only the files the game itself writes (saves, `conquests.ini`) are touched in
-the install. Press **F12** to save a screenshot to the `Conquests` folder.
+The game writes saves and `conquests.ini` to the install. Press **F12** to
+save a numbered screenshot in the `Conquests` folder.
 
 ## Packaging
 
-These copy the game files from the install (without saves or settings) into
-a self-contained package of the release build, storing user data (settings,
-saves, `conquests.ini`, screenshots) in a per-user data folder:
+These scripts copy game files from your install into a self-contained
+package for personal use. Keep the package private. Settings, saves,
+`conquests.ini`, and screenshots stay in a per-user data folder.
 
 | Platform | Command | Result | Data folder |
 |---|---|---|---|
-| macOS | `tools/bundle-macos.sh` | `target/release-lto/Civ3Remaster.app` | `~/Library/Application Support/Civ3Remaster` |
-| Linux | `tools/install-linux.sh` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
+| macOS | `tools/bundle-macos.sh` | `target/release-lto/EightyShields.app` | `~/Library/Application Support/EightyShields` |
+| Linux | `tools/install-linux.sh` | `~/.local/bin/eighty-shields`, desktop entry | `~/.local/share/EightyShields` |
 | iOS, iPadOS | `./deploy-ios.sh` | App on the connected iPhone or iPad | App's Documents folder (Files app) |
 
-- **macOS:** builds the release build and bundles `game_gog` unless given an
-  executable, an install, and an app path; signed ad hoc by default
-  (`CODESIGN_IDENTITY` overrides).
-- **Linux:** builds the release build and installs `game_gog` in `~/.local`
-  unless given an executable, an install, and a prefix; `--uninstall`
-  removes it (preserving saves).
+- On **macOS**, the script builds the release version, bundles `game_gog`,
+  and signs the app ad hoc. You can specify an executable, an install, and
+  an app path. Set `CODESIGN_IDENTITY` to sign with a different identity.
+- On **Linux**, the installer puts the release build and a copy of `game_gog`
+  in `~/.local/lib/eighty-shields` by default. You can specify an executable,
+  an install, and a prefix. Pass `--uninstall` to remove the app and keep
+  your saves.
 
 ### iPhone and iPad
 
@@ -157,8 +162,8 @@ as on desktop (`Cmd+1`–`0` and the two keys right of `0` send `F1`–`F12`).
 
 ## Settings
 
-`civ3remaster.ini` is created with comments documenting every option on first
-run, next to the executable (or in the package's data folder). Key settings:
+On first run, Eighty Shields creates `eightyshields.ini` next to the executable
+or in the [package's data folder](#packaging). The file documents every option.
 
 | Setting | Meaning |
 |---|---|
@@ -179,6 +184,11 @@ when it closes.
 - [docs/mcp.md](docs/mcp.md): the MCP server for agents
 - [docs/presentation.md](docs/presentation.md), [docs/audio.md](docs/audio.md), [docs/movies.md](docs/movies.md), [docs/opengl.md](docs/opengl.md): presentation, sound, Bink movies, and line drawing
 - [docs/re/](docs/re/): documented departures from the original and install reference
+
+## License
+
+The project's code is available under the [MIT License](LICENSE).
+The license does not cover the original game's assets or trademarks.
 
 ## Prior art
 

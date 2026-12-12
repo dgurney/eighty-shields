@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes an iPhone and iPad app (Civ3Remaster.app) out of an iOS build and the
+# Makes an iPhone and iPad app (EightyShields.app) out of an iOS build and the
 # install it was built from, and signs it. The app carries the install in
 # game/; it writes nothing inside itself: settings, saves and screenshots go to
 # its Documents folder (crates/app/src/main.rs), which the Files app shows.
@@ -7,14 +7,14 @@
 #
 # A simulator build is signed ad hoc. A device build is signed with an Apple
 # Development identity and a provisioning profile for the app's bundle
-# identifier (IOS_BUNDLE_ID, dev.gurney.civ3remaster by default), whose
+# identifier (IOS_BUNDLE_ID, dev.gurney.eightyshields by default), whose
 # entitlements the app is signed with; without one, Xcode makes it
 # (tools/ios/profile.sh). IOS_DEVICE, the identifier of the device
 # it goes on (deploy-ios.sh sets it), must be in the profile; Xcode
 # registers it with the team when it makes a new one. DEVELOPMENT_TEAM picks
 # the team when the keychain has identities of several.
 #
-#   tools/bundle-ios.sh <Civ3Remaster executable> <install directory> <app>
+#   tools/bundle-ios.sh <EightyShields executable> <install directory> <app>
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -26,7 +26,7 @@ game=$(cd "$2" && pwd -P)
 app=$3
 tools=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$tools/.." && pwd -P)
-bundle_id=${IOS_BUNDLE_ID:-dev.gurney.civ3remaster}
+bundle_id=${IOS_BUNDLE_ID:-dev.gurney.eightyshields}
 if [[ ! -f $game/Conquests/Civ3Conquests.exe ]]; then
 	echo "bundle-ios.sh: $game is not a Civilization III Complete install" >&2
 	exit 1
@@ -46,9 +46,9 @@ esac
 mkdir -p "$(dirname "$app")"
 tmp=$(mktemp -d "$(dirname "$app")/.bundle-ios.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-root=$tmp/Civ3Remaster.app
+root=$tmp/EightyShields.app
 mkdir -p "$root"
-cp "$exe" "$root/Civ3Remaster"
+cp "$exe" "$root/EightyShields"
 
 # The install is 1.8 GB: clone it where the file system can (APFS).
 if ! cp -Rc "$game/" "$root/game" 2>/dev/null; then
@@ -62,29 +62,10 @@ for dir in . civ3PTW Conquests; do
 	find "$root/game/$dir" -mindepth 1 -maxdepth 1 \( -iname Saves \
 		-o -iname '*.ini' -o -iname '*.sav' -o -iname '*.tmp' -o -iname '*.cv3' \
 		-o -iname CampaignRecord.hof -o -iname LSANS.fot -o -iname IPLogfile.txt \
-		-o -iname 'civ3-*.png' -o -name Civ3Remaster \) -exec rm -rf {} +
+		-o -iname 'civ3-*.png' -o -iname 'eighty-shields-*.png' -o -iname 'goggame-*.ico' \
+		-o -name Civ3Remaster -o -name EightyShields \) -exec rm -rf {} +
 done
 find "$root/game" -name .DS_Store -delete
-
-# The install has the game's icon (goggame-*.ico). The iPhone takes the
-# 60-point icon at 2x and 3x; the iPad the 76-point one at 2x, and the
-# 83.5-point one of the iPad Pro.
-icon=""
-for ico in "$game"/goggame-*.ico; do
-	[[ -f $ico ]] || break
-	if sips -s format png -z 120 120 "$ico" --out "$root/AppIcon60x60@2x.png" >/dev/null &&
-		sips -s format png -z 180 180 "$ico" --out "$root/AppIcon60x60@3x.png" >/dev/null &&
-		sips -s format png -z 152 152 "$ico" --out "$root/AppIcon76x76@2x~ipad.png" >/dev/null &&
-		sips -s format png -z 167 167 "$ico" --out "$root/AppIcon83.5x83.5@2x~ipad.png" >/dev/null; then
-		icon="<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict>
-		<key>CFBundleIconFiles</key><array><string>AppIcon60x60</string></array>
-		<key>CFBundleIconName</key><string>AppIcon</string></dict></dict>
-		<key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict>
-		<key>CFBundleIconFiles</key><array><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array>
-		<key>CFBundleIconName</key><string>AppIcon</string></dict></dict>"
-	fi
-	break
-done
 
 # An iPhone and iPad app in landscape only, always fullscreen. The trackpad
 # and mouse are a pointer with buttons rather than touches (indirect input
@@ -106,16 +87,15 @@ cat >"$root/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleExecutable</key><string>Civ3Remaster</string>
+	<key>CFBundleExecutable</key><string>EightyShields</string>
 	<key>CFBundleIdentifier</key><string>$bundle_id</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>Civ3 Remaster</string>
-	<key>CFBundleDisplayName</key><string>Civilization III</string>
+	<key>CFBundleName</key><string>Eighty Shields</string>
+	<key>CFBundleDisplayName</key><string>Eighty Shields</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$version</string>
 	<key>CFBundleVersion</key><string>$version</string>
 	<key>CFBundleSupportedPlatforms</key><array><string>$supported</string></array>
-	$icon
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>MinimumOSVersion</key><string>$minos</string>
 	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>

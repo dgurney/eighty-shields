@@ -23,7 +23,7 @@ fn command(case: &Case, folder: &Path) -> Command {
 	let mut command = case.command();
 	command
 		.env("CIV3R_OVERLAY", folder.join("overlay"))
-		.env("CIV3R_SETTINGS", folder.join("civ3remaster.ini"));
+		.env("CIV3R_SETTINGS", folder.join("eightyshields.ini"));
 	command
 }
 
@@ -54,7 +54,7 @@ fn start() {
 		command,
 		0,
 		&format!(
-			r"(?s)Civ3 Remaster v{} \(commit [0-9a-z]+(?:-dirty)?, inputs key [0-9a-z]+\)\n.*starting game\n.*autotest: quit",
+			r"(?s)Eighty Shields v{} \(commit [0-9a-z]+(?:-dirty)?, inputs key [0-9a-z]+\)\n.*starting game\n.*window 'Eighty Shields'.*autotest: quit",
 			regex_lite::escape(env!("CARGO_PKG_VERSION")),
 		),
 	);
@@ -123,7 +123,7 @@ fn usage() {
 		&case,
 		command,
 		2,
-		r"unknown argument: --fast\nusage: Civ3Remaster \[--game-dir",
+		r"unknown argument: --fast\nusage: EightyShields \[--game-dir",
 	);
 }
 

@@ -228,13 +228,7 @@ fn controls_match_expected() {
 	OUT.lock().unwrap().clear();
 
 	// The start: as the rule tests' runner's, to the window's start.
-	let started = crate::engine::engine_start::engine_start(
-		cx,
-		Some(b"jgl.dll"),
-		b"Sid Meier's Civilization III: Complete",
-		0x9a87,
-		0x8b,
-	);
+	let started = crate::engine::engine_start::engine_start(cx, Some(b"jgl.dll"), 0x9a87);
 	let graphics = cx.es.window_graphics().unwrap();
 	let mode = Graphsy::set_mode(cx, graphics, 1024, 768, 16);
 	cx.es.text_palette = Some(static_palette);

@@ -23,7 +23,7 @@ of the built executable (`tools/game-runs/`), and the build's stamps
 
 ```
 crates/        safe Rust game code (rules, UI, engine, JGL, app) ──┐
-platform/      host services (SDL3, Symphonia, ENet, egui)         ┼─> Civ3Remaster
+platform/      host services (SDL3, Symphonia, ENet, egui)         ┼─> EightyShields
 tools/stamp    build commit hash and inputs key (civ3-stamp)      ─┘
 ```
 
@@ -53,7 +53,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 | Crate | Role |
 |---|---|
 | `civ3-core` | Clocks, timers, spin waits, logging/fatal exit, single-instance lock, GUIDs, build stamps, repeated-round effect tracking. |
-| `civ3-io` | Virtual file system over the install + overlay, Windows text-mode streams, INI files, `civ3remaster.ini` settings, CP1252 helpers. |
+| `civ3-io` | Virtual file system over the install + overlay, Windows text-mode streams, INI files, `eightyshields.ini` settings, CP1252 helpers. |
 | `civ3-render2d` | 8/16-bit software surfaces, skrifa/zeno text rendering with Windows metrics, antialiased line pens (`docs/opengl.md`), fog-of-war art, surface presentation with modelled blit cost. |
 | `civ3-window` | SDL3 window, event queue, virtual display and GPU/renderer presenters (`docs/presentation.md`), input, clipboard, dialogs, queued timers, repeated-round waits. |
 | `civ3-audio` | Software mixer, Symphonia decoding, AMB sequencer, and SDL3 audio stream (`docs/audio.md`). |
@@ -69,7 +69,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 
 - `tools/checks/` (`civ3-checks`): enforces repo invariants (`json_ban`, `statics`).
 - `tools/game-runs/` (`civ3-game-runs`): tests that run the built
-  `Civ3Remaster` headlessly: launcher, window close, resize, Remaster
+  `EightyShields` headlessly: launcher, window close, resize, Remaster
   Settings, and MCP server cases (`docs/testing.md`).
 - `tools/stamp/` (`civ3-stamp`): the build's stamps, and the inputs key of a
   source tree without git (`--inputs-key`).
@@ -79,8 +79,6 @@ Platform crates keep no game state; game crates call them directly as needed.
 - `tools/slot/` (`civ3-slot`): the build/test concurrency slot pool that
   checkouts share: a library for the gate's tests, golden's games, and prefix
   replay's suffixes, and a launcher for any other command.
-- `tools/game-icon/` (`civ3-game-icon`): extracts the install's icon for the
-  Linux desktop entry (`tools/install-linux.sh`).
 - `tools/hooks/`: git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`,
   `inputs-tree.sh`) and agent hook (`agent-bash.sh`).
 - `tools/gdb/civ3_printers.py`: gdb pretty-printers for `FixedString`,
@@ -89,7 +87,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 ## The build
 
 Cargo builds everything with stable Rust: `cargo build --release --locked -p
-civ3-main` makes `target/release/Civ3Remaster`.
+civ3-main` makes `target/release/EightyShields`.
 
 - `civ3-main` (`platform/main`) is the executable. Its build script gives the
   Windows executable its manifest (UTF-8 narrow strings) and an 8 MiB main

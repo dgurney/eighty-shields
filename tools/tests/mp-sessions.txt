@@ -174,7 +174,7 @@ session lan games=2 hashes=a:4 b:3 saved=a:1 b:1 save=a:saves/rome_golden_ages.S
 session directip games=2 hashes=a:3 b:4 saved=a:1 b:1 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinip;$play$(quits a b)
 
 hostnew = a: click 115 156;wait idle;$(both 14 500)
-session refused games=2 hashes=a:1 b:1 env=b:CIV3R_NET_BUILD_KEY=0000000000000000000000000000000000000000 says=b:This game's host runs another build of Civ3 Remaster | b:was made from other source code | a:tried to join this game and was turned away script=$lobby$hostnew;$joinlist;ab: hash
+session refused games=2 hashes=a:1 b:1 env=b:CIV3R_NET_BUILD_KEY=0000000000000000000000000000000000000000 says=b:This game's host runs another build of Eighty Shields | b:was made from other source code | a:tried to join this game and was turned away script=$lobby$hostnew;$joinlist;ab: hash
 
 def all3 n ms = $n*{abc: wait $ms;}
 lobby3 = $lobby;c: wait idle;click 287 635;wait idle;click 287 635;wait idle;click 338 243;wait idle;click 669 323;wait idle;key ctrl+a;type Carol;click 491 152;wait idle;click 646 200;wait idle

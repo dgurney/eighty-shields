@@ -308,8 +308,8 @@ fn content(parts: Vec<Part>) -> Vec<ContentBlock> {
 	blocks
 }
 
-const INSTRUCTIONS: &str = "Civilization III Complete (Conquests), running in this \
-copy of the game. You play it as a player does: the input tool clicks and presses keys \
+const INSTRUCTIONS: &str = "Eighty Shields is an unofficial remaster of Civilization III Complete (Conquests). \
+The input tool clicks and presses keys \
 at the game screen's pixels, the coordinates that screenshots show, and waits until the \
 game waits for input again. Start with the wait tool, since the game may still be \
 starting. The other tools read the game's state without changing it: game_state first \
@@ -479,7 +479,7 @@ impl ServerHandler for Tools {
 	fn get_info(&self) -> ServerConfig {
 		ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
 			.with_server_info(Implementation::new(
-				"civ3-remaster",
+				"eighty-shields",
 				env!("CARGO_PKG_VERSION"),
 			))
 			.with_instructions(INSTRUCTIONS)

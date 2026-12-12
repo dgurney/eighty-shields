@@ -2,7 +2,7 @@
 //! with no original address: it lets the player adjust the remaster
 //! settings (a new game's starting science and luxuries, Fullscreen, UI
 //! Scale, Skip Intro Movie, Menu Music, Edge Scroll) from a Civ3-styled
-//! popup and saves them to civ3remaster.ini, along with conquests.ini's
+//! popup and saves them to eightyshields.ini, along with conquests.ini's
 //! WindowsFileBox, which the game reads but has no control for. A host that
 //! is only ever fullscreen, or has no file dialogs (iOS), leaves out the
 //! box it can't honour; Menu Music is only shown when more than one track
@@ -684,7 +684,7 @@ impl RemasterSettingsDialog {
 		if !d.accepted {
 			return;
 		}
-		// Hidden controls keep what civ3remaster.ini has.
+		// Hidden controls keep what eightyshields.ini has.
 		let current = civ3_io::config::current();
 		let next = RemasterSettings {
 			fullscreen: if d.shown[FULLSCREEN_BOX] {

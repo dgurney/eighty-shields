@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Runs of the game executable that the build links (Civ3Remaster), each a
+//! Runs of the game executable that the build links (EightyShields), each a
 //! process of its own, for the tests that check it as a player starts it
 //! (tests/runs). The gate names the executable in CIV3_GAME beside the
 //! install in CIV3_DIR; without either, the tests skip.

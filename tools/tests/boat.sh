@@ -67,7 +67,7 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		# The game's target directory, apart from the tester's (CARGO_TARGET_DIR).
 		build=$root/build
 		cargo build --release --locked -p civ3-main --target-dir "$build"
-		CIV3_GAME=$build/release/Civ3Remaster cargo test --workspace --release --locked --target-dir "$build"
+		CIV3_GAME=$build/release/EightyShields cargo test --workspace --release --locked --target-dir "$build"
 		"$golden" golden verify --no-build "$@" "$build"
 	fi
 	exit

@@ -36,7 +36,10 @@ impl Window {
 			hint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, c"2");
 		}
 		let properties = Properties::new();
-		properties.string(SDL_PROP_WINDOW_CREATE_TITLE_STRING, c"Civilization III");
+		properties.string(
+			SDL_PROP_WINDOW_CREATE_TITLE_STRING,
+			&c_string(civ3_core::version::APP_NAME),
+		);
 		properties.number(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, i64::from(width));
 		properties.number(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, i64::from(height));
 		properties.number(SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, flags.0 as i64);

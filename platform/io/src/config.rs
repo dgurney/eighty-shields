@@ -1,4 +1,4 @@
-//! The remaster's settings (civ3remaster.ini beside the executable, or with
+//! The remaster's settings (eightyshields.ini beside the executable, or with
 //! the bundle's saves), which change only the platform (display, input,
 //! network, the MCP server for agents) and the rates a person's new game
 //! starts with, never the game's rules. The file also keeps the window's size
@@ -171,8 +171,9 @@ fn settings_text(c: &Config) -> String {
 		.find(|(_, value)| value == present_mode)
 		.unwrap()
 		.0;
+	let app = civ3_core::version::APP_NAME;
 	format!(
-		"; Civilization III Remaster settings
+		"; {app} settings
 
 [General]
 ; Skip the intro movie

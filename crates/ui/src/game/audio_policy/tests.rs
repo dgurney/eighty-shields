@@ -41,7 +41,7 @@ fn with_initialized_ui(tag: &str, settings_text: Option<&str>, run: impl FnOnce(
 	let install = PathBuf::from(std::env::var_os("CIV3_DIR").unwrap());
 	let scratch = civ3_game::testing::load::Scratch::new(tag);
 	if let Some(text) = settings_text {
-		let settings = scratch.path().join("civ3remaster.ini");
+		let settings = scratch.path().join("eightyshields.ini");
 		std::fs::write(&settings, text).unwrap();
 		assert!(config::load_settings(settings));
 	}
@@ -77,13 +77,7 @@ fn with_initialized_ui(tag: &str, settings_text: Option<&str>, run: impl FnOnce(
 	civ3_engine::text::text_fields::text_buffer_init(cx.es);
 	civ3_engine::text::fonts::font_global_initialize(cx.es);
 	crate::art::interface_art::font_table_static_initialize(cx);
-	let started = crate::engine::engine_start::engine_start(
-		cx,
-		Some(b"jgl.dll"),
-		b"Sid Meier's Civilization III: Complete",
-		0x9a87,
-		0x8b,
-	);
+	let started = crate::engine::engine_start::engine_start(cx, Some(b"jgl.dll"), 0x9a87);
 	assert_eq!(started, 0, "engine_start");
 	let graphics = cx.es.window_graphics().unwrap();
 	assert_eq!(Graphsy::set_mode(cx, graphics, 1024, 768, 16), 0);

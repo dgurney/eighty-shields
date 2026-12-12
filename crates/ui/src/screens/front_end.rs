@@ -1241,8 +1241,8 @@ pub fn draw_version_line(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	);
 }
 
-/// Formats version_line as "<version>[ - <remark>][ (remaster v<pkg>, <commit>)]"
-/// and returns its length.
+/// Appends the optional remark and build details to the game's version
+/// and returns the length of the resulting line.
 pub fn format_version_line(cx: &mut UiCx<'_>) -> i32 {
 	const CAP: usize = 0x100;
 	let mut line = [0u8; CAP];

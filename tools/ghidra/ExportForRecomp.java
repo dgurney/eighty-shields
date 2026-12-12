@@ -1,7 +1,7 @@
 // Exports function boundaries and computed-jump targets as a tab-separated
 // record per line. Usage (headless post-script):
 //   -postScript ExportForRecomp.java <output.tsv>
-//@category Civ3Remaster
+//@category EightyShields
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.*;

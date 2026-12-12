@@ -81,7 +81,7 @@ case $cmd in
 rpms) script='rpm -qa --qf "%{NAME} %{VERSION}-%{RELEASE}\n" | sort' ;;
 golden)
 	script='cargo build --release --locked -p civ3-main --target-dir /work/target -j "$JOBS" &&
-		CIV3_GAME=/work/target/release/Civ3Remaster cargo test --workspace --release --locked --target-dir /work/target -j "$JOBS" &&
+		CIV3_GAME=/work/target/release/EightyShields cargo test --workspace --release --locked --target-dir /work/target -j "$JOBS" &&
 		tools/tests/tool.sh golden /work/target' ;;
 verify)
 	script='cargo build --release --locked -p civ3-main --target-dir /work/target -j "$JOBS" &&

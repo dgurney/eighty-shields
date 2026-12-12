@@ -4,7 +4,7 @@
 //! whatever was started. The cursor's static sprite, which a start option
 //! would load, lives with them.
 
-use civ3_base::text::cstr;
+use civ3_core::version::APP_NAME;
 use civ3_engine::engine_statics::{
 	direct_draw_shutdown, file_window_title_free, file_window_title_load,
 };
@@ -44,22 +44,15 @@ mod flag {
 /// as the host gives them.
 const CURSOR_SIZE: u32 = 32;
 
-/// The engine started with jgl from `path` and the window of `title`: 0,
-/// or the failing step's code (0x19 without jgl).
-pub fn engine_start(
-	cx: &mut UiCx<'_>,
-	path: Option<&[u8]>,
-	title: &[u8],
-	flags: u32,
-	_resource: u32,
-) -> u32 {
+/// Returns zero on success or the failing step's code (0x19 without jgl).
+pub fn engine_start(cx: &mut UiCx<'_>, path: Option<&[u8]>, flags: u32) -> u32 {
 	cx.ui.engine_start_flags = flags;
 	let Some(jgl) = engine_load_jgl(cx.es, path) else {
 		return 0x19;
 	};
 	if flags & flag::JGL_WINDOW != 0 {
 		let screen: EngineSurfaceId = cx.ui.window_screen_surface.cast();
-		Graphsy::initialize(cx, jgl, cstr::view(title), Some(screen));
+		Graphsy::initialize(cx, jgl, APP_NAME.as_bytes(), Some(screen));
 	}
 	if flags & flag::INTERFACE != 0 {
 		engine_ui_init(cx, |cx| &mut cx.ui.modal_windows);

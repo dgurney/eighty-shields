@@ -488,7 +488,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> bool
 /// A new multiplayer game's players (0x005a1b20): the game reset, the
 /// records' custom names, civilizations (random ones drawn), start
 /// locations by the sea, colours, a scenario's alliances and embassies.
-/// This machine's player is to take civ3remaster.ini's starting rates once
+/// This machine's player is to take eightyshields.ini's starting rates once
 /// the game runs.
 pub fn mp_start_players(cx: &mut UiCx<'_>) {
 	let played = |kind: i32| kind == mp_player::REMOTE || kind == mp_player::AI;

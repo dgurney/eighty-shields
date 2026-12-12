@@ -1,5 +1,5 @@
 //! The Remaster Settings popup (Preferences, then Remaster Settings): OK
-//! saves its settings to civ3remaster.ini and WindowsFileBox to
+//! saves its settings to eightyshields.ini and WindowsFileBox to
 //! conquests.ini, a starting rate raised past the whole lowers the other,
 //! Escape cancels without writing either, and UI Scale is disabled when
 //! GameWidth and GameHeight are both set.
@@ -26,7 +26,7 @@ fn read(path: &Path) -> Option<String> {
 	}
 }
 
-/// Plays `script` with civ3remaster.ini holding `initial` and optional
+/// Plays `script` with eightyshields.ini holding `initial` and optional
 /// hidden install folders (`CIV3R_OVERLAY_HIDE`), giving that file and the
 /// game's conquests.ini (empty where the game wrote none) after.
 fn play_with_hidden(
@@ -37,7 +37,7 @@ fn play_with_hidden(
 ) -> (String, String) {
 	let overlay = case.scratch().join("overlay");
 	std::fs::create_dir(&overlay).unwrap();
-	let settings = case.scratch().join("civ3remaster.ini");
+	let settings = case.scratch().join("eightyshields.ini");
 	std::fs::write(&settings, initial).unwrap();
 	let mut command = case.command();
 	command
@@ -113,7 +113,7 @@ fn cancel() {
 	);
 	assert!(
 		saved == initial,
-		"civ3remaster.ini changed after cancel:\n{saved}"
+		"eightyshields.ini changed after cancel:\n{saved}"
 	);
 }
 
@@ -161,7 +161,7 @@ fn menu_music_omits_missing_track() {
 }
 
 /// When only one menu music track exists, the Menu Music picker is omitted
-/// and civ3remaster.ini's existing value is left alone.
+/// and eightyshields.ini's existing value is left alone.
 #[test]
 fn menu_music_hidden_when_only_one_track() {
 	let Some(case) = Case::start(LIMIT) else {

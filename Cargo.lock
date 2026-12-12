@@ -341,10 +341,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "civ3-game-icon"
-version = "1.3.0"
-
-[[package]]
 name = "civ3-game-runs"
 version = "1.3.0"
 dependencies = [

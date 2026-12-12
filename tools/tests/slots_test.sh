@@ -147,11 +147,11 @@ fi
 export CIV3R_SLOTS=1 CIV3R_SLOT_MEM_FLOOR_MB=0 CIV3_REPO=$tmp
 mkdir -p "$tmp/tools/tests" "$tmp/build"
 printf '%s\n' 'session one 0 autosaves=0 script=quit' >"$tmp/tools/tests/golden-sessions.txt"
-cat >"$tmp/build/Civ3Remaster" <<'EOF'
+cat >"$tmp/build/EightyShields" <<'EOF'
 #!/bin/sh
 touch "$SLOT_TEST_PLAYED"
 EOF
-chmod +x "$tmp/build/Civ3Remaster"
+chmod +x "$tmp/build/EightyShields"
 export SLOT_TEST_PLAYED=$tmp/played
 
 # A real golden worker waits on the launcher, and the heavy drain

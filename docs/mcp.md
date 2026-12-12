@@ -11,7 +11,7 @@ or a script.
   (`cargo build --release --locked -p civ3-main`). The players' build
   (`--profile release-lto --no-default-features`, `./run.sh --release`)
   leaves the server out, with its dependencies.
-- **Settings:** `[MCP] Port` in `civ3remaster.ini`, `7303` by default in
+- **Settings:** `[MCP] Port` in `eightyshields.ini`, `7303` by default in
   the builds with the server (`0` turns it off; a settings file written
   before this default holds `Port=0`). If the port is taken (by another copy
   of the game), the game logs a warning and goes on without the server.

@@ -36,6 +36,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 - **Native file dialogs on iOS/iPadOS:** Falls back to the in-game file window
   even when `WindowsFileBox` is enabled, because SDL provides no native file
   dialog on iOS.
+- The window title and launchers use **Eighty Shields** and the platform's
+  default icon. Outside deterministic tests, the title screen also shows
+  the name, version, and commit.
 - **Title screen version line in the safe area:** The version line sits inside
   the window's safe area, so an iPad's rounded corner and home indicator do not
   clip it. Where the whole window is safe (desktops), it stays at the
@@ -51,7 +54,7 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   when the sliders' track was clicked or dragged, with nothing to show it.
   Like the sliders' arrows, which the original already disables then, the
   tracks now do nothing until the player has a city.
-- **Starting rates (`civ3remaster.ini` `[NewGame]`):** In a new single-player
+- **Starting rates (`eightyshields.ini` `[NewGame]`):** In a new single-player
   or network game (not a loaded one), this machine's player starts its first
   turn with the science and luxury rates set in Remaster Settings, moved as
   the domestic advisor's sliders move them (in a network game as the sliders'
@@ -70,7 +73,7 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   the host window moves it to the top-left corner, and the redraw that
   follows shows the main screen around it (at a game's end, a black map with
   leftover units, the minimap, and the status panel).
-- **Map panning, pinch zoom, and edge-scroll setting (`civ3remaster.ini` `[General] EdgeScroll`):**
+- **Map panning, pinch zoom, and edge-scroll setting (`eightyshields.ini` `[General] EdgeScroll`):**
   On the main map during a player's turn with no modal or city screen open,
   dragging with the middle mouse button or dragging with two fingers on a
   touchscreen pans the viewport directly in pixels; pinching two fingers inward

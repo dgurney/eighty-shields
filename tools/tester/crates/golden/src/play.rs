@@ -175,7 +175,7 @@ fn instance_lock_path(overlay: &Path) -> Option<PathBuf> {
 	let uid = unsafe { libc::getuid() };
 	let hash = fnv1a64(canonical.as_os_str().as_bytes());
 	Some(dir.join(format!(
-		"civ3remaster-{uid}-smciv3PTW21030-{hash:016x}.lock"
+		"eightyshields-{uid}-smciv3PTW21030-{hash:016x}.lock"
 	)))
 }
 
@@ -245,7 +245,7 @@ fn launch(
 	} else {
 		cmd.env_remove("CIV3R_PREFIX_PLAN");
 	}
-	let settings = overlay.join("civ3remaster.ini");
+	let settings = overlay.join("eightyshields.ini");
 	if o.watch || s.game_display {
 		// The scripts click where the game's screen is 1024x768, as on the offscreen
 		// display, whatever the window.
@@ -1267,7 +1267,9 @@ done
 		let path = instance_lock_path(&overlay).unwrap();
 		assert_eq!(instance_lock_path(&link).as_ref(), Some(&path));
 		let name = path.file_name().unwrap().to_string_lossy();
-		let prefix = format!("civ3remaster-{}-smciv3PTW21030-", unsafe { libc::getuid() });
+		let prefix = format!("eightyshields-{}-smciv3PTW21030-", unsafe {
+			libc::getuid()
+		});
 		assert!(
 			name.starts_with(&prefix)
 				&& name.ends_with(".lock")

@@ -1,5 +1,0 @@
-[package]
-name = "civ3-game-icon"
-version.workspace = true
-edition = "2024"
-publish = false

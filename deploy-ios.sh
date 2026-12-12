@@ -5,7 +5,7 @@
 # build that players get (cargo's release-lto profile, without the debug
 # overlay); --thin builds it with thin LTO instead (cargo's release-thin
 # profile), which builds much faster for a few percent of its speed. The app
-# is target/<target>/<profile>/Civ3Remaster.app, made and signed by
+# is target/<target>/<profile>/EightyShields.app, made and signed by
 # tools/bundle-ios.sh. IOS_DEVICE names the device or simulator (devicectl's
 # or simctl's name or identifier, tools/ios-device.sh). run.sh --ios does
 # this, then runs it.
@@ -44,9 +44,9 @@ heavy_cargo build --locked --target "$triple" --profile "$profile" ${features[@]
 dir=${CARGO_TARGET_DIR:-target}/$triple/$profile
 # The device's, so that the app is signed with a profile that has it.
 [[ -n $sim ]] || export IOS_DEVICE=$device
-tools/bundle-ios.sh "$dir/Civ3Remaster" "$game" "$dir/Civ3Remaster.app"
+tools/bundle-ios.sh "$dir/EightyShields" "$game" "$dir/EightyShields.app"
 if [[ -n $sim ]]; then
-	xcrun simctl install "$device" "$dir/Civ3Remaster.app"
+	xcrun simctl install "$device" "$dir/EightyShields.app"
 else
-	xcrun devicectl device install app --device "$device" "$dir/Civ3Remaster.app"
+	xcrun devicectl device install app --device "$device" "$dir/EightyShields.app"
 fi
