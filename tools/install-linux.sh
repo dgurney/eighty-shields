@@ -71,6 +71,8 @@ mkdir -p "$app" "$(dirname "$bin")" "$(dirname "$desktop")"
 tmp=$(mktemp -d "$app/.install.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
+cp "$repo/scenarios/Austria.biq" "$tmp/Austria.biq"
+
 if ! cmp -s "$game/Conquests/conquests.biq" "$app/game/Conquests/conquests.biq"; then
 	echo "Copying the game files from $game"
 	# 1.8 GB: shared with the original where the file system can (Btrfs, XFS).
@@ -88,6 +90,11 @@ if ! cmp -s "$game/Conquests/conquests.biq" "$app/game/Conquests/conquests.biq";
 	rm -rf "$app/game"
 	mv "$tmp/game" "$app/game"
 fi
+
+# Install the scenario even when reusing the existing copy of the game.
+scenarios=$app/game/Conquests/Scenarios
+mkdir -p "$scenarios"
+mv -fT "$tmp/Austria.biq" "$scenarios/Austria.biq"
 
 # Stripped of debug information (about 250 MB); the exported symbols that
 # name functions in trap backtraces stay.

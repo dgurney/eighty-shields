@@ -1,7 +1,7 @@
 # Austria
 
-Choose **Civ-Content → Austria** in the macOS and iOS app bundles. For other
-builds, first copy [Austria.biq](Austria.biq) into the game's
+Choose **Civ-Content → Austria** after installing on Linux or in the macOS and
+iOS app bundles. For other builds, first copy [Austria.biq](Austria.biq) into the game's
 `Conquests/Scenarios/` folder. The scenario uses the
 art and text already installed with Conquests. It leaves the default game
 alone. In a development checkout, you can leave the file in
