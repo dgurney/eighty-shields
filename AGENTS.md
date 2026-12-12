@@ -29,7 +29,7 @@ GitHub issues (`gh issue list`), not notes in docs.
     to unit-move, battle, or map animation loops; they count iterations paced
     only by the presenter's simulated blit cost.
 - **Never commit** game install assets, build dirs, or `re/`, and never copy
-  code from `re/thirdparty/` (C3X has no licence: read, don't copy).
+  code from `re/thirdparty/`.
 - **Prefer existing libraries** (SDL3, Symphonia, skrifa, zeno, pcx, ENet,
   egui, rmcp) over reimplementing them.
 - **Self-contained comments:** explain *why*, not *what*. Comments must stand
