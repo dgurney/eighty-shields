@@ -122,8 +122,6 @@ civ3-main` makes `target/release/EightyShields`.
   Windows) leave a checkout's key as its commit's.
 - **Reproducibility:** Cargo compiles the workspace with paths relative to its
   root, so the same sources build the same loaded code in every checkout.
-- Only x86-64 and ARM64 are supported: `civ3-base` refuses to compile for
-  other architectures.
 
 ## State, memory, and layers
 
@@ -285,10 +283,16 @@ deterministic mode (`CIV3R_SCAN_MEMO=on|off|check`).
 
 ## Host platforms
 
-Supported on **x86-64** and **ARM64**: Linux (Vulkan), macOS Apple silicon
+The clocks and timers require 64-bit atomics. The GPU presenter requires a
+little-endian target because it uploads XRGB8888 words directly to a BGRA
+texture. The iOS stack switch uses ARM64 assembly.
+
+Tested on **x86-64** and **ARM64**: Linux (Vulkan), macOS Apple silicon
 (Metal, optional `.app` bundle), Windows ARM64 (MSVC, static SDL3, Vulkan),
 and iOS/iPadOS (Metal on device, `SDL_Renderer` on simulator, 16 MiB
-game stack). Value hashes and saves match across x86-64 and ARM64.
+game stack). Value hashes and saves match across x86-64 and ARM64. On a
+new architecture, check the x87 NaN bits with `cargo test -p civ3-base`,
+then verify the golden session hashes and save round-trips.
 
 ## Testing and debugging aids
 

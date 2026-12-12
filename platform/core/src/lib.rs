@@ -4,6 +4,9 @@
 //! process, the single-instance lock, GUIDs and the build's version. `rounds`
 //! is what the repeated-rounds check sees of a redrawing loop's round.
 
+#[cfg(not(target_has_atomic = "64"))]
+compile_error!("the game clocks and timers require 64-bit atomics");
+
 pub mod clock;
 pub mod guid;
 pub mod hash;

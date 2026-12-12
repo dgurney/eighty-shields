@@ -75,7 +75,10 @@ mod stamp {
 	}
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", not(target_arch = "aarch64")))]
+compile_error!("the iOS stack switch requires ARM64 assembly");
+
+#[cfg(all(target_os = "ios", target_arch = "aarch64"))]
 #[allow(unsafe_code)]
 mod ios {
 	use std::ffi::{c_char, c_int, c_void};

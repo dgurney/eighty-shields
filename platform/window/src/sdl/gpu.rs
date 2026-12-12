@@ -16,6 +16,10 @@ use super::{
 	video::{Properties, rect},
 };
 
+// XRGB8888 words are uploaded directly to a B8G8R8A8 texture.
+#[cfg(not(target_endian = "little"))]
+compile_error!("the GPU presenter requires little-endian pixel storage");
+
 #[repr(align(4))]
 struct Spirv<const N: usize>([u8; N]);
 // The shaders that build.rs writes (civ3-spirv's present module).
