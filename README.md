@@ -14,7 +14,9 @@ Playing requires your own copy of Civilization III Complete for all game assets.
 
 All game functionality, to the best of my knowledge, works identically to the original. All deviations from the original are fixing visual/crash issues or very minor UX improvements, so you will still find that the AI sucks at using armies, or that the scientific age doesn't work correctly, and so on.
 
-Multiplayer is functional on native platforms, but I have not personally tested it much, so it might have more rough edges than single player. The [web build](#web-browser) is single-player only.
+Multiplayer is functional on native platforms, but I have not personally tested it much, so it might have more rough edges than single player.
+
+The [WebAssembly build](#web-browser) is **experimental** and single-player only.
 
 ## Game files
 
@@ -77,10 +79,9 @@ rustup target add aarch64-apple-ios-sim   # simulator
 
 ### Web browser
 
-Install stable Rust, CMake, Python 3, and the
+You'll need your [game files](#game-files), stable Rust, CMake, Python 3, and the
 [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html)
-(tested with 7.0.5). With your [game files](#game-files) in `game_gog/`
-or `CIV3_DIR`, run the following from the repository root.
+(tested with 7.0.5).
 
 ```sh
 rustup target add wasm32-unknown-emscripten
@@ -89,19 +90,11 @@ tools/bundle-web.py
 python3 -m http.server 8000 --bind 127.0.0.1 --directory target/web
 ```
 
-Open [localhost:8000](http://localhost:8000/) in a browser with
-[WebAssembly Promise Integration](https://emscripten.org/docs/porting/asyncify.html)
-(tested in Chrome and Firefox). The game starts automatically. If the browser
-blocks audio, the first click or keypress enables it.
+Open [localhost:8000](http://localhost:8000/) in a recent version of Chrome or
+Firefox. Clearing the browser's site data deletes your saves and settings.
 
-To move the game, copy **all of `target/web/`** to any directory on a
-private static HTTP server. Keep it private because it contains your game
-assets. The page uses relative URLs and ordinary file requests. It needs no
-application server, special isolation headers, or separate game install.
-
-Saves and settings live in the browser's site data. Use the same browser
-profile and origin (scheme, host, and port) to return to them. Clearing site
-data deletes them. Keep one game tab open at a time.
+To host the game elsewhere, copy the entire `target/web/` folder to a
+**private** static web server. The folder contains your game files.
 
 ## Running
 
