@@ -8,10 +8,8 @@ publish = false
 # players' build (`--no-default-features`) leaves it out.
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-base64 = "0.23"
 civ3-core = { path = "../core" }
-civ3-window = { path = "../window" }
-rmcp = { version = "3.12", default-features = false, features = ["base64", "macros", "server", "transport-streamable-http-server"] }
-serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+civ3-mcp-tools = { path = "../mcp-tools" }
+rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+tokio = { version = "1", features = ["net", "rt", "time"] }
 tokio-util = "0.7"

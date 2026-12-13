@@ -31,7 +31,7 @@ if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
 	Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=$arch" | Out-Null
 }
 
-cargo build --release --locked -p civ3-main
+cargo build --release --locked -p civ3-main -p civ3-mcp-proxy
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $env:CIV3_DIR = $game
 & '.\target\release\EightyShields.exe' @args

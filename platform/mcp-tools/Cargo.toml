@@ -1,0 +1,11 @@
+[package]
+name = "civ3-mcp-tools"
+version.workspace = true
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.23"
+rmcp = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "sync"] }

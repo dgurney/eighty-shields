@@ -1,2 +1,3 @@
 [mcp_servers.civ3]
-url = "http://127.0.0.1:7303/mcp"
+command = "./target/release/civ3-mcp-proxy"
+cwd = "."

@@ -1,0 +1,17 @@
+[package]
+name = "civ3-mcp-proxy"
+version.workspace = true
+edition = "2024"
+publish = false
+
+[dependencies]
+civ3-mcp-tools = { path = "../../platform/mcp-tools" }
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+rmcp = { workspace = true, features = ["transport-io"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "time"] }
+tokio-util = { version = "0.7", features = ["codec", "rt"] }
+
+[dev-dependencies]
+civ3-mcp = { path = "../../platform/mcp" }

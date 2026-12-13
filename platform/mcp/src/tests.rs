@@ -7,9 +7,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use civ3_window::{Area, Query};
-
-use crate::{Action, Button, Part, Request, Wait, start};
+use crate::{Action, Area, Button, Part, Request, Wait, start};
 
 const VERSION: &str = "2026-07-28";
 const LIMIT: Duration = Duration::from_secs(10);
@@ -162,12 +160,12 @@ fn calls_reach_the_game_and_its_answers_the_client() {
 	let call = server.wait(LIMIT).expect("the call");
 	assert_eq!(
 		call.request,
-		Request::Query(Query::Tiles(Area {
+		Request::Tiles(Area {
 			x: 4,
 			y: 6,
 			width: 3,
 			height: 2
-		}))
+		})
 	);
 	call.answer(Err(String::from("no game is running")));
 	let (status, answered) = client.join().unwrap();

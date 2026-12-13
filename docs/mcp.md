@@ -5,7 +5,29 @@ for testing and experiments: they see the screen, read the game's state, and
 play with the mouse and keyboard as a player does, without a control socket
 or a script.
 
-## Turning it on
+## Codex and Claude Code
+
+Build the stdio proxy once in a new checkout before opening a session.
+It needs Rust and Cargo, with no SDL or game install. The desktop development
+launchers (`./run.sh` and `.\run.ps1`) also build it alongside the game.
+
+```sh
+cargo build --release --locked -p civ3-mcp-proxy --target-dir target
+```
+
+Open the trusted repository at its root. Codex (`.codex/config.toml`) and
+Claude Code (`.mcp.json`, approved in `.claude/settings.json`) start
+`target/release/civ3-mcp-proxy` as the `civ3` server. All seven tools are
+available even with the game closed. If the game is unavailable, the tool
+reports how to start it. Start or restart the game and use the same session.
+For a deterministic game, set `CIV3R_MCP=7303` explicitly.
+
+To use another port, pass its number as the proxy's first argument and set
+`CIV3R_MCP` to that number when starting the game. After a change to the
+tool definitions, rebuild the proxy and restart the harness's MCP session
+to load the new catalogue.
+
+## Turning on the game's HTTP server
 
 - **Build:** the `mcp` Cargo feature, in the default build
   (`cargo build --release --locked -p civ3-main`). The players' build
@@ -23,18 +45,8 @@ or a script.
   and the game refuses to start if it cannot listen there. Use it, with a
   per-instance `CIV3R_OVERLAY`, for agents' runs.
 
-The server listens on `http://127.0.0.1:<port>/mcp` only. Once you trust
-this repository, Codex (`.codex/config.toml`) and Claude Code (`.mcp.json`,
-approved in `.claude/settings.json`) use the default port for the `civ3`
-server. Start the development build before opening a session. For a
-deterministic run, set `CIV3R_MCP=7303` explicitly.
-
-In Claude Code, you can also reconnect from `/mcp` once the game is up.
-For another port:
-
-```sh
-claude mcp add --transport http civ3 http://127.0.0.1:<port>/mcp
-```
+Clients that manage their own connection can still use the game's
+loopback endpoint directly at `http://127.0.0.1:<port>/mcp`.
 
 ## Tools
 
@@ -61,6 +73,14 @@ that no window holds by name (the domestic advisor's rate arrows, scroll
 arrows).
 
 ## How it reaches the game
+
+`civ3-mcp-proxy` (`tools/mcp-proxy`) answers initialization, discovery,
+and tool listings locally. Both servers use the same rmcp tool router and
+instructions from `civ3-mcp-tools` (`platform/mcp-tools`). On each invocation
+the proxy allows 250 ms to connect and check the server's name with
+`server/discover`. It sends the call once on that connection and lets the
+game handle the tool's timeout. If the reply is lost, check the game state
+before repeating input. Cancelling a call closes its connection.
 
 `civ3-mcp` (`platform/mcp`) runs rmcp's Streamable HTTP server on a thread of
 its own with a single-threaded tokio runtime. Each tool call becomes a `Call`
@@ -108,6 +128,9 @@ and schemars.
 
 ## Tests
 
+- `tools/mcp-proxy/tests/session.rs`: the proxy over stdio with the real
+  HTTP server, including offline discovery, game restarts, cancellation,
+  and a port occupied by an unresponsive listener.
 - `platform/mcp/src/tests.rs`: the server over raw HTTP with the test in the
   game thread's place (discovery, the tools' requests and answers, argument
   errors, Origin and header checks, a call left by its client).

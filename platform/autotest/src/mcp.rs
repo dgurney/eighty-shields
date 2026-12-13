@@ -4,7 +4,7 @@
 //! their own, which a recording leaves out.
 
 use civ3_mcp::{Action, Button, Request, Wait};
-use civ3_window::Query;
+use civ3_window::{Area, Query};
 
 /// What a call has the session do, in order.
 #[derive(Debug, PartialEq, Eq)]
@@ -74,11 +74,30 @@ fn lines(action: &Action, out: &mut Vec<String>) -> Result<(), String> {
 	Ok(())
 }
 
+fn map_area(area: civ3_mcp::Area) -> Area {
+	Area {
+		x: area.x,
+		y: area.y,
+		width: area.width,
+		height: area.height,
+	}
+}
+
 /// The tasks of a call, or why it cannot run.
 pub(crate) fn tasks(request: &Request) -> Result<Vec<Task>, String> {
 	let (actions, wait, screenshot) = match request {
 		Request::Screenshot => return Ok(vec![Task::Capture]),
-		Request::Query(query) => return Ok(vec![Task::Query(*query)]),
+		Request::GameState => return Ok(vec![Task::Query(Query::Overview)]),
+		Request::Units { player, area } => {
+			return Ok(vec![Task::Query(Query::Units {
+				player: *player,
+				area: area.map(map_area),
+			})]);
+		}
+		Request::Cities { player } => {
+			return Ok(vec![Task::Query(Query::Cities { player: *player })]);
+		}
+		Request::Tiles(bounds) => return Ok(vec![Task::Query(Query::Tiles(map_area(*bounds)))]),
 		Request::Input {
 			actions,
 			wait,
@@ -224,7 +243,7 @@ mod tests {
 		);
 		assert_eq!(tasks(&Request::Screenshot).unwrap(), [Task::Capture]);
 		assert_eq!(
-			tasks(&Request::Query(Query::Overview)).unwrap(),
+			tasks(&Request::GameState).unwrap(),
 			[Task::Query(Query::Overview)]
 		);
 		let refused = |action| tasks(&input(vec![action], Wait::None, false)).unwrap_err();

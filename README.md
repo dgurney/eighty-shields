@@ -54,6 +54,10 @@ in `target/release/`.
 cargo build --release --locked -p civ3-main
 ```
 
+For [MCP access from Codex or Claude Code](docs/mcp.md), add
+`-p civ3-mcp-proxy` to the build command. The proxy keeps the tools available
+while the game is closed.
+
 For the best game performance, use `release-lto`. This command also disables
 the debug overlay and MCP server.
 

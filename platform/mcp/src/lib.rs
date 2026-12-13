@@ -10,7 +10,6 @@
 
 #[cfg(test)]
 mod tests;
-mod tools;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::{Arc, mpsc};
@@ -20,39 +19,9 @@ use civ3_core::log::{Level, log};
 use rmcp::transport::streamable_http_server::{
 	StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };
-use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
-pub use tools::{Action, Button, Request, Wait};
-
-/// A part of a tool's answer.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Part {
-	Text(String),
-	Png(Vec<u8>),
-}
-
-/// A tool's answer: its parts, or why it failed.
-pub type Reply = Result<Vec<Part>, String>;
-
-/// A tool call for the game's thread to run.
-pub struct Call {
-	pub request: Request,
-	reply: oneshot::Sender<Reply>,
-}
-
-impl Call {
-	/// Whether the client has gone (it closed its connection or cancelled),
-	/// so that nobody would read the answer.
-	pub fn abandoned(&self) -> bool {
-		self.reply.is_closed()
-	}
-
-	pub fn answer(self, reply: Reply) {
-		// A client that has gone takes no answer.
-		let _ = self.reply.send(reply);
-	}
-}
+pub use civ3_mcp_tools::{Action, Area, Button, Call, Part, Reply, Request, Wait};
 
 /// The running server, which stops when dropped.
 pub struct Server {
@@ -135,7 +104,7 @@ async fn serve(listener: TcpListener, calls: mpsc::Sender<Call>, stop: Cancellat
 		.with_allowed_origins(["http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"])
 		.with_cancellation_token(stop.child_token());
 	let service = StreamableHttpService::new(
-		move || Ok(tools::Tools::new(calls.clone())),
+		move || Ok(civ3_mcp_tools::Tools::new(calls.clone())),
 		Arc::new(LocalSessionManager::default()),
 		config,
 	);

@@ -65,5 +65,5 @@ if [[ ${1:-} == --release ]]; then
 	heavy_cargo build --profile release-thin --no-default-features --locked -p civ3-main
 	exec env CIV3_DIR="$game" "$target/release-thin/EightyShields" "$@"
 fi
-heavy_cargo build --release --locked -p civ3-main
+heavy_cargo build --release --locked -p civ3-main -p civ3-mcp-proxy
 exec env CIV3_DIR="$game" "$target/release/EightyShields" "$@"

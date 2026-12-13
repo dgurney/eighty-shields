@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! The tools: their arguments as JSON Schema (from the types below and their
 //! comments, which agents read), checked here, and their requests to the
 //! game's thread, whose answers become the tools' results.
@@ -6,7 +7,6 @@ use std::sync::mpsc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use civ3_window::{Area, Query};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
@@ -15,7 +15,34 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, schemars, tool, tool_handler, t
 use serde::Deserialize;
 use tokio::sync::oneshot;
 
-use crate::{Call, Part};
+/// A part of a tool's answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Part {
+	Text(String),
+	Png(Vec<u8>),
+}
+
+/// A tool's answer: its parts, or why it failed.
+pub type Reply = Result<Vec<Part>, String>;
+
+/// A tool call for the game's thread to run.
+pub struct Call {
+	pub request: Request,
+	reply: oneshot::Sender<Reply>,
+}
+
+impl Call {
+	/// Whether the client has gone (it closed its connection or cancelled),
+	/// so that nobody would read the answer.
+	pub fn abandoned(&self) -> bool {
+		self.reply.is_closed()
+	}
+
+	pub fn answer(self, reply: Reply) {
+		// A client that has gone takes no answer.
+		let _ = self.reply.send(reply);
+	}
+}
 
 /// A mouse button.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
@@ -102,8 +129,16 @@ pub enum Request {
 		wait: Wait,
 		screenshot: bool,
 	},
-	/// A query of the game's state, answered as text.
-	Query(Query),
+	/// The game, players, and windows shown.
+	GameState,
+	Units {
+		player: Option<i32>,
+		area: Option<Area>,
+	},
+	Cities {
+		player: Option<i32>,
+	},
+	Tiles(Area),
 }
 
 /// What to wait for after the input.
@@ -172,17 +207,17 @@ struct WaitArguments {
 }
 
 /// A rectangle of map tiles.
-#[derive(Clone, Copy, Debug, Deserialize, schemars::JsonSchema)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct AreaArguments {
+pub struct Area {
 	/// The least x.
-	x: i32,
+	pub x: i32,
 	/// The least y.
-	y: i32,
+	pub y: i32,
 	/// How many x values from the least (at least 1).
-	width: i32,
+	pub width: i32,
 	/// How many y values from the least (at least 1).
-	height: i32,
+	pub height: i32,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -193,7 +228,7 @@ struct UnitsArguments {
 	#[schemars(range(max = 31))]
 	player: Option<u8>,
 	/// Only the units in this rectangle of the map.
-	area: Option<AreaArguments>,
+	area: Option<Area>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -219,16 +254,11 @@ fn player(player: Option<u8>) -> Result<Option<i32>, String> {
 	}
 }
 
-fn area(area: AreaArguments) -> Result<Area, String> {
+fn area(area: Area) -> Result<Area, String> {
 	if area.width < 1 || area.height < 1 {
 		return Err(String::from("width and height must be at least 1"));
 	}
-	Ok(Area {
-		x: area.x,
-		y: area.y,
-		width: area.width,
-		height: area.height,
-	})
+	Ok(area)
 }
 
 /// The checks of the input that its JSON Schema cannot state.
@@ -278,20 +308,20 @@ fn wait(arguments: WaitArguments) -> Result<Request, String> {
 }
 
 fn units(arguments: UnitsArguments) -> Result<Request, String> {
-	Ok(Request::Query(Query::Units {
+	Ok(Request::Units {
 		player: player(arguments.player)?,
 		area: arguments.area.map(area).transpose()?,
-	}))
+	})
 }
 
-fn tiles(arguments: AreaArguments) -> Result<Request, String> {
+fn tiles(arguments: Area) -> Result<Request, String> {
 	let tiles = area(arguments)?;
 	if i64::from(tiles.width) * i64::from(tiles.height) > MOST_TILES {
 		return Err(format!(
 			"at most {MOST_TILES} tiles (width times height) at a time"
 		));
 	}
-	Ok(Request::Query(Query::Tiles(tiles)))
+	Ok(Request::Tiles(tiles))
 }
 
 fn content(parts: Vec<Part>) -> Vec<ContentBlock> {
@@ -323,7 +353,7 @@ game started with CIV3R_DETERMINISTIC=1 stands still between calls, and \
 CIV3R_CONTROL_LOG records the input as a script that replays the session.";
 
 #[derive(Clone)]
-pub(crate) struct Tools {
+pub struct Tools {
 	calls: mpsc::Sender<Call>,
 	tool_router: ToolRouter<Self>,
 }
@@ -364,7 +394,7 @@ impl Tools {
 	}
 }
 
-#[tool_router]
+#[tool_router(vis = "pub")]
 impl Tools {
 	#[tool(
 		description = "The game's screen as a PNG image. Its pixels are the coordinates that \
@@ -427,7 +457,7 @@ impl Tools {
 		&self,
 		context: RequestContext<RoleServer>,
 	) -> Result<CallToolResult, ErrorData> {
-		self.ask(context, Ok(Request::Query(Query::Overview))).await
+		self.ask(context, Ok(Request::GameState)).await
 	}
 
 	#[tool(
@@ -453,8 +483,7 @@ impl Tools {
 		context: RequestContext<RoleServer>,
 		Parameters(arguments): Parameters<CitiesArguments>,
 	) -> Result<CallToolResult, ErrorData> {
-		let request =
-			player(arguments.player).map(|player| Request::Query(Query::Cities { player }));
+		let request = player(arguments.player).map(|player| Request::Cities { player });
 		self.ask(context, request).await
 	}
 
@@ -468,7 +497,7 @@ impl Tools {
 	async fn tiles(
 		&self,
 		context: RequestContext<RoleServer>,
-		Parameters(arguments): Parameters<AreaArguments>,
+		Parameters(arguments): Parameters<Area>,
 	) -> Result<CallToolResult, ErrorData> {
 		self.ask(context, tiles(arguments)).await
 	}
@@ -477,11 +506,14 @@ impl Tools {
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for Tools {
 	fn get_info(&self) -> ServerConfig {
-		ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-			.with_server_info(Implementation::new(
-				"eighty-shields",
-				env!("CARGO_PKG_VERSION"),
-			))
-			.with_instructions(INSTRUCTIONS)
+		server_info()
 	}
+}
+
+pub const SERVER_NAME: &str = "eighty-shields";
+
+pub fn server_info() -> ServerConfig {
+	ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+		.with_server_info(Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION")))
+		.with_instructions(INSTRUCTIONS)
 }

@@ -62,6 +62,7 @@ Platform crates keep no game state; game crates call them directly as needed.
 | `civ3-net` | Cross-platform LAN / Direct IP multiplayer over ENet (`rusty_enet`). |
 | `civ3-autotest` | Scripted input, interactive control socket, screenshots, hashes, and prefix replay. |
 | `civ3-overlay` | Optional egui debug overlay. |
+| `civ3-mcp-tools` | MCP tool definitions and instructions shared by the game and the stdio proxy. |
 | `civ3-mcp` | Optional MCP server for agents: rmcp over HTTP on its own thread, whose calls the scripted session runs (`docs/mcp.md`). |
 | `civ3-spirv` | Build-time SPIR-V for the Vulkan presenter and overlay shaders (`rspirv`). |
 | `civ3-main` | Process `main`, stamp registration, and iOS 16 MiB stack trampoline. |
@@ -72,6 +73,8 @@ Platform crates keep no game state; game crates call them directly as needed.
 - `tools/game-runs/` (`civ3-game-runs`): tests that run the built
   `EightyShields` headlessly: launcher, window close, resize, Remaster
   Settings, and MCP server cases (`docs/testing.md`).
+- `tools/mcp-proxy/` (`civ3-mcp-proxy`) serves the agent tools over stdio
+  and connects to the game on each call (`docs/mcp.md`).
 - `tools/stamp/` (`civ3-stamp`): the build's stamps, and the inputs key of a
   source tree without git (`--inputs-key`).
 - `tools/tester/crates/golden/` (`civ3-golden`, via `tools/tests/tool.sh`):
