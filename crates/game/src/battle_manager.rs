@@ -1,16 +1,16 @@
-//! The battle's state (C3X's Fighter, 0x009c7348); its combat resolution
-//! routines are the combat modules'.
+//! `BattleManager` (0x009c7348) holds the two sides of the current battle.
+//! The combat modules implement its methods.
 
 use civ3_base::Fields;
 
 use crate::unit::UnitRef;
 
-/// The AI's weighing of an attack (eval_tile_vulnerability, 0x004a7280)
+/// The AI's weighing of an attack (attack_odds, 0x004a7280)
 /// leaves its attacker and defender in the record, and nothing clears them
 /// when those units die or another game is loaded: the hash sees only
 /// whether they are set.
 #[derive(Clone, Default, Fields)]
-pub struct Fighter {
+pub struct BattleManager {
 	/// 0x00
 	#[hash(presence)]
 	pub attacker: Option<UnitRef>,
@@ -24,7 +24,7 @@ pub struct Fighter {
 	/// 0x0a
 	pub play_animations: u8,
 	/// 0x0b
-	pub unknown_0b: u8,
+	pub attacker_advanced: u8,
 	/// 0x0c, neighbor_offset 1..8 from attacker to defender
 	pub attack_direction: i32,
 	/// 0x10, opposite direction

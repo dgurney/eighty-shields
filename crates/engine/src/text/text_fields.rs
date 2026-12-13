@@ -168,19 +168,19 @@ pub fn text_reader_global_destruct(es: &mut EngineState) {
 }
 
 /// The preferences' static initialization at 0x0060e600 captures the line
-/// buffer allocated by the global reader's constructor: `prefs_value` at
+/// buffer allocated by the global reader's constructor: `prefs_line_cursor` at
 /// its start.
-pub fn prefs_value_init(es: &mut EngineState) -> Option<ByteAt> {
+pub fn prefs_line_cursor_init(es: &mut EngineState) -> Option<ByteAt> {
 	let line = es.text_reader.line.as_ref().map(|_| ByteAt(0));
-	es.prefs_value = line;
+	es.prefs_line_cursor = line;
 	line
 }
 
-/// 0x0060e620: `prefs_value2` at the start of the global reader's field
+/// 0x0060e620: `prefs_field_start` at the start of the global reader's field
 /// buffer.
-pub fn prefs_value2_init(es: &mut EngineState) -> Option<ByteAt> {
+pub fn prefs_field_start_init(es: &mut EngineState) -> Option<ByteAt> {
 	let field = es.text_reader.field.as_ref().map(|_| ByteAt(0));
-	es.prefs_value2 = field;
+	es.prefs_field_start = field;
 	field
 }
 

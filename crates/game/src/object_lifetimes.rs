@@ -19,22 +19,22 @@ use civ3_base::raw::Raw;
 use civ3_base::{Handle, record_code, vtable};
 
 use crate::city::{
-	CITY_POPULATION_BLOCK, Citizen, CitizenRef, City, CityBuildings, CityPopulation, CityRef,
+	BuildingInfo, CITY_POPULATION_BLOCK, Citizen, CitizenRef, City, CityRef, PopulationData,
 };
 use crate::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase};
 use crate::engine::saved_fields::write_saved_record;
-use crate::game::{Date, Game};
-use crate::id_list::{
+use crate::game::{Game, GameDate};
+use crate::list_classes::{
+	NodeStore, PLAYER_HASH_BASE_VTABLE, TILE_UNITS_VTABLE, TRASH_ITEM_VTABLE,
+};
+use crate::player::{
+	Culture, ESPIONAGE_BLOCK, Espionage, Leader, OfferNode, OfferNodeRef, PlayerHash,
+};
+use crate::state::{Cx, GameState};
+use crate::trash_array::{
 	AirbaseIdList, CitizensList, CityIdList, ColonyIdList, OutpostIdList, RadarTowerIdList,
 	UnitList, VictoryLocationIdList,
 };
-use crate::list_classes::{
-	LIST_ITEM_VTABLE, NodeStore, PLAYER_HASH_BASE_VTABLE, TILE_UNITS_VTABLE,
-};
-use crate::player::{
-	Culture, ESPIONAGE_BLOCK, Espionage, Player, PlayerHash, TripleNode, TripleNodeRef,
-};
-use crate::state::{Cx, GameState};
 use crate::unit::{TileUnits, Unit, UnitRef};
 
 const STR_ESPN: &[u8] = b"Espn";
@@ -75,7 +75,7 @@ pub fn member_place(place: BlockBound, offset: u32) -> BlockBound {
 
 /// The place of player `player` among the players.
 pub fn player_place(player: i32) -> BlockBound {
-	let size = <Player as layout::OriginalLayout>::LAYOUT.size;
+	let size = <Leader as layout::OriginalLayout>::LAYOUT.size;
 	global_place(
 		civ3_base::symbols::globals::PLAYERS.wrapping_add((player as u32).wrapping_mul(size)),
 	)
@@ -180,10 +180,10 @@ pub fn heap_array<T: Default + Clone>(count: u32, size: u32) -> Option<Vec<T>> {
 
 // --------------------------------------------------------------- the items
 
-impl Date {
+impl GameDate {
 	/// A date of a turn: the date at the time scale's start, then at `turn`.
 	pub fn new_at_turn(gs: &GameState, place: BlockBound, turn: i32) -> Self {
-		let mut date = Date::new(gs, place.owner, place.offset);
+		let mut date = GameDate::new(gs, place.owner, place.offset);
 		date.set_turn(gs, turn);
 		date
 	}
@@ -211,7 +211,7 @@ impl Citizen {
 	/// DataIO's), and where `free` the citizen freed.
 	pub fn delete_this(gs: &mut GameState, citizen: CitizenRef, free: bool) {
 		let c = &mut gs.citizens[citizen];
-		c.list_item.vtable = LIST_ITEM_VTABLE;
+		c.list_item.vtable = TRASH_ITEM_VTABLE;
 		destruct_dataio(&mut c.io);
 		if free {
 			gs.citizens.remove(citizen);
@@ -219,7 +219,7 @@ impl Citizen {
 	}
 }
 
-impl CityBuildings {
+impl BuildingInfo {
 	/// Slot 0: the destructor; a city's buildings are freed with the city.
 	pub fn delete_this(&mut self) {
 		self.destruct();
@@ -240,7 +240,7 @@ fn population_place(city: CityRef) -> BlockBound {
 	)
 }
 
-impl CityPopulation {
+impl PopulationData {
 	/// Slot 0: the DataIO's destructor; it is freed with its city.
 	pub fn delete_this(&mut self) {
 		destruct_dataio(&mut self.io);
@@ -372,13 +372,13 @@ impl Game {
 	/// and the plague's dates', its date's) and its records'. The game's own
 	/// destructor (0x00539860) is the same code.
 	pub fn destruct_base(&mut self) {
-		if self.per_continent.take().is_some() {
+		if self.cities_per_continent.take().is_some() {
 			self.continent_count = 0;
 		}
-		self.per_tech_1 = None;
+		self.players_with_tech = None;
 		self.wonder_cities = None;
 		self.wonders_built = None;
-		self.free_kind_arrays();
+		self.free_governor_memory();
 		destruct_dataio(&mut self.plague.checked.io);
 		destruct_dataio(&mut self.plague.start.io);
 		destruct_dataio(&mut self.plague.io);
@@ -435,10 +435,10 @@ impl PlayerHash {
 	}
 }
 
-impl TripleNode {
+impl OfferNode {
 	/// Slot 0, its scalar deleting destructor: the node's destructor does
 	/// nothing; where `free` it is freed from its list's nodes.
-	pub fn delete_with(nodes: &mut NodeStore<TripleNode>, node: TripleNodeRef, free: bool) {
+	pub fn delete_with(nodes: &mut NodeStore<OfferNode>, node: OfferNodeRef, free: bool) {
 		if free {
 			nodes.remove(node);
 		}
@@ -461,7 +461,7 @@ impl Espionage {
 			io: DataIOBase::new(),
 			..Espionage::default()
 		};
-		e.io.vtable = vtable!(ESPIONAGE_BASE_VTABLE);
+		e.io.vtable = vtable!(ESPIONAGE_VTABLE);
 		e.owner = -1;
 		e.kind = kind;
 		e.io.fourcc = record_code(STR_ESPN, true);
@@ -477,18 +477,18 @@ impl Espionage {
 
 	pub fn new_spy(place: BlockBound) -> Self {
 		let mut e = Espionage::new(2, place);
-		e.io.vtable = vtable!(ESPIONAGE_VTABLE_2);
+		e.io.vtable = vtable!(SPY_VTABLE);
 		e
 	}
 
 	pub fn new_diplomat(place: BlockBound) -> Self {
 		let mut e = Espionage::new(1, place);
-		e.io.vtable = vtable!(ESPIONAGE_VTABLE_1);
+		e.io.vtable = vtable!(DIPLOMAT_VTABLE);
 		e
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Its arrays freed, then its members' destructors: the table's buckets,
 	/// its lists' nodes, the ring cleared, its records'. The player's own
 	/// destructor (0x005399b0) is the same code.
@@ -496,17 +496,17 @@ impl Player {
 		self.free_arrays();
 		self.free_landmass_arrays();
 		self.hash.destruct_base();
-		for list in self.lists_1ed0.iter_mut().rev() {
+		for list in self.hotseat_our_offers.iter_mut().rev() {
 			list.destruct();
 		}
-		for list in self.hotseat_offers.iter_mut().rev() {
+		for list in self.hotseat_their_offers.iter_mut().rev() {
 			list.destruct();
 		}
 		self.research_goals.destruct();
 		destruct_dataio(&mut self.spy_espionage.io);
 		destruct_dataio(&mut self.diplomat_espionage.io);
 		destruct_dataio(&mut self.culture.io);
-		for list in self.lists.iter_mut().rev() {
+		for list in self.active_deals.iter_mut().rev() {
 			list.destruct();
 		}
 		destruct_dataio(&mut self.io);
@@ -523,17 +523,17 @@ impl Player {
 		self.units_ordered = None;
 		self.unit_weights = None;
 		self.spaceship_parts = None;
-		self.unknown_1614 = None;
+		self.resource_trades = None;
 		self.spare_resources = None;
 		self.arrays_allocated = 0;
 	}
 
 	/// Its five arrays by landmass freed, and its count of landmasses none.
 	pub fn free_landmass_arrays(&mut self) {
-		self.unknown_1600 = None;
-		self.unknown_1604 = None;
-		self.unknown_1608 = None;
-		self.unknown_160c = None;
+		self.landmass_flags = None;
+		self.exploration_flags = None;
+		self.target_city_by_landmass = None;
+		self.weakest_target_by_landmass = None;
 		self.cities_on_landmass = None;
 		self.landmass_count = 0;
 	}
@@ -580,11 +580,11 @@ impl Player {
 			p.spaceship_parts = heap_array(parts as u32, 2);
 		}
 		if goods != 0 {
-			let entries = u64::from(goods as u32) * u64::from(Player::COUNT);
+			let entries = u64::from(goods as u32) * u64::from(Leader::COUNT);
 			let bytes = entries * 3;
 			// A block within the heap's limit holds from 32 to fewer than
 			// 2^31 entries, so the original's signed loop fills them all.
-			p.unknown_1614 = (bytes <= HEAP_LIMIT).then(|| [0, 0, 1].repeat(entries as usize));
+			p.resource_trades = (bytes <= HEAP_LIMIT).then(|| [0, 0, 1].repeat(entries as usize));
 			p.spare_resources = heap_array(goods as u32, 1);
 		}
 		p.arrays_allocated = 1;
@@ -625,7 +625,11 @@ impl Player {
 		// Each good's three bytes for each player, the bytes as the
 		// original's loop goes through them all.
 		let goods = count(goods);
-		fill(&mut p.unknown_1614, goods * u64::from(Player::COUNT) * 3, 0);
+		fill(
+			&mut p.resource_trades,
+			goods * u64::from(Leader::COUNT) * 3,
+			0,
+		);
 		fill(&mut p.spare_resources, goods, 0);
 	}
 
@@ -637,10 +641,10 @@ impl Player {
 			return;
 		}
 		let count = count as u32;
-		self.unknown_1600 = heap_array(count, 4);
-		self.unknown_1604 = heap_array(count, 4);
-		self.unknown_1608 = heap_array(count, 4);
-		self.unknown_160c = heap_array(count, 4);
+		self.landmass_flags = heap_array(count, 4);
+		self.exploration_flags = heap_array(count, 4);
+		self.target_city_by_landmass = heap_array(count, 4);
+		self.weakest_target_by_landmass = heap_array(count, 4);
 		self.cities_on_landmass = heap_array(count, 4);
 	}
 }
@@ -684,7 +688,7 @@ impl City {
 		gs.cities[city].animation.destruct(es);
 		{
 			let c = &mut cx.gs.cities[city];
-			destruct_dataio(&mut c.ctpg.io);
+			destruct_dataio(&mut c.plague.io);
 			c.timer_vector.destruct();
 			destruct_dataio(&mut c.founded.io);
 			destruct_dataio(&mut c.improvements_too.io);
@@ -694,7 +698,7 @@ impl City {
 		CitizensList::destruct(cx, city);
 		let c = &mut cx.gs.cities[city];
 		c.buildings.destruct();
-		c.item_vtable = LIST_ITEM_VTABLE;
+		c.item_vtable = TRASH_ITEM_VTABLE;
 		destruct_dataio(&mut c.io);
 	}
 }

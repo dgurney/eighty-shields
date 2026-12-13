@@ -6,18 +6,18 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::ui::WondersScreen` (vtable wonders_screen_vtable, 0x0066ff98; its
-/// surface's wonders_screen_part_vtable, 0x0066ff80), 0x2628 bytes.
+/// `WonderWin` (vtable wonder_window_vtable, 0x0066ff98; its
+/// surface's wonder_window_part_vtable, 0x0066ff80), 0x2628 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct WondersScreen {
+pub struct WonderWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
 	pub background: Held<Sprite>,
@@ -46,22 +46,22 @@ pub struct WondersScreen {
 	pub hand: u8,
 	/// 0x1f54
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 }
 
-impl WondersScreen {
+impl WonderWindow {
 	pub const SIZE: u32 = 0x2628;
 }
 
-impl WindowClass for WondersScreen {
-	const CLASS: ClassId = ClassId::WondersScreen;
+impl WindowClass for WonderWindow {
+	const CLASS: ClassId = ClassId::WonderWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let scroll = windows.make::<ScrollBar>(es);
-		let close_button = windows.make::<Button>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let (background, row_back, row_front) = (sprite(), sprite(), sprite());
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background,
 			row_back,
 			row_front,

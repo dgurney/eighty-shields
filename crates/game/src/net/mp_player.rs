@@ -50,7 +50,7 @@ pub const REMOTE: i32 = 4;
 /// empty, the slot and the civilization none (-1), the leader the first.
 #[derive(Clone, Default, Fields)]
 #[layout(size = 0x63c)]
-pub struct Record {
+pub struct PlayerData {
 	/// 0x000, the machine's DirectPlay id, 0 for none
 	pub id: u32,
 	/// 0x004, the leader's name
@@ -65,17 +65,17 @@ pub struct Record {
 	pub title: FixedString<0x104>,
 	/// 0x518
 	pub gender: i32,
-	/// 0x51c, emptied as a machine joins (0x004918b1) [what: not known]
-	pub unknown_51c: FixedString<0x104>,
+	/// 0x51c, cleared on join (0x004918b1) and sent with the other player strings
+	pub unused_text: FixedString<0x104>,
 	/// 0x620, its own index among the records, which a message of it
 	/// carries (net::SetupPlayerMessage), -1 from the constructor
 	pub slot: i32,
 	/// 0x624, the person's ready state, which cancels the countdown where
 	/// it is clear (0x0048bb70)
 	pub ready: u8,
-	/// 0x628, 2 from the constructor and as a machine joins [what: not
-	/// known]
-	pub unknown_628: i32,
+	/// 0x628. FPlayerData::swizzle swaps this word for the wire.
+	/// Joining and resetting both set it to 2. Neither peer interprets it.
+	pub reserved: i32,
 	/// 0x62c, a RACE index, the count of them for a random one, -1 for none
 	pub civ: i32,
 	/// 0x630, the leader the record takes, from 1 (the scenario's LEAD
@@ -83,12 +83,13 @@ pub struct Record {
 	pub player: i32,
 	/// 0x634, who plays it
 	pub kind: i32,
-	/// 0x638, the game's preference bit 17 that this machine had as its
-	/// record came (0x00490933) [what: which preference]
+	/// 0x638, this machine's “Always Build Previously Built Unit” preference.
 	pub repeat_unit_production: u8,
 }
 
-impl Record {
+impl PlayerData {
+	pub const DEFAULT_RESERVED: i32 = 2;
+
 	/// The constructor (0x00484830, which the setup's message of a player
 	/// constructs its record with, 0x0048fb69; and its copy 0x00495fa0,
 	/// which the records' arrays are constructed with): the fields reset()
@@ -109,10 +110,10 @@ impl Record {
 		self.adjective.chars[0] = 0;
 		self.title.chars[0] = 0;
 		self.gender = 0;
-		self.unknown_51c.chars[0] = 0;
+		self.unused_text.chars[0] = 0;
 		self.slot = -1;
 		self.ready = 0;
-		self.unknown_628 = 2;
+		self.reserved = Self::DEFAULT_RESERVED;
 		self.civ = -1;
 		self.kind = OPEN;
 		self.player = 1;

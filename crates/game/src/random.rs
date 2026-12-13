@@ -4,7 +4,7 @@
 use civ3_base::Fields;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Fields)]
-pub struct Random {
+pub struct Civ3Random {
 	/// 0x0
 	pub state: u32,
 }

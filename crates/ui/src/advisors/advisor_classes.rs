@@ -4,308 +4,308 @@
 use civ3_base::diagnostics::vtable_purecall_trap;
 use civ3_engine::regions::WindowId;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_demographics::Demographics;
-use crate::advisor_espionage::EspionageState;
-use crate::advisor_spaceship::Spaceship;
-use crate::advisor_tree::TechTree;
-use crate::advisor_wonders::WondersScreen;
+use crate::advisor_espionage::EspionageWindow;
+use crate::advisor_spaceship::SpaceShipView;
+use crate::advisor_tree::TechChooser;
+use crate::advisor_wonders::WonderWindow;
 use crate::advisors::advisor_espionage::window_scroll_notice;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::game::folded_methods::form_poll_network;
 use crate::state::UiCx;
 
-// Advisor: advisor_vtable, 0x0066bd60, advisor_part_vtable, 0x0066bd4c
-impl Advisor {
+// Advisor: advisor_child_vtable, 0x0066bd60, advisor_child_part_vtable, 0x0066bd4c
+impl AdvisorChild {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window() -> u32 {
-		vtable_purecall_trap("advisor_vtable", 0x170, "_purecall")
+		vtable_purecall_trap("advisor_child_vtable", 0x170, "_purecall")
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		Advisor::poll_words(cx, id);
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorChild::poll_words(cx, id);
 		1
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
 	pub fn menu_to_screen() {}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, _id: WindowId, x: u32, y: u32) {
-		Advisor::word_box_move(cx, x as i32, y as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, _id: WindowId, x: u32, y: u32) {
+		AdvisorChild::word_box_move(cx, x as i32, y as i32);
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		Advisor::word_box_click(cx, id, x, y);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		AdvisorChild::word_box_click(cx, id, x, y);
 		0
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {
-		vtable_purecall_trap("advisor_vtable", 0x170, "_purecall")
+		vtable_purecall_trap("advisor_child_vtable", 0x170, "_purecall")
 	}
 	/// `uint32_t frame_extent()`, slot 0x174.
 	pub fn frame_extent() -> u32 {
 		0
 	}
-	/// `void free_art()`.
-	pub fn free_art() {}
-	/// `void load_art()`.
-	pub fn load_art() {}
-	/// `int32_t kind()`.
-	pub fn kind() -> i32 {
-		vtable_purecall_trap("advisor_vtable", 0x170, "_purecall")
+	/// `void on_advisor_close()`.
+	pub fn on_advisor_close() {}
+	/// `void on_advisor_reload()`.
+	pub fn on_advisor_reload() {}
+	/// `int32_t advisor_type()`.
+	pub fn advisor_type() -> i32 {
+		vtable_purecall_trap("advisor_child_vtable", 0x170, "_purecall")
 	}
-	/// `uint8_t may_close()`.
-	pub fn may_close() -> u8 {
+	/// `uint8_t on_advisor_hide()`.
+	pub fn on_advisor_hide() -> u8 {
 		1
 	}
 }
 
-// TechTree: tech_tree_vtable, 0x0066f420, tech_tree_part_vtable, 0x0066f408
-impl TechTree {
+// TechChooser: tech_chooser_vtable, 0x0066f420, tech_chooser_part_vtable, 0x0066f408
+impl TechChooser {
 	/// `uint32_t attach_window(Window*)`: the science advisor's index.
 	pub fn attach_window() -> u32 {
-		TechTree::ADVISOR_INDEX as u32
+		TechChooser::ADVISOR_INDEX as u32
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		Advisor::poll_words(cx, id);
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorChild::poll_words(cx, id);
 		1
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
 	pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId) {
-		TechTree::free_tree_art(cx, id);
+		TechChooser::free_tree_art(cx, id);
 	}
-	/// `void advisor_screen_made()`, slot 0x184.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
-		TechTree::reset_tree(cx, id);
+	/// `void on_advisor_init()`, slot 0x184.
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
+		TechChooser::reset_tree(cx, id);
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
-		TechTree::button(cx, id, button);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		TechChooser::button(cx, id, button);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		TechTree::r#move(cx, id, x as i32, y as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		TechChooser::r#move(cx, id, x as i32, y as i32);
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		TechTree::click(cx, id, x, y);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		TechChooser::click(cx, id, x, y);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
-		TechTree::on_key(cx, id, character as i32, key) as u32
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		TechChooser::on_key(cx, id, character as i32, key) as u32
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		TechTree::right_click(cx, id, x as i32, y as i32);
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		TechChooser::right_click(cx, id, x as i32, y as i32);
 	}
-	/// `void free_art()`.
-	pub fn free_art(cx: &mut UiCx<'_>, id: WindowId) {
-		TechTree::free_tree_art(cx, id);
+	/// `void on_advisor_close()`.
+	pub fn on_advisor_close(cx: &mut UiCx<'_>, id: WindowId) {
+		TechChooser::free_tree_art(cx, id);
 	}
-	/// `int32_t kind()`.
-	pub fn kind() -> i32 {
-		TechTree::ADVISOR_INDEX
+	/// `int32_t advisor_type()`.
+	pub fn advisor_type() -> i32 {
+		TechChooser::ADVISOR_INDEX
 	}
-	/// `uint8_t may_close()`.
-	pub fn may_close(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		u8::from(TechTree::can_close(cx, id))
+	/// `uint8_t on_advisor_hide()`.
+	pub fn on_advisor_hide(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		u8::from(TechChooser::can_close(cx, id))
 	}
-	/// `uint8_t show_self()`.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		u8::from(TechTree::show(cx, id))
+	/// `uint8_t on_advisor_show()`.
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		u8::from(TechChooser::show(cx, id))
 	}
-	/// `void load_art()`.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
-		TechTree::build(cx, id);
+	/// `void on_advisor_reload()`.
+	pub fn on_advisor_reload(cx: &mut UiCx<'_>, id: WindowId) {
+		TechChooser::build(cx, id);
 	}
 }
 
-// AdvisorsForm: advisors_vtable, 0x006688b8, advisors_part_vtable, 0x006688a0
-impl AdvisorsForm {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		AdvisorsForm::poll_shown(cx, id);
+// AdvisorWindow: advisor_window_vtable, 0x006688b8, advisor_window_part_vtable, 0x006688a0
+impl AdvisorWindow {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorWindow::poll_shown(cx, id);
 		1
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
-		AdvisorsForm::pass_on(cx, id, delta as u32, x as u32, y as u32);
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		AdvisorWindow::pass_on(cx, id, delta as u32, x as u32, y as u32);
 		0
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
-		AdvisorsForm::button(cx, id, button);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		AdvisorWindow::button(cx, id, button);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		AdvisorsForm::r#move(cx, id, x as i32, y as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		AdvisorWindow::r#move(cx, id, x as i32, y as i32);
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		AdvisorsForm::left_up(cx, id, x, y);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		AdvisorWindow::left_up(cx, id, x, y);
 		0
 	}
-	/// `uint32_t close()`, slot 0x8.
-	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		AdvisorsForm::close_form(cx, id);
+	/// `uint32_t hide()`, slot 0x8.
+	pub fn hide(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorWindow::close_form(cx, id);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
-		AdvisorsForm::on_key(cx, id, character as i32, key) as u32
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		AdvisorWindow::on_key(cx, id, character as i32, key) as u32
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		AdvisorsForm::right_click(cx, id, x as i32, y as i32);
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		AdvisorWindow::right_click(cx, id, x as i32, y as i32);
 	}
 }
 
 // Demographics: demographics_vtable, 0x0066bf10, demographics_part_vtable, 0x0066bef8
 impl Demographics {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
 		Demographics::button(cx, id, button);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up() -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click() -> u32 {
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		Demographics::on_key(cx, id, key);
 		1
 	}
 }
 
-// EspionageState: espionage_screen_vtable, 0x0066c5e0, espionage_screen_part_vtable, 0x0066c5cc
-impl EspionageState {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+// EspionageWindow: espionage_window_vtable, 0x0066c5e0, espionage_window_part_vtable, 0x0066c5cc
+impl EspionageWindow {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
-		EspionageState::on_wheel(cx, id, delta, x, y);
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		EspionageWindow::on_wheel(cx, id, delta, x, y);
 		0
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
-		EspionageState::on_button(cx, id, button);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		EspionageWindow::on_button(cx, id, button);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		EspionageState::on_move(cx, id, x as i32, y as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		EspionageWindow::on_move(cx, id, x as i32, y as i32);
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		EspionageState::on_left(cx, id, x, y);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		EspionageWindow::on_left(cx, id, x, y);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
-		EspionageState::scrolled(cx, id, bar, position);
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		EspionageWindow::scrolled(cx, id, bar, position);
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
 		window_scroll_notice(cx, id, bar as u32, position as u32)
 	}
-	/// `uint32_t close()`, slot 0x8.
-	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		EspionageState::close_screen(cx, id);
+	/// `uint32_t hide()`, slot 0x8.
+	pub fn hide(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		EspionageWindow::close_screen(cx, id);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
-		EspionageState::on_key(cx, id, key);
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		EspionageWindow::on_key(cx, id, key);
 		1
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		EspionageState::on_right(cx, id, x as i32, y as i32);
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		EspionageWindow::on_right(cx, id, x as i32, y as i32);
 	}
 }
 
-// Spaceship: spaceship_screen_vtable, 0x0066ee48, spaceship_screen_part_vtable, 0x0066ee34
-impl Spaceship {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+// Spaceship: space_ship_view_vtable, 0x0066ee48, space_ship_view_part_vtable, 0x0066ee34
+impl SpaceShipView {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
-		Spaceship::button(cx, id, button);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		SpaceShipView::button(cx, id, button);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		Spaceship::r#move(cx, id, x as i32, y as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		SpaceShipView::r#move(cx, id, x as i32, y as i32);
 	}
-	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160.
-	pub fn follow_number_link(cx: &mut UiCx<'_>, entry: i32) -> u32 {
-		Spaceship::show_entry(cx, entry);
+	/// `uint32_t on_number_link_clicked(uint32_t, int32_t)`, slot 0x160.
+	pub fn on_number_link_clicked(cx: &mut UiCx<'_>, entry: i32) -> u32 {
+		SpaceShipView::show_entry(cx, entry);
 		0
 	}
-	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164.
-	pub fn follow_name_link(cx: &mut UiCx<'_>, page: &[u8]) -> u32 {
-		Spaceship::open_page(cx, page);
+	/// `uint32_t on_name_link_clicked(uint32_t, const char*)`, slot 0x164.
+	pub fn on_name_link_clicked(cx: &mut UiCx<'_>, page: &[u8]) -> u32 {
+		SpaceShipView::open_page(cx, page);
 		0
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		Spaceship::click(cx, id, x, y);
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		SpaceShipView::click(cx, id, x, y);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
-		u32::from(Spaceship::on_key(cx, id, key))
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		u32::from(SpaceShipView::on_key(cx, id, key))
 	}
-	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
-		Spaceship::right_click(cx, id, x as i32, y as i32);
+	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		SpaceShipView::right_click(cx, id, x as i32, y as i32);
 	}
 }
 
-// WondersScreen: wonders_screen_vtable, 0x0066ff98, wonders_screen_part_vtable, 0x0066ff80
-impl WondersScreen {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+// WonderWindow: wonder_window_vtable, 0x0066ff98, wonder_window_part_vtable, 0x0066ff80
+impl WonderWindow {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
-		WondersScreen::wheel(cx, id, delta, x as u32, y as u32);
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		WonderWindow::wheel(cx, id, delta, x as u32, y as u32);
 		0
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
-		WondersScreen::button(cx, id, button);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		WonderWindow::button(cx, id, button);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		WondersScreen::click(cx, id, x, y);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		WonderWindow::click(cx, id, x, y);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, _bar: i32, position: i32) -> u32 {
-		WondersScreen::scrolled(cx, id, position);
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, _bar: i32, position: i32) -> u32 {
+		WonderWindow::scrolled(cx, id, position);
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, _bar: i32, position: i32) -> u32 {
-		WondersScreen::scrolled(cx, id, position);
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, _bar: i32, position: i32) -> u32 {
+		WonderWindow::scrolled(cx, id, position);
 		0
 	}
 }

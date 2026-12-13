@@ -1,6 +1,6 @@
 //! The making and the ends of the animations and their parts: the
-//! animation's, the FLC player's, the animation's base's, its summary's
-//! (C3X's AnimationSummary, at 4), its lists', and the base of the
+//! animation's, the FLC player's, the animation's base's, its status's
+//! (C3X's AnimationStatus, at 4), its lists', and the base of the
 //! animations' info (C3X's Animation_Info, whose destructor, 0x00405c70,
 //! frees its data and ends with it). A destructor writes the vtable its
 //! class's destructor restores; a deleting destructor's block is its
@@ -9,30 +9,30 @@
 use civ3_base::{F32, Vtable};
 
 use crate::animation::{
-	Animation, AnimationBase, AnimationInfo, AnimationInfoBase, AnimationList, AnimationSummary,
-	DwordList, UnitArtPalettes, UnitArtSheets, UnitTypeArtRef,
+	Animation, AnimationBase, AnimationFlags, AnimationInfo, AnimationInfoBase, AnimationStatus,
+	ArtArray, UnitArtInfoDisplays, UnitArtPalettes, UnitTypeArtRef,
 };
 use crate::audio::{SoundDevice, SoundDevicePlace, SoundProxy};
-use crate::audio_boot::sound_wave_manager_ended;
-use crate::flc::FlcPlayer;
+use crate::audio_boot::wave_device_ended;
+use crate::flc::FlicSprite;
 use crate::state::EngineState;
 
 /// The animation's random wait to its next idle fidget, of 90 to 189.9
 /// seconds: (rand() % 1000) * 0.1f + 90.0, stored as a float.
-fn idle_wait(r: i32) -> F32 {
+fn fidget_delay(r: i32) -> F32 {
 	F32::new((f64::from(r % 1000) * f64::from(0.1f32) + 90.0) as f32)
 }
 
 /// A list of `class`, empty (the base's constructor, then the class's
 /// vtable).
-pub(crate) fn list<T>(class: Vtable) -> DwordList<T> {
-	DwordList {
+pub(crate) fn list<T>(class: Vtable) -> ArtArray<T> {
+	ArtArray {
 		vtable: class,
-		..DwordList::new()
+		..ArtArray::new()
 	}
 }
 
-impl<T> DwordList<T> {
+impl<T> ArtArray<T> {
 	/// Empty, with no array; its class's vtable is its own constructor's to
 	/// write.
 	pub fn new() -> Self {
@@ -52,7 +52,7 @@ impl<T> DwordList<T> {
 	}
 }
 
-impl AnimationList {
+impl AnimationFlags {
 	/// Its vtable's slot: the scalar deleting destructor, the destructor
 	/// (the list's place is its owner's).
 	pub fn delete_with(&mut self) {
@@ -66,7 +66,7 @@ impl UnitArtPalettes {
 	}
 }
 
-impl UnitArtSheets {
+impl UnitArtInfoDisplays {
 	pub fn delete_with(&mut self) {
 		self.destruct();
 	}
@@ -79,30 +79,30 @@ impl Animation {
 	pub fn new(es: &mut EngineState) -> Self {
 		let mut a = Self::default();
 		AnimationBase::construct(&mut a);
-		a.player = FlcPlayer::new();
-		a.player2 = FlcPlayer::new();
+		a.player = FlicSprite::new();
+		a.player2 = FlicSprite::new();
 		a.vtable = civ3_base::vtable!(ANIMATION_VTABLE);
 		a.sounds = [None; 19];
 		a.info = None;
 		a.frame_time = F32::new(0.0);
-		a.move_x = F32::new(0.0);
-		a.move_y = F32::new(0.0);
+		a.elapsed_x = F32::new(0.0);
+		a.elapsed_y = F32::new(0.0);
 		let r = es.rand.rand() as i32;
 		a.frame = 0;
 		a.speed = F32::new(1.0);
-		a.sound_id = -1;
-		a.rest_kind = 2;
-		a.unknown_124 = 0;
-		a.unknown_12c = 0;
+		a.sound_result = -1;
+		a.movement_animation = Animation::RUN;
+		a.unused_step_flag = 0;
+		a.redraw_underlying_unit = 0;
 		a.object = None;
 		a.holds_last_frame = 0;
 		a.holds_art = 0;
-		a.unknown_184 = 1;
+		a.visible = 1;
 		a.moving = 0;
-		a.unknown_186 = 0;
+		a.defer_required_animation = 0;
 		a.restarted = 0;
 		a.started = 1;
-		a.idle_countdown = idle_wait(r);
+		a.fidget_countdown = fidget_delay(r);
 		a
 	}
 
@@ -110,7 +110,7 @@ impl Animation {
 	/// mixer (while the wave manager lives) and deleted (its slot 0), its
 	/// FLC players ended, the last first, then its base.
 	pub fn destruct(&mut self, es: &mut EngineState) {
-		let mixing = !sound_wave_manager_ended(es);
+		let mixing = !wave_device_ended(es);
 		for kind in 0..self.sounds.len() {
 			let Some(sound) = self.sounds[kind] else {
 				continue;
@@ -130,46 +130,40 @@ impl Animation {
 }
 
 impl AnimationBase {
-	/// The base's constructor (0x004036a0): its summary at 4, its list
+	/// The base's constructor (0x004036a0): its status at 4, its flag array
 	/// empty, its vtable and its state.
 	pub fn construct(animation: &mut Animation) {
-		AnimationSummary::construct(animation);
-		animation.list = list(civ3_base::vtable!(ANIMATION_LIST_VTABLE));
+		animation.status = AnimationStatus::new();
+		animation.flags = list(civ3_base::vtable!(ANIMATION_FLAGS_VTABLE));
 		animation.vtable = civ3_base::vtable!(ANIMATION_BASE_VTABLE);
-		animation.base_unknown_38 = 0;
-		animation.base_unknown_3c = 0;
-		animation.base_unknown_34 = -1;
-		animation.base_unknown_40 = 1;
+		animation.reserved_base_words = [0; 2];
+		animation.art_load_flags = -1;
+		animation.unused_base_flag = 1;
 	}
 
 	/// The base's destructor (0x00403700), which the animation's destructor
 	/// and the base's deleting destructor (0x004036e0) end with: its vtable
-	/// and its list's (at 0x44), the list's array freed, then its summary's
+	/// and its flag array's (at 0x44), the array freed, then its status's
 	/// (a tail jump), which only restores its vtable.
 	pub fn destruct(animation: &mut Animation) {
 		animation.vtable = civ3_base::vtable!(ANIMATION_BASE_VTABLE);
-		animation.list.vtable = civ3_base::vtable!(ANIMATION_LIST_VTABLE);
-		animation.list.destruct();
-		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
+		animation.flags.vtable = civ3_base::vtable!(ANIMATION_FLAGS_VTABLE);
+		animation.flags.destruct();
+		animation.status.vtable = civ3_base::vtable!(ANIMATION_STATUS_VTABLE);
 	}
 }
 
-impl AnimationSummary {
-	/// The summary's constructor (0x00403c00): facing 3, the idle kind in
-	/// direction 3, nothing queued, at 0, and its 0x2c 0.5.
-	pub fn construct(animation: &mut Animation) {
-		animation.summary_vtable = civ3_base::vtable!(ANIMATION_SUMMARY_VTABLE);
-		animation.x = 0;
-		animation.y = 0;
-		animation.kind = Animation::IDLE;
-		animation.playing_direction = 3;
-		animation.to_x = 0;
-		animation.to_y = 0;
-		animation.tile_x = 0;
-		animation.tile_y = 0;
-		animation.queued_kind = 0;
-		animation.direction = 3;
-		animation.unknown_2c = F32::new(0.5);
+impl AnimationStatus {
+	/// Status::init (0x00403c00) starts idle with no outstanding request.
+	pub fn new() -> Self {
+		Self {
+			vtable: civ3_base::vtable!(ANIMATION_STATUS_VTABLE),
+			required_direction: 3,
+			current_animation: Animation::IDLE,
+			current_direction: 3,
+			reserved: F32::new(0.5),
+			..Self::default()
+		}
 	}
 }
 
@@ -204,7 +198,7 @@ impl AnimationInfo {
 	}
 }
 
-impl FlcPlayer {
+impl FlicSprite {
 	/// Its vtable's slot 1: the scalar deleting destructor (the player's
 	/// place is its owner's).
 	pub fn delete_with(&mut self, es: &mut EngineState) {
@@ -214,8 +208,8 @@ impl FlcPlayer {
 	/// The destructor (0x004034e0): its vtable, its release, then its
 	/// sprite's destructor.
 	pub fn destruct(&mut self, es: &mut EngineState) {
-		self.vtable = civ3_base::vtable!(FLC_PLAYER_VTABLE);
-		self.release(es);
+		self.vtable = civ3_base::vtable!(FLIC_SPRITE_VTABLE);
+		self.close(es);
 		self.sprite.destruct(es);
 	}
 }
@@ -225,11 +219,11 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn idle_waits() {
+	fn fidget_delays() {
 		// Expected stored float bits for idle waits from each RNG draw.
 		let waits: Vec<u32> = [0, 41, 999, 1999, 32767, 12345]
 			.into_iter()
-			.map(|r| idle_wait(r).stored())
+			.map(|r| fidget_delay(r).stored())
 			.collect();
 		assert_eq!(
 			waits,

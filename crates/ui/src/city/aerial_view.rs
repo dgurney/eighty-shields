@@ -3,40 +3,39 @@
 
 use civ3_base::literals::source::STR_NONE;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::biq::building::civilopedia_kind;
 use civ3_game::city::{City, CityRef};
+use civ3_game::game::Game;
 use civ3_game::map::Tile;
 use civ3_game::map::map::neighbor_offset;
 use civ3_game::state::{GameState, map, player, scenario};
 
-use crate::aerial_view::AerialView;
+use crate::aerial_view::CityView;
 use crate::aerial_view_parts::lot;
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
-/// The arrow, the cursor the view goes back to off a building.
-const ARROW_CURSOR: i32 = 0x7f00;
 /// The keys that close it.
 const KEY_ESCAPE: i32 = 0x1b;
 const KEY_RETURN: i32 = 0xd;
 
-fn view<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AerialView {
-	cx.ui.windows.part::<AerialView>(id)
+fn view<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a CityView {
+	cx.ui.windows.part::<CityView>(id)
 }
 
-fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AerialView {
-	cx.ui.windows.part_mut::<AerialView>(id)
+fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut CityView {
+	cx.ui.windows.part_mut::<CityView>(id)
 }
 
 /// The hit map's pixel under (x, y), a building's index or 255 off them,
@@ -44,7 +43,7 @@ fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AerialView {
 fn pixel_under(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	let hit_map = view(cx, id).hit_map.0;
 	let mut map = std::mem::take(&mut cx.es.surfaces[hit_map]);
-	let pixel = map.pixel(cx.es, x as u32, y as u32);
+	let pixel = map.get_pixel(cx.es, x as u32, y as u32);
 	cx.es.surfaces[hit_map] = map;
 	let v = view_mut(cx, id);
 	v.hovered = pixel as i32;
@@ -58,7 +57,7 @@ fn arrow_back(cx: &mut UiCx<'_>, id: WindowId) {
 	if view(cx, id).cursor_set == 0 {
 		return;
 	}
-	Window::set_cursor(cx, id, ARROW_CURSOR);
+	Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 	view_mut(cx, id).cursor_set = 0;
 }
 
@@ -67,18 +66,18 @@ fn arrow_back(cx: &mut UiCx<'_>, id: WindowId) {
 fn open_page(cx: &mut UiCx<'_>, b: i32) {
 	let kind = civilopedia_kind(cx.gs, b as u32);
 	let pedia = cx.ui.civilopedia.id;
-	let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
-	Civilopedia::show_entry(cx, pedia, link, true);
+	let link = Civilopedia::entry_index(cx.ui, pedia, b, kind as i32);
+	Civilopedia::view_entry(cx, pedia, link, true);
 }
 
 /// The background's terrain for the city's tile's base terrain.
 fn terrain_for(gs: &GameState, x: i32, y: i32) -> i32 {
 	let tile = map::tile_at(gs, x, y);
 	match gs.tiles[tile].base_terrain() {
-		Tile::DESERT => AerialView::DESERT,
-		Tile::PLAINS => AerialView::PLAINS,
-		Tile::TUNDRA => AerialView::TUNDRA,
-		_ => AerialView::GRASSLAND,
+		Tile::DESERT => CityView::DESERT,
+		Tile::PLAINS => CityView::PLAINS,
+		Tile::TUNDRA => CityView::TUNDRA,
+		_ => CityView::GRASSLAND,
 	}
 }
 
@@ -106,8 +105,8 @@ macro_rules! delete {
 /// row and lot after them.
 fn has_lot(cx: &UiCx<'_>, layout: i32, b: i32, overread: bool) -> bool {
 	let extra = i32::from(overread);
-	(0..AerialView::ROWS + extra).any(|row| {
-		(0..AerialView::COLUMNS + extra).any(|column| lot(cx.ui, layout, row, column) == b)
+	(0..CityView::ROWS + extra).any(|row| {
+		(0..CityView::COLUMNS + extra).any(|column| lot(cx.ui, layout, row, column) == b)
 	})
 }
 
@@ -118,17 +117,17 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef) {
 	cx.es.sprites[sprite] = s;
 }
 
-impl AerialView {
+impl CityView {
 	/// The view's constructor, its members': its form, its close button,
 	/// its hit map, its background, its spare sprite and its terrain's
 	/// sprites. The original's also constructs a sprite at 0x1820, the fifth
 	/// piece's place: its vtable in pieces[4] and its other fields over
 	/// pieces[5] to pieces[13]. Nothing reads them before the start-up's
-	/// `AerialView::init` zeroes all fourteen pieces, and the destructor's
+	/// `CityView::init` zeroes all fourteen pieces, and the destructor's
 	/// release of what is left there reads only pieces the art's freeing
 	/// has cleared, so neither is written here.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_vtables(cx, id);
 		let v = view(cx, id);
 		let (close, hit_map, background, spare) = (
@@ -138,8 +137,8 @@ impl AerialView {
 			v.spare_sprite.0,
 		);
 		let terrain = v.terrain_sprites;
-		Button::construct(cx, close);
-		let surface = Surface::new(cx);
+		FlatButton::construct(cx, close);
+		let surface = Buffer::new(cx);
 		cx.es.surfaces[hit_map] = surface;
 		cx.es.sprites[background] = Sprite::new();
 		cx.es.sprites[spare] = Sprite::new();
@@ -158,7 +157,7 @@ impl AerialView {
 	/// zero, which it writes again.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		set_vtables(cx, id);
-		AerialView::free_art(cx, id);
+		CityView::free_art(cx, id);
 		let v = view(cx, id);
 		let (close, hit_map, background, spare) = (
 			v.close_button.id,
@@ -175,8 +174,8 @@ impl AerialView {
 		destruct_sprite(cx, spare);
 		destruct_sprite(cx, background);
 		cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| s.destruct(calls));
-		Button::destruct(cx, close);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, close);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The art freed (0x00407a70; the scenario's run, as the game ends, and the
@@ -184,10 +183,10 @@ impl AerialView {
 	/// walls' fifth place, which the destructor releases in place, and no
 	/// building's art taken.
 	pub fn free_art(cx: &mut UiCx<'_>, id: WindowId) {
-		for k in 0..AerialView::ART_SLOTS as usize {
+		for k in 0..CityView::ART_SLOTS as usize {
 			let v = view_mut(cx, id);
 			v.art_taken[k] = 0;
-			v.art_of[k] = AerialView::NO_ART;
+			v.art_of[k] = CityView::NO_ART;
 			delete!(cx, id, building_sprites[k]);
 			delete!(cx, id, building_shadows[k]);
 		}
@@ -211,7 +210,7 @@ impl AerialView {
 			delete!(cx, id, road_sprites[k]);
 		}
 		// The fifth piece is left where the original's destructor releases
-		// the sprite it constructed in its place (`AerialView::destruct`).
+		// the sprite it constructed in its place (`CityView::destruct`).
 		// (The original then deletes the third and fourth pieces again where
 		// they are not null, which this loop has made them.)
 		for k in 0..14 {
@@ -224,16 +223,16 @@ impl AerialView {
 	/// The art released (0x00415ed0; the start-up, and the close button and keys as it
 	/// closes): the hit map's surface, the roads', buildings', houses' and
 	/// walls' sprites, and no building hovered; the plots' and towers' stay.
-	pub fn release_art(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn clean_memory(cx: &mut UiCx<'_>, id: WindowId) {
 		let hit_map = view(cx, id).hit_map.0;
 		let mut map = std::mem::take(&mut cx.es.surfaces[hit_map]);
-		map.release_surface(cx.es);
+		map.close(cx.es);
 		cx.es.surfaces[hit_map] = map;
 		view_mut(cx, id).hovered = -1;
 		for k in 0..18 {
 			delete!(cx, id, road_sprites[k]);
 		}
-		for k in 0..AerialView::ART_SLOTS as usize {
+		for k in 0..CityView::ART_SLOTS as usize {
 			delete!(cx, id, building_sprites[k]);
 			delete!(cx, id, building_shadows[k]);
 		}
@@ -253,7 +252,7 @@ impl AerialView {
 	/// where the city has a building that the largest plan has a lot for and
 	/// its own has none (its search reads one row and one lot past the plan,
 	/// into the next plan's table and, for the largest, what follows it).
-	pub fn choose_layout(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn determine_city_size(cx: &mut UiCx<'_>, id: WindowId) {
 		let city = view(cx, id).city.expect("the City View's city");
 		let max_size = |gs: &GameState, level: usize| gs.scenario.rules.city_level_max_size[level];
 		let size = cx.gs.cities[city].population.size;
@@ -289,7 +288,7 @@ impl AerialView {
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		AerialView::destruct(cx, id);
+		CityView::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -298,17 +297,17 @@ impl AerialView {
 	/// `void delete_owned(uint32_t)`: the surface's deleting destructor,
 	/// which jumps to the window's with the same flag.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		AerialView::delete_instance(cx, id, free);
+		CityView::delete_instance(cx, id, free);
 	}
 
 	/// Opens the view on `city` (0x00407800; none, or a game set up for the
 	/// scenario's editor, does nothing): its era, its art, its window over
 	/// the middle of the screen, run until it closes.
-	pub fn open_on(cx: &mut UiCx<'_>, id: WindowId, city: Option<CityRef>) {
+	pub fn goto_city(cx: &mut UiCx<'_>, id: WindowId, city: Option<CityRef>) {
 		let Some(target) = city else {
 			return;
 		};
-		if cx.gs.scenario.game_setup.unknown_1a72 != 0 {
+		if cx.gs.scenario.game_setup.is_scenario != 0 {
 			return;
 		}
 		let era = player(cx.gs, u32::from(cx.gs.cities[target].owner)).era;
@@ -316,8 +315,8 @@ impl AerialView {
 		v.cursor_set = 0;
 		v.era = era;
 		v.river_mouth = 0;
-		AerialView::set_city(cx, id, city);
-		AerialView::load_terrain(cx, id);
+		CityView::set_city(cx, id, city);
+		CityView::load_water_art(cx, id);
 		let hit_map = view(cx, id).hit_map.0;
 		cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
 			s.init(calls, 0x400, 0x300, 8, 1, 0)
@@ -330,10 +329,10 @@ impl AerialView {
 		let v = view_mut(cx, id);
 		v.hovered = -1;
 		v.last_hovered = -1;
-		v.lot_override = [AerialView::EMPTY; 13 * 17];
+		v.lot_override = [CityView::EMPTY; 13 * 17];
 		v.landmark_twice = [-1; 0xff];
-		let main_screen = cx.ui.main_screen.id;
-		Form::create(
+		let main_screen = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			(width - 0x400) / 2,
@@ -346,9 +345,9 @@ impl AerialView {
 			None,
 			None,
 		);
-		dispatch::open(cx, id, 0);
+		dispatch::show(cx, id, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 	}
 
 	/// The city's site and art (0x00415b80): its plan's size, its culture's art, its
@@ -358,22 +357,27 @@ impl AerialView {
 		let Some(city) = city else {
 			return;
 		};
-		AerialView::choose_layout(cx, id);
+		CityView::determine_city_size(cx, id);
 		let race = player(cx.gs, u32::from(cx.gs.cities[city].owner)).race;
 		let culture = scenario::civilization(cx.gs, race).culture_group;
 		if view(cx, id).culture != culture {
 			view_mut(cx, id).culture = culture;
 		}
-		AerialView::read_site(cx, id, city, true);
-		AerialView::load_roads(cx, id);
-		AerialView::load_buildings(cx, id);
-		view_mut(cx, id).unknown_2948 = 0;
+		CityView::compute_city_terrain_and_water(cx, id, city, true);
+		CityView::load_roads(cx, id);
+		CityView::load_buildings(cx, id);
+		view_mut(cx, id).word_after_roads = 0;
 	}
 
 	/// The terrain and water around the city (`Water`) (0x004157a0), and whether the
 	/// terrain changed, which reloads the background and the roads' art (the
 	/// roads' grid made anew with them where `initial`).
-	pub fn read_site(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, initial: bool) -> bool {
+	pub fn compute_city_terrain_and_water(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		city: CityRef,
+		initial: bool,
+	) -> bool {
 		let (cx_, cy_) = {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
@@ -423,62 +427,62 @@ impl AerialView {
 		let changed = view(cx, id).terrain != terrain;
 		if changed {
 			view_mut(cx, id).terrain = terrain;
-			AerialView::load_background(cx, id, !initial);
-			AerialView::load_roads(cx, id);
+			CityView::set_background_art(cx, id, !initial);
+			CityView::load_roads(cx, id);
 		}
 		let mut water = if river && flood_plain {
 			if water_tiles >= 1 {
 				view_mut(cx, id).river_mouth = 1;
 			}
-			AerialView::FLOOD_PLAIN
+			CityView::FLOOD_PLAIN
 		} else if water_tiles >= 5 {
-			AerialView::WIDE_COAST
+			CityView::WIDE_COAST
 		} else if water_tiles >= 3 {
-			AerialView::COAST
+			CityView::COAST
 		} else if water_tiles >= 1 {
-			AerialView::NARROW_COAST
+			CityView::NARROW_COAST
 		} else if river {
 			if far_sea {
-				AerialView::RIVER_AND_SEA
+				CityView::RIVER_AND_SEA
 			} else {
-				AerialView::BY_RIVER
+				CityView::BY_RIVER
 			}
 		} else {
-			AerialView::INLAND
+			CityView::INLAND
 		};
 		if City::can_trade_via_water(cx.gs, city) {
-			water += AerialView::WATER_TRADE;
+			water += CityView::WATER_TRADE;
 		}
 		view_mut(cx, id).water = water;
 		changed
 	}
 
-	/// `void paint()`, slot 0x58 (0x00411610): where it is shown, its plan
+	/// `void on_redraw()`, slot 0x58 (0x00411610): where it is shown, its plan
 	/// chosen, cleared to black, its background and terrain, its close
 	/// button made in its box with the exit's pictures, and the roads, the
 	/// water and the city.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		if Window::shown(cx, id) == 0 {
 			return;
 		}
-		AerialView::choose_layout(cx, id);
-		// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and
+		CityView::determine_city_size(cx, id);
+		// Black: the original asks `JGLSys::screen_mask` (slot 0xb4) first and
 		// doesn't use the answer.
-		Form::clear(cx, id, 0x80000000);
-		AerialView::load_background(cx, id, false);
+		GraphicWindow::fill(cx, id, 0x80000000);
+		CityView::set_background_art(cx, id, false);
 		let background = view(cx, id).background.0;
 		cx.engine(|calls, ui| {
 			calls.with_sprite(background, |calls, s| {
-				let dest = &ui.windows.part::<Form>(id).surface;
-				s.draw_direct(calls.es(), Some(dest), 0, 0, None);
+				let dest = &ui.windows.part::<GraphicWindow>(id).surface;
+				s.draw_254(calls.es(), Some(dest), 0, 0, None);
 			});
 		});
 		let (terrain, water) = (view(cx, id).terrain, view(cx, id).water);
-		AerialView::draw_terrain(cx, id, terrain, water);
+		CityView::draw_water_art(cx, id, terrain, water);
 		let close = view(cx, id).close_button.id;
 		let close_box = view(cx, id).close_box;
 		let (left, top) = (close_box[0], close_box[1]);
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			close,
 			Some(STR_NONE),
@@ -491,21 +495,21 @@ impl AerialView {
 			0,
 		);
 		let exit = cx.ui.exit_x_sprites;
-		let button = cx.ui.windows.part_mut::<Button>(close);
+		let button = cx.ui.windows.part_mut::<FlatButton>(close);
 		for (image, sprite) in button.images.iter_mut().zip(exit) {
 			*image = Some(sprite);
 		}
-		dispatch::refresh(cx, close);
-		AerialView::plan_roads(cx, id);
-		AerialView::draw_roads(cx, id);
-		AerialView::draw_water(cx, id);
-		AerialView::draw_city(cx, id);
+		dispatch::redraw(cx, close);
+		CityView::plan_roads(cx, id);
+		CityView::draw_roads(cx, id);
+		CityView::draw_main_road(cx, id);
+		CityView::draw_city(cx, id);
 	}
 
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c (0x00415430): the building under
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c (0x00415430): the building under
 	/// the mouse named in a tip, with the city cursor and its sound, as the
 	/// mouse comes onto it; the arrow back off them.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
 		if pixel_under(cx, id, x, y) == 0xff {
 			arrow_back(cx, id);
@@ -521,11 +525,11 @@ impl AerialView {
 			return;
 		}
 		let font = font_get(cx, 0xc, 0);
-		let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+		let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 		surface.set_font(cx.es, font, None, None, None);
 		tooltip_hide(cx);
 		let temp = cx.es.temp_str.view().to_vec();
-		let width = Surface::text_width(cx, SurfaceAt::Form(id), Some(&temp)) as i32;
+		let width = Buffer::text_width(cx, SurfaceAt::Form(id), Some(&temp)) as i32;
 		// The tip's rectangle.
 		let mut rect = UiRect {
 			left: x,
@@ -537,7 +541,9 @@ impl AerialView {
 		if (0..cx.gs.scenario.building_count).contains(&now) {
 			let name = scenario::building(cx.gs, now).name.view().to_vec();
 			Window::show_tip(cx, id, Some(&name), Some(&rect));
-			if cx.gs.game.preferences & 0x80000 != 0 && view(cx, id).cursor_set == 0 {
+			if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR != 0
+				&& view(cx, id).cursor_set == 0
+			{
 				// The city cursor, the screen's thirteenth.
 				let (sprite, hot_x, hot_y) = (
 					cx.ui.cursor_sprites[13],
@@ -566,9 +572,9 @@ impl AerialView {
 		open_page(cx, b);
 	}
 
-	/// `void right_up(uint32_t, uint32_t)`, slot 0x80 (0x00415680): a right click on a building, as
+	/// `void on_right_click(uint32_t, uint32_t)`, slot 0x80 (0x00415680): a right click on a building, as
 	/// the left one.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
 		tooltip_hide(cx);
 		let b = pixel_under(cx, id, x, y) as i32;
@@ -584,48 +590,48 @@ impl AerialView {
 		if button != 2 {
 			return;
 		}
-		play_sound_effect(&mut cx.rules(), 7);
-		AerialView::release_art(cx, id);
-		dispatch::close(cx, id);
+		play_civ_sound(&mut cx.rules(), 7);
+		CityView::clean_memory(cx, id);
+		dispatch::hide(cx, id);
 	}
 
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c (0x00415750): Escape and Return
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c (0x00415750): Escape and Return
 	/// close it, as its button does but without the sound; another key
 	/// draws it again. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key != KEY_ESCAPE && key != KEY_RETURN {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return 1;
 		}
-		view_mut(cx, id).lot_override = [AerialView::EMPTY; 13 * 17];
-		AerialView::release_art(cx, id);
-		dispatch::close(cx, id);
+		view_mut(cx, id).lot_override = [CityView::EMPTY; 13 * 17];
+		CityView::clean_memory(cx, id);
+		dispatch::hide(cx, id);
 		1
 	}
 }
 
 /// The view's vtables, as its constructor and destructor write them.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(AERIAL_VIEW_VTABLE);
+	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CITY_VIEW_VTABLE);
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.surface_vtable
-		.vtable = civ3_base::vtable!(AERIAL_VIEW_SURFACE_VTABLE);
+		.buffer_vtable
+		.vtable = civ3_base::vtable!(CITY_VIEW_SURFACE_VTABLE);
 }
 
 /// The global view's static constructor (0x00406df0, which the C runtime's
 /// table of initialisers runs), and its destructor registered.
 pub fn aerial_view_static_init(cx: &mut UiCx<'_>) {
-	let id = cx.ui.aerial_view.id;
-	AerialView::construct(cx, id);
-	at_exit(cx, ExitDestroyer::AerialViewStaticDestruct);
+	let id = cx.ui.city_view.id;
+	CityView::construct(cx, id);
+	at_exit(cx, ExitDestroyer::CityViewStaticDestruct);
 }
 
 pub fn aerial_view_static_destruct(cx: &mut UiCx<'_>) {
-	let id = cx.ui.aerial_view.id;
-	AerialView::destruct(cx, id);
+	let id = cx.ui.city_view.id;
+	CityView::destruct(cx, id);
 }
 
 #[cfg(test)]

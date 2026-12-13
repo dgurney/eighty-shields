@@ -86,21 +86,21 @@ fn group_walks_its_rows_from_the_last() {
 	assert_eq!(next_name(&es, &mut empty), None);
 }
 
-/// Checks `TextFieldGroup` row additions (labels, limits, full at ten) and
+/// Checks `EditGroup` row additions (labels, limits, full at ten) and
 /// reset against `expected_group.txt`.
 #[test]
-fn text_field_group_adds() {
+fn edit_group_adds() {
+	use crate::edit_group::EditGroup;
 	use crate::list_box::ListBoxBase;
-	use crate::text_field_group::TextFieldGroup;
 	use std::fmt::Write as _;
 
 	fn show(cx: &mut UiCx<'_>, id: WindowId, what: &str, result: u32, o: &mut String) {
-		let state = TextFieldGroupState::of(&cx.ui.windows, id);
-		let unknown_84 = state.unknown_84;
+		let state = EditGroupState::of(&cx.ui.windows, id);
+		let selected_color = state.selected_color;
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		write!(
 			o,
-			"{what} -> {result}: rows {} index {} 84 {unknown_84}:",
+			"{what} -> {result}: rows {} index {} selected_color {selected_color}:",
 			rows.list.count, rows.list.index
 		)
 		.unwrap();
@@ -117,9 +117,9 @@ fn text_field_group_adds() {
 			.unwrap();
 		}
 		write!(o, " |").unwrap();
-		let state = TextFieldGroupState::of(&cx.ui.windows, id);
+		let state = EditGroupState::of(&cx.ui.windows, id);
 		for k in 0..10 {
-			let label = state.labels[k]
+			let label = state.default_text[k]
 				.as_deref()
 				.map_or("-".to_string(), |l| String::from_utf8_lossy(l).into_owned());
 			write!(o, " {label}:{}", state.limits[k]).unwrap();
@@ -130,24 +130,25 @@ fn text_field_group_adds() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Box::new(InterfaceState::new(&mut es));
-	let id = ui.windows.make::<TextFieldGroup>(&mut es).id;
+	let id = ui.windows.make::<EditGroup>(&mut es).id;
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 	let o = &mut String::new();
-	TextFieldGroup::construct(cx, id);
+	EditGroup::construct(cx, id);
 	show(cx, id, "made", 0, o);
-	let r = TextFieldGroupState::add(cx, id, Some(b"Name"), Some(b"Caesar"), 20);
+	let r = EditGroupState::add_edit(cx, id, Some(b"Name"), Some(b"Caesar"), 20);
 	show(cx, id, "add", r, o);
-	let r = TextFieldGroupState::add(cx, id, Some(b"Leader"), None, 7);
+	let r = EditGroupState::add_edit(cx, id, Some(b"Leader"), None, 7);
 	show(cx, id, "add", r, o);
-	let r = TextFieldGroupState::add(cx, id, Some(b"Title"), Some(b"Emperor"), 12);
+	let r = EditGroupState::add_edit(cx, id, Some(b"Title"), Some(b"Emperor"), 12);
 	show(cx, id, "add", r, o);
 	for _ in 0..8 {
-		let r = TextFieldGroupState::add(cx, id, Some(b"x"), Some(b"y"), 3);
+		let r = EditGroupState::add_edit(cx, id, Some(b"x"), Some(b"y"), 3);
 		show(cx, id, "fill", r, o);
 	}
-	TextFieldGroupState::reset_fields(cx, id);
+	cx.ui.edit_group_default_selected_color = 0xff00;
+	EditGroupState::close(cx, id);
 	show(cx, id, "reset", 0, o);
-	let r = TextFieldGroupState::add(cx, id, Some(b"Again"), Some(b"z"), 9);
+	let r = EditGroupState::add_edit(cx, id, Some(b"Again"), Some(b"z"), 9);
 	show(cx, id, "add after reset", r, o);
 	assert_eq!(*o, include_str!("expected_group.txt"));
 }

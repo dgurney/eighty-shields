@@ -9,9 +9,13 @@ use crate::state::UiCx;
 impl Window {
 	/// (0x006033e0) The pointer captured by the window, in `requested`, or
 	/// in its area: confined while the window's host has the focus.
-	pub fn capture(cx: &mut UiCx<'_>, id: WindowId, requested: Option<&mut UiRect>) -> u32 {
+	pub fn set_mouse_confines(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		requested: Option<&mut UiRect>,
+	) -> u32 {
 		match requested {
-			Some(requested) => cx.ui.window_capture_state = *requested,
+			Some(requested) => cx.ui.mouse_confines_rect = *requested,
 			None => {
 				let w = cx.ui.windows.window(id);
 				let mut bounds = UiRect {
@@ -21,10 +25,10 @@ impl Window {
 					bottom: w.area_bottom,
 				};
 				Window::invalidate(cx, id, &mut bounds);
-				cx.ui.window_capture_state = bounds;
+				cx.ui.mouse_confines_rect = bounds;
 			}
 		}
-		cx.ui.window_captured = Some(id);
+		cx.ui.mouse_confines_window = Some(id);
 		if Window::shown(cx, id) == 0 {
 			return 0;
 		}
@@ -39,10 +43,10 @@ impl Window {
 }
 
 impl Window {
-	pub fn release_capture(cx: &mut UiCx<'_>, id: WindowId) {
-		if cx.ui.window_captured == Some(id) {
+	pub fn clear_mouse_confines(cx: &mut UiCx<'_>, id: WindowId) {
+		if cx.ui.mouse_confines_window == Some(id) {
 			input::confine_cursor(false);
-			cx.ui.window_captured = None;
+			cx.ui.mouse_confines_window = None;
 		}
 	}
 }

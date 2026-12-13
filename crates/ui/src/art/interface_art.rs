@@ -6,20 +6,20 @@ use civ3_base::FixedString;
 use civ3_base::crt::strings::read_decimal;
 use civ3_base::literals::source::{STR_NONE, STR_PEDIA_ICONS, STR_PEDIA_ICONS_MISSING_ENTRY};
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontTable;
+use civ3_engine::drawing::FontFamily;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::snippets::text_param_string;
-use civ3_engine::sprites::shade_tables_make;
+use civ3_engine::sprites::load_civ3_color_tables;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario;
 
 use crate::art_loader::{Art, copy_art_line, copy_from};
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
-use crate::interface_art::ImprovementArt;
-use crate::main_screen::MainGui;
+use crate::interface_art::BuildingIcon;
+use crate::main_screen::GameInterface;
 use crate::popup::error_message::error_message;
 use crate::state::UiCx;
 
@@ -87,52 +87,60 @@ const CULTURE_GROUPS: [&[u8]; 5] = [b"AMER", b"EURO", b"ROMAN", b"MIDEAST", b"AS
 
 /// The font table's static constructor and its exit destructor.
 pub fn font_table_static_initialize(cx: &mut UiCx<'_>) {
-	cx.ui.font_table = DrawingFontTable::default();
+	cx.ui.font_table = FontFamily::default();
 	at_exit(cx, ExitDestroyer::FontTableStaticDestroy);
 }
 
 pub fn font_table_static_destroy(cx: &mut UiCx<'_>) {
-	cx.ui.font_table = DrawingFontTable::default();
+	cx.ui.font_table = FontFamily::default();
+}
+
+fn load_color_tables(cx: &mut UiCx<'_>) {
+	cx.gs.scenario.explosion_palette = None;
+	let path = Art::resolve(cx, source_literals::STR_EXPLOSION_PALETTE);
+	let mut tables = cx.gs.scenario.explosion_palette.take();
+	load_civ3_color_tables(cx, &mut tables, &path);
+	cx.gs.scenario.explosion_palette = tables;
 }
 
 /// (0x0054b9a0) The art that the start-up loads before the main menu: the
 /// title's and popups', the explosions' shade tables made anew, the shared
 /// controls' and the cursors'.
-pub fn startup_load_art(cx: &mut UiCx<'_>) {
-	crate::screens::front_end::title_load_art(cx);
-	cx.gs.scenario.explosion_palette = None;
-	let path = Art::resolve(cx, source_literals::STR_EXPLOSION_PALETTE);
-	let mut tables = cx.gs.scenario.explosion_palette.take();
-	shade_tables_make(cx, &mut tables, &path);
-	cx.gs.scenario.explosion_palette = tables;
-	crate::controls::control_art::controls_load_art(cx);
-	crate::controls::control_art::cursors_load_art(cx);
+pub fn load_necessary_sprites(cx: &mut UiCx<'_>) {
+	crate::screens::front_end::load_interface(cx);
+	load_color_tables(cx);
+	crate::controls::control_art::load_icons(cx);
+	crate::controls::control_art::load_cursors(cx);
 }
 
 /// (0x0054b9f0) The interface's art, loaded at the start and after a
 /// scenario loads.
-pub fn interface_load_art(cx: &mut UiCx<'_>) {
-	startup_load_art(cx);
-	cities_load_art(cx);
-	domestic_load_aux_icon(cx);
-	cities_load_icons(cx);
-	movement_leds_load(cx);
-	foreign_advisor_load_art(cx);
-	improvement_art_load(cx, None);
-	crate::map::map_renderer::load_images(cx);
-	units_load_art(cx);
+pub fn load_misc_sprites(cx: &mut UiCx<'_>) {
+	load_necessary_sprites(cx);
+	load_city_art(cx);
+	load_advisor_icons(cx);
+	load_espionage_icons(cx);
+	load_movement_icons(cx);
+	load_foreign_art(cx);
+	load_dependent_sprites(cx);
+}
+
+fn load_dependent_sprites(cx: &mut UiCx<'_>) {
+	load_building_icons(cx, None);
+	crate::map::map_renderer::load_sprites(cx);
+	load_unit_icons(cx);
 }
 
 /// (0x005497d0) The cities' pictures, for each of the five culture groups:
 /// Art\Cities\r<group>.pcx's three sizes by four eras and <group>WALL.pcx's
 /// walls by era; and Art\Cities\destroy.pcx's three.
-pub fn cities_load_art(cx: &mut UiCx<'_>) {
+pub fn load_city_art(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
-	cities_load_art_with(cx, &mut art);
+	load_city_art_with(cx, &mut art);
 	art.end(cx);
 }
 
-fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
+fn load_city_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	for (group, culture) in (0u32..).zip(CULTURE_GROUPS) {
 		let mut name = b"Art\\Cities\\r".to_vec();
 		name.extend_from_slice(culture);
@@ -181,14 +189,14 @@ fn cities_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 /// (0x0054a2c0) The units' icons of Art\units\units_32.PCX, 33 pixels
 /// apart, made anew where the scenario has unit types; and the six pictures
 /// each of planes.pcx and s_planes.pcx.
-pub fn units_load_art(cx: &mut UiCx<'_>) {
+pub fn load_unit_icons(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
-	units_load_art_with(cx, &mut art);
+	load_unit_icons_with(cx, &mut art);
 	art.end(cx);
 }
 
-fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	units_free_icons(cx);
+fn load_unit_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
+	unload_unit_icons(cx);
 	if cx.gs.scenario.unit_type_count != 0 {
 		let path = Art::resolve(cx, source_literals::STR_UNITS_32);
 		art.read(cx, &path);
@@ -230,7 +238,7 @@ fn units_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 
 /// The units' icons deleted through their vector deleting destructor
 /// (flags 3: an array, freed).
-pub(crate) fn units_free_icons(cx: &mut UiCx<'_>) {
+pub(crate) fn unload_unit_icons(cx: &mut UiCx<'_>) {
 	if let Some(icons) = cx.ui.unit_icons.take() {
 		for &sprite in icons.iter().rev() {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
@@ -242,13 +250,13 @@ pub(crate) fn units_free_icons(cx: &mut UiCx<'_>) {
 
 /// (0x0054ac00) The domestic advisor's treasury icon, of
 /// art\Advisors\domestic_icons_aux.pcx.
-pub fn domestic_load_aux_icon(cx: &mut UiCx<'_>) {
+pub fn load_advisor_icons(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
-	domestic_load_aux_icon_with(cx, &mut art);
+	load_advisor_icons_with(cx, &mut art);
 	art.end(cx);
 }
 
-fn domestic_load_aux_icon_with(cx: &mut UiCx<'_>, art: &mut Art) {
+fn load_advisor_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	let path = Art::resolve(cx, source_literals::STR_DOMESTIC_ICONS_AUX);
 	if !Art::changed(&path, &mut cx.ui.loaded_domestic_aux_icon) {
 		return;
@@ -261,13 +269,13 @@ fn domestic_load_aux_icon_with(cx: &mut UiCx<'_>, art: &mut Art) {
 
 /// (0x0054acd0) The foreign advisor's: its three tabs of foreignTAB.pcx and
 /// the three states of MoreCivs_but.pcx.
-pub fn foreign_advisor_load_art(cx: &mut UiCx<'_>) {
+pub fn load_foreign_art(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
-	foreign_advisor_load_art_with(cx, &mut art);
+	load_foreign_art_with(cx, &mut art);
 	art.end(cx);
 }
 
-fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
+fn load_foreign_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	let path = Art::resolve(cx, source_literals::STR_FOREIGN_TABS);
 	if Art::changed(&path, &mut cx.ui.loaded_foreign_tabs) {
 		art.read(cx, &path);
@@ -292,22 +300,21 @@ fn foreign_advisor_load_art_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	}
 }
 
-/// (0x0054b780) The three icons of art\Cities\city icons.pcx [what: not
-/// known].
-pub fn cities_load_icons(cx: &mut UiCx<'_>) {
+/// (0x0054b780) The spy, capital, and embassy from `art\Cities\city icons.pcx`.
+pub fn load_espionage_icons(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
-	cities_load_icons_with(cx, &mut art);
+	load_espionage_icons_with(cx, &mut art);
 	art.end(cx);
 }
 
-fn cities_load_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
-	let name = cx.ui.city_icons_file.get();
+fn load_espionage_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
+	let name = cx.ui.espionage_icons_file.get();
 	let path = Art::resolve(cx, name);
-	if !Art::changed(&path, &mut cx.ui.loaded_city_icons) {
+	if !Art::changed(&path, &mut cx.ui.loaded_espionage_icons) {
 		return;
 	}
 	art.read(cx, &path);
-	for (k, sprite) in (0..).zip(cx.ui.city_icon_sprites) {
+	for (k, sprite) in (0..).zip(cx.ui.espionage_icons) {
 		art.cut(cx, sprite, 1 + k * 0x13, 1, 0x12, 0x12, 1);
 	}
 	art.release(cx);
@@ -315,13 +322,13 @@ fn cities_load_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
 
 /// (0x0054b890) The units' movement LEDs' three states, of
 /// art\interface\MovementLED.pcx, cut only where it is read.
-pub fn movement_leds_load(cx: &mut UiCx<'_>) {
+pub fn load_movement_icons(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
-	movement_leds_load_with(cx, &mut art);
+	load_movement_icons_with(cx, &mut art);
 	art.end(cx);
 }
 
-fn movement_leds_load_with(cx: &mut UiCx<'_>, art: &mut Art) {
+fn load_movement_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
 	let path = Art::resolve(cx, source_literals::STR_MOVEMENT_LEDS);
 	if !Art::changed(&path, &mut cx.ui.loaded_movement_leds) {
 		return;
@@ -335,8 +342,8 @@ fn movement_leds_load_with(cx: &mut UiCx<'_>, art: &mut Art) {
 }
 
 /// (0x0054c5c0) The improvements' art destroyed and freed.
-pub fn improvement_art_free(cx: &mut UiCx<'_>) {
-	if let Some(records) = cx.ui.improvement_art.take() {
+pub fn unload_building_icons(cx: &mut UiCx<'_>) {
+	if let Some(records) = cx.ui.building_icons.take() {
 		for record in records.into_iter().rev() {
 			record.destruct(cx.es);
 		}
@@ -345,31 +352,31 @@ pub fn improvement_art_free(cx: &mut UiCx<'_>) {
 
 /// (0x0054bef0) The buildings' art made anew from `file` (Text\PediaIcons.txt
 /// where it is none), a record per building: its #ICON_<key> entry's kind
-/// (SINGLE, ERA or CULTURE), its number where the next line starts with a
+/// (SINGLE, ERA or CULTURE), its sprite row where the next line starts with a
 /// digit, and its large then small pictures' paths, a line each (a line
 /// that starts with '#' or is empty, none). An entry not found is an error
 /// box (PEDIAICONS_MISSING_ENTRY, of Text\PediaIcons.txt whatever `file`
 /// is) and a single record without pictures.
-pub fn improvement_art_load(cx: &mut UiCx<'_>, file: Option<&[u8]>) {
+pub fn load_building_icons(cx: &mut UiCx<'_>, file: Option<&[u8]>) {
 	let mut reader = TextReader::new();
 	// The scratch surface the original constructs (and nothing uses), where
 	// its frame has it.
-	let mut surface = Surface::new(cx);
-	improvement_art_load_with(cx, file, &mut reader);
+	let mut surface = Buffer::new(cx);
+	load_building_icons_with(cx, file, &mut reader);
 	surface.destruct(cx);
 	reader.destruct();
 }
 
-fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mut TextReader) {
+fn load_building_icons_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mut TextReader) {
 	reader.init(0x400);
 	let name = file.unwrap_or(STR_PEDIA_ICONS).to_vec();
-	improvement_art_free(cx);
+	unload_building_icons(cx);
 	let count = cx.gs.scenario.building_count;
 	if count != 0 {
-		let records: Vec<ImprovementArt> = (0..count.max(0))
-			.map(|_| ImprovementArt::new(cx.es))
+		let records: Vec<BuildingIcon> = (0..count.max(0))
+			.map(|_| BuildingIcon::new(cx.es))
 			.collect();
-		cx.ui.improvement_art = Some(records);
+		cx.ui.building_icons = Some(records);
 	}
 	for k in 0..cx.gs.scenario.building_count {
 		let mut key = b"ICON_".to_vec();
@@ -382,7 +389,7 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 			text_param_string(cx.es, 0, &list, -1, -1);
 			text_param_string(cx.es, 1, &entry, -1, -1);
 			error_message(cx, STR_PEDIA_ICONS_MISSING_ENTRY, 1);
-			ImprovementArt::init(cx, k, ImprovementArt::SINGLE, k);
+			BuildingIcon::init(cx, k, BuildingIcon::SINGLE, k);
 		} else {
 			read_record(cx, reader, k);
 		}
@@ -391,44 +398,39 @@ fn improvement_art_load_with(cx: &mut UiCx<'_>, file: Option<&[u8]>, reader: &mu
 }
 
 /// Record `k`'s entry of the file, after its #ICON_ line: its kind's line,
-/// then its number and names.
+/// then its sprite row and file names.
 fn read_record(cx: &mut UiCx<'_>, reader: &mut TextReader, k: i32) {
 	let kind = match &line_or_empty(reader.read_line())[..] {
-		b"SINGLE" => ImprovementArt::SINGLE,
-		b"ERA" => ImprovementArt::BY_ERA,
-		b"CULTURE" => ImprovementArt::BY_CULTURE,
+		b"SINGLE" => BuildingIcon::SINGLE,
+		b"ERA" => BuildingIcon::BY_ERA,
+		b"CULTURE" => BuildingIcon::BY_CULTURE,
 		_ => return,
 	};
 	let line = line_or_empty(reader.read_line());
 	let first = init(cx, reader, kind, k, line);
 	let count = match kind {
-		ImprovementArt::SINGLE => 1,
-		ImprovementArt::BY_ERA => cx.gs.scenario.era_count,
-		_ => ImprovementArt::CULTURES as i32,
+		BuildingIcon::SINGLE => 1,
+		BuildingIcon::BY_ERA => cx.gs.scenario.era_count,
+		_ => BuildingIcon::CULTURES as i32,
 	};
 	names(cx, reader, k, first, count);
-	if kind == ImprovementArt::SINGLE {
-		record(cx, k).unknown_08 = 0;
+	if kind == BuildingIcon::SINGLE {
+		record(cx, k).fixed_picture_index = 0;
 	}
 }
 
-fn record<'a>(cx: &'a mut UiCx<'_>, k: i32) -> &'a mut ImprovementArt {
-	&mut cx
-		.ui
-		.improvement_art
-		.as_mut()
-		.expect("the records are made")[k as u32 as usize]
+fn record<'a>(cx: &'a mut UiCx<'_>, k: i32) -> &'a mut BuildingIcon {
+	&mut cx.ui.building_icons.as_mut().expect("the records are made")[k as u32 as usize]
 }
 
-/// The record's set-up for its kind: the number is the line's where it
-/// starts with a digit (the next line then the first picture's), else the
-/// building's index.
+/// A digit at the beginning of the line selects a sprite row. Without the
+/// optional row the same line gives the first picture's path.
 fn init(cx: &mut UiCx<'_>, reader: &mut TextReader, kind: i32, k: i32, at: Vec<u8>) -> Vec<u8> {
 	if cstr::view(&at).first().is_some_and(u8::is_ascii_digit) {
-		ImprovementArt::init(cx, k, kind, read_decimal(&at));
+		BuildingIcon::init(cx, k, kind, read_decimal(&at));
 		return line_or_empty(reader.read_line());
 	}
-	ImprovementArt::init(cx, k, kind, k);
+	BuildingIcon::init(cx, k, kind, k);
 	at
 }
 
@@ -458,7 +460,7 @@ fn names(cx: &mut UiCx<'_>, reader: &mut TextReader, k: i32, first: Vec<u8>, n: 
 
 /// A name at `i` of the record's large or small array, which `init` made
 /// of the count the names are read by.
-fn set_name(record: &mut ImprovementArt, large: bool, i: i32, name: Vec<u8>) {
+fn set_name(record: &mut BuildingIcon, large: bool, i: i32, name: Vec<u8>) {
 	let table = if large {
 		&mut record.large
 	} else {
@@ -467,21 +469,21 @@ fn set_name(record: &mut ImprovementArt, large: bool, i: i32, name: Vec<u8>) {
 	table.as_mut().expect("init made the record's names")[i as u32 as usize] = Some(name);
 }
 
-impl ImprovementArt {
-	/// (0x0054bba0) Record `k`'s set-up for `kind`: its kind and number,
-	/// its unknown_08 -1, and for the three kinds its arrays of names of
+impl BuildingIcon {
+	/// (0x0054bba0) Record `k`'s set-up for `kind`: its kind and sprite row,
+	/// its fixed_picture_index -1, and for the three kinds its arrays of names of
 	/// one, of the scenario's eras and of the culture groups, null; an era's
 	/// array is made only where the scenario has eras.
-	pub fn init(cx: &mut UiCx<'_>, k: i32, kind: i32, number: i32) {
+	pub fn init(cx: &mut UiCx<'_>, k: i32, kind: i32, sprite_index: i32) {
 		let eras = cx.gs.scenario.era_count;
 		let r = record(cx, k);
 		r.kind = kind;
-		r.number = number;
-		r.unknown_08 = -1;
+		r.sprite_index = sprite_index;
+		r.fixed_picture_index = -1;
 		let count = match kind {
-			ImprovementArt::SINGLE => Some(1),
-			ImprovementArt::BY_ERA => (eras != 0).then_some(eras.max(0) as usize),
-			ImprovementArt::BY_CULTURE => Some(ImprovementArt::CULTURES as usize),
+			BuildingIcon::SINGLE => Some(1),
+			BuildingIcon::BY_ERA => (eras != 0).then_some(eras.max(0) as usize),
+			BuildingIcon::BY_CULTURE => Some(BuildingIcon::CULTURES as usize),
 			_ => None,
 		};
 		if let Some(count) = count {
@@ -495,12 +497,12 @@ impl ImprovementArt {
 	/// era or culture group past the record's names (a culture group past
 	/// the editor's five) has none, where the original reads past the
 	/// array.
-	pub fn path(cx: &mut UiCx<'_>, k: i32, player: i32, large: bool) -> Vec<u8> {
+	pub fn file_name(cx: &mut UiCx<'_>, k: i32, player: i32, large: bool) -> Vec<u8> {
 		let kind = record(cx, k).kind;
 		let index = match kind {
-			ImprovementArt::SINGLE => 0,
-			ImprovementArt::BY_ERA => cx.gs.players[player as u32 as usize].era.max(0),
-			ImprovementArt::BY_CULTURE => {
+			BuildingIcon::SINGLE => 0,
+			BuildingIcon::BY_ERA => cx.gs.players[player as u32 as usize].era.max(0),
+			BuildingIcon::BY_CULTURE => {
 				let race = cx.gs.players[player as u32 as usize].race;
 				scenario::civilization(cx.gs, race).culture_group.max(0)
 			}
@@ -519,11 +521,11 @@ impl ImprovementArt {
 	/// names, the large one of 128 by 128 or the small one of 32 by 32, cut
 	/// into its sprite, which it returns. The surface it is read into is a
 	/// surface of the original's frame, destroyed as it returns.
-	pub fn load_icon(cx: &mut UiCx<'_>, k: i32, player: i32, large: bool) -> SpriteRef {
-		let mut surface = Surface::new(cx);
-		let path = ImprovementArt::path(cx, k, player, large);
+	pub fn get_sprite(cx: &mut UiCx<'_>, k: i32, player: i32, large: bool) -> SpriteRef {
+		let mut surface = Buffer::new(cx);
+		let path = BuildingIcon::file_name(cx, k, player, large);
 		let file = Scenario::resolve(&mut cx.rules(), &path, true).to_vec();
-		surface.read_pcx(cx, &file, None, 0, 0x100, Surface::OWN_PALETTE_MODE);
+		surface.load_pcx(cx, &file, None, 0, 0x100, Buffer::OWN_PALETTE_MODE);
 		let size = if large { 0x80 } else { 0x20 };
 		let sprite = record(cx, k).sprite.0;
 		copy_from(cx, sprite, &mut surface, 0, 0, size, size, 1, 1);
@@ -532,27 +534,32 @@ impl ImprovementArt {
 	}
 }
 
-impl MainGui {
+impl GameInterface {
 	/// (0x00556670) The main screen's interface's art: Text\labels.txt's
 	/// #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of
 	/// art\interface and art\multiplayer it cuts into its sprites, each read
 	/// only where the scenario resolves it to another path than the one it
 	/// read last.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn load_resources(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut art = Art::new(cx);
 		let mut reader = TextReader::new();
-		MainGui::load_art_with(cx, id, &mut art, &mut reader);
+		GameInterface::load_resources_with(cx, id, &mut art, &mut reader);
 		reader.destruct();
 		art.end(cx);
 	}
 
-	fn load_art_with(cx: &mut UiCx<'_>, id: WindowId, art: &mut Art, reader: &mut TextReader) {
+	fn load_resources_with(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		art: &mut Art,
+		reader: &mut TextReader,
+	) {
 		let labels = Art::resolve(cx, source_literals::STR_MAIN_GUI_LABELS.get());
 		if Art::changed(
 			&labels,
-			&mut cx.ui.windows.part_mut::<MainGui>(id).loaded_labels,
+			&mut cx.ui.windows.part_mut::<GameInterface>(id).loaded_labels,
 		) {
-			for label in &mut cx.ui.windows.part_mut::<MainGui>(id).labels {
+			for label in &mut cx.ui.windows.part_mut::<GameInterface>(id).labels {
 				label.data_mut()[0] = 0;
 			}
 			reader.init(0x104);
@@ -561,7 +568,7 @@ impl MainGui {
 				Some(&labels),
 				Some(source_literals::STR_INTERFACE_LABELS),
 			) {
-				for label in &mut cx.ui.windows.part_mut::<MainGui>(id).labels[..26] {
+				for label in &mut cx.ui.windows.part_mut::<GameInterface>(id).labels[..26] {
 					copy_art_line(label, &line_or_empty(reader.read_line()));
 				}
 			}
@@ -570,14 +577,14 @@ impl MainGui {
 				Some(&labels),
 				Some(source_literals::STR_UNIT_ACTIONS),
 			) {
-				for action in &mut cx.ui.windows.part_mut::<MainGui>(id).unit_actions[..59] {
+				for action in &mut cx.ui.windows.part_mut::<GameInterface>(id).unit_actions[..59] {
 					copy_art_line(action, &line_or_empty(reader.read_line()));
 				}
 			}
 			reader.close();
 		}
-		fn gui_of<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainGui {
-			cx.ui.windows.part_mut::<MainGui>(id)
+		fn gui_of<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GameInterface {
+			cx.ui.windows.part_mut::<GameInterface>(id)
 		}
 		let image =
 			|cx: &mut UiCx<'_>, k: u32| -> SpriteRef { gui_of(cx, id).images[k as usize].0 };
@@ -585,7 +592,7 @@ impl MainGui {
 		let load = |cx: &mut UiCx<'_>,
 		            art: &mut Art,
 		            name: &[u8],
-		            loaded: fn(&mut MainGui) -> &mut FixedString<0x104>|
+		            loaded: fn(&mut GameInterface) -> &mut FixedString<0x104>|
 		 -> bool {
 			let path = Art::resolve(cx, name);
 			if !Art::changed(&path, loaded(gui_of(cx, id))) {
@@ -599,11 +606,11 @@ impl MainGui {
 		}) {
 			for row in 0..3u32 {
 				let y = 1 + row as i32 * 0x3c;
-				let s = image(cx, MainGui::MENU_FIRST_IMAGES + row);
+				let s = image(cx, GameInterface::MENU_FIRST_IMAGES + row);
 				art.cut(cx, s, 1, y, 0x24, 0x1e, 0);
-				let s = image(cx, MainGui::MENU_SECOND_IMAGES + row);
+				let s = image(cx, GameInterface::MENU_SECOND_IMAGES + row);
 				art.cut(cx, s, 0x25, y, 0x24, 0x1e, 0);
-				let s = image(cx, MainGui::MENU_THIRD_IMAGES + row);
+				let s = image(cx, GameInterface::MENU_THIRD_IMAGES + row);
 				art.cut(cx, s, 0x4a, y, 0x22, 0x1e, 0);
 			}
 			art.release(cx);
@@ -611,11 +618,11 @@ impl MainGui {
 		if load(cx, art, source_literals::STR_MENU_BUTTONS_ALPHA, |g| {
 			&mut g.loaded_menu_buttons[1]
 		}) {
-			let s = image(cx, MainGui::MENU_ALPHA_IMAGES);
+			let s = image(cx, GameInterface::MENU_ALPHA_IMAGES);
 			art.cut(cx, s, 1, 1, 0x24, 0x1e, 0);
-			let s = image(cx, MainGui::MENU_ALPHA_IMAGES + 1);
+			let s = image(cx, GameInterface::MENU_ALPHA_IMAGES + 1);
 			art.cut(cx, s, 0x25, 1, 0x24, 0x1e, 0);
-			let s = image(cx, MainGui::MENU_ALPHA_IMAGES + 2);
+			let s = image(cx, GameInterface::MENU_ALPHA_IMAGES + 2);
 			art.cut(cx, s, 0x4a, 1, 0x22, 0x1e, 0);
 			art.release(cx);
 		}
@@ -626,7 +633,7 @@ impl MainGui {
 			}
 			art.read(cx, &path);
 			let (h, w) = (art.height(cx), art.width(cx));
-			let s = image(cx, MainGui::BOX_IMAGES + k);
+			let s = image(cx, GameInterface::BOX_IMAGES + k);
 			art.cut(cx, s, 0, 0, w, h, 0);
 			art.release(cx);
 		}
@@ -634,12 +641,12 @@ impl MainGui {
 			(
 				source_literals::STR_NEXT_TURN_COLOR,
 				0usize,
-				MainGui::NEXT_TURN_IMAGES,
+				GameInterface::NEXT_TURN_IMAGES,
 			),
 			(
 				source_literals::STR_NEXT_TURN_ALPHA,
 				1,
-				MainGui::NEXT_TURN_ALPHA_IMAGES,
+				GameInterface::NEXT_TURN_ALPHA_IMAGES,
 			),
 		] {
 			let path = Art::resolve(cx, name);
@@ -658,17 +665,17 @@ impl MainGui {
 			(
 				source_literals::STR_NORM_BUTTONS,
 				0usize,
-				MainGui::COMMAND_IMAGES,
+				GameInterface::COMMAND_IMAGES,
 			),
 			(
 				source_literals::STR_ROLLOVER_BUTTONS,
 				2,
-				MainGui::COMMAND_IMAGES + MainGui::COMMAND_ROW,
+				GameInterface::COMMAND_IMAGES + GameInterface::COMMAND_ROW,
 			),
 			(
 				source_literals::STR_HIGHLIGHTED_BUTTONS,
 				3,
-				MainGui::COMMAND_IMAGES + 2 * MainGui::COMMAND_ROW,
+				GameInterface::COMMAND_IMAGES + 2 * GameInterface::COMMAND_ROW,
 			),
 		] {
 			let path = Art::resolve(cx, name);
@@ -677,7 +684,7 @@ impl MainGui {
 			}
 			art.read(cx, &path);
 			let (w, h) = (art.width(cx) / 8, art.height(cx) / 10);
-			for k in 0..MainGui::COMMAND_ROW {
+			for k in 0..GameInterface::COMMAND_ROW {
 				let s = image(cx, first + k);
 				art.cut(cx, s, (k % 8) as i32 * w, (k / 8) as i32 * h, w, h, 0);
 			}
@@ -687,7 +694,7 @@ impl MainGui {
 			&mut g.loaded_buttons[1]
 		}) {
 			let (w, h) = (art.width(cx) / 8, art.height(cx) / 10);
-			let s = image(cx, MainGui::ALPHA_IMAGE);
+			let s = image(cx, GameInterface::ALPHA_IMAGE);
 			art.cut(cx, s, 0, 0, w, h, 0);
 			art.release(cx);
 		}
@@ -695,7 +702,7 @@ impl MainGui {
 			&mut g.loaded_global_warming
 		}) {
 			for k in 0..3u32 {
-				let s = image(cx, MainGui::GLOBAL_WARMING_IMAGES + k);
+				let s = image(cx, GameInterface::GLOBAL_WARMING_IMAGES + k);
 				art.cut(cx, s, 1 + k as i32 * 0x25, 1, 0x24, 0x24, 1);
 			}
 			art.release(cx);
@@ -707,7 +714,7 @@ impl MainGui {
 		let path = Art::resolve(cx, source_literals::STR_CONSOLE_BUTTONS);
 		art.read(cx, &path);
 		for k in 0..3u32 {
-			let s = image(cx, MainGui::CONSOLE_IMAGES + k);
+			let s = image(cx, GameInterface::CONSOLE_IMAGES + k);
 			art.cut(cx, s, 1 + k as i32 * 0x10, 1, 0xf, 0xf, 1);
 		}
 		let cycle_files = [
@@ -722,7 +729,8 @@ impl MainGui {
 				continue;
 			}
 			art.read(cx, &path);
-			let part = |cx: &mut UiCx<'_>, n: u32| image(cx, MainGui::CYCLE_IMAGES + 4 * n + k);
+			let part =
+				|cx: &mut UiCx<'_>, n: u32| image(cx, GameInterface::CYCLE_IMAGES + 4 * n + k);
 			let s = part(cx, 0);
 			art.cut(cx, s, 0x3a, 0x1d, 0xe, 0x1c, 1);
 			let s = part(cx, 1);
@@ -736,7 +744,7 @@ impl MainGui {
 			}
 			art.release(cx);
 		}
-		let list = |cx: &mut UiCx<'_>, k: u32| image(cx, MainGui::PLAYER_LIST_IMAGES + k);
+		let list = |cx: &mut UiCx<'_>, k: u32| image(cx, GameInterface::PLAYER_LIST_IMAGES + k);
 		if load(cx, art, source_literals::STR_PLAYER_LIST_PARTS, |g| {
 			&mut g.loaded_player_list_parts
 		}) {

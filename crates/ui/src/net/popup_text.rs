@@ -7,9 +7,9 @@ use crate::popup::GamePopup;
 use crate::state::UiCx;
 
 /// The popup's text of the script's `key`, through the base game popup's
-/// slot (`GamePopup::set_script_text`, called by name) whatever the
+/// slot (`GamePopup::start_popup`, called by name) whatever the
 /// popup's class.
 pub fn set_base_script_text(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8], flags: u32) {
 	let script = cx.ui.script_path.view().to_vec();
-	GamePopup::set_script_text(cx, popup, &script, key, -1, None, flags, None);
+	GamePopup::start_popup(cx, popup, &script, key, -1, None, flags, None);
 }

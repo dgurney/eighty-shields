@@ -4,7 +4,7 @@
 
 use civ3_base::text::until_nul;
 
-use crate::snippets::{SnippetPicker, snippet_state};
+use crate::snippets::{SnippetComboBox, snippet_state};
 use crate::state::EngineState;
 
 /// Where `text`'s first digit is, before its NUL, or none.
@@ -73,7 +73,7 @@ pub fn text_param_link(es: &mut EngineState, index: u32, source: &[u8], target: 
 pub fn text_param_list(
 	es: &mut EngineState,
 	index: u32,
-	list: Option<SnippetPicker>,
+	list: Option<SnippetComboBox>,
 	target: i32,
 ) -> u32 {
 	if index >= snippet_state::TEXT_COUNT || list.is_none() {

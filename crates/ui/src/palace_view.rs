@@ -5,12 +5,12 @@
 
 use civ3_base::Fields;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// `civ3::PalacePlace`: a part's place on the Palace View's picture, from
@@ -37,7 +37,7 @@ civ3_base::pointer_layout!(PalaceIndex);
 #[save(none)]
 pub struct PalaceView {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
 	pub palace: Option<PalaceIndex>,
@@ -45,10 +45,10 @@ pub struct PalaceView {
 	pub close_box: [i32; 4],
 	/// 0x0588, id 5
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x0c5c, ids 0..4
 	#[hash(skip)]
-	pub style_buttons: [Embedded<Button>; 5],
+	pub style_buttons: [Embedded<FlatButton>; 5],
 	/// 0x2e80, up / hover / active per style
 	#[hash(skip)]
 	pub style_pictures: [Held<Sprite>; 15],
@@ -61,7 +61,7 @@ pub struct PalaceView {
 	pub style_sprites: [Option<Vec<SpriteRef>>; 5],
 	/// 0x3154, hit-test surface of selectable parts
 	#[hash(skip)]
-	pub surface: Held<Surface>,
+	pub surface: Held<Buffer>,
 	/// 0x340c, per part, of the heap, or null
 	#[hash(skip)]
 	pub places: Option<Vec<PalacePlace>>,
@@ -93,9 +93,9 @@ impl PalaceView {
 impl WindowClass for PalaceView {
 	const CLASS: ClassId = ClassId::PalaceView;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let close_button = windows.make::<Button>(es);
-		let style_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let form = GraphicWindow::zeroed(windows, es);
+		let close_button = windows.make::<FlatButton>(es);
+		let style_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let style_pictures = std::array::from_fn(|_| sprite());
 		let picture = sprite();
@@ -108,7 +108,7 @@ impl WindowClass for PalaceView {
 			style_pictures,
 			picture,
 			style_sprites: Default::default(),
-			surface: Held(es.surfaces.insert(Surface::default())),
+			surface: Held(es.surfaces.insert(Buffer::default())),
 			places: None,
 			style: 0,
 			part_counts: [0; 5],
@@ -139,7 +139,7 @@ impl WindowClass for PalaceView {
 	}
 }
 
-/// The network's message of a player's palace (mp_send_palace's, of kind
+/// The network's message of a player's palace (mp_send_palace_upgrade's, of kind
 /// 0x62): the head that mp_message_make fills, then the palace's fields as
 /// the sender's palace holds them.
 #[derive(Fields, Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,7 +163,7 @@ pub struct PalaceMessage {
 
 impl PalaceMessage {
 	pub const KIND: civ3_game::net::message::MessageKind =
-		civ3_game::net::message::MessageKind::Palace;
+		civ3_game::net::message::MessageKind::PalaceUpgrade;
 }
 
 #[cfg(test)]

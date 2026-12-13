@@ -5,33 +5,33 @@
 
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::city::{City, CityRef};
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, find_unit, scenario};
 use civ3_game::unit::Unit;
 use civ3_ui::advisor_culture::CultureAdvisor;
 use civ3_ui::advisor_domestic::DomesticAdvisor;
-use civ3_ui::advisor_espionage::EspionageState;
+use civ3_ui::advisor_espionage::EspionageWindow;
 use civ3_ui::advisor_foreign::ForeignAdvisor;
 use civ3_ui::advisor_military::MilitaryAdvisor;
-use civ3_ui::advisor_spaceship::Spaceship;
+use civ3_ui::advisor_spaceship::SpaceShipView;
 use civ3_ui::advisor_trade::TradeAdvisor;
-use civ3_ui::advisor_tree::TechTree;
-use civ3_ui::advisor_wonders::WondersScreen;
-use civ3_ui::advisors_form::AdvisorsForm;
+use civ3_ui::advisor_tree::TechChooser;
+use civ3_ui::advisor_wonders::WonderWindow;
+use civ3_ui::advisors_form::AdvisorWindow;
 use civ3_ui::check_box::CheckBoxState;
-use civ3_ui::choice_grid::ChoiceGridState;
-use civ3_ui::city_form::CityForm;
+use civ3_ui::choice_grid::SpriteBoxState;
+use civ3_ui::city_form::CityManagementWindow;
 use civ3_ui::civilopedia::Civilopedia;
-use civ3_ui::controls::window::window_open;
-use civ3_ui::controls::{Button, Control};
-use civ3_ui::diplomacy_form::DiplomacyForm;
+use civ3_ui::controls::window::window_show;
+use civ3_ui::controls::{BaseButton, FlatButton};
+use civ3_ui::diplomacy_form::DiplomacyWindow;
 use civ3_ui::dispatch;
 use civ3_ui::engine::form::{SurfaceAt, Window};
 use civ3_ui::list_box::ListBoxBase;
-use civ3_ui::main_screen::MainScreen;
-use civ3_ui::map_view::MapView;
+use civ3_ui::main_screen::Console;
+use civ3_ui::map_view::MiniMap;
 use civ3_ui::popup::popup::popup_form;
-use civ3_ui::popup::{Popup, PopupChoices};
+use civ3_ui::popup::{BasePopup, Dialogs};
 use civ3_ui::scroll_bar::ScrollBar;
 use civ3_ui::state::UiCx;
 
@@ -41,23 +41,23 @@ use crate::harness::{Harness, Record, TestEntry, UiHarness, queue_steps, rule_te
 const POPUP_KEEP: i32 = 0x2000;
 
 fn screen_player(h: &Harness) -> i32 {
-	let main = h.ui.main_screen.id;
-	h.ui.windows.part::<MainScreen>(main).screen_player
+	let main = h.ui.console.id;
+	h.ui.windows.part::<Console>(main).screen_player
 }
 
 fn shown(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 	Window::shown(cx, id) != 0
 }
 
-/// The advisors opened on a page as AdvisorsForm::open_advisor (0x0049d070)
+/// The advisors opened on a page as AdvisorWindow::open_advisor (0x0049d070)
 /// opens them before its run loop: the page chosen while the form is
 /// closed, the form opened and its page refreshed, which shows it.
 fn open_advisors(h: &mut Harness, page: i32) -> WindowId {
 	let advisors = h.ui.advisors.id;
-	h.ui.windows.part_mut::<AdvisorsForm>(advisors).current = page;
+	h.ui.windows.part_mut::<AdvisorWindow>(advisors).current = page;
 	let cx = &mut h.ui_cx();
-	window_open(cx, advisors, 0);
-	AdvisorsForm::refresh_shown(cx, advisors);
+	window_show(cx, advisors, 0);
+	AdvisorWindow::refresh_shown(cx, advisors);
 	advisors
 }
 
@@ -74,8 +74,8 @@ fn load(h: &mut Harness, save: &str) {
 			.map
 			.expect("the cultural advisor's map view");
 	let cx = &mut h.ui_cx();
-	MapView::lay_out(cx, view, 0x12c, 0x91, 1);
-	MapView::update(cx, view);
+	MiniMap::init(cx, view, 0x12c, 0x91, 1);
+	MiniMap::map_update(cx, view);
 }
 
 fn mid_x(r: &UiRect) -> i32 {
@@ -101,7 +101,7 @@ fn test_culture_advisor(h: &mut Harness) {
 		i32::from(d.city_ids[(d.first_city as u32 + row) as i32 as usize])
 	};
 	let record = |h: &mut Harness| {
-		let page = h.ui.windows.part::<AdvisorsForm>(advisors).current;
+		let page = h.ui.windows.part::<AdvisorWindow>(advisors).current;
 		let domestic_shown = shown(&mut h.ui_cx(), domestic);
 		let culture_shown = shown(&mut h.ui_cx(), culture);
 		let c = h.ui.windows.part::<CultureAdvisor>(culture);
@@ -124,7 +124,7 @@ fn test_culture_advisor(h: &mut Harness) {
 	// production column (0x0051fd32), selects the city in the cultural
 	// advisor and turns to it.
 	let row2 = h.ui.windows.part::<DomesticAdvisor>(domestic).row_boxes[2];
-	DomesticAdvisor::right_up(
+	DomesticAdvisor::on_right_click(
 		&mut h.ui_cx(),
 		domestic,
 		mid_x(&row2) as u32,
@@ -138,7 +138,7 @@ fn test_culture_advisor(h: &mut Harness) {
 	// Civilopedia (x 0x175 to 0x1b1).
 	let culture_row = h.ui.windows.part::<CultureAdvisor>(culture).row_boxes[1];
 	let (culture_x, culture_y) = (culture_row.left + 8, mid_y(&culture_row));
-	CultureAdvisor::right_up(&mut h.ui_cx(), culture, culture_x as u32, culture_y as u32);
+	CultureAdvisor::on_right_click(&mut h.ui_cx(), culture, culture_x as u32, culture_y as u32);
 	let r = record(h);
 	h.check_in(
 		"culture_advisor_right_up",
@@ -148,7 +148,7 @@ fn test_culture_advisor(h: &mut Harness) {
 	);
 
 	let row5 = h.ui.windows.part::<DomesticAdvisor>(domestic).row_boxes[5];
-	DomesticAdvisor::right_up(
+	DomesticAdvisor::on_right_click(
 		&mut h.ui_cx(),
 		domestic,
 		mid_x(&row5) as u32,
@@ -158,7 +158,7 @@ fn test_culture_advisor(h: &mut Harness) {
 	h.check("domestic_row_5", r);
 
 	// The advisors form passes a right-up on to its page (0x0049d8bb).
-	AdvisorsForm::right_click(&mut h.ui_cx(), advisors, culture_x, culture_y);
+	AdvisorWindow::right_click(&mut h.ui_cx(), advisors, culture_x, culture_y);
 	let r = record(h);
 	h.check_in(
 		"advisors_right_up",
@@ -166,14 +166,14 @@ fn test_culture_advisor(h: &mut Harness) {
 		"passed_to_culture_page",
 		r,
 	);
-	// F5 turns to the cultural advisor through AdvisorsForm::on_key's tabs
+	// F5 turns to the cultural advisor through AdvisorWindow::on_key's tabs
 	// (0x0049d504), which refresh the page chosen.
-	AdvisorsForm::on_key(&mut h.ui_cx(), advisors, 0, 0x74);
+	AdvisorWindow::on_key(&mut h.ui_cx(), advisors, 0, 0x74);
 	let r = record(h);
 	h.check_in("advisors_refresh", "0x0049d240", "f5_culture_page", r);
 
 	// Away from any region, nothing happens.
-	CultureAdvisor::right_up(&mut h.ui_cx(), culture, 4, 4);
+	CultureAdvisor::on_right_click(&mut h.ui_cx(), culture, 4, 4);
 	let r = record(h);
 	h.check_in(
 		"culture_advisor_right_up",
@@ -183,7 +183,7 @@ fn test_culture_advisor(h: &mut Harness) {
 	);
 
 	// The culture meter's panel opens the Civilopedia's page on culture
-	// (Civilopedia::open_entry), which the player leaves with Escape.
+	// (Civilopedia::view_entry_by_key), which the player leaves with Escape.
 	let pedia = h.ui.civilopedia.id;
 	let pedia_record = |h: &mut Harness| {
 		let current = h.ui.windows.part::<Civilopedia>(pedia).current;
@@ -193,7 +193,7 @@ fn test_culture_advisor(h: &mut Harness) {
 			.add("pedia_shown", pedia_shown)
 	};
 	h.queue_input("key ESCAPE");
-	CultureAdvisor::right_up(&mut h.ui_cx(), culture, 0x200, 0x80);
+	CultureAdvisor::on_right_click(&mut h.ui_cx(), culture, 0x200, 0x80);
 	let r = pedia_record(h);
 	h.check_in("culture_advisor_right_up", "0x004fb860", "culture_help", r);
 	// A building of the chosen city opens its own page.
@@ -203,7 +203,7 @@ fn test_culture_advisor(h: &mut Harness) {
 	);
 	let building = h.ui.windows.part::<CultureAdvisor>(culture).building_boxes[0];
 	h.queue_input("key ESCAPE");
-	CultureAdvisor::right_up(
+	CultureAdvisor::on_right_click(
 		&mut h.ui_cx(),
 		culture,
 		mid_x(&building) as u32,
@@ -259,9 +259,9 @@ fn test_culture_advisor(h: &mut Harness) {
 	};
 	h.queue_input("key ESCAPE");
 	CultureAdvisor::double_click(&mut h.ui_cx(), culture, city_row.left + 8, mid_y(&city_row));
-	let city_form = h.ui.city_form.id;
+	let city_form = h.ui.city_management.id;
 	let form_shown = shown(&mut h.ui_cx(), advisors);
-	let city_screen_open = h.ui.windows.part::<CityForm>(city_form).is_open;
+	let city_screen_open = h.ui.windows.part::<CityManagementWindow>(city_form).is_open;
 	let city_screen_shown = shown(&mut h.ui_cx(), city_form);
 	let r = record(h)
 		.add("row_city", row_city)
@@ -275,7 +275,7 @@ fn test_culture_advisor(h: &mut Harness) {
 		r,
 	);
 	if shown(&mut h.ui_cx(), advisors) {
-		dispatch::close(&mut h.ui_cx(), advisors);
+		dispatch::hide(&mut h.ui_cx(), advisors);
 	}
 
 	// Rome has four cities: a double click on a row past them finds no city
@@ -300,18 +300,18 @@ fn test_culture_advisor(h: &mut Harness) {
 		"row_without_city",
 		r,
 	);
-	dispatch::close(&mut h.ui_cx(), advisors);
+	dispatch::hide(&mut h.ui_cx(), advisors);
 }
 
 /// A checksum of a surface's pixels in a box, every second pixel each way,
 /// for drawing that leaves no other trace.
 fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bottom: i32) -> u32 {
 	cx.with_surface(at, |calls, s| {
-		let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+		let es = civ3_engine::pcx::BufferOwner::es(calls);
 		let mut hash = 2_166_136_261u32;
 		for y in (top..bottom).step_by(2) {
 			for x in (left..right).step_by(2) {
-				hash ^= s.pixel(es, x as u32, y as u32);
+				hash ^= s.get_pixel(es, x as u32, y as u32);
 				hash = hash.wrapping_mul(16_777_619);
 			}
 		}
@@ -346,7 +346,7 @@ fn test_trade_advisor(h: &mut Harness) {
 	};
 	// The paint (0x005ab90d) draws the unconnected cities, each with its
 	// goods (0x005ac010).
-	TradeAdvisor::paint(&mut h.ui_cx(), trade);
+	TradeAdvisor::on_redraw(&mut h.ui_cx(), trade);
 	let r = goods(h);
 	h.check_in(
 		"trade_draw_city_goods",
@@ -371,7 +371,7 @@ fn test_trade_advisor(h: &mut Harness) {
 	h.ui.windows
 		.part_mut::<TradeAdvisor>(trade)
 		.offset_unconnected = 3;
-	TradeAdvisor::paint(&mut h.ui_cx(), trade);
+	TradeAdvisor::on_redraw(&mut h.ui_cx(), trade);
 	let r = goods(h);
 	h.check_in(
 		"trade_draw_city_goods",
@@ -381,7 +381,7 @@ fn test_trade_advisor(h: &mut Harness) {
 	);
 	// The close button tells its parent (0x0060b893), which tells the form.
 	let close = h.ui.windows.part::<TradeAdvisor>(trade).close.id;
-	Control::click(&mut h.ui_cx(), close);
+	BaseButton::click(&mut h.ui_cx(), close);
 	let r = Record::new()
 		.add("form_shown", shown(&mut h.ui_cx(), advisors))
 		.add("page_shown", shown(&mut h.ui_cx(), trade));
@@ -389,7 +389,7 @@ fn test_trade_advisor(h: &mut Harness) {
 
 	load(h, "saves/benchmark_civ3complete.SAV");
 	advisors = open_advisors(h, 1);
-	TradeAdvisor::paint(&mut h.ui_cx(), trade);
+	TradeAdvisor::on_redraw(&mut h.ui_cx(), trade);
 	let offsets = |h: &Harness| {
 		let t = h.ui.windows.part::<TradeAdvisor>(trade);
 		Record::new()
@@ -417,7 +417,7 @@ fn test_trade_advisor(h: &mut Harness) {
 
 	// A right-click on a partner's box left of its goods (0x5a past its
 	// left) shows nothing more and opens nothing. The first box holds the
-	// list's heading (TradeAdvisor::draw_civs, 0x005ac050), the second the
+	// list's heading (TradeAdvisor::draw_trading_partners, 0x005ac050), the second the
 	// first partner.
 	let civ_box = h.ui.windows.part::<TradeAdvisor>(trade).civ_boxes[1];
 	let hovers = |h: &Harness| {
@@ -454,7 +454,7 @@ fn test_trade_advisor(h: &mut Harness) {
 				return None;
 			}
 			let mut goods = (0..h.gs.scenario.resource_count)
-				.filter(|&g| Player::can_export(&h.gs, civ, me, g, true, true, true));
+				.filter(|&g| Leader::can_export_resource_to(&h.gs, civ, me, g, true, true, true));
 			let first = goods.next()?;
 			Some((k, first, 1 + goods.count() as i32))
 		});
@@ -506,14 +506,14 @@ fn test_trade_advisor(h: &mut Harness) {
 	// the player leaves with Escape.
 	{
 		let partner = h.ui.windows.part::<TradeAdvisor>(trade).civ_boxes[1];
-		let diplomacy = h.ui.diplomacy_form.id;
+		let diplomacy = h.ui.diplomacy_window.id;
 		h.queue_input("key ESCAPE");
 		TradeAdvisor::double_click(&mut h.ui_cx(), trade, mid_x(&partner), mid_y(&partner));
 		let (busy, civ) = {
 			let t = h.ui.windows.part::<TradeAdvisor>(trade);
 			(t.busy, t.civ_ids[1])
 		};
-		let other = h.ui.windows.part::<DiplomacyForm>(diplomacy).other;
+		let other = h.ui.windows.part::<DiplomacyWindow>(diplomacy).other;
 		let r = Record::new()
 			.add("busy", busy)
 			.add("civ", civ)
@@ -532,7 +532,7 @@ fn test_trade_advisor(h: &mut Harness) {
 	TradeAdvisor::button(&mut h.ui_cx(), trade, 0);
 	let r = Record::new().add("form_shown", shown(&mut h.ui_cx(), advisors));
 	h.check_in("trade_button", "0x005ab660", "other_id", r);
-	dispatch::close(&mut h.ui_cx(), advisors);
+	dispatch::hide(&mut h.ui_cx(), advisors);
 }
 
 fn test_military_advisor(h: &mut Harness) {
@@ -541,7 +541,7 @@ fn test_military_advisor(h: &mut Harness) {
 		let m = h.ui.windows.part::<MilitaryAdvisor>(military);
 		let mut rec = Record::new()
 			.add("shown_player", m.shown_player)
-			.add("menu_state", m.unknown_28d38);
+			.add("menu_state", m.menu_state);
 		for (k, (first_type, first_city)) in
 			m.first_type_row.iter().zip(&m.first_city_row).enumerate()
 		{
@@ -572,13 +572,13 @@ fn test_military_advisor(h: &mut Harness) {
 		"nobody_met",
 		r,
 	);
-	dispatch::close(&mut h.ui_cx(), advisors);
+	dispatch::hide(&mut h.ui_cx(), advisors);
 
 	load(h, "saves/benchmark_civ3complete.SAV");
 	advisors = open_advisors(h, 2);
 	// Persia has met six civilizations: the menu of them runs until the
 	// player leaves it (Escape, no choice) or chooses with the arrows and
-	// Return (ContextMenu::key_down).
+	// Return (PullDown::on_key_click).
 	for (name, steps) in [
 		("menu_left", "key ESCAPE"),
 		("third_chosen", "key DOWN; key DOWN; key DOWN; key RETURN"),
@@ -609,7 +609,7 @@ fn test_military_advisor(h: &mut Harness) {
 			.part::<MilitaryAdvisor>(military)
 			.close_button
 			.id;
-	Control::click(&mut h.ui_cx(), close);
+	BaseButton::click(&mut h.ui_cx(), close);
 	let r = Record::new().add("form_shown", shown(&mut h.ui_cx(), advisors));
 	h.check_in("military_advisor_scrolled", "0x0056f970", "close_button", r);
 }
@@ -622,29 +622,29 @@ fn test_tech_goals(h: &mut Harness) {
 	// them (0x005a74e7 drops the known ones only as it closes).
 	let research = h.gs.players[me as usize].research;
 	let count = h.gs.scenario.tech_count;
-	let known = (0..count).find(|&tech| Player::has_tech(&h.gs, me, tech));
+	let known = (0..count).find(|&tech| Leader::has_tech(&h.gs, me, tech));
 	let other_unknown =
-		(0..count).find(|&tech| tech != research && !Player::has_tech(&h.gs, me, tech));
+		(0..count).find(|&tech| tech != research && !Leader::has_tech(&h.gs, me, tech));
 	h.require(
 		known.is_some() && research >= 0 && other_unknown.is_some(),
 		"The Iroquois know some techs and not others",
 	);
 	let (known, unknown) = (known.unwrap(), [research, other_unknown.unwrap()]);
 	let advisors = open_advisors(h, 5);
-	let tree = h.ui.tech_tree.id;
+	let tree = h.ui.tech_chooser.id;
 	let tree_shown = shown(&mut h.ui_cx(), tree);
 	h.require(
-		tree_shown && h.ui.windows.part::<TechTree>(tree).thief == -1,
+		tree_shown && h.ui.windows.part::<TechChooser>(tree).thief == -1,
 		"The science advisor shows the player's tree",
 	);
 	let owner =
 		h.ui.windows
-			.part::<TechTree>(tree)
-			.ring
+			.part::<TechChooser>(tree)
+			.tech_queue
 			.expect("the tree's ring of goals")
 			.0 as usize;
 	let goals = |h: &mut Harness| {
-		let page = h.ui.windows.part::<AdvisorsForm>(advisors).current;
+		let page = h.ui.windows.part::<AdvisorWindow>(advisors).current;
 		let tree_shown = shown(&mut h.ui_cx(), tree);
 		let ring = &h.gs.players[owner].research_goals;
 		let mut list = String::new();
@@ -670,18 +670,18 @@ fn test_tech_goals(h: &mut Harness) {
 	}
 	// F1 leaves the tree for the domestic advisor (0x0049d487), which asks
 	// the tree whether it closes (slot 0x178).
-	AdvisorsForm::on_key(&mut h.ui_cx(), advisors, 0, 0x70);
+	AdvisorWindow::on_key(&mut h.ui_cx(), advisors, 0, 0x70);
 	let r = goals(h)
 		.add("known", known)
 		.add("first", unknown[0])
 		.add("last", unknown[1]);
 	h.check_in(
-		"ring_remove_at",
+		"tech_queue_remove_cell",
 		"0x005aa060",
 		"known_goal_dropped_on_close",
 		r,
 	);
-	dispatch::close(&mut h.ui_cx(), advisors);
+	dispatch::hide(&mut h.ui_cx(), advisors);
 }
 
 /// The lines a drawing counts between the leaders' places (0x3654), as
@@ -700,7 +700,7 @@ fn line_counts(h: &Harness, foreign: WindowId) -> String {
 /// The first a, b and d in the game, a below b, where a holds an alliance
 /// (or an embargo) with b against d, as draw_triples (0x0052f268) looks.
 fn first_triple(h: &Harness, embargo: bool) -> Option<(i32, i32, i32)> {
-	let in_game = h.gs.game.player_bits;
+	let in_game = h.gs.game.active_players;
 	for a in 1..32u32 {
 		for b in a + 1..32 {
 			for d in 1..32u32 {
@@ -780,11 +780,11 @@ fn test_foreign_advisor(h: &mut Harness) {
 		let check_box = h.ui.windows.part::<ForeignAdvisor>(foreign).check_boxes
 			[if embargo { 8 } else { 4 }]
 		.id;
-		let marked = |h: &mut Harness| CheckBoxState::marked_id(&mut h.ui_cx(), check_box, 0);
+		let marked = |h: &mut Harness| CheckBoxState::state_id(&mut h.ui_cx(), check_box, 0);
 		let before = marked(h);
 		ForeignAdvisor::draw(&mut h.ui_cx(), foreign);
 		let unticked = pixels(&mut h.ui_cx(), SurfaceAt::Form(foreign), 0, 0, 0x2d0, 0x2c0);
-		Window::raw_key_down(&mut h.ui_cx(), check_box, 0x20);
+		Window::key_down_event(&mut h.ui_cx(), check_box, 0x20);
 		let after = marked(h);
 		let cursor_row = CheckBoxState::of(&h.ui.windows, check_box).cursor_row;
 		let r = Record::new()
@@ -812,21 +812,21 @@ fn test_foreign_advisor(h: &mut Harness) {
 			r,
 		);
 		// A double click on the box (slot 0x98, which
-		// Window::dispatch_left_double_click reaches at 0x0060591c) tells
+		// Window::left_double_click_event reaches at 0x0060591c) tells
 		// its choice's callback.
-		dispatch::left_double_click(&mut h.ui_cx(), check_box, 4, 4);
+		dispatch::on_left_double_click(&mut h.ui_cx(), check_box, 4, 4);
 		let marked_now = marked(h);
 		let cursor_row = CheckBoxState::of(&h.ui.windows, check_box).cursor_row;
 		let r = Record::new()
 			.add("marked", marked_now)
 			.add("cursor_row", cursor_row);
 		h.check_in(
-			"check_box_slot_98",
+			"check_box_left_double_click",
 			"0x0061f3f0",
 			format!("{name}_double_click"),
 			r,
 		);
-		dispatch::close(&mut h.ui_cx(), advisors);
+		dispatch::hide(&mut h.ui_cx(), advisors);
 	};
 	run(h, "saves/xerxes_espionage.SAV", "alliance", false);
 	run(h, "saves/celts_space_race.SAV", "celts_alliance", false);
@@ -880,30 +880,30 @@ fn test_foreign_deals(h: &mut Harness) {
 		let r = record(h);
 		h.check(name, r);
 	}
-	dispatch::close(&mut h.ui_cx(), advisors);
+	dispatch::hide(&mut h.ui_cx(), advisors);
 }
 
 fn test_espionage_screen(h: &mut Harness) {
 	load(h, "saves/benchmark_civ3complete.SAV");
-	let screen = h.ui.espionage_screen.id;
-	// The screen set up and opened as EspionageState::open_on's reopen does
+	let screen = h.ui.espionage_window.id;
+	// The screen set up and opened as EspionageWindow::open_on's reopen does
 	// before its run loop (0x0052b170), on the civilization row with the
 	// most cities, whose list overflows its thirteen rows.
-	EspionageState::setup(&mut h.ui_cx(), screen, -1);
-	let civs = h.ui.windows.part::<EspionageState>(screen).civ_count;
+	EspionageWindow::setup(&mut h.ui_cx(), screen, -1);
+	let civs = h.ui.windows.part::<EspionageWindow>(screen).civ_count;
 	let (mut row, mut most) = (0, -1);
 	for k in 0..civs {
-		EspionageState::setup(&mut h.ui_cx(), screen, k);
-		let count = h.ui.windows.part::<EspionageState>(screen).city_count;
+		EspionageWindow::setup(&mut h.ui_cx(), screen, k);
+		let count = h.ui.windows.part::<EspionageWindow>(screen).city_count;
 		if count > most {
 			most = count;
 			row = k;
 		}
 	}
-	EspionageState::setup(&mut h.ui_cx(), screen, row);
-	window_open(&mut h.ui_cx(), screen, 0);
+	EspionageWindow::setup(&mut h.ui_cx(), screen, row);
+	window_show(&mut h.ui_cx(), screen, 0);
 	let (left_bar, cities) = {
-		let e = h.ui.windows.part::<EspionageState>(screen);
+		let e = h.ui.windows.part::<EspionageWindow>(screen);
 		(e.bars[0].id, e.bars[1].id)
 	};
 	let cities_shown = shown(&mut h.ui_cx(), cities);
@@ -914,7 +914,7 @@ fn test_espionage_screen(h: &mut Harness) {
 	let record = |h: &mut Harness| {
 		let left_bar_shown = shown(&mut h.ui_cx(), left_bar);
 		let position = h.ui.windows.part::<ScrollBar>(cities).position;
-		let e = h.ui.windows.part::<EspionageState>(screen);
+		let e = h.ui.windows.part::<EspionageWindow>(screen);
 		Record::new()
 			.add("civs", e.civ_count)
 			.add("cities", e.city_count)
@@ -924,7 +924,7 @@ fn test_espionage_screen(h: &mut Harness) {
 			.add("left_bar_shown", left_bar_shown)
 	};
 	let wheel = |h: &mut Harness, name: &str, delta: i32, x: i32, y: i32| {
-		EspionageState::on_wheel(&mut h.ui_cx(), screen, delta, x, y);
+		EspionageWindow::on_wheel(&mut h.ui_cx(), screen, delta, x, y);
 		let r = record(h);
 		h.check_in("espionage_screen_on_wheel", "0x0052b230", name, r);
 	};
@@ -945,25 +945,25 @@ fn test_espionage_screen(h: &mut Harness) {
 	h.check("arrow_down_at_end", r);
 	wheel(h, "cities_down_at_end", -120, 0x300, 0x100);
 	wheel(h, "cities_up_from_end", 120, 0x300, 0x100);
-	EspionageState::close_screen(&mut h.ui_cx(), screen);
+	EspionageWindow::close_screen(&mut h.ui_cx(), screen);
 }
 
 fn test_wonders_screen(h: &mut Harness) {
 	load(h, "saves/benchmark_civ3complete.SAV");
 	let screen = h.ui.wonders_screen.id;
-	// Set up and opened as WondersScreen::show (0x005d08a0) does before its
+	// Set up and opened as WonderWindow::show (0x005d08a0) does before its
 	// run loop. Its rows are known only by what it draws: the page's pixels
 	// after each wheel's turn.
-	WondersScreen::set_up(&mut h.ui_cx(), screen);
-	window_open(&mut h.ui_cx(), screen, 0);
+	WonderWindow::init(&mut h.ui_cx(), screen);
+	window_show(&mut h.ui_cx(), screen, 0);
 	let page = |h: &mut Harness| {
 		let cx = &mut h.ui_cx();
-		WondersScreen::paint(cx, screen);
+		WonderWindow::on_redraw(cx, screen);
 		pixels(cx, SurfaceAt::Form(screen), 0, 0, 0x400, 0x300)
 	};
 	let first = page(h);
 	let wheel = |h: &mut Harness, delta: i32| {
-		WondersScreen::wheel(&mut h.ui_cx(), screen, delta, 0x200, 0x180);
+		WonderWindow::wheel(&mut h.ui_cx(), screen, delta, 0x200, 0x180);
 		page(h)
 	};
 	let up_at_top = wheel(h, 120);
@@ -988,36 +988,36 @@ fn test_wonders_screen(h: &mut Harness) {
 		.add("steps_to_end", steps)
 		.hex("end", last);
 	h.check_in("wonders_screen_wheel", "0x005d1560", "pages", r);
-	dispatch::close(&mut h.ui_cx(), screen);
+	dispatch::hide(&mut h.ui_cx(), screen);
 }
 
 fn test_script_buttons(h: &mut Harness) {
 	load(h, "saves/benchmark_civ3complete.SAV");
 	let popup = popup_form(&mut h.ui_cx());
 	let script = h.ui.script_path.view().to_vec();
-	// The debug key's popup of the unit to make (MainScreen::debug_key,
+	// The debug key's popup of the unit to make (Console::debug_key,
 	// script entry EDITORUNIT), whose #BUTTON lines (0x0061119f) give it
 	// three buttons of its own.
-	dispatch::set_script_text(
+	dispatch::start_popup(
 		&mut h.ui_cx(),
 		popup,
 		&script,
 		b"EDITORUNIT",
 		-1,
 		None,
-		Popup::CANCEL,
+		BasePopup::CANCEL,
 		None,
 	);
-	let choices = Popup::choices(&h.ui_cx(), popup);
-	PopupChoices::add_choice(&mut h.ui_cx(), choices, Some(b"Warrior"), 0);
+	let choices = BasePopup::choices(&h.ui_cx(), popup);
+	Dialogs::add_choice(&mut h.ui_cx(), choices, Some(b"Warrior"), 0);
 	// The player cancels it.
 	h.queue_input("key ESCAPE");
-	let result = Popup::show(&mut h.ui_cx(), popup, 0, None);
+	let result = BasePopup::exec(&mut h.ui_cx(), popup, 0, None);
 	let buttons = |h: &Harness| {
 		let mut list = String::new();
-		for button in h.ui.windows.part::<Popup>(popup).choice_buttons {
+		for button in h.ui.windows.part::<BasePopup>(popup).choice_buttons {
 			match button {
-				Some(b) => list += &h.ui.windows.part::<Control>(b).id.to_string(),
+				Some(b) => list += &h.ui.windows.part::<BaseButton>(b).id.to_string(),
 				None => list += "-",
 			}
 			list += ",";
@@ -1028,19 +1028,19 @@ fn test_script_buttons(h: &mut Harness) {
 	let popup_shown = shown(&mut h.ui_cx(), popup);
 	// Any later popup resets this one first, deleting its buttons through
 	// their windows' slot 0 (0x0061012d).
-	dispatch::set_script_text(
+	dispatch::start_popup(
 		&mut h.ui_cx(),
 		popup,
 		&script,
 		b"EDITORBLDG",
 		-1,
 		None,
-		Popup::CANCEL,
+		BasePopup::CANCEL,
 		None,
 	);
 	let labels =
 		h.ui.windows
-			.part::<Popup>(popup)
+			.part::<BasePopup>(popup)
 			.script_button_labels
 			.list
 			.count;
@@ -1056,7 +1056,7 @@ fn test_script_buttons(h: &mut Harness) {
 		"script_buttons_deleted_by_next_popup",
 		r,
 	);
-	Popup::reset_popup(&mut h.ui_cx(), popup);
+	BasePopup::reset_popup(&mut h.ui_cx(), popup);
 }
 
 fn test_button_drag(h: &mut Harness) {
@@ -1068,26 +1068,26 @@ fn test_button_drag(h: &mut Harness) {
 	h.require(control_shown, "The trade advisor's close button is shown");
 	// The pointer over the button with the left button held, as the event
 	// sink leaves them (window_system's hovered window and press).
-	let hovered = h.ui.ui_defaults.hovered_window;
-	let pressed_before = h.ui.ui_defaults.left_pressed;
-	h.ui.ui_defaults.hovered_window = Some(control);
-	h.ui.ui_defaults.left_pressed = 1;
-	Control::press(&mut h.ui_cx(), control);
+	let hovered = h.ui.window_system.internal_capture;
+	let pressed_before = h.ui.window_system.internal_capture_which;
+	h.ui.window_system.internal_capture = Some(control);
+	h.ui.window_system.internal_capture_which = 1;
+	BaseButton::press(&mut h.ui_cx(), control);
 	let record = |h: &mut Harness| {
 		let form_shown = shown(&mut h.ui_cx(), advisors);
-		let c = h.ui.windows.part::<Control>(control);
+		let c = h.ui.windows.part::<BaseButton>(control);
 		Record::new()
 			.add("pressed", c.pressed)
 			.add("hovered", c.hovered)
 			.add(
 				"holds_input",
-				h.ui.ui_defaults.input_holder == Some(control),
+				h.ui.window_system.mouse_capture == Some(control),
 			)
 			.add("form_shown", form_shown)
 	};
 	let r = record(h);
 	h.check("pressed", r);
-	// Moves while it holds the press (Button::mouse_move, 0x0060ab55): out
+	// Moves while it holds the press (Button::on_mouse_move, 0x0060ab55): out
 	// of the button lets go, back in presses again.
 	for (name, x, y) in [
 		("dragged_out", -6, -6),
@@ -1095,19 +1095,19 @@ fn test_button_drag(h: &mut Harness) {
 		("dragged_back", 3, 3),
 		("moved_within", 4, 4),
 	] {
-		Button::mouse_move(&mut h.ui_cx(), control, x as u32, y as u32);
+		FlatButton::on_mouse_move(&mut h.ui_cx(), control, x as u32, y as u32);
 		let r = record(h);
 		h.check(name, r);
 	}
 	// Without the press held, a move does nothing.
-	h.ui.ui_defaults.left_pressed = 0;
-	Button::mouse_move(&mut h.ui_cx(), control, -6i32 as u32, -6i32 as u32);
+	h.ui.window_system.internal_capture_which = 0;
+	FlatButton::on_mouse_move(&mut h.ui_cx(), control, -6i32 as u32, -6i32 as u32);
 	let r = record(h);
 	h.check("released_elsewhere", r);
-	h.ui.ui_defaults.hovered_window = hovered;
-	h.ui.ui_defaults.left_pressed = pressed_before;
-	h.ui.ui_defaults.input_holder = None;
-	dispatch::close(&mut h.ui_cx(), advisors);
+	h.ui.window_system.internal_capture = hovered;
+	h.ui.window_system.internal_capture_which = pressed_before;
+	h.ui.window_system.mouse_capture = None;
+	dispatch::hide(&mut h.ui_cx(), advisors);
 }
 
 fn strategic_count(h: &mut Harness, city: CityRef) -> i32 {
@@ -1118,7 +1118,7 @@ fn strategic_count(h: &mut Harness, city: CityRef) -> i32 {
 		.count() as i32
 }
 
-/// The City screen's resources button (CityForm::button, 0x0041b6c0): a
+/// The City screen's resources button (CityManagementWindow::button, 0x0041b6c0): a
 /// picture per strategic resource, ten rows a column, which makes the
 /// choices a grid (`civ3_ui::popup::popup`'s kind 8), shown and run with
 /// `steps` until the player leaves it, made anew as each press of the
@@ -1126,13 +1126,17 @@ fn strategic_count(h: &mut Harness, city: CityRef) -> i32 {
 fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &str) -> Record {
 	let mut cx = h.ui_cx();
 	let cx = &mut cx;
-	Popup::clear_choices(cx, popup, 0, 0);
-	Popup::set_position(cx, popup, POPUP_KEEP, 0x28);
-	let form = cx.ui.city_form.id;
-	let title =
-		cx.ui.windows.part::<CityForm>(form).section_labels[CityForm::RESOURCES_LABEL].clone();
-	Popup::set_title(cx, popup, title.as_deref());
-	let choices = Popup::choices(cx, popup);
+	BasePopup::clear_choices(cx, popup, 0, 0);
+	BasePopup::set_position(cx, popup, POPUP_KEEP, 0x28);
+	let form = cx.ui.city_management.id;
+	let title = cx
+		.ui
+		.windows
+		.part::<CityManagementWindow>(form)
+		.section_labels[CityManagementWindow::RESOURCES_LABEL]
+		.clone();
+	BasePopup::set_title(cx, popup, title.as_deref());
+	let choices = BasePopup::choices(cx, popup);
 	cx.ui
 		.windows
 		.part_mut::<ListBoxBase>(choices)
@@ -1154,25 +1158,25 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 		let mut caption = scenario::resource(cx.gs, g).name.view().to_vec();
 		caption.extend_from_slice(format!(": {}", i32::from(spare) + 1).as_bytes());
 		caption.push(0);
-		let sprite = civ3_ui::map::map_renderer::resource_sprite(cx.gs, icon, false)
+		let sprite = civ3_ui::map::map_renderer::good_icon(cx.gs, icon, false)
 			.map(|s| s.clone())
 			.map(|s| cx.es.sprites.insert(s));
 		copies.extend(sprite);
-		let pictures = ChoiceGridState::of(&cx.ui.windows, choices)
+		let pictures = SpriteBoxState::of(&cx.ui.windows, choices)
 			.pictures
 			.list
 			.count;
-		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 =
+		cx.ui.windows.part_mut::<BasePopup>(popup).inline_picture =
 			if pictures != 0 { None } else { sprite };
 		civ3_ui::controls::choice_grid::popup_picture_set(cx, choices, sprite, Some(&caption), g);
 	}
 	queue_steps(steps);
-	let result = Popup::show(cx, popup, 0, None);
+	let result = BasePopup::exec(cx, popup, 0, None);
 	for copy in copies {
-		Popup::drop_picture(cx, popup, copy);
+		BasePopup::drop_picture(cx, popup, copy);
 		cx.es.sprites.remove(copy);
 	}
-	let grid = ChoiceGridState::of(&cx.ui.windows, choices);
+	let grid = SpriteBoxState::of(&cx.ui.windows, choices);
 	let mut boxes = String::new();
 	if let Some(entries) = &grid.regions.entries {
 		for e in entries.iter().take(grid.regions.count.max(0) as usize) {
@@ -1224,13 +1228,13 @@ fn test_resource_grid(h: &mut Harness) {
 	);
 	let city = city.unwrap();
 	let popup = popup_form(&mut h.ui_cx());
-	let choices = Popup::choices(&h.ui_cx(), popup);
+	let choices = BasePopup::choices(&h.ui_cx(), popup);
 	// Left as it opened: its layout (choice_grid_attach, 0x00614a58), its
 	// paint (popup slot 0x58) and its focus as the window opens (slot 0xf0,
 	// 0x006050ed).
 	let opened = run_grid(h, popup, city, me, "key RETURN");
 	let (pictures, regions, caption_width) = {
-		let grid = ChoiceGridState::of(&h.ui.windows, choices);
+		let grid = SpriteBoxState::of(&h.ui.windows, choices);
 		(
 			grid.pictures.list.count,
 			grid.regions.count,
@@ -1268,7 +1272,7 @@ fn test_resource_grid(h: &mut Harness) {
 		opened,
 	);
 	// The second picture's middle on the screen, from the grid's window.
-	let second = ChoiceGridState::of(&h.ui.windows, choices)
+	let second = SpriteBoxState::of(&h.ui.windows, choices)
 		.regions
 		.entries
 		.as_ref()
@@ -1292,7 +1296,7 @@ fn test_resource_grid(h: &mut Harness) {
 	// (the platform's on_button pairs presses of one button).
 	let r = run_grid(h, popup, city, me, &format!("click {at} right; key RETURN"));
 	h.check_in(
-		"choice_grid_press_80",
+		"choice_grid_right_up",
 		"0x00615680",
 		"right_click_second_picture",
 		r,
@@ -1328,20 +1332,20 @@ fn test_resource_grid(h: &mut Harness) {
 		let r = run_grid(h, popup, city, me, steps);
 		h.check_in("choice_grid_key", "0x00615890", name, r);
 	}
-	Popup::reset_popup(&mut h.ui_cx(), popup);
+	BasePopup::reset_popup(&mut h.ui_cx(), popup);
 }
 
 fn test_spaceship_screen(h: &mut Harness) {
 	load(h, "saves/celts_space_race.SAV");
 	let screen = h.ui.spaceship_screen.id;
-	// Loaded, filled and opened as Spaceship::update (0x005a3910) does
+	// Loaded, filled and opened as SpaceShipView::update (0x005a3910) does
 	// before its own loop.
 	{
 		let cx = &mut h.ui_cx();
-		Spaceship::load(cx, screen);
-		Spaceship::fill(cx, screen);
-		Spaceship::mark_hot_spots(cx, screen);
-		window_open(cx, screen, 0);
+		SpaceShipView::init(cx, screen);
+		SpaceShipView::fill(cx, screen);
+		SpaceShipView::refresh_mouse_buffer(cx, screen);
+		window_show(cx, screen, 0);
 	}
 	let screen_shown = shown(&mut h.ui_cx(), screen);
 	h.require(screen_shown, "The spaceship screen is shown");
@@ -1349,14 +1353,14 @@ fn test_spaceship_screen(h: &mut Harness) {
 	// there, past the buildings, so no page opens (0x005a5300).
 	let pedia = h.ui.civilopedia.id;
 	let entry = h.ui.windows.part::<Civilopedia>(pedia).current;
-	Spaceship::right_click(&mut h.ui_cx(), screen, 2, 2);
+	SpaceShipView::right_click(&mut h.ui_cx(), screen, 2, 2);
 	let current = h.ui.windows.part::<Civilopedia>(pedia).current;
 	let r = Record::new()
 		.add("pedia_shown", shown(&mut h.ui_cx(), pedia))
 		.add("pedia_entry_kept", current == entry)
 		.add("screen_shown", shown(&mut h.ui_cx(), screen));
 	h.check("away_from_spots", r);
-	Spaceship::close_screen(&mut h.ui_cx(), screen);
+	SpaceShipView::close_screen(&mut h.ui_cx(), screen);
 }
 
 /// The domestic advisor's sliders before the screen player's first city
@@ -1400,7 +1404,7 @@ fn test_domestic_sliders(h: &mut Harness) {
 	let dragging = h.ui.windows.part::<DomesticAdvisor>(domestic).dragging[0];
 	h.require(dragging != 0, "the press takes science's handle");
 	let (x, y) = (at(2, 17), mid_y(&science_track));
-	DomesticAdvisor::mouse_move(&mut h.ui_cx(), domestic, x as u32, y as u32);
+	DomesticAdvisor::on_mouse_move(&mut h.ui_cx(), domestic, x as u32, y as u32);
 	DomesticAdvisor::release_drag(&mut h.ui_cx(), domestic);
 	h.check("drag_without_a_city", rates(h));
 
@@ -1445,7 +1449,7 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ui_screens",
-		"ring_remove_at",
+		"tech_queue_remove_cell",
 		"0x005aa060",
 		test_tech_goals
 	),

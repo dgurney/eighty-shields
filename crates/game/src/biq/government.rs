@@ -18,8 +18,8 @@ use crate::scenario::Scenario;
 /// What a government's record says of each government, by its index.
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
 pub struct GovernmentRelation {
-	/// 0x00 [guess: the BIQ's "can bribe"]; 0xcdcdcdcd in conquests.biq
-	pub unknown_0: i32,
+	/// 0x00, the old can-bribe field. Conquests ignores it and leaves 0xcdcdcdcd in conquests.biq.
+	pub legacy_can_bribe: i32,
 	/// 0x04
 	pub bribery_modifier: i32,
 	/// 0x08
@@ -27,7 +27,7 @@ pub struct GovernmentRelation {
 }
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Government {
+pub struct GovernmentType {
 	pub vtable: Vtable,
 	/// 0x004, `relations` is not this record's to free
 	pub relations_borrowed: u32,
@@ -39,8 +39,10 @@ pub struct Government {
 	pub is_transition: i32,
 	/// 0x014
 	pub requires_maintenance: i32,
-	/// 0x018; the constructor leaves it
-	pub unknown_18: i32,
+	/// 0x018, the fourth government flag in the BIC format. The stock
+	/// governments use 0 and 1, but the editor can leave other bits here.
+	/// Preserve the whole word. No government rule tests it.
+	pub legacy_flag: i32,
 	/// 0x01c
 	pub tile_penalty: i32,
 	/// 0x020
@@ -66,7 +68,7 @@ pub struct Government {
 	/// 0x19c, relation_count of them, or null
 	#[hash(custom)]
 	pub relations: Option<Vec<GovernmentRelation>>,
-	/// 0x1a0, Government::Hurrying
+	/// 0x1a0, GovernmentType::Hurrying
 	pub hurrying: i32,
 	/// 0x1a4
 	pub assimilation: i32,
@@ -84,8 +86,10 @@ pub struct Government {
 	pub rate_cap: i32,
 	/// 0x1c0
 	pub worker_rate: i32,
-	/// 0x1c4, read as one field; the constructor leaves them
-	pub unknown_1c4: [i32; 3],
+	/// 0x1c4, three signed integers read together before unit support.
+	/// The original editor writes this block even for new governments
+	/// whose constructor never initialized it.
+	pub legacy_values: [i32; 3],
 	/// 0x1d0, read with the four after it as one field
 	pub free_units: i32,
 	/// 0x1d4
@@ -101,7 +105,7 @@ pub struct Government {
 }
 
 /// The relations after the record's other fields, as many as its count.
-impl Visit for Government {
+impl Visit for GovernmentType {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -112,11 +116,11 @@ impl Visit for Government {
 	}
 }
 
-impl Government {
+impl GovernmentType {
 	pub const TAG: u32 = fourcc(b"GOVT");
 
 	// How a city rushes its order (city_can_hurry): not at all, with its
-	// citizens, or with gold (Government::Hurrying).
+	// citizens, or with gold (GovernmentType::Hurrying).
 	pub const NO_HURRYING: i32 = 0;
 	pub const FORCED_LABOR: i32 = 1;
 	pub const PAID: i32 = 2;
@@ -128,11 +132,11 @@ impl Government {
 	pub const SLOT_COUNT: u32 = 1;
 
 	/// The constructor: no flags or names, the levels and rates of a new
-	/// government, no tech, and no relations. unknown_18 and unknown_1c4
-	/// are left as the zeroed heap has them.
+	/// government, no tech, and no relations. The legacy fields keep
+	/// the zeros from the allocator.
 	pub fn new() -> Self {
 		Self {
-			vtable: vtable!(GOVERNMENT_VTABLE),
+			vtable: vtable!(GOVERNMENT_TYPE_VTABLE),
 			immune_to: -1,
 			diplomat_level: 1,
 			spy_level: 1,
@@ -165,7 +169,7 @@ impl Government {
 		let _ = r.field_of(&mut self.is_default)
 			&& r.field_of(&mut self.is_transition)
 			&& r.field_of(&mut self.requires_maintenance)
-			&& r.field_of(&mut self.unknown_18)
+			&& r.field_of(&mut self.legacy_flag)
 			&& r.field_of(&mut self.tile_penalty)
 			&& r.field_of(&mut self.trade_bonus);
 		r.field_of(&mut self.name);
@@ -193,8 +197,12 @@ impl Government {
 			&& r.field_of(&mut self.required_tech)
 			&& r.field_of(&mut self.rate_cap)
 			&& r.field_of(&mut self.worker_rate);
-		r.field_of(&mut self.unknown_1c4);
-		r.span(&mut *self, original_offset!(Government, "free_units"), 0x14);
+		r.field_of(&mut self.legacy_values);
+		r.span(
+			&mut *self,
+			original_offset!(GovernmentType, "free_units"),
+			0x14,
+		);
 		if r.field_of(&mut self.war_weariness) && r.field_of(&mut self.xenophobic) && r.left() >= 4
 		{
 			r.read_of(&mut self.force_resettlement);
@@ -213,7 +221,7 @@ impl Government {
 		w.one_field(&self.is_default);
 		w.one_field(&self.is_transition);
 		w.one_field(&self.requires_maintenance);
-		w.one_field(&self.unknown_18);
+		w.one_field(&self.legacy_flag);
 		w.one_field(&self.tile_penalty);
 		w.one_field(&self.trade_bonus);
 		w.one_field(&self.name);
@@ -239,8 +247,8 @@ impl Government {
 		w.one_field(&self.required_tech);
 		w.one_field(&self.rate_cap);
 		w.one_field(&self.worker_rate);
-		w.one_field(&self.unknown_1c4);
-		w.span(self, original_offset!(Government, "free_units"), 0x14);
+		w.one_field(&self.legacy_values);
+		w.span(self, original_offset!(GovernmentType, "free_units"), 0x14);
 		w.one_field(&self.war_weariness);
 		w.one_field(&self.xenophobic);
 		w.one_field(&self.force_resettlement);
@@ -257,7 +265,7 @@ impl Scenario {
 			&mut self.governments,
 			&mut self.government_count,
 			count,
-			Government::new,
+			GovernmentType::new,
 		);
 	}
 
@@ -292,12 +300,12 @@ mod tests {
 		crate::engine::check_layout::<GovernmentRelation>(
 			0xc,
 			&[
-				("unknown_0", 0x00),
+				("legacy_can_bribe", 0x00),
 				("bribery_modifier", 0x04),
 				("resistance_modifier", 0x08),
 			],
 		);
-		crate::engine::check_layout::<Government>(
+		crate::engine::check_layout::<GovernmentType>(
 			0x1e8,
 			&[
 				("vtable", 0x0),
@@ -306,7 +314,7 @@ mod tests {
 				("is_default", 0x00c),
 				("is_transition", 0x010),
 				("requires_maintenance", 0x014),
-				("unknown_18", 0x018),
+				("legacy_flag", 0x018),
 				("tile_penalty", 0x01c),
 				("trade_bonus", 0x020),
 				("xenophobic", 0x024),
@@ -328,7 +336,7 @@ mod tests {
 				("required_tech", 0x1b8),
 				("rate_cap", 0x1bc),
 				("worker_rate", 0x1c0),
-				("unknown_1c4", 0x1c4),
+				("legacy_values", 0x1c4),
 				("free_units", 0x1d0),
 				("free_units_per_town", 0x1d4),
 				("free_units_per_city", 0x1d8),

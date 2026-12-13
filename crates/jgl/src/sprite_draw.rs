@@ -17,12 +17,12 @@
 use crate::blit::{self, Reads, Scale, lend, load16, store16, store16_within};
 use crate::keyed;
 use crate::palette::{
-	Global, PaletteHolder, PaletteRef, global_jgl_palette, global_palette, rgb555,
+	Global, JglPaletteRef, PaletteHolder, global_jgl_palette, global_palette, rgb555,
 };
 use crate::rect::Rect;
-use crate::sprite::{self, Sprite, SpriteRef};
+use crate::sprite::{self, JglSprite, JglSpriteRef};
 use crate::state::JglState;
-use crate::surface::{self, PixelAt, SurfaceRef};
+use crate::surface::{self, JglBufferRef, PixelAt};
 
 pub(crate) const OK: u32 = 0;
 pub(crate) const NO_PIXELS: u32 = 3;
@@ -36,12 +36,16 @@ pub(crate) const BAD_BITS: u32 = 0x17;
 /// given while they draw, and give back once they have asked for its
 /// pixels.
 pub(crate) struct OwnPalette {
-	sprite: SpriteRef,
-	own: Option<PaletteRef>,
+	sprite: JglSpriteRef,
+	own: Option<JglPaletteRef>,
 }
 
 impl OwnPalette {
-	pub(crate) fn new(jgl: &mut JglState, sprite: SpriteRef, palette: Option<PaletteRef>) -> Self {
+	pub(crate) fn new(
+		jgl: &mut JglState,
+		sprite: JglSpriteRef,
+		palette: Option<JglPaletteRef>,
+	) -> Self {
 		let s = sprite::live(jgl, sprite);
 		let own = s.palette;
 		if palette.is_some() {
@@ -55,28 +59,28 @@ impl OwnPalette {
 	pub(crate) fn done(&self, jgl: &mut JglState, result: u32) -> u32 {
 		let s = sprite::live(jgl, self.sprite);
 		s.palette = self.own;
-		s.written(1);
+		s.release_data(1);
 		result
 	}
 }
 
-impl Sprite {
+impl JglSprite {
 	/// Sprite slot 0x44: draws the sprite onto `surface` with its top left
 	/// corner at (x, y), with `palette` for its own if not none.
 	pub fn do_draw(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);
 		let Some(onto) = surface else {
 			return NOT_DRAWABLE;
 		};
-		if sprite::live(jgl, sprite).pixel_data().is_none() {
+		if sprite::live(jgl, sprite).get_data().is_none() {
 			return NOT_DRAWABLE;
 		}
 		// The draw of the sprite's kind onto the surface's, and the sprite's
@@ -104,20 +108,20 @@ impl Sprite {
 
 	/// Sprite slot 0x5c: as draw(), but the 8-bit sprites' index 0xfe is
 	/// drawn too, and a 16-bit sprite is not drawn.
-	pub fn do_draw_direct(
+	pub fn do_draw_254(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);
 		let Some(onto) = surface else {
 			return NOT_DRAWABLE;
 		};
-		if sprite::live(jgl, sprite).pixel_data().is_none() {
+		if sprite::live(jgl, sprite).get_data().is_none() {
 			return NOT_DRAWABLE;
 		}
 		let own = OwnPalette::new(jgl, sprite, palette);
@@ -130,9 +134,9 @@ impl Sprite {
 			return own.done(jgl, BAD_BITS);
 		}
 		let result = if onto_bits == 16 {
-			Self::draw_direct_8_to_16(jgl, sprite, surface, x, y, global)
+			Self::draw_254_8_to_16(jgl, sprite, surface, x, y, global)
 		} else {
-			Self::draw_direct_8_to_8(jgl, sprite, surface, x, y)
+			Self::draw_254_8_to_8(jgl, sprite, surface, x, y)
 		};
 		own.done(jgl, result)
 	}
@@ -142,8 +146,8 @@ impl Sprite {
 	/// the mirrored draws draw nothing.
 	pub fn draw_16(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		global: Global,
@@ -164,7 +168,7 @@ impl Sprite {
 			};
 			if let Some(palette) = palette {
 				// The table of the surface's format, which is RGB555
-				// (SurfaceFormat).
+				// (BufferFormat).
 				let table = rgb555(jgl, palette);
 				let s = sprite::live(jgl, sprite);
 				s.key = i32::from(table[(s.key as u32 & 0xff) as usize]);
@@ -175,11 +179,11 @@ impl Sprite {
 			(s.key as u16, s.pitch as u32, s.width, s.height)
 		};
 		let to_pitch = surface::live(jgl, onto).pitch();
-		let unit = civ3_base::x86::wrapping_abs(jgl.sprite_scale_unit);
-		if civ3_base::x86::wrapping_abs(jgl.sprite_scale_x) != unit
-			|| civ3_base::x86::wrapping_abs(jgl.sprite_scale_y) != unit
+		let unit = civ3_base::x86::wrapping_abs(jgl.sprite_scale_denominator);
+		if civ3_base::x86::wrapping_abs(jgl.sprite_scale_numerator_x) != unit
+			|| civ3_base::x86::wrapping_abs(jgl.sprite_scale_numerator_y) != unit
 		{
-			surface::live(jgl, onto).unlock(1);
+			surface::live(jgl, onto).release_data(1);
 			return OK;
 		}
 		// The sprite's rectangle on the surface, clipped, where the
@@ -192,17 +196,17 @@ impl Sprite {
 		}
 		.intersect(*surface::live(jgl, onto).clip_rect());
 		if r.empty() {
-			surface::live(jgl, onto).unlock(1);
+			surface::live(jgl, onto).release_data(1);
 			return OK;
 		}
-		if jgl.sprite_scale_x < 0 || jgl.sprite_scale_y < 0 {
-			surface::live(jgl, onto).unlock(1);
+		if jgl.sprite_scale_numerator_x < 0 || jgl.sprite_scale_numerator_y < 0 {
+			surface::live(jgl, onto).release_data(1);
 			return OK;
 		}
 		let (left, top) = (r.left as u32, r.top as u32);
 		let mut from = 2 * ((top - (y as u32)) * from_pitch - (x as u32) + left);
 		let PixelAt(at) = surface::live(jgl, onto)
-			.bits16()
+			.get_data_16()
 			.expect("a drawn surface has pixels");
 		let mut to = at + 2 * (to_pitch * top + left);
 		let rows = (r.bottom as u32) - top;
@@ -245,15 +249,15 @@ impl Sprite {
 				to += 2 * to_pitch;
 			}
 		});
-		surface::live(jgl, onto).unlock(1);
+		surface::live(jgl, onto).release_data(1);
 		OK
 	}
 
 	/// An 8-bit sprite onto a 16-bit surface, but its indices 0xfe and 0xff.
 	pub fn draw_8_to_16(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		global: Global,
@@ -262,10 +266,10 @@ impl Sprite {
 	}
 
 	/// The same but for its index 0xff alone (sprite slot 0x5c's).
-	pub fn draw_direct_8_to_16(
+	pub fn draw_254_8_to_16(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		global: Global,
@@ -276,14 +280,14 @@ impl Sprite {
 	/// Sprite slot 0x94: an 8-bit sprite drawn translucently onto a 16-bit
 	/// RGB555 surface. `level_bits` is a float in [0, 1]; `skip_last_eight`
 	/// skips the indices 0xf8 to 0xfe too.
-	pub fn draw_translucent(
+	pub fn do_draw_translucent(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		level_bits: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		skip_last_eight: bool,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
@@ -294,7 +298,7 @@ impl Sprite {
 		let Some(onto) = surface else {
 			return NO_SURFACE;
 		};
-		if sprite::live(jgl, sprite).pixel_data().is_none() {
+		if sprite::live(jgl, sprite).get_data().is_none() {
 			return NOT_DRAWABLE;
 		}
 		if sprite::live(jgl, sprite).bits != 8 {
@@ -314,7 +318,7 @@ impl Sprite {
 			return own.done(jgl, OK);
 		}
 		// The original's RGB565 kernels are left out, as every surface is
-		// RGB555 (SurfaceFormat).
+		// RGB555 (BufferFormat).
 		let result =
 			TRANSLUCENT_555[(k - 1) as usize](jgl, sprite, onto, x, y, skip_last_eight, global);
 		own.done(jgl, result)
@@ -326,8 +330,8 @@ impl Sprite {
 /// sprite's pixel of `index` onto the surface's at `at`.
 pub(crate) fn draw_8_to_16_with(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
-	surface: Option<SurfaceRef>,
+	sprite: JglSpriteRef,
+	surface: Option<JglBufferRef>,
 	x: i32,
 	y: i32,
 	global: Global,
@@ -336,9 +340,7 @@ pub(crate) fn draw_8_to_16_with(
 	let Some(onto) = surface else {
 		return NO_PIXELS;
 	};
-	if sprite::live(jgl, sprite).pixels.is_none()
-		|| surface::live(jgl, onto).lock_pixels().is_none()
-	{
+	if sprite::live(jgl, sprite).pixels.is_none() || surface::live(jgl, onto).get_data().is_none() {
 		return NO_PIXELS;
 	}
 	// The sprite's palette, or the global holder's, which the original
@@ -347,14 +349,14 @@ pub(crate) fn draw_8_to_16_with(
 		.palette
 		.or_else(|| global_jgl_palette(global));
 	let Some(palette) = palette else {
-		surface::live(jgl, onto).unlock(1);
+		surface::live(jgl, onto).release_data(1);
 		return NO_PALETTE;
 	};
 	let scale = Scale::new(jgl);
 	let ratios = blit::Ratios::new(&scale);
 	let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 	let to_pitch = surface::live(jgl, onto).pitch();
-	// The table of the surface's format, which is RGB555 (SurfaceFormat).
+	// The table of the surface's format, which is RGB555 (BufferFormat).
 	let table = rgb555(jgl, palette);
 	let JglState {
 		sprites, surfaces, ..
@@ -380,8 +382,8 @@ pub(crate) fn draw_8_to_16_with(
 /// The same, but for the indices from `transparent` on.
 fn draw_8_to_16_from(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
-	surface: Option<SurfaceRef>,
+	sprite: JglSpriteRef,
+	surface: Option<JglBufferRef>,
 	x: i32,
 	y: i32,
 	transparent: u32,
@@ -405,12 +407,12 @@ fn draw_8_to_16_from(
 /// An 8-bit sprite onto a 16-bit RGB555 surface, each pixel `SIXTEENTHS` of
 /// the sprite's and the rest the surface's (jgl.dll has one function for
 /// each), through the RGB565 table where the surface's format says so, as
-/// the original, but blended as RGB555 all the same: draw_translucent()
+/// the original, but blended as RGB555 all the same: do_draw_translucent()
 /// takes the RGB565 kernels for such a surface.
 pub fn draw_translucent_555<const SIXTEENTHS: u32>(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
-	surface: SurfaceRef,
+	sprite: JglSpriteRef,
+	surface: JglBufferRef,
 	x: i32,
 	y: i32,
 	skip_last_eight: bool,
@@ -486,7 +488,7 @@ fn sixteenths_of(level: f64) -> u32 {
 	15
 }
 
-type Translucent = fn(&mut JglState, SpriteRef, SurfaceRef, i32, i32, bool, Global) -> u32;
+type Translucent = fn(&mut JglState, JglSpriteRef, JglBufferRef, i32, i32, bool, Global) -> u32;
 
 /// The kernels of 1 to 15 sixteenths.
 const TRANSLUCENT_555: [Translucent; 15] = [

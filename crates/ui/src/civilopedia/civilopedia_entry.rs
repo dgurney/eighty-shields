@@ -6,16 +6,14 @@
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::source::STR_CIVILOPEDIA_FILE;
 use civ3_engine::files::TextReader;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 
-use crate::civilopedia::{
-	CivilopediaAllowed, CivilopediaEntry, CivilopediaRecordEntry, Entry, RecordAt,
-};
+use crate::civilopedia::{CivilopediaAllowed, Entry, PediaItem, PediaRecordItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, draw_file, draw_file_sized, entry, entry_mut, form_surface, small_ground,
 	window_surface,
 };
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -28,7 +26,7 @@ use civ3_engine::regions::WindowId;
 const GREEN: u32 = 0x80004000;
 const RED: u32 = 0x80007c00;
 
-impl CivilopediaEntry {
+impl PediaItem {
 	/// `text` copied into one of the entry's four texts, cut to it. The
 	/// original's strcpy runs a text of 0x40 bytes or more on into the
 	/// texts after it and the entry's numbers, and from 0x110 bytes into
@@ -50,59 +48,59 @@ impl CivilopediaEntry {
 		self.more_count = -1;
 		self.line_count = -1;
 		for (field, value) in [(&mut self.name, name), (&mut self.key, key)] {
-			CivilopediaEntry::copy_text(field, value);
+			PediaItem::copy_text(field, value);
 			field.chars[0x3f] = 0;
 		}
 	}
 
-	/// A concept's entry (vtable civilopedia_concept_vtable), as the
+	/// A concept's entry (vtable pedia_game_concept_vtable), as the
 	/// Civilopedia's reading makes it inline: no texts nor links, its name
 	/// and key copied whole and cut to their fields, no record, set last.
 	pub fn concept(name: &[u8], key: &[u8]) -> Entry {
-		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_CONCEPT_VTABLE),
-			..CivilopediaEntry::default()
+		let mut e = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_GAME_CONCEPT_VTABLE),
+			..PediaItem::default()
 		};
-		e.fill(CivilopediaEntry::CONCEPT_KIND, name, key);
+		e.fill(PediaItem::CONCEPT_KIND, name, key);
 		e.record = -1;
-		Entry::CivilopediaConcept(e)
+		Entry::PediaGameConcept(e)
 	}
 
 	/// A civilization's, of the concepts' class: its RACE record, set first.
 	pub fn civilization_entry(civilization: i32, name: &[u8], key: &[u8]) -> Entry {
-		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_CONCEPT_VTABLE),
-			..CivilopediaEntry::default()
+		let mut e = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_GAME_CONCEPT_VTABLE),
+			..PediaItem::default()
 		};
 		e.record = civilization;
-		e.fill(CivilopediaEntry::CIVILIZATION, name, key);
-		Entry::CivilopediaConcept(e)
+		e.fill(PediaItem::CIVILIZATION, name, key);
+		Entry::PediaGameConcept(e)
 	}
 
-	/// The entry of what has no text (vtable civilopedia_invalid_vtable),
+	/// The entry of what has no text (vtable pedia_invalid_vtable),
 	/// made inline as a concept's is, of its own kind.
 	pub fn invalid_entry(name: &[u8], key: &[u8]) -> Entry {
-		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_INVALID_VTABLE),
-			..CivilopediaEntry::default()
+		let mut e = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_INVALID_VTABLE),
+			..PediaItem::default()
 		};
-		e.fill(CivilopediaEntry::INVALID, name, key);
-		Entry::CivilopediaInvalid(e)
+		e.fill(PediaItem::INVALID, name, key);
+		Entry::PediaInvalid(e)
 	}
 }
 
-impl CivilopediaRecordEntry {
+impl PediaRecordItem {
 	/// A tech's, unit type's or government's, as the Civilopedia's reading
 	/// makes it inline: no texts nor links, of `kind`, its name and key
 	/// copied whole and cut to their fields, then record `record` at `at`.
 	pub fn new(vtable: civ3_base::Vtable, kind: i32, record: i32, name: &[u8], key: &[u8]) -> Self {
-		let mut entry = CivilopediaEntry {
+		let mut entry = PediaItem {
 			vtable,
-			..CivilopediaEntry::default()
+			..PediaItem::default()
 		};
 		entry.fill(kind, name, key);
 		entry.record = record;
-		CivilopediaRecordEntry {
+		PediaRecordItem {
 			entry,
 			record_at: RecordAt::Scenario(record),
 		}
@@ -117,7 +115,7 @@ impl CivilopediaRecordEntry {
 /// between. None where the section is missing or empty. A read past the
 /// file's end is an empty line, where the original takes the length of
 /// read_line's null.
-pub fn civilopedia_entry_read_text(
+pub fn pedia_item_read_text(
 	cx: &mut UiCx<'_>,
 	path: &[u8],
 	key: &[u8],
@@ -160,12 +158,12 @@ pub fn civilopedia_first_letter(name: &[u8]) -> i8 {
 	upper(if past_the { 4 } else { 0 }) as i8
 }
 
-impl CivilopediaEntry {
+impl PediaItem {
 	/// An entry's links put in the order its page shows them, by the linked
 	/// entries' kinds (0x004cda00): the techs, governments, small wonders,
 	/// great wonders, improvements, units, resources and worker jobs, each
 	/// kind's last first; those of other kinds are dropped.
-	pub fn sort_allowed(cx: &mut UiCx<'_>, place: i32) {
+	pub fn sort_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		const TECHS: usize = 0;
 		const GOVERNMENTS: usize = 1;
 		const SMALL_WONDERS: usize = 2;
@@ -182,16 +180,16 @@ impl CivilopediaEntry {
 		while let Some(mut node) = chain {
 			chain = node.next.take();
 			let group = match entry(cx, node.entry).kind {
-				CivilopediaEntry::BONUS_RESOURCE
-				| CivilopediaEntry::LUXURY_RESOURCE
-				| CivilopediaEntry::STRATEGIC_RESOURCE => Some(RESOURCES),
-				CivilopediaEntry::GOVERNMENT => Some(GOVERNMENTS),
-				CivilopediaEntry::IMPROVEMENT => Some(IMPROVEMENTS),
-				CivilopediaEntry::TECH => Some(TECHS),
-				CivilopediaEntry::WORKER_JOB => Some(WORKER_JOBS),
-				CivilopediaEntry::UNIT => Some(UNITS),
-				CivilopediaEntry::GREAT_WONDER => Some(GREAT_WONDERS),
-				CivilopediaEntry::SMALL_WONDER => Some(SMALL_WONDERS),
+				PediaItem::BONUS_RESOURCE
+				| PediaItem::LUXURY_RESOURCE
+				| PediaItem::STRATEGIC_RESOURCE => Some(RESOURCES),
+				PediaItem::GOVERNMENT => Some(GOVERNMENTS),
+				PediaItem::IMPROVEMENT => Some(IMPROVEMENTS),
+				PediaItem::TECH => Some(TECHS),
+				PediaItem::WORKER_JOB => Some(WORKER_JOBS),
+				PediaItem::UNIT => Some(UNITS),
+				PediaItem::GREAT_WONDER => Some(GREAT_WONDERS),
+				PediaItem::SMALL_WONDER => Some(SMALL_WONDERS),
 				_ => None,
 			};
 			if let Some(group) = group {
@@ -214,12 +212,12 @@ impl CivilopediaEntry {
 	/// left-aligned (4), wrapped in 0x5a pixels (5), centred in them (6), or
 	/// centred under it; styles 3, 4 and 6 cut a name too wide and end it
 	/// with "...".
-	pub fn draw_link(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
+	pub fn small_display(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
 		let form = page::pedia(cx);
 		let surface = form_surface(cx);
 		let name = entry(cx, place).name.view().to_vec();
 		let width =
-			|cx: &mut UiCx<'_>, text: &[u8]| Surface::text_width(cx, surface, Some(text)) as i32;
+			|cx: &mut UiCx<'_>, text: &[u8]| Buffer::text_width(cx, surface, Some(text)) as i32;
 		// The name in temp_str, cut a byte more each time and "..." after
 		// it, until it is no wider than `room`.
 		let cut = |cx: &mut UiCx<'_>, room: i32| -> Vec<u8> {
@@ -235,25 +233,25 @@ impl CivilopediaEntry {
 				}
 			}
 		};
-		Entry::draw_icon(cx, place, x, y, form);
+		Entry::display_small_icon(cx, place, x, y, form);
 		let font = Page::new(cx).font(cx, 2);
 		{
 			let es = &*cx.es;
 			cx.ui
 				.windows
-				.part_mut::<Form>(form)
+				.part_mut::<GraphicWindow>(form)
 				.surface
 				.set_font(es, font, None, None, None);
 		}
 		match style {
 			1 | 2 => {
-				let default = cx.ui.windows.part::<Form>(form).surface.fonts[0]
+				let default = cx.ui.windows.part::<GraphicWindow>(form).surface.fonts[0]
 					.expect("a surface has its default font");
 				let font_ref = font.expect("the Civilopedia's fonts, which it opens with");
 				let spare = 0x21
 					- cx.es.fonts[default].baseline_height
 					- cx.es.fonts[font_ref].baseline_height;
-				Surface::draw_text_at(
+				Buffer::draw_text_at(
 					cx,
 					surface,
 					font,
@@ -269,7 +267,7 @@ impl CivilopediaEntry {
 				} else {
 					name.clone()
 				};
-				Surface::draw_text_right(
+				Buffer::draw_text_right(
 					cx,
 					surface,
 					&shown,
@@ -284,7 +282,7 @@ impl CivilopediaEntry {
 				} else {
 					name.clone()
 				};
-				Surface::draw_text(
+				Buffer::draw_text(
 					cx,
 					surface,
 					&shown,
@@ -294,7 +292,7 @@ impl CivilopediaEntry {
 				);
 			}
 			5 => {
-				Surface::draw_text_fit(cx, surface, Some(&name), x - 0x2e, y + 0x26, 0x5a);
+				Buffer::draw_text_fit(cx, surface, Some(&name), x - 0x2e, y + 0x26, 0x5a);
 			}
 			6 => {
 				let shown = if width(cx, &name) >= 0x5a {
@@ -302,7 +300,7 @@ impl CivilopediaEntry {
 				} else {
 					name.clone()
 				};
-				Surface::draw_text_centered(
+				Buffer::draw_text_centered(
 					cx,
 					surface,
 					&shown,
@@ -314,7 +312,7 @@ impl CivilopediaEntry {
 			}
 			_ => {
 				let w = width(cx, &name);
-				Surface::draw_text(
+				Buffer::draw_text(
 					cx,
 					surface,
 					&name,
@@ -334,7 +332,7 @@ impl Entry {
 	/// its name; its texts read where they are not yet; then its text's
 	/// paragraphs, or its description's where its second page is shown and
 	/// it has one.
-	pub fn concept_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn concept_display(cx: &mut UiCx<'_>, place: i32) {
 		let p = Page::new(cx);
 		p.head(cx, place, GREEN, 0x43);
 		p.plain_blue_links(cx);
@@ -349,7 +347,7 @@ impl Entry {
 	/// Its pictures (0x004ce420, 0x004ce570): its own, or the Civilopedia's
 	/// icon where it has none, read and drawn at (x, y) of the Civilopedia,
 	/// and the small one in a red square of `form`.
-	pub fn concept_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn concept_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let e = entry(cx, place);
 		let path = if e.large_picture.is_empty() {
 			STR_CONCEPTS_LARGE.get().to_vec()
@@ -359,7 +357,13 @@ impl Entry {
 		let target = form_surface(cx);
 		draw_file(cx, &path, target, x + 1, y + 1);
 	}
-	pub fn concept_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
+	pub fn concept_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		form: WindowId,
+	) {
 		small_ground(cx, form, x, y, RED);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
@@ -372,7 +376,7 @@ impl Entry {
 
 	/// The invalid entry's page (0x004d6e50): no picture, its name two
 	/// pixels higher, and both its texts, one under the other.
-	pub fn invalid_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn invalid_display(cx: &mut UiCx<'_>, place: i32) {
 		let p = Page::new(cx);
 		p.bar(cx, place);
 		p.title(cx, place, GREEN, 0x41);
@@ -395,11 +399,11 @@ impl Entry {
 
 	/// Its pictures (0x004d7110, 0x004d7150): a black square of the
 	/// Civilopedia and a red one of `form`.
-	pub fn invalid_draw_picture(cx: &mut UiCx<'_>, x: i32, y: i32) {
+	pub fn invalid_display_large_icon(cx: &mut UiCx<'_>, x: i32, y: i32) {
 		let form = page::pedia(cx);
-		Form::fill_rect(cx, form, x as u32, y as u32, 0x82, 0x82, page::BLACK);
+		GraphicWindow::fill_rect(cx, form, x as u32, y as u32, 0x82, 0x82, page::BLACK);
 	}
-	pub fn invalid_draw_icon(cx: &mut UiCx<'_>, x: i32, y: i32, form: WindowId) {
+	pub fn invalid_display_small_icon(cx: &mut UiCx<'_>, x: i32, y: i32, form: WindowId) {
 		small_ground(cx, form, x, y, RED);
 	}
 }

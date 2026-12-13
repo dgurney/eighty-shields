@@ -3,24 +3,24 @@
 
 use civ3_engine::regions::WindowId;
 use civ3_game::city::City;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, scenario};
 
-use crate::controls::window::window_refresh;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::controls::window::window_redraw;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::engine::form::Window;
 use crate::net::messages::{
-	CityOwnerMessage, ExpressionMessage, RateChangeMessage, SpecialistTypeMessage,
+	CitizenClickMessage, DiploAdjustMoodMessage, GovernorSettingsMessage, TaxChangeMessage,
 };
 use crate::net::received::received::player_index;
 use crate::state::UiCx;
 
-/// (0x00477330, mp_receive_rate_change) A player's rate moved by its
+/// (0x00477330, mp_receive_tax_change) A player's rate moved by its
 /// slider: the rate moved within its government's cap, and the other of
 /// luxury and science and then tax taken down to keep the ten, the
 /// economy recomputed at each change; the domestic advisor's sound and
 /// redraw where it shows this machine's player.
-pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
+pub fn receive_tax_change(cx: &mut UiCx<'_>, message: &TaxChangeMessage) {
 	let Some(p) = player_index(message.player) else {
 		return;
 	};
@@ -45,9 +45,9 @@ pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
 			taken = have;
 		}
 		*rate(cx, p, moved) = have - taken;
-		Player::recompute_economy(cx.gs, p);
+		Leader::all_base_compute(cx.gs, p);
 		cx.gs.players[p as usize].tax_rate += taken;
-		Player::recompute_economy(cx.gs, p);
+		Leader::all_base_compute(cx.gs, p);
 		0x1f
 	} else {
 		let have = *rate(cx, p, moved);
@@ -55,16 +55,16 @@ pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
 			change = cap - have;
 		}
 		*rate(cx, p, moved) = have + change;
-		Player::recompute_economy(cx.gs, p);
+		Leader::all_base_compute(cx.gs, p);
 		if 10 < *rate(cx, p, other) + *rate(cx, p, moved) {
 			let moved_rate = *rate(cx, p, moved);
 			*rate(cx, p, other) = 10 - moved_rate;
-			Player::recompute_economy(cx.gs, p);
+			Leader::all_base_compute(cx.gs, p);
 		}
 		let (other_rate, moved_rate) = (*rate(cx, p, other), *rate(cx, p, moved));
 		if 10 < cx.gs.players[p as usize].tax_rate + other_rate + moved_rate {
 			cx.gs.players[p as usize].tax_rate = 10 - other_rate - moved_rate;
-			Player::recompute_economy(cx.gs, p);
+			Leader::all_base_compute(cx.gs, p);
 		}
 		0x20
 	};
@@ -75,15 +75,15 @@ pub fn receive_rate_change(cx: &mut UiCx<'_>, message: &RateChangeMessage) {
 	if Window::shown(cx, advisor) == 0 {
 		return;
 	}
-	civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), sound);
+	civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), sound);
 	if Window::shown(cx, advisor) != 0 {
-		window_refresh(cx, advisor);
+		window_redraw(cx, advisor);
 	}
 }
 
-/// (0x00479be0, mp_receive_city_owner) The governor's settings of a city
+/// (0x00479be0, mp_receive_governor_settings) The governor's settings of a city
 /// that its owner still has.
-pub fn receive_city_owner(cx: &mut UiCx<'_>, message: &CityOwnerMessage) {
+pub fn receive_governor_settings(cx: &mut UiCx<'_>, message: &GovernorSettingsMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
@@ -96,11 +96,11 @@ pub fn receive_city_owner(cx: &mut UiCx<'_>, message: &CityOwnerMessage) {
 	c.set_build_often(message.build_often);
 }
 
-/// (0x00477620, mp_receive_specialist_type) A citizen of a city made of a
+/// (0x00477620, mp_receive_citizen_click) A citizen of a city made of a
 /// worker type, content where it is no default citizen, and the city's
 /// food and yields recomputed; the City View redrawn where it shows this
 /// machine's player's.
-pub fn receive_specialist_type(cx: &mut UiCx<'_>, message: &SpecialistTypeMessage) {
+pub fn receive_citizen_click(cx: &mut UiCx<'_>, message: &CitizenClickMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
@@ -112,7 +112,7 @@ pub fn receive_specialist_type(cx: &mut UiCx<'_>, message: &SpecialistTypeMessag
 	if r#type != cx.gs.scenario.default_citizen {
 		cx.gs.citizens[citizen].mood = 4;
 	}
-	City::recompute_food_and_yields(cx.gs, city);
+	City::base_compute(cx.gs, city);
 	let home = cx.gs.citizens[citizen].city_id;
 	let Some(home) = find_city(cx.gs, home) else {
 		return;
@@ -120,25 +120,25 @@ pub fn receive_specialist_type(cx: &mut UiCx<'_>, message: &SpecialistTypeMessag
 	if i32::from(cx.gs.cities[home].owner) != cx.ui.screen_player() {
 		return;
 	}
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	if Window::shown(cx, form) != 0 {
-		window_refresh(cx, form);
+		window_redraw(cx, form);
 	}
 }
 
-/// (0x00478bd0, mp_receive_expression) The other player's expression on
+/// (0x00478bd0, mp_receive_diplo_adjust_mood) The other player's expression on
 /// the diplomacy screen where it is shown.
-pub fn receive_expression(cx: &mut UiCx<'_>, message: &ExpressionMessage) {
-	let form = cx.ui.diplomacy_form.id;
+pub fn receive_diplo_adjust_mood(cx: &mut UiCx<'_>, message: &DiploAdjustMoodMessage) {
+	let form = cx.ui.diplomacy_window.id;
 	if Window::shown(cx, form) != 0 {
-		DiplomacyForm::set_expression(cx, form, message.expression);
+		DiplomacyWindow::set_human_head(cx, form, message.expression);
 	}
 }
 
-impl DiplomacyForm {
-	/// (DiplomacyForm::set_expression) The leader's mood of an expression:
+impl DiplomacyWindow {
+	/// (DiplomacyWindow::set_human_head) The leader's mood of an expression:
 	/// 10 for 2, 50 for 1, else 90.
-	pub fn set_expression(cx: &mut UiCx<'_>, id: WindowId, expression: i32) {
+	pub fn set_human_head(cx: &mut UiCx<'_>, id: WindowId, expression: i32) {
 		let mood = match expression {
 			2 => 10,
 			1 => 50,
@@ -146,8 +146,8 @@ impl DiplomacyForm {
 		};
 		cx.ui
 			.windows
-			.part_mut::<DiplomacyForm>(id)
+			.part_mut::<DiplomacyWindow>(id)
 			.leader
-			.set_mood(mood);
+			.set_happy_percent(mood);
 	}
 }

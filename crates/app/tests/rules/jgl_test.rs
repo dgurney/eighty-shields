@@ -4,16 +4,16 @@
 use std::fmt::Write as _;
 
 use civ3_engine::engine_statics::screen_pixel_format;
-use civ3_engine::flc::{ByteAt, Flc, FlcChunk, FlcData, Sprite, drawing_sprite};
+use civ3_engine::flc::{ByteAt, FlcChunk, FlcData, FlicAnim, Sprite, drawing_sprite};
 use civ3_engine::graphics::drawing::{as_holder, jgl_and_global};
-use civ3_engine::graphics::image_size::pcx_image_size;
-use civ3_engine::pcx::{Clip, Surface};
+use civ3_engine::graphics::image_size::get_pcx_dimensions;
+use civ3_engine::pcx::{Buffer, Clip};
 use civ3_engine::state::EngineState;
 use civ3_jgl::palette::PaletteHolder;
 use civ3_jgl::rect::Rect;
-use civ3_jgl::sprite::{Sprite as JglSprite, SpriteRef as JglSpriteRef};
+use civ3_jgl::sprite::{JglSprite, JglSpriteRef};
 use civ3_jgl::state::JglState;
-use civ3_jgl::surface::{Surface as JglSurface, SurfaceRef as JglSurfaceRef};
+use civ3_jgl::surface::{JglBuffer, JglBufferRef};
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
@@ -33,15 +33,15 @@ fn with_jgl<T>(
 
 /// A jgl surface of no holder, constructed zero-filled, as the case's own
 /// was when the expected outputs were recorded.
-fn test_surface(es: &mut EngineState) -> JglSurfaceRef {
+fn test_surface(es: &mut EngineState) -> JglBufferRef {
 	let jgl = &mut *es.jgl_state;
-	let surface = jgl.surfaces.insert(JglSurface::default());
-	JglSurface::construct(jgl, surface, None);
+	let surface = jgl.surfaces.insert(JglBuffer::default());
+	JglBuffer::construct(jgl, surface, None);
 	surface
 }
 
-fn end_surface(es: &mut EngineState, surface: JglSurfaceRef) {
-	JglSurface::delete(&mut es.jgl_state, surface, None);
+fn end_surface(es: &mut EngineState, surface: JglBufferRef) {
+	JglBuffer::delete(&mut es.jgl_state, surface, None);
 }
 
 fn test_sprite(es: &mut EngineState) -> JglSpriteRef {
@@ -56,7 +56,7 @@ fn end_sprite(es: &mut EngineState, sprite: JglSpriteRef) {
 }
 
 /// A jgl surface's bytes from the first pixel, `pitch` pixels a row.
-fn surface_bytes(es: &EngineState, surface: JglSurfaceRef) -> Vec<u8> {
+fn surface_bytes(es: &EngineState, surface: JglBufferRef) -> Vec<u8> {
 	es.jgl_state.surfaces[surface]
 		.with_pixels(|bytes, _| bytes.to_vec())
 		.expect("the surface has pixels")
@@ -64,7 +64,7 @@ fn surface_bytes(es: &EngineState, surface: JglSurfaceRef) -> Vec<u8> {
 
 /// Each palette index of an 8-bit surface's `width` by `height`, two hex
 /// digits each, its rows parted by '/'.
-fn pixels(es: &EngineState, surface: JglSurfaceRef) -> String {
+fn pixels(es: &EngineState, surface: JglBufferRef) -> String {
 	let pitch = es.jgl_state.surfaces[surface].pitch() as usize;
 	let indices = surface_bytes(es, surface);
 	let mut result = String::new();
@@ -80,7 +80,7 @@ fn pixels(es: &EngineState, surface: JglSurfaceRef) -> String {
 }
 
 /// The pixel `at` of a 16-bit surface, in pixels from the first.
-fn pixel16(es: &EngineState, surface: JglSurfaceRef, at: usize) -> u16 {
+fn pixel16(es: &EngineState, surface: JglBufferRef, at: usize) -> u16 {
 	let bytes = surface_bytes(es, surface);
 	u16::from_le_bytes([bytes[2 * at], bytes[2 * at + 1]])
 }
@@ -92,7 +92,7 @@ fn test_file_icon_fallback(h: &mut Harness) {
 	// passes the screen format's zero to JGL (0x005f8c1d).
 	let es = &mut *h.es;
 	let mut icon = Sprite::new();
-	icon.create_screen(es, 16, 16);
+	icon.create_blank(es, 16, 16);
 	let drawable = drawing_sprite(&icon);
 	let format = *screen_pixel_format(es);
 	let r = drawable.map(|d| {
@@ -119,22 +119,22 @@ fn test_indexed_surface(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let src = test_surface(&mut h.es);
 	let dst = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, src, WIDTH, HEIGHT, 8) == 0;
-	h.require(ok, "Graphsy created the source DIB");
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, dst, WIDTH, HEIGHT, 8) == 0;
-	h.require(ok, "Graphsy created the destination DIB");
+	let ok = JglBuffer::do_init(&mut h.es.jgl_state, src, WIDTH, HEIGHT, 8) == 0;
+	h.require(ok, "JglSystem created the source DIB");
+	let ok = JglBuffer::do_init(&mut h.es.jgl_state, dst, WIDTH, HEIGHT, 8) == 0;
+	h.require(ok, "JglSystem created the destination DIB");
 	let snapshot = |h: &mut Harness, function: &str, address: &str, name: &str| {
 		let r = Record::new().add("pixels", pixels(&h.es, dst));
 		h.check_in(function, address, name, r);
 	};
-	let fill = |h: &mut Harness, surface: JglSurfaceRef, colour: i32| {
+	let fill = |h: &mut Harness, surface: JglBufferRef, colour: i32| {
 		with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::fill(jgl, surface, None, colour, global)
+			JglBuffer::fill(jgl, surface, None, colour, global)
 		})
 	};
 	let line = |h: &mut Harness, x0: i32, y0: i32, x1: i32, y1: i32, colour: i32| {
 		with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::line(jgl, dst, x0, y0, x1, y1, colour, global)
+			JglBuffer::line(jgl, dst, x0, y0, x1, y1, colour, global)
 		})
 	};
 	let set_clip = |h: &mut Harness, clip: Option<Rect>| {
@@ -173,7 +173,7 @@ fn test_indexed_surface(h: &mut Harness) {
 	let result = {
 		let s = &mut h.es.jgl_state.surfaces[dst];
 		let bounds = *s.bounds_rect();
-		s.remap(Some(&bounds), Some(&table))
+		s.map_colors(Some(&bounds), Some(&table))
 	};
 	let r = Record::new()
 		.add("status", result)
@@ -189,7 +189,7 @@ fn test_indexed_surface(h: &mut Harness) {
 		fill(h, dst, 20);
 		line(h, 2, 0, 2, HEIGHT - 1, 9);
 		let drawn = with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::draw_behind(jgl, src, dst, 0, 0, 0, 0, columns, HEIGHT, 20, global)
+			JglBuffer::draw_behind(jgl, src, dst, 0, 0, 0, 0, columns, HEIGHT, 20, global)
 		});
 		let r = Record::new()
 			.add("status", drawn)
@@ -202,13 +202,18 @@ fn test_indexed_surface(h: &mut Harness) {
 		);
 	}
 
-	// The exe's copy-keyed slot 0x88 points to the four-argument stub
+	// JGLBuffer::draw_mono at slot 0x88 points to the four-argument stub
 	// (0x1003be40), which leaves the destination alone.
-	let copied = h.es.jgl_state.surfaces[src].copy_keyed(0, 0, 5);
+	let copied = h.es.jgl_state.surfaces[src].draw_mono(0, 0, 5);
 	let r = Record::new()
 		.add("status", copied)
 		.add("pixels", pixels(&h.es, dst));
-	h.check_in("unimplemented_4", "0x1003be40", "keyed_copy_status", r);
+	h.check_in(
+		"jgl_buffer_draw_mono",
+		"0x1003be40",
+		"unsupported_mono_status",
+		r,
+	);
 
 	// The rectangular indexed fill (0x10006510) has a byte tail after
 	// its four-pixel bulk stores. These clips leave two and three bytes.
@@ -237,9 +242,9 @@ fn test_sprite_copy_and_blit(h: &mut Harness) {
 	let src = test_sprite(&mut h.es);
 	let dst = test_sprite(&mut h.es);
 	let indices = b"\x01\xfe\xff\x04\x05\xff\xfe\x08";
-	let ok = JglSprite::create(&mut h.es.jgl_state, src, Some(indices), 4, 2, 8, 0, None) == 0;
+	let ok = JglSprite::init(&mut h.es.jgl_state, src, Some(indices), 4, 2, 8, 0, None) == 0;
 	h.require(ok, "The source sprite has two indexed rows");
-	let ok = JglSprite::create(&mut h.es.jgl_state, dst, Some(indices), 2, 1, 8, 0, None) == 0;
+	let ok = JglSprite::init(&mut h.es.jgl_state, dst, Some(indices), 2, 1, 8, 0, None) == 0;
 	h.require(ok, "The destination owns a smaller image before the copy");
 	// Slot 0x0c frees the destination's old image and copies the pixels
 	// as well as the dimensions (sprite_object_copy, 0x10009eb0).
@@ -266,16 +271,16 @@ fn test_sprite_copy_and_blit(h: &mut Harness) {
 	h.check_in("sprite_object_copy", "0x10009eb0", "replace_image", r);
 
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, WIDTH, HEIGHT, 8) == 0;
-	h.require(ok, "Graphsy created the indexed target DIB");
+	let ok = JglBuffer::do_init(&mut h.es.jgl_state, surface, WIDTH, HEIGHT, 8) == 0;
+	h.require(ok, "JglSystem created the indexed target DIB");
 	// The direct blit keeps index 0xfe and leaves 0xff transparent
 	// (0x10036210). A negative left edge also clips a column of each row.
 	for x in [1, -1] {
 		with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::fill(jgl, surface, None, 3, global)
+			JglBuffer::fill(jgl, surface, None, 3, global)
 		});
 		let status = with_jgl(&mut h.es, |jgl, global| {
-			JglSprite::do_draw_direct(jgl, dst, Some(surface), x, 1, None, global)
+			JglSprite::do_draw_254(jgl, dst, Some(surface), x, 1, None, global)
 		});
 		let r = Record::new()
 			.add("status", status)
@@ -288,8 +293,8 @@ fn test_sprite_copy_and_blit(h: &mut Harness) {
 	end_sprite(&mut h.es, src);
 }
 
-/// Graphsy's global palette holder's jgl palette.
-fn global_jgl_palette(h: &mut Harness) -> Option<civ3_jgl::palette::PaletteRef> {
+/// JglSystem's global palette holder's jgl palette.
+fn global_jgl_palette(h: &mut Harness) -> Option<civ3_jgl::palette::JglPaletteRef> {
 	let (_, mut global) = jgl_and_global(&mut h.es);
 	global.as_mut().and_then(|held| *held.jgl_palette())
 }
@@ -299,13 +304,13 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	let palette = global_jgl_palette(h);
 	h.require(
 		palette.is_some(),
-		"Graphsy has an initialized global palette",
+		"JglSystem has an initialized global palette",
 	);
 	let sprite = test_sprite(&mut h.es);
 	let mask = test_sprite(&mut h.es);
 	let indices = b"\x80\xfe\xff\x40";
 	let mask_bytes = b"\x80\xff\x00\x00";
-	let ok = JglSprite::create(
+	let ok = JglSprite::init(
 		&mut h.es.jgl_state,
 		sprite,
 		Some(indices),
@@ -316,7 +321,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 		palette,
 	) == 0;
 	h.require(ok, "The sprite has both high key indices and opaque pixels");
-	let ok = JglSprite::create(
+	let ok = JglSprite::init(
 		&mut h.es.jgl_state,
 		mask,
 		Some(mask_bytes),
@@ -328,8 +333,8 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	) == 0;
 	h.require(ok, "The mask has a coefficient per sprite pixel");
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 8, 3, 16) == 0;
-	h.require(ok, "Graphsy created the RGB555 target");
+	let ok = JglBuffer::do_init(&mut h.es.jgl_state, surface, 8, 3, 16) == 0;
+	h.require(ok, "JglSystem created the RGB555 target");
 	let first = h.es.jgl_state.surfaces[surface].pitch() as usize + 1;
 	let row = |h: &Harness, status: u32| {
 		Record::new()
@@ -341,7 +346,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	};
 	let fill = |h: &mut Harness, colour: i32| {
 		with_jgl(&mut h.es, |jgl, global| {
-			JglSurface::fill(jgl, surface, None, colour, global)
+			JglBuffer::fill(jgl, surface, None, colour, global)
 		});
 	};
 	let background = 0x8000_1234u32 as i32;
@@ -355,7 +360,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	fill(h, background);
 	let key_colour = 0x8000_4210u32 as i32;
 	let status = with_jgl(&mut h.es, |jgl, global| {
-		JglSprite::do_draw_keyed(jgl, sprite, Some(surface), 1, 1, key_colour, None, global)
+		JglSprite::do_draw_mono(jgl, sprite, Some(surface), 1, 1, key_colour, None, global)
 	});
 	h.check_in(
 		"sprite_blit_keyed_8_to_16",
@@ -368,7 +373,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	// 0x10015f90. Use a background different from every palette sample.
 	fill(h, background);
 	let status = with_jgl(&mut h.es, |jgl, global| {
-		JglSprite::draw_translucent(
+		JglSprite::do_draw_translucent(
 			jgl,
 			sprite,
 			Some(surface),
@@ -390,7 +395,7 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 	// At mask 128 over black, adding one to the mask changes the first
 	// grey pixel after RGB555 quantization (0x10009b20).
 	fill(h, 0);
-	let status = JglSprite::do_draw_masked(
+	let status = JglSprite::do_draw_with_alpha(
 		&mut h.es.jgl_state,
 		sprite,
 		Some(mask),
@@ -414,8 +419,8 @@ fn test_rgb555_sprite(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let sprite = test_sprite(&mut h.es);
 	let rgb555 = b"\x01\x00\xff\x00\x02\x00\x03\x00";
-	let made = JglSprite::create(&mut h.es.jgl_state, sprite, Some(rgb555), 4, 1, 16, 0, None);
-	h.require(made == 0, "Graphsy created the RGB555 sprite");
+	let made = JglSprite::init(&mut h.es.jgl_state, sprite, Some(rgb555), 4, 1, 16, 0, None);
+	h.require(made == 0, "JglSystem created the RGB555 sprite");
 	// 0x10009f50 allocates eight bytes for four RGB555 pixels but copies
 	// four bytes from the supplied image. Inspect only those first two pixels.
 	let r = {
@@ -431,10 +436,10 @@ fn test_rgb555_sprite(h: &mut Harness) {
 	h.check("rgb555_copied_prefix", r);
 
 	let surface = test_surface(&mut h.es);
-	let ok = JglSurface::do_create(&mut h.es.jgl_state, surface, 2, 1, 16) == 0;
-	h.require(ok, "Graphsy created the RGB555 target DIB");
+	let ok = JglBuffer::do_init(&mut h.es.jgl_state, surface, 2, 1, 16) == 0;
+	h.require(ok, "JglSystem created the RGB555 target DIB");
 	with_jgl(&mut h.es, |jgl, global| {
-		JglSurface::fill(jgl, surface, None, 0, global)
+		JglBuffer::fill(jgl, surface, None, 0, global)
 	});
 	// The shade table uses byte offset (source << 16) | target (0x1000a740).
 	// The destination clips the sprite to its two initialized source pixels.
@@ -442,7 +447,7 @@ fn test_rgb555_sprite(h: &mut Harness) {
 	let mut shades = vec![0u16; SHADE_ONE_OVER_ZERO + 1];
 	shades[SHADE_ONE_OVER_ZERO] = 0x1234;
 	let shaded = with_jgl(&mut h.es, |jgl, global| {
-		JglSprite::do_draw_shaded(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
+		JglSprite::do_draw_multi_table_dest(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
 	});
 	let r = Record::new()
 		.add("status", shaded)
@@ -457,7 +462,7 @@ fn test_rgb555_sprite(h: &mut Harness) {
 
 	// The 16-bit filter (0x1000aa40) leaves the shaded pixels alone.
 	let filtered = with_jgl(&mut h.es, |jgl, global| {
-		JglSprite::do_draw_filtered(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
+		JglSprite::do_draw_16_shadows(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
 	});
 	let r = Record::new()
 		.add("status", filtered)
@@ -478,7 +483,7 @@ fn test_rgb565_table(h: &mut Harness) {
 	let palette = global_jgl_palette(h);
 	h.require(
 		palette.is_some(),
-		"Graphsy has an initialized global palette",
+		"JglSystem has an initialized global palette",
 	);
 	// The RGB565 lookup comes through slot 0x1c (0x1003d420). Use the live
 	// palette, which has separate RGB555 and RGB565 tables (0x1003d190).
@@ -495,24 +500,24 @@ fn test_rgb565_table(h: &mut Harness) {
 }
 
 /// An engine surface of the case's own, as a frame's is made.
-fn drawing_surface(h: &mut Harness) -> Surface {
-	Surface::new(&mut h.ui_cx())
+fn drawing_surface(h: &mut Harness) -> Buffer {
+	Buffer::new(&mut h.ui_cx())
 }
 
-fn end_drawing_surface(h: &mut Harness, mut surface: Surface) {
+fn end_drawing_surface(h: &mut Harness, mut surface: Buffer) {
 	surface.destruct(&mut h.ui_cx());
 }
 
 /// Each pixel of an engine surface's `width` by `height`, `bits` bits of
 /// hex digits each, its rows parted by '/'.
-fn drawing_pixels(es: &mut EngineState, surface: &mut Surface, bits: u32) -> String {
+fn drawing_pixels(es: &mut EngineState, surface: &mut Buffer, bits: u32) -> String {
 	let mut result = String::new();
 	for y in 0..HEIGHT as u32 {
 		if y != 0 {
 			result.push('/');
 		}
 		for x in 0..WIDTH as u32 {
-			let pixel = u64::from(surface.pixel(es, x, y)) & ((1 << bits) - 1);
+			let pixel = u64::from(surface.get_pixel(es, x, y)) & ((1 << bits) - 1);
 			let _ = write!(result, "{pixel:0digits$x}", digits = bits as usize / 4);
 		}
 	}
@@ -529,13 +534,13 @@ fn test_dotted_frames(h: &mut Harness) {
 	};
 	for bits in [8u32, 16] {
 		let mut surface = drawing_surface(h);
-		let created = surface.create(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, bits);
+		let created = surface.resize(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, bits);
 		h.require(created == 0, "Civ3 created the drawing surface");
 		let es = &mut *h.es;
 		surface.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 0);
 		// A radio-list row calls the rectangle wrapper at 0x00600b00,
 		// whose frame dispatches dotted horizontal and vertical lines.
-		let status = surface.draw_dotted_frame_rect(es, Some(&rectangle), 0x2a);
+		let status = surface.dotted_box_rect(es, Some(&rectangle), 0x2a);
 		let r = Record::new()
 			.add("status", status)
 			.add("pixels", drawing_pixels(es, &mut surface, bits));
@@ -547,7 +552,7 @@ fn test_dotted_frames(h: &mut Harness) {
 fn test_engine_clip(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let mut surface = drawing_surface(h);
-	let created = surface.create(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 8);
+	let created = surface.resize(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 8);
 	h.require(created == 0, "Civ3 created the indexed drawing surface");
 	let es = &mut *h.es;
 	surface.clear(es, 1);
@@ -563,12 +568,12 @@ fn test_engine_clip(h: &mut Harness) {
 	h.check("interior_clip", r);
 }
 
-fn test_engine_keyed_copy(h: &mut Harness) {
+fn test_buffer_draw_mono(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let mut src = drawing_surface(h);
 	let mut dst = drawing_surface(h);
-	let made = src.create(&mut h.ui_cx(), 2, 2, 16) == 0
-		&& dst.create(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 16) == 0;
+	let made = src.resize(&mut h.ui_cx(), 2, 2, 16) == 0
+		&& dst.resize(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 16) == 0;
 	h.require(
 		made,
 		"Civ3 created the source and destination RGB555 surfaces",
@@ -577,15 +582,15 @@ fn test_engine_keyed_copy(h: &mut Harness) {
 	src.fill(es, 0, 0, 2, 2, 0);
 	dst.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 0x21);
 	src.fill(es, 1, 1, 1, 1, 0x3e0);
-	// Sprite::draw_keyed forwards its temporary surface through this
-	// entry (0x005f8570). Graphsy's keyed slot returns status 24.
-	let status = src.copy_keyed(es, Some(&dst), 2, 1, 0);
+	// Sprite::draw_mono forwards its temporary surface through this
+	// entry (0x005fcb50). JGLBuffer::draw_mono returns status 24.
+	let status = src.draw_mono(es, Some(&dst), 2, 1, 0);
 	let r = Record::new()
 		.add("status", status)
 		.add("pixels", drawing_pixels(es, &mut dst, 16));
 	end_drawing_surface(h, dst);
 	end_drawing_surface(h, src);
-	h.check("unsupported_copy", r);
+	h.check("unsupported_draw", r);
 }
 
 fn test_popup_picture_size(h: &mut Harness) {
@@ -599,7 +604,7 @@ fn test_popup_picture_size(h: &mut Harness) {
 		("malformed_picture", b"Text\\labels.txt"),
 		("missing_picture", b"Art\\rule-test-missing-picture.pcx"),
 	] {
-		let (status, w, hgt) = match pcx_image_size(&mut h.es, file) {
+		let (status, w, hgt) = match get_pcx_dimensions(&mut h.es, file) {
 			Ok((w, hgt)) => (0, w, hgt),
 			Err(status) => (status, 1111, 2222),
 		};
@@ -616,11 +621,11 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	const W: u32 = 4;
 	const HGT: u32 = 2;
 	let es = &mut *h.es;
-	let flc = es.flcs.insert(Flc::new());
+	let flc = es.flcs.insert(FlicAnim::new());
 	// The FLC's player base, whose sprite the chunks decode into, lent to
 	// the decoder as the original passes the FLC as its own player.
 	let mut player = std::mem::take(&mut es.flcs[flc].player);
-	let made = player.sprite.create8(es, W, HGT);
+	let made = player.sprite.create_blank_8(es, W, HGT);
 	let drawable = drawing_sprite(&player.sprite).filter(|&d| {
 		let d = &es.jgl_state.sprites[d];
 		d.width() == W && d.height() == HGT && d.pitch() == W
@@ -656,7 +661,7 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	// The original animation dispatcher (0x00601690) calls the
 	// FLI delta entry at 0x00601705 for this line packet.
 	if drawable.is_some() {
-		Flc::chunk(es, flc, ByteAt(0), &mut player, None);
+		FlicAnim::decode_chunk(es, flc, ByteAt(0), &mut player, None);
 	}
 	let fli = drawable.map(|_| indices(es));
 
@@ -666,11 +671,11 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	line[4..6].copy_from_slice(&FlcChunk::BLACK.to_le_bytes());
 	es.flcs[flc].data = Some(FlcData::Copy(line));
 	if drawable.is_some() {
-		Flc::chunk(es, flc, ByteAt(0), &mut player, None);
+		FlicAnim::decode_chunk(es, flc, ByteAt(0), &mut player, None);
 	}
 	let cleared = drawable.map(|_| indices(es));
 	es.flcs[flc].player = player;
-	Flc::destruct(es, flc);
+	FlicAnim::destruct(es, flc);
 	es.flcs.remove(flc);
 	h.require(made == 0, "The animation has an indexed sprite");
 	h.require(drawable.is_some(), "The four-pixel rows are contiguous");
@@ -736,7 +741,7 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"jgl",
-		"surface_draw_dotted_frame_rect",
+		"buffer_dotted_box_rect",
 		"0x00600b00",
 		test_dotted_frames
 	),
@@ -748,13 +753,13 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"jgl",
-		"surface_copy_keyed",
+		"buffer_draw_mono",
 		"0x005fcb50",
-		test_engine_keyed_copy
+		test_buffer_draw_mono
 	),
 	rule_test!(
 		"jgl",
-		"pcx_image_size",
+		"get_pcx_dimensions",
 		"0x006003f0",
 		test_popup_picture_size
 	),

@@ -1,4 +1,4 @@
-//! A player's production phase: the barbarians' new units at their camps,
+//! Faction upkeep covers the barbarians' new units at their camps,
 //! and for the others the end of a golden age, the AI's weights, contacts,
 //! the treasury's interest, deals and maintenance, research, government,
 //! culture, war weariness, rates, the palace and the warning of a low
@@ -13,17 +13,17 @@
 
 use civ3_base::x86::{bit, checked_div, checked_rem};
 
-use crate::audio_policy::play_sound_effect;
+use crate::audio_policy::play_civ_sound;
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::City;
 use crate::city::city_queries::continent_tiles;
 use crate::interface::{NoticeAction, Popup, PopupEnd, PopupKind};
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, TileRef};
-use crate::net::multiplayer::is_multiplayer;
+use crate::map::{Civ3World, TileRef};
+use crate::net::multiplayer::{TURNLESS, is_multiplayer};
 use crate::palace::Palace;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_queries::{array_at, array_at_mut, cities_of};
 use crate::state::{Cx, GameState, game, map, scenario};
 
@@ -37,12 +37,9 @@ const POPUP_FLAGS_PALACE: u32 = 0x40;
 // The sound of the palace's upgrade.
 const SOUND_PALACE: u32 = 0x10;
 // The kind of war weariness under which a government falls to anarchy
-// (Government::war_weariness), above the weariness it does at.
+// (GovernmentType::war_weariness), above the weariness it does at.
 const WAR_WEARINESS_REVOLTS: i32 = 2;
 const REVOLT_WEARINESS: i32 = 0x5a;
-// The game type at which the network game's turn skips the cities' and
-// units' upkeep [guess].
-const GAME_TYPE_2: i32 = 2;
 // The wonders' interest on the treasury: one in 20 of the gold for each, at
 // most 50.
 const INTEREST_DIVISOR: i32 = 20;
@@ -53,7 +50,7 @@ const LAKE_TILES: i32 = 20;
 const LOW_TREASURY: i32 = 10;
 
 fn players_in_game(gs: &GameState) -> i32 {
-	gs.game.player_bits.count_ones() as i32
+	gs.game.active_players.count_ones() as i32
 }
 
 fn id_of(gs: &GameState, player: i32) -> i32 {
@@ -88,8 +85,8 @@ fn camp_tile(gs: &GameState, y: i32, half_x: i32) -> TileRef {
 /// A barbarian unit of the type at (x, y), of the camp's tribe, made a
 /// conscript.
 fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: i32, y: i32, camp: TileRef) {
-	let tribe = cx.gs.tiles[camp].barbarian_tribe() as i16;
-	let u = Player::spawn_unit(
+	let tribe = cx.gs.tiles[camp].barbarian_camp_id() as i16;
+	let u = Leader::spawn_unit(
 		cx,
 		player,
 		r#type,
@@ -121,15 +118,15 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 	let mut camps = 0;
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let half = cx.gs.scenario.map.width >> 1;
-		let y = checked_div(i & 0xFFFF, half, "Player::do_production_phase");
-		let x = (y & 1) + checked_rem(i & 0xFFFF, half, "Player::do_production_phase") * 2;
+		let y = checked_div(i & 0xFFFF, half, "Leader::faction_upkeep");
+		let x = (y & 1) + checked_rem(i & 0xFFFF, half, "Leader::faction_upkeep") * 2;
 		let half_x = (x & 0xFFFF) >> 1;
-		if !cx.gs.tiles[camp_tile(cx.gs, y, half_x)].has_camp(0) {
+		if !cx.gs.tiles[camp_tile(cx.gs, y, half_x)].has_barbarian_camp(0) {
 			continue;
 		}
 		camps += 1;
 		let activity = cx.gs.scenario.map.world.barbarian_activity;
-		if i32::from(units_of_class(cx.gs, player, UnitType::LAND))
+		if i32::from(units_of_class(cx.gs, player, UnitPrototype::LAND))
 			< (players_in_game(cx.gs) - 1) * activity * 2
 			&& cx.gs.game.random.draw(8) == 0
 		{
@@ -145,7 +142,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		if !late {
 			continue;
 		}
-		let sea = i32::from(units_of_class(cx.gs, player, UnitType::SEA));
+		let sea = i32::from(units_of_class(cx.gs, player, UnitPrototype::SEA));
 		if sea >= ((players_in_game(cx.gs) - 1) * cx.gs.scenario.map.world.barbarian_activity) / 2
 			|| cx.gs.game.random.draw(8) != 0
 		{
@@ -154,7 +151,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		let (camp_x, camp_y) = (x & 0xFFFF, y & 0xFFFF);
 		let mut direction = 0;
 		let id = id_of(cx.gs, player);
-		if !Map::sea_direction(cx.gs, camp_x, camp_y, id, Some(&mut direction), None)
+		if !Civ3World::sea_direction(cx.gs, camp_x, camp_y, id, Some(&mut direction), None)
 			|| direction == 0
 		{
 			continue;
@@ -162,7 +159,7 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		let (dx, dy) = neighbor_offset(direction);
 		let nx = cx.gs.scenario.map.wrap_x(camp_x + dx);
 		let ny = cx.gs.scenario.map.wrap_y(camp_y + dy);
-		let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].landmass();
+		let landmass = cx.gs.tiles[map::tile_at(cx.gs, nx, ny)].continent();
 		if continent_tiles(cx.gs, i32::from(landmass)) <= LAKE_TILES {
 			continue;
 		}
@@ -171,15 +168,15 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 		spawn(cx, player, r#type, nx, ny, camp);
 	}
 	if camps < players_in_game(cx.gs) - 1 {
-		Player::place_barbarian_camp(cx, player);
+		Leader::place_barbarian_camp(cx, player);
 	}
 }
 
 /// The improvements' maintenance, from the treasury; one it cannot pay
 /// sells an improvement of a city at difficulties above the first.
-fn pay_improvements(cx: &mut Cx<'_>, player: i32) {
+fn check_maintenance(cx: &mut Cx<'_>, player: i32) {
 	let gov = cx.gs.players[player as usize].government;
-	let cost = Player::improvements_maintenance(cx.gs, player, gov);
+	let cost = Leader::city_maintenance_cost(cx.gs, player, gov);
 	let p = &mut cx.gs.players[player as usize];
 	if cost <= p.treasury() {
 		p.set_treasury(p.treasury() - cost);
@@ -187,14 +184,14 @@ fn pay_improvements(cx: &mut Cx<'_>, player: i32) {
 	}
 	p.set_treasury(0);
 	if p.difficulty >= 1 {
-		Player::sell_improvement(cx, player);
+		Leader::destroy_random_improvement(cx, player);
 	}
 }
 
 /// The palace's upgrade that the screen's player chooses, on its stack's
 /// popup, and the palace's view unless it is cancelled.
 fn palace_popup(cx: &mut Cx<'_>, palace: i32) {
-	play_sound_effect(cx, SOUND_PALACE);
+	play_civ_sound(cx, SOUND_PALACE);
 	cx.gs.palaces[palace as usize].upgrade();
 	let mut popup = Popup::new(cx, PopupKind::Own);
 	popup.base_text(cx, STR_PALACE_VIEW_UPGRADE, POPUP_FLAGS_PALACE);
@@ -213,36 +210,36 @@ fn treasury_falls(gs: &mut GameState, player: i32) -> bool {
 	let commerce = sum_cities(gs, id, |c| {
 		c.yields[City::COMMERCE_NET as usize] + c.yields[City::CORRUPTION as usize]
 	});
-	let paid_to_it: i32 = (1..Player::COUNT as i32)
+	let paid_to_it: i32 = (1..Leader::COUNT as i32)
 		.filter(|&q| crate::player::player::in_game(gs, q))
-		.map(|q| gs.players[q as usize].unknown_e30[id as usize])
+		.map(|q| gs.players[q as usize].gold_per_turn_paid[id as usize])
 		.sum();
-	let mut income = Player::cities_gold(gs, player) + paid_to_it;
+	let mut income = Leader::gold_from_tax_collectors(gs, player) + paid_to_it;
 	income += commerce;
 	let wonders =
-		Player::count_wonders_with_small_flag(gs, player, Building::TREASURY_INTEREST, None);
+		Leader::count_wonders_with_small_flag(gs, player, Building::TREASURY_INTEREST, None);
 	let treasury = gs.players[player as usize].treasury();
 	income += ((wonders * treasury) / INTEREST_DIVISOR).min(INTEREST_CAP);
 	let science = sum_cities(gs, id, |c| c.yields[City::SCIENCE as usize]);
 	let luxury = sum_cities(gs, id, |c| c.yields[City::LUXURY as usize]);
-	let spent = Player::cities_corruption(gs, player) + luxury + science;
+	let spent = Leader::total_corruption(gs, player) + luxury + science;
 	let g = gs.players[player as usize].government;
-	let units = Player::units_maintenance(gs, player, g);
-	let upkeep = units + Player::improvements_maintenance(gs, player, g);
-	let paid = Player::gold_paid(gs, player);
+	let units = Leader::unit_support_cost(gs, player, g);
+	let upkeep = units + Leader::city_maintenance_cost(gs, player, g);
+	let paid = Leader::payment_to_other_civs(gs, player);
 	let net = income - upkeep - spent - paid;
 	net < 0 && gs.players[player as usize].treasury() + net < LOW_TREASURY
 }
 
-impl Player {
+impl Leader {
 	/// Its production phase (C3X's Leader_do_production_phase): the
 	/// barbarians' new units, or the treasury, maintenance, government and
 	/// palace of a turn. A deal's gold a turn from another player
-	/// (unknown_e30 by the payer) is at most the payer's treasury in a
+	/// (gold_per_turn_paid by the payer) is at most the payer's treasury in a
 	/// network game where a person plays the payer, and the gold it pays at
 	/// most its own where a person plays it. At one draw in 4 its units'
 	/// maintenance is paid before its improvements', else after.
-	pub fn do_production_phase(cx: &mut Cx<'_>, player: i32) {
+	pub fn faction_upkeep(cx: &mut Cx<'_>, player: i32) {
 		let pl = player as usize;
 		if id_of(cx.gs, player) == 0 {
 			barbarians(cx, player);
@@ -255,7 +252,7 @@ impl Player {
 				if let Some(city) = cx.gs.city_list.object(i)
 					&& i32::from(cx.gs.cities[city].owner) == id
 				{
-					City::recompute_yields_and_happiness(cx.gs, city);
+					City::city_yield(cx.gs, city);
 				}
 				i += 1;
 			}
@@ -279,43 +276,43 @@ impl Player {
 				}
 			}
 		}
-		for q in 1..Player::COUNT as i32 {
+		for q in 1..Leader::COUNT as i32 {
 			if q != id_of(cx.gs, player)
-				&& cx.gs.game.player_bits & bit(cx.gs.players[q as usize].id) != 0
-				&& cx.gs.players[pl].contact[q as usize] & Player::HAS_CONTACT == 0
+				&& cx.gs.game.active_players & bit(cx.gs.players[q as usize].id) != 0
+				&& cx.gs.players[pl].contact[q as usize] & Leader::HAS_CONTACT == 0
 			{
-				Player::check_contact(cx, player, q);
+				Leader::check_met(cx, player, q);
 			}
 		}
 		if !game::player_is_human(cx.gs, id_of(cx.gs, player)) {
-			Player::balance_rates(cx.gs, player);
+			Leader::ai_rate_upkeep(cx.gs, player);
 		}
 
 		// The wonders' interest, then the deals' gold.
 		let wonders =
-			Player::count_wonders_with_small_flag(cx.gs, player, Building::TREASURY_INTEREST, None);
+			Leader::count_wonders_with_small_flag(cx.gs, player, Building::TREASURY_INTEREST, None);
 		let p = &mut cx.gs.players[pl];
 		let had = p.treasury();
 		p.set_treasury(had + ((wonders * had) / INTEREST_DIVISOR).min(INTEREST_CAP));
-		for q in 1..Player::COUNT as usize {
+		for q in 1..Leader::COUNT as usize {
 			let id = id_of(cx.gs, player);
-			if q as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
+			if q as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[q].id) == 0 {
 				continue;
 			}
-			let mut v = cx.gs.players[q].unknown_e30[id as usize];
+			let mut v = cx.gs.players[q].gold_per_turn_paid[id as usize];
 			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, cx.gs.players[q].id) {
 				v = v.min(cx.gs.players[q].treasury());
 			}
 			let p = &mut cx.gs.players[pl];
 			p.set_treasury(p.treasury() + v);
 		}
-		Player::collect_income(cx.gs, player);
-		for q in 1..Player::COUNT as usize {
+		Leader::city_gold_and_science(cx.gs, player);
+		for q in 1..Leader::COUNT as usize {
 			let id = id_of(cx.gs, player);
-			if q as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
+			if q as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[q].id) == 0 {
 				continue;
 			}
-			let mut v = cx.gs.players[pl].unknown_e30[q];
+			let mut v = cx.gs.players[pl].gold_per_turn_paid[q];
 			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, id) {
 				v = v.min(cx.gs.players[id as usize].treasury());
 			}
@@ -323,17 +320,46 @@ impl Player {
 			p.set_treasury(p.treasury() - v);
 		}
 		if cx.gs.game.random.draw(4) == 0 {
-			Player::pay_unit_maintenance(cx, player);
-			pay_improvements(cx, player);
+			Leader::check_support(cx, player);
+			check_maintenance(cx, player);
 		} else {
-			pay_improvements(cx, player);
-			Player::pay_unit_maintenance(cx, player);
+			check_maintenance(cx, player);
+			Leader::check_support(cx, player);
 		}
 
-		Player::advance_research(cx, player);
-		if !(is_multiplayer(cx.gs) && cx.ui.game_type() == GAME_TYPE_2) {
-			Player::update_cities_and_units(cx, player);
+		Leader::tech_upkeep(cx, player);
+		if !(is_multiplayer(cx.gs) && cx.ui.game_type() == TURNLESS) {
+			Leader::city_upkeep(cx, player);
 		}
+		Leader::government_upkeep(cx, player);
+		crate::player::Culture::culture_upkeep(cx.gs, player);
+		Leader::diplomacy_upkeep(cx, player);
+		Leader::espionage_upkeep(cx, player);
+		if !game::player_is_human(cx.gs, id_of(cx.gs, player)) {
+			Leader::ai_espionage_upkeep(cx, player);
+		}
+		if !game::player_is_human(cx.gs, id_of(cx.gs, player)) {
+			Leader::ai_revolution_upkeep(cx, player);
+			Leader::ai_mobilization_upkeep(cx.gs, player);
+		}
+		Leader::rate_upkeep(cx.gs, player);
+		let palace = id_of(cx.gs, player);
+		Palace::check_for_upgrades(cx.gs, palace, palace);
+		if Palace::can_upgrade(cx, palace)
+			&& id_of(cx.gs, player) == cx.ui.screen_player()
+			&& !is_multiplayer(cx.gs)
+			&& cx.gs.scenario.game_setup.is_scenario == 0
+		{
+			palace_popup(cx, palace);
+		}
+		if id_of(cx.gs, player) == cx.ui.screen_player() && treasury_falls(cx.gs, player) {
+			cx.ui
+				.notice(cx.gs, cx.es, STR_SUMMARY_LOW_TREASURY, NoticeAction::None);
+		}
+	}
+
+	fn government_upkeep(cx: &mut Cx<'_>, player: i32) {
+		let pl = player as usize;
 		let government = cx.gs.players[pl].government;
 		if government == cx.gs.scenario.transition_government {
 			let p = &mut cx.gs.players[pl];
@@ -341,48 +367,29 @@ impl Player {
 				p.anarchy_turns -= 1;
 			}
 			if p.anarchy_turns == 0 {
-				Player::choose_government(cx, player);
+				Leader::transition_government_type(cx, player);
 			}
 		} else if scenario::government(cx.gs, government).war_weariness == WAR_WEARINESS_REVOLTS
-			&& Player::war_weariness(cx.gs, player) > REVOLT_WEARINESS
+			&& Leader::average_at_war_counter(cx.gs, player) > REVOLT_WEARINESS
 		{
-			Player::start_revolution(cx, player);
+			Leader::revolution(cx, player);
 		}
-		crate::player::Culture::add_turn(cx.gs, player);
-		Player::update_war_weariness(cx, player);
-		for q in 1..Player::COUNT as usize {
-			if cx.gs.game.player_bits & bit(cx.gs.players[q].id) == 0 {
+	}
+
+	fn espionage_upkeep(cx: &mut Cx<'_>, player: i32) {
+		let pl = player as usize;
+		for q in 1..Leader::COUNT as usize {
+			if cx.gs.game.active_players & bit(cx.gs.players[q].id) == 0 {
 				continue;
 			}
 			let p = &mut cx.gs.players[pl];
-			if p.contact[q] & Player::HAS_CONTACT == 0 {
+			if p.contact[q] & Leader::HAS_CONTACT == 0 {
 				continue;
 			}
-			p.contact[q] &= !Player::MILITARY_MAP;
-			if p.unknown_d90[q] != 0 && cx.gs.game.random.draw(3) == 0 {
-				cx.gs.players[pl].unknown_d90[q] = 0;
+			p.contact[q] &= !Leader::MILITARY_MAP;
+			if p.spy_planting_failed[q] != 0 && cx.gs.game.random.draw(3) == 0 {
+				cx.gs.players[pl].spy_planting_failed[q] = 0;
 			}
-		}
-		if !game::player_is_human(cx.gs, id_of(cx.gs, player)) {
-			Player::plan_espionage(cx, player);
-		}
-		if !game::player_is_human(cx.gs, id_of(cx.gs, player)) {
-			Player::consider_revolution(cx, player);
-			Player::consider_mobilization(cx.gs, player);
-		}
-		Player::limit_rates(cx.gs, player);
-		let palace = id_of(cx.gs, player);
-		Palace::add_levels(cx.gs, palace, palace);
-		if Palace::can_upgrade(cx, palace)
-			&& id_of(cx.gs, player) == cx.ui.screen_player()
-			&& !is_multiplayer(cx.gs)
-			&& cx.gs.scenario.game_setup.unknown_1a72 == 0
-		{
-			palace_popup(cx, palace);
-		}
-		if id_of(cx.gs, player) == cx.ui.screen_player() && treasury_falls(cx.gs, player) {
-			cx.ui
-				.notice(cx.gs, cx.es, STR_SUMMARY_LOW_TREASURY, NoticeAction::None);
 		}
 	}
 }

@@ -28,12 +28,12 @@ use crate::controls::window::focus_lost_writes;
 use crate::dispatch;
 use crate::engine::form::SurfaceAt;
 use crate::engine::window::window_helpers::jgl_surface_of;
-use crate::file_browser::FileBrowser;
-use crate::file_window::FileWindow;
+use crate::file_browser::FileWindow;
+use crate::file_window::AlphaSave;
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::popup::Popup;
+use crate::popup::BasePopup;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
 const STR_DOT_DOT: &[u8] = b"..";
 const STR_FILEWIN_ILLEGALCHAR: &[u8] = b"FILEWIN_ILLEGALCHAR";
@@ -52,12 +52,12 @@ const ILLEGAL_FLAGS: u32 = 0x200040;
 /// The characters a file's name cannot have.
 const ILLEGAL_CHARACTERS: &[u8] = b"\\\"/[]:;=";
 
-fn browser<'a>(cx: &'a UiCx<'_>, window: WindowId) -> &'a FileBrowser {
-	&cx.ui.windows.part::<FileWindow>(window).browser
+fn browser<'a>(cx: &'a UiCx<'_>, window: WindowId) -> &'a FileWindow {
+	&cx.ui.windows.part::<AlphaSave>(window).browser
 }
 
-fn browser_mut<'a>(cx: &'a mut UiCx<'_>, window: WindowId) -> &'a mut FileBrowser {
-	&mut cx.ui.windows.part_mut::<FileWindow>(window).browser
+fn browser_mut<'a>(cx: &'a mut UiCx<'_>, window: WindowId) -> &'a mut FileWindow {
+	&mut cx.ui.windows.part_mut::<AlphaSave>(window).browser
 }
 
 /// The search of `name` from the current directory: its first entry, or
@@ -93,7 +93,7 @@ fn put<const N: usize>(to: &mut FixedString<N>, s: &[u8]) {
 	to.assign(cstr::view(s));
 }
 
-/// Opens the browser for `state` and runs it (FileBrowser::save and
+/// Opens the browser for `state` and runs it (AlphaSave::save and
 /// _load, which differ in what they do with the file they open on): the
 /// path chosen, or none where it is cancelled.
 fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
@@ -106,7 +106,7 @@ fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
 	let opened_in = b.opened_in.view().to_vec();
 	put(&mut b.folder, &opened_in);
 	let start = b.start_folder.view().to_vec();
-	FileBrowser::list_folder(cx, window, Some(&start));
+	FileWindow::list_folder(cx, window, Some(&start));
 	if browser(cx, window).file.data()[0] != 0 {
 		let mut name = browser(cx, window).file.view().to_vec();
 		match last_dot(&name) {
@@ -126,20 +126,20 @@ fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
 		put(&mut browser_mut(cx, window).file, &name);
 		match find(&name) {
 			None => {
-				if state == FileBrowser::SAVING {
+				if state == FileWindow::SAVING {
 					let mut text = name.clone();
-					TextField::set_text(cx, field, Some(&mut text));
+					EditBox::set_text(cx, field, Some(&mut text));
 					// The text cut in its caller's string, the browser's file.
 					put(&mut browser_mut(cx, window).file, &text);
-					TextField::caret_to_end(cx, field);
+					EditBox::caret_to_end(cx, field);
 				}
 			}
 			Some(entry) => {
-				let row = ListBox::find(cx, list, Some(&entry.name));
+				let row = ListBox::find_entry(cx, list, Some(&entry.name));
 				if row >= 0 {
-					ListBox::select_row(cx, list, row, 1);
-					if state == FileBrowser::SAVING {
-						dispatch::refresh(cx, list);
+					ListBox::set_selected_pos(cx, list, row, 1);
+					if state == FileWindow::SAVING {
+						dispatch::redraw(cx, list);
 					}
 				}
 			}
@@ -148,16 +148,16 @@ fn run(cx: &mut UiCx<'_>, window: WindowId, state: i32) -> Option<Vec<u8>> {
 	cx.ui.file_browser_running = Some(window);
 	let outer = cx.ui.file_browser_run_writes;
 	cx.ui.file_browser_run_writes = Some(focus_lost_writes(cx));
-	dispatch::run(cx, form, 1, None, None);
+	dispatch::set_modal(cx, form, 1, None, None);
 	cx.ui.file_browser_run_writes = outer;
-	dispatch::close(cx, form);
-	if browser(cx, window).state != FileBrowser::CANCELLED {
+	dispatch::hide(cx, form);
+	if browser(cx, window).state != FileWindow::CANCELLED {
 		put(&mut browser_mut(cx, window).folder, &current_directory());
 		let folder = browser(cx, window).folder.view().to_vec();
-		FileBrowser::set_start_folder(cx, window, Some(&folder));
+		FileWindow::set_start_folder(cx, window, Some(&folder));
 	}
 	move_to(browser(cx, window).opened_in.view());
-	if browser(cx, window).state == FileBrowser::CANCELLED {
+	if browser(cx, window).state == FileWindow::CANCELLED {
 		return None;
 	}
 	Some(browser(cx, window).path.view().to_vec())
@@ -175,7 +175,7 @@ impl Names {
 	const NAME: usize = 0x104;
 	const FILE: usize = 0x208;
 
-	fn of(b: &FileBrowser) -> Self {
+	fn of(b: &FileWindow) -> Self {
 		let mut bytes = Vec::with_capacity(0x30c);
 		bytes.extend_from_slice(b.path.data());
 		bytes.extend_from_slice(b.name.data());
@@ -183,7 +183,7 @@ impl Names {
 		Self { bytes }
 	}
 
-	fn write_back(&self, b: &mut FileBrowser) {
+	fn write_back(&self, b: &mut FileWindow) {
 		b.path
 			.data_mut()
 			.copy_from_slice(&self.bytes[Self::PATH..Self::NAME]);
@@ -212,15 +212,15 @@ impl Names {
 	}
 }
 
-impl FileBrowser {
+impl FileWindow {
 	/// The browser run to save: the path chosen, or none.
 	pub fn save(cx: &mut UiCx<'_>, window: WindowId) -> Option<Vec<u8>> {
-		run(cx, window, FileBrowser::SAVING)
+		run(cx, window, FileWindow::SAVING)
 	}
 
 	/// The browser run to load: the path chosen, or none.
 	pub fn load(cx: &mut UiCx<'_>, window: WindowId) -> Option<Vec<u8>> {
-		run(cx, window, FileBrowser::LOADING)
+		run(cx, window, FileWindow::LOADING)
 	}
 
 	/// The folder `to` listed: moved to (else the one the browser shows
@@ -247,14 +247,14 @@ impl FileBrowser {
 	/// popup says why not; then the focus back where it was.
 	pub fn accept(cx: &mut UiCx<'_>, window: WindowId) {
 		// The popup, where the original's frame has it.
-		let popup = cx.ui.windows.make::<Popup>(cx.es).id;
-		Popup::construct(cx, popup);
+		let popup = cx.ui.windows.make::<BasePopup>(cx.es).id;
+		BasePopup::construct(cx, popup);
 		accept_with(cx, window, popup);
 		// The popup's destructor, which the original inlines at each end:
 		// here the choices' list, its members and the name lists whole, the
 		// buttons a level (0x0062a817); above, the choices' list a level
 		// alone (0x0062a153).
-		Popup::destruct(cx, popup);
+		BasePopup::destruct(cx, popup);
 		cx.ui.windows.free(cx.es, popup);
 	}
 
@@ -262,13 +262,13 @@ impl FileBrowser {
 	/// accepts its name, and Up lists the folder above.
 	pub fn clicked(cx: &mut UiCx<'_>, window: WindowId, id: i32) {
 		match id {
-			FileBrowser::CANCEL => {
-				browser_mut(cx, window).state = FileBrowser::CANCELLED;
+			FileWindow::CANCEL => {
+				browser_mut(cx, window).state = FileWindow::CANCELLED;
 				if let Some(form) = browser(cx, window).window {
-					dispatch::end_modal(cx, form);
+					dispatch::release_modal(cx, form);
 				}
 			}
-			FileBrowser::OK => {
+			FileWindow::OK => {
 				// The focus goes back to the text field only where it lost
 				// it while this browser ran: an earlier focus_lost may be a
 				// window since ended, or another at the same place.
@@ -282,11 +282,11 @@ impl FileBrowser {
 						.expect("a running browser's window");
 					control_list_has(cx, form, Some(field));
 				}
-				FileBrowser::accept(cx, window);
+				FileWindow::accept(cx, window);
 			}
-			FileBrowser::UP => {
+			FileWindow::UP => {
 				move_to(STR_DOT_DOT);
-				FileBrowser::list_folder(cx, window, Some(STR_DOT.get()));
+				FileWindow::list_folder(cx, window, Some(STR_DOT.get()));
 			}
 			_ => {}
 		}
@@ -331,7 +331,7 @@ fn list_folder_into(
 				} else if name != b"." {
 					folders.add_named(cx.es, &name, 0, 0, 0);
 				}
-			} else if !FileBrowser::hides(cx, window, &name) {
+			} else if !FileWindow::hides(cx, window, &name) {
 				files.add_named(cx.es, &name, 1, 0, 0);
 			}
 		}
@@ -347,15 +347,15 @@ fn list_folder_into(
 			rows.next(cx.es);
 			let id = rows.cursor_id(cx.es);
 			let name = rows.cursor_name(cx.es).map(<[u8]>::to_vec);
-			ListBox::add(cx, list, name.as_deref(), id, 0);
+			ListBox::add_item(cx, list, name.as_deref(), id, 0);
 		}
 	};
-	if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0 {
+	if browser(cx, window).flags & FileWindow::FILES_ONLY == 0 {
 		if above {
-			ListBox::add(cx, list, Some(STR_DOT_DOT), 2, 0);
+			ListBox::add_item(cx, list, Some(STR_DOT_DOT), 2, 0);
 			let field = browser(cx, window).field.id;
 			let mut dots = STR_DOT_DOT.to_vec();
-			TextField::set_text(cx, field, Some(&mut dots));
+			EditBox::set_text(cx, field, Some(&mut dots));
 		}
 		add_rows(cx, folders);
 	}
@@ -365,7 +365,7 @@ fn list_folder_into(
 	// no pixels, and drawn anew after.
 	let locked = match jgl_surface_of(cx, surface) {
 		Some(jgl) => cx.es.jgl_state.surfaces[jgl]
-			.lock_pixels()
+			.get_data()
 			.is_some()
 			.then_some(jgl),
 		None => None,
@@ -381,14 +381,14 @@ fn list_folder_into(
 			ListBox::set_up(cx, list, form, flags)
 		}
 		Some(jgl) => {
-			cx.es.jgl_state.surfaces[jgl].unlock(1);
-			ListBox::refresh_list(cx, list)
+			cx.es.jgl_state.surfaces[jgl].release_data(1);
+			ListBox::update_changes(cx, list)
 		}
 	};
 	if error != 0 {
 		return 1;
 	}
-	dispatch::open(cx, list, 0);
+	dispatch::show(cx, list, 0);
 	result
 }
 
@@ -396,8 +396,8 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	let say = |cx: &mut UiCx<'_>, key: &[u8], flags: u32| {
 		let mut script = browser(cx, window).opened_in.view().to_vec();
 		script.extend_from_slice(b"\\jackal");
-		Popup::set_text_key(cx, popup, &script, key, -1, None, flags);
-		Popup::show(cx, popup, 0, None)
+		BasePopup::set_text_key(cx, popup, &script, key, -1, None, flags);
+		BasePopup::exec(cx, popup, 0, None)
 	};
 	let b = browser(cx, window);
 	let form = b.window.expect("an accepting browser runs in its window");
@@ -409,16 +409,16 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	// above). A name typed is a folder until it is known to be a file.
 	let mut kind;
 	let name: Vec<u8> = if typed
-		|| browser(cx, window).state != FileBrowser::SAVING
+		|| browser(cx, window).state != FileWindow::SAVING
 		|| list_box_selected_id(cx, list) == 1
 	{
 		kind = 0;
-		TextField::caret_to_end(cx, field);
+		EditBox::caret_to_end(cx, field);
 		// The trim is of the field's own text, in its buffer.
 		let buffer =
-			TextField::text_mut(cx, field).expect("the browser's field has its text's buffer");
+			EditBox::text_mut(cx, field).expect("the browser's field has its text's buffer");
 		string_trim(buffer);
-		cx.ui.windows.part::<TextField>(field).text_bytes().to_vec()
+		cx.ui.windows.part::<EditBox>(field).text_bytes().to_vec()
 	} else {
 		let row = list_box_selected(cx, list);
 		kind = list_box_selected_id(cx, list);
@@ -518,22 +518,22 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		names.write_back(browser_mut(cx, window));
 		let exists = find(&checked).is_some();
 		let state = browser(cx, window).state;
-		if state == FileBrowser::LOADING {
+		if state == FileWindow::LOADING {
 			if exists {
-				dispatch::end_modal(cx, form);
+				dispatch::release_modal(cx, form);
 			} else {
 				text_param_string(cx.es, 0, &checked, -1, -1);
 				say(cx, STR_FILEWIN_LOAD, TEXT_FLAGS);
 			}
-		} else if state == FileBrowser::SAVING {
+		} else if state == FileWindow::SAVING {
 			let alone = names.text(Names::NAME);
 			if exists {
 				text_param_string(cx.es, 0, &checked, -1, -1);
 				if say(cx, STR_FILEWIN_SAVEEXISTS, ASK_FLAGS) == 0 {
-					dispatch::end_modal(cx, form);
+					dispatch::release_modal(cx, form);
 				}
 			} else if !alone.iter().any(|c| ILLEGAL_CHARACTERS.contains(c)) {
-				dispatch::end_modal(cx, form);
+				dispatch::release_modal(cx, form);
 			} else {
 				say(cx, STR_FILEWIN_ILLEGALCHAR, ILLEGAL_FLAGS);
 			}
@@ -543,17 +543,17 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 		0 => {
 			// A folder, unless the browser shows none or the name is no
 			// folder to move to.
-			if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0
-				&& FileBrowser::list_folder(cx, window, Some(&name)) == 0
+			if browser(cx, window).flags & FileWindow::FILES_ONLY == 0
+				&& FileWindow::list_folder(cx, window, Some(&name)) == 0
 			{
 				choose(cx);
 			}
 		}
 		1 => choose(cx),
-		2 if browser(cx, window).flags & FileBrowser::FILES_ONLY == 0 => {
-			FileBrowser::list_folder(cx, window, Some(STR_DOT_DOT));
+		2 if browser(cx, window).flags & FileWindow::FILES_ONLY == 0 => {
+			FileWindow::list_folder(cx, window, Some(STR_DOT_DOT));
 		}
 		_ => {}
 	}
-	dispatch::focus(cx, form, Some(if typed { field } else { list }));
+	dispatch::set_dialog_focus(cx, form, Some(if typed { field } else { list }));
 }

@@ -5,39 +5,39 @@ use civ3_base::{Fields, FixedString};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::engine::form::Form;
-use crate::file_browser::FileBrowser;
+use crate::engine::form::GraphicWindow;
+use crate::file_browser::FileWindow;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-/// `civ3::FileWindow` (vtable file_window_vtable, 0x00668c08; its
-/// surface's file_window_surface_vtable, 0x00668bf4), 0x4ef0 bytes: its
+/// `AlphaSave` (vtable alpha_save_vtable, 0x00668c08; its
+/// surface's alpha_save_surface_vtable, 0x00668bf4), 0x4ef0 bytes: its
 /// title, its browser and its scroll bar.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct FileWindow {
+pub struct AlphaSave {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	pub title: FixedString<0x100>,
 	/// 0x0674
-	pub browser: FileBrowser,
+	pub browser: FileWindow,
 	/// 0x3b30
 	#[hash(skip)]
 	pub scroll_bar: Embedded<ScrollBar>,
 }
 
-impl FileWindow {
+impl AlphaSave {
 	pub const SIZE: u32 = 0x4ef0;
 }
 
-impl WindowClass for FileWindow {
-	const CLASS: ClassId = ClassId::FileWindow;
+impl WindowClass for AlphaSave {
+	const CLASS: ClassId = ClassId::AlphaSave;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let browser = FileBrowser::zeroed(windows, es);
+		let browser = FileWindow::zeroed(windows, es);
 		let scroll_bar = windows.make::<ScrollBar>(es);
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			title: FixedString::new(),
 			browser,
 			scroll_bar,

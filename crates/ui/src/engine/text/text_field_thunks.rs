@@ -6,17 +6,17 @@
 use civ3_engine::regions::WindowId;
 
 use crate::controls::list_part::list_part_destruct;
-use crate::controls::text_field::{text_field_group_make, text_field_group_paint};
-use crate::engine::form::{Form, Window};
+use crate::controls::text_field::{edit_group_attach, edit_group_paint};
+use crate::edit_group::EditGroupState;
+use crate::engine::form::{GraphicWindow, Window};
 use crate::state::UiCx;
-use crate::text_field_group::TextFieldGroupState;
 
 /// The group's destructor (its state's, then its virtual bases': its list
 /// part's and its form's), and its storage freed where `free`.
 pub fn text_field_delete(cx: &mut UiCx<'_>, group: WindowId, free: bool) {
-	TextFieldGroupState::destruct(cx, group);
+	EditGroupState::destruct(cx, group);
 	list_part_destruct(cx, group);
-	Form::destruct(cx, group);
+	GraphicWindow::destruct(cx, group);
 	if free {
 		cx.ui.windows.free(cx.es, group);
 	}
@@ -25,19 +25,15 @@ pub fn text_field_delete(cx: &mut UiCx<'_>, group: WindowId, free: bool) {
 /// (0x006201a0) The focus given to the first field, or cleared from every
 /// field.
 pub fn text_field_set_focus(cx: &mut UiCx<'_>, group: WindowId, has_focus: u32) {
-	let fields = TextFieldGroupState::of(&cx.ui.windows, group).fields;
+	let fields = EditGroupState::of(&cx.ui.windows, group).fields;
 	if has_focus != 0 {
 		if let Some(first) = fields[0] {
-			crate::dispatch::set_focus(cx, first, has_focus);
+			crate::dispatch::on_dialog_focus(cx, first, has_focus);
 		}
 		return;
 	}
-	for field in fields
-		.iter()
-		.take(TextFieldGroupState::COUNT as usize)
-		.flatten()
-	{
-		crate::dispatch::set_focus(cx, *field, 0);
+	for field in fields.iter().take(EditGroupState::COUNT as usize).flatten() {
+		crate::dispatch::on_dialog_focus(cx, *field, 0);
 	}
 }
 
@@ -48,19 +44,19 @@ pub fn text_field_focus_next(cx: &mut UiCx<'_>, group: WindowId) {
 	if controls.count != 0 && controls.first.is_some() {
 		let cursor = controls.cursor.expect("a list with nodes has its cursor");
 		if let Some(selected) = cx.ui.control_nodes[cursor].control {
-			crate::dispatch::advance_focus(cx, selected);
+			crate::dispatch::pass_dialog_focus(cx, selected);
 			return;
 		}
 	}
-	Window::advance_focus(cx, group);
+	Window::pass_dialog_focus(cx, group);
 }
 
 pub fn text_field_paint_thunk(cx: &mut UiCx<'_>, entry: WindowId) {
-	text_field_group_paint(cx, entry);
+	edit_group_paint(cx, entry);
 }
 
 pub fn text_field_button_paint_thunk(cx: &mut UiCx<'_>, entry: WindowId) {
-	text_field_group_paint(cx, entry);
+	edit_group_paint(cx, entry);
 }
 
 pub fn text_field_set_focus_thunk(cx: &mut UiCx<'_>, entry: WindowId, has_focus: u32) {
@@ -79,5 +75,5 @@ pub fn text_field_make_thunk(
 	y: i32,
 	flags: u32,
 ) -> u32 {
-	text_field_group_make(cx, entry, parent, x, y, flags)
+	edit_group_attach(cx, entry, parent, x, y, flags)
 }

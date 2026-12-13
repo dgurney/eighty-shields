@@ -7,13 +7,14 @@
 
 use std::path::Path;
 
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::UiRect;
 
-use crate::art::interface_art::{cities_load_art, cities_load_icons};
+use crate::art::interface_art::{load_city_art, load_espionage_icons};
 use crate::art::scenario_art::{CitizenArts, unit_art_load_palettes};
 use crate::city::city_draw::{
-	city_citizen_at, city_draw_citizens, draw_framed, draw_hud_icon, hud_icon_at,
+	city_citizen_id, city_draw_population, clicked_on_espionage_icon, draw_espionage_icons,
+	draw_framed,
 };
 use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::engine::form::SurfaceAt;
@@ -51,20 +52,20 @@ fn draw(cx: &mut UiCx<'_>, at: SurfaceAt, save: &str, slot: i32) -> Option<Vec<S
 		right: 700,
 		bottom: 150,
 	};
-	city_draw_citizens(cx, city, Some(at), &mut rect, 1);
+	city_draw_population(cx, city, Some(at), &mut rect, 1);
 	let mut heads = Vec::new();
 	for x in (95..=705).step_by(5) {
 		for y in [99, 100, 125, 150, 151] {
-			heads.push(city_citizen_at(cx, city, x, y, &mut rect));
+			heads.push(city_citizen_id(cx, city, x, y, &mut rect));
 		}
 	}
-	draw_hud_icon(cx, city, at, 50, 300);
+	draw_espionage_icons(cx, city, at, 50, 300);
 	let mut hud = cx.gs.cities[city].hud_icons.to_vec();
 	hud.push(i32::from(cx.gs.cities[city].hud_drawn));
 	let mut hits = Vec::new();
 	for x in (45..=80).step_by(5) {
 		for y in (295..=330).step_by(5) {
-			hits.push(hud_icon_at(cx.gs, city, x, y));
+			hits.push(clicked_on_espionage_icon(cx.gs, city, x, y));
 		}
 	}
 	draw_framed(cx, city, at, 400, 400, 1, 1, 1);
@@ -86,10 +87,10 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 	// (GameInterface::load_scenario_art) and the headless interface does
 	// not.
 	unit_art_load_palettes(&mut cx);
-	cities_load_art(&mut cx);
-	cities_load_icons(&mut cx);
-	CitizenArts::load(&mut cx);
-	let surface = Surface::new(&mut cx);
+	load_city_art(&mut cx);
+	load_espionage_icons(&mut cx);
+	CitizenArts::load_resources(&mut cx);
+	let surface = Buffer::new(&mut cx);
 	let surface = cx.es.surfaces.insert(surface);
 	let at = SurfaceAt::Engine(surface);
 	cx.with_surface(at, |calls, s| s.init(calls, 0x400, 0x300, 16, 1, 0));

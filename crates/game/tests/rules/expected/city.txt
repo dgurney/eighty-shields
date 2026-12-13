@@ -114,109 +114,109 @@ city city_pollution_from_population 0x004b1a50 city_25 | size=1 population_pollu
 city city_hurry_citizens 0x004b5190 city_25 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
 city city_recompute_culture_income 0x004b0b70 city_25 | culture_income=0 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_0 | food=5 shields=1 tax=1 science=1 luxury=1 happy=5 content=0 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_0 | gross=27 normal=24 reduced=24 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_0 | gross=27 normal=24 reduced=24 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_3 | food=6 shields=12 tax=35 science=20 luxury=10 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_3 | gross=47 normal=13 reduced=11 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_3 | gross=47 normal=13 reduced=11 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_4 | food=1 shields=1 tax=0 science=2 luxury=1 happy=2 content=1 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_4 | gross=15 normal=13 reduced=10 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_4 | gross=15 normal=13 reduced=10 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_5 | food=2 shields=16 tax=10 science=12 luxury=6 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_5 | gross=30 normal=17 reduced=14 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_5 | gross=30 normal=17 reduced=14 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_7 | food=8 shields=31 tax=45 science=28 luxury=14 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_7 | gross=42 normal=0 reduced=0 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_7 | gross=42 normal=0 reduced=0 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_8 | food=7 shields=20 tax=32 science=22 luxury=11 happy=11 content=0 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_8 | gross=40 normal=2 reduced=2 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_8 | gross=40 normal=2 reduced=2 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_12 | food=1 shields=1 tax=1 science=0 luxury=0 happy=2 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_12 | gross=6 normal=5 reduced=5 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_12 | gross=6 normal=5 reduced=5 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_13 | food=13 shields=13 tax=26 science=18 luxury=9 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_13 | gross=39 normal=8 reduced=6 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_13 | gross=39 normal=8 reduced=6 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_14 | food=0 shields=0 tax=4 science=2 luxury=2 happy=3 content=0 unhappy=9 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_14 | gross=40 normal=32 reduced=40 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_14 | gross=40 normal=32 reduced=40 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_17 | food=0 shields=18 tax=45 science=26 luxury=13 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_17 | gross=42 normal=4 reduced=3 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_17 | gross=42 normal=4 reduced=3 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_21 | food=0 shields=5 tax=4 science=3 luxury=2 happy=6 content=0 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_21 | gross=19 normal=12 reduced=12 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_21 | gross=19 normal=12 reduced=12 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_22 | food=0 shields=22 tax=14 science=12 luxury=6 happy=10 content=1 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_22 | gross=30 normal=12 reduced=12 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_22 | gross=30 normal=12 reduced=12 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_23 | food=0 shields=0 tax=5 science=6 luxury=4 happy=4 content=1 unhappy=5 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_23 | gross=31 normal=18 reduced=31 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_23 | gross=31 normal=18 reduced=31 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_24 | food=0 shields=13 tax=22 science=14 luxury=7 happy=9 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_24 | gross=25 normal=3 reduced=2 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_24 | gross=25 normal=3 reduced=2 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_26 | food=0 shields=0 tax=6 science=4 luxury=2 happy=3 content=1 unhappy=8 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_26 | gross=31 normal=23 reduced=31 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_26 | gross=31 normal=23 reduced=31 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_27 | food=1 shields=4 tax=4 science=2 luxury=2 happy=3 content=0 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_27 | gross=15 normal=7 reduced=7 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_27 | gross=15 normal=7 reduced=7 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_28 | food=6 shields=17 tax=22 science=16 luxury=8 happy=11 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_28 | gross=30 normal=3 reduced=3 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_28 | gross=30 normal=3 reduced=3 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_29 | food=16 shields=3 tax=7 science=7 luxury=5 happy=6 content=1 unhappy=5 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_29 | gross=42 normal=27 reduced=27 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_29 | gross=42 normal=27 reduced=27 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_33 | food=6 shields=9 tax=22 science=16 luxury=8 happy=11 content=0 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_33 | gross=38 normal=11 reduced=11 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_33 | gross=38 normal=11 reduced=11 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_34 | food=1 shields=1 tax=0 science=1 luxury=1 happy=4 content=0 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_34 | gross=14 normal=12 reduced=12 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_34 | gross=14 normal=12 reduced=12 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_35 | food=5 shields=19 tax=37 science=20 luxury=10 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_35 | gross=37 normal=3 reduced=3 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_35 | gross=37 normal=3 reduced=3 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_36 | food=0 shields=0 tax=2 science=1 luxury=1 happy=3 content=0 unhappy=7 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_36 | gross=31 normal=27 reduced=31 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_36 | gross=31 normal=27 reduced=31 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_37 | food=2 shields=8 tax=9 science=6 luxury=4 happy=6 content=1 unhappy=4 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_37 | gross=26 normal=12 reduced=12 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_37 | gross=26 normal=12 reduced=12 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_38 | food=1 shields=8 tax=10 science=10 luxury=5 happy=7 content=0 unhappy=5 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_38 | gross=33 normal=16 reduced=16 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_38 | gross=33 normal=16 reduced=16 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_39 | food=0 shields=0 tax=0 science=1 luxury=1 happy=1 content=1 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_39 | gross=15 normal=13 reduced=15 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_39 | gross=15 normal=13 reduced=15 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_40 | food=2 shields=11 tax=24 science=16 luxury=11 happy=10 content=0 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_40 | gross=43 normal=8 reduced=8 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_40 | gross=43 normal=8 reduced=8 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_41 | food=0 shields=0 tax=1 science=1 luxury=1 happy=3 content=0 unhappy=5 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_41 | gross=21 normal=18 reduced=21 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_41 | gross=21 normal=18 reduced=21 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_44 | food=4 shields=3 tax=1 science=1 luxury=1 happy=2 content=1 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_44 | gross=11 normal=8 reduced=8 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_44 | gross=11 normal=8 reduced=8 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_46 | food=1 shields=1 tax=2 science=3 luxury=2 happy=3 content=1 unhappy=4 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_46 | gross=29 normal=23 reduced=23 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_46 | gross=29 normal=23 reduced=23 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_49 | food=4 shields=9 tax=12 science=10 luxury=5 happy=6 content=1 unhappy=5 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_49 | gross=33 normal=15 reduced=15 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_49 | gross=33 normal=15 reduced=15 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_50 | food=1 shields=3 tax=1 science=3 luxury=2 happy=5 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_50 | gross=15 normal=10 reduced=10 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_50 | gross=15 normal=10 reduced=10 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_54 | food=1 shields=1 tax=1 science=0 luxury=0 happy=1 content=1 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_54 | gross=8 normal=7 reduced=7 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_54 | gross=8 normal=7 reduced=7 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_55 | food=5 shields=11 tax=22 science=18 luxury=9 happy=10 content=1 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_55 | gross=37 normal=8 reduced=8 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_55 | gross=37 normal=8 reduced=8 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_56 | food=0 shields=1 tax=0 science=1 luxury=1 happy=3 content=1 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_56 | gross=20 normal=18 reduced=18 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_56 | gross=20 normal=18 reduced=18 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_60 | food=0 shields=1 tax=1 science=0 luxury=0 happy=2 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_60 | gross=6 normal=5 reduced=5 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_60 | gross=6 normal=5 reduced=5 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_61 | food=0 shields=0 tax=4 science=3 luxury=3 happy=4 content=0 unhappy=5 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_61 | gross=21 normal=11 reduced=21 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_61 | gross=21 normal=11 reduced=21 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_62 | food=3 shields=1 tax=0 science=1 luxury=1 happy=3 content=1 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_62 | gross=16 normal=14 reduced=14 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_62 | gross=16 normal=14 reduced=14 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_63 | food=0 shields=10 tax=2 science=4 luxury=2 happy=3 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_63 | gross=9 normal=3 reduced=3 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_63 | gross=9 normal=3 reduced=3 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_64 | food=2 shields=5 tax=3 science=2 luxury=2 happy=2 content=1 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_64 | gross=13 normal=6 reduced=6 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_64 | gross=13 normal=6 reduced=6 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_66 | food=0 shields=0 tax=4 science=3 luxury=3 happy=4 content=0 unhappy=8 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_66 | gross=37 normal=27 reduced=37 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_66 | gross=37 normal=27 reduced=37 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_69 | food=0 shields=14 tax=15 science=8 luxury=4 happy=6 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_69 | gross=15 normal=1 reduced=1 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_69 | gross=15 normal=1 reduced=1 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_70 | food=9 shields=13 tax=30 science=20 luxury=10 happy=12 content=0 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_70 | gross=40 normal=8 reduced=6 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_70 | gross=40 normal=8 reduced=6 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_73 | food=0 shields=1 tax=0 science=1 luxury=1 happy=3 content=1 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_73 | gross=13 normal=11 reduced=11 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_73 | gross=13 normal=11 reduced=11 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_74 | food=1 shields=1 tax=0 science=1 luxury=1 happy=2 content=0 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_74 | gross=11 normal=9 reduced=9 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_74 | gross=11 normal=9 reduced=9 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_75 | food=2 shields=15 tax=23 science=14 luxury=7 happy=10 content=1 unhappy=1 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_75 | gross=31 normal=9 reduced=9 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_75 | gross=31 normal=9 reduced=9 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_76 | food=2 shields=6 tax=8 science=10 luxury=7 happy=5 content=1 unhappy=3 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_76 | gross=29 normal=7 reduced=7 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_76 | gross=29 normal=7 reduced=7 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_78 | food=0 shields=10 tax=24 science=16 luxury=8 happy=11 content=1 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_78 | gross=36 normal=8 reduced=7 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_78 | gross=36 normal=8 reduced=7 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_81 | food=2 shields=9 tax=15 science=16 luxury=8 happy=10 content=0 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_81 | gross=41 normal=15 reduced=15 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_81 | gross=41 normal=15 reduced=15 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_82 | food=3 shields=1 tax=0 science=1 luxury=1 happy=3 content=1 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_82 | gross=16 normal=14 reduced=14 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_82 | gross=16 normal=14 reduced=14 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_83 | food=1 shields=8 tax=18 science=12 luxury=6 happy=9 content=0 unhappy=3 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_83 | gross=38 normal=17 reduced=17 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_83 | gross=38 normal=17 reduced=17 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_88 | food=2 shields=6 tax=5 science=6 luxury=3 happy=6 content=0 unhappy=2 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_88 | gross=23 normal=12 reduced=12 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_88 | gross=23 normal=12 reduced=12 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_90 | food=0 shields=3 tax=1 science=1 luxury=1 happy=3 content=1 unhappy=0 rng=0x13579bdf
-city city_compute_corrupted_yield 0x004b1190 city_90 | gross=10 normal=7 reduced=7 rng=0x13579bdf
+city city_calculate_corruption_and_waste 0x004b1190 city_90 | gross=10 normal=7 reduced=7 rng=0x13579bdf
 city city_sell_improvement 0x004b3400 recycles_into_current_order | order_cost=80 sale_shields=15 before_shields=0 after_shields=15 gold_gain=15 before_status=0x00000008 after_status=0x00000018 temple_remaining=false rng=0x13579bdf
 city city_sell_improvement 0x004b3400 caps_sale_at_order_cost | order_cost=80 sale_shields=15 before_shields=79 after_shields=80 gold_gain=15 before_status=0x00000008 after_status=0x00000018 temple_remaining=false rng=0x13579bdf
 city city_spawn_pollution 0x004b2f80 roll_misses | population=17 chance=7 polluted_tiles=0 x=-1 y=-1 rng=0x4e6d3039
@@ -240,8 +240,8 @@ city territory_claimant_at 0x005d4290 veii_center | x=50 y=58 owner=1 rng=0x1357
 city territory_claimant_at 0x005d4290 washington_center | x=48 y=56 owner=5 rng=0x13579bdf
 city territory_claimant_at 0x005d4290 shared_neighbor | x=48 y=58 owner=1 rng=0x13579bdf
 city territory_claimant_at 0x005d4290 no_nearby_city | x=0 y=0 owner=0 rng=0x13579bdf
-city unit_colony_turn 0x004620d0 route_to_open_site | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=19 job=3 colony=false rng=0x13579bdf crt_rng=0xdf240726
-city unit_colony_turn 0x004620d0 target_colonized_first | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=0 job=-1 colony=true rng=0x13579bdf crt_rng=0x13579bdf
+city unit_ai_do_colony_to 0x004620d0 route_to_open_site | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=19 job=3 colony=false rng=0x13579bdf crt_rng=0xdf240726
+city unit_ai_do_colony_to 0x004620d0 target_colonized_first | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=0 job=-1 colony=true rng=0x13579bdf crt_rng=0x13579bdf
 city city_disease 0x004b45a0 no_disease_terrain | population_lost=0 diseased=0 kind=0 rng=0x00000000 crt_rng=0x13579bdf
 city city_disease 0x004b45a0 technology_cures_terrain | population_lost=0 diseased=0 kind=0 rng=0x00000000 crt_rng=0x13579bdf
 city city_disease 0x004b45a0 zero_strength | population_lost=0 diseased=0 kind=0 rng=0x00000000 crt_rng=0x13579bdf

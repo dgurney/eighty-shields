@@ -64,13 +64,13 @@ impl ScrollBar {
 		bar.minimum = minimum;
 		bar.maximum = maximum;
 		bar.position = minimum;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The position, within the bounds (its reverse for bounds given
 	/// descending), and the bar drawn again.
 	pub fn set_position(cx: &mut UiCx<'_>, id: WindowId, position: i32) {
-		cx.ui.ui_defaults.handling = cx.ui.windows.window(id).parent;
+		cx.ui.window_system.event_window = cx.ui.windows.window(id).parent;
 		let bar = cx.ui.windows.part_mut::<ScrollBar>(id);
 		let (low, high) = (bar.minimum, bar.maximum);
 		let mut position = position;
@@ -83,7 +83,7 @@ impl ScrollBar {
 			position = (high as u32 - position as u32 + low as u32) as i32;
 		}
 		bar.position = position;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The thumb a button's square, inset by a pixel where the bar has its

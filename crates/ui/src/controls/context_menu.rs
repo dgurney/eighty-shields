@@ -1,19 +1,19 @@
 //! A menu's items added, and the menu laid out and run at a place.
 
-use civ3_engine::drawing::DrawingFont;
+use civ3_engine::drawing::Font;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
 
-use crate::context_menu::{ContextMenu, KeyAt, MenuItem};
-use crate::controls::window::{screen_height, screen_width, window_close};
+use crate::context_menu::{KeyAt, MenuItem, PullDown};
+use crate::controls::window::{screen_height, screen_width, window_hide};
 use crate::dispatch;
-use crate::engine::form::{Form, ModalPoll, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, ModalPoll, SurfaceAt, Window};
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
 
 /// A font's line height: its baseline height and extra height, or its
 /// line height where it has no extra.
-pub(crate) fn line_height(font: &DrawingFont) -> i32 {
+pub(crate) fn line_height(font: &Font) -> i32 {
 	if font.extra_height >= 0 {
 		font.baseline_height + font.extra_height
 	} else {
@@ -29,10 +29,10 @@ fn form_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 	surface_height(cx, SurfaceAt::Form(id)) as i32
 }
 
-impl ContextMenu {
+impl PullDown {
 	/// An item of `id` and `text` ("text|shortcut", with '&' before its
 	/// mnemonic letter) added, checked and with its icon where given:
-	/// ContextMenu's error.
+	/// PullDown's error.
 	pub fn add_item(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
@@ -41,26 +41,26 @@ impl ContextMenu {
 		checked: bool,
 		icon: Option<SpriteRef>,
 	) -> i32 {
-		let count = cx.ui.windows.part::<ContextMenu>(id).count;
-		if count >= ContextMenu::CAPACITY {
-			return ContextMenu::FULL;
+		let count = cx.ui.windows.part::<PullDown>(id).count;
+		if count >= PullDown::CAPACITY {
+			return PullDown::FULL;
 		}
 		let Some(text) = text else {
-			return ContextMenu::BAD_ARGUMENT;
+			return PullDown::BAD_ARGUMENT;
 		};
 		if item_id == -1 {
-			return ContextMenu::BAD_ARGUMENT;
+			return PullDown::BAD_ARGUMENT;
 		}
-		if ContextMenu::find(cx, id, item_id) != -1 {
-			return ContextMenu::FULL;
+		if PullDown::id_to_index(cx, id, item_id) != -1 {
+			return PullDown::FULL;
 		}
 		let text = civ3_base::text::cstr::view(text);
-		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
+		let menu = cx.ui.windows.part_mut::<PullDown>(id);
 		let item = &mut menu.items[count as usize];
 		item.id = item_id;
 		item.marked = 0;
 		if item.text.is_some() {
-			return ContextMenu::SLOT_TAKEN;
+			return PullDown::SLOT_TAKEN;
 		}
 		// The text before '|' copied, then what follows it.
 		let bar = text.iter().position(|&b| b == b'|');
@@ -89,66 +89,66 @@ impl ContextMenu {
 		}
 		item.flags = MenuItem::USED;
 		menu.dirty = 1;
-		ContextMenu::measure(cx, id, Some(text));
-		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
+		PullDown::compute_length(cx, id, Some(text));
+		let menu = cx.ui.windows.part_mut::<PullDown>(id);
 		menu.rows += 1;
 		menu.count += 1;
 		let result = if checked {
-			ContextMenu::check(cx, id, item_id)
+			PullDown::check_item(cx, id, item_id)
 		} else {
-			ContextMenu::OK
+			PullDown::OK
 		};
-		if result == ContextMenu::OK && icon.is_some() {
-			ContextMenu::set_state(cx, id, item_id, icon)
+		if result == PullDown::OK && icon.is_some() {
+			PullDown::add_item_sprite(cx, id, item_id, icon)
 		} else {
 			result
 		}
 	}
 
-	/// A separator of `id` added: ContextMenu's error. The count stays one
+	/// A separator of `id` added: PullDown's error. The count stays one
 	/// more where the id is -1 or no slot is free, as the original's.
 	pub fn add_separator(cx: &mut UiCx<'_>, id: WindowId, item_id: i32) -> i32 {
-		let menu = cx.ui.windows.part_mut::<ContextMenu>(id);
+		let menu = cx.ui.windows.part_mut::<PullDown>(id);
 		menu.count += 1;
-		if menu.count > ContextMenu::CAPACITY {
+		if menu.count > PullDown::CAPACITY {
 			menu.count -= 1;
-			return ContextMenu::FULL;
+			return PullDown::FULL;
 		}
 		if item_id == -1 {
-			return ContextMenu::BAD_ARGUMENT;
+			return PullDown::BAD_ARGUMENT;
 		}
 		if !menu.items.iter().any(|item| item.id == -1) {
-			return ContextMenu::FULL;
+			return PullDown::FULL;
 		}
 		let at = (menu.count - 1) as usize;
 		let item = &mut menu.items[at];
 		if item.text.is_some() {
-			return ContextMenu::SLOT_TAKEN;
+			return PullDown::SLOT_TAKEN;
 		}
 		item.id = item_id;
 		item.flags = MenuItem::USED;
 		item.flags |= MenuItem::SEPARATOR;
 		menu.dirty = 1;
 		menu.rows += 1;
-		ContextMenu::OK
+		PullDown::OK
 	}
 
 	/// The menu laid out where its items changed, placed at (x, y) (its
 	/// right edge there for `FROM_RIGHT`) and kept on the screen, then run
 	/// modally with `poll` (holding the input where it has no parent), then
 	/// closed: its chosen item, or -1.
-	pub fn run_at(
+	pub fn show(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		mut x: i32,
 		mut y: i32,
 		poll: Option<ModalPoll>,
 	) -> i32 {
-		cx.ui.windows.part_mut::<ContextMenu>(id).poll = poll;
-		if cx.ui.windows.part::<ContextMenu>(id).dirty != 0 {
+		cx.ui.windows.part_mut::<PullDown>(id).poll = poll;
+		if cx.ui.windows.part::<PullDown>(id).dirty != 0 {
 			let margin = cx.ui.menu_margin;
 			let border = cx.ui.menu_border;
-			let menu = cx.ui.windows.part::<ContextMenu>(id);
+			let menu = cx.ui.windows.part::<PullDown>(id);
 			let mut width = menu.text_width + 2 * margin + 2 * border;
 			let font = cx
 				.ui
@@ -160,12 +160,12 @@ impl ContextMenu {
 				if width > 1 && width & 1 != 0 {
 					width -= 1;
 				}
-				Form::resize(cx, id, width, height, 0, 0);
+				GraphicWindow::resize(cx, id, width, height, 0, 0);
 			}
-			cx.ui.windows.part_mut::<ContextMenu>(id).dirty = 0;
+			cx.ui.windows.part_mut::<PullDown>(id).dirty = 0;
 		}
-		cx.ui.windows.part_mut::<ContextMenu>(id).chosen = -1;
-		if cx.ui.windows.part::<ContextMenu>(id).style & ContextMenu::FROM_RIGHT != 0 {
+		cx.ui.windows.part_mut::<PullDown>(id).chosen = -1;
+		if cx.ui.windows.part::<PullDown>(id).style & PullDown::FROM_RIGHT != 0 {
 			x -= form_width(cx, id);
 		}
 		// The getters are called in the original's order, the form's
@@ -204,23 +204,23 @@ impl ContextMenu {
 		cx.ui.menu_hover = [0, 0];
 		Window::r#move(cx, id, x as u32, y as u32);
 		let own = cx.ui.windows.window(id).parent.is_none();
-		if own && cx.ui.ui_defaults.input_holder.is_none() {
-			cx.ui.ui_defaults.input_holder = Some(id);
-			cx.ui.ui_defaults.secondary_input_holder = None;
+		if own && cx.ui.window_system.mouse_capture.is_none() {
+			cx.ui.window_system.mouse_capture = Some(id);
+			cx.ui.window_system.nc_mouse_capture = None;
 		}
 		cx.ui.menu_open = Some(id);
-		dispatch::run(cx, id, 1, poll, None);
+		dispatch::set_modal(cx, id, 1, poll, None);
 		cx.ui.menu_open = None;
 		if own {
-			if cx.ui.ui_defaults.input_holder == Some(id) {
-				cx.ui.ui_defaults.input_holder = None;
-				dispatch::released(cx, id);
+			if cx.ui.window_system.mouse_capture == Some(id) {
+				cx.ui.window_system.mouse_capture = None;
+				dispatch::on_lose_mouse_capture(cx, id);
 			}
-			if cx.ui.ui_defaults.secondary_input_holder == Some(id) {
-				cx.ui.ui_defaults.secondary_input_holder = None;
+			if cx.ui.window_system.nc_mouse_capture == Some(id) {
+				cx.ui.window_system.nc_mouse_capture = None;
 			}
 		}
-		window_close(cx, id);
-		cx.ui.windows.part::<ContextMenu>(id).chosen
+		window_hide(cx, id);
+		cx.ui.windows.part::<PullDown>(id).chosen
 	}
 }

@@ -4,7 +4,7 @@
 //! Each case runs on the default rules (`conquests.biq` with `FLAV` stripped as
 //! in the BIQ tests) on a configured map (size, wrap flags, player count and
 //! distance, tile class, zeroed resource counts, and world settings). Steps
-//! match `Map::generate` except start-location placement (AI site evaluation)
+//! match `Civ3World::build_base_world` except start-location placement (AI site evaluation)
 //! and, on full `Tile` instances, terrain fix-ups that refresh tile sight
 //! (exercised by the base-tile cases). Generation cases require `CIV3_DIR`;
 //! without it they do nothing.
@@ -15,19 +15,19 @@ use civ3_base::hash::{FNV_BASIS, fnv1a64};
 use civ3_base::vtable;
 use civ3_engine::state::EngineState;
 
-use crate::biq::game_rules::{GameSetup, Rules};
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
 use crate::biq::tests::{exploded, without_flavors};
-use crate::id_list::LandmassList;
 use crate::map::map::{
-	direction_of_offset, minimap_place, minimap_tile, neighbor_direction, neighbor_index_of_offset,
-	neighbor_offset,
+	direction_of_offset, minimap_pixel_to_tile, minimap_place, neighbor_direction,
+	neighbor_index_of_offset, neighbor_offset,
 };
 use crate::map::map_queries::{direction, river_defence_bonus};
-use crate::map::{Map, Tile, WorldCharacteristics};
+use crate::map::{Civ3World, Tile, WorldCharacteristics};
 use crate::map_generation::NoiseMap;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, MapPlace};
 use crate::testing::{Headless, files, game_path};
+use crate::trash_array::LandmassList;
 
 /// Expected digests for coordinate helpers, noise maps, and each generated
 /// map case.
@@ -84,11 +84,11 @@ fn coordinate_helpers_match_expected() {
 		}
 	}
 	for flags in [0u32, 1, 2, 3, 5] {
-		let m = Map {
+		let m = Civ3World {
 			width: 100,
 			height: 60,
 			wrap_flags: flags,
-			..Map::default()
+			..Civ3World::default()
 		};
 		for y1 in (-2..64).step_by(7) {
 			for x1 in (-3..104).step_by(9) {
@@ -286,7 +286,7 @@ const fn case(
 
 pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
 	cx.gs.tile_map = Some(MapPlace::Scenario);
-	Map::free_tiles(cx);
+	Civ3World::delete_tiles(cx);
 	let gs = &mut *cx.gs;
 	let m = &mut gs.scenario.map;
 	m.width = c.width;
@@ -296,16 +296,16 @@ pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
 	m.civ_distance = c.civ_distance;
 	m.tile_count = ((c.width / 2) * c.height) as u16;
 	let tiles = if c.base_tiles {
-		Map::base_make_tiles(gs)
+		Civ3World::base_init_tile_memory(gs)
 	} else {
-		Map::make_tiles(gs)
+		Civ3World::init_tile_memory(gs)
 	};
 	let goods = gs.scenario.resource_count;
 	let m = &mut gs.scenario.map;
 	m.tiles = Some(tiles);
 	m.resource_counts = Some(vec![0; goods as usize]);
 	m.start_locations = [-1; 32];
-	Map::clear_continents(gs);
+	Civ3World::init_continents(gs);
 	let w = &mut gs.scenario.map.world;
 	*w = WorldCharacteristics::default();
 	w.aridity = c.aridity;
@@ -317,47 +317,47 @@ pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
 	w.world_size = 2;
 }
 
-/// Map::generate's steps, as the module's comment has it.
+/// Civ3World::build_base_world's steps, as the module's comment has it.
 pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
-	Map::reset_terrain(cx, Tile::OCEAN, false);
+	Civ3World::clear_all(cx, Tile::OCEAN, false);
 	cx.gs.scenario.map.seed = c.seed;
-	cx.gs.scenario.map.finalize_settings();
-	Map::make_land(cx);
+	cx.gs.scenario.map.pick_random_characteristics();
+	Civ3World::build_continents(cx);
 	if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::CONTINENTS {
-		Map::separate_continents(cx);
+		Civ3World::build_continent_gap(cx);
 	}
-	Map::make_coasts(cx);
-	Map::make_hills(cx);
+	Civ3World::build_oceans(cx);
+	Civ3World::build_hills(cx);
 	let m = &mut cx.gs.scenario.map;
 	if m.continent_count() != 0 {
 		m.landmass_regions = Some(vec![0; m.continent_count() as usize]);
 	}
 	m.tile_regions = Some(vec![0xffff; usize::from(m.tile_count)]);
-	Map::make_regions(cx.gs);
-	Map::make_climate(cx);
+	Civ3World::build_regions(cx.gs);
+	Civ3World::finalize_tiles(cx);
 	cx.gs.scenario.map.landmass_regions = None;
 	cx.gs.scenario.map.tile_regions = None;
-	Map::make_lakes(cx);
-	Map::make_rivers(cx);
+	Civ3World::build_fresh_water(cx);
+	Civ3World::build_rivers(cx);
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile_unchecked(i);
 		if !cx.gs.tiles[t].has_river() || cx.gs.tiles[t].terrain_type() != Tile::DESERT {
 			continue;
 		}
-		Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
+		Tile::change_terrain(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 	}
 	if c.base_tiles {
-		Map::fix_tundra_and_coasts(cx);
-		Map::choose_terrain_art(cx);
+		Civ3World::fix_tundra_and_coasts(cx);
+		Civ3World::choose_terrain_art(cx);
 	}
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile_unchecked(i);
 		Tile::clear_flags(cx, t, Tile::FEATURES as i32, 1 << 22, -1, -1);
 	}
-	Map::place_resources(cx);
-	Map::place_huts(cx);
-	Map::add_bonus_grassland(cx);
-	Map::mark_chokepoints(cx);
+	Civ3World::place_resources(cx);
+	Civ3World::place_goody_huts(cx);
+	Civ3World::place_bonus_grassland(cx);
+	Civ3World::find_choke_points(cx);
 }
 
 /// Formats generated map fields, landmasses, and base tile fields for
@@ -373,7 +373,7 @@ fn dump_map(gs: &GameState) -> String {
 			m.height,
 			m.seed,
 			m.largest_sea,
-			m.unknown_164,
+			m.reserved_map_word,
 			m.wrap_flags,
 			m.stored_continent_count
 		),
@@ -404,7 +404,7 @@ fn dump_map(gs: &GameState) -> String {
 			&mut s,
 			format_args!(
 				" {},{},{},{},{}",
-				job.adds, job.removes, job.needs, job.worker_job, job.changes_terrain
+				job.adds, job.removes, job.needs, job.worker_job, job.terrain_change_to
 			),
 		);
 	}
@@ -442,20 +442,20 @@ fn dump_map(gs: &GameState) -> String {
 				t.rivers,
 				t.territory,
 				t.resource,
-				t.unit,
-				t.art,
+				t.stack_index,
+				t.art_vert,
 				t.old_flags,
-				t.barbarian_tribe,
-				t.city,
-				t.building,
-				t.landmass,
+				t.barbarian_camp_id,
+				t.city_index,
+				t.satellite_index,
+				t.continent,
 				t.version,
 				t.victory_location,
-				t.unknown_24,
+				t.ruins,
 				t.flags[0],
 				t.flags[1],
 				t.flags[2],
-				t.unknown_34
+				t.volcano_state
 			),
 		);
 	}
@@ -470,12 +470,12 @@ fn queries(gs: &mut GameState) -> String {
 		let p = gs.scenario.map.tile_coords(i, "probe");
 		let (x, y) = (p.x, p.y);
 		let (mut d, mut l) = (0, 0);
-		let sea = Map::sea_direction(gs, x, y, -1, Some(&mut d), Some(&mut l));
+		let sea = Civ3World::sea_direction(gs, x, y, -1, Some(&mut d), Some(&mut l));
 		let (mut tx, mut ty, mut rx, mut ry) = (0, 0, 0, 0);
 		let placed = minimap_place(gs, x, y, 200, 120);
 		let place = i32::from(placed.is_none());
 		let (px, py) = placed.unwrap_or((0, 0));
-		let tile = minimap_tile(
+		let tile = minimap_pixel_to_tile(
 			gs,
 			x * 2,
 			y,
@@ -487,26 +487,26 @@ fn queries(gs: &mut GameState) -> String {
 			Some(&mut ry),
 		);
 		let answers = [
-			i32::from(Map::has_fresh_water(gs, x, y)),
-			i32::from(Map::lake_within(gs, x, y, 21)),
-			i32::from(Map::river_within(gs, x, y, 9)),
-			i32::from(Map::water_within(gs, x, y, 25)),
-			Map::largest_adjacent_sea(gs, x, y),
-			i32::from(Map::near_fresh_water(gs, x, y, true)),
-			Map::colony_block_at(gs, x, y, 1),
-			Map::city_site_blocked(gs, x, y, 1, true),
-			i32::from(Map::camp_site_ok(gs, x, y)),
-			i32::from(Map::hut_site_ok(gs, x, y)),
+			i32::from(Civ3World::on_lake_or_river(gs, x, y)),
+			i32::from(Civ3World::is_lake_in_radius(gs, x, y, 21)),
+			i32::from(Civ3World::is_river_in_radius(gs, x, y, 9)),
+			i32::from(Civ3World::is_water_in_radius(gs, x, y, 25)),
+			Civ3World::largest_adjacent_sea(gs, x, y),
+			i32::from(Civ3World::adjacent_to_fresh_water(gs, x, y, true)),
+			Civ3World::colony_block_at(gs, x, y, 1),
+			Civ3World::city_site_blocked(gs, x, y, 1, true),
+			i32::from(Civ3World::can_place_barbarian_camp_at(gs, x, y)),
+			i32::from(Civ3World::can_place_goody_hut_at(gs, x, y)),
 			i32::from(sea),
 			d,
 			l,
-			i32::from(Map::territory_near(gs, x, y, 0)),
+			i32::from(Civ3World::on_or_adjacent_to_territory(gs, x, y, 0)),
 			direction(gs, x - 50, y - 40),
 			river_defence_bonus(gs, x + 1, y - 1, x, y),
-			Map::river_edge_appeal(gs, 2 * x + 1, 2 * y + 1, i % 4, 3, i % 3),
-			Map::river_tile_appeal(gs, x, y, i % 10, i % 4),
-			i32::from(Map::river_crosses(gs, x, y, x + 1, y - 1)),
-			i32::from(Map::resource_site_ok(
+			Civ3World::search_direction_value(gs, 2 * x + 1, 2 * y + 1, i % 4, 3, i % 3),
+			Civ3World::river_tile_value(gs, x, y, i % 10, i % 4),
+			i32::from(Civ3World::crossing_river(gs, x, y, x + 1, y - 1)),
+			i32::from(Civ3World::can_place_resource_at(
 				gs,
 				x,
 				y,
@@ -555,10 +555,10 @@ fn generated_maps_match_expected() {
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();
 	gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
-	gs.scenario.game_setup = GameSetup::new();
+	gs.scenario.game_setup = ScenarioGameInfo::new();
 	gs.scenario.rules = Rules::new();
-	Map::construct_base(&mut gs);
-	gs.scenario.map.vtable = vtable!(MAP_VTABLE);
+	Civ3World::construct_base(&mut gs);
+	gs.scenario.map.vtable = vtable!(CIV3_WORLD_VTABLE);
 	gs.scenario.map.landmasses = LandmassList::new();
 
 	let rules = exploded(&std::fs::read(install.join("Conquests/conquests.biq")).unwrap());
@@ -570,7 +570,7 @@ fn generated_maps_match_expected() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	let loaded = Scenario::load_file(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
+	let loaded = Scenario::load(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
 	assert_eq!(loaded, 0, "the default rules' load");
 
 	let mut failures = Vec::new();

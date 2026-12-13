@@ -8,14 +8,13 @@ use civ3_engine::state::EngineState;
 
 use crate::biq::unit_type::IntVector;
 use crate::city::{
-	BITMAP_BLOCK, Bitmap, BitmapAt, BuildingEntry, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK,
-	CITY_POPULATION_BLOCK, Citizen, CitizenRef, City, CityBuildings, CityBuildingsOf, CityCtpg,
-	CityCtpgOf, CityPopulation, CityPopulationOf, CityRef,
+	BITMAP_BLOCK, Bitmap, BitmapAt, BuildingEntry, BuildingInfo, BuildingInfoOf, CITIZEN_BLOCK,
+	CITY_BUILDINGS_BLOCK, CITY_POPULATION_BLOCK, Citizen, CitizenRef, City, CityPlague,
+	CityPlagueOf, CityRef, PopulationData, PopulationDataOf,
 };
 use crate::engine::dataio::{self, BlockBound, DataIO, DataIOBase};
 use crate::engine::saved_fields::SavedFields;
-use crate::game::{Date, DateAt, year_to_turn};
-use crate::id_list::{CitizensList, IdItem, IdList};
+use crate::game::{DateAt, GameDate, year_to_turn};
 use crate::list_classes::{CITIZEN_ITEM_VTABLE, CITY_BASE_ITEM_VTABLE, CITY_ITEM_VTABLE};
 use crate::object_lifetimes::{
 	HEAP_LIMIT, frame_place, heap_array, member_place, place_of, read_record_at, save_block,
@@ -23,6 +22,7 @@ use crate::object_lifetimes::{
 };
 use crate::source_literals::STR_CTZN;
 use crate::state::{Cx, GameState};
+use crate::trash_array::{CitizensList, TrashArray, TrashItem};
 
 const STR_BINF: &[u8] = b"BInf";
 const STR_BITM: &[u8] = b"bitm";
@@ -123,7 +123,7 @@ impl City {
 		}
 		list.capacity = capacity;
 		list.slots = Some(vec![
-			crate::id_list::IdSlot::EMPTY;
+			crate::trash_array::TrashSlot::EMPTY;
 			capacity.max(0) as usize
 		]);
 		list.free_head = -1;
@@ -147,11 +147,11 @@ impl City {
 		i32::from(size > town_max)
 	}
 
-	pub fn is_metropolis(gs: &GameState, city: CityRef) -> bool {
+	pub fn ai_min_artillery(gs: &GameState, city: CityRef) -> bool {
 		City::size_level(gs, city) >= 2
 	}
 
-	pub fn is_city_or_larger(gs: &GameState, city: CityRef) -> bool {
+	pub fn ai_min_air_defense(gs: &GameState, city: CityRef) -> bool {
 		City::size_level(gs, city) >= 1
 	}
 
@@ -170,12 +170,12 @@ impl City {
 				..DataIOBase::new()
 			},
 			item_vtable: CITY_BASE_ITEM_VTABLE,
-			buildings: CityBuildings::new(
+			buildings: BuildingInfo::new(
 				gs,
 				city_member(city, civ3_base::original_offset!(City, "buildings")),
 			),
 			citizens: CitizensList::new(),
-			population: CityPopulation::new(),
+			population: PopulationData::new(),
 			improvements: Bitmap::new(
 				buildings,
 				city_member(city, civ3_base::original_offset!(City, "improvements")),
@@ -184,8 +184,8 @@ impl City {
 				buildings,
 				city_member(city, civ3_base::original_offset!(City, "improvements_too")),
 			),
-			founded: Date::new(gs, founded.owner, founded.offset),
-			ctpg: CityCtpg::new(gs),
+			founded: GameDate::new(gs, founded.owner, founded.offset),
+			plague: CityPlague::new(gs),
 			animation: Animation::new(es),
 			record_version: City::CURRENT_RECORD_VERSION,
 			timer_count: buildings,
@@ -219,14 +219,14 @@ impl City {
 			set_city_block(cx.gs, city, range);
 			total = total.wrapping_add(cx.gs.cities[city].io.block_record_size());
 		}
-		total = total.wrapping_add(CityPopulationOf(city).record_size(cx));
+		total = total.wrapping_add(PopulationDataOf(city).record_size(cx));
 		let last = cx.gs.cities[city].citizens.last;
 		for k in 0..=last {
 			if let Some(mut citizen) = cx.gs.cities[city].citizens.object(k) {
 				total = total.wrapping_add(citizen.record_size(cx));
 			}
 		}
-		total = total.wrapping_add(CityBuildingsOf(city).record_size(cx));
+		total = total.wrapping_add(BuildingInfoOf(city).record_size(cx));
 		total = total.wrapping_add(BitmapAt::Improvements(city).record_size(cx));
 		total = total.wrapping_add(DateAt::Founded(city).record_size(cx));
 		set_city_block(cx.gs, city, &VERSION_BLOCK);
@@ -235,7 +235,7 @@ impl City {
 		total = total.wrapping_add(cx.gs.cities[city].io.block_record_size());
 		total = total
 			.wrapping_add((timer_size(&cx.gs.cities[city]) as u32).wrapping_mul(TIMER_RECORD_SIZE));
-		total = total.wrapping_add(CityCtpgOf(city).record_size(cx));
+		total = total.wrapping_add(CityPlagueOf(city).record_size(cx));
 		set_city_block(cx.gs, city, &EXTRA_SHIELDS_BLOCK);
 		total.wrapping_add(cx.gs.cities[city].io.block_record_size())
 	}
@@ -251,7 +251,7 @@ impl City {
 			}
 			written += n;
 		}
-		if part(cx, &mut CityPopulationOf(city), bytes, &mut written) == 0 {
+		if part(cx, &mut PopulationDataOf(city), bytes, &mut written) == 0 {
 			return 0;
 		}
 		let last = cx.gs.cities[city].citizens.last;
@@ -262,7 +262,7 @@ impl City {
 				return 0;
 			}
 		}
-		if part(cx, &mut CityBuildingsOf(city), bytes, &mut written) == 0
+		if part(cx, &mut BuildingInfoOf(city), bytes, &mut written) == 0
 			|| part(cx, &mut BitmapAt::Improvements(city), bytes, &mut written) == 0
 			|| part(cx, &mut DateAt::Founded(city), bytes, &mut written) == 0
 		{
@@ -293,7 +293,7 @@ impl City {
 			store(bytes, at + 8, c.timer_vector.items()[k as usize]);
 			written += TIMER_RECORD_SIZE;
 		}
-		part(cx, &mut CityCtpgOf(city), bytes, &mut written);
+		part(cx, &mut CityPlagueOf(city), bytes, &mut written);
 		let n = write_city_record(
 			cx.gs,
 			city,
@@ -313,7 +313,7 @@ impl City {
 		}
 		let animation = cx.gs.cities[city].animation_id;
 		if animation != 0 {
-			City::animation_setup(cx, city, animation, true);
+			City::attach_animation(cx, city, animation, true);
 		}
 		for range in &HEAD_BLOCKS[1..] {
 			let n = read_city_record(cx.gs, city, range, save_tail(bytes, read));
@@ -322,7 +322,7 @@ impl City {
 			}
 			read += n;
 		}
-		let n = CityPopulationOf(city).read(cx, save_tail(bytes, read));
+		let n = PopulationDataOf(city).read(cx, save_tail(bytes, read));
 		if n == 0 {
 			return 0;
 		}
@@ -330,7 +330,7 @@ impl City {
 		if !read_citizens(cx, city, bytes, &mut read) {
 			return 0;
 		}
-		let n = CityBuildingsOf(city).read(cx, save_tail(bytes, read));
+		let n = BuildingInfoOf(city).read(cx, save_tail(bytes, read));
 		if n == 0 {
 			return 0;
 		}
@@ -430,9 +430,9 @@ impl City {
 			}
 		}
 		if cx.gs.cities[city].record_version >= 3 {
-			read = read.wrapping_add(CityCtpgOf(city).read(cx, save_tail(bytes, read)));
+			read = read.wrapping_add(CityPlagueOf(city).read(cx, save_tail(bytes, read)));
 		} else {
-			CityCtpg::init(cx.gs, city);
+			CityPlague::init(cx.gs, city);
 		}
 		if cx.gs.cities[city].record_version >= 4 {
 			let n = read_city_record(cx.gs, city, &EXTRA_SHIELDS_BLOCK, save_tail(bytes, read));
@@ -472,9 +472,9 @@ fn read_citizens(cx: &mut Cx<'_>, city: CityRef, bytes: &[u8], read: &mut u32) -
 			for slot in slots.iter_mut().take(capacity) {
 				slot.next_free = -1;
 				if let Some(item) = slot.item {
-					crate::id_list::deferred_delete(
+					crate::trash_array::deferred_delete(
 						&mut gs.deferred_deletions,
-						Some(crate::id_list::ListItem::deferred(item)),
+						Some(crate::trash_array::ListItem::deferred(item)),
 					);
 				}
 				slot.item = None;
@@ -500,7 +500,7 @@ fn read_citizens(cx: &mut Cx<'_>, city: CityRef, bytes: &[u8], read: &mut u32) -
 			continue;
 		}
 		let gs = &mut *cx.gs;
-		let list: &mut IdList<CitizenRef> = &mut gs.cities[city].citizens;
+		let list: &mut TrashArray<CitizenRef> = &mut gs.cities[city].citizens;
 		if list.slots.is_none() {
 			list.reset(&mut gs.deferred_deletions, LIST_CAPACITY as i32);
 		}
@@ -527,17 +527,17 @@ fn new_entries(count: i32) -> Option<Vec<BuildingEntry>> {
 
 const ENTRY_SIZE: u32 = 12;
 
-impl CityBuildings {
+impl BuildingInfo {
 	/// The buildings' record at `place`: no entries, then as many as the
 	/// scenario's buildings, "BINF".
 	pub fn new(gs: &mut GameState, place: BlockBound) -> Self {
-		let mut b = CityBuildings {
+		let mut b = BuildingInfo {
 			io: DataIOBase {
-				vtable: vtable!(CITY_BUILDINGS_VTABLE),
+				vtable: vtable!(BUILDING_INFO_VTABLE),
 				fourcc: record_code(STR_BINF, true),
 				..DataIOBase::new()
 			},
-			..CityBuildings::default()
+			..BuildingInfo::default()
 		};
 		b.resize(gs.scenario.building_count);
 		set_block_at(&mut b.io, place, &CITY_BUILDINGS_BLOCK);
@@ -546,7 +546,7 @@ impl CityBuildings {
 
 	/// Its count's record, then the entries raw after it.
 	pub fn write(cx: &mut Cx<'_>, city: CityRef, bytes: &mut [u8]) -> u32 {
-		let n = dataio::write(&mut CityBuildingsOf(city), cx, bytes);
+		let n = dataio::write(&mut BuildingInfoOf(city), cx, bytes);
 		if n == 0 {
 			return 0;
 		}
@@ -567,7 +567,7 @@ impl CityBuildings {
 	/// gave.
 	pub fn read(cx: &mut Cx<'_>, city: CityRef, bytes: &[u8]) -> u32 {
 		let was = cx.gs.cities[city].buildings.count;
-		let n = dataio::read(&mut CityBuildingsOf(city), cx, bytes);
+		let n = dataio::read(&mut BuildingInfoOf(city), cx, bytes);
 		let b = &mut cx.gs.cities[city].buildings;
 		if was != b.count {
 			b.resize(b.count);
@@ -601,16 +601,16 @@ impl CityBuildings {
 	}
 }
 
-impl CityPopulation {
+impl PopulationData {
 	/// None of each, "POPD".
 	pub fn new() -> Self {
-		CityPopulation {
+		PopulationData {
 			io: DataIOBase {
-				vtable: vtable!(CITY_POPULATION_VTABLE),
+				vtable: vtable!(POPULATION_DATA_VTABLE),
 				fourcc: record_code(STR_POPD, true),
 				..DataIOBase::new()
 			},
-			..CityPopulation::default()
+			..PopulationData::default()
 		}
 	}
 
@@ -662,37 +662,37 @@ impl Bitmap {
 	}
 }
 
-const CTPG_VERSION: SavedRange = saved!(CityCtpg, "unknown_1c", "unknown_1c");
-const CTPG_FIELDS: SavedRange = saved!(CityCtpg, "unknown_20", "losses");
+const CTPG_VERSION: SavedRange = saved!(CityPlague, "record_version", "record_version");
+const CTPG_FIELDS: SavedRange = saved!(CityPlague, "reserved", "losses");
 
 /// The place of a city's CTPG.
 fn ctpg_place(city: CityRef) -> BlockBound {
-	member_place(place_of(city), civ3_base::original_offset!(City, "ctpg"))
+	member_place(place_of(city), civ3_base::original_offset!(City, "plague"))
 }
 
 /// The set-up: "CTPG", and its fields as a set-up leaves them, by a date of
 /// the frame's reset to the time scale's start.
-fn ctpg_init(gs: &GameState, p: &mut CityCtpg) {
+fn ctpg_init(gs: &GameState, p: &mut CityPlague) {
 	let frame = frame_place();
-	let mut date = Date::new(gs, frame.owner, frame.offset);
+	let mut date = GameDate::new(gs, frame.owner, frame.offset);
 	p.io.fourcc = record_code(STR_CTPG, true);
 	date.reset_to_start(gs, frame.owner, frame.offset);
-	p.unknown_20 = 0;
+	p.reserved = 0;
 	p.year = if date.year != 0 { date.year } else { 1 };
 	p.infected = 0;
 	p.losses = 0;
-	p.unknown_1c = 1;
+	p.record_version = 1;
 }
 
-impl CityCtpg {
+impl CityPlague {
 	/// The CTPG record, set up.
 	pub fn new(gs: &GameState) -> Self {
-		let mut p = CityCtpg {
+		let mut p = CityPlague {
 			io: DataIOBase {
-				vtable: vtable!(CITY_CTPG_VTABLE),
+				vtable: vtable!(CITY_PLAGUE_VTABLE),
 				..DataIOBase::new()
 			},
-			..CityCtpg::default()
+			..CityPlague::default()
 		};
 		ctpg_init(gs, &mut p);
 		p
@@ -701,7 +701,7 @@ impl CityCtpg {
 	/// Its two records, the version's and the fields'.
 	pub fn write(gs: &mut GameState, city: CityRef, bytes: &mut [u8]) -> u32 {
 		let place = ctpg_place(city);
-		let p = &mut gs.cities[city].ctpg;
+		let p = &mut gs.cities[city].plague;
 		let mut io = p.io;
 		let n = write_record_at(&mut io, place, &*p, &CTPG_VERSION, bytes);
 		let m = write_record_at(&mut io, place, &*p, &CTPG_FIELDS, &mut bytes[n as usize..]);
@@ -711,7 +711,7 @@ impl CityCtpg {
 
 	pub fn read(gs: &mut GameState, city: CityRef, bytes: &[u8]) -> u32 {
 		let place = ctpg_place(city);
-		let p = &mut gs.cities[city].ctpg;
+		let p = &mut gs.cities[city].plague;
 		let mut io = p.io;
 		let n = read_record_at(&mut io, place, &mut *p, &CTPG_VERSION, bytes);
 		let m = read_record_at(&mut io, place, &mut *p, &CTPG_FIELDS, save_tail(bytes, n));
@@ -721,7 +721,7 @@ impl CityCtpg {
 
 	pub fn record_size(gs: &mut GameState, city: CityRef) -> u32 {
 		let place = ctpg_place(city);
-		let p = &mut gs.cities[city].ctpg;
+		let p = &mut gs.cities[city].plague;
 		set_block_at(&mut p.io, place, &CTPG_VERSION);
 		let n = p.io.block_record_size();
 		set_block_at(&mut p.io, place, &CTPG_FIELDS);
@@ -731,9 +731,9 @@ impl CityCtpg {
 	/// The city's CTPG set up anew (the CITY record's read before its
 	/// version 3).
 	pub fn init(gs: &mut GameState, city: CityRef) {
-		let mut p = std::mem::take(&mut gs.cities[city].ctpg);
+		let mut p = std::mem::take(&mut gs.cities[city].plague);
 		ctpg_init(gs, &mut p);
-		gs.cities[city].ctpg = p;
+		gs.cities[city].plague = p;
 	}
 }
 
@@ -748,7 +748,7 @@ impl Citizen {
 				fourcc: record_code(STR_CTZN, true),
 				..DataIOBase::new()
 			},
-			list_item: IdItem {
+			list_item: TrashItem {
 				vtable: CITIZEN_ITEM_VTABLE,
 			},
 			mood: Citizen::CONTENT,

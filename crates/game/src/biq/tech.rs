@@ -44,6 +44,20 @@ pub struct Tech {
 impl Tech {
 	pub const TAG: u32 = fourcc(b"TECH");
 
+	/// Both `City::diseaseCheck` and `City::plagueCheck` call `Leader::has_tech(8)`.
+	/// This is a fixed technology index (Writing in the standard rules).
+	pub const DISEASE_PROTECTION_INDEX: i32 = 8;
+
+	// These are bits of `Tech::flags`. Scenarios can assign them to any advance.
+	pub const ENABLES_DIPLOMATS: u32 = 1 << 0;
+	pub const IRRIGATION_ANYWHERE: u32 = 1 << 1;
+	pub const BRIDGES: u32 = 1 << 2;
+	pub const SEA_TRADE: u32 = 1 << 13;
+	pub const OCEAN_TRADE: u32 = 1 << 14;
+	pub const DOUBLE_WORK_RATE: u32 = 1 << 18;
+	pub const FREE_ADVANCE: u32 = 1 << 21;
+	pub const REVEAL_MAP: u32 = 1 << 22;
+
 	/// A format of 0 kept the flavours in bits 10 to 16; the reader moves
 	/// them to 0 to 6 and sets this one.
 	pub const CURRENT_FORMAT: i32 = 1;

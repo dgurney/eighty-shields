@@ -1,18 +1,18 @@
 //! A surface's area tiled with another surface or a sprite, with the
 //! original's clipping and phase.
 
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::flc::Sprite;
 use crate::graphics::drawing::{as_holder, jgl_and_global};
-use crate::pcx::{Clip, JglSurface, Surface, SurfaceOwner};
+use crate::pcx::{Buffer, BufferOwner, Clip, JglBuffer};
 use crate::state::EngineState;
 
 /// What the tiler draws with: a surface copied, or masked by its key, or
 /// a sprite drawn, which the original passes in the source's argument.
 enum Pattern<'a> {
-	Copied(Option<&'a Surface>),
-	Masked(Option<&'a Surface>, u32),
+	Copied(Option<&'a Buffer>),
+	Masked(Option<&'a Buffer>, u32),
 	Sprite(Option<&'a mut Sprite>),
 }
 
@@ -21,7 +21,7 @@ enum Pattern<'a> {
 /// surface).
 enum Reach<'a> {
 	State(&'a mut EngineState),
-	Owner(&'a mut dyn SurfaceOwner),
+	Owner(&'a mut dyn BufferOwner),
 }
 
 impl Reach<'_> {
@@ -35,7 +35,7 @@ impl Reach<'_> {
 
 /// The tiler the three share.
 fn tile(
-	dest: &mut Surface,
+	dest: &mut Buffer,
 	mut reach: Reach<'_>,
 	mut pattern: Pattern<'_>,
 	ox: i32,
@@ -45,14 +45,14 @@ fn tile(
 	width: i32,
 	height: i32,
 ) -> u32 {
-	let Some(graphics) = dest.jgl_surface else {
+	let Some(graphics) = dest.jgl_buffer else {
 		return 7;
 	};
 	let es = reach.es();
 	if let Pattern::Sprite(..) = pattern
 		&& es.jgl.is_some()
 	{
-		Graphsy::set_sprite_scale(&mut es.jgl_state, 1, 1, 1);
+		JglSystem::set_sprite_scale(&mut es.jgl_state, 1, 1, 1);
 	}
 	let old = *es.jgl_state.surfaces[graphics].clip_rect();
 	let right = x + width;
@@ -75,7 +75,7 @@ fn tile(
 		}
 		Pattern::Copied(source) | Pattern::Masked(source, _) => {
 			let source = source.expect("a tiling surface is given");
-			match source.jgl_surface {
+			match source.jgl_buffer {
 				Some(s) => {
 					let s = &es.jgl_state.surfaces[s];
 					(s.width() as i32, s.height() as i32)
@@ -119,10 +119,10 @@ fn tile(
 				Pattern::Masked(source, key) => {
 					let source = source.expect("a tiling surface is given");
 					let from = source
-						.jgl_surface
+						.jgl_buffer
 						.expect("a tiling surface has its jgl surface");
 					let (jgl, mut global) = jgl_and_global(reach.es());
-					JglSurface::copy_masked_area(
+					JglBuffer::copy_mask(
 						jgl,
 						from,
 						graphics,
@@ -158,13 +158,13 @@ fn tile(
 	0
 }
 
-impl Surface {
+impl Buffer {
 	/// Its area at (x, y), `width` by `height`, tiled with `source` from
 	/// (origin_x, origin_y), but where `source` has `key`.
-	pub fn tile_masked(
+	pub fn tile_mask(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&Surface>,
+		source: Option<&Buffer>,
 		origin_x: u32,
 		origin_y: u32,
 		x: u32,
@@ -189,7 +189,7 @@ impl Surface {
 	pub fn tile(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&Surface>,
+		source: Option<&Buffer>,
 		origin_x: u32,
 		origin_y: u32,
 		x: u32,
@@ -214,7 +214,7 @@ impl Surface {
 	/// file the draws may read through `owner`.
 	pub fn tile_sprite(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		source: Option<&mut Sprite>,
 		origin_x: u32,
 		origin_y: u32,

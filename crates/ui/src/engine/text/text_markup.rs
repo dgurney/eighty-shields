@@ -2,9 +2,9 @@
 //! measuring and wrapping read them (`SurfaceTextMarkup`).
 
 use civ3_base::text::cstr;
-use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
+use civ3_engine::drawing::{Font, FontRef};
 use civ3_engine::graphics::drawing_helpers::find_character_back;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 
 use crate::engine::form::SurfaceAt;
 use crate::engine::text::text_alignment::{
@@ -157,7 +157,7 @@ impl Markup {
 }
 
 /// A style's font, or the first style's where it has none.
-fn font_at(cx: &mut UiCx<'_>, surface: SurfaceAt, style: u32) -> DrawingFontRef {
+fn font_at(cx: &mut UiCx<'_>, surface: SurfaceAt, style: u32) -> FontRef {
 	let fonts = &surface.get(cx).fonts;
 	fonts[style as usize]
 		.or(fonts[0])
@@ -194,19 +194,19 @@ pub trait SurfaceTextMarkup {
 	) -> u32;
 }
 
-impl SurfaceTextMarkup for Surface {
+impl SurfaceTextMarkup for Buffer {
 	fn text_width(cx: &mut UiCx<'_>, surface: SurfaceAt, text: Option<&[u8]>) -> u32 {
 		let Some(text) = text else {
 			return 0;
 		};
-		Surface::text_width_n(cx, surface, text, cstr::len(text) as u32)
+		Buffer::text_width_n(cx, surface, text, cstr::len(text) as u32)
 	}
 
 	fn text_width_n(cx: &mut UiCx<'_>, surface: SurfaceAt, text: &[u8], length: u32) -> u32 {
 		let mut remaining = length;
 		let first = primary_font(cx, surface);
 		if surface.get(cx).markup == 0 {
-			return DrawingFont::text_width_n(cx.es, first, text, remaining as i32);
+			return Font::width_n(cx.es, first, text, remaining as i32);
 		}
 		let markup = Markup {
 			surface,
@@ -220,7 +220,7 @@ impl SurfaceTextMarkup for Surface {
 			if (remaining as i32) < 1 {
 				let style = markup.style(cx);
 				let font = font_at(cx, surface, style);
-				total = total.wrapping_add(DrawingFont::text_width_n(
+				total = total.wrapping_add(Font::width_n(
 					cx.es,
 					font,
 					tail(text, at),
@@ -238,7 +238,7 @@ impl SurfaceTextMarkup for Surface {
 			let next_style = markup.token(cx, text, &mut delimiter, &mut remaining);
 			let style = markup.style(cx);
 			let font = font_at(cx, surface, style);
-			total = total.wrapping_add(DrawingFont::text_width_n(
+			total = total.wrapping_add(Font::width_n(
 				cx.es,
 				font,
 				tail(text, at),
@@ -274,7 +274,7 @@ impl SurfaceTextMarkup for Surface {
 			}
 		}
 		if surface.get(cx).markup == 0 {
-			return DrawingFont::wrap_text(
+			return Font::find_line_break(
 				cx.es,
 				first,
 				text,
@@ -299,7 +299,7 @@ impl SurfaceTextMarkup for Surface {
 			};
 			let style = markup.style(cx);
 			let font = font_at(cx, surface, style);
-			let next_line = DrawingFont::wrap_text(
+			let next_line = Font::find_line_break(
 				cx.es,
 				font,
 				tail(text, at),
@@ -361,9 +361,9 @@ impl SurfaceTextMarkup for Surface {
 			}
 			let mut available = width;
 			let count = cstr::len(tail(text, at)) as u32;
-			let next = Surface::wrap_text(cx, surface, tail(text, at), &mut available, count);
+			let next = Buffer::wrap_text(cx, surface, tail(text, at), &mut available, count);
 			cx.ui.text_flow.used = 0;
-			height = height.wrapping_add(Surface::line_height(cx, surface));
+			height = height.wrapping_add(Buffer::line_height(cx, surface));
 			let s = surface.get(cx);
 			s.lines = s.lines.wrapping_add(1);
 			if s.pending_indent != 0 {

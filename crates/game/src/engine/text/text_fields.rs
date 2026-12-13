@@ -36,7 +36,7 @@ pub fn text_labels_free(gs: &mut GameState) {
 /// (text_open's failure). The original's failure where the heap has no room
 /// for the table has no counterpart, as a Rust allocation that fails ends
 /// the process.
-pub fn labels_load(cx: &mut Cx<'_>) -> bool {
+pub fn init_new_labels(cx: &mut Cx<'_>) -> bool {
 	let path = Scenario::resolve(cx, STR_LABELS_TXT, true).to_vec();
 	if same_ignoring_case(&path, cx.gs.loaded_labels_path.view()) {
 		return true;

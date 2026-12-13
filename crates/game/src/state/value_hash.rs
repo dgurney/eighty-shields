@@ -23,9 +23,9 @@ use civ3_engine::state::EngineState;
 
 use crate::biq;
 use crate::city::CityWalk;
-use crate::id_list::{IdList, ListItem};
 use crate::replay::ReplayArenas;
 use crate::state::{GameState, WalkCounts};
+use crate::trash_array::{ListItem, TrashArray};
 
 /// A walk's hash, and how many of its markers stood for something present
 /// that the hash does not see (presence, unresolved references, buffers it
@@ -38,7 +38,7 @@ pub struct ValueHash {
 
 // Occupied slots retain the list-item base until unlink. Use the same
 // membership for registering identities and walking the owned records.
-fn list_objects<H: ListItem>(list: &IdList<H>, mut f: impl FnMut(i32, H)) {
+fn list_objects<H: ListItem>(list: &TrashArray<H>, mut f: impl FnMut(i32, H)) {
 	for id in 0..=list.last {
 		if let Some(item) = list.object(id) {
 			f(id, item);
@@ -103,45 +103,50 @@ pub fn walk(h: &mut Hasher<'_>, gs: &GameState, es: &EngineState) {
 		scenario.buildings.as_deref(),
 		scenario.building_count,
 	);
-	sections::<biq::citizen::Citizen>(
+	sections::<biq::citizen::CitizenType>(
 		h,
 		"CTZN",
 		scenario.citizens.as_deref(),
 		scenario.citizen_count,
 	);
-	sections::<biq::map_objects::City>(h, "CITY", scenario.cities.as_deref(), scenario.city_count);
-	sections::<biq::map_objects::Colony>(
+	sections::<biq::map_objects::CityInfo>(
+		h,
+		"CITY",
+		scenario.cities.as_deref(),
+		scenario.city_count,
+	);
+	sections::<biq::map_objects::ColonyInfo>(
 		h,
 		"CLNY",
 		scenario.colonies.as_deref(),
 		scenario.colony_count,
 	);
-	sections::<biq::culture::Culture>(
+	sections::<biq::culture::CulturalOpinion>(
 		h,
 		"CULT",
 		scenario.cultures.as_deref(),
 		scenario.culture_count,
 	);
-	sections::<biq::difficulty::Difficulty>(
+	sections::<biq::difficulty::DifficultyLevel>(
 		h,
 		"DIFF",
 		scenario.difficulties.as_deref(),
 		scenario.difficulty_count,
 	);
 	sections::<biq::era::Era>(h, "ERAS", scenario.eras.as_deref(), scenario.era_count);
-	sections::<biq::espionage::Espionage>(
+	sections::<biq::espionage::EspionageMission>(
 		h,
 		"ESPN",
 		scenario.espionage.as_deref(),
 		scenario.espionage_count,
 	);
-	sections::<biq::experience::Experience>(
+	sections::<biq::experience::ExperienceLevel>(
 		h,
 		"EXPR",
 		scenario.experience.as_deref(),
 		scenario.experience_count,
 	);
-	sections::<biq::civilization::Civilization>(
+	sections::<biq::civilization::GameRace>(
 		h,
 		"RACE",
 		scenario.civilizations.as_deref(),
@@ -153,44 +158,49 @@ pub fn walk(h: &mut Hasher<'_>, gs: &GameState, es: &EngineState) {
 		scenario.resources.as_deref(),
 		scenario.resource_count,
 	);
-	sections::<biq::government::Government>(
+	sections::<biq::government::GovernmentType>(
 		h,
 		"GOVT",
 		scenario.governments.as_deref(),
 		scenario.government_count,
 	);
-	sections::<biq::leader::Leader>(
+	sections::<biq::leader::LeaderInfo>(
 		h,
 		"LEAD",
 		scenario.leaders.as_deref(),
 		scenario.leader_count,
 	);
-	sections::<biq::unit_type::UnitType>(
+	sections::<biq::unit_type::UnitPrototype>(
 		h,
 		"PRTO",
 		scenario.unit_types.as_deref(),
 		scenario.unit_type_count,
 	);
-	sections::<biq::map_objects::StartLocation>(
+	sections::<biq::map_objects::StartLocationInfo>(
 		h,
 		"SLOC",
 		scenario.start_locations.as_deref(),
 		scenario.start_location_count,
 	);
 	sections::<biq::tech::Tech>(h, "TECH", scenario.techs.as_deref(), scenario.tech_count);
-	sections::<biq::worker_job::WorkerJob>(
+	sections::<biq::worker_job::TerraformImprovement>(
 		h,
 		"TFRM",
 		scenario.worker_jobs.as_deref(),
 		scenario.worker_job_count,
 	);
-	sections::<biq::terrain::Terrain>(
+	sections::<biq::terrain::TerrainInfo>(
 		h,
 		"TERR",
 		scenario.terrains.as_deref(),
 		scenario.terrain_count,
 	);
-	sections::<biq::map_objects::Unit>(h, "UNIT", scenario.units.as_deref(), scenario.unit_count);
+	sections::<biq::map_objects::UnitInfo>(
+		h,
+		"UNIT",
+		scenario.units.as_deref(),
+		scenario.unit_count,
+	);
 	sections::<biq::world_size::WorldSize>(
 		h,
 		"WSIZ",
@@ -226,7 +236,7 @@ pub fn walk(h: &mut Hasher<'_>, gs: &GameState, es: &EngineState) {
 		});
 	});
 	h.field("tile_units", &gs.tile_units);
-	h.field("trade_net", &gs.trade_net);
+	h.field("path_manager", &gs.path_manager);
 	h.group("replay", |h| {
 		gs.replay.visit_in(
 			h,

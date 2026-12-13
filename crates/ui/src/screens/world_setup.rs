@@ -2,28 +2,28 @@
 //! its run and its input are `screens::front_end`'s.
 
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::state::scenario;
 
 use crate::advisor_text::{set_font, style};
 use crate::art_loader::draw_sprite;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::button_input::set_class;
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::front_end::WorldSetup;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::Held;
 
 /// The colours of a choice's text, chosen and under the mouse, RGB555's; a
-/// plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
+/// plain one's is black. The original asks `JGLSys::screen_mask` (slot 0xb4) for
 /// each, even black, which answers 0.
 const CHOSEN_COLOUR: u32 = 0x800001d7;
 const HOVERED_COLOUR: u32 = 0x80005960;
@@ -72,7 +72,7 @@ fn spot(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, number:
 	let hit = screen(cx, id).hit_map;
 	cx.with_surface(SurfaceAt::Engine(hit.0), |calls, s| {
 		s.fill(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+			civ3_engine::pcx::BufferOwner::es(calls),
 			x as u32,
 			y as u32,
 			w as u32,
@@ -121,7 +121,7 @@ fn colour_of(chosen: bool, hovered: bool) -> u32 {
 	}
 }
 
-fn baseline(cx: &UiCx<'_>, font: Option<DrawingFontRef>) -> i32 {
+fn baseline(cx: &UiCx<'_>, font: Option<FontRef>) -> i32 {
 	cx.es.fonts[font.expect("the screen's font")].baseline_height
 }
 
@@ -182,7 +182,7 @@ fn draw_row(
 		let text = label(cx, label_at + 4 * k as u32);
 		let font = font_get(cx, 0xc, 0);
 		if let Some(text) = text {
-			Surface::draw_text_centered_at_with_font(
+			Buffer::draw_text_centered_at_with_font(
 				cx,
 				at,
 				font,
@@ -212,7 +212,7 @@ fn draw_picture(
 	style(cx, at, PLAIN_COLOUR);
 	if let Some(text) = label(cx, heading_label) {
 		let font = screen(cx, id).heading_font;
-		Surface::draw_text_centered_in(
+		Buffer::draw_text_centered_in(
 			cx,
 			at,
 			font,
@@ -239,7 +239,7 @@ impl WorldSetup {
 	/// Its constructor: its form's and its members' (its sprites, its
 	/// seed's field, its two buttons and its hit map).
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -252,10 +252,10 @@ impl WorldSetup {
 		for sprite in sprites {
 			cx.es.sprites[sprite.0] = Sprite::new();
 		}
-		TextField::construct(cx, seed);
-		Button::construct(cx, ok);
-		Button::construct(cx, back);
-		let surface = Surface::new(cx);
+		EditBox::construct(cx, seed);
+		FlatButton::construct(cx, ok);
+		FlatButton::construct(cx, back);
+		let surface = Buffer::new(cx);
 		cx.es.surfaces[hit.0] = surface;
 	}
 
@@ -271,15 +271,15 @@ impl WorldSetup {
 		let sprites: Vec<Held<Sprite>> = s.sprites().collect();
 		let (seed, ok, back, hit) = (s.seed_field.id, s.ok_button.id, s.back_button.id, s.hit_map);
 		cx.with_surface(SurfaceAt::Engine(hit.0), |calls, s| s.destruct(calls));
-		Button::destruct(cx, back);
-		Button::destruct(cx, ok);
-		TextField::destruct(cx, seed);
+		FlatButton::destruct(cx, back);
+		FlatButton::destruct(cx, ok);
+		EditBox::destruct(cx, seed);
 		for sprite in sprites.into_iter().rev() {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
 			lent.destruct(cx.es);
 			cx.es.sprites[sprite.0] = lent;
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its deleting destructor.
@@ -303,12 +303,12 @@ impl WorldSetup {
 	pub fn release_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let release = |cx: &mut UiCx<'_>, sprite: Held<Sprite>| {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-			lent.release(cx.es);
+			lent.close(cx.es);
 			cx.es.sprites[sprite.0] = lent;
 		};
 		let s = screen(cx, id).clone();
 		cx.with_surface(SurfaceAt::Engine(s.hit_map.0), |calls, surface| {
-			surface.release_surface(civ3_engine::pcx::SurfaceOwner::es(calls))
+			surface.close(civ3_engine::pcx::BufferOwner::es(calls))
 		});
 		for k in 0..9 {
 			release(cx, s.landmass_pictures[k]);
@@ -338,24 +338,24 @@ impl WorldSetup {
 			}
 		}
 		release(cx, s.background);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
-	/// `void paint()`, slot 0x58 (0x005dda80): its background and title, its choices
+	/// `void on_redraw()`, slot 0x58 (0x005dda80): its background and title, its choices
 	/// (the landmass and water, the barbarians, the world sizes, the
 	/// temperature, the climate and the age), the seed's heading and its
 	/// field. Each choice draws its heading, its large picture where it has
 	/// one, its buttons, each plain, under the mouse or chosen, with its
 	/// text, and its spots on the hit map.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let background = Some(screen(cx, id).background);
 		draw(cx, id, background, 0, 0);
 		if let Some(text) = label(cx, 0x80c) {
 			let font = screen(cx, id).title_font;
-			Surface::draw_text_right_with_font(cx, at, font, &text, 0x19e, 0x18, text.len() as i32);
+			Buffer::draw_text_right_with_font(cx, at, font, &text, 0x19e, 0x18, text.len() as i32);
 		}
-		WorldSetup::draw_landmass(cx, id);
+		WorldSetup::draw_land_water(cx, id);
 		WorldSetup::draw_barbarians(cx, id);
 		WorldSetup::draw_sizes(cx, id);
 		WorldSetup::draw_temperature(cx, id);
@@ -363,10 +363,10 @@ impl WorldSetup {
 		WorldSetup::draw_age(cx, id);
 		if let Some(text) = label(cx, 0x808) {
 			let font = screen(cx, id).heading_font;
-			Surface::draw_text_at(cx, at, font, &text, 0x262, 0x1d, text.len() as i32);
+			Buffer::draw_text_at(cx, at, font, &text, 0x262, 0x1d, text.len() as i32);
 		}
 		let seed = screen(cx, id).seed_field.id;
-		dispatch::refresh(cx, seed);
+		dispatch::redraw(cx, seed);
 	}
 
 	/// The world sizes' list (0x005ddb70): the scenario's WSIZ records' names, the sixth
@@ -375,7 +375,7 @@ impl WorldSetup {
 		let at = SurfaceAt::Form(id);
 		if let Some(text) = label(cx, 0x810) {
 			let font = screen(cx, id).heading_font;
-			Surface::draw_text_right_with_font(cx, at, font, &text, 0xeb, 0x6b, text.len() as i32);
+			Buffer::draw_text_right_with_font(cx, at, font, &text, 0xeb, 0x6b, text.len() as i32);
 		}
 		let chosen = screen(cx, id).world_size;
 		draw_list(
@@ -394,7 +394,7 @@ impl WorldSetup {
 				}
 			},
 			|cx, text, y| {
-				Surface::draw_wrapped_right(cx, at, text, 0xd8, y, 0xa6);
+				Buffer::draw_wrapped_right(cx, at, text, 0xd8, y, 0xa6);
 			},
 		);
 	}
@@ -404,7 +404,7 @@ impl WorldSetup {
 		let at = SurfaceAt::Form(id);
 		if let Some(text) = label(cx, 0x814) {
 			let font = screen(cx, id).heading_font;
-			Surface::draw_text_at(cx, at, font, &text, 0x30a, 0x6b, text.len() as i32);
+			Buffer::draw_text_at(cx, at, font, &text, 0x30a, 0x6b, text.len() as i32);
 		}
 		let chosen = screen(cx, id).barbarian_activity;
 		draw_list(
@@ -416,7 +416,7 @@ impl WorldSetup {
 			chosen,
 			|cx, k| label(cx, if k == 5 { 0x884 } else { 0x818 + 4 * k as u32 }),
 			|cx, text, y| {
-				Surface::draw_wrapped_at(cx, at, text, 0x30a, y, 0xa6);
+				Buffer::draw_wrapped_at(cx, at, text, 0x30a, y, 0xa6);
 			},
 		);
 	}
@@ -428,7 +428,7 @@ impl WorldSetup {
 	/// landmass is the picture's water and whose water its landmass's row;
 	/// the middle column's names of the landmass, the chosen one's with its
 	/// water; and the random.
-	pub fn draw_landmass(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_land_water(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let (landmass, ocean) = {
 			let s = screen(cx, id);
@@ -449,7 +449,7 @@ impl WorldSetup {
 		draw(cx, id, picture, 0x169, 0x54);
 		if let Some(text) = label(cx, 0x82c) {
 			let font = screen(cx, id).heading_font;
-			Surface::draw_text_centered_in(
+			Buffer::draw_text_centered_in(
 				cx,
 				at,
 				font,
@@ -503,7 +503,7 @@ impl WorldSetup {
 				}
 				let font = font_get(cx, 0xc, 0);
 				let text = cx.es.temp_str.view().to_vec();
-				Surface::draw_text_centered_at_with_font(
+				Buffer::draw_text_centered_at_with_font(
 					cx,
 					at,
 					font,
@@ -535,7 +535,7 @@ impl WorldSetup {
 		let h = baseline(cx, font);
 		if let Some(text) = label(cx, 0x884) {
 			let y = 0x182 - (h + 0x14) / 2;
-			Surface::draw_text_at(cx, at, font, &text, 0x1ef, y as u32, text.len() as i32);
+			Buffer::draw_text_at(cx, at, font, &text, 0x1ef, y as u32, text.len() as i32);
 		}
 		style(cx, at, PLAIN_COLOUR);
 	}
@@ -585,7 +585,7 @@ impl WorldSetup {
 		let h = baseline(cx, font);
 		if let Some(text) = label(cx, 0x884) {
 			let y = 0x2aa - h / 2;
-			Surface::draw_text_at(cx, at, font, &text, 0x1ef, y as u32, text.len() as i32);
+			Buffer::draw_text_at(cx, at, font, &text, 0x1ef, y as u32, text.len() as i32);
 		}
 		style(cx, at, PLAIN_COLOUR);
 	}

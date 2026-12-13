@@ -14,20 +14,21 @@ use civ3_base::x86::{bit, wrapping_abs};
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::{IntList, UnitType};
+use crate::biq::unit_type::{IntList, UnitPrototype};
+use crate::biq::worker_job::TerraformImprovement;
 use crate::city::{City, CityRef};
 use crate::game::clamp_int;
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
-use crate::map::Map;
+use crate::map::Civ3World;
 use crate::map::map::{city_at, first_unit_at};
 use crate::net::multiplayer::is_multiplayer;
-use crate::path_finder::PathFinder;
-use crate::player::Player;
-use crate::replay::Replay;
+use crate::player::Leader;
+use crate::replay::ReplaySystem;
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_city, find_unit, player, scenario};
+use crate::target_finder::TargetFinder;
 use crate::unit::{Unit, UnitRef, units};
 
 const STR_SELECT_ASSASSIN: &[u8] = b"SELECT_ASSASSIN";
@@ -36,9 +37,7 @@ const STR_THEY_TOOK_FLAG: &[u8] = b"THEY_TOOK_FLAG";
 
 const NO_TYPE: i32 = -1;
 const M32: u32 = 0xFFFF_FFFF;
-/// A stealth attack (UnitType::actions' id), and the room its candidates'
-/// vector grows by.
-const STEALTH_ATTACK: u32 = 0x1001_0000;
+/// Growth increment for the stealth attack candidate list.
 const CANDIDATES_ROOM: u32 = 10;
 /// The replay's kind of a captive freed.
 const REPLAY_RESCUE: u8 = 9;
@@ -46,8 +45,8 @@ const REPLAY_RESCUE: u8 = 9;
 const NETWORK_POPUP: u32 = 0x4000;
 /// The status bit of a unit that has attacked this turn.
 const HAS_ATTACKED: u32 = 4;
-/// The game's flag of the scenario's civilizations in alliances (Game::flags).
-const CIVS_ALLIED: u32 = 0x20000;
+/// In reverse capture the flag, a unit can pick up its own alliance's flag.
+const RETURN_THE_FLAG: u32 = 0x20000;
 /// Moves and hit points left are clamped to this.
 const MOST_POINTS: i32 = 9999;
 /// The flags of improvements a city needs for an aircraft's airlift and
@@ -59,8 +58,6 @@ const HARBOUR: u32 = 0x20000;
 /// A building's characteristics (Building::Characteristic).
 const WONDER: u32 = Building::WONDER;
 const SMALL_WONDER: u32 = Building::SMALL_WONDER;
-/// The city's status bit of an airlift out of it this turn.
-const AIRLIFTED: u32 = 4;
 /// The wonder flag that halves the upgrade's cost (a Leonardo's Workshop),
 /// and the tech flags of a great leader's sacrifice and of a precision
 /// strike.
@@ -73,35 +70,14 @@ const IRRIGATES_ANYWHERE: u32 = 2;
 /// leader's and a scientific one's.
 const MILITARY_HURRY_LEAST: i32 = 100;
 const SCIENTIFIC_HURRY_LEAST: i32 = 200;
-/// The tile search's kinds (path_finder_find) of an airdrop's, an
-/// airlift's, a precision strike's and a rebase's target, and the argument
-/// the first three pass for any player [what: not known].
-const AIRDROP_SEARCH: u32 = 1;
-const PRECISION_SEARCH: u32 = 2;
-const REBASE_SEARCH: u32 = 0x403;
-const AIRLIFT_SEARCH: u32 = 0x1002;
-const ANY_PLAYER: u32 = 0xfffe;
+const REBASE_SEARCH: u32 = TargetFinder::UNITS | TargetFinder::CITIES | TargetFinder::CARRIERS;
+const AIRLIFT_SEARCH: u32 = TargetFinder::CITIES | TargetFinder::WITH_IMPROVEMENT;
+/// Exclude the owner and include other players both at war and at peace.
+const OTHER_PLAYERS: u32 = 0xfffe;
 /// A rebase's reach in tiles per operational range, and the range of a
 /// type without one.
 const REBASE_REACH: i32 = 6;
 const UNLIMITED_RANGE: i32 = 500;
-
-/// The worker jobs (TFRM records) the commands ask about.
-mod job {
-	pub const MINE: i32 = 0;
-	pub const IRRIGATION: i32 = 1;
-	pub const FORTRESS: i32 = 2;
-	pub const ROAD: i32 = 3;
-	pub const RAILROAD: i32 = 4;
-	pub const PLANT_FOREST: i32 = 5;
-	pub const CLEAR_FOREST: i32 = 6;
-	pub const CLEAR_JUNGLE: i32 = 7;
-	pub const CLEAR_POLLUTION: i32 = 8;
-	pub const AIRFIELD: i32 = 9;
-	pub const RADAR_TOWER: i32 = 0x0a;
-	pub const OUTPOST: i32 = 0x0b;
-	pub const BARRICADE: i32 = 0x0c;
-}
 
 fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 	Unit::has_ability(gs, u, ability as i32)
@@ -126,7 +102,7 @@ fn improvements_with_flag(gs: &GameState, city: CityRef, flag: u32) -> i32 {
 /// The airbase of a tile with an airfield, by the tile's building id, as the
 /// original looks it up in the airbases' list; none for none.
 fn airbase_at(gs: &GameState, x: i32, y: i32) -> Option<crate::tile::MapBuildingRef> {
-	let id = gs.tiles[tile_at(gs, x, y)].building();
+	let id = gs.tiles[tile_at(gs, x, y)].satellite_index();
 	gs.airbase_list.object(i32::from(id))
 }
 
@@ -135,21 +111,21 @@ fn airbase_at(gs: &GameState, x: i32, y: i32) -> Option<crate::tile::MapBuilding
 /// unit stands.
 fn job_tech(gs: &GameState, p: i32, j: i32) -> bool {
 	let tech = scenario::record(gs.scenario.worker_jobs.as_deref(), j).required_tech;
-	Player::has_tech(gs, p, tech)
+	Leader::has_tech(gs, p, tech)
 }
 fn job_resources(gs: &mut GameState, p: i32, j: i32, x: i32, y: i32) -> bool {
-	Player::has_resources_for_job(gs, p, j, x, y)
+	Leader::has_terraforming_resources_at(gs, p, j, x, y)
 }
 fn can_do_job(cx: &mut Cx<'_>, u: UnitRef, j: i32) -> bool {
 	let unit = &cx.gs.units[u];
 	let (owner, x, y) = (unit.owner, unit.x, unit.y);
-	Player::can_do_worker_job(cx, owner, j, x, y, false)
+	Leader::can_terraform(cx, owner, j, x, y, false)
 }
 
 /// The city nearest a unit on its landmass, of its owner (find_nearest_city).
 fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
-	let landmass = gs.tiles[tile_at(gs, x, y)].landmass();
+	let landmass = gs.tiles[tile_at(gs, x, y)].continent();
 	crate::map::map_queries::nearest_city(
 		gs,
 		x,
@@ -162,7 +138,7 @@ fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
 	)
 }
 
-/// The text of a choice of a popup, as select_transport writes a
+/// The text of a choice of a popup, as transport_available writes a
 /// transport's: strcat's onto temp_str.
 fn append(cx: &mut Cx<'_>, s: &[u8]) {
 	cx.es.temp_str.append(cstr::view(s));
@@ -179,9 +155,17 @@ fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
 }
 
 /// The tile search for a target (path_finder_find): whether it finds one.
-fn search(gs: &mut GameState, kind: u32, x: i32, y: i32, u: UnitRef, a6: u32, a7: u32) -> bool {
+fn search(
+	gs: &mut GameState,
+	kind: u32,
+	x: i32,
+	y: i32,
+	u: UnitRef,
+	range: u32,
+	relations: u32,
+) -> bool {
 	let (owner, id) = (gs.units[u].owner, gs.units[u].id);
-	PathFinder::find(gs, kind, x, y, owner, id, a6 as i32, a7, 0, false) >= 0
+	TargetFinder::find(gs, kind, x, y, owner, id, range as i32, relations, 0, false) >= 0
 }
 
 /// Whether the player owns the airbase or other building on (x, y).
@@ -190,7 +174,7 @@ fn owns_building_at(gs: &GameState, u: UnitRef, x: i32, y: i32) -> bool {
 	if !t.has_airfield(0) {
 		return false;
 	}
-	t.building_owner(gs) == gs.units[u].owner
+	t.satellite_owner(gs) == gs.units[u].owner
 }
 
 /// A rebase's reach: six times its type's operational range, 500 for none.
@@ -203,15 +187,15 @@ fn rebase_reach(gs: &GameState, u: UnitRef) -> i32 {
 /// The action word of an action's id (its top 4 bits) in a type's actions:
 /// a word past the type's five, which only another machine's forged command
 /// asks, has no action.
-fn action_word(t: &UnitType, action: u32) -> u32 {
+fn action_word(t: &UnitPrototype, action: u32) -> u32 {
 	t.actions.get((action >> 28) as usize).copied().unwrap_or(0)
 }
 
-impl UnitType {
+impl UnitPrototype {
 	/// Whether it has an action: its bit in the word of `actions` that the top
 	/// 4 bits give.
 	pub fn has_action(&self, action: u32) -> bool {
-		action_word(self, action) & action & UnitType::ACTION_BITS != 0
+		action_word(self, action) & action & UnitPrototype::ACTION_BITS != 0
 	}
 }
 
@@ -224,10 +208,10 @@ impl IntList {
 }
 
 impl Unit {
-	/// Whether it can carry out a command now (UnitType::Actions: the word in
+	/// Whether it can carry out a command now (UnitPrototype::Actions: the word in
 	/// the top 4 bits, the action's bit below): moves left, its type's bit of
 	/// the action, its place on the map first, and the action's own test.
-	pub fn can_perform_command(cx: &mut Cx<'_>, unit: UnitRef, command: u32) -> bool {
+	pub fn can_perform_action(cx: &mut Cx<'_>, unit: UnitRef, command: u32) -> bool {
 		let u = unit;
 		let mut slot = command as i32;
 		let used = cx.gs.units[u].moves_used;
@@ -238,7 +222,7 @@ impl Unit {
 		let word = command >> 28;
 		if action_word(scenario::unit_type(cx.gs, t_type), command)
 			& command
-			& UnitType::ACTION_BITS
+			& UnitPrototype::ACTION_BITS
 			== 0
 		{
 			return false;
@@ -247,15 +231,18 @@ impl Unit {
 		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return false;
 		}
-		let again = |cx: &mut Cx<'_>, other: u32| Unit::can_perform_command(cx, u, other);
-		let blitzed_out =
-			|gs: &GameState| gs.units[u].status & HAS_ATTACKED != 0 && !has(gs, u, UnitType::BLITZ);
+		let again = |cx: &mut Cx<'_>, other: u32| Unit::can_perform_action(cx, u, other);
+		let blitzed_out = |gs: &GameState| {
+			gs.units[u].status & HAS_ATTACKED != 0 && !has(gs, u, UnitPrototype::BLITZ)
+		};
 
 		match word {
-			UnitType::ORDERS => matches!(command, 1 | 2 | 4 | 8 | 0x10 | 0x20 | 0x40),
-			UnitType::SPECIAL_ACTIONS => match command {
-				0x1000_0001 => Unit::select_transport(cx, u, x, y, false).is_some(),
-				0x1000_0002 => {
+			UnitPrototype::ORDERS => matches!(command, 1 | 2 | 4 | 8 | 0x10 | 0x20 | 0x40),
+			UnitPrototype::SPECIAL_ACTIONS => match command {
+				UnitPrototype::LOAD_ACTION => {
+					Unit::transport_available(cx, u, x, y, false).is_some()
+				}
+				UnitPrototype::UNLOAD_ACTION => {
 					// Unload: what it carries, and not at sea or an army's.
 					let u_id = cx.gs.units[u].id;
 					let mut n = 0;
@@ -264,7 +251,7 @@ impl Unit {
 						if let Some(v) = find_unit(cx.gs, id)
 							&& cx.gs.units[v].container == u_id
 						{
-							n += Unit::carried_count(cx.gs, v) + 1;
+							n += Unit::current_cargo(cx.gs, v) + 1;
 						}
 						let at = slot;
 						id = cx.gs.tile_units.get(at, &mut slot);
@@ -275,10 +262,10 @@ impl Unit {
 					if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 						return false;
 					}
-					!has(cx.gs, u, UnitType::ARMY)
+					!has(cx.gs, u, UnitPrototype::ARMY)
 				}
-				0x1000_0004 => Unit::can_airlift(cx.gs, u),
-				0x1000_0008 => {
+				UnitPrototype::AIRLIFT_ACTION => Unit::can_airlift(cx.gs, u),
+				UnitPrototype::PILLAGE_ACTION => {
 					// Pillage: of what is built on a tile without a city or colony.
 					if blitzed_out(cx.gs) {
 						return false;
@@ -289,7 +276,7 @@ impl Unit {
 					}
 					here.overlays(0) & 0x1000_001f != 0
 				}
-				0x1000_0010 => {
+				UnitPrototype::BOMBARD_ACTION => {
 					// Bombard: from land, or a ship, or a tactical missile.
 					if blitzed_out(cx.gs) {
 						return false;
@@ -297,18 +284,18 @@ impl Unit {
 					if !cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 						return true;
 					}
-					if scenario::unit_type(cx.gs, t_type).unit_class == UnitType::SEA {
+					if scenario::unit_type(cx.gs, t_type).unit_class == UnitPrototype::SEA {
 						return true;
 					}
-					type_or_army_has(cx.gs, u, UnitType::TACTICAL_MISSILE)
+					type_or_army_has(cx.gs, u, UnitPrototype::TACTICAL_MISSILE)
 				}
-				0x1000_0020 => Unit::can_airdrop(cx.gs, u),
-				0x1000_0040 => {
+				UnitPrototype::AIRDROP_ACTION => Unit::can_airdrop(cx.gs, u),
+				UnitPrototype::BUILD_ARMY_ACTION => {
 					// Build an army: a great leader of no kind or a military one, in a
 					// city, with cities enough for one more army.
 					let kind = cx.gs.units[u].leader_kind;
 					let leaders = Unit::MILITARY_LEADER | Unit::SCIENTIFIC_LEADER;
-					if !has(cx.gs, u, UnitType::GREAT_LEADER)
+					if !has(cx.gs, u, UnitPrototype::GREAT_LEADER)
 						|| (kind & leaders != 0 && kind & Unit::MILITARY_LEADER == 0)
 					{
 						return false;
@@ -323,10 +310,12 @@ impl Unit {
 						as i32;
 					needed <= p.city_count
 				}
-				0x1000_0080 => Unit::can_hurry_production(cx.gs, u, None, false),
-				0x1000_0100 => Unit::can_upgrade(cx.gs, u),
-				0x1000_0200 => Unit::can_rescue_captive(cx.gs, u),
-				0x1000_8000 => {
+				UnitPrototype::HURRY_PRODUCTION_ACTION => {
+					Unit::can_hurry_production(cx.gs, u, None, false)
+				}
+				UnitPrototype::UPGRADE_ACTION => Unit::can_upgrade(cx.gs, u),
+				UnitPrototype::RESCUE_CAPTIVE_ACTION => Unit::can_capture_flag(cx.gs, u),
+				UnitPrototype::TELEPORT_ACTION => {
 					// Teleport: from its tile's telepads, else to the best one's.
 					if cx.gs.units[u].container != -1 {
 						return false;
@@ -335,27 +324,27 @@ impl Unit {
 						return false;
 					}
 					let (tx, ty) = (cx.gs.teleport_x, cx.gs.teleport_y);
-					if Unit::find_telepad(cx, u, tx, ty, false).is_some() {
+					if Unit::telepad_available(cx, u, tx, ty, false).is_some() {
 						return true;
 					}
 					let (mut tx, mut ty) = (cx.gs.teleport_x, cx.gs.teleport_y);
-					let found = Unit::find_teleport_target(cx, u, &mut tx, &mut ty);
+					let found = Unit::can_find_telepad(cx, u, &mut tx, &mut ty);
 					cx.gs.teleport_x = tx;
 					cx.gs.teleport_y = ty;
 					found
 				}
-				0x1010_0000 => {
+				UnitPrototype::SACRIFICE_ACTION => {
 					// Sacrifice: a hurt unit of a player, not of its own race, in a city.
 					if owner == 0 {
 						return false;
 					}
-					if has(cx.gs, u, UnitType::FLAG_UNIT) {
+					if has(cx.gs, u, UnitPrototype::FLAG_UNIT) {
 						return false;
 					}
 					if units::hit_points_left(cx.gs, u) == 0 {
 						return false;
 					}
-					if !Player::knows_tech_with_flags(cx.gs, owner, SACRIFICE_TECH) {
+					if !Leader::has_tech_flag(cx.gs, owner, SACRIFICE_TECH) {
 						return false;
 					}
 					if player(cx.gs, owner as u32).race == cx.gs.units[u].race {
@@ -363,107 +352,112 @@ impl Unit {
 					}
 					city_at(cx.gs, x, y).is_some()
 				}
-				0x1020_0000 => {
+				UnitPrototype::SCIENTIFIC_GOLDEN_AGE_ACTION => {
 					// A scientific leader's age, in a city, outside one.
 					if city_at(cx.gs, x, y).is_none() {
 						return false;
 					}
-					if !has(cx.gs, u, UnitType::GREAT_LEADER) {
+					if !has(cx.gs, u, UnitPrototype::GREAT_LEADER) {
 						return false;
 					}
 					if cx.gs.units[u].leader_kind & Unit::SCIENTIFIC_LEADER == 0 {
 						return false;
 					}
-					!Player::in_science_age(cx.gs, owner)
+					!Leader::is_age_of_science_active(cx.gs, owner)
 				}
 				_ => false,
 			},
-			UnitType::WORKER_ACTIONS => match command {
-				0x2000_0001 => Map::colony_blocked(cx.gs, x, y, owner) == 0,
-				0x2000_0002 => Map::city_site_blocked(cx.gs, x, y, owner, true) == 0,
-				0x2000_0004 => can_do_job(cx, u, job::ROAD),
-				0x2000_0008 => can_do_job(cx, u, job::RAILROAD),
-				0x2000_0010 => can_do_job(cx, u, job::FORTRESS),
-				0x2000_0020 => can_do_job(cx, u, job::MINE),
+			UnitPrototype::WORKER_ACTIONS => match command {
+				UnitPrototype::BUILD_COLONY_ACTION => {
+					Civ3World::colony_blocked(cx.gs, x, y, owner) == 0
+				}
+				UnitPrototype::BUILD_CITY_ACTION => {
+					Civ3World::city_site_blocked(cx.gs, x, y, owner, true) == 0
+				}
+				0x2000_0004 => can_do_job(cx, u, TerraformImprovement::ROAD),
+				0x2000_0008 => can_do_job(cx, u, TerraformImprovement::RAILROAD),
+				0x2000_0010 => can_do_job(cx, u, TerraformImprovement::FORTRESS),
+				0x2000_0020 => can_do_job(cx, u, TerraformImprovement::MINE),
 				0x2000_0040 => {
-					if !job_tech(cx.gs, owner, job::IRRIGATION) {
+					if !job_tech(cx.gs, owner, TerraformImprovement::IRRIGATION) {
 						return false;
 					}
-					can_do_job(cx, u, job::IRRIGATION)
+					can_do_job(cx, u, TerraformImprovement::IRRIGATION)
 				}
-				0x2000_0080 => can_do_job(cx, u, job::CLEAR_FOREST),
-				0x2000_0100 => can_do_job(cx, u, job::CLEAR_JUNGLE),
-				0x2000_0200 => can_do_job(cx, u, job::PLANT_FOREST),
-				0x2000_0400 => can_do_job(cx, u, job::CLEAR_POLLUTION),
+				0x2000_0080 => can_do_job(cx, u, TerraformImprovement::CLEAR_FOREST),
+				0x2000_0100 => can_do_job(cx, u, TerraformImprovement::CLEAR_WETLANDS),
+				0x2000_0200 => can_do_job(cx, u, TerraformImprovement::PLANT_FOREST),
+				0x2000_0400 => can_do_job(cx, u, TerraformImprovement::CLEAR_DAMAGE),
 				0x2000_0800 => player(cx.gs, owner as u32).city_count > 0,
-				0x2000_1000 => {
-					// Join a city that can grow without an improvement; its
-					// yields[3] not below 0 [what: not known].
+				UnitPrototype::JOIN_CITY_ACTION => {
+					// A city must be able to grow and have no food deficit.
 					let Some(city) = city_at(cx.gs, x, y) else {
 						return false;
 					};
 					if City::requires_improvement_to_grow(cx.gs, city) != -1 {
 						return false;
 					}
-					cx.gs.cities[city].yields[3] >= 0
+					cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] >= 0
 				}
-				0x2000_2000 => can_do_job(cx, u, job::AIRFIELD),
-				0x2000_4000 => can_do_job(cx, u, job::RADAR_TOWER),
-				0x2000_8000 => can_do_job(cx, u, job::OUTPOST),
-				0x2001_0000 => can_do_job(cx, u, job::BARRICADE),
+				0x2000_2000 => can_do_job(cx, u, TerraformImprovement::AIRFIELD),
+				0x2000_4000 => can_do_job(cx, u, TerraformImprovement::RADAR_TOWER),
+				0x2000_8000 => can_do_job(cx, u, TerraformImprovement::OUTPOST),
+				0x2001_0000 => can_do_job(cx, u, TerraformImprovement::BARRICADE),
 				_ => false,
 			},
-			UnitType::AIR_MISSIONS => match command {
-				0x3000_0001 => {
-					cx.gs.units[u].status & HAS_ATTACKED == 0 || has(cx.gs, u, UnitType::BLITZ)
+			UnitPrototype::AIR_MISSIONS => match command {
+				UnitPrototype::BOMBING_MISSION => {
+					cx.gs.units[u].status & HAS_ATTACKED == 0 || has(cx.gs, u, UnitPrototype::BLITZ)
 				}
-				0x3000_0002 | 0x3000_0004 | 0x3000_0008 => true,
-				0x3000_0010 => {
+				UnitPrototype::RECON_MISSION
+				| UnitPrototype::AIR_SUPERIORITY_MISSION
+				| UnitPrototype::REBASE_MISSION => true,
+				UnitPrototype::PRECISION_STRIKE_MISSION => {
 					if blitzed_out(cx.gs) {
 						return false;
 					}
-					Player::knows_tech_with_flags(cx.gs, owner, PRECISION_STRIKE_TECH)
+					Leader::has_tech_flag(cx.gs, owner, PRECISION_STRIKE_TECH)
 				}
 				_ => false,
 			},
-			UnitType::ACTIONS_MIX => match command {
-				0x4000_0001 => again(cx, 0x40),
+			UnitPrototype::ACTIONS_MIX => match command {
+				UnitPrototype::SENTRY_ENEMY_ONLY_ACTION => again(cx, 0x40),
 				0x4000_0002 => {
-					if type_or_army_has(cx.gs, u, UnitType::NUCLEAR) {
+					if type_or_army_has(cx.gs, u, UnitPrototype::NUCLEAR) {
 						return false;
 					}
-					if type_or_army_has(cx.gs, u, UnitType::CRUISE_MISSILE) {
+					if type_or_army_has(cx.gs, u, UnitPrototype::CRUISE_MISSILE) {
 						return false;
 					}
-					again(cx, 0x1000_0010)
+					again(cx, UnitPrototype::BOMBARD_ACTION)
 				}
 				0x4000_0004 => {
-					if job_tech(cx.gs, owner, job::ROAD)
-						&& job_resources(cx.gs, owner, job::ROAD, x, y)
+					if job_tech(cx.gs, owner, TerraformImprovement::ROAD)
+						&& job_resources(cx.gs, owner, TerraformImprovement::ROAD, x, y)
 					{
 						return true;
 					}
 					Unit::can_build_railroad_at(cx.gs, u, x, y)
 				}
 				0x4000_0008 => {
-					job_tech(cx.gs, owner, job::ROAD)
-						&& job_resources(cx.gs, owner, job::ROAD, x, y)
+					job_tech(cx.gs, owner, TerraformImprovement::ROAD)
+						&& job_resources(cx.gs, owner, TerraformImprovement::ROAD, x, y)
 				}
 				0x4000_0010 => {
-					job_tech(cx.gs, owner, job::RAILROAD)
-						&& job_resources(cx.gs, owner, job::RAILROAD, x, y)
+					job_tech(cx.gs, owner, TerraformImprovement::RAILROAD)
+						&& job_resources(cx.gs, owner, TerraformImprovement::RAILROAD, x, y)
 				}
 				0x4000_0020 => {
 					if player(cx.gs, owner as u32).city_count <= 0 {
 						return false;
 					}
-					if job_tech(cx.gs, owner, job::ROAD)
-						&& job_resources(cx.gs, owner, job::ROAD, x, y)
+					if job_tech(cx.gs, owner, TerraformImprovement::ROAD)
+						&& job_resources(cx.gs, owner, TerraformImprovement::ROAD, x, y)
 					{
 						return true;
 					}
-					job_tech(cx.gs, owner, job::RAILROAD)
-						&& job_resources(cx.gs, owner, job::RAILROAD, x, y)
+					job_tech(cx.gs, owner, TerraformImprovement::RAILROAD)
+						&& job_resources(cx.gs, owner, TerraformImprovement::RAILROAD, x, y)
 				}
 				0x4000_0040 => {
 					// Irrigate the nearest city's tiles: one that can grow without an
@@ -478,30 +472,30 @@ impl Unit {
 						i32::from(cx.gs.cities[city].x),
 						i32::from(cx.gs.cities[city].y),
 					);
-					if !Player::knows_tech_with_flags(cx.gs, owner, IRRIGATES_ANYWHERE)
-						&& !Map::near_fresh_water(cx.gs, cx_, cy_, true)
+					if !Leader::has_tech_flag(cx.gs, owner, IRRIGATES_ANYWHERE)
+						&& !Civ3World::adjacent_to_fresh_water(cx.gs, cx_, cy_, true)
 					{
 						return false;
 					}
-					job_tech(cx.gs, owner, job::IRRIGATION)
+					job_tech(cx.gs, owner, TerraformImprovement::IRRIGATION)
 				}
 				0x4000_0080 => {
 					if !again(cx, 0x2000_0800) {
 						return false;
 					}
-					job_tech(cx.gs, owner, job::CLEAR_FOREST)
+					job_tech(cx.gs, owner, TerraformImprovement::CLEAR_FOREST)
 				}
 				0x4000_0100 => {
 					if !again(cx, 0x2000_0800) {
 						return false;
 					}
-					job_tech(cx.gs, owner, job::CLEAR_JUNGLE)
+					job_tech(cx.gs, owner, TerraformImprovement::CLEAR_WETLANDS)
 				}
 				0x4000_0200 => {
 					if !again(cx, 0x2000_0800) {
 						return false;
 					}
-					job_tech(cx.gs, owner, job::CLEAR_POLLUTION)
+					job_tech(cx.gs, owner, TerraformImprovement::CLEAR_DAMAGE)
 				}
 				0x4000_0400 | 0x4000_4000 => {
 					if !again(cx, 0x2000_0800) {
@@ -511,18 +505,18 @@ impl Unit {
 				}
 				0x4000_0800 => again(cx, 0x2000_0800),
 				0x4000_1000 | 0x4000_2000 => {
-					if type_or_army_has(cx.gs, u, UnitType::NUCLEAR) {
+					if type_or_army_has(cx.gs, u, UnitPrototype::NUCLEAR) {
 						return false;
 					}
-					if type_or_army_has(cx.gs, u, UnitType::CRUISE_MISSILE) {
+					if type_or_army_has(cx.gs, u, UnitPrototype::CRUISE_MISSILE) {
 						return false;
 					}
 					again(
 						cx,
 						if command == 0x4000_1000 {
-							0x3000_0001
+							UnitPrototype::BOMBING_MISSION
 						} else {
-							0x3000_0010
+							UnitPrototype::PRECISION_STRIKE_MISSION
 						},
 					)
 				}
@@ -533,7 +527,7 @@ impl Unit {
 					if again(cx, 0x10) {
 						return true;
 					}
-					again(cx, 0x3000_0008)
+					again(cx, UnitPrototype::REBASE_MISSION)
 				}
 				0x4001_0000 => true,
 				_ => false,
@@ -547,7 +541,7 @@ impl Unit {
 	pub fn can_upgrade(gs: &mut GameState, unit: UnitRef) -> bool {
 		let u = unit;
 		if let Some(container) = find_unit(gs, gs.units[u].container)
-			&& has(gs, container, UnitType::ARMY)
+			&& has(gs, container, UnitPrototype::ARMY)
 		{
 			return false;
 		}
@@ -568,9 +562,9 @@ impl Unit {
 			return false;
 		};
 		match scenario::unit_type(gs, r#type).unit_class {
-			UnitType::LAND => improvements_with_flag(gs, again, BARRACKS) > 0,
-			UnitType::SEA => improvements_with_flag(gs, again, HARBOUR) > 0,
-			UnitType::AIR => improvements_with_flag(gs, again, AIRPORT) > 0,
+			UnitPrototype::LAND => improvements_with_flag(gs, again, BARRACKS) > 0,
+			UnitPrototype::SEA => improvements_with_flag(gs, again, HARBOUR) > 0,
+			UnitPrototype::AIR => improvements_with_flag(gs, again, AIRPORT) > 0,
 			_ => false,
 		}
 	}
@@ -589,11 +583,11 @@ impl Unit {
 		if to == -1 {
 			return 0;
 		}
-		let from_cost = Player::unit_cost(gs, owner, r#type, false);
-		let to_cost = Player::unit_cost(gs, owner, to, false);
+		let from_cost = Leader::unit_cost(gs, owner, r#type, false);
+		let to_cost = Leader::unit_cost(gs, owner, to, false);
 		let mut cost = (gs.scenario.rules.upgrade_cost as u32)
 			.wrapping_mul((to_cost - from_cost) as u32) as i32;
-		if Player::count_wonders_with_flag(gs, owner, HALVES_UPGRADES, None) > 0 {
+		if Leader::count_wonders_with_flag(gs, owner, HALVES_UPGRADES, None) > 0 {
 			cost /= 2;
 		}
 		if gs.game.human_players & bit(player(gs, owner as u32).id) == 0 {
@@ -614,9 +608,9 @@ impl Unit {
 	/// captured, else one of another race, or where civilizations are allied,
 	/// one of the same alliance (or of its own race outside any). The walk's
 	/// next slot is a local.
-	pub fn can_rescue_captive(gs: &GameState, unit: UnitRef) -> bool {
+	pub fn can_capture_flag(gs: &GameState, unit: UnitRef) -> bool {
 		let u = unit;
-		if gs.units[u].captive_race != -1 {
+		if gs.units[u].princess_race != -1 {
 			return false;
 		}
 		let (x, y) = (gs.units[u].x, gs.units[u].y);
@@ -630,13 +624,13 @@ impl Unit {
 		let mut id = Stack { next: &mut next }.first(gs, tile_at(gs, x, y));
 		while id != -1 {
 			if let Some(v) = find_unit(gs, id)
-				&& has(gs, v, UnitType::FLAG_UNIT)
+				&& has(gs, v, UnitPrototype::FLAG_UNIT)
 			{
 				if gs.scenario.game_setup.capture_any_flag != 0 {
 					return true;
 				}
 				let v_owner = gs.units[v].owner;
-				if gs.game.flags & CIVS_ALLIED != 0 {
+				if gs.game.flags & RETURN_THE_FLAG != 0 {
 					if alliance(race(v_owner)) == 0 {
 						return race(v_owner) == race(u_owner);
 					}
@@ -654,11 +648,11 @@ impl Unit {
 	}
 
 	/// Its rescue of the first captive on its tile it can free, as
-	/// can_rescue_captive asks, in the unit list's order: the replay's, the
+	/// can_capture_flag asks, in the unit list's order: the replay's, the
 	/// captive's race and type carried, the screen player of the captive's
 	/// race told THEY_TOOK_FLAG outside the alliances' games and those that let
 	/// any flag be taken; then the captive goes.
-	pub fn rescue_captive(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn capture_flag(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		for at in 0..=cx.gs.unit_list.last {
 			let Some(v) = find_unit(cx.gs, at) else {
@@ -666,14 +660,14 @@ impl Unit {
 			};
 			let gs = &*cx.gs;
 			let (uu, vv) = (&gs.units[u], &gs.units[v]);
-			if vv.x != uu.x || vv.y != uu.y || !has(gs, v, UnitType::FLAG_UNIT) {
+			if vv.x != uu.x || vv.y != uu.y || !has(gs, v, UnitPrototype::FLAG_UNIT) {
 				continue;
 			}
 			let race = |p: i32| player(gs, p as u32).race;
 			let alliance = |r: i32| gs.scenario.game_setup.civ_alliance(r);
 			let frees = if gs.scenario.game_setup.capture_any_flag == 1 {
 				true
-			} else if gs.game.flags & CIVS_ALLIED != 0 {
+			} else if gs.game.flags & RETURN_THE_FLAG != 0 {
 				if alliance(race(vv.owner)) == 0 {
 					race(vv.owner) == race(uu.owner)
 				} else {
@@ -690,17 +684,17 @@ impl Unit {
 			// 0x005c0d2a pushes the rescuer's owner and coordinates as dwords.
 			let (owner, ux, uy) = (uu.owner, uu.x, uu.y);
 			let (v_race, v_type, v_owner) = (vv.race, vv.r#type, vv.owner);
-			Replay::add(cx.gs, REPLAY_RESCUE, owner, ux, uy, None, 0);
-			cx.gs.units[u].captive_race = v_race as i8;
-			cx.gs.units[u].captive_type = v_type as i16;
+			ReplaySystem::log_replay_event(cx.gs, REPLAY_RESCUE, owner, ux, uy, None, 0);
+			cx.gs.units[u].princess_race = v_race as i8;
+			cx.gs.units[u].princess_type = v_type as i16;
 			let screen = cx.ui.screen_player();
 			let any_flag = cx.gs.scenario.game_setup.capture_any_flag != 0;
 			if player(cx.gs, v_owner as u32).race == player(cx.gs, screen as u32).race
-				&& cx.gs.game.flags & CIVS_ALLIED == 0
+				&& cx.gs.game.flags & RETURN_THE_FLAG == 0
 				&& !any_flag
 			{
 				let mut form = Popup::new(cx, PopupKind::Shared);
-				let leader = Player::leader_name(cx, owner);
+				let leader = Leader::leader_name(cx, owner);
 				text_param_string(cx.es, 0, &leader, -1, -1);
 				let flag = if is_multiplayer(cx.gs) {
 					NETWORK_POPUP
@@ -711,7 +705,7 @@ impl Unit {
 				form.show(cx);
 				form.release(cx);
 			}
-			Unit::despawn(cx, v, 0, false, false, false, false, false, false);
+			Unit::kill(cx, v, 0, false, false, false, false, false, false);
 			return;
 		}
 	}
@@ -741,20 +735,20 @@ impl Unit {
 		let wonderish = characteristics & (WONDER | SMALL_WONDER) != 0;
 		let owner = gs.units[u].owner;
 		let kind = gs.units[u].leader_kind;
-		if has(gs, u, UnitType::GREAT_LEADER)
+		if has(gs, u, UnitPrototype::GREAT_LEADER)
 			&& kind & (Unit::MILITARY_LEADER | Unit::SCIENTIFIC_LEADER) == 0
 		{
 			return wonderish || spaceship_part != -1;
 		}
-		if has(gs, u, UnitType::GREAT_LEADER) && kind & Unit::MILITARY_LEADER != 0 {
+		if has(gs, u, UnitPrototype::GREAT_LEADER) && kind & Unit::MILITARY_LEADER != 0 {
 			if characteristics & SMALL_WONDER == 0 && wonderish {
 				return false;
 			}
 			return !(strict
 				&& !wonderish
-				&& Player::improvement_cost(gs, owner, building, false) < MILITARY_HURRY_LEAST);
+				&& Leader::improvement_cost(gs, owner, building, false) < MILITARY_HURRY_LEAST);
 		}
-		if !type_or_army_has(gs, u, UnitType::GREAT_LEADER) {
+		if !type_or_army_has(gs, u, UnitPrototype::GREAT_LEADER) {
 			return false;
 		}
 		if kind & Unit::SCIENTIFIC_LEADER == 0 {
@@ -762,7 +756,7 @@ impl Unit {
 		}
 		!(strict
 			&& !wonderish
-			&& Player::improvement_cost(gs, owner, building, false) < SCIENTIFIC_HURRY_LEAST)
+			&& Leader::improvement_cost(gs, owner, building, false) < SCIENTIFIC_HURRY_LEAST)
 	}
 
 	/// From a city with an airport that has not airlifted this turn, or an
@@ -771,7 +765,7 @@ impl Unit {
 		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		if let Some(city) = city_at(gs, x, y)
 			&& improvements_with_flag(gs, city, AIRPORT) > 0
-			&& gs.cities[city].status & AIRLIFTED == 0
+			&& gs.cities[city].status & City::AIRLIFTED == 0
 		{
 			return true;
 		}
@@ -787,7 +781,7 @@ impl Unit {
 	pub fn can_airdrop(gs: &mut GameState, unit: UnitRef) -> bool {
 		let u = unit;
 		let (x, y, u_id) = (gs.units[u].x, gs.units[u].y, gs.units[u].id);
-		if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::AIR {
+		if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::AIR {
 			let mut next = 0;
 			let mut n = 0;
 			let mut id = first_unit_at(gs, x, y, &mut next);
@@ -795,7 +789,7 @@ impl Unit {
 				if let Some(v) = find_unit(gs, id)
 					&& gs.units[v].container == u_id
 				{
-					n += Unit::carried_count(gs, v) + 1;
+					n += Unit::current_cargo(gs, v) + 1;
 				}
 				let at = next;
 				id = gs.tile_units.get(at, &mut next);
@@ -816,48 +810,48 @@ impl Unit {
 
 	/// Not water its owner has explored, nor a tile the search finds a holder
 	/// of.
-	pub fn check_airdrop_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+	pub fn valid_airdrop_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let u = unit;
 		let t = &gs.tiles[tile_at(gs, x, y)];
 		if t.is_water() && t.explored & bit(player(gs, gs.units[u].owner as u32).id) != 0 {
 			return false;
 		}
-		!search(gs, AIRDROP_SEARCH, x, y, u, 0, ANY_PLAYER)
+		!search(gs, TargetFinder::UNITS, x, y, u, 0, OTHER_PLAYERS)
 	}
 
 	/// An airfield of its owner's, or a tile the search finds: a city with an
 	/// airport (the search's building flags).
-	pub fn check_airlift_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+	pub fn valid_airlift_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		if owns_building_at(gs, unit, x, y) {
 			return true;
 		}
-		gs.path_finder.improvement_flags = AIRPORT;
-		search(gs, AIRLIFT_SEARCH, x, y, unit, 0, 1)
+		gs.target_finder.improvement_flags = AIRPORT;
+		search(gs, AIRLIFT_SEARCH, x, y, unit, 0, TargetFinder::OWN)
 	}
 
 	/// The search's argument is the same whether the unit has ability 3 or
 	/// not.
-	pub fn check_precision_strike_target(
+	pub fn valid_precision_bombing_target(
 		gs: &mut GameState,
 		unit: UnitRef,
 		x: i32,
 		y: i32,
 	) -> bool {
-		search(gs, PRECISION_SEARCH, x, y, unit, 0, ANY_PLAYER)
+		search(gs, TargetFinder::CITIES, x, y, unit, 0, OTHER_PLAYERS)
 	}
 
 	/// Within six times its type's operational range (500 for none), by the sum
 	/// of the distances in x and y halved, the short way round where the map
 	/// wraps.
-	pub fn in_rebase_range(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+	pub fn within_rebase_range(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let u = &gs.units[unit];
 		let map = &gs.scenario.map;
 		let mut dx = wrapping_abs(x - u.x);
 		let mut dy = wrapping_abs(y - u.y);
-		if map.wrap_flags & Map::WRAPS_X != 0 && dx > map.width / 2 {
+		if map.wrap_flags & Civ3World::WRAPS_X != 0 && dx > map.width / 2 {
 			dx = map.width - dx;
 		}
-		if map.wrap_flags & Map::WRAPS_Y != 0 && dy > map.height / 2 {
+		if map.wrap_flags & Civ3World::WRAPS_Y != 0 && dy > map.height / 2 {
 			dy = map.height - dy;
 		}
 		(dx + dy) / 2 <= rebase_reach(gs, unit)
@@ -865,7 +859,7 @@ impl Unit {
 
 	/// In range by the map's distances, then an airfield of its owner's or a
 	/// tile the search finds.
-	pub fn check_rebase_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+	pub fn valid_rebase_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
 		let map = &gs.scenario.map;
 		let dx = map.distance_x(x, ux);
@@ -876,18 +870,18 @@ impl Unit {
 		if owns_building_at(gs, unit, x, y) {
 			return true;
 		}
-		search(gs, REBASE_SEARCH, x, y, unit, 0, 1)
+		search(gs, REBASE_SEARCH, x, y, unit, 0, TargetFinder::OWN)
 	}
 
 	/// A telepad on (x, y) for the unit: a city's that it may use, else a
-	/// unit's of its owner (can_carry_by_telepad), the first or, with `ask`
+	/// unit's of its owner (can_teleport_this), the first or, with `ask`
 	/// for the player at the screen, the one picked of several, whose
 	/// choices name each with its hit points less one: the telepad's unit
 	/// (none for a city's), or none where there is no telepad. The walk's
 	/// next slot starts at y, as the original's argument slot it takes; the
 	/// number's text is a local of the frame, whose original 4 bytes a
 	/// number of four digits or more runs past.
-	pub fn find_telepad(
+	pub fn telepad_available(
 		cx: &mut Cx<'_>,
 		unit: UnitRef,
 		x: i32,
@@ -926,7 +920,7 @@ impl Unit {
 			let v = find_unit(cx.gs, id);
 			if let Some(v) = v
 				&& cx.gs.units[v].owner == owner
-				&& Unit::can_carry_by_telepad(cx.gs, v, u)
+				&& Unit::can_teleport_this(cx.gs, v, u)
 			{
 				found += 1;
 				if !ask {
@@ -970,8 +964,8 @@ impl Unit {
 
 	/// Whether the teleport's mode may pick (x, y): land the unit's owner has
 	/// explored, with a telepad of its owner's to carry it there
-	/// (find_telepad, unasked).
-	pub fn check_teleport_target(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
+	/// (telepad_available, unasked).
+	pub fn valid_teleport_target(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
 		let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
 		if t.is_water() {
 			return false;
@@ -980,13 +974,13 @@ impl Unit {
 		if t.explored & bit(player(cx.gs, owner as u32).id) == 0 {
 			return false;
 		}
-		Unit::find_telepad(cx, unit, x, y, false).is_some()
+		Unit::telepad_available(cx, unit, x, y, false).is_some()
 	}
 
-	/// The telepad its AI likes best (its vtable's unknown_2c) of its owner's
+	/// The telepad the AI rates highest by site value among its owner's
 	/// units and cities, in `out_x` and `out_y` (-1 for none), and whether it
 	/// can teleport there.
-	pub fn find_teleport_target(
+	pub fn can_find_telepad(
 		cx: &mut Cx<'_>,
 		unit: UnitRef,
 		out_x: &mut i32,
@@ -1001,11 +995,11 @@ impl Unit {
 			let Some(v) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			if cx.gs.units[v].owner != owner || !Unit::can_carry_by_telepad(cx.gs, v, u) {
+			if cx.gs.units[v].owner != owner || !Unit::can_teleport_this(cx.gs, v, u) {
 				continue;
 			}
 			let (vx, vy) = (cx.gs.units[v].x, cx.gs.units[v].y);
-			let score = Unit::ai_site_value(cx.gs, u, vx, vy);
+			let score = Unit::ai_teleport_value(cx.gs, u, vx, vy);
 			if score <= best {
 				continue;
 			}
@@ -1024,7 +1018,7 @@ impl Unit {
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
-			let score = Unit::ai_site_value(cx.gs, u, cx_, cy_);
+			let score = Unit::ai_teleport_value(cx.gs, u, cx_, cy_);
 			if score <= best {
 				continue;
 			}
@@ -1036,7 +1030,7 @@ impl Unit {
 		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return false;
 		}
-		Unit::find_telepad(cx, u, x, y, false).is_some()
+		Unit::telepad_available(cx, u, x, y, false).is_some()
 	}
 
 	/// The original asks the target's tile before the unit's; a land unit may
@@ -1046,17 +1040,17 @@ impl Unit {
 	pub fn can_stealth_attack(gs: &mut GameState, unit: UnitRef, target: UnitRef) -> bool {
 		let u = unit;
 		let t = scenario::unit_type(gs, gs.units[u].r#type);
-		if t.unit_class == UnitType::LAND {
+		if t.unit_class == UnitPrototype::LAND {
 			let there = gs.tiles[tile_at(gs, gs.units[target].x, gs.units[target].y)].is_water();
 			let here = gs.tiles[tile_at(gs, gs.units[u].x, gs.units[u].y)].is_water();
 			if there {
 				return false;
 			}
 			if here && !there {
-				if !has(gs, u, UnitType::AMPHIBIOUS) || Unit::attack_strength(gs, u) <= 0 {
+				if !has(gs, u, UnitPrototype::AMPHIBIOUS) || Unit::attack_strength(gs, u) <= 0 {
 					return false;
 				}
-				if gs.units[u].status & HAS_ATTACKED != 0 && !has(gs, u, UnitType::BLITZ) {
+				if gs.units[u].status & HAS_ATTACKED != 0 && !has(gs, u, UnitPrototype::BLITZ) {
 					return false;
 				}
 			}
@@ -1073,7 +1067,7 @@ impl Unit {
 	/// that it may attack so: none for a type without the stealth attack, a
 	/// city there that stops one, or fewer than two to choose from; else the
 	/// one the screen player picks by name outside a network game, or the one
-	/// its AI values most (slot ai_target_value), a king at once.
+	/// its AI values most (slot ai_assassin_target_value), a king at once.
 	///
 	/// The candidates are in a vector kept for them
 	/// (stealth_target_candidates), grown to ten more than it holds when it is
@@ -1096,15 +1090,16 @@ impl Unit {
 	/// a traveller with the teleport action whose type lists the telepad's,
 	/// with more than a hit point left, within its type's range by the
 	/// distances in x and y.
-	pub fn can_carry_by_telepad(gs: &mut GameState, unit: UnitRef, traveller: UnitRef) -> bool {
+	pub fn can_teleport_this(gs: &mut GameState, unit: UnitRef, traveller: UnitRef) -> bool {
 		let telepad = unit;
 		let t = scenario::unit_type(gs, gs.units[telepad].r#type);
-		if t.actions[UnitType::SPECIAL_ACTIONS as usize] & 0x1000_4000 == 0 {
+		if t.actions[UnitPrototype::SPECIAL_ACTIONS as usize] & UnitPrototype::TELEPAD_ACTION == 0 {
 			return false;
 		}
 		let range = t.telepad_range;
 		let tt = scenario::unit_type(gs, gs.units[traveller].r#type);
-		if tt.actions[UnitType::SPECIAL_ACTIONS as usize] & 0x1000_8000 == 0 {
+		if tt.actions[UnitPrototype::SPECIAL_ACTIONS as usize] & UnitPrototype::TELEPORT_ACTION == 0
+		{
 			return false;
 		}
 		if !tt.unit_telepads.contains(gs.units[telepad].r#type) {
@@ -1122,12 +1117,19 @@ impl Unit {
 	/// resources there.
 	pub fn can_build_railroad_at(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let owner = gs.units[unit].owner;
-		job_tech(gs, owner, job::RAILROAD) && job_resources(gs, owner, job::RAILROAD, x, y)
+		job_tech(gs, owner, TerraformImprovement::RAILROAD)
+			&& job_resources(gs, owner, TerraformImprovement::RAILROAD, x, y)
 	}
 
 	/// Its teleport (the vtable's), onto the map only, and by a telepad within
 	/// the telepad's type's range by the distances in x and y.
-	pub fn teleport_by(cx: &mut Cx<'_>, unit: UnitRef, telepad: Option<UnitRef>, x: i32, y: i32) {
+	pub fn teleport_to_telepad(
+		cx: &mut Cx<'_>,
+		unit: UnitRef,
+		telepad: Option<UnitRef>,
+		x: i32,
+		y: i32,
+	) {
 		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return;
 		}
@@ -1138,7 +1140,7 @@ impl Unit {
 				return;
 			}
 		}
-		Unit::teleport(cx, unit, x, y, telepad);
+		Unit::ai_teleport_unit(cx, unit, x, y, telepad);
 	}
 }
 
@@ -1153,8 +1155,8 @@ fn stealth_target(
 ) -> Option<UnitRef> {
 	let mut next = x;
 	let r#type = cx.gs.units[u].r#type;
-	if scenario::unit_type(cx.gs, r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
-		& STEALTH_ATTACK
+	if scenario::unit_type(cx.gs, r#type).actions[UnitPrototype::SPECIAL_ACTIONS as usize]
+		& UnitPrototype::STEALTH_ATTACK_ACTION
 		== 0
 	{
 		return None;
@@ -1209,13 +1211,13 @@ fn stealth_target(
 	for i in 0..count {
 		let candidate = cx.gs.stealth_target_candidates[i];
 		let v = find_unit(cx.gs, candidate).expect("a candidate the walk just found");
-		let value = Unit::ai_target_value(cx.gs, u, v);
-		if value <= best && !type_or_army_has(cx.gs, v, UnitType::KING) {
+		let value = Unit::ai_assassin_target_value(cx.gs, u, v);
+		if value <= best && !type_or_army_has(cx.gs, v, UnitPrototype::KING) {
 			continue;
 		}
 		best = value;
 		target = Some(v);
-		if type_or_army_has(cx.gs, v, UnitType::KING) {
+		if type_or_army_has(cx.gs, v, UnitPrototype::KING) {
 			break;
 		}
 	}
@@ -1229,17 +1231,17 @@ mod tests {
 	/// Expected action flag bit lookups across action words and ids.
 	#[test]
 	fn unit_actions_match_expected() {
-		let t = UnitType {
+		let t = UnitPrototype {
 			actions: [0x7f, 0x8020, 0x1, 0x10, 0x4000],
-			..UnitType::default()
+			..UnitPrototype::default()
 		};
 		let answers: Vec<bool> = [
 			0x1,
 			0x80,
-			0x1000_0020,
-			0x1000_0040,
-			0x2000_0001,
-			0x3000_0010,
+			UnitPrototype::AIRDROP_ACTION,
+			UnitPrototype::BUILD_ARMY_ACTION,
+			UnitPrototype::BUILD_COLONY_ACTION,
+			UnitPrototype::PRECISION_STRIKE_MISSION,
 			0x4000_4000,
 			0x4000_8000,
 			// A word past the five has no action.

@@ -197,7 +197,8 @@ pub struct MappedFile {
 	pub view: Option<MappedView>,
 	/// 0x08, the file's, INVALID_HANDLE_VALUE (-1) while none is open
 	pub handle: u32,
-	/// 0x10, the file's when it was opened (0x0c is unknown)
+	/// 0x10, size at open. The original also keeps a file mapping handle at
+	/// 0x0c (CreateFileMappingA in 0x0062aee0). The platform owns the view.
 	#[layout(offset = 0x10)]
 	pub file_size: u32,
 }

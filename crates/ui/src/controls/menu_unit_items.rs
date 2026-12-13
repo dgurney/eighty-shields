@@ -6,14 +6,14 @@ use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::literals::{Text, source};
 use civ3_base::text::cstr;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::game::clamp_int;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{GameState, find_unit, labels, map, player, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::main_screen::{MainScreen, MenuUnitItem, MenuUnitItems};
+use crate::main_screen::{Console, MenuUnitItem, MenuUnitItems};
 use crate::state::UiCx;
 
 // The interface's source strings that an item's line takes.
@@ -85,7 +85,7 @@ pub fn menu_unit_item_construct(gs: &GameState, item: &mut MenuUnitItem, u: Opti
 	if Unit::has_ability(gs, u, 0xd) {
 		item.colored = 1;
 	}
-	item.idle = u8::from(gs.units[u].state == 0);
+	item.idle = u8::from(gs.units[u].orders == 0);
 	// The containers it is in, one in another, and whether one is an army
 	// (ability 0x12).
 	let mut within = container_of(gs, u);
@@ -207,13 +207,13 @@ pub fn menu_units_before(gs: &GameState, first: UnitRef, second: UnitRef) -> u8 
 		return 1;
 	}
 	{
-		let carried_a = Unit::carried_count(gs, a);
-		if Unit::carried_count(gs, b) > carried_a {
+		let carried_a = Unit::current_cargo(gs, a);
+		if Unit::current_cargo(gs, b) > carried_a {
 			return 1;
 		}
 	}
-	let carried_a = Unit::carried_count(gs, a);
-	if Unit::carried_count(gs, b) < carried_a {
+	let carried_a = Unit::current_cargo(gs, a);
+	if Unit::current_cargo(gs, b) < carried_a {
 		return 0;
 	}
 	id_after
@@ -352,13 +352,13 @@ impl MenuUnitItem {
 		let screen = cx
 			.ui
 			.windows
-			.part::<MainScreen>(cx.ui.main_screen.id)
+			.part::<Console>(cx.ui.console.id)
 			.screen_player;
 		let army = |cx: &mut UiCx<'_>| Unit::containing_army(cx.gs, u).is_some();
 		let owner = cx.gs.units[u].owner;
 		if owner == screen {
 			if !army(cx) {
-				let orders = if cx.gs.units[u].state == Unit::FORTIFIED {
+				let orders = if cx.gs.units[u].orders == Unit::FORTIFIED {
 					0x400
 				} else {
 					0x3fc
@@ -371,7 +371,7 @@ impl MenuUnitItem {
 				let of = scenario::civilization(cx.gs, race).player(cx.gs) as u32;
 				append_literal(cx, source::STR_SPACE);
 				append_literal(cx, source::STR_OPEN_PAREN);
-				let adjective = Player::civ_adjective(cx.gs, of as i32);
+				let adjective = Leader::civ_adjective(cx.gs, of as i32);
 				append(cx, &adjective);
 				append_literal(cx, source::STR_CLOSE_PAREN);
 			}
@@ -410,7 +410,7 @@ impl MenuUnitItem {
 					append(cx, &text);
 					append_literal(cx, source::STR_SPACE);
 				}
-				let name = Player::civ_formal_name(&mut cx.rules(), owner);
+				let name = Leader::civ_formal_name(&mut cx.rules(), owner);
 				append(cx, &name);
 				append_literal(cx, STR_COMMA);
 			}
@@ -466,7 +466,7 @@ impl MenuUnitItem {
 		number(cx, &mut digits, defence);
 		// Its moves, but for an immobile unit or one in an army: those left
 		// of the screen player's, and its most, in whole moves.
-		if !Unit::has_ability(cx.gs, u, UnitType::IMMOBILE as i32) && !army(cx) {
+		if !Unit::has_ability(cx.gs, u, UnitPrototype::IMMOBILE as i32) && !army(cx) {
 			append_literal(cx, source::STR_DOT);
 			if owner == screen {
 				let used = cx.gs.units[u].moves_used;

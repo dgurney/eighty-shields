@@ -3,22 +3,23 @@
 //! city abandoned, and the city box's icons' actions.
 
 use civ3_core::timer::milliseconds;
+use civ3_engine::animation::Animation;
 use civ3_engine::regions::WindowId;
 use civ3_game::city::{City, CityRef};
 use civ3_game::interface::Network;
 use civ3_game::map::map::first_unit_at;
-use civ3_game::net::mp_object::MpObject;
+use civ3_game::net::civ3_peer::Civ3Peer;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, find_unit, map, units};
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::civilopedia::Civilopedia;
 use crate::main::main_screen::{frame_popup, label_at};
 use crate::main::main_screen_start::tile_seen;
-use crate::main_screen::MainScreen;
-use crate::popup::{GamePopup, Popup, PopupChoices};
+use crate::main_screen::Console;
+use crate::popup::{BasePopup, Dialogs, GamePopup};
 use crate::source_literals::{STR_GCON_EMBASSIES, STR_GCON_ESPIONAGE};
 use crate::state::UiCx;
 
@@ -28,10 +29,8 @@ mod source_literals {
 
 const NO_ORDERS: i32 = 0;
 const FORTIFIED: i32 = 1;
-/// A unit's message of its move, the network game's code of the menu's
-/// actions, and its fortification's animation.
+/// The network message for moving a unit from the tile menu.
 const MOVED_CODE: i32 = 0x42d;
-const FORTIFY_ANIMATION: i32 = 7;
 /// A city box's icons (City::hud_icons' kinds): the spy's, the capital's
 /// and the embassy's; the mouse's buttons of an action on one.
 const SPY_ICON: i32 = 0;
@@ -49,11 +48,11 @@ const EMBASSY_OTHER: u32 = 0x2f8;
 /// Whether a network battle holds the unit: its opponent is still a unit,
 /// or a battle goes on at its tile.
 fn in_battle(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
-	if find_unit(cx.gs, cx.gs.units[u].opponent).is_some() {
+	if find_unit(cx.gs, cx.gs.units[u].battle.enemy_id).is_some() {
 		return true;
 	}
 	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-	cx.ui.check_current_combat(cx.gs, cx.es, x, y)
+	cx.ui.check_for_battles_in_tile(cx.gs, cx.es, x, y)
 }
 
 /// The units of a tile walked from its first, the walk's cursor at `next`,
@@ -86,10 +85,10 @@ fn first_unit(cx: &UiCx<'_>, next: &mut i32, x: i32, y: i32) -> i32 {
 }
 
 fn screen_player(cx: &UiCx<'_>, id: WindowId) -> i32 {
-	cx.ui.windows.part::<MainScreen>(id).screen_player
+	cx.ui.windows.part::<Console>(id).screen_player
 }
 
-impl MainScreen {
+impl Console {
 	/// The units loaded on the tile of the unit of id `transport` woken
 	/// (0x004ea400): any loaded unit there, not only the transport's, but
 	/// those in armies; the walk's cursor in the argument's slot, as the
@@ -104,7 +103,7 @@ impl MainScreen {
 		walk(cx, &mut next, first, |cx, u| {
 			let loaded = |cx: &UiCx<'_>| {
 				let unit = &cx.gs.units[u];
-				if unit.state == 0 || unit.container == -1 {
+				if unit.orders == 0 || unit.container == -1 {
 					return false;
 				}
 				find_unit(cx.gs, unit.container)
@@ -133,7 +132,7 @@ impl MainScreen {
 		let first = first_unit(cx, &mut next, x, y);
 		walk(cx, &mut next, first, |cx, u| {
 			if is_multiplayer(cx.gs) {
-				if cx.gs.units[u].state == 0 || cx.gs.units[u].container != -1 {
+				if cx.gs.units[u].orders == 0 || cx.gs.units[u].container != -1 {
 					return true;
 				}
 				if in_battle(cx, u) {
@@ -141,9 +140,9 @@ impl MainScreen {
 				}
 				Unit::activate(&mut cx.rules(), u);
 				let mark = cx.gs.units[u].id + MOVED_CODE;
-				cx.ui.send_unit_moved(cx.gs, cx.es, u, mark);
+				cx.ui.send_unit_upkeep(cx.gs, cx.es, u, mark);
 			} else if cx.gs.units[u].owner == screen_player(cx, id)
-				&& cx.gs.units[u].state != 0
+				&& cx.gs.units[u].orders != 0
 				&& cx.gs.units[u].container == -1
 			{
 				Unit::select(&mut cx.rules(), u);
@@ -165,7 +164,7 @@ impl MainScreen {
 		let first = first_unit(cx, &mut next, x, y);
 		walk(cx, &mut next, first, |cx, u| {
 			if is_multiplayer(cx.gs) {
-				if cx.gs.units[u].state != NO_ORDERS {
+				if cx.gs.units[u].orders != NO_ORDERS {
 					return true;
 				}
 				if in_battle(cx, u) {
@@ -174,10 +173,10 @@ impl MainScreen {
 				// The animation's time, taken with -1 already pushed as its
 				// last argument, as the original has it.
 				let now = milliseconds();
-				MpObject::queue_animation(
+				Civ3Peer::add_animation(
 					cx.gs,
 					Some(u),
-					FORTIFY_ANIMATION,
+					Animation::FORTIFY,
 					-1,
 					0,
 					-1,
@@ -187,24 +186,24 @@ impl MainScreen {
 					now,
 					-1,
 				);
-				Unit::set_state(&mut cx.rules(), u, FORTIFIED);
+				Unit::set_orders(&mut cx.rules(), u, FORTIFIED);
 				let mark = cx.gs.units[u].id + MOVED_CODE;
-				cx.ui.send_unit_moved(cx.gs, cx.es, u, mark);
-				let main = cx.ui.main_screen.id;
+				cx.ui.send_unit_upkeep(cx.gs, cx.es, u, mark);
+				let main = cx.ui.console.id;
 				if cx
 					.ui
 					.windows
-					.part::<MainScreen>(main)
+					.part::<Console>(main)
 					.current_unit_holder
 					.current_unit
 					== Some(u)
 				{
-					MainScreen::select_unit(cx, main, None, 0);
+					Console::set_active_unit(cx, main, None, 0);
 				}
 			} else if cx.gs.units[u].owner == screen_player(cx, id)
-				&& cx.gs.units[u].state == NO_ORDERS
+				&& cx.gs.units[u].orders == NO_ORDERS
 			{
-				Unit::set_state(&mut cx.rules(), u, FORTIFIED);
+				Unit::set_orders(&mut cx.rules(), u, FORTIFIED);
 			}
 			true
 		});
@@ -221,7 +220,7 @@ impl MainScreen {
 		let (mut most, mut people) = (0, 0);
 		for k in 1..32 {
 			let p = &cx.gs.players[k as usize];
-			if cx.gs.game.player_bits & (1u32 << (p.id as u32 & 31)) == 0 {
+			if cx.gs.game.active_players & (1u32 << (p.id as u32 & 31)) == 0 {
 				continue;
 			}
 			let n = City::count_citizens_of_race(cx.gs, city, p.race);
@@ -232,7 +231,7 @@ impl MainScreen {
 		}
 		if people != by {
 			cx.gs.players[people as usize].relations[by as usize]
-				[Player::ABANDONED_CITIES as usize] += 1;
+				[Leader::ABANDONED_CITIES as usize] += 1;
 		}
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),
@@ -243,7 +242,7 @@ impl MainScreen {
 		if !cx
 			.ui
 			.windows
-			.part::<MainScreen>(id)
+			.part::<Console>(id)
 			.tile_on_screen(cx.gs, x, y, 0, 0)
 		{
 			return;
@@ -251,24 +250,24 @@ impl MainScreen {
 		let seen = tile_seen(cx.gs, x, y);
 		let race = cx.gs.players[screen_player(cx, id) as usize].id as u32;
 		if seen & (1u32 << (race & 31)) != 0 {
-			cx.ui.windows.part_mut::<MainScreen>(id).animator.map_redraw = 1;
+			cx.ui.windows.part_mut::<Console>(id).render.map_redraw = 1;
 		}
 	}
 
 	/// An action on the city box's icon `icon` by the mouse's `button`
 	/// (0x004eaab0): the right button opens the icon's Civilopedia page;
 	/// the left the espionage screen, but on the capital's icon.
-	pub fn box_action(cx: &mut UiCx<'_>, icon: i32, button: i32) {
+	pub fn handle_city_icon_click(cx: &mut UiCx<'_>, icon: i32, button: i32) {
 		let pedia = cx.ui.civilopedia.id;
 		if button == RIGHT_BUTTON {
 			if icon == EMBASSY_ICON {
-				Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, true);
+				Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_EMBASSIES, true);
 			} else if icon == SPY_ICON {
-				Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, true);
+				Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_ESPIONAGE, true);
 			}
 		} else if button == LEFT_BUTTON && icon != -1 && icon != CAPITAL_ICON {
-			let espionage = cx.ui.espionage_screen.id;
-			EspionageState::open_on(cx, espionage, -1);
+			let espionage = cx.ui.espionage_window.id;
+			EspionageWindow::open_on(cx, espionage, -1);
 		}
 	}
 }
@@ -276,7 +275,7 @@ impl MainScreen {
 /// The city's menu of its espionage icons (0x004c18f0): the box's icons
 /// but the capital's; one acted on at once; of more, the one the screen's
 /// player chooses in a popup, on the stack where the original has it.
-pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
+pub fn city_choose_espionage(cx: &mut UiCx<'_>, city: CityRef) {
 	let kinds: Vec<i32> = (0..3)
 		.map(|k| cx.gs.cities[city].hud_icons[3 * k])
 		.filter(|&kind| kind > -1 && kind != CAPITAL_ICON)
@@ -288,7 +287,7 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 			let script = cx.ui.script_path.view().to_vec();
 			// The game popup's own slot, called explicitly rather than
 			// virtually.
-			GamePopup::set_script_text(
+			GamePopup::start_popup(
 				cx,
 				popup,
 				&script,
@@ -298,7 +297,7 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 				0,
 				None,
 			);
-			let main = cx.ui.main_screen.id;
+			let main = cx.ui.console.id;
 			let own = i32::from(cx.gs.cities[city].owner) == screen_player(cx, main);
 			for &kind in &kinds {
 				cx.es.temp_str.data_mut()[0] = 0;
@@ -314,13 +313,13 @@ pub fn city_espionage_menu(cx: &mut UiCx<'_>, city: CityRef) {
 					cx.es.temp_str.append(&text);
 				}
 				let text = cx.es.temp_str.view().to_vec();
-				let choices = Popup::choices(cx, popup);
-				PopupChoices::add_choice(cx, choices, Some(&text), kind);
+				let choices = BasePopup::choices(cx, popup);
+				Dialogs::add_choice(cx, choices, Some(&text), kind);
 			}
-			Popup::show(cx, popup, 0, None)
+			BasePopup::exec(cx, popup, 0, None)
 		}),
 	};
 	if icon != -1 {
-		MainScreen::box_action(cx, icon, LEFT_BUTTON);
+		Console::handle_city_icon_click(cx, icon, LEFT_BUTTON);
 	}
 }

@@ -2,9 +2,9 @@
 //! brightnesses, then its blends toward each of up to 16 of a palette's
 //! colours.
 
-use crate::flc::Palette;
+use crate::flc::Civ3Palette;
 use crate::graphics::surface::delete_palette;
-use crate::pcx::{Surface, SurfaceOwner};
+use crate::pcx::{Buffer, BufferOwner};
 
 /// The palette's colours that the blends go toward: the first 16 that are
 /// not the PCX's transparent blue (0, 0, 255).
@@ -13,7 +13,7 @@ const MOST_COLOURS: usize = 16;
 const SHADES: i32 = 15;
 
 /// A colour of 8-bit components in the screen's format. The original asks
-/// jgl's IsRGB565 (slot 0xb4) each time, which answers 0: RGB555.
+/// `JGLSys::screen_mask` (slot 0xb4) each time, which answers 0: RGB555.
 fn pack(r: u32, g: u32, b: u32) -> u16 {
 	((r >> 3) << 10 | (g >> 3) << 5 | b >> 3) as u16
 }
@@ -107,22 +107,22 @@ pub fn make_tables(rgb: Option<&[u8; 0x300]>) -> Vec<u16> {
 /// entries. The palette and the surface it is read with are the original's
 /// frame's, whose destructors end them; the palette is in the engine
 /// state's arena while it lives, as the reader takes it by its handle.
-pub fn shade_tables_make(
-	owner: &mut dyn SurfaceOwner,
+pub fn load_civ3_color_tables(
+	owner: &mut dyn BufferOwner,
 	tables_out: &mut Option<Vec<u16>>,
 	path: &[u8],
 ) {
 	if tables_out.is_some() {
 		return;
 	}
-	let palette = owner.es().palettes.insert(Palette::new());
-	let mut surface = Surface::new(owner);
-	let mut rgb = [0u8; 3 * Palette::ENTRIES as usize];
-	surface.read_pcx(owner, path, Some(palette), 0, Palette::ENTRIES, 0);
+	let palette = owner.es().palettes.insert(Civ3Palette::new());
+	let mut surface = Buffer::new(owner);
+	let mut rgb = [0u8; 3 * Civ3Palette::ENTRIES as usize];
+	surface.load_pcx(owner, path, Some(palette), 0, Civ3Palette::ENTRIES, 0);
 	let es = owner.es();
 	let jgl_palette = es.palettes[palette].jgl_palette;
 	if let Some(colours) = jgl_palette {
-		es.jgl_state.palettes[colours].get_entries(&mut rgb, 0, Palette::ENTRIES);
+		es.jgl_state.palettes[colours].get_entries(&mut rgb, 0, Civ3Palette::ENTRIES);
 	}
 	*tables_out = Some(make_tables(jgl_palette.map(|_| &rgb)));
 	surface.destruct(owner);

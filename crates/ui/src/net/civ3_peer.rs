@@ -1,19 +1,19 @@
 //! The interface's part of the multiplayer object: the network object's
 //! reset, which reads the setup screens, the layer and the network popup.
 
-use civ3_game::net::mp_object::MpAbandons;
+use civ3_game::net::civ3_peer::MpAbandons;
 use civ3_game::unit::animation_queue as mp;
 
 use crate::net::mp_setup;
 use crate::net::resynch::clear_list;
-use crate::net::senders::{GAME_TYPE_2, game_type, setup_timer};
+use crate::net::senders::{game_type, setup_timer};
 use crate::state::UiCx;
 
 /// (0x00468330, mp_reset) A new game's network object: its queue emptied,
 /// its steps, latency, pauses, deals, replies and flags as a game starts with
 /// them, and the network popup forgotten.
-pub fn reset(cx: &mut UiCx<'_>) {
-	// The latency that a game starts from (MpObject::latency's floor is 50
+pub fn initialize(cx: &mut UiCx<'_>) {
+	// The latency that a game starts from (Civ3Peer::turn_slice_ms's floor is 50
 	// too), the end of the turn's step before any, the pauses a player has,
 	// the elimination step's start and the turn timer's slow and fast.
 	const START_LATENCY: i32 = 0x32;
@@ -22,19 +22,19 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	const START_ELIMINATION_STEP: i32 = -100;
 	const TIMER_SLOW: i32 = 0;
 	const TIMER_FAST: i32 = 2;
-	cx.gs.mp_object.queue.clear();
+	cx.gs.mp_peer.queue.clear_all();
 	cx.ui.mp_popup = None;
-	let m = &mut cx.gs.mp_object;
-	m.unknown_1c = 1;
+	let m = &mut cx.gs.mp_peer;
+	m.use_network_player_id = 1;
 	m.turn_begun = 0;
 	m.running = 0;
 	m.fought = 0;
 	m.online_rand_noise = 0;
-	m.step = 0;
-	m.latency = START_LATENCY;
+	m.turn_slice = 0;
+	m.turn_slice_ms = START_LATENCY;
 	m.progress_from = 0;
-	m.latency_step = 0;
-	m.steps_since_reset = 0;
+	m.last_metering_slice = 0;
+	m.turn_slices_since_reset = 0;
 	m.deferred_popup = 0;
 	m.turn_player = 0;
 	m.most_idle_units = 0;
@@ -42,17 +42,17 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	m.weighed_step = 0;
 	m.clock = 0;
 	m.clock_started = 0;
-	m.end_turn_step = NO_END_TURN_STEP;
+	m.end_turn_slice = NO_END_TURN_STEP;
 	m.pauses = [START_PAUSES; 4];
-	m.unknown_2128 = 0;
+	m.deferred_popup_checked = 0;
 	m.paused = 0;
 	m.resynching = 0;
-	m.unknown_213f = 0;
-	m.game_type = 0;
+	m.un_vote_prompt_pending = 0;
+	m.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	m.turn_timer = 0;
 	m.game_end_running = 0;
 	m.end_requested = 0;
-	m.elimination_step = START_ELIMINATION_STEP;
+	m.elimination_slice = START_ELIMINATION_STEP;
 	let deal = &mut m.pending_deal;
 	deal.open = 0;
 	deal.message = -1;
@@ -70,14 +70,13 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	// else 0: the setup's base time and its times by the most cities and the
 	// most units of a player (0x0046f670 counts them unless it has this
 	// step, which the reset has just made it), twice that or three quarters
-	// as the setup's timer is slow or fast, doubled, and halved in a game of
-	// type 2.
+	// as the setup's timer is slow or fast, doubled, and halved for turnless play.
 	let mut interval = 0i32;
 	if cx.ui.net.mp_setup.game_kind == mp_setup::SAVED_GAME {
 		let base = cx.gs.scenario.game_setup.mp_base_time;
 		crate::net::poll::weigh_players(cx);
 		let setup = &cx.gs.scenario.game_setup;
-		let m = &cx.gs.mp_object;
+		let m = &cx.gs.mp_peer;
 		interval = (m.most_cities as u32)
 			.wrapping_mul(setup.mp_city_time as u32)
 			.wrapping_add(base as u32)
@@ -89,31 +88,31 @@ pub fn reset(cx: &mut UiCx<'_>) {
 			interval = ((interval / 4) as u32).wrapping_mul(3) as i32;
 		}
 		interval = (interval as u32).wrapping_mul(2) as i32;
-		if game_type(cx) == GAME_TYPE_2 {
+		if game_type(cx) == mp_setup::TURNLESS {
 			interval /= 2;
 		}
 	}
-	let m = &mut cx.gs.mp_object;
-	m.interval = interval;
+	let m = &mut cx.gs.mp_peer;
+	m.turn_slices_between_faction_upkeep = interval;
 	m.we_have_not_accepted = 1;
 	m.they_have_not_accepted = 1;
 	m.in_audience = 0;
-	// By the step modulo 100 and the player, as `go_replied`.
+	// By the step modulo 100 and the player, as `checked_in`.
 	const STEPS: usize = 100;
 	const PLAYERS: usize = 9;
 	for s in 0..STEPS {
 		m.draw_kept[s] = 0;
 		for p in 0..PLAYERS {
-			m.go_replied[s * PLAYERS + p] = 0;
+			m.checked_in[s * PLAYERS + p] = 0;
 			m.draws[s * PLAYERS + p] = -1;
-			m.go_replied_at[s * PLAYERS + p] = 0;
+			m.checked_in_at[s * PLAYERS + p] = 0;
 		}
 	}
 	// The bytes by tech and by city (globals::mp_tech_flags, mp_city_flags).
 	cx.ui.net.mp_tech_flags = [0; 0x200];
-	cx.gs.mp_object.city_flags.fill(1);
+	cx.gs.mp_peer.city_flags.fill(1);
 	mp::reset_queues(cx.gs);
-	let m = &mut cx.gs.mp_object;
+	let m = &mut cx.gs.mp_peer;
 	for p in 0..PLAYERS {
 		m.meetings.asked[p] = 0;
 		m.meetings.kinds[p] = -1;
@@ -135,6 +134,6 @@ pub fn reset(cx: &mut UiCx<'_>) {
 	}
 	// The low byte of the meetings' tenth kind (0x0074af60 + 0x7a29c), which
 	// the reset clears alone.
-	let kinds = &mut cx.gs.mp_object.meetings.kinds;
+	let kinds = &mut cx.gs.mp_peer.meetings.kinds;
 	kinds[9] = ((kinds[9] as u32) & !0xff) as i32;
 }

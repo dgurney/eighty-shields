@@ -92,7 +92,7 @@ impl Front for HeadlessFront {
 		} else {
 			settings.world_size.clamp(0, 4)
 		};
-		new_game::set_up(&mut h.cx(), 2) != 0
+		new_game::config_game(&mut h.cx(), 2) != 0
 	}
 
 	/// The headless interface answers the steps as the interface's screens

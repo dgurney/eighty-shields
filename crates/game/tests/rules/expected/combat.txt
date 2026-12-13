@@ -25,7 +25,7 @@ combat fighter_bombardment 0x004a2460 bombard_roll_and_queries | roll_null=false
 combat fighter_bombardment 0x004a2460 bombard_city_and_tile | pop_before=1 pop_res=true pop_after=1 bld_res=true collat=true prep=true def_hp_before=3 def_hp_after=2 cat_attacked=true rng=0xb48c891f
 combat fighter_bombardment 0x004a2460 unit_auto_bombard_war_and_peace | war_attacked=true peace_state=0 rng_war=0x81649836 rng_end=0x81649836
 combat fighter_bombardment 0x004a2460 cruise_missile_and_missile_bombard | cm_despawned=true pop_before=1 pop_after=1 def_before=9 def_after=8 rng=0x4650208a
-combat fighter_bombardment 0x004a2460 special_bombard_and_city_queries | takes_spec=false stops_stealth=false rng_city=0x13579bdf field_flag=1 rng_field=0x5a03652e
+combat fighter_bombardment 0x004a2460 charm_bombard_and_city_queries | charm_barrier=false stops_stealth=false rng_city=0x13579bdf charmed=1 rng_field=0x5a03652e
 combat fighter_defender_selection 0x004a1590 can_defend_cases | land_on_land=true land_on_water=false sea_on_water=true sea_on_city=false air_in_city=false land_dead=false rng=0x13579bdf
 combat fighter_defender_selection 0x004a1590 choose_defender_and_weakest | rome_best_type=126 rome_weak_type=15 rome_distinct=true offmap_best=false offmap_weak=false sea_best_type=37 sea_weak_type=37 rng=0x13579bdf
 combat fighter_defender_selection 0x004a1590 bombard_defender_and_air_targets | bd_normal_type=46 bd_lethal_type=46 bd_sea_type=37 air_targets_rome=10 air_targets_sea=1 rng=0x13579bdf

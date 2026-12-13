@@ -1,8 +1,8 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
-files biq_version_read 0x005e8180 length_8 | unknown_4=4369 unknown_8=0 major=11 minor=8 unread=0
-files biq_version_read 0x005e8180 length_12 | unknown_4=4369 unknown_8=11 major=3 minor=8 unread=0
-files biq_version_read 0x005e8180 length_16 | unknown_4=4369 unknown_8=11 major=3 minor=4 unread=0
+files biq_version_read 0x005e8180 length_8 | unused_word=4369 reserved=0 major=11 minor=8 unread=0
+files biq_version_read 0x005e8180 length_12 | unused_word=4369 reserved=11 major=3 minor=8 unread=0
+files biq_version_read 0x005e8180 length_16 | unused_word=4369 reserved=11 major=3 minor=4 unread=0
 files campaign_record_create 0x004a9050 eleven_campaign_files | entries=count=11 size=20:1 Mesopotamia Copy/-1/1;1 Mesopotamia/-1/1;3 Fall of Rome/-1/1;4 Middle Ages Copy/-1/1;4 Middle Ages/-1/1;5 Mesoamerica/-1/1;6 Age of Discovery/-1/1;7 Sengoku - Sword of the Shogun/-1/1;8 Napoleonic Europe Copy/-1/1;8 Napoleonic Europe/-1/1;9 WWII in the Pacific/-1/1; file_size=10142 file_hash=0x10c19439
 files campaign_record_reload 0x004a9560 from_its_file | entries=count=11 size=21:1 Mesopotamia Copy/-1/1;1 Mesopotamia/-1/1;3 Fall of Rome/-1/1;4 Middle Ages Copy/-1/1;4 Middle Ages/-1/1;5 Mesoamerica/-1/1;6 Age of Discovery/-1/1;7 Sengoku - Sword of the Shogun/-1/1;8 Napoleonic Europe Copy/-1/1;8 Napoleonic Europe/-1/1;9 WWII in the Pacific/-1/1;
 files campaign_record_add 0x004a97a0 unterminated_entry | name_into_campaign=260 name_to_end=260 civ_to_end=260 diff_to_end=260 added=true
@@ -17,7 +17,7 @@ files dataio_read 0x004fcbb0 longer_by_one | result=25 error=0 block=136,137,138
 files dataio_read 0x004fcbb0 longer | result=32 error=0 block=136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,176,177,
 files dataio_read 0x004fcbb0 shorter | result=20 error=0 block=136,137,138,139,140,141,142,143,144,145,146,147,172,173,174,175,176,177,
 files dataio_read 0x004fcbb0 overlapping | result=24 error=0 block=136,137,138,139,136,137,138,139,136,137,138,139,136,137,138,139,156,157,
-files espionage_start_embassy 0x00524500 first_choice | me=1 started=true contact=0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, rng=0xfa7e0b99 crt_rng=0x67781823
+files espionage_start_mission_establish_embassy 0x00524500 first_choice | me=1 started=true contact=0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, rng=0xfa7e0b99 crt_rng=0x67781823
 files file_dialog_save 0x0062e250 chosen_name | chosen=true result=Rule Dialog.SAV is_title=true title=Rule Dialog.SAV file=C:\Civ3\Conquests\Saves\RuleTest\Rule Dialog.SAV
 files file_dialog_open 0x0062e360 chosen_name | chosen=true result=Cheaper Upgrades.biq is_title=true title=Cheaper Upgrades.biq file=C:\Civ3\Conquests\Scenarios\Cheaper Upgrades.biq
 files high_scores_write 0x00540710 spaced_leader | file=Gaius_Julius

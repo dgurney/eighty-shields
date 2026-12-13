@@ -15,12 +15,12 @@
 use civ3_base::F32;
 use civ3_render2d::lines;
 
-use crate::drawing::LineRenderer;
-use crate::pcx::Surface;
+use crate::drawing::GlSystem;
+use crate::pcx::Buffer;
 use crate::state::EngineState;
 
 /// glColor4f with the object's colour, on the current context.
-fn color(line: &LineRenderer) {
+fn color(line: &GlSystem) {
 	lines::color(
 		line.context,
 		line.rgba[0].get(),
@@ -30,12 +30,12 @@ fn color(line: &LineRenderer) {
 	);
 }
 
-impl LineRenderer {
+impl GlSystem {
 	/// The constructor (0x0062b110): its vtable, its pen none, mode 3 and
 	/// white.
 	pub fn new() -> Self {
 		Self {
-			vtable: civ3_base::vtable!(LINE_RENDERER_VTABLE),
+			vtable: civ3_base::vtable!(GL_SYSTEM_VTABLE),
 			// The original sets this on Windows 2000 and later
 			// (GetVersionExA's major version 5 or more), which the game is
 			// taken to run on.
@@ -49,12 +49,12 @@ impl LineRenderer {
 
 	/// Made ready to draw on `surface`'s drawing surface (0x0062b1a0): 0, or
 	/// 2 where it has no DC or the pen cannot be opened.
-	pub fn init(&mut self, es: &mut EngineState, surface: Option<&mut Surface>) -> u32 {
+	pub fn set_draw_surface(&mut self, es: &mut EngineState, surface: Option<&mut Buffer>) -> u32 {
 		let surface = surface.expect("the line object draws on a surface");
 		let graphics = surface
-			.jgl_surface
+			.jgl_buffer
 			.expect("the line object's surface has its jgl surface");
-		let dc = es.jgl_state.surfaces[graphics].hold_dc();
+		let dc = es.jgl_state.surfaces[graphics].get_hdc();
 		if dc == 0 {
 			return 2;
 		}
@@ -105,8 +105,8 @@ impl LineRenderer {
 	}
 
 	/// Its colour, of an RGB555 pixel (0x0062b490). The original asks jgl's
-	/// IsRGB565 (slot 0xb4) for its red and its green, which answers 0.
-	pub fn set_color(&mut self, pixel: u32) {
+	/// `JGLSys::screen_mask` (slot 0xb4) for its red and its green, which answers 0.
+	pub fn set_line_color(&mut self, pixel: u32) {
 		let scale = 1.0f32 / 255.0f32;
 		self.rgba[0] = F32::new(((pixel >> 7) & 0xf8) as f32 * scale);
 		self.rgba[1] = F32::new(((pixel >> 2) & 0xf8) as f32 * scale);
@@ -115,7 +115,7 @@ impl LineRenderer {
 	}
 
 	/// 0x0062b570
-	pub fn set_opacity(&mut self, opacity: u8) {
+	pub fn set_line_alpha(&mut self, opacity: u8) {
 		self.rgba[3] = F32::new(f32::from(opacity) * (1.0f32 / 255.0f32));
 		color(self);
 	}
@@ -128,12 +128,12 @@ impl LineRenderer {
 	/// 0x0062b5d0: glEnable(GL_LINE_STIPPLE), then glLineStipple(5,
 	/// 0xAAAA), each bit of the pattern 5 pixels from its low bit up: 5 off,
 	/// 5 on, and so on.
-	pub fn stipple_on(&mut self) {
+	pub fn set_line_dashed(&mut self) {
 		lines::dashed(self.context, true);
 	}
 
 	/// 0x0062b5f0: glDisable(GL_LINE_STIPPLE).
-	pub fn stipple_off(&mut self) {
+	pub fn set_line_continuous(&mut self) {
 		lines::dashed(self.context, false);
 	}
 }
@@ -144,7 +144,7 @@ mod tests {
 
 	#[test]
 	fn colours_without_a_pen() {
-		let mut line = LineRenderer::new();
+		let mut line = GlSystem::new();
 		assert_eq!(
 			(line.nt_dib_order, line.mode, line.rgba[3].get()),
 			(1, 3, 1.0)
@@ -156,7 +156,7 @@ mod tests {
 			(0x8000_d555, [0x3f28_a8a9, 0x3ea0_a0a1, 0x3f28_a8a9]),
 			(0, [0, 0, 0]),
 		] {
-			line.set_color(pixel);
+			line.set_line_color(pixel);
 			let channels: Vec<u32> = line.rgba[..3].iter().map(|c| c.stored()).collect();
 			assert_eq!(channels, rgb, "{pixel:#x}");
 		}
@@ -166,7 +166,7 @@ mod tests {
 			(0xff, 0x3f80_0000),
 			(0x33, 0x3e4c_ccce),
 		] {
-			line.set_opacity(opacity);
+			line.set_line_alpha(opacity);
 			assert_eq!(line.rgba[3].stored(), alpha, "{opacity:#x}");
 		}
 	}

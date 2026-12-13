@@ -8,40 +8,40 @@ use civ3_base::literals::source::{
 };
 use civ3_base::text::cstr;
 use civ3_engine::flc::ByteAt;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::labels;
 use civ3_game::net::mp_player;
 use civ3_game::prefs;
 
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
-use crate::gamespy_connecting::GamespyConnecting;
+use crate::gamespy_connecting::GameSpyWindow;
 use crate::libs::gamespy;
 use crate::mp::{
 	construct_sprite, copy_cut, cut, destruct_sprite, end, inside, label, read_art, release_sprite,
 	set_images, set_vtables, temp, whole,
 };
-use crate::mp_filters::MpFilters;
-use crate::mp_joining::MpJoining;
-use crate::mp_lobby::{MpGame, MpLobby};
-use crate::mp_setup_screen::MpSession;
+use crate::mp_filters::FiltersWindow;
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_lobby::{MpGame, NetLobbyWindow};
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::{layer, layer_state};
 use crate::popup::popup::popup_form;
 use crate::popup::popup_reset::close_popups;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{
 	STR_LOBBY_BUTTONS, STR_LOCATION, STR_MP_CONNECT_FAILED, STR_NET_NAME, STR_PING_FILTERS,
 	STR_PLAYER_FILTERS, STR_RULES_FILTERS, STR_STATE_FILTERS, STR_TYPE_FILTERS,
 };
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::Held;
 
 const STR_DIRECT_IP_CONNECT: &[u8] = b"DIRECT_IP_CONNECT";
@@ -59,8 +59,8 @@ const STR_MP_NEW_NICK_BAD_CHARS: &[u8] = b"MP_NEW_NICK_BAD_CHARS";
 const STR_MP_NEW_NICK_IN_USE: &[u8] = b"MP_NEW_NICK_IN_USE";
 const STR_PASSWORD: &[u8] = b"Password";
 
-pub(crate) fn lobby<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpLobby {
-	cx.ui.windows.part_mut::<MpLobby>(id)
+pub(crate) fn lobby<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut NetLobbyWindow {
+	cx.ui.windows.part_mut::<NetLobbyWindow>(id)
 }
 
 /// A name copied into the nick: the nick popups' (0x16 characters at most)
@@ -87,17 +87,17 @@ fn reader_line<'a>(cx: &'a mut UiCx<'_>) -> &'a mut [u8] {
 		.expect("the global reader has its line from its static constructor")
 }
 
-/// Where in the reader's line the preferences' value buffer (prefs_value)
+/// Where in the reader's line the preferences' value buffer (prefs_line_cursor)
 /// is.
 fn prefs_value_at(cx: &UiCx<'_>) -> usize {
 	let ByteAt(at) = cx
 		.es
-		.prefs_value
-		.expect("the start-up's statics point prefs_value into the reader's line");
+		.prefs_line_cursor
+		.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 	at as usize
 }
 
-/// What the preferences' value buffer (prefs_value) holds.
+/// What the preferences' value buffer (prefs_line_cursor) holds.
 pub(crate) fn prefs_value(cx: &mut UiCx<'_>) -> Vec<u8> {
 	let at = prefs_value_at(cx);
 	cstr::view(&reader_line(cx)[at..]).to_vec()
@@ -147,8 +147,8 @@ fn show_popup(
 	flags: u32,
 ) -> i32 {
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(cx, popup, &script, key, a, b, flags, None);
-	Popup::show(cx, popup, 0, None)
+	dispatch::start_popup(cx, popup, &script, key, a, b, flags, None);
+	BasePopup::exec(cx, popup, 0, None)
 }
 
 /// The game's popup form's, likewise.
@@ -166,10 +166,10 @@ fn copy_line(to: &mut MpGame, from: &[u8], n: usize) {
 /// rows scrolled past, each a game shown, the empty slots between them
 /// skipped, up to the list's last slot but one (0x00481a3d to 0x00481ab8,
 /// as 0x004814ec and 0x004826ad).
-pub(crate) fn game_at(l: &MpLobby, y: i32) -> i32 {
-	let mut rows = (y - MpLobby::ROWS_TOP) / MpLobby::ROW_HEIGHT + l.games_scrolled;
+pub(crate) fn game_at(l: &NetLobbyWindow, y: i32) -> i32 {
+	let mut rows = (y - NetLobbyWindow::ROWS_TOP) / NetLobbyWindow::ROW_HEIGHT + l.games_scrolled;
 	let mut k = 0u32;
-	while k < MpLobby::GAMES_MAX - 1 {
+	while k < NetLobbyWindow::GAMES_MAX - 1 {
 		if rows <= 0 {
 			break;
 		}
@@ -239,8 +239,8 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(MP_LOBBY_VTABLE),
-		civ3_base::vtable!(MP_LOBBY_SURFACE_VTABLE),
+		civ3_base::vtable!(NET_LOBBY_WINDOW_VTABLE),
+		civ3_base::vtable!(NET_LOBBY_WINDOW_SURFACE_VTABLE),
 	);
 }
 
@@ -272,7 +272,7 @@ fn members(cx: &mut UiCx<'_>, id: WindowId) -> Members {
 }
 
 /// The filters' defaults, as the constructor and the destructor set them.
-fn filter_defaults(l: &mut MpLobby) {
+fn filter_defaults(l: &mut NetLobbyWindow) {
 	l.ping_filter = 2;
 	l.player_filters = 0;
 	l.type_filters = 0;
@@ -280,14 +280,14 @@ fn filter_defaults(l: &mut MpLobby) {
 	l.state_filters = 0;
 }
 
-impl MpLobby {
+impl NetLobbyWindow {
 	/// The constructor (0x0047dfe0): its form's, its buttons', its sprites',
 	/// its lists' games', its chat's field and its scroll bars, and its
 	/// filters' defaults; then its vtables and GameSpy not tried.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		let m = members(cx, id);
-		Button::construct(cx, m.exit_button);
+		FlatButton::construct(cx, m.exit_button);
 		for &sprite in &m.sprites {
 			construct_sprite(cx, sprite);
 		}
@@ -295,13 +295,13 @@ impl MpLobby {
 		for game in l.rooms.iter_mut().chain(l.games.iter_mut()) {
 			*game = MpGame::new();
 		}
-		TextField::construct(cx, m.chat_field);
+		EditBox::construct(cx, m.chat_field);
 		ScrollBar::construct(cx, m.chat_scroll);
 		ScrollBar::construct(cx, m.games_scroll);
 		for sprite in m.direct_ip_sprites {
 			construct_sprite(cx, sprite);
 		}
-		Button::construct(cx, m.direct_ip_button);
+		FlatButton::construct(cx, m.direct_ip_button);
 		filter_defaults(lobby(cx, id));
 		vtables(cx, id);
 		lobby(cx, id).gamespy_tried = 0;
@@ -312,13 +312,13 @@ impl MpLobby {
 		vtables(cx, id);
 		filter_defaults(lobby(cx, id));
 		let m = members(cx, id);
-		Button::destruct(cx, m.direct_ip_button);
+		FlatButton::destruct(cx, m.direct_ip_button);
 		for sprite in m.direct_ip_sprites.into_iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
 		ScrollBar::destruct(cx, m.games_scroll);
 		ScrollBar::destruct(cx, m.chat_scroll);
-		TextField::destruct(cx, m.chat_field);
+		EditBox::destruct(cx, m.chat_field);
 		let l = lobby(cx, id);
 		for game in l.games.iter_mut().rev().chain(l.rooms.iter_mut().rev()) {
 			game.reset();
@@ -326,14 +326,14 @@ impl MpLobby {
 		for &sprite in m.sprites.iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		Button::destruct(cx, m.exit_button);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, m.exit_button);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
 	/// storage freed where `flags` has 1.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		MpLobby::destruct(cx, id);
+		NetLobbyWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -341,13 +341,13 @@ impl MpLobby {
 
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		MpLobby::delete_instance(cx, id, free);
+		NetLobbyWindow::delete_instance(cx, id, free);
 	}
 
 	/// Its art read (0x0047e4a0): the background, the bar and the buttons'
 	/// parts, from a surface where the original's frame has it.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
+	pub fn initialize_art(cx: &mut UiCx<'_>, id: WindowId) {
+		let mut surface = Buffer::new(cx);
 		let (background, bar, ascending, descending, small, wide) = {
 			let l = lobby(cx, id);
 			(
@@ -362,10 +362,10 @@ impl MpLobby {
 		// A picture whole, its surface let go after it.
 		read_art(cx, &mut surface, STR_LOBBY_BACKGROUND, 2);
 		whole(cx, &surface, background);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		read_art(cx, &mut surface, STR_LOBBY_BAR, 2);
 		whole(cx, &surface, bar);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		read_art(cx, &mut surface, STR_LOBBY_BUTTONS, 2);
 		for (k, sprite) in small.into_iter().enumerate() {
 			cut(cx, &surface, sprite, 0, 0x10 * k as i32, 0x2b, 0x10);
@@ -373,7 +373,7 @@ impl MpLobby {
 		cut(cx, &surface, ascending, 0, 0x3d, 0x1d, 0x18);
 		cut(cx, &surface, descending, 0x1d, 0x3d, 0x1d, 0x18);
 		cut(cx, &surface, wide, 0, 0xa6, 0x36, 0x10);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		surface.destruct(cx);
 	}
 
@@ -381,10 +381,10 @@ impl MpLobby {
 	/// scroll places emptied; the Location and the filters read; the chat's
 	/// field, its scroll bars, the spots, the exit button, the password and
 	/// the Direct IP button.
-	pub fn setup(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn initialize_variables(cx: &mut UiCx<'_>, id: WindowId) {
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let main = cx.ui.main_screen.id;
-		Form::create(
+		let main = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			(sw - 0x400) / 2,
@@ -399,13 +399,13 @@ impl MpLobby {
 		);
 		let now = civ3_core::timer::milliseconds();
 		let l = lobby(cx, id);
-		for k in 0..MpLobby::GAMES_MAX as usize {
+		for k in 0..NetLobbyWindow::GAMES_MAX as usize {
 			l.rooms[k].reset();
 			l.games[k].reset();
 			l.games_count = 0;
 		}
 		l.nick.data_mut()[0] = 0;
-		for k in 0..MpLobby::CHAT_RING as usize {
+		for k in 0..NetLobbyWindow::CHAT_RING as usize {
 			l.chat[k].data_mut()[0] = 0;
 			l.chat_lines[k] = -1;
 		}
@@ -419,45 +419,45 @@ impl MpLobby {
 		let location = prefs::read_int(&mut cx.rules(), STR_LOCATION, 1, 0);
 		let l = lobby(cx, id);
 		l.location = location;
-		l.sort_column = MpLobby::BY_PING;
+		l.sort_column = NetLobbyWindow::BY_PING;
 		l.chat_overflowed = 0;
 		l.ascending = 1;
 		// The chat's field, its colours by the display's format, which jgl's
-		// IsRGB565 says is never 565: RGB555's.
+		// `JGLSys::screen_mask` says is never 565: RGB555's.
 		let field = l.chat_field.id;
-		TextField::create(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
-		TextField::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
-		TextField::set_limit(cx, field, 0x104);
-		let f = cx.ui.windows.part_mut::<TextField>(field);
+		EditBox::init(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
+		EditBox::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
+		EditBox::set_text_limit(cx, field, 0x104);
+		let f = cx.ui.windows.part_mut::<EditBox>(field);
 		f.background = 0x80007fdb_u32 as i32;
-		f.form.surface.set_style0(0x80000000, !0, 2, 2);
+		f.form.surface.set_text_color(0x80000000, !0, 2, 2);
 		f.frame_dark = 0x800056b2_u32 as i32;
 		f.frame_light = 0x800056b2_u32 as i32;
 		f.selected_text = 0x80000000_u32 as i32;
 		f.selected_background = 0x80005b36_u32 as i32;
-		dispatch::set_focus(cx, field, 1);
-		cx.ui.windows.part_mut::<TextField>(field).padding = 4;
+		dispatch::on_dialog_focus(cx, field, 1);
+		cx.ui.windows.part_mut::<EditBox>(field).padding = 4;
 		let font = font_get(cx, 0x10, 0);
 		let es = &*cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Form>(field)
+			.part_mut::<GraphicWindow>(field)
 			.surface
 			.set_font(es, font, None, None, None);
-		dispatch::open(cx, field, 0);
-		dispatch::refresh(cx, field);
+		dispatch::show(cx, field, 0);
+		dispatch::redraw(cx, field);
 		let (chat_scroll, games_scroll) = {
 			let l = lobby(cx, id);
 			(l.chat_scroll.id, l.games_scroll.id)
 		};
 		ScrollBar::create(cx, chat_scroll, 0x3d9, 0x25c, 0x18, 0x60, Some(id), 0, 0);
-		dispatch::close(cx, chat_scroll);
+		dispatch::hide(cx, chat_scroll);
 		ScrollBar::create(cx, games_scroll, 0x3d9, 0x7c, 0x18, 0x1ba, Some(id), 1, 0);
-		dispatch::close(cx, games_scroll);
+		dispatch::hide(cx, games_scroll);
 		let l = lobby(cx, id);
 		l.result = 0;
 		l.refreshing = 0;
-		// The spots' places (MpLobby's spots): left, top, right, bottom.
+		// The spots' places (NetLobbyWindow's spots): left, top, right, bottom.
 		const SPOTS: [[i32; 4]; 14] = [
 			[0x19, 0x90, 0xcd, 0xa8],
 			[0x19, 0xb1, 0xcd, 0xc9],
@@ -505,20 +505,20 @@ impl MpLobby {
 		// The exit button (4), its images the advisors' close's, its
 		// tooltip "Exit".
 		let exit = lobby(cx, id).exit_button.id;
-		Button::create_button(cx, exit, None, 4, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, exit, None, 4, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let close = cx.ui.advisor_close_sprites;
 		set_images(cx, exit, close);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let word = label(cx, labels::EXIT_WORD);
 		cx.es.temp_str.append(&word);
 		let tip = temp(cx);
-		Button::set_tooltip(cx, exit, Some(&tip));
-		cx.ui.windows.part_mut::<Button>(exit).unknown_630 = 0;
-		dispatch::close(cx, exit);
+		FlatButton::set_bubble_text(cx, exit, Some(&tip));
+		cx.ui.windows.part_mut::<FlatButton>(exit).tooltip_delay_ms = 0;
+		dispatch::hide(cx, exit);
 		// The Direct IP button (0), its images from the Civilopedia's
 		// description box, cut from a surface where the original's frame
 		// has it.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		read_art(cx, &mut surface, STR_CIVILOPEDIA_DESCRIPTION_BOX, 1);
 		let (sprites, direct_ip) = {
 			let l = lobby(cx, id);
@@ -527,13 +527,13 @@ impl MpLobby {
 		for (k, sprite) in sprites.into_iter().enumerate() {
 			copy_cut(cx, &mut surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		let (w, h) = {
 			let image = &cx.es.sprites[sprites[0].0];
 			(image.width, image.height)
 		};
 		let text = label(cx, labels::DIRECT_IP);
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			direct_ip,
 			Some(&text),
@@ -550,12 +550,12 @@ impl MpLobby {
 		let es = &*cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Form>(direct_ip)
+			.part_mut::<GraphicWindow>(direct_ip)
 			.surface
 			.set_font(es, font, None, None, None);
-		dispatch::refresh(cx, direct_ip);
-		dispatch::close(cx, direct_ip);
-		dispatch::open(cx, direct_ip, 0);
+		dispatch::redraw(cx, direct_ip);
+		dispatch::hide(cx, direct_ip);
+		dispatch::show(cx, direct_ip, 0);
 		surface.destruct(cx);
 	}
 
@@ -568,7 +568,7 @@ impl MpLobby {
 	/// original has them; the default nick is a line of it too. The dropped
 	/// SDK reads none of the callbacks, which are left out with GameSpy's
 	/// rooms and chat.
-	pub fn connect_gamespy(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn initialize_peer(cx: &mut UiCx<'_>, id: WindowId) {
 		let _callbacks = [0u32; 0x19];
 		let mut default_nick = FixedString::<0x104>::new();
 		let mut title_b = [0u32; 3];
@@ -612,8 +612,8 @@ impl MpLobby {
 		if current == 0 {
 			return;
 		}
-		let connecting = cx.ui.gamespy_connecting.id;
-		let connected = GamespyConnecting::run_screen(cx, connecting, &nick);
+		let connecting = cx.ui.game_spy_window.id;
+		let connected = GameSpyWindow::show(cx, connecting, &nick);
 		cx.ui.gamespy_connected = u32::from(connected != 0);
 		if connected != 0 {
 			// GameSpy's title room joined and its password asked after
@@ -634,25 +634,25 @@ impl MpLobby {
 	/// filled, and the lobby opened and run unless the game quits. Its
 	/// result.
 	pub fn run_screen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		MpLobby::load_art(cx, id);
-		MpLobby::setup(cx, id);
+		NetLobbyWindow::initialize_art(cx, id);
+		NetLobbyWindow::initialize_variables(cx, id);
 		let net_name = read_net_name(cx, STR_NONE);
 		set_nick(cx, id, &net_name);
 		if lobby(cx, id).gamespy_tried == 0 {
-			MpLobby::connect_gamespy(cx, id);
+			NetLobbyWindow::initialize_peer(cx, id);
 			lobby(cx, id).gamespy_tried = 1;
 		}
 		cx.ui.net.mp_setup.game_rules = 0;
-		MpLobby::fill(cx, id);
+		NetLobbyWindow::refresh(cx, id);
 		if cx.gs.quit_game != 0 {
 			return 0;
 		}
-		window_open(cx, id, 0);
-		dispatch::open(cx, id, 0);
+		window_show(cx, id, 0);
+		dispatch::show(cx, id, 0);
 		let exit = lobby(cx, id).exit_button.id;
-		dispatch::open(cx, exit, 0);
+		dispatch::show(cx, exit, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		let background = lobby(cx, id).background;
 		release_sprite(cx, background);
 		lobby(cx, id).result
@@ -661,19 +661,19 @@ impl MpLobby {
 	/// A poll (slot 0x118): the links reset, the chat redrawn where it
 	/// grew, GameSpy's think, and the list filled every five seconds. 1.
 	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		cx.with_surface(SurfaceAt::Form(id), |calls, s| s.reset_links(calls));
+		cx.with_surface(SurfaceAt::Form(id), |calls, s| s.clear_links(calls));
 		if lobby(cx, id).chat_overflowed != 0 {
 			lobby(cx, id).chat_overflowed = 0;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		let (refreshed_at, location) = {
 			let l = lobby(cx, id);
 			(l.refreshed_at, l.location)
 		};
-		if civ3_core::timer::milliseconds().wrapping_sub(refreshed_at) > MpLobby::REFRESH_MS
+		if civ3_core::timer::milliseconds().wrapping_sub(refreshed_at) > NetLobbyWindow::REFRESH_MS
 			&& location == 0
 		{
-			MpLobby::fill(cx, id);
+			NetLobbyWindow::refresh(cx, id);
 		}
 		1
 	}
@@ -682,7 +682,7 @@ impl MpLobby {
 	/// lobby. 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
 		if key == 0xd {
-			MpLobby::send_chat(cx, id);
+			NetLobbyWindow::send_chat(cx, id);
 		} else if key == 0x1b {
 			end(cx, id);
 			lobby(cx, id).gamespy_tried = 0;
@@ -699,60 +699,60 @@ impl MpLobby {
 		let game = game_at(l, y);
 		l.selected = game;
 		if game > -1 && !l.games[game as usize].name.is_empty() {
-			MpLobby::join_game(cx, id);
+			NetLobbyWindow::join_game(cx, id);
 		}
 	}
 
 	/// A click (slot 0x74): the spots' actions and a game's selection.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn handle_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let spots = lobby(cx, id).spots;
 		let spot = |k: i32| inside(&spots[k as usize], x, y);
 		let click = |cx: &mut UiCx<'_>| {
-			play_sound_effect(&mut cx.rules(), 0x1b);
+			play_civ_sound(&mut cx.rules(), 0x1b);
 		};
-		if spot(MpLobby::HOST) {
+		if spot(NetLobbyWindow::HOST) {
 			click(cx);
-			MpLobby::host_game(cx, id);
+			NetLobbyWindow::host_game(cx, id);
 			return;
 		}
-		if spot(MpLobby::REFRESH) {
+		if spot(NetLobbyWindow::REFRESH) {
 			click(cx);
-			MpLobby::fill(cx, id);
-			dispatch::refresh(cx, id);
+			NetLobbyWindow::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return;
 		}
-		if spot(MpLobby::JOIN) {
+		if spot(NetLobbyWindow::JOIN) {
 			click(cx);
-			MpLobby::join_game(cx, id);
+			NetLobbyWindow::join_game(cx, id);
 			return;
 		}
-		if spot(MpLobby::LOCATION_BUTTON) {
+		if spot(NetLobbyWindow::LOCATION_BUTTON) {
 			// The Location switches only where GameSpy's peer is connected,
 			// which it never is: otherwise it is the LAN's, and the list is
 			// filled again.
 			lobby(cx, id).location = 0;
 			prefs::write_int(&mut cx.rules(), STR_LOCATION, 0, 0);
-			MpLobby::fill(cx, id);
-			dispatch::refresh(cx, id);
+			NetLobbyWindow::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return;
 		}
-		if spot(MpLobby::FILTERS) {
+		if spot(NetLobbyWindow::FILTERS) {
 			click(cx);
-			let filters = cx.ui.mp_filters.id;
-			MpFilters::run_screen(cx, filters);
-			MpLobby::fill(cx, id);
-			dispatch::refresh(cx, id);
+			let filters = cx.ui.filters_window.id;
+			FiltersWindow::run_screen(cx, filters);
+			NetLobbyWindow::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return;
 		}
-		if spot(MpLobby::NICK_SPOT) {
-			MpLobby::change_nick(cx, id, 0);
-			dispatch::refresh(cx, id);
+		if spot(NetLobbyWindow::NICK_SPOT) {
+			NetLobbyWindow::change_nick(cx, id, 0);
+			dispatch::redraw(cx, id);
 			return;
 		}
 		// A column's heading sorts by it, again the other way where it
 		// already does; a new column ascending but the name's.
-		for column in MpLobby::BY_NAME..=MpLobby::BY_PING {
-			if !spot(MpLobby::SORT_NAME + column) {
+		for column in NetLobbyWindow::BY_NAME..=NetLobbyWindow::BY_PING {
+			if !spot(NetLobbyWindow::SORT_NAME + column) {
 				continue;
 			}
 			click(cx);
@@ -763,13 +763,13 @@ impl MpLobby {
 				l.ascending = 1;
 			}
 			l.sort_column = column;
-			MpLobby::sort(cx, id);
+			NetLobbyWindow::sort(cx, id);
 			lobby(cx, id).selected = -1;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return;
 		}
-		if spot(MpLobby::PASSWORD_SPOT) {
-			play_sound_effect(&mut cx.rules(), 0xd);
+		if spot(NetLobbyWindow::PASSWORD_SPOT) {
+			play_civ_sound(&mut cx.rules(), 0xd);
 			let l = lobby(cx, id);
 			l.password = u8::from(l.password == 0);
 			l.location = 1;
@@ -789,7 +789,7 @@ impl MpLobby {
 			l.selected = -1;
 		}
 		if l.selected != was {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 	}
 
@@ -817,8 +817,8 @@ impl MpLobby {
 		cx.es.entered_text[0].data_mut()[0] = 0;
 		cx.ui.mp_lobby_host_pending = 1;
 		if lobby(cx, id).location == 0 {
-			MpSession::clear_player_records(cx);
-			layer::host_session(cx, player.view(), session.view());
+			NetSetupWindow::initialize_players(cx);
+			layer::host_game(cx, player.view(), session.view());
 			lobby(cx, id).result = 2;
 		} else {
 			// A room of GameSpy's hosted (0x00481cde on), only where the
@@ -826,13 +826,13 @@ impl MpLobby {
 			let peer = cx.ui.gamespy_peer;
 			if peer != 0 {}
 		}
-		dispatch::close(cx, id);
-		dispatch::end_modal(cx, id);
+		dispatch::hide(cx, id);
+		dispatch::release_modal(cx, id);
 	}
 
 	/// The list filled (0x00481e30): the LAN's hosts of this version,
 	/// filtered; then the lobby drawn and the time kept.
-	pub fn fill(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
 		let peer = cx.ui.gamespy_peer;
 		let (refreshing, location) = {
 			let l = lobby(cx, id);
@@ -843,7 +843,7 @@ impl MpLobby {
 			// is connected, which it never is.
 		}
 		let l = lobby(cx, id);
-		for k in 0..MpLobby::GAMES_MAX as usize {
+		for k in 0..NetLobbyWindow::GAMES_MAX as usize {
 			l.rooms[k].reset();
 			l.games[k].reset();
 			l.games_count = 0;
@@ -854,7 +854,7 @@ impl MpLobby {
 			// slots of the rest, and all after the list's end, emptied.
 			layer_state::hosts_expire(cx);
 			let mut more = true;
-			for k in 0..MpLobby::GAMES_MAX as i32 {
+			for k in 0..NetLobbyWindow::GAMES_MAX as i32 {
 				let mut host = None;
 				if more {
 					host = layer_state::host_reply(cx, k);
@@ -862,10 +862,10 @@ impl MpLobby {
 				}
 				if let Some(reply) = host {
 					let reported = MpGame::from_bytes(&reply);
-					let global = cx.ui.mp_lobby.id;
+					let global = cx.ui.net_lobby.id;
 					if reported.version_minor == VERSION_MINOR
 						&& reported.version_major == *VERSION_MAJOR.get()
-						&& !MpLobby::filtered(cx, global, &reported)
+						&& !NetLobbyWindow::filtered(cx, global, &reported)
 					{
 						let ping = layer_state::host_round_trip(cx, k) as i32;
 						let slot = &mut lobby(cx, id).games[k as usize];
@@ -881,7 +881,7 @@ impl MpLobby {
 			// GameSpy's rooms listed (0x00481fd2), only where the peer is
 			// connected, which it never is.
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 		let l = lobby(cx, id);
 		l.refreshed_at = civ3_core::timer::milliseconds();
 		if l.location != 0 {
@@ -910,8 +910,8 @@ impl MpLobby {
 		player.assign(&prefs_value(cx));
 		mp_session_address_copy(cx, name.view());
 		if lobby(cx, id).location == 0 {
-			let joining = cx.ui.mp_connecting.id;
-			let joined = MpJoining::run_listed(cx, joining, player.view(), selected);
+			let joining = cx.ui.connection_window.id;
+			let joined = ConnectionWindow::run_listed(cx, joining, player.view(), selected);
 			if joined == 0 {
 				return;
 			}
@@ -921,8 +921,8 @@ impl MpLobby {
 			// A room of GameSpy's joined (0x0048228c on), only where the
 			// peer is connected, which it never is.
 		}
-		dispatch::close(cx, id);
-		dispatch::end_modal(cx, id);
+		dispatch::hide(cx, id);
+		dispatch::release_modal(cx, id);
 	}
 
 	/// The chat's line sent (0x00482920): at most 0xb4 characters of the
@@ -931,7 +931,7 @@ impl MpLobby {
 	pub fn send_chat(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut line = FixedString::<260>::new();
 		let field = lobby(cx, id).chat_field.id;
-		let text = cx.ui.windows.part::<TextField>(field).text_bytes().to_vec();
+		let text = cx.ui.windows.part::<EditBox>(field).text_bytes().to_vec();
 		if cstr::view(&text).is_empty() {
 			return;
 		}
@@ -939,7 +939,7 @@ impl MpLobby {
 		let n = from.len().min(0xb4);
 		line.data_mut()[..n].copy_from_slice(&from[..n]);
 		line.data_mut()[n] = 0;
-		TextField::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
+		EditBox::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
 		// The line sent to the room (0x00482a09), only where GameSpy's peer
 		// is connected, which it never is.
 		let peer = cx.ui.gamespy_peer;
@@ -959,7 +959,7 @@ impl MpLobby {
 			let scroll = l.games_scroll.id;
 			ScrollBar::set_position(cx, scroll, place);
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The wheel (slot 0x80): the list under the pointer scrolled by a row.
@@ -972,12 +972,12 @@ impl MpLobby {
 			let at = cx.ui.windows.part::<ScrollBar>(scroll).position;
 			if delta > 0 {
 				if at > 0 {
-					dispatch::scroll_moved(cx, id, 0, at - 1);
+					dispatch::on_scrolling(cx, id, 0, at - 1);
 				}
 			} else {
 				let lines = (last - first + 0x100) % 0x100;
 				if at < lines {
-					dispatch::scroll_moved(cx, id, 0, at + 1);
+					dispatch::on_scrolling(cx, id, 0, at + 1);
 				}
 			}
 			return;
@@ -990,10 +990,10 @@ impl MpLobby {
 			let at = cx.ui.windows.part::<ScrollBar>(scroll).position;
 			if delta > 0 {
 				if at > 0 {
-					dispatch::scroll_moved(cx, id, 1, at - 1);
+					dispatch::on_scrolling(cx, id, 1, at - 1);
 				}
-			} else if at < count - MpLobby::ROWS {
-				dispatch::scroll_moved(cx, id, 1, at + 1);
+			} else if at < count - NetLobbyWindow::ROWS {
+				dispatch::on_scrolling(cx, id, 1, at + 1);
 			}
 		}
 	}
@@ -1040,15 +1040,15 @@ impl MpLobby {
 		// The column's value of a game.
 		let column = l.sort_column;
 		let value = |g: &MpGame| match column {
-			MpLobby::BY_TURNS => g.turns,
-			MpLobby::BY_RULES => g.rules,
-			MpLobby::BY_STATE => g.state,
-			MpLobby::BY_PLAYERS => g.players,
+			NetLobbyWindow::BY_TURNS => g.turns,
+			NetLobbyWindow::BY_RULES => g.rules,
+			NetLobbyWindow::BY_STATE => g.state,
+			NetLobbyWindow::BY_PLAYERS => g.players,
 			_ => g.ping,
 		};
 		loop {
 			let mut sorted = true;
-			for k in (0..MpLobby::GAMES_MAX as usize).rev() {
+			for k in (0..NetLobbyWindow::GAMES_MAX as usize).rev() {
 				let Some(b) = l.games.get(k + 1) else {
 					continue;
 				};
@@ -1056,14 +1056,14 @@ impl MpLobby {
 				if b.name.is_empty() || a.name.is_empty() {
 					continue;
 				}
-				let swap = if column == MpLobby::BY_NAME {
+				let swap = if column == NetLobbyWindow::BY_NAME {
 					let r = b.name.view().cmp(a.name.view());
 					if l.ascending != 0 {
 						r.is_lt()
 					} else {
 						r.is_gt()
 					}
-				} else if (MpLobby::BY_TURNS..=MpLobby::BY_PING).contains(&column) {
+				} else if (NetLobbyWindow::BY_TURNS..=NetLobbyWindow::BY_PING).contains(&column) {
 					let (x, y) = (value(a), value(b));
 					if l.ascending != 0 { y < x } else { x < y }
 				} else {
@@ -1150,9 +1150,9 @@ impl MpLobby {
 		let mut fallback = FixedString::<0x104>::new();
 		let mut player = FixedString::<0x104>::new();
 		if button == 4 {
-			dispatch::close(cx, id);
-			play_sound_effect(&mut cx.rules(), 1);
-			dispatch::end_modal(cx, id);
+			dispatch::hide(cx, id);
+			play_civ_sound(&mut cx.rules(), 1);
+			dispatch::release_modal(cx, id);
 			let peer = cx.ui.gamespy_peer;
 			if peer != 0 {
 				gamespy::peer_shutdown(cx);
@@ -1171,7 +1171,7 @@ impl MpLobby {
 		// Name, whose name is made in the frame too.
 		let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
 		GamePopup::construct(cx, popup);
-		MpLobby::direct_ip(cx, id, popup, &mut fallback, &mut player);
+		NetLobbyWindow::direct_ip(cx, id, popup, &mut fallback, &mut player);
 		GamePopup::destruct(cx, popup);
 		cx.ui.windows.free(cx.es, popup);
 	}
@@ -1188,7 +1188,7 @@ impl MpLobby {
 		let last = prefs::read_string(&mut cx.rules(), STR_DIRECT_IP_KEY, STR_NONE, 0);
 		cx.es.entered_text[0].assign(&last);
 		let script = cx.ui.script_path.view().to_vec();
-		Popup::form_set_text(
+		BasePopup::form_set_text(
 			cx,
 			popup,
 			&script,
@@ -1198,7 +1198,7 @@ impl MpLobby {
 			0x44,
 			None,
 		);
-		if Popup::show(cx, popup, 0, None) != 0 || cx.es.entered_text[0].is_empty() {
+		if BasePopup::exec(cx, popup, 0, None) != 0 || cx.es.entered_text[0].is_empty() {
 			return;
 		}
 		let address = cx.es.entered_text[0].view().to_vec();
@@ -1209,16 +1209,16 @@ impl MpLobby {
 		fallback.append(&label(cx, labels::PLAYER_WORD));
 		read_net_name(cx, fallback.view());
 		player.assign(&prefs_value(cx));
-		let joining = cx.ui.mp_connecting.id;
+		let joining = cx.ui.connection_window.id;
 		let address = cx.es.entered_text[0].view().to_vec();
-		if MpJoining::connect_direct(cx, joining, player.view(), &address) != 0 {
+		if ConnectionWindow::show_ip(cx, joining, player.view(), &address) != 0 {
 			lobby(cx, id).result = 2;
 		} else {
 			lobby(cx, id).result = 0;
 			show_popup(cx, popup, STR_MP_CONNECT_FAILED, -1, None, 0);
 		}
-		dispatch::close(cx, id);
-		dispatch::end_modal(cx, id);
+		dispatch::hide(cx, id);
+		dispatch::release_modal(cx, id);
 	}
 }
 
@@ -1226,12 +1226,12 @@ impl MpLobby {
 /// initialisers: the constructor, and atexit given the static destructor,
 /// whose result it returns.
 pub fn mp_lobby_static_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.mp_lobby.id;
-	MpLobby::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpLobbyStaticDestroy);
+	let id = cx.ui.net_lobby.id;
+	NetLobbyWindow::construct(cx, id);
+	at_exit(cx, ExitDestroyer::NetLobbyWindowStaticDestroy);
 }
 
 pub fn mp_lobby_static_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.mp_lobby.id;
-	MpLobby::destruct(cx, id);
+	let id = cx.ui.net_lobby.id;
+	NetLobbyWindow::destruct(cx, id);
 }

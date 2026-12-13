@@ -1,9 +1,9 @@
 //! Who holds a tile: the owners of the city, the building and the units at
 //! (x, y), and the count of the units there that pass a filter.
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::map::Tile;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::units::Stack;
 use crate::state::{GameState, scenario};
 use crate::unit::{TileUnits, Unit, UnitRef, find_unit};
@@ -39,7 +39,7 @@ fn visible_to(gs: &GameState, u: UnitRef, player: i32) -> bool {
 /// that hold only the game's state for reading ask it here.
 fn owner_seen(gs: &GameState, u: UnitRef, player: i32) -> i32 {
 	let owner = gs.units[u].owner;
-	if ability_of(gs, u, UnitType::HIDDEN_NATIONALITY)
+	if ability_of(gs, u, UnitPrototype::HIDDEN_NATIONALITY)
 		&& player != -1
 		&& player != BARBARIANS
 		&& player != owner
@@ -64,7 +64,7 @@ fn occupies(
 		return false;
 	}
 	let owner = gs.units[u].owner;
-	if ability_of(gs, u, UnitType::HIDDEN_NATIONALITY)
+	if ability_of(gs, u, UnitPrototype::HIDDEN_NATIONALITY)
 		&& player != -1
 		&& player != BARBARIANS
 		&& player != owner
@@ -89,7 +89,7 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 	let r#in = |gs: &GameState, id: i32| id == -1 || gs.units[u].container == id;
 	let action = |gs: &GameState| {
 		let word = scenario::unit_type(gs, t).actions[(a as u32 >> 28) as usize];
-		word & a as u32 & UnitType::ACTION_BITS != 0
+		word & a as u32 & UnitPrototype::ACTION_BITS != 0
 	};
 	let attack = |gs: &mut GameState| Unit::attack_strength(gs, u) > 0;
 	let defence = |gs: &mut GameState| Unit::defence_strength(gs, u) > 0;
@@ -103,7 +103,7 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 		0x02 => b2i(seen(gs, b) && strategy(gs)),
 		0x03 => b2i(seen(gs, b)
 			&& strategy(gs)
-			&& gs.units[u].escorted_unit() == -1
+			&& gs.units[u].protected_unit() == -1
 			&& gs.units[u].container == -1),
 		0x04 => b2i(of_class(gs) && seen(gs, a) && (attack(gs) || defence(gs))),
 		0x05 => b2i(of_class(gs) && seen(gs, a) && attack(gs)),
@@ -121,10 +121,10 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 			}
 			let more = |gs: &GameState| {
 				let owner = gs.units[u].owner;
-				Player::count_wonders_with_small_flag(gs, owner, CARRIES_ONE_MORE, None) > 0
+				Leader::count_wonders_with_small_flag(gs, owner, CARRIES_ONE_MORE, None) > 0
 			};
 			let capacity = scenario::unit_type(gs, t).capacity;
-			if ability(gs, UnitType::ARMY) && more(gs) {
+			if ability(gs, UnitPrototype::ARMY) && more(gs) {
 				return (capacity as u32 + 1) as i32;
 			}
 			capacity
@@ -134,17 +134,17 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 		0x0c => b2i(seen(gs, d) && r#in(gs, b) && ability(gs, a as u32)),
 		0x0d => b2i(seen(gs, b)
 			&& r#in(gs, a)
-			&& ability(gs, UnitType::AMPHIBIOUS)
+			&& ability(gs, UnitPrototype::AMPHIBIOUS)
 			&& attack(gs)
-			&& (gs.units[u].status & 4 == 0 || ability(gs, UnitType::BLITZ))),
-		0x0e => b2i(seen(gs, b) && gs.units[u].state == a),
+			&& (gs.units[u].status & 4 == 0 || ability(gs, UnitPrototype::BLITZ))),
+		0x0e => b2i(seen(gs, b) && gs.units[u].orders == a),
 		0x0f | 0x10 => b2i(seen(gs, b) && action(gs)),
-		0x11 => b2i(seen(gs, a) && gs.units[u].unknown_22c != 0),
-		0x12 => b2i(seen(gs, a) && ability(gs, UnitType::KING)),
-		0x13 => b2i(seen(gs, a) && ability(gs, UnitType::FLAG_UNIT)),
-		0x14 => b2i(seen(gs, b) && r#in(gs, a) && ability(gs, UnitType::FLAG_UNIT)),
-		0x15 => b2i(seen(gs, a) && gs.units[u].captive_race != -1),
-		0x16 => b2i(seen(gs, b) && r#in(gs, a) && gs.units[u].captive_race != -1),
+		0x11 => b2i(seen(gs, a) && gs.units[u].battle.network_action_lock != 0),
+		0x12 => b2i(seen(gs, a) && ability(gs, UnitPrototype::KING)),
+		0x13 => b2i(seen(gs, a) && ability(gs, UnitPrototype::FLAG_UNIT)),
+		0x14 => b2i(seen(gs, b) && r#in(gs, a) && ability(gs, UnitPrototype::FLAG_UNIT)),
+		0x15 => b2i(seen(gs, a) && gs.units[u].princess_race != -1),
+		0x16 => b2i(seen(gs, b) && r#in(gs, a) && gs.units[u].princess_race != -1),
 		_ => 0,
 	}
 }
@@ -158,8 +158,9 @@ impl Unit {
 	}
 }
 
-/// map::count_units_at on its tile, 0 for no unit.
-pub fn count_at(
+/// The Unit* overload of stack_check uses the tile under the unit.
+/// An empty slot has no stack.
+pub fn count_units_in_stack(
 	gs: &mut GameState,
 	u: Option<UnitRef>,
 	filter: u32,
@@ -185,7 +186,7 @@ pub fn city_owner_at(gs: &GameState, x: i32, y: i32) -> i32 {
 /// The owner of the colony (or other building) there.
 pub fn building_owner_at(gs: &GameState, x: i32, y: i32) -> i32 {
 	let map = &gs.scenario.map;
-	gs.tiles[map.tile_at(gs, x, y)].building_owner(gs)
+	gs.tiles[map.tile_at(gs, x, y)].satellite_owner(gs)
 }
 
 /// The owner of the first unit there that a combat would meet, one with an
@@ -234,13 +235,13 @@ pub fn occupier_at(gs: &GameState, x: i32, y: i32, player: i32, by_sight: bool) 
 	let list = &gs.tile_units;
 	let mut next = 0;
 	let t = map.tile_at(gs, x, y);
-	let mut slot = step(list, gs.tiles[t].unit(), &mut next);
+	let mut slot = step(list, gs.tiles[t].stack_index(), &mut next);
 	while slot != -1 {
 		if let Some(u) = find_unit(&gs.unit_list, slot)
 			&& (!by_sight || player == -1 || visible_to(gs, u, player))
 		{
 			let owner = gs.units[u].owner;
-			if ability_of(gs, u, UnitType::HIDDEN_NATIONALITY)
+			if ability_of(gs, u, UnitPrototype::HIDDEN_NATIONALITY)
 				&& player != -1
 				&& player != BARBARIANS
 				&& player != owner
@@ -293,7 +294,7 @@ pub(crate) fn holder_of(
 	let walk = || {
 		let mut found = NONE;
 		let mut next = 0;
-		let mut slot = step(list, here.unit(), &mut next);
+		let mut slot = step(list, here.stack_index(), &mut next);
 		while slot != -1 {
 			if let Some(u) = find_unit(&gs.unit_list, slot)
 				&& seen(u)
@@ -315,23 +316,23 @@ pub(crate) fn holder_of(
 		} else {
 			NONE
 		};
-		if found == NONE && here.has_building() {
-			here.building_owner(gs)
+		if found == NONE && here.has_satellite() {
+			here.satellite_owner(gs)
 		} else {
 			found
 		}
 	};
 	if result == NONE {
 		let camp_of = if player == -1 { 0 } else { player as u32 };
-		if here.has_camp(camp_of) {
+		if here.has_barbarian_camp(camp_of) {
 			return BARBARIANS;
 		}
 	}
 	result
 }
 
-/// The units at (x, y) that pass a filter of three arguments, or with some
-/// filters what they carry. The walk's next slot is in y's argument slot.
+/// The coordinate overload of stack_check counts matching units or, for
+/// some filters, their cargo. The walk's next slot reuses the y argument.
 pub fn count_units_at(
 	gs: &mut GameState,
 	x: i32,

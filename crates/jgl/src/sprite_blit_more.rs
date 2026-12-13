@@ -9,13 +9,13 @@ use crate::blit::{
 	self, PAST_SPRITE, Reads, Scale, Source, lend, load16_within, store16, store16_within,
 };
 use crate::palette::{
-	Global, PaletteHolder, PaletteRef, global_jgl_palette, global_palette, rgb555,
+	Global, JglPaletteRef, PaletteHolder, global_jgl_palette, global_palette, rgb555,
 };
 use crate::rect::Rect;
-use crate::sprite::{self, Sprite, SpriteRef};
+use crate::sprite::{self, JglSprite, JglSpriteRef};
 use crate::sprite_draw::{BAD_BITS, NO_PALETTE, NO_PIXELS, OK};
 use crate::state::JglState;
-use crate::surface::{self, PixelAt, SurfaceRef};
+use crate::surface::{self, JglBufferRef, PixelAt};
 
 const BAD_FORMAT: u32 = 1;
 const PAST_END: u32 = 0x1b;
@@ -26,9 +26,9 @@ const MAGENTA: u16 = 0x7c1f;
 
 /// The sprite's palette, or the global holder's, which the originals take
 /// without asking whether there is a holder. Its table of 16-bit pixels is
-/// of the surface's format, which is RGB555 (SurfaceFormat): the originals'
+/// of the surface's format, which is RGB555 (BufferFormat): the originals'
 /// error for another format is left out.
-fn palette_of(jgl: &mut JglState, sprite: SpriteRef, global: Global) -> Option<PaletteRef> {
+fn palette_of(jgl: &mut JglState, sprite: JglSpriteRef, global: Global) -> Option<JglPaletteRef> {
 	sprite::live(jgl, sprite)
 		.palette
 		.or_else(|| global_jgl_palette(global))
@@ -37,8 +37,8 @@ fn palette_of(jgl: &mut JglState, sprite: SpriteRef, global: Global) -> Option<P
 /// The sprite's rectangle at (x, y) clipped to the surface's clip.
 fn clipped(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
-	surface: SurfaceRef,
+	sprite: JglSpriteRef,
+	surface: JglBufferRef,
 	x: i32,
 	y: i32,
 ) -> Option<Rect> {
@@ -56,7 +56,7 @@ fn clipped(
 }
 
 /// The sprite's own pixels, which these draws read.
-fn heap(jgl: &JglState, sprite: SpriteRef) -> &[u8] {
+fn heap(jgl: &JglState, sprite: JglSpriteRef) -> &[u8] {
 	jgl.sprites
 		.get(sprite)
 		.expect("a drawn sprite is live")
@@ -109,8 +109,8 @@ fn blend(
 /// An 8-bit sprite onto an 8-bit surface: its indices below `transparent`.
 fn draw_8_to_8_from(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
-	surface: Option<SurfaceRef>,
+	sprite: JglSpriteRef,
+	surface: Option<JglBufferRef>,
 	x: i32,
 	y: i32,
 	transparent: u8,
@@ -128,8 +128,8 @@ fn draw_8_to_8_from(
 /// `pixel` is made of the scale and draws each of its pixels.
 fn walk_8_to_8<P: FnMut(u8, &mut [u8], u32)>(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
-	surface: Option<SurfaceRef>,
+	sprite: JglSpriteRef,
+	surface: Option<JglBufferRef>,
 	x: i32,
 	y: i32,
 	pixel: impl FnOnce(&Scale) -> P,
@@ -137,9 +137,7 @@ fn walk_8_to_8<P: FnMut(u8, &mut [u8], u32)>(
 	let Some(onto) = surface else {
 		return NO_PIXELS;
 	};
-	if sprite::live(jgl, sprite).pixels.is_none()
-		|| surface::live(jgl, onto).lock_pixels().is_none()
-	{
+	if sprite::live(jgl, sprite).pixels.is_none() || surface::live(jgl, onto).get_data().is_none() {
 		return NO_PIXELS;
 	}
 	let scale = Scale::new(jgl);
@@ -168,12 +166,12 @@ fn walk_8_to_8<P: FnMut(u8, &mut [u8], u32)>(
 	OK
 }
 
-impl Sprite {
+impl JglSprite {
 	/// An 8-bit sprite onto an 8-bit surface, but its indices 0xfe and 0xff.
 	pub fn draw_8_to_8(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 	) -> u32 {
@@ -181,10 +179,10 @@ impl Sprite {
 	}
 
 	/// The same but for its index 0xff alone (sprite slot 0x5c's).
-	pub fn draw_direct_8_to_8(
+	pub fn draw_254_8_to_8(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 	) -> u32 {
@@ -196,10 +194,10 @@ impl Sprite {
 	/// `colour` where the sprite has an index below 0xfe. Scaled, the
 	/// original loads `colour` into al and then clears eax before each row,
 	/// so its scaled walks draw the shape in index 0.
-	pub fn draw_keyed_8_to_8(
+	pub fn draw_mono_8_to_8(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		colour: u8,
@@ -217,15 +215,15 @@ impl Sprite {
 	/// Sprite slot 0x50: an 8-bit sprite and an 8-bit alpha sprite of its
 	/// size onto a 16-bit surface. The palette is the sprite's for the draw
 	/// alone.
-	pub fn do_draw_alpha(
+	pub fn do_draw_antialiased(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		alpha: Option<SpriteRef>,
-		under: Option<SurfaceRef>,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		alpha: Option<JglSpriteRef>,
+		under: Option<JglBufferRef>,
+		onto: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);
@@ -233,11 +231,11 @@ impl Sprite {
 		if surface::live(jgl, under).format().bits != 16 {
 			return BAD_BITS;
 		}
-		if sprite::live(jgl, sprite).bit_depth() != 8 {
+		if sprite::live(jgl, sprite).color_depth() != 8 {
 			return BAD_BITS;
 		}
 		let alpha = alpha.expect("an alpha draw's alpha sprite is given");
-		if sprite::live(jgl, alpha).bit_depth() != 8 {
+		if sprite::live(jgl, alpha).color_depth() != 8 {
 			return BAD_BITS;
 		}
 		let s = sprite::live(jgl, sprite);
@@ -245,7 +243,7 @@ impl Sprite {
 		if palette.is_some() {
 			s.palette = palette;
 		}
-		let result = Self::draw_alpha_8_to_16(jgl, sprite, alpha, under, onto, x, y, global);
+		let result = Self::draw_antialiased_8_to_16(jgl, sprite, alpha, under, onto, x, y, global);
 		sprite::live(jgl, sprite).palette = own;
 		result
 	}
@@ -257,37 +255,37 @@ impl Sprite {
 	/// locked. The alpha sprite is walked with the sprite's pitch, and `onto`
 	/// with `under`'s: reads past a smaller alpha sprite yield alpha 0xff, and
 	/// writes past `onto`'s pixels are ignored.
-	pub fn draw_alpha_8_to_16(
+	pub fn draw_antialiased_8_to_16(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		alpha: SpriteRef,
-		under: SurfaceRef,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		alpha: JglSpriteRef,
+		under: JglBufferRef,
+		onto: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		global: Global,
 	) -> u32 {
 		let Some(palette) = palette_of(jgl, sprite, global) else {
-			surface::live(jgl, under).unlock(1);
+			surface::live(jgl, under).release_data(1);
 			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 		let to_pitch = surface::live(jgl, under).pitch();
 		let table = rgb555(jgl, palette);
 		let Some(r) = clipped(jgl, sprite, under, x, y) else {
-			surface::live(jgl, under).unlock(1);
+			surface::live(jgl, under).release_data(1);
 			return OK;
 		};
 		let (left, top) = (r.left as u32, r.top as u32);
 		let offset = (top - (y as u32)) * from_pitch - (x as u32) + left;
 		let (mut from, mut through) = (offset, offset);
 		let PixelAt(at) = surface::live(jgl, under)
-			.bits16()
+			.get_data_16()
 			.expect("an alpha draw's surface under it has pixels");
 		let mut from_under = at + 2 * (to_pitch * top + left);
 		let onto = onto.expect("an alpha draw's surface is given");
 		let PixelAt(at) = surface::live(jgl, onto)
-			.bits16()
+			.get_data_16()
 			.expect("an alpha draw's surface has pixels");
 		let mut to = at + 2 * (to_pitch * top + left);
 		let rows = (r.bottom as u32) - top;
@@ -339,7 +337,7 @@ impl Sprite {
 				to += to_next;
 			}
 		});
-		surface::live(jgl, under).unlock(2);
+		surface::live(jgl, under).release_data(2);
 		OK
 	}
 
@@ -351,14 +349,14 @@ impl Sprite {
 	/// them or (past the bounds) at a null pointer's offsets, where the
 	/// original writes out of bounds: only in-bounds pixels are drawn, and
 	/// reads past a smaller mask yield alpha 0xff.
-	pub fn do_draw_masked(
+	pub fn do_draw_with_alpha(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		mask: Option<SpriteRef>,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		mask: Option<JglSpriteRef>,
+		surface: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 	) -> u32 {
 		let surface = surface.expect("a masked draw's surface is given");
 		let s = surface::live(jgl, surface);
@@ -368,15 +366,15 @@ impl Sprite {
 		if s.format().bits != 16 {
 			return BAD_BITS;
 		}
-		if sprite::live(jgl, sprite).bit_depth() != 8 {
+		if sprite::live(jgl, sprite).color_depth() != 8 {
 			return BAD_BITS;
 		}
 		let mask = mask.expect("a masked draw's mask is given");
-		if sprite::live(jgl, mask).bit_depth() != 8 {
+		if sprite::live(jgl, mask).color_depth() != 8 {
 			return BAD_BITS;
 		}
 		let skip = surface::live(jgl, surface).width() - (sprite::live(jgl, sprite).width as u32);
-		let to = surface::live(jgl, surface).pixel(x, y);
+		let to = surface::live(jgl, surface).get_data_at(x, y);
 		let dc = surface::live(jgl, surface).dc;
 		let s = sprite::live(jgl, sprite);
 		let own = s.palette;
@@ -460,15 +458,15 @@ impl Sprite {
 	}
 
 	/// Sprite slot 0x8c: the palette is the sprite's for the draw alone.
-	pub fn do_draw_blended(
+	pub fn do_draw_civ3_units(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		under: Option<SurfaceRef>,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		under: Option<JglBufferRef>,
+		onto: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		shades: &[u16],
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);
@@ -477,24 +475,24 @@ impl Sprite {
 		if palette.is_some() {
 			s.palette = palette;
 		}
-		let result = Self::draw_blended_8_to_16(jgl, sprite, under, x, y, shades, onto, global);
+		let result = Self::draw_civ3_units_8_to_16(jgl, sprite, under, x, y, shades, onto, global);
 		sprite::live(jgl, sprite).palette = own;
 		result
 	}
 
 	/// Sprite slot 0x88: the same scaled, where x and y scale alike.
-	pub fn do_draw_blended_scaled(
+	pub fn do_draw_civ3_units_scaled(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		under: Option<SurfaceRef>,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		under: Option<JglBufferRef>,
+		onto: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		scale_x: i32,
 		scale_y: i32,
 		unit: i32,
 		shades: &[u16],
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		if scale_x != scale_y {
@@ -506,7 +504,7 @@ impl Sprite {
 		if palette.is_some() {
 			s.palette = palette;
 		}
-		let result = Self::draw_blended_scaled_8_to_16(
+		let result = Self::draw_civ3_units_scaled_8_to_16(
 			jgl, sprite, under, x, y, scale_x, unit, shades, onto, global,
 		);
 		sprite::live(jgl, sprite).palette = own;
@@ -516,52 +514,52 @@ impl Sprite {
 	/// The blended draw, unscaled: a scaled one unlocks `under` twice and
 	/// draws nothing. `onto` is locked for nothing first, and walked with
 	/// `under`'s pitch from its first row on.
-	pub fn draw_blended_8_to_16(
+	pub fn draw_civ3_units_8_to_16(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		under: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		under: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		shades: &[u16],
-		onto: Option<SurfaceRef>,
+		onto: Option<JglBufferRef>,
 		global: Global,
 	) -> u32 {
 		let Some(onto) = onto else {
 			return NO_PIXELS;
 		};
-		surface::live(jgl, onto).bits16();
+		surface::live(jgl, onto).get_data_16();
 		let Some(under) = under else {
 			return NO_PIXELS;
 		};
 		if sprite::live(jgl, sprite).pixels.is_none()
-			|| surface::live(jgl, under).lock_pixels().is_none()
+			|| surface::live(jgl, under).get_data().is_none()
 		{
 			return NO_PIXELS;
 		}
 		let Some(palette) = palette_of(jgl, sprite, global) else {
-			surface::live(jgl, under).unlock(1);
+			surface::live(jgl, under).release_data(1);
 			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
 		let to_pitch = surface::live(jgl, under).pitch();
 		let table = rgb555(jgl, palette);
 		if !Scale::new(jgl).unscaled() {
-			surface::live(jgl, under).unlock(2);
+			surface::live(jgl, under).release_data(2);
 			return OK;
 		}
 		let Some(r) = clipped(jgl, sprite, under, x, y) else {
-			surface::live(jgl, under).unlock(1);
+			surface::live(jgl, under).release_data(1);
 			return OK;
 		};
 		let (left, top) = (r.left as u32, r.top as u32);
 		let mut from = (top - (y as u32)) * from_pitch - (x as u32) + left;
 		let PixelAt(at) = surface::live(jgl, under)
-			.bits16()
+			.get_data_16()
 			.expect("a blended draw's surface under it has pixels");
 		let mut from_under = at + 2 * (to_pitch * top + left);
 		let onto_pitch = surface::live(jgl, onto).pitch();
 		let PixelAt(at) = surface::live(jgl, onto)
-			.bits16()
+			.get_data_16()
 			.expect("a blended draw's surface has pixels");
 		let mut to = at + 2 * (onto_pitch * top + left);
 		let rows = (r.bottom as u32) - top;
@@ -602,7 +600,7 @@ impl Sprite {
 				to += to_next;
 			}
 		});
-		surface::live(jgl, under).unlock(2);
+		surface::live(jgl, under).release_data(2);
 		OK
 	}
 
@@ -614,22 +612,22 @@ impl Sprite {
 	/// unlocks nothing. `onto` is walked with `under`'s pitch. At the exe's
 	/// one scale, a half, the walk stays within the sprite; at others it runs
 	/// past its pixels, where out-of-bounds reads yield index 0xff.
-	pub fn draw_blended_scaled_8_to_16(
+	pub fn draw_civ3_units_scaled_8_to_16(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		under: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		under: Option<JglBufferRef>,
 		x: i32,
 		y: i32,
 		scale: i32,
 		unit: i32,
 		shades: &[u16],
-		onto: Option<SurfaceRef>,
+		onto: Option<JglBufferRef>,
 		global: Global,
 	) -> u32 {
 		let Some(onto) = onto else {
 			return NO_PIXELS;
 		};
-		let onto_pixels = surface::live(jgl, onto).bits16();
+		let onto_pixels = surface::live(jgl, onto).get_data_16();
 		let mut s = Scale::new(jgl);
 		s.unit = unit;
 		let ratios = blit::Ratios::new(&s);
@@ -641,11 +639,11 @@ impl Sprite {
 		let (scaled, _, _) = blit::scaled_rect(width, height, x, y, ratios);
 		let under = under.expect("a blended draw's surface under it is given");
 		let Some(r) = blit::clip(surface::live(jgl, under), scaled) else {
-			surface::live(jgl, under).unlock(1);
+			surface::live(jgl, under).release_data(1);
 			return OK;
 		};
 		let Some(palette) = palette_of(jgl, sprite, global) else {
-			surface::live(jgl, under).unlock(1);
+			surface::live(jgl, under).release_data(1);
 			return NO_PALETTE;
 		};
 		let from_pitch = sprite::live(jgl, sprite).pitch as u32;
@@ -654,7 +652,7 @@ impl Sprite {
 		let offset = 2 * (to_pitch * to_top + to_left);
 		let mut from = 0u32;
 		let PixelAt(at) = surface::live(jgl, under)
-			.bits16()
+			.get_data_16()
 			.expect("a blended draw's surface under it has pixels");
 		let mut from_under = at + offset;
 		let mut to = onto_pixels.expect("a blended draw's surface has pixels").0 + offset;

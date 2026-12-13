@@ -1,34 +1,33 @@
 //! The cultural advisor's screen (F5).
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::advisor_base::Advisor;
-use crate::controls::Button;
-use crate::map_view::MapViewHolder;
+use crate::advisor_base::AdvisorChild;
+use crate::controls::FlatButton;
+use crate::map_view::MiniMapHolder;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-/// `civ3::ui::CultureAdvisor` (vtable culture_advisor_vtable, 0x0066bbc0;
+/// `CultureWin` (vtable culture_advisor_vtable, 0x0066bbc0;
 /// its surface's culture_advisor_part_vtable, 0x0066bbac), 0x83c4 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
 pub struct CultureAdvisor {
 	#[hash(skip)]
-	pub advisor: Advisor,
+	pub advisor: AdvisorChild,
 	/// 0x05b8, #CULTURE_ADVISOR
 	pub labels: [FixedString<0x104>; 30],
 	/// 0x2430, #CULTURE_ADVISOR_BUTTONS
 	pub button_text: [FixedString<0x104>; 4],
-	/// 0x2840, cleared on initialization
-	pub unknown_2840: u8,
-	pub pad1: [u8; 0x2944 - 0x2841],
+	/// 0x2840, the same buffer as TradeAdvisor::tip_text, only cleared here
+	pub unused_tip_text: FixedString<0x104>,
 	/// 0x2944
 	#[hash(skip)]
-	pub row_font: Option<DrawingFontRef>,
+	pub row_font: Option<FontRef>,
 	/// 0x2948, the first row shown
 	pub first_city: i32,
 	/// 0x294c
@@ -65,13 +64,13 @@ pub struct CultureAdvisor {
 	pub keeps_art: u8,
 	/// 0x31cc
 	#[hash(skip)]
-	pub unused_buttons: [Embedded<Button>; 4],
+	pub unused_buttons: [Embedded<FlatButton>; 4],
 	/// 0x4d1c
 	#[hash(skip)]
-	pub view_button: Embedded<Button>,
+	pub view_button: Embedded<FlatButton>,
 	/// 0x53f0
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x5ac4, the map's frame (left, top, right, bottom, twice)
 	pub map_frame: [i32; 8],
 	/// 0x5ae4
@@ -80,7 +79,7 @@ pub struct CultureAdvisor {
 	pub building_boxes: [UiRect; 7],
 	/// 0x5bd4
 	#[hash(skip)]
-	pub regions: RegionMap,
+	pub regions: Spot,
 	/// 0x5c34, the arrow's dot, of the heap
 	#[hash(skip)]
 	pub arrow: Option<SpriteRef>,
@@ -93,7 +92,7 @@ pub struct CultureAdvisor {
 	pub view_icons: Option<Vec<SpriteRef>>,
 	/// 0x5c40, the advisors' map, by the window that holds it
 	#[hash(skip)]
-	pub map: Option<MapViewHolder>,
+	pub map: Option<MiniMapHolder>,
 	/// 0x5c44
 	#[hash(skip)]
 	pub rows_bar: Embedded<ScrollBar>,
@@ -109,17 +108,16 @@ impl CultureAdvisor {
 impl WindowClass for CultureAdvisor {
 	const CLASS: ClassId = ClassId::CultureAdvisor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let unused_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let view_button = windows.make::<Button>(es);
-		let close_button = windows.make::<Button>(es);
+		let unused_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let view_button = windows.make::<FlatButton>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let rows_bar = windows.make::<ScrollBar>(es);
 		let buildings_bar = windows.make::<ScrollBar>(es);
 		Self {
-			advisor: Advisor::zeroed(windows, es),
+			advisor: AdvisorChild::zeroed(windows, es),
 			labels: [FixedString::new(); 30],
 			button_text: [FixedString::new(); 4],
-			unknown_2840: 0,
-			pad1: [0; 0x2944 - 0x2841],
+			unused_tip_text: FixedString::new(),
 			row_font: None,
 			first_city: 0,
 			city_count: 0,
@@ -144,7 +142,7 @@ impl WindowClass for CultureAdvisor {
 			map_frame: [0; 8],
 			row_boxes: [UiRect::default(); 8],
 			building_boxes: [UiRect::default(); 7],
-			regions: RegionMap::default(),
+			regions: Spot::default(),
 			arrow: None,
 			meter: None,
 			view_icons: None,

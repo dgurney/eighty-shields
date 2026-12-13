@@ -6,38 +6,37 @@
 use civ3_base::{Fields, FixedString, Handle, Vtable};
 use civ3_engine::arena::ArenaAt;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
-use civ3_engine::regions::{RegionMap, WindowId};
+use civ3_engine::pcx::Buffer;
+use civ3_engine::regions::{Spot, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_game::list_classes::NodeStore;
-use civ3_game::player::TripleList;
+use civ3_game::player::OfferList;
 
-use crate::engine::form::Form;
-use crate::leader_art::LeaderArt;
-use crate::text_field::TextField;
+use crate::engine::form::GraphicWindow;
+use crate::leader_art::CivHead;
+use crate::text_field::EditBox;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// A tradable item's name (the original's label pointer): none (null, which the
 /// text buffer's check takes as its start), the item's generated name (the
-/// original's -1, `TradableItem::generated_name`), or a line of the text
+/// original's -1, `NegotiableItem::generated_name`), or a line of the text
 /// buffer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TradableLabel {
+pub enum NegotiableLabel {
 	#[default]
 	None,
 	Generated,
 	Named(ArenaAt),
 }
-civ3_base::pointer_layout!(TradableLabel);
+civ3_base::pointer_layout!(NegotiableLabel);
 
-/// `civ3::TradableItem`, 0x0c bytes (C3X's TradableItem): an item of one of
-/// the screen's lists of what can be traded.
+/// An item in the diplomacy window's list of possible trades.
 #[derive(Fields, Clone, Copy, Debug, Default)]
 #[save(none)]
-pub struct TradableItem {
+pub struct NegotiableItem {
 	/// 0x00, its name, where the list has one
 	#[hash(skip)]
-	pub label: TradableLabel,
+	pub label: NegotiableLabel,
 	/// 0x04, the player has it to trade
 	pub ours: u8,
 	/// 0x05, and can trade it
@@ -46,69 +45,67 @@ pub struct TradableItem {
 	pub theirs: u8,
 	/// 0x07
 	pub theirs_tradable: u8,
-	/// 0x08, the sides that have it on the table (DiplomacyForm::by_them,
+	/// 0x08, the sides that have it on the table (DiplomacyWindow::by_them,
 	/// by_us)
 	pub offered: u32,
 }
 
-impl TradableItem {
+impl NegotiableItem {
 	pub const SIZE: u32 = 0xc;
 }
 
-pub type MessageNodeRef = Handle<MessageNode>;
+/// A dialogue choice stores the message, its argument, and its line count.
+pub type CommentInfo = [i32; 3];
+pub type CommentNodeRef = Handle<CommentNode>;
 
-/// `civ3::ui::MessageNode` (message_node_vtable, 0x0066c250): the screen's
-/// own copy of the rules' TripleNode, a node of the player's choices: a
-/// message, its argument and the lines it takes, linked both ways.
+/// `CLLNode<CommentInfo>` links the player's dialogue choices.
 #[derive(Fields, Clone, Copy, Debug, Default)]
 #[save(none)]
-pub struct MessageNode {
+pub struct CommentNode {
 	pub vtable: Vtable,
 	/// 0x04
-	pub item: [i32; 3],
+	pub item: CommentInfo,
 	/// 0x10
 	#[hash(skip)]
-	pub next: Option<MessageNodeRef>,
+	pub next: Option<CommentNodeRef>,
 	/// 0x14
 	#[hash(skip)]
-	pub prev: Option<MessageNodeRef>,
+	pub prev: Option<CommentNodeRef>,
 }
 
-impl MessageNode {
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MESSAGE_NODE_VTABLE);
+impl CommentNode {
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(COMMENT_NODE_VTABLE);
 }
 
-/// `civ3::ui::MessageList` (message_list_vtable, 0x0066c24c): the screen's
-/// own copy of the rules' TripleList, the player's choices. It keeps its
-/// nodes, and its links are handles into them.
+/// `CLinkList<CommentInfo>` keeps the dialogue choices in display order.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct MessageList {
+pub struct CommentList {
 	pub vtable: Vtable,
 	/// 0x04
 	pub count: i32,
 	/// 0x08
 	#[hash(skip)]
-	pub head: Option<MessageNodeRef>,
+	pub head: Option<CommentNodeRef>,
 	/// 0x0c
 	#[hash(skip)]
-	pub tail: Option<MessageNodeRef>,
+	pub tail: Option<CommentNodeRef>,
 	/// The list's nodes, which only it points to.
 	#[hash(skip)]
-	pub nodes: NodeStore<MessageNode>,
+	pub nodes: NodeStore<CommentNode>,
 }
 
-impl MessageList {
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(MESSAGE_LIST_VTABLE);
+impl CommentList {
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(COMMENT_LIST_VTABLE);
 }
 
-/// `civ3::DiplomacyForm` (vtable diplomacy_form_vtable, 0x0066c0d8; its
-/// surface's diplomacy_form_surface_vtable, 0x0066c0c4), 0x3a14 bytes.
+/// `DiplomacyWin` (vtable diplomacy_window_vtable, 0x0066c0d8; its
+/// surface's diplomacy_window_surface_vtable, 0x0066c0c4), 0x3a14 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct DiplomacyForm {
+pub struct DiplomacyWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, the paths its pictures and words were read from last
 	/// (`Path`), which a load reads again only where the scenario resolves
 	/// them otherwise
@@ -121,7 +118,7 @@ pub struct DiplomacyForm {
 	// Set as the screen draws itself whole, and as a part is drawn again: by
 	// a move of the mouse the player's choices, their list, ours, the table
 	// and the expressions, and the advisor's words at each step of their
-	// fade. The idle (DiplomacyForm::show_drawn) puts those on the screen
+	// fade. The idle (DiplomacyWindow::show_drawn) puts those on the screen
 	// and clears them.
 	/// 0x0ea0
 	pub drawn: u8,
@@ -192,7 +189,7 @@ pub struct DiplomacyForm {
 	/// 0x0ef0, timeGetTime's as the leader's art was drawn last, which its
 	/// next draw takes
 	pub leader_time: u32,
-	/// 0x0ef4, 1 from the AI's answer (DiplomacyForm::ai_answer), else 0
+	/// 0x0ef4, 1 from the AI's answer (DiplomacyWindow::advisor_assess_deal), else 0
 	pub advice_stays: i32,
 	/// 0x0ef8, the box (`Box`) the mouse was over at its last move, or -1
 	pub hovered_box: i32,
@@ -219,14 +216,14 @@ pub struct DiplomacyForm {
 	/// 0x0f80, the offers on the table by player (C3X's TradeOfferList; an
 	/// offer is a kind, an id and an amount): theirs
 	#[hash(skip)]
-	pub their_offers: [TripleList; 32],
+	pub their_offers: [OfferList; 32],
 	/// 0x1180, and ours
 	#[hash(skip)]
-	pub our_offers: [TripleList; 32],
+	pub our_offers: [OfferList; 32],
 	/// 0x1380, what the player can say: a message, its argument and the
 	/// lines it takes
 	#[hash(skip)]
-	pub our_choices: MessageList,
+	pub our_choices: CommentList,
 	// The other party's words: the message, its argument and the lines it
 	// takes.
 	/// 0x1390
@@ -237,20 +234,20 @@ pub struct DiplomacyForm {
 	pub their_message_lines: i32,
 	/// 0x139c, the categories' names, 11, an array of the heap or null
 	#[hash(skip)]
-	pub categories: Option<Vec<TradableItem>>,
+	pub categories: Option<Vec<NegotiableItem>>,
 	/// 0x13a0, each category's items (C3X's tradable_diplo_agreements to
 	/// tradable_units), each an array of the heap or null; the cities' and
 	/// the units' are 0x200 and 0x2000 by id, each with the generated name
 	/// from the start-up
 	#[hash(skip)]
-	pub items: [Option<Vec<TradableItem>>; 11],
+	pub items: [Option<Vec<NegotiableItem>>; 11],
 	/// 0x13cc, the names of the AI's moods (C3X's attitudes), lines of the
 	/// text buffer or null
 	#[hash(skip)]
 	pub moods: [Option<ArenaAt>; 5],
 	/// 0x13e0, its 16 boxes that the mouse is told in (`Box`)
 	#[hash(skip)]
-	pub boxes: RegionMap,
+	pub boxes: Spot,
 	// Its pictures (C3X's names): the screen's by what it shows, the lists'
 	// arrows and the categories' icons.
 	/// 0x1440, talk_offer_img
@@ -282,10 +279,10 @@ pub struct DiplomacyForm {
 	pub advice_box: Held<Sprite>,
 	/// 0x193c, which the leader's art is drawn into
 	#[hash(skip)]
-	pub leader_surface: Held<Surface>,
+	pub leader_surface: Held<Buffer>,
 	/// 0x1bf4, the other party's animated head
 	#[hash(skip)]
-	pub leader: LeaderArt,
+	pub leader: CivHead,
 	// A network game's expressions [guess: of the player's leader head]: the
 	// one chosen and the one under the mouse (-1 for none), of happy (0),
 	// neutral and angry.
@@ -295,16 +292,16 @@ pub struct DiplomacyForm {
 	pub hovered_expression: i32,
 	/// 0x2070, the network chat
 	#[hash(skip)]
-	pub chat: Embedded<TextField>,
+	pub chat: Embedded<EditBox>,
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	pub const SIZE: u32 = 0x3a14;
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(DIPLOMACY_FORM_VTABLE);
-	pub const SURFACE_CLASS: Vtable = civ3_base::vtable!(DIPLOMACY_FORM_SURFACE_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(DIPLOMACY_WINDOW_VTABLE);
+	pub const SURFACE_CLASS: Vtable = civ3_base::vtable!(DIPLOMACY_WINDOW_SURFACE_VTABLE);
 
 	// The categories of what can be traded (C3X's TradableItemKind), which
-	// are an offer's kinds too (DiplomacyForm::Category).
+	// are an offer's kinds too (DiplomacyWindow::Category).
 	pub const TREATIES: i32 = 0;
 	pub const ALLIANCES: i32 = 1;
 	pub const EMBARGOES: i32 = 2;
@@ -318,7 +315,7 @@ impl DiplomacyForm {
 	pub const UNITS: i32 = 10;
 	pub const CATEGORY_COUNT: i32 = 11;
 
-	// Its boxes by id, as its start-up makes them (DiplomacyForm::Box): the
+	// Its boxes by id, as its start-up makes them (DiplomacyWindow::Box): the
 	// table's three tabs, the arrows of our list and of theirs, the table
 	// and the arrows of their offers and of ours, the advisor's head and
 	// words, and the two buttons of a network game.
@@ -340,7 +337,7 @@ impl DiplomacyForm {
 	pub const SEND_BOX: i32 = 15;
 
 	// `paths`' pictures and words, in the order the form keeps them
-	// (DiplomacyForm::Path).
+	// (DiplomacyWindow::Path).
 	pub const ADVICE_BOX_PATH: usize = 0;
 	pub const PROPOSAL_ART_PATH: usize = 1;
 	pub const TRADE_ART_PATH: usize = 2;
@@ -351,17 +348,17 @@ impl DiplomacyForm {
 	pub const UP_ARROW_PATH: usize = 7;
 	pub const ICONS_PATH: usize = 8;
 
-	// trade_state's values (DiplomacyForm::TradeState).
+	// trade_state's values (DiplomacyWindow::TradeState).
 	pub const NEW_DEAL: i32 = 1;
 	pub const DEALS_IN_FORCE: i32 = 2;
-	// TradableItem::offered's bits (DiplomacyForm::Offered).
+	// NegotiableItem::offered's bits (DiplomacyWindow::Offered).
 	pub const BY_THEM: u32 = 1;
 	pub const BY_US: u32 = 2;
 	/// The first of the player's messages that the AI can refuse for good
 	/// (`can_say`).
 	pub const FIRST_REFUSABLE: i32 = 0x41;
 	/// The vtable's slots: its drawing, and its last, which leaves the
-	/// window (DiplomacyForm::leave: with 1 the leader's art stays).
+	/// window (DiplomacyWindow::leave: with 1 the leader's art stays).
 	pub const DRAW_SLOT: u32 = 0x58;
 	pub const LEAVE_SLOT: u32 = 0x170;
 	/// The offset of its boxes' hover timer in the window, by which the
@@ -370,16 +367,16 @@ impl DiplomacyForm {
 
 	/// The items of a category, where its list is made: none for another
 	/// than the 11.
-	pub fn items_of(&self, category: i32) -> Option<&Vec<TradableItem>> {
+	pub fn items_of(&self, category: i32) -> Option<&Vec<NegotiableItem>> {
 		self.items.get(usize::try_from(category).ok()?)?.as_ref()
 	}
 
 	/// An item of a category, where its list holds it.
-	pub fn item(&self, category: i32, id: i32) -> Option<&TradableItem> {
+	pub fn item(&self, category: i32, id: i32) -> Option<&NegotiableItem> {
 		self.items_of(category)?.get(usize::try_from(id).ok()?)
 	}
 
-	pub fn item_mut(&mut self, category: i32, id: i32) -> Option<&mut TradableItem> {
+	pub fn item_mut(&mut self, category: i32, id: i32) -> Option<&mut NegotiableItem> {
 		self.items
 			.get_mut(usize::try_from(category).ok()?)?
 			.as_mut()?
@@ -387,10 +384,10 @@ impl DiplomacyForm {
 	}
 }
 
-impl WindowClass for DiplomacyForm {
-	const CLASS: ClassId = ClassId::DiplomacyForm;
+impl WindowClass for DiplomacyWindow {
+	const CLASS: ClassId = ClassId::DiplomacyWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
+		let form = GraphicWindow::zeroed(windows, es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let talk_art = sprite();
 		let proposal_art = sprite();
@@ -401,9 +398,9 @@ impl WindowClass for DiplomacyForm {
 		let expanded_icons = std::array::from_fn(|_| sprite());
 		let icons = std::array::from_fn(|_| sprite());
 		let advice_box = sprite();
-		let leader_surface = Held(es.surfaces.insert(Surface::default()));
-		let leader = LeaderArt::zeroed(es);
-		let chat = windows.make::<TextField>(es);
+		let leader_surface = Held(es.surfaces.insert(Buffer::default()));
+		let leader = CivHead::zeroed(es);
+		let chat = windows.make::<EditBox>(es);
 		Self {
 			form,
 			paths: [FixedString::new(); 9],
@@ -449,16 +446,16 @@ impl WindowClass for DiplomacyForm {
 			their_counts: [0; 11],
 			book_cursor: 0,
 			pad9: [0; 3],
-			their_offers: std::array::from_fn(|_| TripleList::default()),
-			our_offers: std::array::from_fn(|_| TripleList::default()),
-			our_choices: MessageList::default(),
+			their_offers: std::array::from_fn(|_| OfferList::default()),
+			our_offers: std::array::from_fn(|_| OfferList::default()),
+			our_choices: CommentList::default(),
 			their_message: 0,
 			their_message_arg: 0,
 			their_message_lines: 0,
 			categories: None,
 			items: std::array::from_fn(|_| None),
 			moods: [None; 5],
-			boxes: RegionMap::default(),
+			boxes: Spot::default(),
 			talk_art,
 			proposal_art,
 			trade_art,

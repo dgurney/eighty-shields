@@ -6,11 +6,11 @@ use civ3_engine::audio::{Sound, SoundProxy};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
 use crate::engine::dataio::BlockOwner;
-use crate::game::{Date, Game};
+use crate::game::{Game, GameDate};
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::source_literals::FLOAT_MINUS_1;
 use crate::state::Cx;
 use crate::state::game::{player_in_game, player_is_human};
@@ -24,8 +24,7 @@ mod source_literals {
 use source_literals::*;
 
 const NONE: u32 = 0xFFFF_FFFF;
-const PLAYER_COUNT: i32 = Player::COUNT as i32;
-const PREFS_CREDITS_MUSIC: u32 = 0x8;
+const PLAYER_COUNT: i32 = Leader::COUNT as i32;
 const DEBUG_NO_SCORE: u32 = 0x4;
 const DEBUG_NETWORK_BITS: u32 = 0xc;
 const VICTORY_LABEL: [i32; 9] = [0, 3, 4, 2, 1, 0, 3, 5, 6];
@@ -35,11 +34,11 @@ const OTHER_DEFEAT_LABEL: i32 = 0;
 const MS_PER_SECOND: i32 = 1000;
 const SIXTY: i32 = 60;
 
-fn units_at(gs: &crate::state::GameState, date: &mut Date, turn: i32) -> i32 {
-	date.units_at_turn(gs, turn as u32)
+fn units_at(gs: &crate::state::GameState, date: &mut GameDate, turn: i32) -> i32 {
+	date.elapsed_time(gs, turn as u32)
 }
 
-fn add_bonus(cx: &mut Cx<'_>, date: &mut Date, winner: i32) {
+fn add_bonus(cx: &mut Cx<'_>, date: &mut GameDate, winner: i32) {
 	let before = cx.gs.players[winner as usize].score.get();
 	let now = units_at(cx.gs, date, cx.gs.game.turn);
 	let limit = units_at(cx.gs, date, cx.gs.game.turn_limit);
@@ -55,14 +54,14 @@ fn time_taken(cx: &mut Cx<'_>) {
 	cx.es.temp_append(STR_TIME_TAKEN_SUFFIX);
 	let now = milliseconds();
 	let game = &mut cx.gs.game;
-	let last = game.ticks_at_save;
-	game.play_time = game.play_time.wrapping_add(if now > last {
+	let last = game.elapsed_time_start_ms;
+	game.elapsed_time_ms = game.elapsed_time_ms.wrapping_add(if now > last {
 		now.wrapping_sub(last)
 	} else {
 		now.wrapping_sub(last).wrapping_sub(1)
 	});
-	game.ticks_at_save = milliseconds();
-	let seconds = game.play_time as i32 / MS_PER_SECOND;
+	game.elapsed_time_start_ms = milliseconds();
+	let seconds = game.elapsed_time_ms as i32 / MS_PER_SECOND;
 	text_param_int(cx.es, 0, seconds / SIXTY / SIXTY);
 	text_param_int(cx.es, 1, seconds / SIXTY % SIXTY);
 	text_param_int(cx.es, 2, seconds % SIXTY);
@@ -77,7 +76,7 @@ fn label_param(cx: &mut Cx<'_>, index: u32, offset: u32) {
 	}
 }
 
-fn show_end_popup(cx: &mut Cx<'_>, date: &mut Date, form: &mut Popup, kind: i32, winner: i32) {
+fn show_end_popup(cx: &mut Cx<'_>, date: &mut GameDate, form: &mut Popup, kind: i32, winner: i32) {
 	let won = winner == cx.ui.screen_player() && kind != Game::END_RETIREMENT;
 	if kind != Game::END_RETIREMENT && kind != Game::END_SCORE {
 		add_bonus(cx, date, winner);
@@ -95,7 +94,7 @@ fn show_end_popup(cx: &mut Cx<'_>, date: &mut Date, form: &mut Popup, kind: i32,
 			OTHER_VICTORY_LABEL
 		};
 		label_param(cx, 0, labels::VICTORIES + 4 * k as u32);
-		let name = Player::leader_name(cx, winner);
+		let name = Leader::leader_name(cx, winner);
 		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 	} else {
 		cx.es.temp_append(STR_END_GAME_LOSS);
@@ -134,18 +133,18 @@ fn show_end_screens(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 }
 
 fn stop_map_music(cx: &mut Cx<'_>) {
-	if let Some(music) = cx.gs.map_music {
+	if let Some(music) = cx.gs.build_music {
 		Sound::stop(cx.es, music);
 	}
 }
 
-pub fn end(cx: &mut Cx<'_>, kind: i32, winner: i32) {
-	let mut date = Date::new(cx.gs, BlockOwner::Frame, 0);
+pub fn end_sequence(cx: &mut Cx<'_>, kind: i32, winner: i32) {
+	let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 	if is_multiplayer(cx.gs) {
-		if cx.gs.mp_object.game_end_running != 0 {
+		if cx.gs.mp_peer.game_end_running != 0 {
 			return;
 		}
-		cx.gs.mp_object.game_end_running = 1;
+		cx.gs.mp_peer.game_end_running = 1;
 	}
 	cx.ui.close_popups(cx.gs, cx.es, true);
 	let mut form = Popup::new(cx, PopupKind::Shared);
@@ -160,7 +159,7 @@ pub fn end(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 	if counted & counted.wrapping_sub(1) != 0 {
 		cx.ui.stop_turn_timer(cx.gs, cx.es);
 		stop_map_music(cx);
-		if cx.gs.new_game.preferences & PREFS_CREDITS_MUSIC != 0 {
+		if cx.gs.new_game.preferences & Game::MUSIC_ON != 0 {
 			let credits = cx.gs.credits_music;
 			SoundProxy::wave_play(cx.es, credits);
 		}
@@ -168,7 +167,7 @@ pub fn end(cx: &mut Cx<'_>, kind: i32, winner: i32) {
 		show_end_screens(cx, kind, winner);
 	}
 	if is_multiplayer(cx.gs) {
-		cx.gs.mp_object.game_end_running = 0;
+		cx.gs.mp_peer.game_end_running = 0;
 	}
 	form.release(cx);
 }
@@ -214,12 +213,12 @@ pub fn retire(cx: &mut Cx<'_>) {
 		if is_multiplayer(cx.gs) {
 			cx.ui.close(cx.gs, cx.es);
 		}
-		end(cx, Game::END_RETIREMENT, winner);
+		end_sequence(cx, Game::END_RETIREMENT, winner);
 	}
 	if cx.gs.quit_game == 0 {
 		cx.ui.set_turn_waiting(false);
 		let screen = cx.ui.screen_player();
-		Player::check_elimination(cx, screen, -1, 0, true);
+		Leader::check_elimination(cx, screen, -1, 0, true);
 		cx.gs.game.end_kind = Game::END_NONE;
 	}
 }

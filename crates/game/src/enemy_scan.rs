@@ -1,4 +1,4 @@
-//! The players' scan for an enemy near a tile (players::find_enemy_near,
+//! The players' scan for an enemy near a tile (Leader::ai_check_for_enemy,
 //! 0x00449810, `combat::enemy_scan`), and the memo of its work that one path
 //! search keeps.
 
@@ -22,12 +22,12 @@ pub enum MemoMode {
 /// and look at each tile only once:
 /// - The scan reads the tiles' explored, visible, recon, landmass, unit,
 /// city, building and overlay (camp) fields, the tile units' list, the unit
-/// list and the units' type, owner, container, position and unknown_1ed
+/// list and the units' type, owner, container, position and charmed
 /// (through attack_strength, defence_strength, has_ability, is_visible_to
 /// and count_units_at), the scenario's unit types, the game setup's
 /// alliances, the player's id, at_war and contact, the game's
 /// human_players, and the map's size and wrap flags.
-/// - Between the guard's start and end, set_unit_path (0x00580540) writes
+/// - Between the guard's start and end, compute_path (0x00580540) writes
 /// only its steps and frontier (the trade net's arrays, which the scan
 /// never reads), the trade net's count, and with roads_only the tiles'
 /// connected_city (where no scan runs: movement_cost returns before it);

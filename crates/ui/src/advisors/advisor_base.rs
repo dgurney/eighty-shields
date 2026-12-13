@@ -4,22 +4,22 @@
 
 use civ3_base::Vtable;
 use civ3_core::timer;
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::WindowId;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 
-use crate::advisor_base::Advisor;
-use crate::advisors::AdvisorWords;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisor_base::AdvisorChild;
+use crate::advisors::AdvisorAi;
+use crate::advisors_form::AdvisorWindow;
 use crate::controls::button_input::draw_sprite;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_refresh;
+use crate::controls::window::window_redraw;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 pub(crate) mod source_literals {
@@ -38,15 +38,15 @@ fn on_word_box(x: i32, y: i32) -> bool {
 }
 
 fn say_next(cx: &mut UiCx<'_>, id: WindowId) {
-	let advisor = dispatch::kind(cx, id);
-	AdvisorWords::advice(cx, advisor);
+	let advisor = dispatch::advisor_type(cx, id);
+	AdvisorAi::next_message(cx, advisor);
 }
 
 /// The screen's player (the main screen's).
 pub(crate) fn screen_player(cx: &UiCx<'_>) -> i32 {
 	cx.ui
 		.windows
-		.part::<MainScreen>(cx.ui.main_screen.id)
+		.part::<Console>(cx.ui.console.id)
 		.screen_player
 }
 
@@ -54,7 +54,11 @@ pub(crate) fn screen_player(cx: &UiCx<'_>) -> i32 {
 /// constructors and destructors write.
 pub(crate) fn set_class(cx: &mut UiCx<'_>, id: WindowId, vtable: Vtable, part: Vtable) {
 	cx.ui.windows.window_mut(id).vtable = vtable;
-	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+	cx.ui
+		.windows
+		.part_mut::<GraphicWindow>(id)
+		.surface
+		.buffer_vtable = BufferClass {
 		vtable: part,
 		owner_window: Some(id),
 	};
@@ -62,7 +66,7 @@ pub(crate) fn set_class(cx: &mut UiCx<'_>, id: WindowId, vtable: Vtable, part: V
 
 /// An interface sound effect.
 pub(crate) fn sound(cx: &mut UiCx<'_>, effect: u32) {
-	play_sound_effect(&mut cx.rules(), effect);
+	play_civ_sound(&mut cx.rules(), effect);
 }
 
 /// The advisors' form.
@@ -70,27 +74,27 @@ pub(crate) fn advisors(cx: &UiCx<'_>) -> WindowId {
 	cx.ui.advisors.id
 }
 
-impl AdvisorWords {
+impl AdvisorAi {
 	/// An advisor's word, none for advisor 6.
-	pub fn word(&self, advisor: i32) -> Option<&civ3_base::FixedString<0x100>> {
+	pub fn message(&self, advisor: i32) -> Option<&civ3_base::FixedString<0x100>> {
 		if advisor == 6 {
 			None
 		} else {
-			Some(&self.words[advisor as usize])
+			Some(&self.messages[advisor as usize])
 		}
 	}
 }
 
-impl Advisor {
+impl AdvisorChild {
 	/// Its constructor: its form's, its sprite's, then its vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
-		cx.ui.windows.part_mut::<Advisor>(id).sprite = civ3_engine::flc::Sprite::new();
+		GraphicWindow::construct(cx, id);
+		cx.ui.windows.part_mut::<AdvisorChild>(id).sprite = civ3_engine::flc::Sprite::new();
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(ADVISOR_VTABLE),
-			civ3_base::vtable!(ADVISOR_PART_VTABLE),
+			civ3_base::vtable!(ADVISOR_CHILD_VTABLE),
+			civ3_base::vtable!(ADVISOR_CHILD_PART_VTABLE),
 		);
 	}
 
@@ -100,33 +104,33 @@ impl Advisor {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(ADVISOR_VTABLE),
-			civ3_base::vtable!(ADVISOR_PART_VTABLE),
+			civ3_base::vtable!(ADVISOR_CHILD_VTABLE),
+			civ3_base::vtable!(ADVISOR_CHILD_PART_VTABLE),
 		);
-		let mut sprite = std::mem::take(&mut cx.ui.windows.part_mut::<Advisor>(id).sprite);
+		let mut sprite = std::mem::take(&mut cx.ui.windows.part_mut::<AdvisorChild>(id).sprite);
 		sprite.destruct(cx.es);
-		cx.ui.windows.part_mut::<Advisor>(id).sprite = sprite;
-		Form::destruct(cx, id);
+		cx.ui.windows.part_mut::<AdvisorChild>(id).sprite = sprite;
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// A left release on the word box: the advisor's next word, its sound,
 	/// and the screen and the advisors' form refreshed.
 	pub fn word_box_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		if dispatch::kind(cx, id) == 6 || !on_word_box(x, y) {
+		if dispatch::advisor_type(cx, id) == 6 || !on_word_box(x, y) {
 			return;
 		}
 		sound(cx, 0x13);
 		let said_at = now();
-		let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+		let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 		advisor.said_at = said_at;
 		advisor.fading = 0;
 		// Its callers read the upper parts of edx, its vtable where nothing
 		// below leaves another (kept.toml).
 		say_next(cx, id);
-		cx.ui.windows.part_mut::<Advisor>(id).fading = 0;
-		dispatch::refresh(cx, id);
+		cx.ui.windows.part_mut::<AdvisorChild>(id).fading = 0;
+		dispatch::redraw(cx, id);
 		let form = advisors(cx);
-		window_refresh(cx, form);
+		window_redraw(cx, form);
 	}
 
 	/// A move: the advisors' tabs lit. The original's sound as the mouse
@@ -134,20 +138,20 @@ impl Advisor {
 	/// none of.
 	pub fn word_box_move(cx: &mut UiCx<'_>, x: i32, y: i32) {
 		let form = advisors(cx);
-		AdvisorsForm::hover_tabs(cx, form, x, y);
+		AdvisorWindow::hover_tabs(cx, form, x, y);
 	}
 
-	/// `void paint()`, slot 0x58: the word box, the advisor's word in its
+	/// `void on_redraw()`, slot 0x58: the word box, the advisor's word in its
 	/// fade's grey, and "More" in bold red against the box's right.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
-		if dispatch::kind(cx, id) == 6 {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		if dispatch::advisor_type(cx, id) == 6 {
 			return;
 		}
 		let surface = SurfaceAt::Form(id);
 		let box_sprite = cx
 			.ui
 			.windows
-			.part::<AdvisorsForm>(advisors(cx))
+			.part::<AdvisorWindow>(advisors(cx))
 			.background_sprites[9]
 			.0;
 		draw_sprite(cx, box_sprite, surface, 0x324, 0x6c);
@@ -156,15 +160,15 @@ impl Advisor {
 		let plain = font_get(cx, 0xc, 0);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_font(cx.es, plain, italic, bold, None);
-		let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+		let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 		if advisor.fading == 0 {
 			advisor.fade = 0;
 		}
 		// The fade's grey, RGB555's, with a solid colour's top bit: the
-		// original asks jgl's IsRGB565 (slot 0xb4) for it and for each colour
+		// original asks `JGLSys::screen_mask` (slot 0xb4) for it and for each colour
 		// after, even black, which answers 0.
 		let grey = u32::from(advisor.fade as u8);
 		style(
@@ -172,29 +176,29 @@ impl Advisor {
 			id,
 			((grey >> 3 | 0xffe00000) << 5 | grey >> 3) << 5 | grey >> 3,
 		);
-		let kind = dispatch::kind(cx, id);
+		let kind = dispatch::advisor_type(cx, id);
 		let word = cx
 			.ui
-			.advisor_words
-			.word(kind)
+			.advisor_ai
+			.message(kind)
 			.map(|word| word.view().to_vec());
 		append_to_temp(cx, word.as_deref());
 		let text = cx.es.temp_str.view().to_vec();
-		Surface::draw_wrapped_at(cx, surface, Some(&text), 0x32c, 0x75, 0xbe);
+		Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x32c, 0x75, 0xbe);
 
 		// "More" in bold red, against the box's right.
 		style(cx, id, 0x80007c00);
 		let more = font_get(cx, 0xc, 2);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_font(cx.es, more, None, None, None);
 		let label = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_MORE).map(<[u8]>::to_vec);
 		append_to_temp(cx, label.as_deref());
 		let text = cx.es.temp_str.view().to_vec();
-		let width = Surface::text_width(cx, surface, Some(&text));
-		Surface::draw_text(
+		let width = Buffer::text_width(cx, surface, Some(&text));
+		Buffer::draw_text(
 			cx,
 			surface,
 			&text,
@@ -205,7 +209,7 @@ impl Advisor {
 		let plain = font_get(cx, 0xc, 0);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_font(cx.es, plain, None, None, None);
 		style(cx, id, 0x80000000);
@@ -217,31 +221,33 @@ impl Advisor {
 	pub fn poll_words(cx: &mut UiCx<'_>, id: WindowId) {
 		crate::net::poll::poll(cx);
 		let (faded_at, fading) = {
-			let advisor = cx.ui.windows.part::<Advisor>(id);
+			let advisor = cx.ui.windows.part::<AdvisorChild>(id);
 			(advisor.faded_at, advisor.fading)
 		};
 		if now().wrapping_sub(faded_at) > 0x32 && fading != 0 {
-			let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+			let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 			let fade = advisor.fade + 0x33;
 			advisor.fade = fade.min(0xff);
 			if fade >= 0xff {
 				advisor.fading = 0;
 				advisor.fade = 0;
 				say_next(cx, id);
-				cx.ui.windows.part_mut::<Advisor>(id).said_at = now();
+				cx.ui.windows.part_mut::<AdvisorChild>(id).said_at = now();
 				sound(cx, 0x13);
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 				let form = advisors(cx);
-				window_refresh(cx, form);
+				window_redraw(cx, form);
 			} else {
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			}
-			cx.ui.windows.part_mut::<Advisor>(id).faded_at = now();
+			cx.ui.windows.part_mut::<AdvisorChild>(id).faded_at = now();
 		}
-		let said_at = cx.ui.windows.part::<Advisor>(id).said_at;
-		if now().wrapping_sub(said_at) > 0x1388 && cx.ui.windows.part::<Advisor>(id).fading == 0 {
+		let said_at = cx.ui.windows.part::<AdvisorChild>(id).said_at;
+		if now().wrapping_sub(said_at) > 0x1388
+			&& cx.ui.windows.part::<AdvisorChild>(id).fading == 0
+		{
 			let faded_at = now();
-			let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+			let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 			advisor.fading = 1;
 			advisor.faded_at = faded_at;
 		}
@@ -249,27 +255,27 @@ impl Advisor {
 
 	/// The word box's poll as a slot's result: 1.
 	pub fn poll_jump(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		Advisor::poll_words(cx, id);
+		AdvisorChild::poll_words(cx, id);
 		1
 	}
 
-	/// `uint8_t show_self()`: where it is an advisor, its sound and its
+	/// `uint8_t on_advisor_show()`: where it is an advisor, its sound and its
 	/// next word; whether it is one.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		if dispatch::kind(cx, id) != 6 {
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		if dispatch::advisor_type(cx, id) != 6 {
 			sound(cx, 0x15);
 			let said_at = now();
-			let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+			let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 			advisor.said_at = said_at;
 			advisor.fading = 0;
 			say_next(cx, id);
 		}
-		u8::from(dispatch::kind(cx, id) != 6)
+		u8::from(dispatch::advisor_type(cx, id) != 6)
 	}
 
-	/// `void advisor_screen_made()`, slot 0x184: no word said or fading.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
-		let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+	/// `void on_advisor_init()`, slot 0x184: no word said or fading.
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
+		let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 		advisor.said_at = 0;
 		advisor.faded_at = 0;
 		advisor.fade = 0;
@@ -279,7 +285,7 @@ impl Advisor {
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, which only
 	/// ends its sprite and its form, and its storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		Advisor::destruct(cx, id);
+		AdvisorChild::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -287,7 +293,7 @@ impl Advisor {
 
 	/// `void delete_owned(uint32_t)`: the same from its surface's vtable.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		Advisor::delete_instance(cx, id, free);
+		AdvisorChild::delete_instance(cx, id, free);
 	}
 }
 
@@ -295,9 +301,9 @@ impl Advisor {
 fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.set_style0(colour, !0u32, 2, 2);
+		.set_text_color(colour, !0u32, 2, 2);
 }
 
 /// The temporary text emptied and made `text` (to its NUL; none for a null

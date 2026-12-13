@@ -9,15 +9,15 @@ use crate::state::UiCx;
 /// their addresses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectCallback {
-	/// `ui::gamespy_connecting_answer` (0x0053a4f0)
-	GamespyConnectingAnswer,
+	/// `ui::game_spy_window_answer` (0x0053a4f0)
+	GameSpyWindowAnswer,
 }
 
 impl ConnectCallback {
 	pub fn address(self) -> u32 {
 		match self {
-			ConnectCallback::GamespyConnectingAnswer => {
-				civ3_base::symbols::functions::GAMESPY_CONNECTING_ANSWER
+			ConnectCallback::GameSpyWindowAnswer => {
+				civ3_base::symbols::functions::GAME_SPY_WINDOW_ANSWER
 			}
 		}
 	}
@@ -26,8 +26,8 @@ impl ConnectCallback {
 	/// connect's parameter.
 	pub fn call(self, cx: &mut UiCx<'_>, success: i32) {
 		match self {
-			ConnectCallback::GamespyConnectingAnswer => {
-				crate::mp::gamespy_connecting::gamespy_connecting_answer(cx, success)
+			ConnectCallback::GameSpyWindowAnswer => {
+				crate::mp::gamespy_connecting::game_spy_window_answer(cx, success)
 			}
 		}
 	}

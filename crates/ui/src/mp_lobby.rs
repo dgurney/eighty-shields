@@ -15,10 +15,10 @@ use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_game::state::HeapArray;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::scroll_bar::ScrollBar;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// `civ3::MpGame`, 0x12c bytes: a game of the lobby's lists (its
@@ -130,17 +130,17 @@ impl MpGame {
 	}
 }
 
-/// `civ3::MpLobby` (vtables mp_lobby_vtable, 0x00667000, and its surface's
-/// mp_lobby_surface_vtable, 0x00666fec), 0x142084 bytes. Its lists of games
+/// `NetLobbyWin` (vtables net_lobby_window_vtable, 0x00667000, and its surface's
+/// net_lobby_window_surface_vtable, 0x00666fec), 0x142084 bytes. Its lists of games
 /// and its chat's ring are on the heap, as large as the original's arrays.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MpLobby {
+pub struct NetLobbyWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x000574, id 4
 	#[hash(skip)]
-	pub exit_button: Embedded<Button>,
+	pub exit_button: Embedded<FlatButton>,
 	/// 0x000c48, art\Multiplayer\x_lobby background.pcx
 	#[hash(skip)]
 	pub background: Held<Sprite>,
@@ -162,7 +162,7 @@ pub struct MpLobby {
 	/// 0x000d7c
 	#[hash(skip)]
 	pub wide_box: Held<Sprite>,
-	/// 0x000da8, the places of its buttons and labels, by `MpLobby`'s spots
+	/// 0x000da8, the places of its buttons and labels, by `NetLobbyWindow`'s spots
 	pub spots: [UiRect; 14],
 	/// 0x000e88, its lists of games: GameSpy's rooms' (never filled without
 	/// it) and the games shown, the LAN's
@@ -171,7 +171,7 @@ pub struct MpLobby {
 	pub games: HeapArray<MpGame, 0x800>,
 	/// 0x12ce88, the chat's line
 	#[hash(skip)]
-	pub chat_field: Embedded<TextField>,
+	pub chat_field: Embedded<EditBox>,
 	/// 0x12e82c, the chat's scroll bar
 	#[hash(skip)]
 	pub chat_scroll: Embedded<ScrollBar>,
@@ -182,7 +182,7 @@ pub struct MpLobby {
 	pub location: i32,
 	/// 0x130fb0, the filters, conquests.ini's (PingFilters, PlayerFilters,
 	/// TypeFilters, RulesFilters and StateFilters), as the set-up reads them
-	/// (`MpFilters` has their bits): mp_filter_ping and the others
+	/// (`FiltersWindow` has their bits): mp_filter_ping and the others
 	pub ping_filter: i32,
 	/// 0x130fb4
 	pub player_filters: u32,
@@ -202,7 +202,7 @@ pub struct MpLobby {
 	pub nick: FixedString<0x20>,
 	/// 0x1417e4, the game selected, an index of `games`, or -1
 	pub selected: i32,
-	/// 0x1417e8, the spot under the pointer (`MpLobby`'s spots), a game's
+	/// 0x1417e8, the spot under the pointer (`NetLobbyWindow`'s spots), a game's
 	/// (its index plus `GAME_SPOT`), or -1
 	pub hovered: i32,
 	/// 0x1417ec, the ring's first line
@@ -219,7 +219,7 @@ pub struct MpLobby {
 	pub tip_shown: i32,
 	/// 0x141804, timeGetTime's at the list's last fill
 	pub refreshed_at: u32,
-	/// 0x141808, the column the games are sorted by (`MpLobby`'s columns)
+	/// 0x141808, the column the games are sorted by (`NetLobbyWindow`'s columns)
 	pub sort_column: i32,
 	/// 0x14180c, the run's (`screens::front_end`'s cases)
 	pub result: i32,
@@ -242,14 +242,14 @@ pub struct MpLobby {
 	pub direct_ip_sprites: [Held<Sprite>; 3],
 	/// 0x14189c, id 0
 	#[hash(skip)]
-	pub direct_ip_button: Embedded<Button>,
+	pub direct_ip_button: Embedded<FlatButton>,
 	/// 0x141f70, the tooltip's text, a game's name
 	pub tip: FixedString<0x104>,
 	/// 0x142074, where the tooltip shows
 	pub tip_rect: UiRect,
 }
 
-impl MpLobby {
+impl NetLobbyWindow {
 	pub const SIZE: u32 = 0x142084;
 
 	pub const GAMES_MAX: u32 = 0x800;
@@ -259,7 +259,7 @@ impl MpLobby {
 	pub const ROW_HEIGHT: i32 = 0x18;
 	pub const ROWS_TOP: i32 = 0x84;
 
-	// MpLobby::Spot: the buttons and labels by their place in `spots`.
+	// NetLobbyWindow::Spot: the buttons and labels by their place in `spots`.
 	pub const HOST: i32 = 0;
 	pub const JOIN: i32 = 1;
 	pub const REFRESH: i32 = 2;
@@ -274,7 +274,7 @@ impl MpLobby {
 	/// A game's spot: its index plus this.
 	pub const GAME_SPOT: i32 = 0xe;
 
-	// MpLobby::Column
+	// NetLobbyWindow::Column
 	pub const BY_NAME: i32 = 0;
 	pub const BY_TURNS: i32 = 1;
 	pub const BY_RULES: i32 = 2;
@@ -285,7 +285,7 @@ impl MpLobby {
 	pub const CHAT_RING: u32 = 256;
 	/// The list's refresh, in ms.
 	pub const REFRESH_MS: u32 = 5000;
-	/// Its vtable's slot of a scroll bar's move (`MpLobby::on_scroll`).
+	/// Its vtable's slot of a scroll bar's move (`NetLobbyWindow::on_scroll`).
 	pub const SCROLL_SLOT: u32 = 0xe8;
 }
 
@@ -293,22 +293,22 @@ fn held_sprite(es: &mut EngineState) -> Held<Sprite> {
 	Held(es.sprites.insert(Sprite::default()))
 }
 
-impl WindowClass for MpLobby {
-	const CLASS: ClassId = ClassId::MpLobby;
+impl WindowClass for NetLobbyWindow {
+	const CLASS: ClassId = ClassId::NetLobbyWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let exit_button = windows.make::<Button>(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let exit_button = windows.make::<FlatButton>(es);
 		let background = held_sprite(es);
 		let bar = held_sprite(es);
 		let arrow_descending = held_sprite(es);
 		let arrow_ascending = held_sprite(es);
 		let small_boxes = std::array::from_fn(|_| held_sprite(es));
 		let wide_box = held_sprite(es);
-		let chat_field = windows.make::<TextField>(es);
+		let chat_field = windows.make::<EditBox>(es);
 		let chat_scroll = windows.make::<ScrollBar>(es);
 		let games_scroll = windows.make::<ScrollBar>(es);
 		let direct_ip_sprites = std::array::from_fn(|_| held_sprite(es));
-		let direct_ip_button = windows.make::<Button>(es);
+		let direct_ip_button = windows.make::<FlatButton>(es);
 		Self {
 			form,
 			exit_button,

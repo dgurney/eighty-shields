@@ -13,8 +13,8 @@ use crate::map::map::neighbor_offset;
 use crate::map::occupancy::{
 	building_owner_at, city_owner_at, combat_occupier_at, count_units_at, occupier_at,
 };
-use crate::map::{Map, TileRef, wrap_coord};
-use crate::player::Player;
+use crate::map::{Civ3World, TileRef, wrap_coord};
+use crate::player::Leader;
 use crate::state::GameState;
 
 const ANY: i32 = -1;
@@ -29,11 +29,11 @@ fn tile(gs: &GameState, x: u32, y: u32) -> TileRef {
 }
 
 fn landmass(gs: &GameState, t: TileRef) -> i16 {
-	gs.tiles[t].landmass()
+	gs.tiles[t].continent()
 }
 
 fn has_camp(gs: &GameState, t: TileRef, player: u32) -> bool {
-	gs.tiles[t].has_camp(player)
+	gs.tiles[t].has_barbarian_camp(player)
 }
 
 /// What a scan holds still: its arguments but the centre, and what it reads
@@ -78,8 +78,8 @@ fn scan_of(
 		camps_need_units,
 		width: map.width,
 		height: map.height,
-		wraps_x: map.wrap_flags & Map::WRAPS_X != 0,
-		wraps_y: map.wrap_flags & Map::WRAPS_Y != 0,
+		wraps_x: map.wrap_flags & Civ3World::WRAPS_X != 0,
+		wraps_y: map.wrap_flags & Civ3World::WRAPS_Y != 0,
 		id,
 		bit,
 		human,
@@ -609,8 +609,8 @@ impl Scope {
 	}
 }
 
-impl Player {
-	/// find_enemy_near, through the installed memo where there is one.
+impl Leader {
+	/// ai_check_for_enemy, through the installed memo where there is one.
 	pub fn find_enemy_near_memo(
 		gs: &mut GameState,
 		player: i32,
@@ -665,7 +665,7 @@ impl Player {
 	/// landmass for a qualifying enemy (0x00449810). Returns 1 if found
 	/// (writing its index to `found`), else 0 in the low byte (the high
 	/// bytes keep the loop's counter).
-	pub fn find_enemy_near(
+	pub fn ai_check_for_enemy(
 		gs: &mut GameState,
 		player: i32,
 		x: u32,

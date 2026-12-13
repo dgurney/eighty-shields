@@ -7,13 +7,13 @@ use civ3_engine::regions::WindowId;
 use civ3_game::interface::Network;
 use civ3_game::net::message::{HEAD_SIZE, MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 
-use crate::advisors::WordAt;
+use crate::advisors::AdvisorMessageAt;
 use crate::advisors::advisors::{advisor_say_script, advisor_say_skipping};
-use crate::controls::window::window_refresh;
+use crate::controls::window::window_redraw;
 use crate::diplomacy::diplomacy_messages::{TradeAnswer, consider_trade};
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::diplomacy_text::{form, form_mut, is_person, items_of, offers};
 use crate::state::UiCx;
 
@@ -24,13 +24,6 @@ civ3_base::string!(STR_DIPL_TRADE_WATER = b"DIPLOADVICETRADE_WATER");
 
 /// The width the other party's words wrap at.
 const WORDS_WIDTH: i32 = 0x1a8;
-// The relations' counts toward another player that the deals raise: a
-// demand it yielded to, one it refused, what it was given and the trades
-// made [guess].
-const RELATION_YIELDED: u32 = 7;
-const RELATION_REFUSED: u32 = 8;
-const RELATION_GIVEN: u32 = 9;
-const RELATION_TRADES: u32 = 10;
 // The AI's answers to a deal (slot 0x94): its acceptance, and the first
 // message that is not the AI's own.
 const ANSWER_ACCEPT: i32 = 0x24;
@@ -54,7 +47,7 @@ const MP_DEAL_ITEMS: usize = 0x264;
 /// the original measures by its own inline copy of that, which comes to the
 /// same.
 fn say(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
-	let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
+	let lines = DiplomacyWindow::num_lines(cx, id, message, arg, WORDS_WIDTH);
 	let f = form_mut(cx, id);
 	f.their_message = message;
 	f.their_message_arg = arg;
@@ -68,7 +61,7 @@ fn set_relation(cx: &mut UiCx<'_>, from: i32, to: i32, which: u32, add: i32) {
 	let value = (count as u32).wrapping_add(add as u32) as i32;
 	if is_multiplayer(cx.gs) {
 		cx.ui
-			.send_relation(cx.gs, cx.es, from, to, which as i32, value);
+			.send_set_memory(cx.gs, cx.es, from, to, which as i32, value);
 	} else {
 		cx.gs.players[from as usize].relations[to as usize][which as usize] = value;
 	}
@@ -80,8 +73,8 @@ fn with_offers<T>(
 	id: WindowId,
 	f: impl FnOnce(
 		&mut UiCx<'_>,
-		&mut civ3_game::player::TripleList,
-		&mut civ3_game::player::TripleList,
+		&mut civ3_game::player::OfferList,
+		&mut civ3_game::player::OfferList,
 	) -> T,
 ) -> T {
 	let form = form_mut(cx, id);
@@ -98,7 +91,9 @@ fn with_offers<T>(
 /// A side's offers as a network game's deal sends them: 0x264 items of
 /// three dwords, -1 past the side's. A side of more items than that sends
 /// its first 0x264, where the original's copy runs past its frame's array.
-pub(crate) fn deal_items(list: &civ3_game::player::TripleList) -> Vec<[i32; 3]> {
+pub(crate) fn deal_items(
+	list: &civ3_game::player::OfferList,
+) -> Vec<civ3_game::player::OfferRecord> {
 	let mut items = vec![[-1; 3]; MP_DEAL_ITEMS];
 	for (to, item) in items.iter_mut().zip(items_of(list)) {
 		*to = item;
@@ -106,24 +101,24 @@ pub(crate) fn deal_items(list: &civ3_game::player::TripleList) -> Vec<[i32; 3]> 
 	items
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// The player asks for peace (0x00516e80): the AI's peace as it offers
 	/// it (its words 0x18, the screen showing its proposal unless trading),
 	/// else its terms for peace (0x15, as a proposal to accept or refuse),
 	/// each with what can be traded and the player's choices anew and the
 	/// leader's mood up; or its refusal (0x19), after which the player
 	/// cannot ask again [guess], with the mood down.
-	pub fn ask_peace(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn create_peace_treaty_offer(cx: &mut UiCx<'_>, id: WindowId) {
 		let proposed = |cx: &mut UiCx<'_>, message: i32| {
 			say(cx, id, message, 0);
-			DiplomacyForm::assemble_tradable_items(cx, id);
-			DiplomacyForm::reset_our_message_choices(cx, id);
-			form_mut(cx, id).leader.mood_up();
+			DiplomacyWindow::rebuild_table(cx, id);
+			DiplomacyWindow::reset_our_message_choices(cx, id);
+			form_mut(cx, id).leader.quick_smile();
 		};
 		let other = form(cx, id).other;
 		let screen = cx.ui.screen_player();
 		let offers_peace = with_offers(cx, id, |cx, ours, theirs| {
-			Player::ai_offer_peace(cx.gs, other, ours, theirs, screen, true)
+			Leader::ai_create_peace_treaty_offer(cx.gs, other, ours, theirs, screen, true)
 		});
 		if offers_peace {
 			let f = form_mut(cx, id);
@@ -137,7 +132,7 @@ impl DiplomacyForm {
 		}
 		let screen = cx.ui.screen_player();
 		let terms = with_offers(cx, id, |cx, ours, theirs| {
-			Player::peace_terms(cx.gs, other, ours, theirs, screen)
+			Leader::ai_give_peace_treaty_offer(cx.gs, other, ours, theirs, screen)
 		});
 		if terms {
 			let f = form_mut(cx, id);
@@ -148,11 +143,11 @@ impl DiplomacyForm {
 			proposed(cx, MESSAGE_PEACE_TERMS);
 		} else {
 			let f = form_mut(cx, id);
-			f.can_say[(0x44 - DiplomacyForm::FIRST_REFUSABLE) as usize] = 0;
+			f.can_say[(0x44 - DiplomacyWindow::FIRST_REFUSABLE) as usize] = 0;
 			f.messages_said += 1;
 			say(cx, id, MESSAGE_NO_PEACE, 0);
-			DiplomacyForm::reset_our_message_choices(cx, id);
-			form_mut(cx, id).leader.mood_down();
+			DiplomacyWindow::reset_our_message_choices(cx, id);
+			form_mut(cx, id).leader.quick_frown();
 		}
 	}
 
@@ -164,15 +159,15 @@ impl DiplomacyForm {
 	/// unless peace was offered, the two's deals in progress ended; then
 	/// what can be traded anew, for an AI the player's choices and the
 	/// leader's mood up, and the message log refreshed.
-	pub fn accept_deal(cx: &mut UiCx<'_>, id: WindowId, counted: bool) {
+	pub fn implement_offer(cx: &mut UiCx<'_>, id: WindowId, counted: bool) {
 		let other = form(cx, id).other;
 		if counted {
 			// Both parts are read before either is sent, as the original
 			// does in a network game; outside one the second is raised after
 			// the first, which is the same.
 			let screen = cx.ui.screen_player();
-			set_relation(cx, screen, other, RELATION_TRADES, 1);
-			set_relation(cx, other, screen, RELATION_TRADES, 1);
+			set_relation(cx, screen, other, Leader::TRADES, 1);
+			set_relation(cx, other, screen, Leader::TRADES, 1);
 		}
 		// The rules read the two lists, which stay the table's.
 		let ours = offers(cx, id, true).clone();
@@ -181,11 +176,11 @@ impl DiplomacyForm {
 		if is_multiplayer(cx.gs) {
 			let their_copy = deal_items(&theirs);
 			let our_copy = deal_items(&ours);
-			crate::net::senders::send_deal(cx, screen, other, &their_copy, &our_copy);
+			crate::net::senders::send_new_deal(cx, screen, other, &their_copy, &our_copy);
 		} else {
-			Player::apply_trade(&mut cx.rules(), screen, other, &theirs, &ours);
+			Leader::accept_offer(&mut cx.rules(), screen, other, &theirs, &ours);
 			let screen = cx.ui.screen_player();
-			Player::apply_trade(&mut cx.rules(), other, screen, &ours, &theirs);
+			Leader::accept_offer(&mut cx.rules(), other, screen, &ours, &theirs);
 		}
 		// With peace among what the other gives, peace between the
 		// alliances.
@@ -195,28 +190,28 @@ impl DiplomacyForm {
 			}
 			let screen = cx.ui.screen_player();
 			if is_multiplayer(cx.gs) {
-				mp_send_alliance_peace(cx, screen, other);
+				mp_send_locked_alliance_peace(cx, screen, other);
 			} else {
-				Player::make_alliance_peace(&mut cx.rules(), screen, other);
+				Leader::ai_locked_alliance_peace(&mut cx.rules(), screen, other);
 			}
 			break;
 		}
 		// Peace offered ends the meeting without ending the deals. The
 		// treaties' list holds peace where the start-up read its names.
 		let f = form_mut(cx, id);
-		if f.item(DiplomacyForm::TREATIES, 0)
+		if f.item(DiplomacyWindow::TREATIES, 0)
 			.is_some_and(|peace| peace.offered != 0)
 		{
 			f.meeting = 0;
 		}
-		DiplomacyForm::clear_table(cx, id);
-		DiplomacyForm::assemble_tradable_items(cx, id);
+		DiplomacyWindow::clear_table(cx, id);
+		DiplomacyWindow::rebuild_table(cx, id);
 		if !is_person(cx, other) {
-			DiplomacyForm::reset_our_message_choices(cx, id);
-			form_mut(cx, id).leader.mood_up();
+			DiplomacyWindow::reset_our_message_choices(cx, id);
+			form_mut(cx, id).leader.quick_smile();
 		}
-		let gui = cx.ui.main_gui();
-		window_refresh(cx, gui);
+		let gui = cx.ui.game_interface();
+		window_redraw(cx, gui);
 	}
 
 	/// The player's proposal put to the AI (0x00517610), a demand (`how`
@@ -238,12 +233,12 @@ impl DiplomacyForm {
 		} = consider_trade(cx, id);
 		let refused = |cx: &mut UiCx<'_>, message: i32, arg: i32| {
 			say(cx, id, message, arg);
-			form_mut(cx, id).leader.mood_down();
+			form_mut(cx, id).leader.quick_frown();
 		};
 		if answer == ANSWER_ACCEPT {
 			if how == PROPOSE_GIFT && shortfall > 0 {
 				let screen = cx.ui.screen_player();
-				set_relation(cx, other, screen, RELATION_GIVEN, shortfall);
+				set_relation(cx, other, screen, Leader::GIFT_VALUE, shortfall);
 			}
 		} else if how != PROPOSE_DEMAND {
 			if answer < FIRST_OTHER_MESSAGE {
@@ -252,8 +247,8 @@ impl DiplomacyForm {
 			return refused(cx, answer, third);
 		} else {
 			let screen = cx.ui.screen_player();
-			if !Player::would_yield_to_demand(cx.gs, other, screen, shortfall) {
-				set_relation(cx, screen, other, RELATION_REFUSED, 1);
+			if !Leader::ai_give_tribute(cx.gs, other, screen, shortfall) {
+				set_relation(cx, screen, other, Leader::TRIBUTE_REFUSED, 1);
 				form_mut(cx, id).messages_said += 1;
 				return refused(cx, MESSAGE_REJECT_THREAT, 0);
 			}
@@ -261,7 +256,7 @@ impl DiplomacyForm {
 		form_mut(cx, id).mode = 1;
 		if how == PROPOSE_DEMAND {
 			let screen = cx.ui.screen_player();
-			set_relation(cx, screen, other, RELATION_YIELDED, 1);
+			set_relation(cx, screen, other, Leader::TRIBUTE_PAID, 1);
 			form_mut(cx, id).messages_said += 1;
 			say(cx, id, MESSAGE_YIELD, 0);
 		} else if how == PROPOSE_GIFT {
@@ -273,7 +268,7 @@ impl DiplomacyForm {
 			}
 			say(cx, id, answer, third);
 		}
-		DiplomacyForm::accept_deal(cx, id, how == PROPOSE_TRADE);
+		DiplomacyWindow::implement_offer(cx, id, how == PROPOSE_TRADE);
 	}
 
 	/// The foreign advisor's word on trade with the other party
@@ -281,13 +276,13 @@ impl DiplomacyForm {
 	/// DIPLOADVICETRADE_OUREMBARGO or _THEIREMBARGO where one has an embargo
 	/// against the other; none with a trade route to it; else _LAND or
 	/// _WATER by whether the capitals share a landmass.
-	pub fn advise_trade(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn advisor_no_trade(cx: &mut UiCx<'_>, id: WindowId) {
 		let other = form(cx, id).other;
 		let begin = |cx: &mut UiCx<'_>| {
-			cx.ui.advisor_words.trade_word.chars[0] = 0;
-			let noun = Player::civ_noun(&mut cx.rules(), other);
+			cx.ui.advisor_ai.diplo_message.chars[0] = 0;
+			let noun = Leader::civ_noun(&mut cx.rules(), other);
 			text_param_string(cx.es, 0, &noun, -1, -1);
-			WordAt::Trade
+			AdvisorMessageAt::Diplomacy
 		};
 		let mine = cx.ui.screen_player();
 		if cx.gs.players[mine as usize].at_war[other as usize] != 0 {
@@ -300,7 +295,7 @@ impl DiplomacyForm {
 		}
 		let section = if cx.gs.players[other as usize].embargoes[mine as usize] != 0 {
 			STR_DIPL_TRADE_THEIR_EMBARGO
-		} else if Player::trade_route_to(cx.gs, mine, other, true) {
+		} else if Leader::can_trade_with(cx.gs, mine, other, true) {
 			return;
 		} else if player_capitals_share_landmass(cx, mine, other) {
 			STR_DIPL_TRADE_LAND
@@ -342,8 +337,8 @@ pub fn player_capitals_share_landmass(cx: &UiCx<'_>, p: i32, q: i32) -> bool {
 	};
 	let here = tile(mine);
 	let there = tile(theirs);
-	let theirs_landmass = cx.gs.tiles[there].landmass();
-	cx.gs.tiles[here].landmass() == theirs_landmass
+	let theirs_landmass = cx.gs.tiles[there].continent();
+	cx.gs.tiles[here].continent() == theirs_landmass
 }
 
 /// A network game's message of peace between two players' alliances
@@ -351,16 +346,23 @@ pub fn player_capitals_share_landmass(cx: &UiCx<'_>, p: i32, q: i32) -> bool {
 /// kind and size, and the two players, sent past the network object's
 /// second step since its reset. Its kind is none of the few that go out in
 /// any state of the connection.
-pub fn mp_send_alliance_peace(cx: &mut UiCx<'_>, from: i32, to: i32) {
+pub fn mp_send_locked_alliance_peace(cx: &mut UiCx<'_>, from: i32, to: i32) {
 	// The message, in the original's frame (TwoPlayersMessage, 0x38 bytes):
 	// its head, and past it the player and the other.
 	const SIZE: u32 = 0x38;
 	let mut head = MessageHead::default();
-	crate::net::message::make(cx, &mut head, MessageKind::AlliancePeace, SIZE, 0, TO_ALL);
+	crate::net::message::make(
+		cx,
+		&mut head,
+		MessageKind::LockedAlliancePeace,
+		SIZE,
+		0,
+		TO_ALL,
+	);
 	let mut body = [0u8; (SIZE - HEAD_SIZE) as usize];
 	body[0..4].copy_from_slice(&from.to_le_bytes());
 	body[4..8].copy_from_slice(&to.to_le_bytes());
-	if cx.gs.mp_object.steps_since_reset > 2 {
+	if cx.gs.mp_peer.turn_slices_since_reset > 2 {
 		crate::net::layer_state::message_send(cx, 0, &mut head, &body, 8);
 	}
 }

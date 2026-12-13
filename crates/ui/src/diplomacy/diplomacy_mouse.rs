@@ -2,10 +2,11 @@
 
 use civ3_base::x86::checked_div;
 use civ3_engine::regions::WindowId;
+use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
 
 use crate::diplomacy::diplomacy_window::radio_height;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::diplomacy_text::{
 	choice_rows, form, form_mut, items_of, line_height, offers, surface_of, table_shift,
 	with_person,
@@ -71,7 +72,7 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 	let height = line_height(cx, surface_of(id));
 	let mut row = (checked_div(y - 0xe4, height, NAME) as u32).wrapping_add(first as u32);
 	let f = form(cx, id);
-	for k in 0..DiplomacyForm::CATEGORY_COUNT {
+	for k in 0..DiplomacyWindow::CATEGORY_COUNT {
 		let open = if over_ours {
 			f.our_open[k as usize]
 		} else {
@@ -82,9 +83,9 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 		}
 		if row == 0 {
 			hover.category = Some(k);
-			hover.has_entry = k < DiplomacyForm::MAPS
-				|| k == DiplomacyForm::STRATEGIC_RESOURCES
-				|| k == DiplomacyForm::LUXURIES;
+			hover.has_entry = k < DiplomacyWindow::MAPS
+				|| k == DiplomacyWindow::STRATEGIC_RESOURCES
+				|| k == DiplomacyWindow::LUXURIES;
 			return hover;
 		}
 		if f.expanded[k as usize] == 0 {
@@ -101,15 +102,15 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 			// that are shown, which the count says are there.
 			hover.category = Some(k);
 			hover.item = Some(row.wrapping_sub(1) as i32);
-			hover.has_entry = k < DiplomacyForm::MAPS
-				|| k == DiplomacyForm::STRATEGIC_RESOURCES
-				|| k == DiplomacyForm::LUXURIES
-				|| k == DiplomacyForm::TECHNOLOGIES;
+			hover.has_entry = k < DiplomacyWindow::MAPS
+				|| k == DiplomacyWindow::STRATEGIC_RESOURCES
+				|| k == DiplomacyWindow::LUXURIES
+				|| k == DiplomacyWindow::TECHNOLOGIES;
 			return hover;
 		}
 		row = row.wrapping_sub(1u32.wrapping_add(count as u32));
 	}
-	hover.category = Some(DiplomacyForm::CATEGORY_COUNT);
+	hover.category = Some(DiplomacyWindow::CATEGORY_COUNT);
 	hover
 }
 
@@ -184,9 +185,9 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		let Some(&[kind, _, _]) = items_of(list).get(row as usize) else {
 			return false;
 		};
-		let binds_both = kind == DiplomacyForm::TREATIES
-			|| kind == DiplomacyForm::ALLIANCES
-			|| kind == DiplomacyForm::EMBARGOES;
+		let binds_both = kind == DiplomacyWindow::TREATIES
+			|| kind == DiplomacyWindow::ALLIANCES
+			|| kind == DiplomacyWindow::EMBARGOES;
 		binds_both
 	};
 	let their_row = row_at(cx, 0x13c, 0x205);
@@ -238,7 +239,7 @@ fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 fn set_cursor(cx: &mut UiCx<'_>, id: WindowId, has_entry: bool) {
 	let book_cursor = form(cx, id).book_cursor != 0;
 	if book_cursor && !has_entry {
-		Window::set_cursor(cx, id, 0x7f00);
+		Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		form_mut(cx, id).book_cursor = 0;
 	} else if !book_cursor && has_entry {
 		let sprite = cx.ui.cursor_sprites[CITY_CURSOR_INDEX];
@@ -278,11 +279,11 @@ fn hover_expressions(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		-1
 	};
 	form_mut(cx, id).hovered_expression = hovered;
-	DiplomacyForm::draw_expressions(cx, id, false);
+	DiplomacyWindow::draw_civ_head_controls(cx, id, false);
 	form_mut(cx, id).drawn_expressions = 1;
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// The mouse moved (0x0050c190, the vtable's slot 0x6c): what it is over
 	/// found anew (a choice, a row of each list, a row of the table, an
 	/// expression), the Civilopedia's cursor set over an item that has an
@@ -290,7 +291,7 @@ impl DiplomacyForm {
 	/// changed drawn again (the whole screen in a network game).
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let surface = surface_of(id);
-		let book_cursor = cx.gs.game.preferences & 0x80000 != 0;
+		let book_cursor = cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR != 0;
 
 		if book_cursor {
 			let list = find_list_hover(cx, id, x, y);
@@ -343,25 +344,25 @@ impl DiplomacyForm {
 		// A network game draws the whole screen again.
 		if is_multiplayer(cx.gs) {
 			if redraw_choices || redraw_ours || redraw_theirs || redraw_table {
-				dispatch::paint(cx, id);
+				dispatch::on_redraw(cx, id);
 			}
 			form_mut(cx, id).hovered_box = -1;
 			return;
 		}
 		if redraw_choices && !with_person(cx, id) {
-			DiplomacyForm::draw_our_choices(cx, id);
+			DiplomacyWindow::draw_user_dialog(cx, id);
 			form_mut(cx, id).drawn_choices = 1;
 		}
 		if redraw_ours {
-			DiplomacyForm::draw_tradeable_items(cx, id, true);
+			DiplomacyWindow::draw_trade_boxes(cx, id, true);
 			form_mut(cx, id).drawn_ours = 1;
 		}
 		if redraw_theirs && !with_person(cx, id) {
-			DiplomacyForm::draw_tradeable_items(cx, id, false);
+			DiplomacyWindow::draw_trade_boxes(cx, id, false);
 			form_mut(cx, id).drawn_theirs = 1;
 		}
 		if redraw_table {
-			DiplomacyForm::draw_table(cx, id);
+			DiplomacyWindow::draw_table(cx, id);
 			form_mut(cx, id).drawn_table = 1;
 		}
 		form_mut(cx, id).hovered_box = -1;

@@ -6,10 +6,10 @@
 use civ3_base::Arena;
 
 use crate::city::{Citizen, CitizenRef, City, CityRef};
-use crate::id_list::{CitizensList, IdSlot};
 use crate::map::map::neighbor_offset;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{GameState, map, scenario};
+use crate::trash_array::{CitizensList, TrashSlot};
 
 // The yields a tile gives (food, shields and commerce), and the slots a
 // citizens' list starts with.
@@ -32,7 +32,7 @@ fn around(gs: &GameState, n: i32, city: CityRef) -> (i32, i32) {
 /// Its tiles' yields with those of (x, y) added or taken.
 fn add_yields(gs: &mut GameState, city: CityRef, x: i32, y: i32, add: bool) {
 	for k in 0..YIELD_KINDS {
-		let v = City::tile_yield_at(gs, city, k, x, y);
+		let v = City::square_yield(gs, city, k, x, y);
 		let had = gs.cities[city].tile_yields[k as usize];
 		gs.cities[city].tile_yields[k as usize] = if add { had + v } else { had - v };
 	}
@@ -57,7 +57,7 @@ pub(crate) fn eat(gs: &mut GameState, city: CityRef) {
 	let eaten = if c.status & City::CIVIL_DISORDER != 0 {
 		c.tile_yields[0]
 	} else {
-		let eating = c.population.size - City::resisting_citizens(gs, city, -1);
+		let eating = c.population.size - City::num_resisters(gs, city, -1);
 		(eating as u32).wrapping_mul(per as u32) as i32
 	};
 	let c = &mut gs.cities[city];
@@ -94,7 +94,7 @@ impl CitizensList {
 		let list = &mut self.0;
 		if list.slots.is_none() {
 			list.capacity = FIRST_CAPACITY;
-			list.slots = Some(vec![IdSlot::EMPTY; FIRST_CAPACITY as usize]);
+			list.slots = Some(vec![TrashSlot::EMPTY; FIRST_CAPACITY as usize]);
 			list.free_head = -1;
 			list.free_count = 0;
 			list.last = -1;
@@ -122,9 +122,7 @@ impl CitizensList {
 }
 
 impl Citizen {
-	/// A new citizen's fields: its slot, city and race, the turn, a draw of
-	/// two (kept in unknown_12c), the default citizen's kind, content,
-	/// working nothing and of no other owner.
+	/// The head variant is rolled once at creation and saved with the citizen.
 	pub fn init(gs: &mut GameState, citizen: CitizenRef, index: i32, city_id: i32, race: i32) {
 		let turn = gs.game.turn;
 		let draw = gs.game.random.draw(2) & 0xFFFF;
@@ -134,7 +132,7 @@ impl Citizen {
 		z.index = index;
 		z.city_id = city_id;
 		z.race = race;
-		z.unknown_12c = draw;
+		z.head_variant = draw;
 		z.worker_type = worker;
 		z.status = 0;
 		z.tile = 0;
@@ -147,7 +145,7 @@ impl Citizen {
 impl City {
 	/// Its tiles' yields with those of the n-th tile around it added or
 	/// taken.
-	pub fn add_or_remove_tile_yield(gs: &mut GameState, city: CityRef, n: i32, add: bool) {
+	pub fn working_tile_yield(gs: &mut GameState, city: CityRef, n: i32, add: bool) {
 		let (x, y) = around(gs, n, city);
 		if gs.scenario.map.in_bounds(x, y) {
 			add_yields(gs, city, x, y, add);
@@ -160,14 +158,14 @@ impl City {
 	}
 
 	/// That and its production, commerce and happiness anew.
-	pub fn recompute_food_and_yields(gs: &mut GameState, city: CityRef) {
+	pub fn base_compute(gs: &mut GameState, city: CityRef) {
 		food_and_yields(gs, city);
 	}
 
 	/// Up to `count` specialists made workers again: the citizen of `first`
 	/// first, where `count` is above 0, then the others from the list's end,
 	/// while its count of specialists is not below 0; how many.
-	pub fn reset_specialists(gs: &mut GameState, city: CityRef, count: i32, first: i32) -> i32 {
+	pub fn decrement_specialists(gs: &mut GameState, city: CityRef, count: i32, first: i32) -> i32 {
 		let mut reset = 0;
 		if count > 0
 			&& first != -1
@@ -196,7 +194,7 @@ impl City {
 
 	/// A worker that does not resist made a specialist of a kind (the best
 	/// for -1) other than the default citizen, its tile let go of.
-	pub fn make_specialist(
+	pub fn promote_to_specialist(
 		gs: &mut GameState,
 		city: CityRef,
 		z: Option<CitizenRef>,
@@ -209,7 +207,7 @@ impl City {
 			return false;
 		}
 		if kind == -1 {
-			kind = City::best_specialist(gs, city, 0);
+			kind = City::best_specialist_for(gs, city, 0);
 		}
 		if kind == default_citizen(gs) {
 			return false;
@@ -222,7 +220,7 @@ impl City {
 			if gs.scenario.map.in_bounds(x, y) {
 				let t = map::tile_at(gs, x, y);
 				gs.tiles[t].city_area = -1;
-				City::add_or_remove_tile_yield(gs, city, worked, false);
+				City::working_tile_yield(gs, city, worked, false);
 			}
 		}
 		gs.citizens[z].tile = 0;
@@ -235,7 +233,7 @@ impl City {
 	/// every caller's is 0) is the highest of those the owner has the tech
 	/// of, the default citizen's to begin with, which wins ties and needs no
 	/// tech.
-	pub fn best_specialist(gs: &GameState, city: CityRef, k: i32) -> i32 {
+	pub fn best_specialist_for(gs: &GameState, city: CityRef, k: i32) -> i32 {
 		let yield_of = |gs: &GameState, kind: i32| {
 			let citizen = scenario::record(gs.scenario.citizens.as_deref(), kind);
 			match k {
@@ -252,7 +250,7 @@ impl City {
 		for kind in 0..gs.scenario.citizen_count {
 			if kind != first {
 				let tech = scenario::record(gs.scenario.citizens.as_deref(), kind).required_tech;
-				if Player::has_tech(gs, owner, tech) && yield_of(gs, kind) > most {
+				if Leader::has_tech(gs, owner, tech) && yield_of(gs, kind) > most {
 					most = yield_of(gs, kind);
 					best = kind;
 				}
@@ -264,30 +262,30 @@ impl City {
 	/// Whether a worker can be made a specialist: one that does not resist
 	/// and is no specialist; with `any`, that is enough; else one that also
 	/// works no tile, or the food of the tile the city gives up first (its
-	/// slot worst_worked_tile) no more than its surplus, at least 0.
-	pub fn can_add_specialist(gs: &mut GameState, city: CityRef, any: bool) -> bool {
+	/// slot ai_worst_working_tile) no more than its surplus, at least 0.
+	pub fn can_make_specialists(gs: &mut GameState, city: CityRef, any: bool) -> bool {
 		if workers(gs, city).next().is_none() {
 			return false;
 		}
 		if any || workers(gs, city).any(|z| gs.citizens[z].tile == 0) {
 			return true;
 		}
-		let worst = City::worst_worked_tile(gs, city);
+		let worst = City::ai_worst_working_tile(gs, city);
 		if worst == 0 {
 			return false;
 		}
 		let (x, y) = around(gs, worst, city);
 		let surplus = gs.cities[city].yields[City::FOOD_SURPLUS as usize];
-		City::tile_yield_at(gs, city, 0, x, y) <= surplus.max(0)
+		City::square_yield(gs, city, 0, x, y) <= surplus.max(0)
 	}
 
 	/// Up to `count` workers that do not resist made specialists of `kind`
 	/// (the best for -1, the first time; none for the default citizen): first
 	/// those that work no tile; else, without `any`, those that work the tile
-	/// the city gives up first (its slot worst_worked_tile, asked anew for
+	/// the city gives up first (its slot ai_worst_working_tile, asked anew for
 	/// each), whose tile is let go of. The food and yields anew if any was.
 	/// Returns those made.
-	pub fn add_specialists(
+	pub fn increment_specialists(
 		gs: &mut GameState,
 		city: CityRef,
 		count: i32,
@@ -304,7 +302,7 @@ impl City {
 				Some(z) => z,
 				None if any => break,
 				None => {
-					let worst = City::worst_worked_tile(gs, city);
+					let worst = City::ai_worst_working_tile(gs, city);
 					let Some(z) =
 						workers(gs, city).find(|&w| i32::from(gs.citizens[w].tile) == worst)
 					else {
@@ -314,7 +312,7 @@ impl City {
 				}
 			};
 			if kind == -1 {
-				kind = City::best_specialist(gs, city, 0);
+				kind = City::best_specialist_for(gs, city, 0);
 			}
 			if kind == default_citizen(gs) {
 				break;
@@ -327,7 +325,7 @@ impl City {
 				if gs.scenario.map.in_bounds(x, y) {
 					let t = map::tile_at(gs, x, y);
 					gs.tiles[t].city_area = -1;
-					City::add_or_remove_tile_yield(gs, city, worked, false);
+					City::working_tile_yield(gs, city, worked, false);
 				}
 			}
 			gs.citizens[z].tile = 0;
@@ -347,13 +345,13 @@ impl City {
 	/// citizens outnumber its happy ones, one is made an entertainer, the
 	/// best specialist of luxury, until none can be.
 	pub fn restore_order(gs: &mut GameState, city: CityRef) {
-		while City::can_add_specialist(gs, city, false) {
+		while City::can_make_specialists(gs, city, false) {
 			let happy = City::citizens_in_mood(gs, city, Citizen::HAPPY);
 			if City::citizens_in_mood(gs, city, Citizen::UNHAPPY) <= happy {
 				return;
 			}
-			let best = City::best_specialist(gs, city, 0);
-			if City::add_specialists(gs, city, 1, false, best) == 0 {
+			let best = City::best_specialist_for(gs, city, 0);
+			if City::increment_specialists(gs, city, 1, false, best) == 0 {
 				return;
 			}
 		}
@@ -362,7 +360,7 @@ impl City {
 	/// The first worker that works no tile, resists not and is no
 	/// specialist put to work the n-th tile (none for 0), which joins its
 	/// area.
-	pub fn start_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
+	pub fn add_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
 		let zs = &gs.cities[city].citizens;
 		let Some(z) = (0..=zs.last).filter_map(|i| zs.object(i)).find(|&z| {
 			gs.citizens[z].status == 0 && !Citizen::is_specialist(gs, z) && gs.citizens[z].tile == 0
@@ -384,7 +382,7 @@ impl City {
 
 	/// The worker of the n-th tile let go of it, which leaves its area; true
 	/// for none.
-	pub fn stop_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
+	pub fn remove_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
 		if n == 0 {
 			return true;
 		}
@@ -400,7 +398,7 @@ impl City {
 		if gs.scenario.map.in_bounds(x, y) {
 			let t = map::tile_at(gs, x, y);
 			gs.tiles[t].city_area = -1;
-			City::add_or_remove_tile_yield(gs, city, n, false);
+			City::working_tile_yield(gs, city, n, false);
 		}
 		food_and_yields(gs, city);
 		true

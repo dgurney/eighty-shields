@@ -8,20 +8,20 @@
 //! after each call that takes the context.
 
 use civ3_base::crt::format::{Arg, sprintf};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::resource::Resource;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario;
 
 use crate::art_loader::draw_held;
-use crate::civilopedia::civilopedia_entry::civilopedia_entry_read_text;
-use crate::civilopedia::{Civilopedia, CivilopediaAllowed, CivilopediaEntry, Entry};
-use crate::engine::form::{Form, SurfaceAt};
+use crate::civilopedia::civilopedia_entry::pedia_item_read_text;
+use crate::civilopedia::{Civilopedia, CivilopediaAllowed, Entry, PediaItem};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -57,10 +57,10 @@ pub fn the_civilopedia_mut<'a>(cx: &'a mut UiCx<'_>) -> &'a mut Civilopedia {
 pub fn entry_at<'a>(cx: &'a UiCx<'_>, place: i32) -> &'a Entry {
 	the_civilopedia(cx).entry(place)
 }
-pub fn entry<'a>(cx: &'a UiCx<'_>, place: i32) -> &'a CivilopediaEntry {
+pub fn entry<'a>(cx: &'a UiCx<'_>, place: i32) -> &'a PediaItem {
 	entry_at(cx, place).entry()
 }
-pub fn entry_mut<'a>(cx: &'a mut UiCx<'_>, place: i32) -> &'a mut CivilopediaEntry {
+pub fn entry_mut<'a>(cx: &'a mut UiCx<'_>, place: i32) -> &'a mut PediaItem {
 	the_civilopedia_mut(cx).entry_mut(place).entry_mut()
 }
 
@@ -76,12 +76,12 @@ pub fn record_at(cx: &UiCx<'_>, place: i32) -> i32 {
 /// A resource's kind, as its entry's: asked of its record, a luxury first.
 pub fn resource_kind(r: &Resource) -> i32 {
 	if r.is_luxury() {
-		return CivilopediaEntry::LUXURY_RESOURCE;
+		return PediaItem::LUXURY_RESOURCE;
 	}
 	if r.is_strategic() {
-		CivilopediaEntry::STRATEGIC_RESOURCE
+		PediaItem::STRATEGIC_RESOURCE
 	} else {
-		CivilopediaEntry::BONUS_RESOURCE
+		PediaItem::BONUS_RESOURCE
 	}
 }
 
@@ -107,7 +107,7 @@ pub fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 pub fn domestic_icon(cx: &UiCx<'_>, k: usize) -> SpriteRef {
 	cx.ui
 		.windows
-		.part::<crate::city_form::CityForm>(cx.ui.city_form.id)
+		.part::<crate::city_form::CityManagementWindow>(cx.ui.city_management.id)
 		.icons[1 + k]
 		.0
 }
@@ -144,7 +144,7 @@ impl Page {
 		cx.ui.windows.part::<Civilopedia>(self.pedia)
 	}
 
-	pub fn font(self, cx: &UiCx<'_>, k: u32) -> Option<DrawingFontRef> {
+	pub fn font(self, cx: &UiCx<'_>, k: u32) -> Option<FontRef> {
 		self.form(cx).fonts[k as usize]
 	}
 	pub fn baseline(self, cx: &UiCx<'_>, k: u32) -> i32 {
@@ -154,31 +154,35 @@ impl Page {
 		cx.es.fonts[font].baseline_height
 	}
 
-	fn own_surface<'a>(self, cx: &'a mut UiCx<'_>) -> &'a mut Surface {
-		&mut cx.ui.windows.part_mut::<Form>(self.pedia).surface
+	fn own_surface<'a>(self, cx: &'a mut UiCx<'_>) -> &'a mut Buffer {
+		&mut cx.ui.windows.part_mut::<GraphicWindow>(self.pedia).surface
 	}
 
-	// The pages' colours are RGB555's: the originals ask jgl's IsRGB565
+	// The pages' colours are RGB555's: the originals ask `JGLSys::screen_mask`
 	// (slot 0xb4) for each, even for black and for one of both formats,
-	// which answers 0 (SurfaceFormat in jgl's surface).
+	// which answers 0 (BufferFormat in jgl's surface).
 	pub fn text_colour(self, cx: &mut UiCx<'_>, rgb: u32) {
-		self.own_surface(cx).set_style0(rgb, !0, 2, 2);
+		self.own_surface(cx).set_text_color(rgb, !0, 2, 2);
 	}
 	pub fn link_colour(self, cx: &mut UiCx<'_>, rgb: u32) {
-		self.own_surface(cx).set_style1(rgb, !0, 2, 2);
+		self.own_surface(cx).set_text_color_hyper(rgb, !0, 2, 2);
 	}
 	/// The text's font and its three styles.
 	pub fn text_fonts(self, cx: &mut UiCx<'_>) {
 		let fonts = self.form(cx).fonts;
 		let first = TEXT_FONT as usize;
 		let es = &*cx.es;
-		cx.ui.windows.part_mut::<Form>(self.pedia).surface.set_font(
-			es,
-			fonts[first],
-			fonts[first + 1],
-			fonts[first + 2],
-			fonts[first + 3],
-		);
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(self.pedia)
+			.surface
+			.set_font(
+				es,
+				fonts[first],
+				fonts[first + 1],
+				fonts[first + 2],
+				fonts[first + 3],
+			);
 	}
 	/// Blue links (the colour made from its parts) in the text's fonts.
 	pub fn blue_links(self, cx: &mut UiCx<'_>) {
@@ -203,13 +207,13 @@ impl Page {
 	pub fn text_in(
 		self,
 		cx: &mut UiCx<'_>,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: Option<&[u8]>,
 		x: i32,
 		y: i32,
 	) {
 		if let Some(text) = text {
-			Surface::draw_text_at(
+			Buffer::draw_text_at(
 				cx,
 				self.surface(),
 				font,
@@ -222,7 +226,7 @@ impl Page {
 	}
 	pub fn text(self, cx: &mut UiCx<'_>, text: Option<&[u8]>, x: i32, y: i32) {
 		if let Some(text) = text {
-			Surface::draw_text(
+			Buffer::draw_text(
 				cx,
 				self.surface(),
 				text,
@@ -233,7 +237,7 @@ impl Page {
 		}
 	}
 	pub fn text_right(self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32) {
-		Surface::draw_text_right(
+		Buffer::draw_text_right(
 			cx,
 			self.surface(),
 			text,
@@ -244,14 +248,14 @@ impl Page {
 	}
 	/// A text on one line of a width from (x, y): the y after it.
 	pub fn fitted(self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32, width: i32) -> i32 {
-		Surface::draw_text_fit(cx, self.surface(), Some(text), x, y, width) as i32
+		Buffer::draw_text_fit(cx, self.surface(), Some(text), x, y, width) as i32
 	}
 	pub fn text_width(self, cx: &mut UiCx<'_>, text: &[u8]) -> i32 {
-		Surface::text_width(cx, self.surface(), Some(text)) as i32
+		Buffer::text_width(cx, self.surface(), Some(text)) as i32
 	}
 	/// A text wrapped to a width from (x, y): the y after it.
 	pub fn wrapped(self, cx: &mut UiCx<'_>, text: &[u8], x: i32, y: i32, width: i32) -> i32 {
-		Surface::draw_wrapped_at(cx, self.surface(), Some(text), x, y, width) as i32
+		Buffer::draw_wrapped_at(cx, self.surface(), Some(text), x, y, width) as i32
 	}
 	/// An entry's paragraphs down the page from (x, y): each wrapped, or
 	/// fitted where it starts with '^', without it unless `keep_caret`. The
@@ -337,9 +341,9 @@ impl Page {
 	}
 
 	/// The entry at `place` shown as a link at (x, y), its small picture and
-	/// its name, in a style of CivilopediaEntry::draw_link's.
+	/// its name, in a style of PediaItem::small_display's.
 	pub fn draw_link(self, cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, style: i32) {
-		CivilopediaEntry::draw_link(cx, place, x, y, style);
+		PediaItem::small_display(cx, place, x, y, style);
 	}
 	/// The picture's place made a link to the entry, one more of the
 	/// surface's. The original takes a link more than the surface has
@@ -359,9 +363,9 @@ impl Page {
 		}
 		if (count as usize) < 0x28 {
 			let (es, ui) = (&mut *cx.es, &mut *cx.ui);
-			let surface = &mut ui.windows.part_mut::<Form>(self.pedia).surface;
+			let surface = &mut ui.windows.part_mut::<GraphicWindow>(self.pedia).surface;
 			surface.link_targets[count as usize] = place;
-			civ3_engine::ui::map::regions::region_map_add(
+			civ3_engine::ui::map::regions::spot_add(
 				es,
 				&mut surface.link_spots,
 				count as i32,
@@ -399,7 +403,7 @@ impl Page {
 	/// `name_y`.
 	pub fn head(self, cx: &mut UiCx<'_>, place: i32, colour: u32, name_y: i32) {
 		self.bar(cx, place);
-		Entry::draw_picture(cx, place, 0x20a, 0x30);
+		Entry::display_large_icon(cx, place, 0x20a, 0x30);
 		self.title(cx, place, colour, name_y);
 	}
 
@@ -422,7 +426,7 @@ impl Page {
 		};
 		if line_count == -1 {
 			let key = entry(cx, place).key.view().to_vec();
-			let lines = civilopedia_entry_read_text(cx, &file, &key, &mut reader, kind == 0);
+			let lines = pedia_item_read_text(cx, &file, &key, &mut reader, kind == 0);
 			let e = entry_mut(cx, place);
 			if let Some(lines) = &lines {
 				e.line_count = lines.len() as i32;
@@ -432,7 +436,7 @@ impl Page {
 		if more_count == -1 {
 			let mut key = b"DESC_".to_vec();
 			key.extend_from_slice(entry(cx, place).key.view());
-			let lines = civilopedia_entry_read_text(cx, &file, &key, &mut reader, false);
+			let lines = pedia_item_read_text(cx, &file, &key, &mut reader, false);
 			let e = entry_mut(cx, place);
 			if let Some(lines) = &lines {
 				e.more_count = lines.len() as i32;
@@ -483,12 +487,12 @@ pub fn allow_by(cx: &mut UiCx<'_>, self_place: i32, kind: i32, index: i32) {
 
 /// An entry's lines and their arrays freed, its text's then its second
 /// text's.
-pub fn free_texts(e: &mut CivilopediaEntry) {
+pub fn free_texts(e: &mut PediaItem) {
 	e.lines = None;
 	e.more_lines = None;
 }
 /// Its list of what it allows freed.
-pub fn free_allowed(e: &mut CivilopediaEntry) {
+pub fn free_allowed(e: &mut PediaItem) {
 	let mut first = e.allowed.take();
 	while let Some(mut node) = first {
 		first = node.next.take();
@@ -496,24 +500,24 @@ pub fn free_allowed(e: &mut CivilopediaEntry) {
 }
 /// What most entries' destructors free: its texts and its list of what it
 /// allows.
-pub fn free_entry(e: &mut CivilopediaEntry) {
+pub fn free_entry(e: &mut PediaItem) {
 	free_texts(e);
 	free_allowed(e);
 }
 
 /// A picture file read whole into `sprite` through `surface`: its height
 /// asked first, none without the surface's jgl surface.
-pub fn cut_whole(cx: &mut UiCx<'_>, surface: &mut Surface, sprite: &mut Sprite, name: &[u8]) {
+pub fn cut_whole(cx: &mut UiCx<'_>, surface: &mut Buffer, sprite: &mut Sprite, name: &[u8]) {
 	let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-	surface.read_pcx(cx, &path, None, 0, 0x100, 1);
-	let (width, height) = match surface.jgl_surface {
+	surface.load_pcx(cx, &path, None, 0, 0x100, 1);
+	let (width, height) = match surface.jgl_buffer {
 		Some(graphics) => {
 			let jgl = &cx.es.jgl_state.surfaces[graphics];
 			(jgl.width(), jgl.height())
 		}
 		None => (0, 0),
 	};
-	sprite.copy_surface(
+	sprite.extract_private_palette(
 		cx.es,
 		Some(surface),
 		0,
@@ -535,13 +539,13 @@ pub fn draw_file_sized(
 	x: i32,
 	y: i32,
 ) {
-	let mut surface = Surface::new(cx);
+	let mut surface = Buffer::new(cx);
 	let mut sprite = Sprite::new();
 	surface.init(cx, side, side, 0, 1, 0);
 	cut_whole(cx, &mut surface, &mut sprite, name);
 	draw_held(cx, &mut sprite, target, x as u32, y as u32, None);
-	surface.release_surface(cx.es);
-	sprite.release(cx.es);
+	surface.close(cx.es);
+	sprite.close(cx.es);
 	// Then the sprite's destructor (its release again) and the surface's.
 	sprite.destruct(cx.es);
 	surface.destruct(cx);
@@ -590,8 +594,8 @@ pub fn window_surface(window: WindowId) -> SurfaceAt {
 }
 
 /// The square behind a small picture, in an RGB555 colour: the originals
-/// ask jgl's IsRGB565 (slot 0xb4), which answers 0 (SurfaceFormat in jgl's
+/// ask `JGLSys::screen_mask` (slot 0xb4), which answers 0 (BufferFormat in jgl's
 /// surface).
 pub fn small_ground(cx: &mut UiCx<'_>, window: WindowId, x: i32, y: i32, colour: u32) {
-	Form::fill_rect(cx, window, x as u32, y as u32, 0x24, 0x24, colour);
+	GraphicWindow::fill_rect(cx, window, x as u32, y as u32, 0x24, 0x24, colour);
 }

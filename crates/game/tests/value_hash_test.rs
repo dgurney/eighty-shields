@@ -14,14 +14,14 @@ use civ3_engine::state::EngineState;
 use civ3_game::biq;
 use civ3_game::city::{BuildingEntry, Citizen, City, CityWalk};
 use civ3_game::engine::dataio::{BlockBound, BlockOwner};
-use civ3_game::id_list::IdSlot;
 use civ3_game::int_vector::IntVector;
-use civ3_game::map::{Map, Tile};
-use civ3_game::player::{Player, PlayerHashBucket, TripleList, TripleNode};
-use civ3_game::replay::{ListNode, ReplayArenas, ReplayEntry, ReplayTurn};
+use civ3_game::map::{Civ3World, Tile};
+use civ3_game::path_manager::PathStep;
+use civ3_game::player::{Leader, OfferList, OfferNode, PlayerHashBucket};
+use civ3_game::replay::{ListNode, ReplayArenas, ReplayEvent, ReplayTurn};
 use civ3_game::state::value_hash::{first_difference, value_hash};
 use civ3_game::state::{GameState, WalkCounts};
-use civ3_game::trade_net::PathStep;
+use civ3_game::trash_array::TrashSlot;
 use civ3_game::unit::{TileUnitSlot, Unit};
 
 fn state() -> (Box<EngineState>, Box<GameState>) {
@@ -107,18 +107,18 @@ fn compare(expected: &str, f: impl FnOnce(&mut Hasher<'_>)) {
 	assert_eq!(format!("# {hash:016x} {elsewhere}"), last);
 }
 
-fn check_fighter(attacker: bool) {
+fn check_battle_manager(attacker: bool) {
 	let (es, mut gs) = state();
 	let a = gs.units.insert(Unit::default());
 	let b = gs.units.insert(Unit::default());
 	gs.unit_list.reset(&mut gs.deferred_deletions, 2);
 	gs.unit_list.last = 0;
 	let set = |gs: &mut GameState, unit: Option<Handle<Unit>>| {
-		let fighter = &mut gs.scenario.fighter;
+		let battle = &mut gs.scenario.battle_manager;
 		if attacker {
-			fighter.attacker = unit;
+			battle.attacker = unit;
 		} else {
-			fighter.defender = unit;
+			battle.defender = unit;
 		}
 	};
 	let slot = |gs: &mut GameState, unit| gs.unit_list.slots.as_mut().unwrap()[0].item = Some(unit);
@@ -148,8 +148,8 @@ fn check_fighter(attacker: bool) {
 
 #[test]
 fn the_battles_units_count_only_as_present() {
-	check_fighter(true);
-	check_fighter(false);
+	check_battle_manager(true);
+	check_battle_manager(false);
 }
 
 #[test]
@@ -178,16 +178,16 @@ fn the_kept_search_key_counts_only_a_live_unit() {
 	gs.unit_list.last = 1;
 	gs.unit_list.slots.as_mut().unwrap()[0].item = Some(a);
 	gs.unit_list.slots.as_mut().unwrap()[1].item = Some(b);
-	gs.trade_net.key_unit = Some(a);
+	gs.path_manager.key_unit = Some(a);
 	let first = checkpoint(&gs, &es);
-	gs.trade_net.key_unit = Some(b);
+	gs.path_manager.key_unit = Some(b);
 	let second = checkpoint(&gs, &es);
 	gs.unit_list.slots.as_mut().unwrap()[1].item = None;
 	// b has lost its slot, but deferred deletion has yet to release it.
 	let detached = checkpoint(&gs, &es);
-	gs.trade_net.key_unit = Some(loose(3));
+	gs.path_manager.key_unit = Some(loose(3));
 	let unknown = checkpoint(&gs, &es);
-	gs.trade_net.key_unit = None;
+	gs.path_manager.key_unit = None;
 	assert_ne!(first, second, "the key lost its unit's identity");
 	assert_eq!(detached, unknown, "the key followed a unit no list holds");
 	assert_ne!(detached, checkpoint(&gs, &es));
@@ -199,7 +199,7 @@ fn the_dump_keeps_the_pointer_markers_and_the_hash() {
 	// one the walk cannot read.
 	let (es, mut gs) = state();
 	let a = gs.units.insert(Unit::default());
-	gs.scenario.fighter.attacker = Some(a);
+	gs.scenario.battle_manager.attacker = Some(a);
 	gs.game.continent_count = 1;
 	let mut out = Vec::new();
 	let with_dump = value_hash(&gs, &es, Some(&mut out));
@@ -207,8 +207,8 @@ fn the_dump_keeps_the_pointer_markers_and_the_hash() {
 	let dump = String::from_utf8(out).unwrap();
 	for line in [
 		"game.wonder_cities = empty buffer (null)",
-		"game.per_continent = unreadable buffer (null)",
-		"scenario.fighter.attacker = present",
+		"game.cities_per_continent = unreadable buffer (null)",
+		"scenario.battle_manager.attacker = present",
 	] {
 		assert!(dump.lines().any(|l| l == line), "the dump lacks {line}");
 	}
@@ -233,7 +233,7 @@ fn the_walk_registers_its_objects_first() {
 	let citizens = &mut gs.cities[city].citizens;
 	citizens.last = 0;
 	citizens.capacity = 1;
-	citizens.slots = Some(vec![IdSlot {
+	citizens.slots = Some(vec![TrashSlot {
 		next_free: -1,
 		item: Some(citizen),
 	}]);
@@ -249,7 +249,7 @@ fn the_walk_registers_its_objects_first() {
 		offset: 0x10,
 	});
 	// A reference that the walk meets before the unit itself.
-	gs.scenario.fighter.attacker = Some(unit);
+	gs.scenario.battle_manager.attacker = Some(unit);
 	gs.units[unit].animation.object = Some(AnimationObject::of(unit));
 	let mut out = Vec::new();
 	value_hash(&gs, &es, Some(&mut out));
@@ -282,7 +282,7 @@ fn the_walk_registers_its_objects_first() {
 			"city_list",
 			"cities",
 			"tile_units",
-			"trade_net",
+			"path_manager",
 			"replay",
 			"holdrand"
 		]
@@ -296,32 +296,32 @@ fn a_unit() {
 	let u = &mut units[me];
 	u.io.vtable = vtable!(UNIT_VTABLE);
 	u.item_vtable = vtable!(UNIT_ITEM_VTABLE);
-	u.escorters.io.vtable = vtable!(UNIT_ESCORTERS_VTABLE);
+	u.protectors.io.vtable = vtable!(ID_LIST_VTABLE);
 	u.animation.vtable = vtable!(ANIMATION_VTABLE);
-	u.animation.summary_vtable = vtable!(ANIMATION_SUMMARY_VTABLE);
-	u.animation.list.vtable = vtable!(ANIMATION_LIST_VTABLE);
+	u.animation.status.vtable = vtable!(ANIMATION_STATUS_VTABLE);
+	u.animation.flags.vtable = vtable!(ANIMATION_FLAGS_VTABLE);
 	(u.id, u.x, u.y, u.owner, u.r#type, u.status, u.damage) = (7, 10, -3, 2, 5, 0x8000_0001, 1);
 	u.name = text(b"Sp\"q\\r\xe9");
 	u.path_length = 3;
 	u.path[..4].copy_from_slice(&[1, -2, 7, 99]);
 	(
-		u.unknown_1cc,
+		u.unused_saved_word,
 		u.screen_rect[0],
-		u.captive_race,
-		u.captive_type,
+		u.princess_race,
+		u.princess_type,
 	) = (55, 9, -1, -2);
 	u.io.block_begin = within(me, original_offset!(Unit, "x"));
 	u.io.block_end = within(me, original_offset!(Unit, "leader_kind"));
-	u.escorters.ids = intvector(&[5, -1, 9, 0], 2);
-	u.escorters.count = 2;
-	u.escorters.io.block_begin = within(me, original_offset!(Unit, "escorters.unknown_1c"));
-	u.escorters.io.block_end = within(me, original_offset!(Unit, "escorters.count"));
+	u.protectors.ids = intvector(&[5, -1, 9, 0], 2);
+	u.protectors.count = 2;
+	u.protectors.io.block_begin = within(me, original_offset!(Unit, "protectors.list_header"));
+	u.protectors.io.block_end = within(me, original_offset!(Unit, "protectors.count"));
 	u.animation.info = Some(loose(1));
 	u.animation.object = Some(AnimationObject::of(me));
 	u.animation.speed = f32_bits(0xffc0_0000);
-	u.animation.idle_countdown = f32_bits(2.5f32.to_bits());
+	u.animation.fidget_countdown = f32_bits(2.5f32.to_bits());
 	u.animation.frame = -4;
-	u.animation.list.array = Some(Vec::new());
+	u.animation.flags.array = Some(Vec::new());
 	compare(include_str!("value_hash_test/unit.txt"), |h| {
 		h.object(ObjectKey::of(me), "unit", -1, 7);
 		h.field("unit", &units[me]);
@@ -338,19 +338,19 @@ fn a_city_and_its_citizens() {
 	let c = &mut cities[me];
 	c.io.vtable = vtable!(CITY_VTABLE);
 	c.item_vtable = vtable!(CITY_ITEM_VTABLE);
-	c.buildings.io.vtable = vtable!(CITY_BUILDINGS_VTABLE);
-	c.citizens.vtable = vtable!(CITIZENS_LIST_VTABLE);
-	c.ctpg.io.vtable = vtable!(CITY_CTPG_VTABLE);
-	c.founded.io.vtable = vtable!(DATE_VTABLE);
+	c.buildings.io.vtable = vtable!(BUILDING_INFO_VTABLE);
+	c.citizens.vtable = vtable!(CITIZEN_TRASH_ARRAY_VTABLE);
+	c.plague.io.vtable = vtable!(CITY_PLAGUE_VTABLE);
+	c.founded.io.vtable = vtable!(GAME_DATE_VTABLE);
 	c.improvements.io.vtable = vtable!(BITMAP_VTABLE);
 	c.improvements_too.io.vtable = vtable!(BITMAP_VTABLE);
-	c.population.io.vtable = vtable!(CITY_POPULATION_VTABLE);
+	c.population.io.vtable = vtable!(POPULATION_DATA_VTABLE);
 	c.animation.vtable = vtable!(ANIMATION_VTABLE);
-	c.animation.summary_vtable = vtable!(ANIMATION_SUMMARY_VTABLE);
-	c.animation.list.vtable = vtable!(ANIMATION_LIST_VTABLE);
+	c.animation.status.vtable = vtable!(ANIMATION_STATUS_VTABLE);
+	c.animation.flags.vtable = vtable!(ANIMATION_FLAGS_VTABLE);
 	(c.id, c.x, c.y, c.owner, c.food, c.status) = (4, 3, -5, 1, -2, 0x10);
 	c.name = text(b"Ur\x01");
-	(c.unknown_29[0], c.teleports, c.old_founding_year) = (7, 3, 9);
+	(c.owner_padding[0], c.teleports, c.old_founding_year) = (7, 3, 9);
 	c.io.block_begin = within(me, original_offset!(City, "id"));
 	c.io.block_end = within(me, original_offset!(City, "extra_shields"));
 	c.buildings.count = 2;
@@ -370,15 +370,15 @@ fn a_city_and_its_citizens() {
 	c.timer_vector = intvector(&[12, 0], 1);
 	(c.founded.year, c.founded.unit) = (-3000, 1);
 	c.citizens.slots = Some(vec![
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: Some(a),
 		},
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: None,
 		},
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: Some(b),
 		},
@@ -414,16 +414,16 @@ fn a_city_and_its_citizens() {
 	});
 }
 
-fn triple_list(nodes: &[[i32; 3]], count: i32, head: bool) -> TripleList {
-	let mut list = TripleList {
-		vtable: vtable!(TRIPLE_LIST_VTABLE),
+fn offer_list(nodes: &[civ3_game::player::OfferRecord], count: i32, head: bool) -> OfferList {
+	let mut list = OfferList {
+		vtable: vtable!(OFFER_LIST_VTABLE),
 		count,
 		..Default::default()
 	};
 	let handles: Vec<_> = nodes
 		.iter()
 		.map(|&item| {
-			list.nodes.insert(TripleNode {
+			list.nodes.insert(OfferNode {
 				item,
 				..Default::default()
 			})
@@ -439,20 +439,20 @@ fn triple_list(nodes: &[[i32; 3]], count: i32, head: bool) -> TripleList {
 
 #[test]
 fn a_player() {
-	let mut p = Box::new(Player::default());
-	p.io.vtable = vtable!(PLAYER_VTABLE);
+	let mut p = Box::new(Leader::default());
+	p.io.vtable = vtable!(LEADER_VTABLE);
 	p.culture.io.vtable = vtable!(CULTURE_VTABLE);
-	p.diplomat_espionage.io.vtable = vtable!(ESPIONAGE_VTABLE_1);
-	p.spy_espionage.io.vtable = vtable!(ESPIONAGE_VTABLE_2);
+	p.diplomat_espionage.io.vtable = vtable!(DIPLOMAT_VTABLE);
+	p.spy_espionage.io.vtable = vtable!(SPY_VTABLE);
 	p.hash.vtable = vtable!(PLAYER_HASH_VTABLE);
-	p.research_goals.vtable = vtable!(RING_VTABLE);
+	p.research_goals.vtable = vtable!(TECH_QUEUE_VTABLE);
 	for list in p
-		.lists
+		.active_deals
 		.iter_mut()
-		.chain(p.hotseat_offers.iter_mut())
-		.chain(p.lists_1ed0.iter_mut())
+		.chain(p.hotseat_their_offers.iter_mut())
+		.chain(p.hotseat_our_offers.iter_mut())
 	{
-		list.vtable = vtable!(TRIPLE_LIST_VTABLE);
+		list.vtable = vtable!(OFFER_LIST_VTABLE);
 	}
 	p.arrays_allocated = 1;
 	p.building_counts = Some(vec![3, -1]);
@@ -466,23 +466,23 @@ fn a_player() {
 	p.spaceship_parts = Some(vec![1]);
 	let mut traded = vec![0; 96];
 	traded[5] = 0xff;
-	p.unknown_1614 = Some(traded);
+	p.resource_trades = Some(traded);
 	p.spare_resources = Some(vec![2]);
 	p.landmass_count = 2;
-	p.unknown_1600 = Some(vec![1, 2]);
-	p.unknown_1604 = Some(vec![-3, 4]);
-	p.unknown_1608 = Some(vec![5, -6]);
-	p.unknown_160c = Some(vec![7, 8]);
+	p.landmass_flags = Some(vec![1, 2]);
+	p.exploration_flags = Some(vec![-3, 4]);
+	p.target_city_by_landmass = Some(vec![5, -6]);
+	p.weakest_target_by_landmass = Some(vec![7, 8]);
 	// Not one of the game's objects: its block resolves to nothing.
 	p.io.block_begin = Some(BlockBound {
 		owner: BlockOwner::Frame,
-		offset: original_offset!(Player, "landmass_count"),
+		offset: original_offset!(Leader, "landmass_count"),
 	});
 	let nodes = [[1, -2, 3], [4, 5, -6]];
-	p.lists[3] = triple_list(&nodes, 2, true);
+	p.active_deals[3] = offer_list(&nodes, 2, true);
 	// A head with no count, and a count past the chain.
-	p.lists[4] = triple_list(&nodes, 0, true);
-	p.lists[5] = triple_list(&nodes, 3, true);
+	p.active_deals[4] = offer_list(&nodes, 0, true);
+	p.active_deals[5] = offer_list(&nodes, 3, true);
 	p.hash.buckets = Some(vec![PlayerHashBucket::default(); 2]);
 	(p.hash.count, p.hash.bucket_count, p.hash.mask) = (1, 2, 0x1f);
 	p.culture.total = 33;
@@ -510,17 +510,22 @@ fn a_map_and_its_tiles() {
 	}
 	let t = &mut tiles[t0];
 	t.effect = Some(loose(1));
-	(t.unknown_06, t.resource, t.city, t.connected_city[31]) = (5, -1, 4, -1);
+	(
+		t.territory_padding,
+		t.resource,
+		t.city_index,
+		t.connected_city[31],
+	) = (5, -1, 4, -1);
 	t.io.block_begin = within(t0, original_offset!(Tile, "rivers"));
-	t.io.block_end = within(t0, original_offset!(Tile, "unknown_34"));
+	t.io.block_end = within(t0, original_offset!(Tile, "volcano_state"));
 	let t = &mut tiles[t2];
 	(t.flags[1], t.explored, t.seen_overlays[0]) = (0x2200, 0x8000_0000, 0xff);
 	t.io.block_begin = within(t0, original_offset!(Tile, "flags"));
-	let mut m = Box::new(Map::default());
-	m.vtable = vtable!(MAP_VTABLE);
+	let mut m = Box::new(Civ3World::default());
+	m.vtable = vtable!(CIV3_WORLD_VTABLE);
 	m.world_record.vtable = vtable!(MAP_IO_VTABLE);
-	m.landmasses.vtable = vtable!(LANDMASS_LIST_VTABLE);
-	m.renderer.surface.surface_vtable.vtable = vtable!(MAP_RENDERER_VTABLE);
+	m.landmasses.vtable = vtable!(CONTINENT_TRASH_ARRAY_VTABLE);
+	m.renderer.surface.buffer_vtable.vtable = vtable!(CIV3_PAINTER_VTABLE);
 	m.tile_count = 3;
 	// The table's second tile is null.
 	m.tiles = Some(vec![t0, loose(2), t2]);
@@ -528,11 +533,11 @@ fn a_map_and_its_tiles() {
 	m.landmass_regions = Some(vec![0]);
 	m.continents = Some(Vec::new());
 	m.landmasses.slots = Some(vec![
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: Some(loose(3)),
 		},
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: None,
 		},
@@ -551,28 +556,28 @@ fn game_state_game() -> (Box<EngineState>, Box<GameState>) {
 	let (es, mut gs) = state();
 	let g = &mut gs.game;
 	g.io.vtable = vtable!(GAME_VTABLE);
-	g.date.io.vtable = vtable!(DATE_VTABLE);
-	g.plague.io.vtable = vtable!(PLAGUE_VTABLE);
-	g.plague.start.io.vtable = vtable!(DATE_VTABLE);
-	g.plague.checked.io.vtable = vtable!(DATE_VTABLE);
+	g.date.io.vtable = vtable!(GAME_DATE_VTABLE);
+	g.plague.io.vtable = vtable!(PLAGUE_INFO_VTABLE);
+	g.plague.start.io.vtable = vtable!(GAME_DATE_VTABLE);
+	g.plague.checked.io.vtable = vtable!(GAME_DATE_VTABLE);
 	(g.turn, g.difficulty, g.human_players, g.random.state) = (12, -1, 2, 0xdead_beef);
 	g.password = text(b"pw");
-	g.io.block_begin = global(GAME, original_offset!(Game, "save_nonce"));
+	g.io.block_begin = global(GAME, original_offset!(Game, "save_id"));
 	g.io.block_end = global(GAME, original_offset!(Game, "gold_for_capture"));
 	g.date.io.block_begin = global(GAME, original_offset!(Game, "date.text"));
-	g.date.io.block_end = global(GAME, original_offset!(Game, "date.unknown_6c"));
-	(g.date.year, g.date.unknown_6c) = (-4000, 77);
+	g.date.io.block_end = global(GAME, original_offset!(Game, "date.date_marker"));
+	(g.date.year, g.date.date_marker) = (-4000, 77);
 	g.plague.start.io.block_begin = global(GAME, original_offset!(Game, "plague.start.text"));
-	g.plague.io.block_begin = global(GAME, original_offset!(Game, "plague.unknown_1c"));
+	g.plague.io.block_begin = global(GAME, original_offset!(Game, "plague.record_version"));
 	g.continent_count = 2;
-	g.per_continent = Some(vec![1, -1]);
-	g.per_tech_1 = Some(vec![3]);
+	g.cities_per_continent = Some(vec![1, -1]);
+	g.players_with_tech = Some(vec![3]);
 	g.wonder_cities = Some(vec![-1, 9]);
 	g.wonders_built = Some(vec![0, 1]);
-	g.building_kinds = Some(vec![4, 5]);
-	g.unit_type_kinds = Some(vec![6]);
-	g.unit_type_kinds_often = Some(vec![0]);
-	g.tech_kinds = Some(vec![-8]);
+	g.building_governor_flags = Some(vec![4, 5]);
+	g.unit_governor_flags = Some(vec![6]);
+	g.unit_governor_flags_often = Some(vec![0]);
+	g.tech_governor_flags = Some(vec![-8]);
 	(es, gs)
 }
 
@@ -616,10 +621,10 @@ fn the_scenario() {
 	let (_es, mut gs) = state();
 	let s = &mut *gs.scenario;
 	s.io.vtable = vtable!(SCENARIO_VTABLE);
-	s.map.vtable = vtable!(MAP_VTABLE);
+	s.map.vtable = vtable!(CIV3_WORLD_VTABLE);
 	s.map.world_record.vtable = vtable!(MAP_IO_VTABLE);
-	s.map.landmasses.vtable = vtable!(LANDMASS_LIST_VTABLE);
-	s.map.renderer.surface.surface_vtable.vtable = vtable!(MAP_RENDERER_VTABLE);
+	s.map.landmasses.vtable = vtable!(CONTINENT_TRASH_ARRAY_VTABLE);
+	s.map.renderer.surface.buffer_vtable.vtable = vtable!(CIV3_PAINTER_VTABLE);
 	s.rules.vtable = vtable!(RULES_VTABLE);
 	s.rules_kind = 1;
 	s.path = text(b"Conquests\\Scenarios\\x");
@@ -628,27 +633,27 @@ fn the_scenario() {
 	buildings[1].cost = 30;
 	s.buildings = Some(buildings);
 	s.government_count = 1;
-	let mut government = biq::government::Government {
-		vtable: vtable!(GOVERNMENT_VTABLE),
+	let mut government = biq::government::GovernmentType {
+		vtable: vtable!(GOVERNMENT_TYPE_VTABLE),
 		relation_count: 2,
 		..Default::default()
 	};
 	government.relations = Some(vec![
 		biq::government::GovernmentRelation {
-			unknown_0: 1,
+			legacy_can_bribe: 1,
 			bribery_modifier: 2,
 			resistance_modifier: 3,
 		},
 		biq::government::GovernmentRelation {
-			unknown_0: -1,
+			legacy_can_bribe: -1,
 			bribery_modifier: -2,
 			resistance_modifier: -3,
 		},
 	]);
 	s.governments = Some(vec![government]);
 	s.civilization_count = 1;
-	let mut civ = biq::civilization::Civilization {
-		vtable: vtable!(CIVILIZATION_VTABLE),
+	let mut civ = biq::civilization::GameRace {
+		vtable: vtable!(GAME_RACE_VTABLE),
 		city_name_count: 2,
 		scientific_leader_count: 1,
 		..Default::default()
@@ -660,7 +665,7 @@ fn the_scenario() {
 	civ.scientific_leaders = Some(vec![Default::default()]);
 	s.civilizations = Some(vec![civ]);
 	s.leader_count = 1;
-	let mut leader = biq::leader::Leader {
+	let mut leader = biq::leader::LeaderInfo {
 		start_unit_count: 1,
 		start_tech_count: 0,
 		..Default::default()
@@ -672,7 +677,7 @@ fn the_scenario() {
 	leader.start_techs = Some(vec![0]);
 	s.leaders = Some(vec![leader]);
 	s.terrain_count = 1;
-	let mut terrain = biq::terrain::Terrain {
+	let mut terrain = biq::terrain::TerrainInfo {
 		resource_count: 9,
 		..Default::default()
 	};
@@ -692,8 +697,8 @@ fn the_scenario() {
 	s.unit_types = Some(vec![Default::default()]);
 	s.era_count = -1;
 	s.flavors = Some(Box::default());
-	s.fighter.attacker = Some(loose(1));
-	s.fighter.attacker_x = -1;
+	s.battle_manager.attacker = Some(loose(1));
+	s.battle_manager.attacker_x = -1;
 	s.io.block_begin = global(SCENARIO, original_offset!(Scenario, "biq_size"));
 	s.io.block_end = global(SCENARIO, original_offset!(Scenario, "file"));
 	compare(include_str!("value_hash_test/scenario.txt"), |h| {
@@ -705,8 +710,8 @@ fn the_scenario() {
 fn the_trade_network() {
 	let (_es, mut gs) = state();
 	let u = gs.units.insert(Unit::default());
-	let t = &mut gs.trade_net;
-	t.vtable = vtable!(TRADE_NET_VTABLE);
+	let t = &mut gs.path_manager;
+	t.vtable = vtable!(PATH_MANAGER_VTABLE);
 	t.key_unit = Some(u);
 	(t.key_x, t.key_y, t.key_player) = (3, -4, 2);
 	t.kept_count = 1;
@@ -726,13 +731,13 @@ fn the_trade_network() {
 	t.count = 9;
 	t.connections.0[0][1] = 5;
 	t.connections.0[3][4] = -1;
-	compare(include_str!("value_hash_test/trade_net.txt"), |h| {
+	compare(include_str!("value_hash_test/path_manager.txt"), |h| {
 		h.set_context(WalkCounts {
 			tile_count: 2,
 			..Default::default()
 		});
 		h.object(ObjectKey::of(u), "unit", -1, 12);
-		h.field("trade_net", &gs.trade_net);
+		h.field("path_manager", &gs.path_manager);
 	});
 }
 
@@ -755,7 +760,7 @@ fn chain<T>(nodes: &mut Arena<ListNode<T>>, values: &[Option<Handle<T>>]) -> Han
 #[test]
 fn the_replay() {
 	let (_es, mut gs) = state();
-	let mut e1 = ReplayEntry {
+	let mut e1 = ReplayEvent {
 		kind: 5,
 		player: 3,
 		x: -2,
@@ -763,15 +768,15 @@ fn the_replay() {
 		text: Some(b"Hi\\\x7fx\0".to_vec()),
 		..Default::default()
 	};
-	e1.io.vtable = vtable!(REPLAY_ENTRY_VTABLE);
+	e1.io.vtable = vtable!(REPLAY_EVENT_VTABLE);
 	// Not one of the game's objects: its block resolves to nothing.
 	e1.io.block_begin = Some(BlockBound {
 		owner: BlockOwner::Frame,
 		offset: 0x1c,
 	});
 	let e1 = gs.replay_entries.insert(e1);
-	let e2 = gs.replay_entries.insert(ReplayEntry::default());
-	gs.replay_entries[e2].io.vtable = vtable!(REPLAY_ENTRY_VTABLE);
+	let e2 = gs.replay_entries.insert(ReplayEvent::default());
+	gs.replay_entries[e2].io.vtable = vtable!(REPLAY_EVENT_VTABLE);
 	let mut t1 = ReplayTurn {
 		turn: 1,
 		entries_allocator: 9,
@@ -790,7 +795,7 @@ fn the_replay() {
 	let t1 = gs.replay_turns.insert(t1);
 	let t2 = gs.replay_turns.insert(t2);
 	let r = &mut gs.replay;
-	r.io.vtable = vtable!(REPLAY_VTABLE);
+	r.io.vtable = vtable!(REPLAY_SYSTEM_VTABLE);
 	r.turns = Some(chain(&mut gs.replay_turn_nodes, &[Some(t1), Some(t2)]));
 	// One turn more than the list holds.
 	(r.turn_count, r.turns_allocator) = (3, 4);
@@ -821,18 +826,18 @@ fn the_tiles_units_and_the_unit_list() {
 	(tu.capacity, tu.last, tu.no_unit) = (2, 1, -1);
 	let u = gs.units.insert(Unit::default());
 	let units = &mut gs.unit_list;
-	units.vtable = vtable!(UNIT_ID_LIST_VTABLE);
+	units.vtable = vtable!(UNIT_TRASH_ARRAY_VTABLE);
 	units.slots = Some(vec![
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: Some(u),
 		},
-		IdSlot {
+		TrashSlot {
 			next_free: 2,
 			item: None,
 		},
 		// A slot past `last` that holds what the list no longer names.
-		IdSlot {
+		TrashSlot {
 			next_free: -1,
 			item: Some(loose(1)),
 		},

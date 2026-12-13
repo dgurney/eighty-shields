@@ -7,17 +7,18 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use civ3_engine::flc::Palette;
-use civ3_engine::graphics::shade_tables::shade_tables_make;
-use civ3_engine::pcx::{Surface, SurfaceOwner, with_surface_pixels};
+use civ3_engine::flc::Civ3Palette;
+use civ3_engine::graphics::shade_tables::load_civ3_color_tables;
+use civ3_engine::pcx::{Buffer, BufferOwner, with_surface_pixels};
 use civ3_engine::state::EngineState;
 use civ3_game::game::Game;
-use civ3_game::map::{Map, TheMap};
+use civ3_game::map::{Civ3World, TheMap};
 use civ3_game::state::GameState;
 
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::map::map_renderer::{
-	base_forward, draw_info_tile, draw_screen_fog, load_images, set_map, tiles, with_own_surface,
+	base_paint_world, delegate_paint, draw_fog_of_war, init_painter, load_sprites, paint_tile,
+	with_own_surface,
 };
 use crate::state::{InterfaceState, UiCx};
 
@@ -34,15 +35,15 @@ impl Lcg {
 /// The scheme's palettes read (Art\Units\Palettes\ntp00 to 31), as the
 /// scenario's art reads them.
 fn load_palettes(cx: &mut UiCx<'_>) {
-	let mut surface = Surface::new(cx);
+	let mut surface = Buffer::new(cx);
 	for k in 0..32u32 {
 		let name = format!("Art\\Units\\Palettes\\ntp{k:02}.pcx");
-		let palette = cx.es.palettes.insert(Palette::new());
+		let palette = cx.es.palettes.insert(Civ3Palette::new());
 		cx.es.unit_art.palettes[k as usize] = Some(palette);
 		let path =
 			civ3_game::scenario::Scenario::resolve(&mut cx.rules(), name.as_bytes(), true).to_vec();
 		assert_eq!(
-			surface.read_pcx(cx, &path, Some(palette), 0, 0xff, 0),
+			surface.load_pcx(cx, &path, Some(palette), 0, 0xff, 0),
 			0,
 			"{name}"
 		);
@@ -57,7 +58,7 @@ fn make_world(cx: &mut UiCx<'_>) {
 	map.height = 40;
 	map.wrap_flags = 1 | 4;
 	map.seed = 0x1234;
-	Map::allocate_tiles_for_size(&mut cx.rules());
+	Civ3World::set_num_tiles_for_dimensions(&mut cx.rules());
 	let mut lcg = Lcg(12345);
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let tile = cx.gs.scenario.map.tile(cx.gs, i);
@@ -66,16 +67,16 @@ fn make_world(cx: &mut UiCx<'_>) {
 		let base = lcg.next() % 14;
 		t.flags[1] = (r#type << 12) | (base << 8);
 		let file = lcg.next() % 9;
-		t.art = ((file << 8) | (lcg.next() % 81)) as i32;
+		t.art_vert = ((file << 8) | (lcg.next() % 81)) as i32;
 		t.rivers = (lcg.next() & 0xaa) as u8;
 		t.territory = (lcg.next() % 4) as u8;
 		t.resource = -1;
-		t.unit = -1;
-		t.city = -1;
-		t.building = -1;
-		t.unknown_24 = 0;
+		t.stack_index = -1;
+		t.city_index = -1;
+		t.satellite_index = -1;
+		t.ruins = 0;
 		t.victory_location = if lcg.next().is_multiple_of(23) { 0 } else { -1 };
-		t.barbarian_tribe = if lcg.next().is_multiple_of(2) {
+		t.barbarian_camp_id = if lcg.next().is_multiple_of(2) {
 			-1
 		} else {
 			0x4b
@@ -103,8 +104,8 @@ fn make_world(cx: &mut UiCx<'_>) {
 	}
 	cx.gs.game.preferences = Game::YIELDS_SHOWN;
 	cx.gs.game.debug_bits = 0;
-	cx.gs.tutorial.on = 0;
-	let screen = cx.ui.windows.part_mut::<MainScreen>(cx.ui.main_screen.id);
+	cx.gs.tutorial.active = 0;
+	let screen = cx.ui.windows.part_mut::<Console>(cx.ui.console.id);
 	screen.scroll_x = 0x123;
 	screen.scroll_y = 0x45;
 	screen.screen_tile_left = 10;
@@ -121,7 +122,7 @@ fn digest(cx: &mut UiCx<'_>, width: usize, height: usize) -> u64 {
 		.map
 		.renderer
 		.surface
-		.jgl_surface
+		.jgl_buffer
 		.expect("the renderer's surface");
 	let pitch = 2 * cx.es.jgl_state.surfaces[jgl].pitch() as usize;
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |pixels| {
@@ -161,7 +162,7 @@ fn map_draws_expected_pixels() {
 		civ3_game::scenario::Scenario::resolve(&mut cx.rules(), b"Art\\ExplosionPalette.pcx", true)
 			.to_vec();
 	let mut tables = None;
-	shade_tables_make(cx, &mut tables, &path);
+	load_civ3_color_tables(cx, &mut tables, &path);
 	cx.gs.scenario.explosion_palette = tables;
 	let mut surface = std::mem::take(&mut cx.gs.scenario.map.renderer.surface);
 	surface.init(cx, 1024, 768, 0x10, 1, 0);
@@ -171,9 +172,9 @@ fn map_draws_expected_pixels() {
 	renderer.area_top = 0;
 	renderer.area_right = 1024;
 	renderer.area_bottom = 768;
-	set_map(renderer, Some(TheMap));
+	init_painter(renderer, Some(TheMap));
 	renderer.city = None;
-	load_images(cx);
+	load_sprites(cx);
 	// (player, zoomed out, debug bits, grid shown, expected pixel digest)
 	let passes = [
 		(1, 0, 0, 1, 0xc434_c393_8ce9_22f2u64),
@@ -187,8 +188,8 @@ fn map_draws_expected_pixels() {
 		cx.gs.scenario.map.renderer.grid = grid;
 		with_own_surface(cx, |cx, own| {
 			cx.with_surface(own, |calls, s| s.clear(calls.es(), 0x8000_0000));
-			base_forward(cx, player, own, None);
-			draw_screen_fog(cx, player, own, None);
+			base_paint_world(cx, player, own, None);
+			draw_fog_of_war(cx, player, own, None);
 		});
 		let got = digest(cx, 1024, 768);
 		assert_eq!(
@@ -201,8 +202,8 @@ fn map_draws_expected_pixels() {
 	cx.gs.scenario.map.renderer.grid = 1;
 	with_own_surface(cx, |cx, own| {
 		cx.with_surface(own, |calls, s| s.clear(calls.es(), 0x8000_0000));
-		draw_info_tile(cx, 1, 0x80, 0x37, own, 21, 19);
-		draw_info_tile(cx, 2, 0x200, 0x137, own, 0, 39);
+		paint_tile(cx, 1, 0x80, 0x37, own, 21, 19);
+		paint_tile(cx, 2, 0x200, 0x137, own, 0, 39);
 	});
 	assert_eq!(digest(cx, 1024, 768), 0x8a08_efb1_3e45_f409);
 	civ3_game::testing::assert_expected(
@@ -216,7 +217,7 @@ fn map_draws_expected_pixels() {
 /// (left, right, top, bottom, scroll x and y) of each zoom.
 fn points(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	for (view, v) in [
 		[10, 28, 8, 32, 0x123, 0x45],
 		[35, 5, 0, 20, 0x2f1, 0x7],
@@ -225,7 +226,7 @@ fn points(cx: &mut UiCx<'_>) -> String {
 	.into_iter()
 	.enumerate()
 	{
-		let screen = cx.ui.windows.part_mut::<MainScreen>(id);
+		let screen = cx.ui.windows.part_mut::<Console>(id);
 		screen.screen_tile_left = v[0];
 		screen.screen_tile_right = v[1];
 		screen.screen_tile_top = v[2];
@@ -236,7 +237,7 @@ fn points(cx: &mut UiCx<'_>) -> String {
 			cx.gs.scenario.map_zoomed = zoomed;
 			for y in (-2..42).step_by(3) {
 				for x in (-3..43).step_by(2) {
-					let (sx, sy) = MainScreen::tile_to_point(cx, id, x, y);
+					let (sx, sy) = Console::tile_to_point(cx, id, x, y);
 					writeln!(
 						out,
 						"view={view} zoomed={zoomed} tile={x},{y} point={sx},{sy}"
@@ -334,14 +335,14 @@ fn saved_maps_draw_expected_pixels() {
 		renderer.area_top = 0;
 		renderer.area_right = 1024;
 		renderer.area_bottom = 768;
-		set_map(renderer, Some(TheMap));
+		init_painter(renderer, Some(TheMap));
 		renderer.city = None;
-		load_images(cx);
+		load_sprites(cx);
 		for ((player, zoomed, grid, v), expected) in views.into_iter().zip(expected) {
 			cx.gs.scenario.map_zoomed = zoomed;
 			cx.gs.game.debug_bits = 0;
 			cx.gs.scenario.map.renderer.grid = grid;
-			let screen = cx.ui.windows.part_mut::<MainScreen>(cx.ui.main_screen.id);
+			let screen = cx.ui.windows.part_mut::<Console>(cx.ui.console.id);
 			screen.screen_player = player;
 			screen.screen_tile_left = v[0];
 			screen.screen_tile_right = v[1];
@@ -352,9 +353,9 @@ fn saved_maps_draw_expected_pixels() {
 			with_own_surface(cx, |cx, own| {
 				cx.with_surface(own, |calls, s| s.clear(calls.es(), 0x8000_0000));
 				for layers in [0x9, 0x4, 0x1fef0 & !0x2000, 0x2, 0x100] {
-					tiles(cx, player, -1, -1, own, None, -1, -1, layers);
+					delegate_paint(cx, player, -1, -1, own, None, -1, -1, layers);
 				}
-				draw_screen_fog(cx, player, own, None);
+				draw_fog_of_war(cx, player, own, None);
 			});
 			let got = digest(cx, 1024, 768);
 			assert_eq!(got, expected, "{file}, player {player}: {got:#018x}");
@@ -387,21 +388,21 @@ struct UnitResults {
 }
 
 /// Records unit visibility (`unit_seen_by`), tile unit selection for player 1
-/// with no unit selected (`MainScreen::unit_at`), animator unit collection
-/// (`Animator::collect_units`), and frame rectangles (`unit_frame_rect`) as
+/// with no unit selected (`Console::unit_at`), animator unit collection
+/// (`ConsoleRender::update_visible_units`), and frame rectangles (`unit_dirty_rect`) as
 /// independent labeled outputs. Unit rendering (`unit_draw`) keeps its pixel
 /// digest.
 fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 	use civ3_engine::animation::Animation;
-	use civ3_game::biq::unit_type::UnitType;
+	use civ3_game::biq::unit_type::UnitPrototype;
 	use civ3_game::engine::graphics::unit_art::AnimationAt;
 	use civ3_game::unit::Unit;
 
-	use crate::animator_state::Animator;
-	use crate::engine::form::{Form, SurfaceAt};
+	use crate::animator_state::ConsoleRender;
+	use crate::engine::form::{GraphicWindow, SurfaceAt};
 	use crate::engine::graphics::animation_step::AnimationStep;
 	use crate::map::animator::{animator, unit_seen_by};
-	use crate::map::unit_draw::{unit_draw, unit_frame_rect};
+	use crate::map::unit_draw::{unit_dirty_rect, unit_draw};
 
 	let mut visibility = String::new();
 	for id in 0..=cx.gs.unit_list.last {
@@ -413,8 +414,8 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 			writeln!(visibility, "unit={id} player={p} seen={seen}").unwrap();
 		}
 	}
-	let id = cx.ui.main_screen.id;
-	cx.ui.windows.part_mut::<MainScreen>(id).screen_player = 1;
+	let id = cx.ui.console.id;
+	cx.ui.windows.part_mut::<Console>(id).screen_player = 1;
 	let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
 	let mut selection = String::from("player=1\n");
 	for y in 0..height {
@@ -422,18 +423,18 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 			if (x + y) & 1 != 0 {
 				continue;
 			}
-			let u = MainScreen::unit_at(cx, id, x, y, None);
+			let u = Console::unit_at(cx, id, x, y, None);
 			let selected = u.map_or(-1, |u| cx.gs.units[u].id);
 			writeln!(selection, "tile={x},{y} unit={selected}").unwrap();
 		}
 	}
 
-	let screen = cx.ui.windows.part_mut::<MainScreen>(id);
+	let screen = cx.ui.windows.part_mut::<Console>(id);
 	screen.screen_tile_left = 0;
 	screen.screen_tile_right = width;
 	screen.screen_tile_top = 0;
 	screen.screen_tile_bottom = height - 1;
-	Animator::collect_units(cx);
+	ConsoleRender::update_visible_units(cx);
 	let a = animator(cx.ui);
 	let mut collection = String::new();
 	writeln!(collection, "timer_count={}", a.timer_count).unwrap();
@@ -445,12 +446,19 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 	// Draw gathered units zoomed in, then zoomed out, on a 7x5 grid over a
 	// black surface without selection ovals (whose sprites are not loaded).
 	// Every second unit is framed only when alone on its tile, avoiding
-	// `MainScreen::hides_unit` stack counts.
+	// `Console::hides_unit` stack counts.
 	cx.gs.game.preferences &= !0x800;
 	let screen = SurfaceAt::Form(id);
-	if cx.ui.windows.part::<Form>(id).surface.jgl_surface.is_none() {
+	if cx
+		.ui
+		.windows
+		.part::<GraphicWindow>(id)
+		.surface
+		.jgl_buffer
+		.is_none()
+	{
 		cx.engine(|calls, ui| {
-			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
+			let surface = &mut ui.windows.part_mut::<GraphicWindow>(id).surface;
 			surface.init(calls, 1024, 768, 0x10, 1, 0)
 		});
 	}
@@ -463,11 +471,11 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 			for k in 0..animator(cx.ui).timer_count {
 				let u = animator(cx.ui).timers[k as usize].expect("a gathered unit");
 				let unit = cx.gs.units[u].id;
-				Animation::decode_frame(cx, AnimationAt::Unit(u), 0, -1);
-				if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
+				Animation::draw_init(cx, AnimationAt::Unit(u), 0, -1);
+				if Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32) {
 					let top = cx.gs.units[u].army_top_defender;
 					if let Some(top) = civ3_game::state::find_unit(cx.gs, top) {
-						Animation::decode_frame(cx, AnimationAt::Unit(top), 0, -1);
+						Animation::draw_init(cx, AnimationAt::Unit(top), 0, -1);
 					}
 				}
 				let a = &cx.gs.units[u].animation;
@@ -476,13 +484,13 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 					continue;
 				}
 				let (ax, ay) = if zoomed != 0 {
-					(a.x / 2, a.y / 2)
+					(a.status.current_x / 2, a.status.current_y / 2)
 				} else {
-					(a.x, a.y)
+					(a.status.current_x, a.status.current_y)
 				};
 				let vx = ax - (128 + 128 * (k % 7));
 				let vy = ay - (96 + 128 * (k / 7 % 5));
-				let r = unit_frame_rect(cx, u, vx, vy);
+				let r = unit_dirty_rect(cx, u, vx, vy);
 				writeln!(
 					frames,
 					"zoomed={zoomed} timer={k} unit={unit} left={} top={} right={} bottom={}",
@@ -509,8 +517,8 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 
 #[test]
 fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
-	use civ3_game::biq::experience::Experience;
-	use civ3_game::biq::unit_type::UnitType;
+	use civ3_game::biq::experience::ExperienceLevel;
+	use civ3_game::biq::unit_type::UnitPrototype;
 	use civ3_game::interface::Interface;
 	use civ3_game::testing::headless::Headless;
 	use civ3_game::unit::{TileUnitSlot, Unit};
@@ -521,12 +529,12 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 	make_world(cx);
 
-	let mut ut = UnitType::default();
-	ut.unit_class = UnitType::LAND;
+	let mut ut = UnitPrototype::default();
+	ut.unit_class = UnitPrototype::LAND;
 	ut.attack = 4;
 	ut.defence = 3;
 	cx.gs.scenario.unit_types = Some(vec![ut]);
-	let mut exp = Experience::default();
+	let mut exp = ExperienceLevel::default();
 	exp.base_hit_points = 4;
 	cx.gs.scenario.experience = Some(vec![exp]);
 
@@ -552,7 +560,7 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 		unit.x = tx;
 		unit.y = ty;
 		unit.container = -1;
-		unit.escortee = -1;
+		unit.protected_unit_id = -1;
 		cx.gs.unit_list.put(&mut cx.gs.deferred_deletions, id, u);
 		Unit::enter(cx.gs, u, tile);
 		u
@@ -561,8 +569,8 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 	let second = add_unit(cx, 0);
 	let first = add_unit(cx, 1);
 
-	let main = cx.ui.main_screen.id;
-	let s = cx.ui.windows.part_mut::<MainScreen>(main);
+	let main = cx.ui.console.id;
+	let s = cx.ui.windows.part_mut::<Console>(main);
 	s.screen_player = 1;
 	s.current_unit_holder.current_unit = Some(first);
 
@@ -571,48 +579,44 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 	headless.current_unit = Some(first);
 
 	// Idle stack: the selected unit is shown.
-	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(first));
+	assert_eq!(Console::unit_at(cx, main, tx, ty, None), Some(first));
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(first));
 
 	// Outside a shown battle, original selection order is preserved.
-	cx.gs.units[second].unknown_1dc = 1;
-	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(first));
+	cx.gs.units[second].animating_action = 1;
+	assert_eq!(Console::unit_at(cx, main, tx, ty, None), Some(first));
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(first));
 
 	// During a shown battle, a later unit in the stack fighting must override the idle selected unit.
-	cx.ui
-		.windows
-		.part_mut::<MainScreen>(main)
-		.animator
-		.battle_shown = 1;
+	cx.ui.windows.part_mut::<Console>(main).render.battle_shown = 1;
 	headless.animator.battle_shown = 1;
-	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(second));
+	assert_eq!(Console::unit_at(cx, main, tx, ty, None), Some(second));
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(second));
 	// Excluding the fighting unit still yields the idle selected unit underneath.
 	assert_eq!(
-		MainScreen::unit_at(cx, main, tx, ty, Some(second)),
+		Console::unit_at(cx, main, tx, ty, Some(second)),
 		Some(first)
 	);
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, Some(second)), Some(first));
 
 	// Attack animation kind alone also overrides the idle selected unit during a battle.
-	cx.gs.units[second].unknown_1dc = 0;
-	cx.gs.units[second].animation.kind = 3;
-	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(second));
+	cx.gs.units[second].animating_action = 0;
+	cx.gs.units[second].animation.status.current_animation = 3;
+	assert_eq!(Console::unit_at(cx, main, tx, ty, None), Some(second));
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(second));
-	cx.gs.units[second].animation.kind = 1;
+	cx.gs.units[second].animation.status.current_animation = 1;
 
-	// Multi-tile group_move chain: idle leader with escorters is hidden behind the tail,
+	// Multi-tile stack_move chain: idle leader with protectors is hidden behind the tail,
 	// but shown once it enters combat during a shown battle.
-	cx.gs.units[first].group_move = 1;
-	cx.gs.units[second].group_move = 1;
+	cx.gs.units[first].stack_move = 1;
+	cx.gs.units[second].stack_move = 1;
 	let first_id = cx.gs.units[first].id;
-	Unit::set_escortee(&mut cx.rules(), second, first_id);
-	assert!(cx.gs.units[first].has_escorters());
-	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(second));
+	Unit::set_protected_unit(&mut cx.rules(), second, first_id);
+	assert!(cx.gs.units[first].has_protectors());
+	assert_eq!(Console::unit_at(cx, main, tx, ty, None), Some(second));
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(second));
 
-	cx.gs.units[first].unknown_1dc = 1;
-	assert_eq!(MainScreen::unit_at(cx, main, tx, ty, None), Some(first));
+	cx.gs.units[first].animating_action = 1;
+	assert_eq!(Console::unit_at(cx, main, tx, ty, None), Some(first));
 	assert_eq!(headless.unit_at(cx.gs, tx, ty, None), Some(first));
 }

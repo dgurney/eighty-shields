@@ -1,26 +1,24 @@
 //! The map animation of a unit or city (0x188 bytes, embedded in Unit at
-//! 0x27c and City at 0x3bc), the lists of dwords that it and unit art keep,
+//! 0x27c and City at 0x3bc), the arrays that it and unit art keep,
 //! and a unit type's art.
 //!
-//! The animation's bases (AnimationSummary at +4, AnimationBase) and the
+//! The animation's bases (AnimationStatus at +4, AnimationBase) and the
 //! art's (AnimationInfoBase, AnimationInfo) are monomorphic: one struct
 //! each, with the bases' own functions those of the marker types
-//! `AnimationSummary`, `AnimationBase`, `AnimationInfoBase` and
+//! `AnimationStatus`, `AnimationBase`, `AnimationInfoBase` and
 //! `AnimationInfo`.
 
 use civ3_base::hash::{ObjectKey, Reference, Target};
 use civ3_base::{F32, Fields, FixedString, Handle, Vtable};
 
 use crate::audio::SoundRef;
-use crate::flc::{FlcPlayer, FlcRef, PaletteRef};
+use crate::flc::{Civ3PaletteRef, FlicAnimRef, FlicSprite};
 
-/// A list of dwords: its array, its capacity and its count, which the
-/// pushes grow from 20 by doubling. Each kind of list is a class of its own
-/// (its `vtable`), whose vtable's one slot is its scalar deleting
-/// destructor; `T` is what the kind's elements are: pointers (an FLC or a
-/// sound of each kind), floats or counts.
+/// The animation engine's `CArray<T>`. Each specialization has its own
+/// vtable with a single deleting destructor. Only the presence of the
+/// backing array enters the value hash.
 #[derive(Fields, Clone, Debug)]
-pub struct DwordList<T: 'static> {
+pub struct ArtArray<T: 'static> {
 	pub vtable: Vtable,
 	/// 0x04, or null; the original stream records its presence
 	#[hash(presence)]
@@ -31,7 +29,7 @@ pub struct DwordList<T: 'static> {
 	pub count: u32,
 }
 
-impl<T> Default for DwordList<T> {
+impl<T> Default for ArtArray<T> {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
@@ -42,29 +40,26 @@ impl<T> Default for DwordList<T> {
 	}
 }
 
-impl<T> DwordList<T> {
+impl<T> ArtArray<T> {
 	/// The elements as what the list holds.
 	pub fn items(&self) -> &[T] {
 		self.array.as_deref().unwrap_or(&[])
 	}
 }
 
-/// What the sheets' list holds, deleted through slot 0 of its vtable. The
-/// game only ever adds none to it, so nothing more of its class is known.
+/// `CGameObj::info_displays` holds pointers to `CBaseGraphObj`. The game
+/// creates six null entries and never installs a display.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sheet {}
+pub enum InfoDisplay {}
 
-/// The kinds of list: an animation's own, a unit type's art's FLCs, its
-/// sounds, its frames' lengths, its frames' counts, the units' art's names,
-/// its sheets and its palettes.
-pub type AnimationList = DwordList<u32>;
-pub type UnitArtFlcs = DwordList<Option<FlcRef>>;
-pub type UnitArtSounds = DwordList<Option<SoundRef>>;
-pub type UnitArtLengths = DwordList<F32>;
-pub type UnitArtCounts = DwordList<i32>;
-pub type UnitArtNames = DwordList<Option<Vec<u8>>>;
-pub type UnitArtSheets = DwordList<Option<Sheet>>;
-pub type UnitArtPalettes = DwordList<Option<PaletteRef>>;
+pub type AnimationFlags = ArtArray<bool>;
+pub type UnitArtFlcs = ArtArray<Option<FlicAnimRef>>;
+pub type UnitArtSounds = ArtArray<Option<SoundRef>>;
+pub type UnitArtLengths = ArtArray<F32>;
+pub type UnitArtCounts = ArtArray<i32>;
+pub type UnitArtNames = ArtArray<Option<Vec<u8>>>;
+pub type UnitArtInfoDisplays = ArtArray<Option<InfoDisplay>>;
+pub type UnitArtPalettes = ArtArray<Option<Civ3PaletteRef>>;
 
 /// The object that holds an animation (the unit, set as a unit is made
 /// (0x00569a06) and as a load places it), which the engine cannot name: its
@@ -103,17 +98,31 @@ impl Reference for AnimationObject {
 	}
 }
 
-/// The receiver of AnimationSummary::complete (0x00403c70) and
-/// AnimationSummary::arrive (0x00403ca0), the animation's base at its
-/// second vtable word: its functions.
-pub struct AnimationSummary;
-/// The animation's base (0x00665444 its vtable): its functions.
+/// `Status`, embedded at offset 4 of `CGameObj`. Current and requested
+/// coordinates are in pixels. The tile coordinates follow the unit on the map.
+#[derive(Fields, Clone, Debug, Default)]
+#[layout(size = 0x30)]
+pub struct AnimationStatus {
+	pub vtable: Vtable,
+	pub required_direction: i32,
+	pub required_animation: i32,
+	pub tile_x: i32,
+	pub tile_y: i32,
+	pub current_x: i32,
+	pub current_y: i32,
+	pub current_direction: i32,
+	pub current_animation: i32,
+	pub requested_x: i32,
+	pub requested_y: i32,
+	/// 0x2c, initialized to 0.5 by Status::init and never read.
+	pub reserved: F32,
+}
+
+/// `CGameObj` (0x0066547c), the common base of the animated objects.
 pub struct AnimationBase;
 
-/// The animation: its vtable, its summary at 4 (its vtable, direction,
-/// queued_kind, the tile, x and y, playing_direction, kind, to_x, to_y and
-/// unknown_2c), the base's own state, then its own state from 0x58, which
-/// the base's constructor and destructor leave alone.
+/// `CDynamicGameObj` (0x00665444). Its first FLIC player at 0x58 is the
+/// first field outside the base class.
 ///
 /// The value hash leaves out the playback fields that are not set
 /// (0x00402270), the FLC players and the sound handles; `object` points
@@ -124,58 +133,41 @@ pub struct AnimationBase;
 #[derive(Fields, Clone, Debug, Default)]
 pub struct Animation {
 	pub vtable: Vtable,
-	pub summary_vtable: Vtable,
-	pub direction: i32,
-	pub queued_kind: i32,
-	pub tile_x: i32,
-	pub tile_y: i32,
-	pub x: i32,
-	pub y: i32,
-	pub playing_direction: i32,
-	pub kind: i32,
-	pub to_x: i32,
-	pub to_y: i32,
-	pub unknown_2c: F32,
-	/// 0x034, -1 from the base's constructor; UnitArt::load_animation's
-	/// 4th argument
-	pub base_unknown_34: i32,
-	/// 0x038, 0 from it
-	pub base_unknown_38: u32,
-	/// 0x03c, 0 from it
-	pub base_unknown_3c: u32,
-	/// 0x040, 1 from it
-	pub base_unknown_40: u8,
+	pub status: AnimationStatus,
+	/// 0x034, -1 loads each FLC with its own palette
+	pub art_load_flags: i32,
+	/// 0x038, CGameObj clears both words and sets the flag. They never change.
+	pub reserved_base_words: [u32; 2],
+	pub unused_base_flag: u8,
 	#[hash(skip)]
 	pub pad40: [u8; 3],
-	/// 0x044, a list of dwords
-	pub list: AnimationList,
-	/// 0x054
-	#[hash(skip)]
-	pub unknown_54: u32,
+	/// 0x044, the base object's `CArray<bool>`, empty throughout play
+	pub flags: AnimationFlags,
 	/// 0x058, which plays its kind's FLC; its sprite is the frame
 	/// (0x004e45e0 draws it)
 	#[hash(skip)]
-	pub player: FlcPlayer,
+	#[layout(offset = 0x58)]
+	pub player: FlicSprite,
 	/// 0x09c, another
 	#[hash(skip)]
-	pub player2: FlcPlayer,
-	/// 0x0e0, 0 where its art is given
+	pub player2: FlicSprite,
+	/// 0x0e0, cleared only by CDynamicGameObj::link.
 	#[hash(skip)]
-	pub unknown_e0: u32,
+	pub unused_link_word: u32,
 	/// 0x0e4, the unit's art (C3X's Animation_Info, AnimationInfo), or null
 	#[hash(presence)]
 	pub info: Option<UnitTypeArtRef>,
-	/// 0x0e8, -1, or what the art's sound gave as it played [guess]
-	pub sound_id: i32,
+	/// 0x0e8, -1 until CDynamicGameObj::startSound stores the result of play_sound.
+	pub sound_result: i32,
 	/// 0x0ec, the seconds the step has still to play
 	#[hash(skip)]
 	pub pending: F32,
 	/// 0x0f0, the seconds of its frame played
 	pub frame_time: F32,
-	/// 0x0f4, a move's seconds toward x [guess]
-	pub move_x: F32,
-	/// 0x0f8, toward y [guess]
-	pub move_y: F32,
+	/// 0x0f4, elapsed seconds carried until the next whole pixel of horizontal motion.
+	pub elapsed_x: F32,
+	/// 0x0f8, the corresponding time for vertical motion.
+	pub elapsed_y: F32,
 	/// 0x0fc, the frame it shows: a tile effect's random start draws it
 	pub frame: i32,
 	/// 0x100, the seconds of a frame of its kind, at its speed
@@ -183,13 +175,11 @@ pub struct Animation {
 	pub frame_length: F32,
 	/// 0x104, 1.0 from the constructor
 	pub speed: F32,
-	/// 0x108, the kind it goes back to (2 from the constructor) [guess]
-	pub rest_kind: i32,
-	/// 0x10c
-	#[hash(skip)]
-	pub unknown_10c: u32,
+	/// 0x108, the animation used while moving unless an attack, death, or victory takes priority.
+	pub movement_animation: i32,
 	/// 0x110, it stays at its kind's last frame (a death's, a
 	/// fortification's)
+	#[layout(offset = 0x110)]
 	pub holds_last_frame: u8,
 	/// 0x111, it holds one of its art's users (UnitArt::load_animation);
 	/// the zone of control animates only a unit with it set
@@ -208,21 +198,21 @@ pub struct Animation {
 	/// 0x120
 	#[hash(skip)]
 	pub next_direction: i32,
-	/// 0x124, cleared by the step
-	pub unknown_124: u8,
+	/// 0x124, cleared by CDynamicGameObj::init and inctime, never set.
+	pub unused_step_flag: u8,
 	/// 0x125, its kind was set again to the one it played
 	pub restarted: u8,
-	/// 0x126, set by a kind's start [guess]
+	/// 0x126, set when an animation starts so wait_draw_unit can stop waiting.
 	pub started: u8,
 	#[hash(skip)]
 	pub pad126: u8,
-	/// 0x128, its owner's race, which UnitArt::load_animation sets
+	/// 0x128, CDynamicGameObj::setTeamNumber takes the owner's race.
 	#[hash(skip)]
-	pub race: i32,
-	/// 0x12c, 0 from the animator's reset at a load
-	pub unknown_12c: i32,
-	/// 0x130, the seconds to an idle unit's next fidget: 90 to 190 [guess]
-	pub idle_countdown: F32,
+	pub team_number: i32,
+	/// 0x12c, bit 0 includes the unit underneath in the next redraw
+	pub redraw_underlying_unit: i32,
+	/// 0x130, seconds until an idle unit can fidget again (CDynamicGameObj::isTimeForFidget).
+	pub fidget_countdown: F32,
 	/// 0x134, the unit that holds it: 0 from the constructor, set as a unit
 	/// is made (0x00569a06) and as a load places it
 	#[hash(reference)]
@@ -230,12 +220,12 @@ pub struct Animation {
 	/// 0x138, a sound of each kind, or null
 	#[hash(skip)]
 	pub sounds: [Option<SoundRef>; 19],
-	/// 0x184, cleared after SDI's destruction animation
-	pub unknown_184: u8,
-	/// 0x185, set while it moves toward its target [guess]
+	/// 0x184, animation playback can continue while the sprite is hidden
+	pub visible: u8,
+	/// 0x185, set while moving toward the target
 	pub moving: u8,
-	/// 0x186, set while the step animates [guess]
-	pub unknown_186: u8,
+	/// 0x186, suppresses the automatic switch to the queued animation on arrival
+	pub defer_required_animation: u8,
 	#[hash(skip)]
 	pub pad4: [u8; 0x188 - 0x187],
 }
@@ -247,16 +237,24 @@ pub struct Animation {
 pub type AnimationRef = Handle<Animation>;
 
 impl Animation {
-	// The kinds of animation, by C3X's AnimationType, of those the code
-	// plays.
-	/// C3X's AT_DEFAULT
+	// Indices into the unit INI's animation names.
+	pub const BLANK: i32 = 0;
+	/// DEFAULT in the INI, including the return to idle after combat.
 	pub const IDLE: i32 = 1;
-	/// AT_ATTACK1
+	pub const RUN: i32 = 2;
 	pub const ATTACK: i32 = 3;
-	/// AT_DEATH
 	pub const DEATH: i32 = 6;
-	/// AT_FORTIFY
 	pub const FORTIFY: i32 = 7;
+	pub const FIDGET: i32 = 8;
+	/// VICTORY in the unit INI, also played on taking a barbarian camp.
+	pub const VICTORY: i32 = 9;
+	/// BUILD in the unit INI, played when a settler founds a city.
+	pub const BUILD: i32 = 12;
+	pub const ROAD: i32 = 13;
+	pub const MINE: i32 = 14;
+	pub const IRRIGATE: i32 = 15;
+	pub const JUNGLE: i32 = 16;
+	pub const FOREST: i32 = 17;
 
 	/// Its art: the unit type's.
 	pub fn art(&self) -> Option<UnitTypeArtRef> {
@@ -269,13 +267,13 @@ impl Animation {
 }
 
 /// The animations' info (0x006654e8, C3X's Animation_Info's first part):
-/// what a unit type's art derives from: its functions.
+/// `CBaseGraphObj`, the common base of the graphics objects.
 pub struct AnimationInfoBase;
-/// The animations' info's own functions.
+/// `CGraphObj`, the base for art loaded from a file.
 pub struct AnimationInfo;
 
-/// A unit type's art (0x006654ac, the rest of C3X's Animation_Info), which
-/// its INI's reader (its slot 8) fills: by Animation's kind, an FLC each
+/// A unit type's art (`CDynamicGraphObj`, 0x006654ac), which
+/// its INI's reader (its slot 8) fills: by animation kind, an FLC each
 /// (or null), a second one each, and the sounds, their paths, the seconds
 /// of a frame and the frames; the FLCs loaded, which it owns, and the
 /// speeds and flags of the INI. Its fields from AnimationInfoBase first.
@@ -288,11 +286,11 @@ pub struct UnitTypeArt {
 	pub path: Option<Vec<u8>>,
 	/// 0x08, the palette of the art's last FLC loaded (its own_palette)
 	#[hash(skip)]
-	pub palette: Option<PaletteRef>,
-	/// 0x0c, -1 from the constructor
-	pub unknown_0c: i32,
+	pub palette: Option<Civ3PaletteRef>,
+	/// 0x0c, set to -1 only by CGraphObj::CGraphObj.
+	pub unused_graph_word: i32,
 	/// 0x10, a unit type's art's: the largest of its FLCs' frames
-	/// (UnitTypeArt::finish)
+	/// (UnitTypeArt::measure)
 	pub width: i32,
 	/// 0x14
 	pub height: i32,
@@ -300,10 +298,11 @@ pub struct UnitTypeArt {
 	pub trimmed_width: i32,
 	/// 0x1c
 	pub trimmed_height: i32,
-	/// 0x20, which slot 0x4c gives
-	pub unknown_20: u32,
-	/// 0x24, which slot 0x50 gives
-	pub unknown_24: u32,
+	/// 0x20, AnimationInfo's centre. UnitTypeArt overrides slots 0x10 and
+	/// 0x14 with the centre of the current animation's FLC.
+	pub base_centre_x: u32,
+	/// 0x24
+	pub base_centre_y: u32,
 	/// 0x028, the INI's PALETTE, a file of the art's folder
 	pub palette_path: FixedString<0x104>,
 	/// 0x12c, the INI's Normal Speed (100 if it has none)
@@ -312,7 +311,7 @@ pub struct UnitTypeArt {
 	pub fast_speed: i32,
 	/// 0x134, VERSION (0); 0 where the art owns its second FLCs too
 	pub version: i32,
-	/// 0x138, an Flc each kind, or null
+	/// 0x138, a FlicAnim for each kind, or null
 	pub flcs: UnitArtFlcs,
 	/// 0x148, another each kind, or null
 	pub flcs2: UnitArtFlcs,
@@ -329,8 +328,8 @@ pub struct UnitTypeArt {
 	pub frame_lengths: UnitArtLengths,
 	/// 0x1e4, each kind's frames a direction (1 without its FLC)
 	pub frame_counts: UnitArtCounts,
-	/// 0x1f4, 0 from the constructor and its reset
-	pub unknown_1f4: [u32; 6],
+	/// 0x1f4, CDynamicGraphObj::init clears all six words. No animation uses them.
+	pub unused_animation_words: [u32; 6],
 	/// 0x20c, the animations that hold it (Animation::holds_art)
 	pub users: i32,
 	/// 0x210, the units' art's refreshes left before it frees the art no
@@ -348,6 +347,27 @@ pub type UnitTypeArtRef = Handle<UnitTypeArt>;
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn original_animation_layouts() {
+		use civ3_base::{layout::OriginalLayout, original_offset};
+
+		assert_eq!(AnimationStatus::LAYOUT.size, 0x30);
+		assert_eq!(
+			original_offset!(Animation, "status.required_animation"),
+			0xc
+		);
+		assert_eq!(original_offset!(Animation, "status.reserved"), 0x30);
+		assert_eq!(original_offset!(Animation, "flags"), 0x44);
+		assert_eq!(original_offset!(Animation, "player"), 0x58);
+		assert_eq!(original_offset!(Animation, "info"), 0xe4);
+		assert_eq!(original_offset!(Animation, "holds_last_frame"), 0x110);
+		assert_eq!(original_offset!(Animation, "team_number"), 0x128);
+		assert_eq!(Animation::LAYOUT.size, 0x188);
+		assert_eq!(original_offset!(UnitTypeArt, "frame_counts"), 0x1e4);
+		assert_eq!(original_offset!(UnitTypeArt, "users"), 0x20c);
+		assert_eq!(UnitTypeArt::LAYOUT.size, 0x220);
+	}
 
 	#[test]
 	fn holders_resolve_to_their_kind() {

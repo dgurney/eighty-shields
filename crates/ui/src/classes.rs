@@ -7,67 +7,67 @@
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_demographics::Demographics;
 use crate::advisor_domestic::DomesticAdvisor;
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_science::ScienceAdvisor;
-use crate::advisor_spaceship::Spaceship;
+use crate::advisor_soren::SorenAdvisor;
+use crate::advisor_spaceship::SpaceShipView;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::TechTree;
-use crate::advisor_wonders::WondersScreen;
-use crate::advisors_form::AdvisorsForm;
-use crate::aerial_view::AerialView;
+use crate::advisor_tree::TechChooser;
+use crate::advisor_wonders::WonderWindow;
+use crate::advisors_form::AdvisorWindow;
+use crate::aerial_view::CityView;
 use crate::check_box::CheckBox;
-use crate::choice_grid::ChoiceGrid;
+use crate::choice_grid::SpriteBox;
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
-use crate::controls::{Button, Control};
+use crate::context_menu::PullDown;
+use crate::controls::{BaseButton, FlatButton};
 use crate::credits::Credits;
-use crate::diplomacy_form::DiplomacyForm;
-use crate::drop_list::DropList;
+use crate::diplomacy_form::DiplomacyWindow;
+use crate::drop_list::ComboBoxListBox;
+use crate::edit_group::EditGroup;
 use crate::end_screens::{RankView, VictoryScreen};
-use crate::engine::form::Form;
-use crate::engine::window::{DebugWindow, ProgressWindow};
+use crate::engine::form::GraphicWindow;
+use crate::engine::window::{MultiDebug, ProgressBar};
 use crate::era_splash::EraSplash;
-use crate::file_window::FileWindow;
+use crate::file_window::AlphaSave;
 use crate::front_end::WorldSetup;
-use crate::game_menu::GameMenu;
-use crate::game_popup::{MpWaitingPopup, NoticePopup, TutorialPopup};
-use crate::gamespy_connecting::GamespyConnecting;
-use crate::gamespy_staging::GamespyStaging;
+use crate::game_menu::MainMenu;
+use crate::game_popup::{AdvisorMessagePopup, SessionBeginWaitPopup, TutorialPopup};
+use crate::gamespy_connecting::GameSpyWindow;
+use crate::gamespy_staging::NetStagingWindow;
 use crate::governor::Governor;
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame};
-use crate::history_book::HistoryBook;
-use crate::list_box::{ListBox, TaggedListBox};
-use crate::main_screen::{CommandButton, MainGui, MainScreen};
-use crate::mp_filters::MpFilters;
-use crate::mp_joining::MpJoining;
-use crate::mp_lobby::MpLobby;
-use crate::mp_setup_screen::MpSession;
-use crate::mp_waiting::MpWaiting;
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame};
+use crate::history_book::GreatBooksPopup;
+use crate::list_box::{ClickOnlyListBox, ListBox};
+use crate::main_screen::{CommandButton, Console, GameInterface};
+use crate::mp_filters::FiltersWindow;
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_lobby::NetLobbyWindow;
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::mp_waiting::LinkLossWindow;
 use crate::palace_view::PalaceView;
-use crate::picker::{PickerField, PickerPopup};
+use crate::picker::{ComboBoxListPopup, ComboBoxTopBar};
 use crate::player_setup::PlayerSetup;
-use crate::popup::{GamePopup, Popup, PopupChoices};
-use crate::preferences_screen::AudioPreferences;
-use crate::radio_list::RadioList;
+use crate::popup::{BasePopup, Dialogs, GamePopup};
+use crate::preferences_screen::PreferencesWindow;
+use crate::radio_list::RadioButton;
 use crate::replay_screen::ReplayScreen;
 use crate::scenario_list::ScenarioScreen;
-use crate::screen_statics::{RightClickMenu, TileInfo, UnusedForm};
+use crate::screen_statics::{Civ3PullDown, FinancesAdvisor, TileStatsWindow};
 use crate::screens::remaster_settings::RemasterSettingsDialog;
 use crate::scroll_bar::ScrollBar;
-use crate::text_field::TextField;
-use crate::text_field_group::TextFieldGroup;
-use crate::victory_status::VictoryStatus;
+use crate::text_field::EditBox;
+use crate::victory_status::HistographView;
 use crate::windows::{Part, WindowClass};
 use crate::wonder_splash::WonderSplash;
 
 use crate::city_form::{
-	CityForm, CityList, CityProductionButton, ImprovementsList, ProductionList,
+	CityManagementWindow, CityWindowListBox, ImprovementList, ProductionButton, ProductionList,
 };
 
 /// Every window class (the closed set of the original's window classes and
@@ -75,81 +75,81 @@ use crate::city_form::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClassId {
 	Window,
-	Form,
-	Advisor,
+	GraphicWindow,
+	AdvisorChild,
 	CultureAdvisor,
 	DomesticAdvisor,
 	ForeignAdvisor,
 	MilitaryAdvisor,
-	ScienceAdvisor,
-	TechTree,
+	SorenAdvisor,
+	TechChooser,
 	TradeAdvisor,
-	AdvisorsForm,
-	AerialView,
-	AudioPreferences,
-	CampaignScreen,
+	AdvisorWindow,
+	CityView,
+	PreferencesWindow,
+	CampaignRecordWindow,
 	CheckBox,
-	ChoiceGrid,
-	CityForm,
+	SpriteBox,
+	CityManagementWindow,
 	Civilopedia,
-	ContextMenu,
-	RightClickMenu,
-	Control,
-	Button,
-	CityProductionButton,
+	PullDown,
+	Civ3PullDown,
+	BaseButton,
+	FlatButton,
+	ProductionButton,
 	CommandButton,
 	Credits,
-	DebugWindow,
+	MultiDebug,
 	Demographics,
-	DiplomacyForm,
+	DiplomacyWindow,
 	EraSplash,
-	EspionageState,
-	FileWindow,
-	GamespyConnecting,
-	GamespyStaging,
+	EspionageWindow,
+	AlphaSave,
+	GameSpyWindow,
+	NetStagingWindow,
 	Governor,
 	HallOfFame,
 	ListBox,
-	DropList,
-	PopupChoices,
-	TaggedListBox,
-	CityList,
-	ImprovementsList,
+	ComboBoxListBox,
+	Dialogs,
+	ClickOnlyListBox,
+	CityWindowListBox,
+	ImprovementList,
 	ProductionList,
-	MainGui,
-	MainScreen,
-	MpFilters,
-	MpJoining,
-	MpLobby,
-	MpSession,
-	MpWaiting,
+	GameInterface,
+	Console,
+	FiltersWindow,
+	ConnectionWindow,
+	NetLobbyWindow,
+	NetSetupWindow,
+	LinkLossWindow,
 	PalaceView,
-	PickerField,
+	ComboBoxTopBar,
 	PlayerSetup,
-	Popup,
+	BasePopup,
 	GamePopup,
-	GameMenu,
-	HistoryBook,
-	MpWaitingPopup,
-	NoticePopup,
+	MainMenu,
+	GreatBooksPopup,
+	SessionBeginWaitPopup,
+	AdvisorMessagePopup,
 	TutorialPopup,
-	PickerPopup,
-	ProgressWindow,
-	RadioList,
+	ComboBoxListPopup,
+	ProgressBar,
+	RadioButton,
 	RankView,
 	RemasterSettingsDialog,
 	ReplayScreen,
 	ScenarioScreen,
 	ScrollBar,
-	Spaceship,
-	TextField,
-	TextFieldGroup,
-	TileInfo,
-	UnusedForm,
+	SpaceShipView,
+	EditBox,
+	EditGroup,
+	TileStatsWindow,
+	FinancesAdvisor,
 	VictoryScreen,
-	VictoryStatus,
+	HistographView,
 	WonderSplash,
-	WondersScreen,
+	WonderWindow,
 	WorldSetup,
 }
 
@@ -158,81 +158,81 @@ pub enum ClassId {
 #[derive(Clone, Debug)]
 pub enum Class {
 	Window,
-	Form(Box<Form>),
-	Advisor(Box<Advisor>),
+	GraphicWindow(Box<GraphicWindow>),
+	AdvisorChild(Box<AdvisorChild>),
 	CultureAdvisor(Box<CultureAdvisor>),
 	DomesticAdvisor(Box<DomesticAdvisor>),
 	ForeignAdvisor(Box<ForeignAdvisor>),
 	MilitaryAdvisor(Box<MilitaryAdvisor>),
-	ScienceAdvisor(Box<ScienceAdvisor>),
-	TechTree(Box<TechTree>),
+	SorenAdvisor(Box<SorenAdvisor>),
+	TechChooser(Box<TechChooser>),
 	TradeAdvisor(Box<TradeAdvisor>),
-	AdvisorsForm(Box<AdvisorsForm>),
-	AerialView(Box<AerialView>),
-	AudioPreferences(Box<AudioPreferences>),
-	CampaignScreen(Box<CampaignScreen>),
+	AdvisorWindow(Box<AdvisorWindow>),
+	CityView(Box<CityView>),
+	PreferencesWindow(Box<PreferencesWindow>),
+	CampaignRecordWindow(Box<CampaignRecordWindow>),
 	CheckBox(Box<CheckBox>),
-	ChoiceGrid(Box<ChoiceGrid>),
-	CityForm(Box<CityForm>),
+	SpriteBox(Box<SpriteBox>),
+	CityManagementWindow(Box<CityManagementWindow>),
 	Civilopedia(Box<Civilopedia>),
-	ContextMenu(Box<ContextMenu>),
-	RightClickMenu(Box<RightClickMenu>),
-	Control(Box<Control>),
-	Button(Box<Button>),
-	CityProductionButton(Box<CityProductionButton>),
+	PullDown(Box<PullDown>),
+	Civ3PullDown(Box<Civ3PullDown>),
+	BaseButton(Box<BaseButton>),
+	FlatButton(Box<FlatButton>),
+	ProductionButton(Box<ProductionButton>),
 	CommandButton(Box<CommandButton>),
 	Credits(Box<Credits>),
-	DebugWindow(Box<DebugWindow>),
+	MultiDebug(Box<MultiDebug>),
 	Demographics(Box<Demographics>),
-	DiplomacyForm(Box<DiplomacyForm>),
+	DiplomacyWindow(Box<DiplomacyWindow>),
 	EraSplash(Box<EraSplash>),
-	EspionageState(Box<EspionageState>),
-	FileWindow(Box<FileWindow>),
-	GamespyConnecting(Box<GamespyConnecting>),
-	GamespyStaging(Box<GamespyStaging>),
+	EspionageWindow(Box<EspionageWindow>),
+	AlphaSave(Box<AlphaSave>),
+	GameSpyWindow(Box<GameSpyWindow>),
+	NetStagingWindow(Box<NetStagingWindow>),
 	Governor(Box<Governor>),
 	HallOfFame(Box<HallOfFame>),
 	ListBox(Box<ListBox>),
-	DropList(Box<DropList>),
-	PopupChoices(Box<PopupChoices>),
-	TaggedListBox(Box<TaggedListBox>),
-	CityList(Box<CityList>),
-	ImprovementsList(Box<ImprovementsList>),
+	ComboBoxListBox(Box<ComboBoxListBox>),
+	Dialogs(Box<Dialogs>),
+	ClickOnlyListBox(Box<ClickOnlyListBox>),
+	CityWindowListBox(Box<CityWindowListBox>),
+	ImprovementList(Box<ImprovementList>),
 	ProductionList(Box<ProductionList>),
-	MainGui(Box<MainGui>),
-	MainScreen(Box<MainScreen>),
-	MpFilters(Box<MpFilters>),
-	MpJoining(Box<MpJoining>),
-	MpLobby(Box<MpLobby>),
-	MpSession(Box<MpSession>),
-	MpWaiting(Box<MpWaiting>),
+	GameInterface(Box<GameInterface>),
+	Console(Box<Console>),
+	FiltersWindow(Box<FiltersWindow>),
+	ConnectionWindow(Box<ConnectionWindow>),
+	NetLobbyWindow(Box<NetLobbyWindow>),
+	NetSetupWindow(Box<NetSetupWindow>),
+	LinkLossWindow(Box<LinkLossWindow>),
 	PalaceView(Box<PalaceView>),
-	PickerField(Box<PickerField>),
+	ComboBoxTopBar(Box<ComboBoxTopBar>),
 	PlayerSetup(Box<PlayerSetup>),
-	Popup(Box<Popup>),
+	BasePopup(Box<BasePopup>),
 	GamePopup(Box<GamePopup>),
-	GameMenu(Box<GameMenu>),
-	HistoryBook(Box<HistoryBook>),
-	MpWaitingPopup(Box<MpWaitingPopup>),
-	NoticePopup(Box<NoticePopup>),
+	MainMenu(Box<MainMenu>),
+	GreatBooksPopup(Box<GreatBooksPopup>),
+	SessionBeginWaitPopup(Box<SessionBeginWaitPopup>),
+	AdvisorMessagePopup(Box<AdvisorMessagePopup>),
 	TutorialPopup(Box<TutorialPopup>),
-	PickerPopup(Box<PickerPopup>),
-	ProgressWindow(Box<ProgressWindow>),
-	RadioList(Box<RadioList>),
+	ComboBoxListPopup(Box<ComboBoxListPopup>),
+	ProgressBar(Box<ProgressBar>),
+	RadioButton(Box<RadioButton>),
 	RankView(Box<RankView>),
 	RemasterSettingsDialog(Box<RemasterSettingsDialog>),
 	ReplayScreen(Box<ReplayScreen>),
 	ScenarioScreen(Box<ScenarioScreen>),
 	ScrollBar(Box<ScrollBar>),
-	Spaceship(Box<Spaceship>),
-	TextField(Box<TextField>),
-	TextFieldGroup(Box<TextFieldGroup>),
-	TileInfo(Box<TileInfo>),
-	UnusedForm(Box<UnusedForm>),
+	SpaceShipView(Box<SpaceShipView>),
+	EditBox(Box<EditBox>),
+	EditGroup(Box<EditGroup>),
+	TileStatsWindow(Box<TileStatsWindow>),
+	FinancesAdvisor(Box<FinancesAdvisor>),
 	VictoryScreen(Box<VictoryScreen>),
-	VictoryStatus(Box<VictoryStatus>),
+	HistographView(Box<HistographView>),
 	WonderSplash(Box<WonderSplash>),
-	WondersScreen(Box<WondersScreen>),
+	WonderWindow(Box<WonderWindow>),
 	WorldSetup(Box<WorldSetup>),
 }
 
@@ -240,81 +240,81 @@ impl Class {
 	pub fn id(&self) -> ClassId {
 		match self {
 			Class::Window => ClassId::Window,
-			Class::Form(_) => ClassId::Form,
-			Class::Advisor(_) => ClassId::Advisor,
+			Class::GraphicWindow(_) => ClassId::GraphicWindow,
+			Class::AdvisorChild(_) => ClassId::AdvisorChild,
 			Class::CultureAdvisor(_) => ClassId::CultureAdvisor,
 			Class::DomesticAdvisor(_) => ClassId::DomesticAdvisor,
 			Class::ForeignAdvisor(_) => ClassId::ForeignAdvisor,
 			Class::MilitaryAdvisor(_) => ClassId::MilitaryAdvisor,
-			Class::ScienceAdvisor(_) => ClassId::ScienceAdvisor,
-			Class::TechTree(_) => ClassId::TechTree,
+			Class::SorenAdvisor(_) => ClassId::SorenAdvisor,
+			Class::TechChooser(_) => ClassId::TechChooser,
 			Class::TradeAdvisor(_) => ClassId::TradeAdvisor,
-			Class::AdvisorsForm(_) => ClassId::AdvisorsForm,
-			Class::AerialView(_) => ClassId::AerialView,
-			Class::AudioPreferences(_) => ClassId::AudioPreferences,
-			Class::CampaignScreen(_) => ClassId::CampaignScreen,
+			Class::AdvisorWindow(_) => ClassId::AdvisorWindow,
+			Class::CityView(_) => ClassId::CityView,
+			Class::PreferencesWindow(_) => ClassId::PreferencesWindow,
+			Class::CampaignRecordWindow(_) => ClassId::CampaignRecordWindow,
 			Class::CheckBox(_) => ClassId::CheckBox,
-			Class::ChoiceGrid(_) => ClassId::ChoiceGrid,
-			Class::CityForm(_) => ClassId::CityForm,
+			Class::SpriteBox(_) => ClassId::SpriteBox,
+			Class::CityManagementWindow(_) => ClassId::CityManagementWindow,
 			Class::Civilopedia(_) => ClassId::Civilopedia,
-			Class::ContextMenu(_) => ClassId::ContextMenu,
-			Class::RightClickMenu(_) => ClassId::RightClickMenu,
-			Class::Control(_) => ClassId::Control,
-			Class::Button(_) => ClassId::Button,
-			Class::CityProductionButton(_) => ClassId::CityProductionButton,
+			Class::PullDown(_) => ClassId::PullDown,
+			Class::Civ3PullDown(_) => ClassId::Civ3PullDown,
+			Class::BaseButton(_) => ClassId::BaseButton,
+			Class::FlatButton(_) => ClassId::FlatButton,
+			Class::ProductionButton(_) => ClassId::ProductionButton,
 			Class::CommandButton(_) => ClassId::CommandButton,
 			Class::Credits(_) => ClassId::Credits,
-			Class::DebugWindow(_) => ClassId::DebugWindow,
+			Class::MultiDebug(_) => ClassId::MultiDebug,
 			Class::Demographics(_) => ClassId::Demographics,
-			Class::DiplomacyForm(_) => ClassId::DiplomacyForm,
+			Class::DiplomacyWindow(_) => ClassId::DiplomacyWindow,
 			Class::EraSplash(_) => ClassId::EraSplash,
-			Class::EspionageState(_) => ClassId::EspionageState,
-			Class::FileWindow(_) => ClassId::FileWindow,
-			Class::GamespyConnecting(_) => ClassId::GamespyConnecting,
-			Class::GamespyStaging(_) => ClassId::GamespyStaging,
+			Class::EspionageWindow(_) => ClassId::EspionageWindow,
+			Class::AlphaSave(_) => ClassId::AlphaSave,
+			Class::GameSpyWindow(_) => ClassId::GameSpyWindow,
+			Class::NetStagingWindow(_) => ClassId::NetStagingWindow,
 			Class::Governor(_) => ClassId::Governor,
 			Class::HallOfFame(_) => ClassId::HallOfFame,
 			Class::ListBox(_) => ClassId::ListBox,
-			Class::DropList(_) => ClassId::DropList,
-			Class::PopupChoices(_) => ClassId::PopupChoices,
-			Class::TaggedListBox(_) => ClassId::TaggedListBox,
-			Class::CityList(_) => ClassId::CityList,
-			Class::ImprovementsList(_) => ClassId::ImprovementsList,
+			Class::ComboBoxListBox(_) => ClassId::ComboBoxListBox,
+			Class::Dialogs(_) => ClassId::Dialogs,
+			Class::ClickOnlyListBox(_) => ClassId::ClickOnlyListBox,
+			Class::CityWindowListBox(_) => ClassId::CityWindowListBox,
+			Class::ImprovementList(_) => ClassId::ImprovementList,
 			Class::ProductionList(_) => ClassId::ProductionList,
-			Class::MainGui(_) => ClassId::MainGui,
-			Class::MainScreen(_) => ClassId::MainScreen,
-			Class::MpFilters(_) => ClassId::MpFilters,
-			Class::MpJoining(_) => ClassId::MpJoining,
-			Class::MpLobby(_) => ClassId::MpLobby,
-			Class::MpSession(_) => ClassId::MpSession,
-			Class::MpWaiting(_) => ClassId::MpWaiting,
+			Class::GameInterface(_) => ClassId::GameInterface,
+			Class::Console(_) => ClassId::Console,
+			Class::FiltersWindow(_) => ClassId::FiltersWindow,
+			Class::ConnectionWindow(_) => ClassId::ConnectionWindow,
+			Class::NetLobbyWindow(_) => ClassId::NetLobbyWindow,
+			Class::NetSetupWindow(_) => ClassId::NetSetupWindow,
+			Class::LinkLossWindow(_) => ClassId::LinkLossWindow,
 			Class::PalaceView(_) => ClassId::PalaceView,
-			Class::PickerField(_) => ClassId::PickerField,
+			Class::ComboBoxTopBar(_) => ClassId::ComboBoxTopBar,
 			Class::PlayerSetup(_) => ClassId::PlayerSetup,
-			Class::Popup(_) => ClassId::Popup,
+			Class::BasePopup(_) => ClassId::BasePopup,
 			Class::GamePopup(_) => ClassId::GamePopup,
-			Class::GameMenu(_) => ClassId::GameMenu,
-			Class::HistoryBook(_) => ClassId::HistoryBook,
-			Class::MpWaitingPopup(_) => ClassId::MpWaitingPopup,
-			Class::NoticePopup(_) => ClassId::NoticePopup,
+			Class::MainMenu(_) => ClassId::MainMenu,
+			Class::GreatBooksPopup(_) => ClassId::GreatBooksPopup,
+			Class::SessionBeginWaitPopup(_) => ClassId::SessionBeginWaitPopup,
+			Class::AdvisorMessagePopup(_) => ClassId::AdvisorMessagePopup,
 			Class::TutorialPopup(_) => ClassId::TutorialPopup,
-			Class::PickerPopup(_) => ClassId::PickerPopup,
-			Class::ProgressWindow(_) => ClassId::ProgressWindow,
-			Class::RadioList(_) => ClassId::RadioList,
+			Class::ComboBoxListPopup(_) => ClassId::ComboBoxListPopup,
+			Class::ProgressBar(_) => ClassId::ProgressBar,
+			Class::RadioButton(_) => ClassId::RadioButton,
 			Class::RankView(_) => ClassId::RankView,
 			Class::RemasterSettingsDialog(_) => ClassId::RemasterSettingsDialog,
 			Class::ReplayScreen(_) => ClassId::ReplayScreen,
 			Class::ScenarioScreen(_) => ClassId::ScenarioScreen,
 			Class::ScrollBar(_) => ClassId::ScrollBar,
-			Class::Spaceship(_) => ClassId::Spaceship,
-			Class::TextField(_) => ClassId::TextField,
-			Class::TextFieldGroup(_) => ClassId::TextFieldGroup,
-			Class::TileInfo(_) => ClassId::TileInfo,
-			Class::UnusedForm(_) => ClassId::UnusedForm,
+			Class::SpaceShipView(_) => ClassId::SpaceShipView,
+			Class::EditBox(_) => ClassId::EditBox,
+			Class::EditGroup(_) => ClassId::EditGroup,
+			Class::TileStatsWindow(_) => ClassId::TileStatsWindow,
+			Class::FinancesAdvisor(_) => ClassId::FinancesAdvisor,
 			Class::VictoryScreen(_) => ClassId::VictoryScreen,
-			Class::VictoryStatus(_) => ClassId::VictoryStatus,
+			Class::HistographView(_) => ClassId::HistographView,
 			Class::WonderSplash(_) => ClassId::WonderSplash,
-			Class::WondersScreen(_) => ClassId::WondersScreen,
+			Class::WonderWindow(_) => ClassId::WonderWindow,
 			Class::WorldSetup(_) => ClassId::WorldSetup,
 		}
 	}
@@ -323,81 +323,81 @@ impl Class {
 	pub fn dropped(&self, es: &mut EngineState) {
 		match self {
 			Class::Window => {}
-			Class::Form(part) => part.dropped(es),
-			Class::Advisor(part) => part.dropped(es),
+			Class::GraphicWindow(part) => part.dropped(es),
+			Class::AdvisorChild(part) => part.dropped(es),
 			Class::CultureAdvisor(part) => part.dropped(es),
 			Class::DomesticAdvisor(part) => part.dropped(es),
 			Class::ForeignAdvisor(part) => part.dropped(es),
 			Class::MilitaryAdvisor(part) => part.dropped(es),
-			Class::ScienceAdvisor(part) => part.dropped(es),
-			Class::TechTree(part) => part.dropped(es),
+			Class::SorenAdvisor(part) => part.dropped(es),
+			Class::TechChooser(part) => part.dropped(es),
 			Class::TradeAdvisor(part) => part.dropped(es),
-			Class::AdvisorsForm(part) => part.dropped(es),
-			Class::AerialView(part) => part.dropped(es),
-			Class::AudioPreferences(part) => part.dropped(es),
-			Class::CampaignScreen(part) => part.dropped(es),
+			Class::AdvisorWindow(part) => part.dropped(es),
+			Class::CityView(part) => part.dropped(es),
+			Class::PreferencesWindow(part) => part.dropped(es),
+			Class::CampaignRecordWindow(part) => part.dropped(es),
 			Class::CheckBox(part) => part.dropped(es),
-			Class::ChoiceGrid(part) => part.dropped(es),
-			Class::CityForm(part) => part.dropped(es),
+			Class::SpriteBox(part) => part.dropped(es),
+			Class::CityManagementWindow(part) => part.dropped(es),
 			Class::Civilopedia(part) => part.dropped(es),
-			Class::ContextMenu(part) => part.dropped(es),
-			Class::RightClickMenu(part) => part.dropped(es),
-			Class::Control(part) => part.dropped(es),
-			Class::Button(part) => part.dropped(es),
-			Class::CityProductionButton(part) => part.dropped(es),
+			Class::PullDown(part) => part.dropped(es),
+			Class::Civ3PullDown(part) => part.dropped(es),
+			Class::BaseButton(part) => part.dropped(es),
+			Class::FlatButton(part) => part.dropped(es),
+			Class::ProductionButton(part) => part.dropped(es),
 			Class::CommandButton(part) => part.dropped(es),
 			Class::Credits(part) => part.dropped(es),
-			Class::DebugWindow(part) => part.dropped(es),
+			Class::MultiDebug(part) => part.dropped(es),
 			Class::Demographics(part) => part.dropped(es),
-			Class::DiplomacyForm(part) => part.dropped(es),
+			Class::DiplomacyWindow(part) => part.dropped(es),
 			Class::EraSplash(part) => part.dropped(es),
-			Class::EspionageState(part) => part.dropped(es),
-			Class::FileWindow(part) => part.dropped(es),
-			Class::GamespyConnecting(part) => part.dropped(es),
-			Class::GamespyStaging(part) => part.dropped(es),
+			Class::EspionageWindow(part) => part.dropped(es),
+			Class::AlphaSave(part) => part.dropped(es),
+			Class::GameSpyWindow(part) => part.dropped(es),
+			Class::NetStagingWindow(part) => part.dropped(es),
 			Class::Governor(part) => part.dropped(es),
 			Class::HallOfFame(part) => part.dropped(es),
 			Class::ListBox(part) => part.dropped(es),
-			Class::DropList(part) => part.dropped(es),
-			Class::PopupChoices(part) => part.dropped(es),
-			Class::TaggedListBox(part) => part.dropped(es),
-			Class::CityList(part) => part.dropped(es),
-			Class::ImprovementsList(part) => part.dropped(es),
+			Class::ComboBoxListBox(part) => part.dropped(es),
+			Class::Dialogs(part) => part.dropped(es),
+			Class::ClickOnlyListBox(part) => part.dropped(es),
+			Class::CityWindowListBox(part) => part.dropped(es),
+			Class::ImprovementList(part) => part.dropped(es),
 			Class::ProductionList(part) => part.dropped(es),
-			Class::MainGui(part) => part.dropped(es),
-			Class::MainScreen(part) => part.dropped(es),
-			Class::MpFilters(part) => part.dropped(es),
-			Class::MpJoining(part) => part.dropped(es),
-			Class::MpLobby(part) => part.dropped(es),
-			Class::MpSession(part) => part.dropped(es),
-			Class::MpWaiting(part) => part.dropped(es),
+			Class::GameInterface(part) => part.dropped(es),
+			Class::Console(part) => part.dropped(es),
+			Class::FiltersWindow(part) => part.dropped(es),
+			Class::ConnectionWindow(part) => part.dropped(es),
+			Class::NetLobbyWindow(part) => part.dropped(es),
+			Class::NetSetupWindow(part) => part.dropped(es),
+			Class::LinkLossWindow(part) => part.dropped(es),
 			Class::PalaceView(part) => part.dropped(es),
-			Class::PickerField(part) => part.dropped(es),
+			Class::ComboBoxTopBar(part) => part.dropped(es),
 			Class::PlayerSetup(part) => part.dropped(es),
-			Class::Popup(part) => part.dropped(es),
+			Class::BasePopup(part) => part.dropped(es),
 			Class::GamePopup(part) => part.dropped(es),
-			Class::GameMenu(part) => part.dropped(es),
-			Class::HistoryBook(part) => part.dropped(es),
-			Class::MpWaitingPopup(part) => part.dropped(es),
-			Class::NoticePopup(part) => part.dropped(es),
+			Class::MainMenu(part) => part.dropped(es),
+			Class::GreatBooksPopup(part) => part.dropped(es),
+			Class::SessionBeginWaitPopup(part) => part.dropped(es),
+			Class::AdvisorMessagePopup(part) => part.dropped(es),
 			Class::TutorialPopup(part) => part.dropped(es),
-			Class::PickerPopup(part) => part.dropped(es),
-			Class::ProgressWindow(part) => part.dropped(es),
-			Class::RadioList(part) => part.dropped(es),
+			Class::ComboBoxListPopup(part) => part.dropped(es),
+			Class::ProgressBar(part) => part.dropped(es),
+			Class::RadioButton(part) => part.dropped(es),
 			Class::RankView(part) => part.dropped(es),
 			Class::RemasterSettingsDialog(part) => part.dropped(es),
 			Class::ReplayScreen(part) => part.dropped(es),
 			Class::ScenarioScreen(part) => part.dropped(es),
 			Class::ScrollBar(part) => part.dropped(es),
-			Class::Spaceship(part) => part.dropped(es),
-			Class::TextField(part) => part.dropped(es),
-			Class::TextFieldGroup(part) => part.dropped(es),
-			Class::TileInfo(part) => part.dropped(es),
-			Class::UnusedForm(part) => part.dropped(es),
+			Class::SpaceShipView(part) => part.dropped(es),
+			Class::EditBox(part) => part.dropped(es),
+			Class::EditGroup(part) => part.dropped(es),
+			Class::TileStatsWindow(part) => part.dropped(es),
+			Class::FinancesAdvisor(part) => part.dropped(es),
 			Class::VictoryScreen(part) => part.dropped(es),
-			Class::VictoryStatus(part) => part.dropped(es),
+			Class::HistographView(part) => part.dropped(es),
 			Class::WonderSplash(part) => part.dropped(es),
-			Class::WondersScreen(part) => part.dropped(es),
+			Class::WonderWindow(part) => part.dropped(es),
 			Class::WorldSetup(part) => part.dropped(es),
 		}
 	}
@@ -406,285 +406,283 @@ impl Class {
 	pub fn embedded(&self, out: &mut Vec<WindowId>) {
 		match self {
 			Class::Window => {}
-			Class::Form(part) => part.embedded(out),
-			Class::Advisor(part) => part.embedded(out),
+			Class::GraphicWindow(part) => part.embedded(out),
+			Class::AdvisorChild(part) => part.embedded(out),
 			Class::CultureAdvisor(part) => part.embedded(out),
 			Class::DomesticAdvisor(part) => part.embedded(out),
 			Class::ForeignAdvisor(part) => part.embedded(out),
 			Class::MilitaryAdvisor(part) => part.embedded(out),
-			Class::ScienceAdvisor(part) => part.embedded(out),
-			Class::TechTree(part) => part.embedded(out),
+			Class::SorenAdvisor(part) => part.embedded(out),
+			Class::TechChooser(part) => part.embedded(out),
 			Class::TradeAdvisor(part) => part.embedded(out),
-			Class::AdvisorsForm(part) => part.embedded(out),
-			Class::AerialView(part) => part.embedded(out),
-			Class::AudioPreferences(part) => part.embedded(out),
-			Class::CampaignScreen(part) => part.embedded(out),
+			Class::AdvisorWindow(part) => part.embedded(out),
+			Class::CityView(part) => part.embedded(out),
+			Class::PreferencesWindow(part) => part.embedded(out),
+			Class::CampaignRecordWindow(part) => part.embedded(out),
 			Class::CheckBox(part) => part.embedded(out),
-			Class::ChoiceGrid(part) => part.embedded(out),
-			Class::CityForm(part) => part.embedded(out),
+			Class::SpriteBox(part) => part.embedded(out),
+			Class::CityManagementWindow(part) => part.embedded(out),
 			Class::Civilopedia(part) => part.embedded(out),
-			Class::ContextMenu(part) => part.embedded(out),
-			Class::RightClickMenu(part) => part.embedded(out),
-			Class::Control(part) => part.embedded(out),
-			Class::Button(part) => part.embedded(out),
-			Class::CityProductionButton(part) => part.embedded(out),
+			Class::PullDown(part) => part.embedded(out),
+			Class::Civ3PullDown(part) => part.embedded(out),
+			Class::BaseButton(part) => part.embedded(out),
+			Class::FlatButton(part) => part.embedded(out),
+			Class::ProductionButton(part) => part.embedded(out),
 			Class::CommandButton(part) => part.embedded(out),
 			Class::Credits(part) => part.embedded(out),
-			Class::DebugWindow(part) => part.embedded(out),
+			Class::MultiDebug(part) => part.embedded(out),
 			Class::Demographics(part) => part.embedded(out),
-			Class::DiplomacyForm(part) => part.embedded(out),
+			Class::DiplomacyWindow(part) => part.embedded(out),
 			Class::EraSplash(part) => part.embedded(out),
-			Class::EspionageState(part) => part.embedded(out),
-			Class::FileWindow(part) => part.embedded(out),
-			Class::GamespyConnecting(part) => part.embedded(out),
-			Class::GamespyStaging(part) => part.embedded(out),
+			Class::EspionageWindow(part) => part.embedded(out),
+			Class::AlphaSave(part) => part.embedded(out),
+			Class::GameSpyWindow(part) => part.embedded(out),
+			Class::NetStagingWindow(part) => part.embedded(out),
 			Class::Governor(part) => part.embedded(out),
 			Class::HallOfFame(part) => part.embedded(out),
 			Class::ListBox(part) => part.embedded(out),
-			Class::DropList(part) => part.embedded(out),
-			Class::PopupChoices(part) => part.embedded(out),
-			Class::TaggedListBox(part) => part.embedded(out),
-			Class::CityList(part) => part.embedded(out),
-			Class::ImprovementsList(part) => part.embedded(out),
+			Class::ComboBoxListBox(part) => part.embedded(out),
+			Class::Dialogs(part) => part.embedded(out),
+			Class::ClickOnlyListBox(part) => part.embedded(out),
+			Class::CityWindowListBox(part) => part.embedded(out),
+			Class::ImprovementList(part) => part.embedded(out),
 			Class::ProductionList(part) => part.embedded(out),
-			Class::MainGui(part) => part.embedded(out),
-			Class::MainScreen(part) => part.embedded(out),
-			Class::MpFilters(part) => part.embedded(out),
-			Class::MpJoining(part) => part.embedded(out),
-			Class::MpLobby(part) => part.embedded(out),
-			Class::MpSession(part) => part.embedded(out),
-			Class::MpWaiting(part) => part.embedded(out),
+			Class::GameInterface(part) => part.embedded(out),
+			Class::Console(part) => part.embedded(out),
+			Class::FiltersWindow(part) => part.embedded(out),
+			Class::ConnectionWindow(part) => part.embedded(out),
+			Class::NetLobbyWindow(part) => part.embedded(out),
+			Class::NetSetupWindow(part) => part.embedded(out),
+			Class::LinkLossWindow(part) => part.embedded(out),
 			Class::PalaceView(part) => part.embedded(out),
-			Class::PickerField(part) => part.embedded(out),
+			Class::ComboBoxTopBar(part) => part.embedded(out),
 			Class::PlayerSetup(part) => part.embedded(out),
-			Class::Popup(part) => part.embedded(out),
+			Class::BasePopup(part) => part.embedded(out),
 			Class::GamePopup(part) => part.embedded(out),
-			Class::GameMenu(part) => part.embedded(out),
-			Class::HistoryBook(part) => part.embedded(out),
-			Class::MpWaitingPopup(part) => part.embedded(out),
-			Class::NoticePopup(part) => part.embedded(out),
+			Class::MainMenu(part) => part.embedded(out),
+			Class::GreatBooksPopup(part) => part.embedded(out),
+			Class::SessionBeginWaitPopup(part) => part.embedded(out),
+			Class::AdvisorMessagePopup(part) => part.embedded(out),
 			Class::TutorialPopup(part) => part.embedded(out),
-			Class::PickerPopup(part) => part.embedded(out),
-			Class::ProgressWindow(part) => part.embedded(out),
-			Class::RadioList(part) => part.embedded(out),
+			Class::ComboBoxListPopup(part) => part.embedded(out),
+			Class::ProgressBar(part) => part.embedded(out),
+			Class::RadioButton(part) => part.embedded(out),
 			Class::RankView(part) => part.embedded(out),
 			Class::RemasterSettingsDialog(part) => part.embedded(out),
 			Class::ReplayScreen(part) => part.embedded(out),
 			Class::ScenarioScreen(part) => part.embedded(out),
 			Class::ScrollBar(part) => part.embedded(out),
-			Class::Spaceship(part) => part.embedded(out),
-			Class::TextField(part) => part.embedded(out),
-			Class::TextFieldGroup(part) => part.embedded(out),
-			Class::TileInfo(part) => part.embedded(out),
-			Class::UnusedForm(part) => part.embedded(out),
+			Class::SpaceShipView(part) => part.embedded(out),
+			Class::EditBox(part) => part.embedded(out),
+			Class::EditGroup(part) => part.embedded(out),
+			Class::TileStatsWindow(part) => part.embedded(out),
+			Class::FinancesAdvisor(part) => part.embedded(out),
 			Class::VictoryScreen(part) => part.embedded(out),
-			Class::VictoryStatus(part) => part.embedded(out),
+			Class::HistographView(part) => part.embedded(out),
 			Class::WonderSplash(part) => part.embedded(out),
-			Class::WondersScreen(part) => part.embedded(out),
+			Class::WonderWindow(part) => part.embedded(out),
 			Class::WorldSetup(part) => part.embedded(out),
 		}
 	}
 }
 
-impl Part for Form {
+impl Part for GraphicWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::Form(part) => Some(&**part),
-			Class::Advisor(part) => Some(&part.form),
+			Class::GraphicWindow(part) => Some(&**part),
+			Class::AdvisorChild(part) => Some(&part.form),
 			Class::CultureAdvisor(part) => Some(&part.advisor.form),
 			Class::DomesticAdvisor(part) => Some(&part.advisor.form),
 			Class::ForeignAdvisor(part) => Some(&part.advisor.form),
 			Class::MilitaryAdvisor(part) => Some(&part.advisor.form),
-			Class::ScienceAdvisor(part) => Some(&part.advisor.form),
-			Class::TechTree(part) => Some(&part.advisor.form),
+			Class::SorenAdvisor(part) => Some(&part.advisor.form),
+			Class::TechChooser(part) => Some(&part.advisor.form),
 			Class::TradeAdvisor(part) => Some(&part.advisor.form),
-			Class::AdvisorsForm(part) => Some(&part.form),
-			Class::AerialView(part) => Some(&part.form),
-			Class::AudioPreferences(part) => Some(&part.form),
-			Class::CampaignScreen(part) => Some(&part.form),
+			Class::AdvisorWindow(part) => Some(&part.form),
+			Class::CityView(part) => Some(&part.form),
+			Class::PreferencesWindow(part) => Some(&part.form),
+			Class::CampaignRecordWindow(part) => Some(&part.form),
 			Class::CheckBox(part) => Some(&part.form),
-			Class::ChoiceGrid(part) => Some(&part.form),
-			Class::CityForm(part) => Some(&part.form),
+			Class::SpriteBox(part) => Some(&part.form),
+			Class::CityManagementWindow(part) => Some(&part.form),
 			Class::Civilopedia(part) => Some(&part.form),
-			Class::ContextMenu(part) => Some(&part.form),
-			Class::RightClickMenu(part) => Some(&part.context_menu.form),
-			Class::Control(part) => Some(&part.form),
-			Class::Button(part) => Some(&part.control.form),
-			Class::CityProductionButton(part) => Some(&part.button.control.form),
+			Class::PullDown(part) => Some(&part.form),
+			Class::Civ3PullDown(part) => Some(&part.context_menu.form),
+			Class::BaseButton(part) => Some(&part.form),
+			Class::FlatButton(part) => Some(&part.control.form),
+			Class::ProductionButton(part) => Some(&part.button.control.form),
 			Class::CommandButton(part) => Some(&part.button.control.form),
 			Class::Credits(part) => Some(&part.form),
-			Class::DebugWindow(part) => Some(&part.form),
+			Class::MultiDebug(part) => Some(&part.form),
 			Class::Demographics(part) => Some(&part.form),
-			Class::DiplomacyForm(part) => Some(&part.form),
+			Class::DiplomacyWindow(part) => Some(&part.form),
 			Class::EraSplash(part) => Some(&part.form),
-			Class::EspionageState(part) => Some(&part.form),
-			Class::FileWindow(part) => Some(&part.form),
-			Class::GamespyConnecting(part) => Some(&part.form),
-			Class::GamespyStaging(part) => Some(&part.form),
+			Class::EspionageWindow(part) => Some(&part.form),
+			Class::AlphaSave(part) => Some(&part.form),
+			Class::GameSpyWindow(part) => Some(&part.form),
+			Class::NetStagingWindow(part) => Some(&part.form),
 			Class::Governor(part) => Some(&part.form),
 			Class::HallOfFame(part) => Some(&part.form),
 			Class::ListBox(part) => Some(&part.form),
-			Class::DropList(part) => Some(&part.list_box.form),
-			Class::PopupChoices(part) => Some(&part.list_box.form),
-			Class::TaggedListBox(part) => Some(&part.list_box.form),
-			Class::CityList(part) => Some(&part.tagged_list_box.list_box.form),
-			Class::ImprovementsList(part) => Some(&part.city_list.tagged_list_box.list_box.form),
+			Class::ComboBoxListBox(part) => Some(&part.list_box.form),
+			Class::Dialogs(part) => Some(&part.list_box.form),
+			Class::ClickOnlyListBox(part) => Some(&part.list_box.form),
+			Class::CityWindowListBox(part) => Some(&part.tagged_list_box.list_box.form),
+			Class::ImprovementList(part) => Some(&part.city_list.tagged_list_box.list_box.form),
 			Class::ProductionList(part) => Some(&part.city_list.tagged_list_box.list_box.form),
-			Class::MainGui(part) => Some(&part.form),
-			Class::MainScreen(part) => Some(&part.form),
-			Class::MpFilters(part) => Some(&part.form),
-			Class::MpJoining(part) => Some(&part.form),
-			Class::MpLobby(part) => Some(&part.form),
-			Class::MpSession(part) => Some(&part.form),
-			Class::MpWaiting(part) => Some(&part.form),
+			Class::GameInterface(part) => Some(&part.form),
+			Class::Console(part) => Some(&part.form),
+			Class::FiltersWindow(part) => Some(&part.form),
+			Class::ConnectionWindow(part) => Some(&part.form),
+			Class::NetLobbyWindow(part) => Some(&part.form),
+			Class::NetSetupWindow(part) => Some(&part.form),
+			Class::LinkLossWindow(part) => Some(&part.form),
 			Class::PalaceView(part) => Some(&part.form),
-			Class::PickerField(part) => Some(&part.form),
+			Class::ComboBoxTopBar(part) => Some(&part.form),
 			Class::PlayerSetup(part) => Some(&part.form),
-			Class::Popup(part) => Some(&part.form),
+			Class::BasePopup(part) => Some(&part.form),
 			Class::GamePopup(part) => Some(&part.popup.form),
-			Class::GameMenu(part) => Some(&part.game_popup.popup.form),
-			Class::HistoryBook(part) => Some(&part.game_popup.popup.form),
-			Class::MpWaitingPopup(part) => Some(&part.game_popup.popup.form),
-			Class::NoticePopup(part) => Some(&part.game_popup.popup.form),
+			Class::MainMenu(part) => Some(&part.game_popup.popup.form),
+			Class::GreatBooksPopup(part) => Some(&part.game_popup.popup.form),
+			Class::SessionBeginWaitPopup(part) => Some(&part.game_popup.popup.form),
+			Class::AdvisorMessagePopup(part) => Some(&part.game_popup.popup.form),
 			Class::TutorialPopup(part) => Some(&part.game_popup.popup.form),
-			Class::PickerPopup(part) => Some(&part.popup.form),
-			Class::ProgressWindow(part) => Some(&part.form),
-			Class::RadioList(part) => Some(&part.form),
+			Class::ComboBoxListPopup(part) => Some(&part.popup.form),
+			Class::ProgressBar(part) => Some(&part.form),
+			Class::RadioButton(part) => Some(&part.form),
 			Class::RankView(part) => Some(&part.form),
 			Class::RemasterSettingsDialog(part) => Some(&part.form),
 			Class::ReplayScreen(part) => Some(&part.form),
 			Class::ScenarioScreen(part) => Some(&part.form),
 			Class::ScrollBar(part) => Some(&part.form),
-			Class::Spaceship(part) => Some(&part.form),
-			Class::TextField(part) => Some(&part.form),
-			Class::TextFieldGroup(part) => Some(&part.form),
-			Class::TileInfo(part) => Some(&part.form),
-			Class::UnusedForm(part) => Some(&part.form),
+			Class::SpaceShipView(part) => Some(&part.form),
+			Class::EditBox(part) => Some(&part.form),
+			Class::EditGroup(part) => Some(&part.form),
+			Class::TileStatsWindow(part) => Some(&part.form),
+			Class::FinancesAdvisor(part) => Some(&part.form),
 			Class::VictoryScreen(part) => Some(&part.form),
-			Class::VictoryStatus(part) => Some(&part.form),
+			Class::HistographView(part) => Some(&part.form),
 			Class::WonderSplash(part) => Some(&part.form),
-			Class::WondersScreen(part) => Some(&part.form),
+			Class::WonderWindow(part) => Some(&part.form),
 			Class::WorldSetup(part) => Some(&part.form),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::Form(part) => Some(&mut **part),
-			Class::Advisor(part) => Some(&mut part.form),
+			Class::GraphicWindow(part) => Some(&mut **part),
+			Class::AdvisorChild(part) => Some(&mut part.form),
 			Class::CultureAdvisor(part) => Some(&mut part.advisor.form),
 			Class::DomesticAdvisor(part) => Some(&mut part.advisor.form),
 			Class::ForeignAdvisor(part) => Some(&mut part.advisor.form),
 			Class::MilitaryAdvisor(part) => Some(&mut part.advisor.form),
-			Class::ScienceAdvisor(part) => Some(&mut part.advisor.form),
-			Class::TechTree(part) => Some(&mut part.advisor.form),
+			Class::SorenAdvisor(part) => Some(&mut part.advisor.form),
+			Class::TechChooser(part) => Some(&mut part.advisor.form),
 			Class::TradeAdvisor(part) => Some(&mut part.advisor.form),
-			Class::AdvisorsForm(part) => Some(&mut part.form),
-			Class::AerialView(part) => Some(&mut part.form),
-			Class::AudioPreferences(part) => Some(&mut part.form),
-			Class::CampaignScreen(part) => Some(&mut part.form),
+			Class::AdvisorWindow(part) => Some(&mut part.form),
+			Class::CityView(part) => Some(&mut part.form),
+			Class::PreferencesWindow(part) => Some(&mut part.form),
+			Class::CampaignRecordWindow(part) => Some(&mut part.form),
 			Class::CheckBox(part) => Some(&mut part.form),
-			Class::ChoiceGrid(part) => Some(&mut part.form),
-			Class::CityForm(part) => Some(&mut part.form),
+			Class::SpriteBox(part) => Some(&mut part.form),
+			Class::CityManagementWindow(part) => Some(&mut part.form),
 			Class::Civilopedia(part) => Some(&mut part.form),
-			Class::ContextMenu(part) => Some(&mut part.form),
-			Class::RightClickMenu(part) => Some(&mut part.context_menu.form),
-			Class::Control(part) => Some(&mut part.form),
-			Class::Button(part) => Some(&mut part.control.form),
-			Class::CityProductionButton(part) => Some(&mut part.button.control.form),
+			Class::PullDown(part) => Some(&mut part.form),
+			Class::Civ3PullDown(part) => Some(&mut part.context_menu.form),
+			Class::BaseButton(part) => Some(&mut part.form),
+			Class::FlatButton(part) => Some(&mut part.control.form),
+			Class::ProductionButton(part) => Some(&mut part.button.control.form),
 			Class::CommandButton(part) => Some(&mut part.button.control.form),
 			Class::Credits(part) => Some(&mut part.form),
-			Class::DebugWindow(part) => Some(&mut part.form),
+			Class::MultiDebug(part) => Some(&mut part.form),
 			Class::Demographics(part) => Some(&mut part.form),
-			Class::DiplomacyForm(part) => Some(&mut part.form),
+			Class::DiplomacyWindow(part) => Some(&mut part.form),
 			Class::EraSplash(part) => Some(&mut part.form),
-			Class::EspionageState(part) => Some(&mut part.form),
-			Class::FileWindow(part) => Some(&mut part.form),
-			Class::GamespyConnecting(part) => Some(&mut part.form),
-			Class::GamespyStaging(part) => Some(&mut part.form),
+			Class::EspionageWindow(part) => Some(&mut part.form),
+			Class::AlphaSave(part) => Some(&mut part.form),
+			Class::GameSpyWindow(part) => Some(&mut part.form),
+			Class::NetStagingWindow(part) => Some(&mut part.form),
 			Class::Governor(part) => Some(&mut part.form),
 			Class::HallOfFame(part) => Some(&mut part.form),
 			Class::ListBox(part) => Some(&mut part.form),
-			Class::DropList(part) => Some(&mut part.list_box.form),
-			Class::PopupChoices(part) => Some(&mut part.list_box.form),
-			Class::TaggedListBox(part) => Some(&mut part.list_box.form),
-			Class::CityList(part) => Some(&mut part.tagged_list_box.list_box.form),
-			Class::ImprovementsList(part) => {
-				Some(&mut part.city_list.tagged_list_box.list_box.form)
-			}
+			Class::ComboBoxListBox(part) => Some(&mut part.list_box.form),
+			Class::Dialogs(part) => Some(&mut part.list_box.form),
+			Class::ClickOnlyListBox(part) => Some(&mut part.list_box.form),
+			Class::CityWindowListBox(part) => Some(&mut part.tagged_list_box.list_box.form),
+			Class::ImprovementList(part) => Some(&mut part.city_list.tagged_list_box.list_box.form),
 			Class::ProductionList(part) => Some(&mut part.city_list.tagged_list_box.list_box.form),
-			Class::MainGui(part) => Some(&mut part.form),
-			Class::MainScreen(part) => Some(&mut part.form),
-			Class::MpFilters(part) => Some(&mut part.form),
-			Class::MpJoining(part) => Some(&mut part.form),
-			Class::MpLobby(part) => Some(&mut part.form),
-			Class::MpSession(part) => Some(&mut part.form),
-			Class::MpWaiting(part) => Some(&mut part.form),
+			Class::GameInterface(part) => Some(&mut part.form),
+			Class::Console(part) => Some(&mut part.form),
+			Class::FiltersWindow(part) => Some(&mut part.form),
+			Class::ConnectionWindow(part) => Some(&mut part.form),
+			Class::NetLobbyWindow(part) => Some(&mut part.form),
+			Class::NetSetupWindow(part) => Some(&mut part.form),
+			Class::LinkLossWindow(part) => Some(&mut part.form),
 			Class::PalaceView(part) => Some(&mut part.form),
-			Class::PickerField(part) => Some(&mut part.form),
+			Class::ComboBoxTopBar(part) => Some(&mut part.form),
 			Class::PlayerSetup(part) => Some(&mut part.form),
-			Class::Popup(part) => Some(&mut part.form),
+			Class::BasePopup(part) => Some(&mut part.form),
 			Class::GamePopup(part) => Some(&mut part.popup.form),
-			Class::GameMenu(part) => Some(&mut part.game_popup.popup.form),
-			Class::HistoryBook(part) => Some(&mut part.game_popup.popup.form),
-			Class::MpWaitingPopup(part) => Some(&mut part.game_popup.popup.form),
-			Class::NoticePopup(part) => Some(&mut part.game_popup.popup.form),
+			Class::MainMenu(part) => Some(&mut part.game_popup.popup.form),
+			Class::GreatBooksPopup(part) => Some(&mut part.game_popup.popup.form),
+			Class::SessionBeginWaitPopup(part) => Some(&mut part.game_popup.popup.form),
+			Class::AdvisorMessagePopup(part) => Some(&mut part.game_popup.popup.form),
 			Class::TutorialPopup(part) => Some(&mut part.game_popup.popup.form),
-			Class::PickerPopup(part) => Some(&mut part.popup.form),
-			Class::ProgressWindow(part) => Some(&mut part.form),
-			Class::RadioList(part) => Some(&mut part.form),
+			Class::ComboBoxListPopup(part) => Some(&mut part.popup.form),
+			Class::ProgressBar(part) => Some(&mut part.form),
+			Class::RadioButton(part) => Some(&mut part.form),
 			Class::RankView(part) => Some(&mut part.form),
 			Class::RemasterSettingsDialog(part) => Some(&mut part.form),
 			Class::ReplayScreen(part) => Some(&mut part.form),
 			Class::ScenarioScreen(part) => Some(&mut part.form),
 			Class::ScrollBar(part) => Some(&mut part.form),
-			Class::Spaceship(part) => Some(&mut part.form),
-			Class::TextField(part) => Some(&mut part.form),
-			Class::TextFieldGroup(part) => Some(&mut part.form),
-			Class::TileInfo(part) => Some(&mut part.form),
-			Class::UnusedForm(part) => Some(&mut part.form),
+			Class::SpaceShipView(part) => Some(&mut part.form),
+			Class::EditBox(part) => Some(&mut part.form),
+			Class::EditGroup(part) => Some(&mut part.form),
+			Class::TileStatsWindow(part) => Some(&mut part.form),
+			Class::FinancesAdvisor(part) => Some(&mut part.form),
 			Class::VictoryScreen(part) => Some(&mut part.form),
-			Class::VictoryStatus(part) => Some(&mut part.form),
+			Class::HistographView(part) => Some(&mut part.form),
 			Class::WonderSplash(part) => Some(&mut part.form),
-			Class::WondersScreen(part) => Some(&mut part.form),
+			Class::WonderWindow(part) => Some(&mut part.form),
 			Class::WorldSetup(part) => Some(&mut part.form),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::Form(Box::new(self))
+		Class::GraphicWindow(Box::new(self))
 	}
 }
 
-impl Part for Advisor {
+impl Part for AdvisorChild {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::Advisor(part) => Some(&**part),
+			Class::AdvisorChild(part) => Some(&**part),
 			Class::CultureAdvisor(part) => Some(&part.advisor),
 			Class::DomesticAdvisor(part) => Some(&part.advisor),
 			Class::ForeignAdvisor(part) => Some(&part.advisor),
 			Class::MilitaryAdvisor(part) => Some(&part.advisor),
-			Class::ScienceAdvisor(part) => Some(&part.advisor),
-			Class::TechTree(part) => Some(&part.advisor),
+			Class::SorenAdvisor(part) => Some(&part.advisor),
+			Class::TechChooser(part) => Some(&part.advisor),
 			Class::TradeAdvisor(part) => Some(&part.advisor),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::Advisor(part) => Some(&mut **part),
+			Class::AdvisorChild(part) => Some(&mut **part),
 			Class::CultureAdvisor(part) => Some(&mut part.advisor),
 			Class::DomesticAdvisor(part) => Some(&mut part.advisor),
 			Class::ForeignAdvisor(part) => Some(&mut part.advisor),
 			Class::MilitaryAdvisor(part) => Some(&mut part.advisor),
-			Class::ScienceAdvisor(part) => Some(&mut part.advisor),
-			Class::TechTree(part) => Some(&mut part.advisor),
+			Class::SorenAdvisor(part) => Some(&mut part.advisor),
+			Class::TechChooser(part) => Some(&mut part.advisor),
 			Class::TradeAdvisor(part) => Some(&mut part.advisor),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::Advisor(Box::new(self))
+		Class::AdvisorChild(Box::new(self))
 	}
 }
 
@@ -760,39 +758,39 @@ impl Part for MilitaryAdvisor {
 	}
 }
 
-impl Part for ScienceAdvisor {
+impl Part for SorenAdvisor {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::ScienceAdvisor(part) => Some(&**part),
+			Class::SorenAdvisor(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::ScienceAdvisor(part) => Some(&mut **part),
+			Class::SorenAdvisor(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::ScienceAdvisor(Box::new(self))
+		Class::SorenAdvisor(Box::new(self))
 	}
 }
 
-impl Part for TechTree {
+impl Part for TechChooser {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::TechTree(part) => Some(&**part),
+			Class::TechChooser(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::TechTree(part) => Some(&mut **part),
+			Class::TechChooser(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::TechTree(Box::new(self))
+		Class::TechChooser(Box::new(self))
 	}
 }
 
@@ -814,75 +812,75 @@ impl Part for TradeAdvisor {
 	}
 }
 
-impl Part for AdvisorsForm {
+impl Part for AdvisorWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::AdvisorsForm(part) => Some(&**part),
+			Class::AdvisorWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::AdvisorsForm(part) => Some(&mut **part),
+			Class::AdvisorWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::AdvisorsForm(Box::new(self))
+		Class::AdvisorWindow(Box::new(self))
 	}
 }
 
-impl Part for AerialView {
+impl Part for CityView {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::AerialView(part) => Some(&**part),
+			Class::CityView(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::AerialView(part) => Some(&mut **part),
+			Class::CityView(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::AerialView(Box::new(self))
+		Class::CityView(Box::new(self))
 	}
 }
 
-impl Part for AudioPreferences {
+impl Part for PreferencesWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::AudioPreferences(part) => Some(&**part),
+			Class::PreferencesWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::AudioPreferences(part) => Some(&mut **part),
+			Class::PreferencesWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::AudioPreferences(Box::new(self))
+		Class::PreferencesWindow(Box::new(self))
 	}
 }
 
-impl Part for CampaignScreen {
+impl Part for CampaignRecordWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::CampaignScreen(part) => Some(&**part),
+			Class::CampaignRecordWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::CampaignScreen(part) => Some(&mut **part),
+			Class::CampaignRecordWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::CampaignScreen(Box::new(self))
+		Class::CampaignRecordWindow(Box::new(self))
 	}
 }
 
@@ -904,39 +902,39 @@ impl Part for CheckBox {
 	}
 }
 
-impl Part for ChoiceGrid {
+impl Part for SpriteBox {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::ChoiceGrid(part) => Some(&**part),
+			Class::SpriteBox(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::ChoiceGrid(part) => Some(&mut **part),
+			Class::SpriteBox(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::ChoiceGrid(Box::new(self))
+		Class::SpriteBox(Box::new(self))
 	}
 }
 
-impl Part for CityForm {
+impl Part for CityManagementWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::CityForm(part) => Some(&**part),
+			Class::CityManagementWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::CityForm(part) => Some(&mut **part),
+			Class::CityManagementWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::CityForm(Box::new(self))
+		Class::CityManagementWindow(Box::new(self))
 	}
 }
 
@@ -958,105 +956,105 @@ impl Part for Civilopedia {
 	}
 }
 
-impl Part for ContextMenu {
+impl Part for PullDown {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::ContextMenu(part) => Some(&**part),
-			Class::RightClickMenu(part) => Some(&part.context_menu),
+			Class::PullDown(part) => Some(&**part),
+			Class::Civ3PullDown(part) => Some(&part.context_menu),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::ContextMenu(part) => Some(&mut **part),
-			Class::RightClickMenu(part) => Some(&mut part.context_menu),
+			Class::PullDown(part) => Some(&mut **part),
+			Class::Civ3PullDown(part) => Some(&mut part.context_menu),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::ContextMenu(Box::new(self))
+		Class::PullDown(Box::new(self))
 	}
 }
 
-impl Part for RightClickMenu {
+impl Part for Civ3PullDown {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::RightClickMenu(part) => Some(&**part),
+			Class::Civ3PullDown(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::RightClickMenu(part) => Some(&mut **part),
+			Class::Civ3PullDown(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::RightClickMenu(Box::new(self))
+		Class::Civ3PullDown(Box::new(self))
 	}
 }
 
-impl Part for Control {
+impl Part for BaseButton {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::Control(part) => Some(&**part),
-			Class::Button(part) => Some(&part.control),
-			Class::CityProductionButton(part) => Some(&part.button.control),
+			Class::BaseButton(part) => Some(&**part),
+			Class::FlatButton(part) => Some(&part.control),
+			Class::ProductionButton(part) => Some(&part.button.control),
 			Class::CommandButton(part) => Some(&part.button.control),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::Control(part) => Some(&mut **part),
-			Class::Button(part) => Some(&mut part.control),
-			Class::CityProductionButton(part) => Some(&mut part.button.control),
+			Class::BaseButton(part) => Some(&mut **part),
+			Class::FlatButton(part) => Some(&mut part.control),
+			Class::ProductionButton(part) => Some(&mut part.button.control),
 			Class::CommandButton(part) => Some(&mut part.button.control),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::Control(Box::new(self))
+		Class::BaseButton(Box::new(self))
 	}
 }
 
-impl Part for Button {
+impl Part for FlatButton {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::Button(part) => Some(&**part),
-			Class::CityProductionButton(part) => Some(&part.button),
+			Class::FlatButton(part) => Some(&**part),
+			Class::ProductionButton(part) => Some(&part.button),
 			Class::CommandButton(part) => Some(&part.button),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::Button(part) => Some(&mut **part),
-			Class::CityProductionButton(part) => Some(&mut part.button),
+			Class::FlatButton(part) => Some(&mut **part),
+			Class::ProductionButton(part) => Some(&mut part.button),
 			Class::CommandButton(part) => Some(&mut part.button),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::Button(Box::new(self))
+		Class::FlatButton(Box::new(self))
 	}
 }
 
-impl Part for CityProductionButton {
+impl Part for ProductionButton {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::CityProductionButton(part) => Some(&**part),
+			Class::ProductionButton(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::CityProductionButton(part) => Some(&mut **part),
+			Class::ProductionButton(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::CityProductionButton(Box::new(self))
+		Class::ProductionButton(Box::new(self))
 	}
 }
 
@@ -1096,21 +1094,21 @@ impl Part for Credits {
 	}
 }
 
-impl Part for DebugWindow {
+impl Part for MultiDebug {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::DebugWindow(part) => Some(&**part),
+			Class::MultiDebug(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::DebugWindow(part) => Some(&mut **part),
+			Class::MultiDebug(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::DebugWindow(Box::new(self))
+		Class::MultiDebug(Box::new(self))
 	}
 }
 
@@ -1132,21 +1130,21 @@ impl Part for Demographics {
 	}
 }
 
-impl Part for DiplomacyForm {
+impl Part for DiplomacyWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::DiplomacyForm(part) => Some(&**part),
+			Class::DiplomacyWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::DiplomacyForm(part) => Some(&mut **part),
+			Class::DiplomacyWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::DiplomacyForm(Box::new(self))
+		Class::DiplomacyWindow(Box::new(self))
 	}
 }
 
@@ -1168,75 +1166,75 @@ impl Part for EraSplash {
 	}
 }
 
-impl Part for EspionageState {
+impl Part for EspionageWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::EspionageState(part) => Some(&**part),
+			Class::EspionageWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::EspionageState(part) => Some(&mut **part),
+			Class::EspionageWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::EspionageState(Box::new(self))
+		Class::EspionageWindow(Box::new(self))
 	}
 }
 
-impl Part for FileWindow {
+impl Part for AlphaSave {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::FileWindow(part) => Some(&**part),
+			Class::AlphaSave(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::FileWindow(part) => Some(&mut **part),
+			Class::AlphaSave(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::FileWindow(Box::new(self))
+		Class::AlphaSave(Box::new(self))
 	}
 }
 
-impl Part for GamespyConnecting {
+impl Part for GameSpyWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::GamespyConnecting(part) => Some(&**part),
+			Class::GameSpyWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::GamespyConnecting(part) => Some(&mut **part),
+			Class::GameSpyWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::GamespyConnecting(Box::new(self))
+		Class::GameSpyWindow(Box::new(self))
 	}
 }
 
-impl Part for GamespyStaging {
+impl Part for NetStagingWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::GamespyStaging(part) => Some(&**part),
+			Class::NetStagingWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::GamespyStaging(part) => Some(&mut **part),
+			Class::NetStagingWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::GamespyStaging(Box::new(self))
+		Class::NetStagingWindow(Box::new(self))
 	}
 }
 
@@ -1280,11 +1278,11 @@ impl Part for ListBox {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
 			Class::ListBox(part) => Some(&**part),
-			Class::DropList(part) => Some(&part.list_box),
-			Class::PopupChoices(part) => Some(&part.list_box),
-			Class::TaggedListBox(part) => Some(&part.list_box),
-			Class::CityList(part) => Some(&part.tagged_list_box.list_box),
-			Class::ImprovementsList(part) => Some(&part.city_list.tagged_list_box.list_box),
+			Class::ComboBoxListBox(part) => Some(&part.list_box),
+			Class::Dialogs(part) => Some(&part.list_box),
+			Class::ClickOnlyListBox(part) => Some(&part.list_box),
+			Class::CityWindowListBox(part) => Some(&part.tagged_list_box.list_box),
+			Class::ImprovementList(part) => Some(&part.city_list.tagged_list_box.list_box),
 			Class::ProductionList(part) => Some(&part.city_list.tagged_list_box.list_box),
 			_ => None,
 		}
@@ -1292,11 +1290,11 @@ impl Part for ListBox {
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
 			Class::ListBox(part) => Some(&mut **part),
-			Class::DropList(part) => Some(&mut part.list_box),
-			Class::PopupChoices(part) => Some(&mut part.list_box),
-			Class::TaggedListBox(part) => Some(&mut part.list_box),
-			Class::CityList(part) => Some(&mut part.tagged_list_box.list_box),
-			Class::ImprovementsList(part) => Some(&mut part.city_list.tagged_list_box.list_box),
+			Class::ComboBoxListBox(part) => Some(&mut part.list_box),
+			Class::Dialogs(part) => Some(&mut part.list_box),
+			Class::ClickOnlyListBox(part) => Some(&mut part.list_box),
+			Class::CityWindowListBox(part) => Some(&mut part.tagged_list_box.list_box),
+			Class::ImprovementList(part) => Some(&mut part.city_list.tagged_list_box.list_box),
 			Class::ProductionList(part) => Some(&mut part.city_list.tagged_list_box.list_box),
 			_ => None,
 		}
@@ -1306,103 +1304,103 @@ impl Part for ListBox {
 	}
 }
 
-impl Part for DropList {
+impl Part for ComboBoxListBox {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::DropList(part) => Some(&**part),
+			Class::ComboBoxListBox(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::DropList(part) => Some(&mut **part),
+			Class::ComboBoxListBox(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::DropList(Box::new(self))
+		Class::ComboBoxListBox(Box::new(self))
 	}
 }
 
-impl Part for PopupChoices {
+impl Part for Dialogs {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::PopupChoices(part) => Some(&**part),
+			Class::Dialogs(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::PopupChoices(part) => Some(&mut **part),
+			Class::Dialogs(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::PopupChoices(Box::new(self))
+		Class::Dialogs(Box::new(self))
 	}
 }
 
-impl Part for TaggedListBox {
+impl Part for ClickOnlyListBox {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::TaggedListBox(part) => Some(&**part),
-			Class::CityList(part) => Some(&part.tagged_list_box),
-			Class::ImprovementsList(part) => Some(&part.city_list.tagged_list_box),
+			Class::ClickOnlyListBox(part) => Some(&**part),
+			Class::CityWindowListBox(part) => Some(&part.tagged_list_box),
+			Class::ImprovementList(part) => Some(&part.city_list.tagged_list_box),
 			Class::ProductionList(part) => Some(&part.city_list.tagged_list_box),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::TaggedListBox(part) => Some(&mut **part),
-			Class::CityList(part) => Some(&mut part.tagged_list_box),
-			Class::ImprovementsList(part) => Some(&mut part.city_list.tagged_list_box),
+			Class::ClickOnlyListBox(part) => Some(&mut **part),
+			Class::CityWindowListBox(part) => Some(&mut part.tagged_list_box),
+			Class::ImprovementList(part) => Some(&mut part.city_list.tagged_list_box),
 			Class::ProductionList(part) => Some(&mut part.city_list.tagged_list_box),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::TaggedListBox(Box::new(self))
+		Class::ClickOnlyListBox(Box::new(self))
 	}
 }
 
-impl Part for CityList {
+impl Part for CityWindowListBox {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::CityList(part) => Some(&**part),
-			Class::ImprovementsList(part) => Some(&part.city_list),
+			Class::CityWindowListBox(part) => Some(&**part),
+			Class::ImprovementList(part) => Some(&part.city_list),
 			Class::ProductionList(part) => Some(&part.city_list),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::CityList(part) => Some(&mut **part),
-			Class::ImprovementsList(part) => Some(&mut part.city_list),
+			Class::CityWindowListBox(part) => Some(&mut **part),
+			Class::ImprovementList(part) => Some(&mut part.city_list),
 			Class::ProductionList(part) => Some(&mut part.city_list),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::CityList(Box::new(self))
+		Class::CityWindowListBox(Box::new(self))
 	}
 }
 
-impl Part for ImprovementsList {
+impl Part for ImprovementList {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::ImprovementsList(part) => Some(&**part),
+			Class::ImprovementList(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::ImprovementsList(part) => Some(&mut **part),
+			Class::ImprovementList(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::ImprovementsList(Box::new(self))
+		Class::ImprovementList(Box::new(self))
 	}
 }
 
@@ -1424,129 +1422,129 @@ impl Part for ProductionList {
 	}
 }
 
-impl Part for MainGui {
+impl Part for GameInterface {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MainGui(part) => Some(&**part),
+			Class::GameInterface(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MainGui(part) => Some(&mut **part),
+			Class::GameInterface(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MainGui(Box::new(self))
+		Class::GameInterface(Box::new(self))
 	}
 }
 
-impl Part for MainScreen {
+impl Part for Console {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MainScreen(part) => Some(&**part),
+			Class::Console(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MainScreen(part) => Some(&mut **part),
+			Class::Console(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MainScreen(Box::new(self))
+		Class::Console(Box::new(self))
 	}
 }
 
-impl Part for MpFilters {
+impl Part for FiltersWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MpFilters(part) => Some(&**part),
+			Class::FiltersWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MpFilters(part) => Some(&mut **part),
+			Class::FiltersWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MpFilters(Box::new(self))
+		Class::FiltersWindow(Box::new(self))
 	}
 }
 
-impl Part for MpJoining {
+impl Part for ConnectionWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MpJoining(part) => Some(&**part),
+			Class::ConnectionWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MpJoining(part) => Some(&mut **part),
+			Class::ConnectionWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MpJoining(Box::new(self))
+		Class::ConnectionWindow(Box::new(self))
 	}
 }
 
-impl Part for MpLobby {
+impl Part for NetLobbyWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MpLobby(part) => Some(&**part),
+			Class::NetLobbyWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MpLobby(part) => Some(&mut **part),
+			Class::NetLobbyWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MpLobby(Box::new(self))
+		Class::NetLobbyWindow(Box::new(self))
 	}
 }
 
-impl Part for MpSession {
+impl Part for NetSetupWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MpSession(part) => Some(&**part),
+			Class::NetSetupWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MpSession(part) => Some(&mut **part),
+			Class::NetSetupWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MpSession(Box::new(self))
+		Class::NetSetupWindow(Box::new(self))
 	}
 }
 
-impl Part for MpWaiting {
+impl Part for LinkLossWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MpWaiting(part) => Some(&**part),
+			Class::LinkLossWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MpWaiting(part) => Some(&mut **part),
+			Class::LinkLossWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MpWaiting(Box::new(self))
+		Class::LinkLossWindow(Box::new(self))
 	}
 }
 
@@ -1568,21 +1566,21 @@ impl Part for PalaceView {
 	}
 }
 
-impl Part for PickerField {
+impl Part for ComboBoxTopBar {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::PickerField(part) => Some(&**part),
+			Class::ComboBoxTopBar(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::PickerField(part) => Some(&mut **part),
+			Class::ComboBoxTopBar(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::PickerField(Box::new(self))
+		Class::ComboBoxTopBar(Box::new(self))
 	}
 }
 
@@ -1604,35 +1602,35 @@ impl Part for PlayerSetup {
 	}
 }
 
-impl Part for Popup {
+impl Part for BasePopup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::Popup(part) => Some(&**part),
+			Class::BasePopup(part) => Some(&**part),
 			Class::GamePopup(part) => Some(&part.popup),
-			Class::GameMenu(part) => Some(&part.game_popup.popup),
-			Class::HistoryBook(part) => Some(&part.game_popup.popup),
-			Class::MpWaitingPopup(part) => Some(&part.game_popup.popup),
-			Class::NoticePopup(part) => Some(&part.game_popup.popup),
+			Class::MainMenu(part) => Some(&part.game_popup.popup),
+			Class::GreatBooksPopup(part) => Some(&part.game_popup.popup),
+			Class::SessionBeginWaitPopup(part) => Some(&part.game_popup.popup),
+			Class::AdvisorMessagePopup(part) => Some(&part.game_popup.popup),
 			Class::TutorialPopup(part) => Some(&part.game_popup.popup),
-			Class::PickerPopup(part) => Some(&part.popup),
+			Class::ComboBoxListPopup(part) => Some(&part.popup),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::Popup(part) => Some(&mut **part),
+			Class::BasePopup(part) => Some(&mut **part),
 			Class::GamePopup(part) => Some(&mut part.popup),
-			Class::GameMenu(part) => Some(&mut part.game_popup.popup),
-			Class::HistoryBook(part) => Some(&mut part.game_popup.popup),
-			Class::MpWaitingPopup(part) => Some(&mut part.game_popup.popup),
-			Class::NoticePopup(part) => Some(&mut part.game_popup.popup),
+			Class::MainMenu(part) => Some(&mut part.game_popup.popup),
+			Class::GreatBooksPopup(part) => Some(&mut part.game_popup.popup),
+			Class::SessionBeginWaitPopup(part) => Some(&mut part.game_popup.popup),
+			Class::AdvisorMessagePopup(part) => Some(&mut part.game_popup.popup),
 			Class::TutorialPopup(part) => Some(&mut part.game_popup.popup),
-			Class::PickerPopup(part) => Some(&mut part.popup),
+			Class::ComboBoxListPopup(part) => Some(&mut part.popup),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::Popup(Box::new(self))
+		Class::BasePopup(Box::new(self))
 	}
 }
 
@@ -1640,10 +1638,10 @@ impl Part for GamePopup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
 			Class::GamePopup(part) => Some(&**part),
-			Class::GameMenu(part) => Some(&part.game_popup),
-			Class::HistoryBook(part) => Some(&part.game_popup),
-			Class::MpWaitingPopup(part) => Some(&part.game_popup),
-			Class::NoticePopup(part) => Some(&part.game_popup),
+			Class::MainMenu(part) => Some(&part.game_popup),
+			Class::GreatBooksPopup(part) => Some(&part.game_popup),
+			Class::SessionBeginWaitPopup(part) => Some(&part.game_popup),
+			Class::AdvisorMessagePopup(part) => Some(&part.game_popup),
 			Class::TutorialPopup(part) => Some(&part.game_popup),
 			_ => None,
 		}
@@ -1651,10 +1649,10 @@ impl Part for GamePopup {
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
 			Class::GamePopup(part) => Some(&mut **part),
-			Class::GameMenu(part) => Some(&mut part.game_popup),
-			Class::HistoryBook(part) => Some(&mut part.game_popup),
-			Class::MpWaitingPopup(part) => Some(&mut part.game_popup),
-			Class::NoticePopup(part) => Some(&mut part.game_popup),
+			Class::MainMenu(part) => Some(&mut part.game_popup),
+			Class::GreatBooksPopup(part) => Some(&mut part.game_popup),
+			Class::SessionBeginWaitPopup(part) => Some(&mut part.game_popup),
+			Class::AdvisorMessagePopup(part) => Some(&mut part.game_popup),
 			Class::TutorialPopup(part) => Some(&mut part.game_popup),
 			_ => None,
 		}
@@ -1664,75 +1662,75 @@ impl Part for GamePopup {
 	}
 }
 
-impl Part for GameMenu {
+impl Part for MainMenu {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::GameMenu(part) => Some(&**part),
+			Class::MainMenu(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::GameMenu(part) => Some(&mut **part),
+			Class::MainMenu(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::GameMenu(Box::new(self))
+		Class::MainMenu(Box::new(self))
 	}
 }
 
-impl Part for HistoryBook {
+impl Part for GreatBooksPopup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::HistoryBook(part) => Some(&**part),
+			Class::GreatBooksPopup(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::HistoryBook(part) => Some(&mut **part),
+			Class::GreatBooksPopup(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::HistoryBook(Box::new(self))
+		Class::GreatBooksPopup(Box::new(self))
 	}
 }
 
-impl Part for MpWaitingPopup {
+impl Part for SessionBeginWaitPopup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::MpWaitingPopup(part) => Some(&**part),
+			Class::SessionBeginWaitPopup(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::MpWaitingPopup(part) => Some(&mut **part),
+			Class::SessionBeginWaitPopup(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::MpWaitingPopup(Box::new(self))
+		Class::SessionBeginWaitPopup(Box::new(self))
 	}
 }
 
-impl Part for NoticePopup {
+impl Part for AdvisorMessagePopup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::NoticePopup(part) => Some(&**part),
+			Class::AdvisorMessagePopup(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::NoticePopup(part) => Some(&mut **part),
+			Class::AdvisorMessagePopup(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::NoticePopup(Box::new(self))
+		Class::AdvisorMessagePopup(Box::new(self))
 	}
 }
 
@@ -1754,57 +1752,57 @@ impl Part for TutorialPopup {
 	}
 }
 
-impl Part for PickerPopup {
+impl Part for ComboBoxListPopup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::PickerPopup(part) => Some(&**part),
+			Class::ComboBoxListPopup(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::PickerPopup(part) => Some(&mut **part),
+			Class::ComboBoxListPopup(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::PickerPopup(Box::new(self))
+		Class::ComboBoxListPopup(Box::new(self))
 	}
 }
 
-impl Part for ProgressWindow {
+impl Part for ProgressBar {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::ProgressWindow(part) => Some(&**part),
+			Class::ProgressBar(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::ProgressWindow(part) => Some(&mut **part),
+			Class::ProgressBar(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::ProgressWindow(Box::new(self))
+		Class::ProgressBar(Box::new(self))
 	}
 }
 
-impl Part for RadioList {
+impl Part for RadioButton {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::RadioList(part) => Some(&**part),
+			Class::RadioButton(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::RadioList(part) => Some(&mut **part),
+			Class::RadioButton(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::RadioList(Box::new(self))
+		Class::RadioButton(Box::new(self))
 	}
 }
 
@@ -1898,93 +1896,93 @@ impl Part for ScrollBar {
 	}
 }
 
-impl Part for Spaceship {
+impl Part for SpaceShipView {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::Spaceship(part) => Some(&**part),
+			Class::SpaceShipView(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::Spaceship(part) => Some(&mut **part),
+			Class::SpaceShipView(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::Spaceship(Box::new(self))
+		Class::SpaceShipView(Box::new(self))
 	}
 }
 
-impl Part for TextField {
+impl Part for EditBox {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::TextField(part) => Some(&**part),
+			Class::EditBox(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::TextField(part) => Some(&mut **part),
+			Class::EditBox(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::TextField(Box::new(self))
+		Class::EditBox(Box::new(self))
 	}
 }
 
-impl Part for TextFieldGroup {
+impl Part for EditGroup {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::TextFieldGroup(part) => Some(&**part),
+			Class::EditGroup(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::TextFieldGroup(part) => Some(&mut **part),
+			Class::EditGroup(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::TextFieldGroup(Box::new(self))
+		Class::EditGroup(Box::new(self))
 	}
 }
 
-impl Part for TileInfo {
+impl Part for TileStatsWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::TileInfo(part) => Some(&**part),
+			Class::TileStatsWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::TileInfo(part) => Some(&mut **part),
+			Class::TileStatsWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::TileInfo(Box::new(self))
+		Class::TileStatsWindow(Box::new(self))
 	}
 }
 
-impl Part for UnusedForm {
+impl Part for FinancesAdvisor {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::UnusedForm(part) => Some(&**part),
+			Class::FinancesAdvisor(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::UnusedForm(part) => Some(&mut **part),
+			Class::FinancesAdvisor(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::UnusedForm(Box::new(self))
+		Class::FinancesAdvisor(Box::new(self))
 	}
 }
 
@@ -2006,21 +2004,21 @@ impl Part for VictoryScreen {
 	}
 }
 
-impl Part for VictoryStatus {
+impl Part for HistographView {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::VictoryStatus(part) => Some(&**part),
+			Class::HistographView(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::VictoryStatus(part) => Some(&mut **part),
+			Class::HistographView(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::VictoryStatus(Box::new(self))
+		Class::HistographView(Box::new(self))
 	}
 }
 
@@ -2042,21 +2040,21 @@ impl Part for WonderSplash {
 	}
 }
 
-impl Part for WondersScreen {
+impl Part for WonderWindow {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
-			Class::WondersScreen(part) => Some(&**part),
+			Class::WonderWindow(part) => Some(&**part),
 			_ => None,
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
-			Class::WondersScreen(part) => Some(&mut **part),
+			Class::WonderWindow(part) => Some(&mut **part),
 			_ => None,
 		}
 	}
 	fn boxed(self) -> Class {
-		Class::WondersScreen(Box::new(self))
+		Class::WonderWindow(Box::new(self))
 	}
 }
 

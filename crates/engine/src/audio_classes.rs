@@ -6,9 +6,7 @@
 
 use civ3_base::diagnostics::{vtable_dropped_trap, vtable_purecall_trap};
 
-use crate::audio::{
-	SoundPlaylistProxy, SoundProxy, SoundRef, SoundStream, SoundWave, SoundWaveManager,
-};
+use crate::audio::{Midi, MpegStream, SoundProxy, SoundRef, Wave, WaveDevice};
 use crate::state::EngineState;
 
 impl SoundProxy {
@@ -23,7 +21,7 @@ impl SoundProxy {
 	}
 }
 
-impl SoundWave {
+impl Wave {
 	pub fn open_wave_file(
 		es: &mut EngineState,
 		sound: SoundRef,
@@ -54,16 +52,16 @@ impl SoundWave {
 	}
 }
 
-impl SoundPlaylistProxy {
-	/// sound_playlist_proxy_vtable's slot 0, which the original's tables
+impl MpegStream {
+	/// mpeg_stream_vtable's slot 0, which the original's tables
 	/// drop.
 	pub fn delete() -> ! {
 		vtable_dropped_trap("sound_playlist_proxy_vtable", 0x0, "unused_exe_sound")
 	}
 }
 
-impl SoundStream {
-	/// sound_stream_vtable's slot 0x10, which the original's tables drop.
+impl Midi {
+	/// midi_vtable's slot 0x10, which the original's tables drop.
 	pub fn load() -> ! {
 		vtable_dropped_trap("sound_stream_vtable", 0x10, "unused_exe_sound")
 	}
@@ -78,4 +76,4 @@ impl SoundStream {
 	}
 }
 
-impl SoundWaveManager {}
+impl WaveDevice {}

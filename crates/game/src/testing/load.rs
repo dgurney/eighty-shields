@@ -63,16 +63,16 @@ impl Session {
 		let mut cx = self.cx();
 		statics::unit_art_initialize(&mut cx);
 		statics::trivial_static_initialize(cx.gs);
-		crate::net::mp_object::init(cx.gs);
+		crate::net::civ3_peer::init(cx.gs);
 		statics::campaign_record_initialize(&mut cx);
 		crate::save::scenario_life::static_init(&mut cx);
 		statics::input_timer_initialize(cx.gs);
 		statics::lava_initialize(cx.gs);
 		statics::save_guid_initialize(cx.gs);
-		statics::path_finder_initialize(cx.gs);
+		statics::target_finder_initialize(cx.gs);
 		{
 			use crate::audio_policy::*;
-			unused_playlist_initialize(cx.gs, cx.es);
+			build_music_stream_initialize(cx.gs, cx.es);
 			menu_sound_initialize(cx.gs, cx.es);
 			credits_sound_initialize(cx.gs, cx.es);
 			unit_sounds_initialize(cx.gs, cx.es);
@@ -97,15 +97,15 @@ impl Session {
 		crate::audio_policy::title_sound_initialize(cx.gs, cx.es);
 		statics::static_palette_initialize(&mut cx);
 		statics::palaces_initialize(cx.gs);
-		statics::trade_net_initialize(cx.gs);
+		statics::path_manager_initialize(cx.gs);
 		statics::remark_groups_initialize(cx.gs);
 		statics::replay_city_tiles_initialize(cx.gs);
 		statics::replay_initialize(cx.gs);
 		statics::deferred_deletions_initialize(cx.gs);
-		// The interface's tutorial_initialize: Tutorial::Tutorial's part of
+		// The interface's tutorial_initialize: Civ3Tutorial::Civ3Tutorial's part of
 		// the game's TUTR record (the lessons' popup and the screen's state
 		// are the interface's).
-		crate::tutorial::Tutorial::construct(cx.gs);
+		crate::tutorial::Civ3Tutorial::construct(cx.gs);
 		statics::flak_units_initialize(cx.gs);
 		statics::stealth_target_candidates_initialize(cx.gs);
 		statics::dummy_tile_initialize(cx.gs);
@@ -121,8 +121,8 @@ impl Session {
 		palettes::palette_list_global_initialize(es);
 		palettes::sprite_global_initialize(es);
 		text::text_reader_global_init(es);
-		text::prefs_value_init(es);
-		text::prefs_value2_init(es);
+		text::prefs_line_cursor_init(es);
+		text::prefs_field_start_init(es);
 		text::text_indexes_init(es);
 		text::text_buffer_init(es);
 		use civ3_engine::graphics::{

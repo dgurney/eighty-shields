@@ -5,14 +5,14 @@
 use std::fmt::Debug;
 use std::path::Path;
 
-use civ3_game::net::mp_player::{self, Record};
+use civ3_game::net::mp_player::{self, PlayerData};
 use civ3_game::net::multiplayer::LayerState;
 use civ3_game::state::find_city;
 
 use crate::city::saved_games::{children, load, report};
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::messages::*;
-use crate::net::mp_setup::MpSetup;
+use crate::net::mp_setup::SessionData;
 use crate::net::received::*;
 use crate::net::setup_messages::{SetupPlayerMessage, SetupReadyMessage, SetupRecordsMessage};
 use crate::state::UiCx;
@@ -38,14 +38,14 @@ fn array<T: Debug>(
 	}
 }
 
-fn record_lines(lines: &mut Vec<String>, case: &str, index: u32, r: &Record) {
+fn record_lines(lines: &mut Vec<String>, case: &str, index: u32, r: &PlayerData) {
 	lines.push(format!(
-		"{case} record[{index}] id={} gender={} slot={} ready={} unknown_628={} civ={} player={} kind={} repeat_unit_production={}",
+		"{case} record[{index}] id={} gender={} slot={} ready={} reserved={} civ={} player={} kind={} repeat_unit_production={}",
 		r.id,
 		r.gender,
 		r.slot,
 		r.ready,
-		r.unknown_628,
+		r.reserved,
 		r.civ,
 		r.player,
 		r.kind,
@@ -65,7 +65,7 @@ fn record_lines(lines: &mut Vec<String>, case: &str, index: u32, r: &Record) {
 	);
 }
 
-fn setup_lines(lines: &mut Vec<String>, case: &str, s: &MpSetup) {
+fn setup_lines(lines: &mut Vec<String>, case: &str, s: &SessionData) {
 	lines.push(format!(
 		"{case} game_type={} game_kind={} game_rules={} aridity={} barbarians={} landmass={} ocean_coverage={} temperature={} age={} world_size={} seed={}",
 		s.game_type,
@@ -115,22 +115,22 @@ fn setup_lines(lines: &mut Vec<String>, case: &str, s: &MpSetup) {
 		s.gold_for_capture, s.aggression
 	));
 	// Field values alone cannot catch a change to the packet layout.
-	let mut wire = [0; MpSetup::SIZE as usize];
-	civ3_base::layout::save_range(s, 0, MpSetup::SIZE, &mut wire);
+	let mut wire = [0; SessionData::SIZE as usize];
+	civ3_base::layout::save_range(s, 0, SessionData::SIZE, &mut wire);
 	for (row, chunk) in wire.chunks(16).enumerate() {
 		lines.push(format!("{case} wire +{:#05x} {chunk:02x?}", row * 16));
 	}
 }
 
 fn mp_lines(lines: &mut Vec<String>, case: &str, cx: &UiCx<'_>) {
-	let m = &cx.gs.mp_object;
+	let m = &cx.gs.mp_peer;
 	lines.push(format!(
-		"{case} step={} latency={} interval={} end_turn_step={} elimination_step={}",
-		m.step, m.latency, m.interval, m.end_turn_step, m.elimination_step
+		"{case} turn_slice={} turn_slice_ms={} turn_slices_between_faction_upkeep={} end_turn_slice={} elimination_slice={}",
+		m.turn_slice, m.turn_slice_ms, m.turn_slices_between_faction_upkeep, m.end_turn_slice, m.elimination_slice
 	));
 	lines.push(format!(
-		"{case} unknown_1c={} game_type={} turn_timer={} we_have_not_accepted={} they_have_not_accepted={} pending_deal.message={} pending_deal.civ={}",
-		m.unknown_1c,
+		"{case} use_network_player_id={} game_type={} turn_timer={} we_have_not_accepted={} they_have_not_accepted={} pending_deal.message={} pending_deal.civ={}",
+		m.use_network_player_id,
 		m.game_type,
 		m.turn_timer,
 		m.we_have_not_accepted,
@@ -139,13 +139,13 @@ fn mp_lines(lines: &mut Vec<String>, case: &str, cx: &UiCx<'_>) {
 		m.pending_deal.civ
 	));
 	array(lines, case, "pauses", m.pauses);
-	array(lines, case, "go_replied", m.go_replied.iter().copied());
+	array(lines, case, "checked_in", m.checked_in.iter().copied());
 	array(lines, case, "draws", m.draws.iter().copied());
 	array(
 		lines,
 		case,
-		"go_replied_at",
-		m.go_replied_at.iter().copied(),
+		"checked_in_at",
+		m.checked_in_at.iter().copied(),
 	);
 	array(lines, case, "draw_kept", m.draw_kept.iter().copied());
 	array(lines, case, "meetings.kinds", m.meetings.kinds);
@@ -201,26 +201,21 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		.expect("a city of the screen player's");
 	let other = (1..32)
 		.find(|&p| {
-			p != screen && gs.game.player_bits & civ3_base::x86::bit(gs.players[p as usize].id) != 0
+			p != screen
+				&& gs.game.active_players & civ3_base::x86::bit(gs.players[p as usize].id) != 0
 		})
 		.expect("another player in the game");
 	let unit_id = gs.units[unit].id;
 	let city_id = gs.cities[city].id;
 	cx.gs.multiplayer_state = LayerState::LayerHost;
 
-	cx.ui.net.mp_players_state.reset();
-	let p = &cx.ui.net.mp_players_state;
+	cx.ui.net.host.initialize();
+	let p = &cx.ui.net.host;
 	lines.push(format!(
-		"mp_players_reset gos={} unknown_04={} unknown_08={} unknown_0c={} started_at={} turn_player={} turn_begun={}",
-		p.gos,
-		p.unknown_04,
-		p.unknown_08,
-		p.unknown_0c,
-		p.started_at,
-		p.turn_player,
-		p.turn_begun
+		"host_initialize go_count={} reserved={:?} started_at={} turn_player={} turn_begun={}",
+		p.go_count, p.reserved, p.started_at, p.turn_player, p.turn_begun
 	));
-	array(&mut lines, "mp_players_reset", "turn_ended", p.turn_ended);
+	array(&mut lines, "host_initialize", "turn_ended", p.turn_ended);
 
 	crate::net::setup_resets::game_type_reset(cx, true);
 	let mut setup = cx.ui.net.mp_setup.clone();
@@ -228,16 +223,16 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	setup_lines(&mut lines, "game_type_reset", &setup);
 
 	cx.ui.net.mp_setup.game_kind = 0;
-	crate::net::mp_object::reset(cx);
+	crate::net::civ3_peer::initialize(cx);
 	mp_lines(&mut lines, "mp_reset", cx);
 
-	let mut m = ContactsMessage::default();
+	let mut m = UpdateFlagsMessage::default();
 	for p in 0..32 {
 		for k in 0..32 {
 			m.contact[p][k] = (p * 100 + k) as u32;
 		}
 	}
-	received_players::receive_contacts(cx, &m);
+	received_players::receive_update_flags(cx, &m);
 	for p in 0..32 {
 		array(
 			&mut lines,
@@ -247,7 +242,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		);
 	}
 
-	let mut m = PalaceMessage {
+	let mut m = PalaceUpgradeMessage {
 		player: screen,
 		achievements: 0x55,
 		levels_offered: 3,
@@ -258,7 +253,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	for k in 0..32 {
 		m.parts[k] = (k * 2) as i32;
 	}
-	received_players::receive_palace(cx, &m);
+	received_players::receive_palace_upgrade(cx, &m);
 	let palace = &cx.gs.palaces[screen as usize];
 	lines.push(format!(
 		"receive_palace achievements={:#x} levels_offered={} levels_built={} built={:#x} levels_to_build={}",
@@ -270,51 +265,51 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	));
 	array(&mut lines, "receive_palace", "parts", palace.parts);
 
-	let m = DiplomacyMessage {
+	let m = SetHistoryMessage {
 		player: screen,
 		other,
 		bits: 0x13,
 		clear: 0,
 		..Default::default()
 	};
-	received_players::receive_diplomacy(cx, &m);
+	received_players::receive_set_history(cx, &m);
 	let set = cx.gs.players[screen as usize].contact[other as usize];
-	let m = DiplomacyMessage {
+	let m = SetHistoryMessage {
 		player: screen,
 		other,
 		bits: 0x3,
 		clear: 1,
 		..Default::default()
 	};
-	received_players::receive_diplomacy(cx, &m);
+	received_players::receive_set_history(cx, &m);
 	let cleared = cx.gs.players[screen as usize].contact[other as usize];
 	lines.push(format!(
 		"receive_diplomacy set={set:#x} cleared={cleared:#x}"
 	));
 
-	let m = ResearchMessage {
+	let m = SetResearchingMessage {
 		player: screen,
 		bulbs: 77,
 		..Default::default()
 	};
-	received_players::receive_research(cx, &m);
+	received_players::receive_set_researching(cx, &m);
 	lines.push(format!(
 		"receive_research research_bulbs={}",
 		cx.gs.players[screen as usize].research_bulbs
 	));
 
-	let m = PreferencesMessage {
+	let m = BuildLastUnitMessage {
 		player: screen,
 		set: 1,
 		..Default::default()
 	};
-	received_players::receive_preferences(cx, &m);
+	received_players::receive_build_last_unit(cx, &m);
 	lines.push(format!(
 		"receive_preferences repeat_unit_production={}",
 		cx.gs.players[screen as usize].repeat_unit_production
 	));
 
-	let mut m = GoalsMessage {
+	let mut m = TechQueueChangeMessage {
 		player: screen,
 		changed: 0,
 		start: 250,
@@ -324,7 +319,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	for i in 0..10 {
 		m.items[(250 + i) % 256] = i as i32 + 1;
 	}
-	received_deals::receive_goals(cx, &m);
+	received_deals::receive_tech_queue_change(cx, &m);
 	let p = &cx.gs.players[screen as usize];
 	lines.push(format!(
 		"receive_goals research={} research_bulbs={} start={} count={} changed={}",
@@ -341,12 +336,12 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		p.research_goals.items.iter().copied(),
 	);
 
-	let m = UnitStatusMessage {
+	let m = SetFlagsMessage {
 		unit: unit_id,
 		bits: 0x40,
 		..Default::default()
 	};
-	received_players::receive_unit_status(cx, &m);
+	received_players::receive_set_flags(cx, &m);
 	let u = civ3_game::state::find_unit(cx.gs, unit_id).expect("the unit");
 	lines.push(format!(
 		"receive_unit_status status={:#x}",
@@ -381,10 +376,10 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	);
 
 	{
-		let m = &mut cx.gs.mp_object;
-		m.step = 77;
-		m.latency = 300;
-		m.go_replied[5] = 1;
+		let m = &mut cx.gs.mp_peer;
+		m.turn_slice = 77;
+		m.turn_slice_ms = 300;
+		m.checked_in[5] = 1;
 		m.draws[7] = 3;
 		m.audience_wait[3] = 9;
 		m.meetings.kinds[9] = 0x1234;
@@ -395,9 +390,9 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 
 	// The setup's handler, on a machine that does not host.
 	cx.gs.multiplayer_state = LayerState::LayerJoined;
-	let session = cx.ui.windows.make::<MpSession>(cx.es).id;
+	let session = cx.ui.windows.make::<NetSetupWindow>(cx.es).id;
 	{
-		let s = cx.ui.windows.part_mut::<MpSession>(session);
+		let s = cx.ui.windows.part_mut::<NetSetupWindow>(session);
 		s.ready = [0; 9];
 		s.joined = [0; 9];
 		s.owes_record = [0; 9];
@@ -406,7 +401,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	let mut m = SetupRecordsMessage::default();
 	for k in 0..mp_player::RECORDS as usize {
 		let r = &mut m.records[k];
-		*r = Record::new();
+		*r = PlayerData::new();
 		r.id = (k * 3) as u32;
 		r.slot = k as i32;
 		r.player = k as i32 + 1;
@@ -415,15 +410,15 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	}
 	m.head.kind = SetupRecordsMessage::KIND as u32;
 	m.head.size = SetupRecordsMessage::size();
-	MpSession::handle(cx, session, &m.to_bytes());
+	NetSetupWindow::receive_message(cx, session, &m.to_bytes());
 	for k in 0..mp_player::RECORDS {
 		record_lines(&mut lines, "handle_setup_records", k, cx.ui.net.record(k));
 	}
-	let owes = cx.ui.windows.part::<MpSession>(session).owes_record;
+	let owes = cx.ui.windows.part::<NetSetupWindow>(session).owes_record;
 	array(&mut lines, "handle_setup_records", "owes", owes);
 
 	let mut m = SetupPlayerMessage {
-		record: Record::new(),
+		record: PlayerData::new(),
 		..Default::default()
 	};
 	m.record.slot = 2;
@@ -433,9 +428,9 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	m.head.kind = SetupPlayerMessage::KIND as u32;
 	m.head.size = SetupPlayerMessage::size();
 	m.head.from = 2;
-	MpSession::handle(cx, session, &m.to_bytes());
+	NetSetupWindow::receive_message(cx, session, &m.to_bytes());
 	record_lines(&mut lines, "handle_setup_player", 2, cx.ui.net.record(2));
-	let s = cx.ui.windows.part::<MpSession>(session);
+	let s = cx.ui.windows.part::<NetSetupWindow>(session);
 	array(&mut lines, "handle_setup_player", "joined", s.joined);
 	array(&mut lines, "handle_setup_player", "owes", s.owes_record);
 	lines.push(format!("handle_setup_player redraw={}", s.redraw));
@@ -446,8 +441,8 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	};
 	m.head.kind = SetupReadyMessage::KIND as u32;
 	m.head.size = SetupReadyMessage::size();
-	MpSession::handle(cx, session, &m.to_bytes());
-	let s = cx.ui.windows.part::<MpSession>(session);
+	NetSetupWindow::receive_message(cx, session, &m.to_bytes());
+	let s = cx.ui.windows.part::<NetSetupWindow>(session);
 	array(&mut lines, "handle_setup_ready", "ready", s.ready);
 	cx.ui.windows.free(cx.es, session);
 	lines
@@ -459,7 +454,7 @@ fn run_save(install: &Path, name: &str) {
 	// runs.
 	let records = |cx: &mut UiCx<'_>| {
 		for k in 0..mp_player::COUNT {
-			*cx.ui.net.record_mut(k) = Record::new();
+			*cx.ui.net.record_mut(k) = PlayerData::new();
 		}
 	};
 	let mut loaded = load(install, name, records, |_| {});

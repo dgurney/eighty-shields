@@ -4,14 +4,15 @@
 //! Each case runs in a child process in deterministic mode because the VFS and
 //! settings are process-global. Requires `CIV3_DIR` and is skipped without it.
 
+use crate::engine::auto_sound::event;
 use std::path::PathBuf;
 
 use civ3_engine::audio::Sound;
 use civ3_engine::engine_statics;
 use civ3_engine::state::EngineState;
-use civ3_game::state::{GameState, PopupChoicesHook};
+use civ3_game::state::{DialogsHook, GameState};
 use civ3_io::config::{self, EdgeScroll, MenuMusic, RemasterSettings};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::engine::window_state::SystemHook;
 use crate::state::{InterfaceState, UiCx};
@@ -71,8 +72,8 @@ fn with_initialized_ui(tag: &str, settings_text: Option<&str>, run: impl FnOnce(
 	crate::engine::window::window_statics::engine_init_surface_a(cx);
 	crate::engine::window::window_statics::engine_init_surface_b(cx);
 	civ3_engine::text::text_fields::text_reader_global_init(cx.es);
-	civ3_engine::text::text_fields::prefs_value_init(cx.es);
-	civ3_engine::text::text_fields::prefs_value2_init(cx.es);
+	civ3_engine::text::text_fields::prefs_line_cursor_init(cx.es);
+	civ3_engine::text::text_fields::prefs_field_start_init(cx.es);
 	civ3_engine::text::text_fields::text_indexes_init(cx.es);
 	civ3_engine::text::text_fields::text_buffer_init(cx.es);
 	civ3_engine::text::fonts::font_global_initialize(cx.es);
@@ -80,12 +81,15 @@ fn with_initialized_ui(tag: &str, settings_text: Option<&str>, run: impl FnOnce(
 	let started = crate::engine::engine_start::engine_start(cx, Some(b"jgl.dll"), 0x9a87);
 	assert_eq!(started, 0, "engine_start");
 	let graphics = cx.es.window_graphics().unwrap();
-	assert_eq!(Graphsy::set_mode(cx, graphics, 1024, 768, 16), 0);
+	assert_eq!(
+		JglSystem::init_display_quick(cx, graphics, 1024, 768, 16),
+		0
+	);
 	cx.es.text_palette = Some(cx.es.static_palette);
 	cx.es.color_key = 0x8000_7c1f;
 	let _window = cx.es.jgl_state.graphsy_objects[graphics].window_handle();
 	civ3_engine::audio::sound_open_device(cx.es, 2);
-	Graphsy::start(cx);
+	JglSystem::show_app(cx);
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;
 	assert!(
@@ -99,30 +103,30 @@ fn check_sound_set_up(preferences: u32) {
 	with_initialized_ui("sound-set-up", None, |cx| {
 		let menu = cx.gs.menu_music;
 		let credits = cx.gs.credits_music;
-		let hooks = &mut cx.ui.window_hook_defaults;
-		hooks.hook4 = 1;
-		hooks.hook8 = 2;
-		hooks.opened_hook = Some(menu);
-		hooks.closed_hook = Some(credits);
+		let hooks = &mut cx.ui.auto_sound_defaults;
+		hooks.move_hook = 1;
+		hooks.moving_hook = 2;
+		hooks.show_hook = Some(menu);
+		hooks.hide_hook = Some(credits);
 		hooks.event_hooks.fill(Some(menu));
 
 		cx.gs.game.preferences = preferences;
 		super::sound_set_up(cx);
 
-		assert_eq!(
-			cx.gs.popup_choices_hook,
-			Some(PopupChoicesHook::UnitSoundEvent)
-		);
+		assert_eq!(cx.gs.popup_choices_hook, Some(DialogsHook::UnitSoundEvent));
 		assert_eq!(cx.gs.popup_choices_shown.0, super::SOUND_EVENT_DEFAULTS);
 
-		let ui = &cx.ui.ui_defaults;
-		assert_eq!(ui.after_key, Some(SystemHook::DebugTrace));
-		assert_eq!(ui.ok_click, Some(SystemHook::OkClickSoundPlay));
-		assert_eq!(ui.button_hover, Some(SystemHook::ButtonHoverSoundPlay));
+		let ui = &cx.ui.window_system;
+		assert_eq!(ui.global_input_hook, Some(SystemHook::DebugTrace));
+		assert_eq!(ui.global_ok_hook, Some(SystemHook::OkClickSoundPlay));
+		assert_eq!(
+			ui.global_passover_hook,
+			Some(SystemHook::ButtonHoverSoundPlay)
+		);
 
 		let effects_on = preferences & 4 != 0;
 		let music_on = preferences & 8 != 0;
-		let channels = &cx.es.sound_wave_manager.channels;
+		let channels = &cx.es.wave_device.channels;
 		assert_eq!(channels[0].enabled, u8::from(music_on));
 		assert_eq!(channels[0].count, 2);
 		assert_eq!(channels[1].enabled, u8::from(effects_on));
@@ -156,12 +160,12 @@ fn check_sound_set_up(preferences: u32) {
 			.count();
 		assert_eq!(loaded_effects, if effects_on { 63 } else { 0 });
 
-		let hooks = &cx.ui.window_hook_defaults;
-		assert_eq!((hooks.hook4, hooks.hook8), (0, 0));
-		assert!(hooks.opened_hook.is_none());
-		assert!(hooks.closed_hook.is_none());
+		let hooks = &cx.ui.auto_sound_defaults;
+		assert_eq!((hooks.move_hook, hooks.moving_hook), (0, 0));
+		assert!(hooks.show_hook.is_none());
+		assert!(hooks.hide_hook.is_none());
 		for (k, &hook) in hooks.event_hooks.iter().enumerate() {
-			if k == super::KEPT_EVENT_HOOK {
+			if k == event::MOUSE_OVER {
 				assert_eq!(hook, Some(menu), "event hook {k} should be kept");
 			} else {
 				assert!(hook.is_none(), "event hook {k} should be cleared");

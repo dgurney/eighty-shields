@@ -4,20 +4,20 @@
 //! vtable holds.
 //!
 //! The classes' vtables: civilopedia_entry_vtable (0x0066b004, the base's,
-//! whose slots 4 to 0x10 are _purecall), civilopedia_concept_vtable
-//! (0x0066afec), civilopedia_invalid_vtable (0x0066afd4),
-//! civilopedia_government_vtable (0x0066af8c), civilopedia_unit_vtable
-//! (0x0066afa4), civilopedia_tech_vtable (0x0066afbc),
-//! civilopedia_good_vtable (0x0066b01c), civilopedia_building_vtable
-//! (0x0066b034), civilopedia_terrain_vtable (0x0066b04c),
-//! civilopedia_worker_job_vtable (0x0066b064) and civilopedia_section_vtable
+//! whose slots 4 to 0x10 are _purecall), pedia_game_concept_vtable
+//! (0x0066afec), pedia_invalid_vtable (0x0066afd4),
+//! pedia_government_vtable (0x0066af8c), pedia_unit_vtable
+//! (0x0066afa4), pedia_technology_vtable (0x0066afbc),
+//! pedia_good_vtable (0x0066b01c), pedia_improvement_vtable
+//! (0x0066b034), pedia_terrain_vtable (0x0066b04c),
+//! pedia_terraform_imp_vtable (0x0066b064) and pedia_menu_vtable
 //! (0x0066b07c).
 
 use civ3_engine::regions::WindowId;
 
 use crate::civilopedia::Entry;
 use crate::civilopedia_page::free_entry;
-use crate::civilopedia_section::CivilopediaSection;
+use crate::civilopedia_section::PediaMenu;
 use crate::state::UiCx;
 
 impl Entry {
@@ -27,95 +27,99 @@ impl Entry {
 	/// texts and links (and a terrain's or a worker job's own record).
 	pub fn destroy(cx: &mut UiCx<'_>, entry: Entry) {
 		match entry {
-			Entry::CivilopediaConcept(mut e) | Entry::CivilopediaInvalid(mut e) => {
+			Entry::PediaGameConcept(mut e) | Entry::PediaInvalid(mut e) => {
 				free_entry(&mut e);
 			}
-			Entry::CivilopediaGovernment(mut r)
-			| Entry::CivilopediaUnit(mut r)
-			| Entry::CivilopediaTech(mut r)
-			| Entry::CivilopediaGood(mut r)
-			| Entry::CivilopediaBuilding(mut r) => free_entry(&mut r.entry),
-			Entry::CivilopediaTerrain(mut m) | Entry::CivilopediaWorkerJob(mut m) => {
+			Entry::PediaGovernment(mut r)
+			| Entry::PediaUnit(mut r)
+			| Entry::PediaTechnology(mut r)
+			| Entry::PediaGood(mut r)
+			| Entry::PediaImprovement(mut r) => free_entry(&mut r.entry),
+			Entry::PediaTerrain(mut m) | Entry::PediaTerraformImp(mut m) => {
 				free_entry(&mut m.entry);
 			}
-			Entry::CivilopediaSection(section) => CivilopediaSection::destroy(cx, section),
+			Entry::PediaMenu(section) => PediaMenu::destroy(cx, section),
 		}
 	}
 
 	/// Slot 4: its page drawn on the Civilopedia's surface.
-	pub fn draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn display(cx: &mut UiCx<'_>, place: i32) {
 		match crate::civilopedia_page::entry_at(cx, place) {
-			Entry::CivilopediaConcept(_) => Entry::concept_draw_page(cx, place),
-			Entry::CivilopediaInvalid(_) => Entry::invalid_draw_page(cx, place),
-			Entry::CivilopediaGovernment(_) => Entry::government_draw_page(cx, place),
-			Entry::CivilopediaUnit(_) => Entry::unit_draw_page(cx, place),
-			Entry::CivilopediaTech(_) => Entry::tech_draw_page(cx, place),
-			Entry::CivilopediaGood(_) => Entry::good_draw_page(cx, place),
-			Entry::CivilopediaBuilding(_) => Entry::building_draw_page(cx, place),
-			Entry::CivilopediaTerrain(_) => Entry::terrain_draw_page(cx, place),
-			Entry::CivilopediaWorkerJob(_) => Entry::worker_job_draw_page(cx, place),
-			Entry::CivilopediaSection(_) => CivilopediaSection::draw_page(cx, place),
+			Entry::PediaGameConcept(_) => Entry::concept_display(cx, place),
+			Entry::PediaInvalid(_) => Entry::invalid_display(cx, place),
+			Entry::PediaGovernment(_) => Entry::government_display(cx, place),
+			Entry::PediaUnit(_) => Entry::unit_display(cx, place),
+			Entry::PediaTechnology(_) => Entry::tech_display(cx, place),
+			Entry::PediaGood(_) => Entry::good_display(cx, place),
+			Entry::PediaImprovement(_) => Entry::building_display(cx, place),
+			Entry::PediaTerrain(_) => Entry::terrain_display(cx, place),
+			Entry::PediaTerraformImp(_) => Entry::worker_job_display(cx, place),
+			Entry::PediaMenu(_) => PediaMenu::display(cx, place),
 		}
 	}
 
 	/// Slot 8: itself added to the lists of the entries its record needs;
 	/// the concepts', the invalid entry's, the terrains' and the sections'
 	/// slot holds debug_trace, which does nothing.
-	pub fn link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		match crate::civilopedia_page::entry_at(cx, place) {
-			Entry::CivilopediaConcept(_)
-			| Entry::CivilopediaInvalid(_)
-			| Entry::CivilopediaTerrain(_)
-			| Entry::CivilopediaSection(_) => {}
-			Entry::CivilopediaGovernment(_) => Entry::government_link_entry(cx, place),
-			Entry::CivilopediaUnit(_) => Entry::unit_link_entry(cx, place),
-			Entry::CivilopediaTech(_) => Entry::tech_link_entry(cx, place),
-			Entry::CivilopediaGood(_) => Entry::good_link_entry(cx, place),
-			Entry::CivilopediaBuilding(_) => Entry::building_link_entry(cx, place),
-			Entry::CivilopediaWorkerJob(_) => Entry::worker_job_link_entry(cx, place),
+			Entry::PediaGameConcept(_)
+			| Entry::PediaInvalid(_)
+			| Entry::PediaTerrain(_)
+			| Entry::PediaMenu(_) => {}
+			Entry::PediaGovernment(_) => Entry::government_process_prerequisites(cx, place),
+			Entry::PediaUnit(_) => Entry::unit_process_prerequisites(cx, place),
+			Entry::PediaTechnology(_) => Entry::tech_process_prerequisites(cx, place),
+			Entry::PediaGood(_) => Entry::good_process_prerequisites(cx, place),
+			Entry::PediaImprovement(_) => Entry::building_process_prerequisites(cx, place),
+			Entry::PediaTerraformImp(_) => Entry::worker_job_process_prerequisites(cx, place),
 		}
 	}
 
 	/// Slot 0xc, (x, y): its large picture drawn on the page.
-	pub fn draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		match crate::civilopedia_page::entry_at(cx, place) {
-			Entry::CivilopediaConcept(_) => Entry::concept_draw_picture(cx, place, x, y),
-			Entry::CivilopediaInvalid(_) => Entry::invalid_draw_picture(cx, x, y),
-			Entry::CivilopediaGovernment(_) => Entry::government_draw_picture(cx, place, x, y),
-			Entry::CivilopediaUnit(_) => Entry::unit_draw_picture(cx, place, x, y),
-			Entry::CivilopediaTech(_) => Entry::tech_draw_picture(cx, place, x, y),
-			Entry::CivilopediaGood(_) => Entry::good_draw_picture(cx, place, x, y),
-			Entry::CivilopediaBuilding(_) => Entry::building_draw_picture(cx, place, x, y),
-			Entry::CivilopediaTerrain(_) => Entry::terrain_draw_picture(cx, place, x, y),
-			Entry::CivilopediaWorkerJob(_) => Entry::worker_job_draw_picture(cx, place, x, y),
-			Entry::CivilopediaSection(_) => CivilopediaSection::draw_picture(cx, place, x, y),
+			Entry::PediaGameConcept(_) => Entry::concept_display_large_icon(cx, place, x, y),
+			Entry::PediaInvalid(_) => Entry::invalid_display_large_icon(cx, x, y),
+			Entry::PediaGovernment(_) => Entry::government_display_large_icon(cx, place, x, y),
+			Entry::PediaUnit(_) => Entry::unit_display_large_icon(cx, place, x, y),
+			Entry::PediaTechnology(_) => Entry::tech_display_large_icon(cx, place, x, y),
+			Entry::PediaGood(_) => Entry::good_display_large_icon(cx, place, x, y),
+			Entry::PediaImprovement(_) => Entry::building_display_large_icon(cx, place, x, y),
+			Entry::PediaTerrain(_) => Entry::terrain_display_large_icon(cx, place, x, y),
+			Entry::PediaTerraformImp(_) => Entry::worker_job_display_large_icon(cx, place, x, y),
+			Entry::PediaMenu(_) => PediaMenu::display_large_icon(cx, place, x, y),
 		}
 	}
 
 	/// Slot 0x10, (x, y, form): its small picture drawn on a form, in a box
 	/// of 0x24 a side.
-	pub fn draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
+	pub fn display_small_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
 		match crate::civilopedia_page::entry_at(cx, place) {
-			Entry::CivilopediaConcept(_) => Entry::concept_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaInvalid(_) => Entry::invalid_draw_icon(cx, x, y, form),
-			Entry::CivilopediaGovernment(_) => Entry::government_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaUnit(_) => Entry::unit_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaTech(_) => Entry::tech_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaGood(_) => Entry::good_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaBuilding(_) => Entry::building_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaTerrain(_) => Entry::terrain_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaWorkerJob(_) => Entry::worker_job_draw_icon(cx, place, x, y, form),
-			Entry::CivilopediaSection(_) => CivilopediaSection::draw_icon(cx, place, x, y, form),
+			Entry::PediaGameConcept(_) => Entry::concept_display_small_icon(cx, place, x, y, form),
+			Entry::PediaInvalid(_) => Entry::invalid_display_small_icon(cx, x, y, form),
+			Entry::PediaGovernment(_) => {
+				Entry::government_display_small_icon(cx, place, x, y, form)
+			}
+			Entry::PediaUnit(_) => Entry::unit_display_small_icon(cx, place, x, y, form),
+			Entry::PediaTechnology(_) => Entry::tech_display_small_icon(cx, place, x, y, form),
+			Entry::PediaGood(_) => Entry::good_display_small_icon(cx, place, x, y, form),
+			Entry::PediaImprovement(_) => Entry::building_display_small_icon(cx, place, x, y, form),
+			Entry::PediaTerrain(_) => Entry::terrain_display_small_icon(cx, place, x, y, form),
+			Entry::PediaTerraformImp(_) => {
+				Entry::worker_job_display_small_icon(cx, place, x, y, form)
+			}
+			Entry::PediaMenu(_) => PediaMenu::display_small_icon(cx, place, x, y, form),
 		}
 	}
 
 	/// Slot 0x14: its page left, before another opens: the base's
 	/// (biq_record_destruct, which does nothing) but for a tech's and a
 	/// section's.
-	pub fn leave_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn hide(cx: &mut UiCx<'_>, place: i32) {
 		match crate::civilopedia_page::entry_at(cx, place) {
-			Entry::CivilopediaTech(_) => Entry::tech_leave_page(cx),
-			Entry::CivilopediaSection(_) => CivilopediaSection::leave_page(cx, place),
+			Entry::PediaTechnology(_) => Entry::tech_hide(cx),
+			Entry::PediaMenu(_) => PediaMenu::hide(cx, place),
 			_ => {}
 		}
 	}

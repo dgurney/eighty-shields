@@ -21,11 +21,11 @@ impl ArenaList<NameItem> {
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VBASE_VTABLE);
 }
 
-/// name_list_base_vtable2, 0x00665424, and name_list_base_vbase_vtable2,
+/// picture_list_base_vtable, 0x00665424, and picture_list_base_vbase_vtable,
 /// 0x00665420
 impl ArenaList<PictureItem> {
-	pub const LIST_CLASS: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VTABLE2);
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(NAME_LIST_BASE_VBASE_VTABLE2);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(PICTURE_LIST_BASE_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(PICTURE_LIST_BASE_VBASE_VTABLE);
 }
 
 /// palette_list_base_vtable, 0x0066540c, and
@@ -41,11 +41,11 @@ impl NameList {
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(NAME_LIST_VBASE_VTABLE);
 }
 
-/// choice_grid_names_vtable, 0x006718a4, and
-/// choice_grid_names_vbase_vtable, 0x006718a0
+/// sprite_box_names_vtable, 0x006718a4, and
+/// sprite_box_names_vbase_vtable, 0x006718a0
 impl PictureList {
-	pub const LIST_CLASS: Vtable = civ3_base::vtable!(CHOICE_GRID_NAMES_VTABLE);
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(CHOICE_GRID_NAMES_VBASE_VTABLE);
+	pub const LIST_CLASS: Vtable = civ3_base::vtable!(SPRITE_BOX_NAMES_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(SPRITE_BOX_NAMES_VBASE_VTABLE);
 }
 
 /// palette_list_vtable, 0x006711b8, and palette_list_virtual_vtable,

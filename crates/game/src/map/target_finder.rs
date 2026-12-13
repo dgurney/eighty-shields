@@ -1,5 +1,5 @@
 //! The path finder's search of the places around a tile for a target
-//! (`path_finder`).
+//! (`target_finder`).
 //!
 //! The searches inline tile_at's index and the map's wrap of a neighbour's
 //! place; neighbor_offset's offsets and the walks' next slots stay where the
@@ -7,16 +7,16 @@
 //! searching player's sight and treaties through `players`, its wars through
 //! players_at_war.
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::City;
 use crate::game::Game;
 use crate::map::map::{city_at, first_unit_at, neighbor_offset};
 use crate::map::occupancy::city_owner_at;
-use crate::map::{Map, TileRef, wrap_coord};
-use crate::path_finder::PathFinder;
-use crate::player::Player;
+use crate::map::{Civ3World, TileRef, wrap_coord};
+use crate::player::Leader;
 use crate::state::units::Stack;
 use crate::state::{GameState, map, scenario};
+use crate::target_finder::TargetFinder;
 use crate::unit::{Unit, UnitRef, find_unit};
 
 /// The game's debug bit by which every player sees everything.
@@ -24,7 +24,7 @@ const SEES_ALL: u32 = 8;
 /// Hit points are clamped to this.
 const MOST_HP: i32 = 9999;
 
-fn places(f: &PathFinder) -> i32 {
+fn places(f: &TargetFinder) -> i32 {
 	let side = f.range + f.range + 1;
 	(side as u32 * side as u32) as i32
 }
@@ -34,11 +34,11 @@ fn at_war(gs: &GameState, p: i32, other: i32) -> bool {
 }
 
 fn allied(gs: &GameState, p: i32, other: i32) -> bool {
-	gs.players[p as usize].treaties[other as usize] & 4 != 0
+	gs.players[p as usize].treaties[other as usize] & Leader::TREATY_LOCKED_ALLIANCE != 0
 }
 
 fn explored(gs: &GameState, t: TileRef) -> bool {
-	let f = &gs.path_finder;
+	let f = &gs.target_finder;
 	let id = gs.players[f.player as usize].id;
 	gs.tiles[t].explored & 1u32 << (id as u32 & 31) != 0
 }
@@ -47,29 +47,29 @@ fn explored(gs: &GameState, t: TileRef) -> bool {
 /// without any; the player's own only with `own`; else at war with `at_war`,
 /// or at peace with `at_peace`.
 fn counts(gs: &GameState, owner: i32) -> bool {
-	let f = &gs.path_finder;
+	let f = &gs.target_finder;
 	let relations = f.relations;
 	let p = f.player;
 	if relations == 0 {
 		return false;
 	}
-	if relations & PathFinder::OWN != 0 {
+	if relations & TargetFinder::OWN != 0 {
 		if p == owner {
 			return true;
 		}
 	} else if p == owner {
 		return false;
 	}
-	if relations & PathFinder::AT_WAR != 0 && at_war(gs, p, owner) {
+	if relations & TargetFinder::AT_WAR != 0 && at_war(gs, p, owner) {
 		return true;
 	}
-	relations & PathFinder::AT_PEACE != 0 && !at_war(gs, p, owner)
+	relations & TargetFinder::AT_PEACE != 0 && !at_war(gs, p, owner)
 }
 
 /// An ally's, which not_allied leaves out.
 fn left_out_as_ally(gs: &GameState, owner: i32) -> bool {
-	let f = &gs.path_finder;
-	f.kinds & PathFinder::NOT_ALLIED != 0
+	let f = &gs.target_finder;
+	f.kinds & TargetFinder::NOT_ALLIED != 0
 		&& f.player != -1
 		&& owner != -1
 		&& allied(gs, f.player, owner)
@@ -79,12 +79,16 @@ fn left_out_as_ally(gs: &GameState, owner: i32) -> bool {
 /// giving each on the map; the first answer but -1 is the walk's.
 fn walk(gs: &mut GameState, mut each: impl FnMut(&mut GameState, i32, i32) -> i32) -> i32 {
 	let mut k = 0;
-	while k < places(&gs.path_finder) {
+	while k < places(&gs.target_finder) {
 		let (dx, dy) = neighbor_offset(k);
 		let map = &gs.scenario.map;
-		let (fx, fy) = (gs.path_finder.x, gs.path_finder.y);
-		let x = wrap_coord(fx + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
-		let y = wrap_coord(fy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+		let (fx, fy) = (gs.target_finder.x, gs.target_finder.y);
+		let x = wrap_coord(fx + dx, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0);
+		let y = wrap_coord(
+			fy + dy,
+			map.height,
+			map.wrap_flags & Civ3World::WRAPS_Y != 0,
+		);
 		k += 1;
 		if x < 0 || x >= map.width || y < 0 || y >= map.height {
 			continue;
@@ -113,10 +117,10 @@ impl Unit {
 		};
 		let r#type = gs.units[unit].r#type;
 		let kind = scenario::unit_type(gs, r#type).unit_class;
-		if kind == UnitType::LAND && !lethal_land && too_weak(gs) {
+		if kind == UnitPrototype::LAND && !lethal_land && too_weak(gs) {
 			return false;
 		}
-		if scenario::unit_type(gs, r#type).unit_class == UnitType::SEA
+		if scenario::unit_type(gs, r#type).unit_class == UnitPrototype::SEA
 			&& !lethal_sea
 			&& too_weak(gs)
 		{
@@ -126,7 +130,7 @@ impl Unit {
 	}
 }
 
-impl PathFinder {
+impl TargetFinder {
 	/// The game's path finder's search.
 	pub fn find(
 		gs: &mut GameState,
@@ -140,7 +144,7 @@ impl PathFinder {
 		overlays: u32,
 		known_only: bool,
 	) -> i32 {
-		let f = &mut gs.path_finder;
+		let f = &mut gs.target_finder;
 		f.unit = unit;
 		f.y = y;
 		f.range = range;
@@ -151,20 +155,20 @@ impl PathFinder {
 		if kinds == 0 {
 			return -1;
 		}
-		if kinds & PathFinder::UNITS != 0 {
-			let found = PathFinder::find_unit(gs);
+		if kinds & TargetFinder::UNITS != 0 {
+			let found = TargetFinder::find_unit(gs);
 			if found >= 0 {
 				return found;
 			}
 		}
-		if gs.path_finder.kinds & PathFinder::CITIES != 0 {
-			let found = PathFinder::find_city(gs);
+		if gs.target_finder.kinds & TargetFinder::CITIES != 0 {
+			let found = TargetFinder::find_city(gs);
 			if found >= 0 {
 				return found;
 			}
 		}
-		if gs.path_finder.kinds & PathFinder::TILES != 0 {
-			let found = PathFinder::find_tile(gs, overlays, known_only);
+		if gs.target_finder.kinds & TargetFinder::TILES != 0 {
+			let found = TargetFinder::find_tile(gs, overlays, known_only);
 			if found >= 0 {
 				return found;
 			}
@@ -180,8 +184,16 @@ impl PathFinder {
 		for k in 0..all {
 			let (dx, dy) = neighbor_offset(k);
 			let map = &gs.scenario.map;
-			let nx = wrap_coord(dx + from_x, map.width, map.wrap_flags & Map::WRAPS_X != 0);
-			let ny = wrap_coord(dy + from_y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+			let nx = wrap_coord(
+				dx + from_x,
+				map.width,
+				map.wrap_flags & Civ3World::WRAPS_X != 0,
+			);
+			let ny = wrap_coord(
+				dy + from_y,
+				map.height,
+				map.wrap_flags & Civ3World::WRAPS_Y != 0,
+			);
 			if nx >= 0 && nx < map.width && ny >= 0 && ny < map.height && nx == x && ny == y {
 				return true;
 			}
@@ -198,29 +210,29 @@ impl PathFinder {
 	pub fn find_unit(gs: &mut GameState) -> i32 {
 		let mut next = 0;
 		let mut first_next = 0;
-		let (fx, fy) = (gs.path_finder.x, gs.path_finder.y);
+		let (fx, fy) = (gs.target_finder.x, gs.target_finder.y);
 		gs.tiles[map::tile_at(gs, fx, fy)].is_water();
-		let Some(u) = find_unit(&gs.unit_list, gs.path_finder.unit) else {
+		let Some(u) = find_unit(&gs.unit_list, gs.target_finder.unit) else {
 			return -1;
 		};
 		let mut best = -1;
 		let mut k = 0;
-		while k < places(&gs.path_finder) {
+		while k < places(&gs.target_finder) {
 			let at = k;
 			k += 1;
 			let (dx, dy) = neighbor_offset(at);
 			let map = &gs.scenario.map;
-			let x = map.wrap_x(gs.path_finder.x + dx);
-			let y = map.wrap_y(gs.path_finder.y + dy);
+			let x = map.wrap_x(gs.target_finder.x + dx);
+			let y = map.wrap_y(gs.target_finder.y + dy);
 			if x < 0 || x >= map.width || y < 0 || y >= map.height {
 				continue;
 			}
 			if !explored(gs, map::tile_at(gs, x, y)) {
 				continue;
 			}
-			if gs.path_finder.kinds & PathFinder::NOT_ALLIED != 0 {
-				let sea = Unit::has_ability(gs, u, UnitType::LETHAL_SEA as i32);
-				let land = Unit::has_ability(gs, u, UnitType::LETHAL_LAND as i32);
+			if gs.target_finder.kinds & TargetFinder::NOT_ALLIED != 0 {
+				let sea = Unit::has_ability(gs, u, UnitPrototype::LETHAL_SEA as i32);
+				let land = Unit::has_ability(gs, u, UnitPrototype::LETHAL_LAND as i32);
 				let mut hit = false;
 				let mut id = first_unit_at(gs, x, y, &mut first_next);
 				while id != -1 {
@@ -246,7 +258,7 @@ impl PathFinder {
 				if let Some(v) = find_unit(&gs.unit_list, id)
 					&& v != u
 				{
-					best = PathFinder::unit_counts(gs, u, v, best);
+					best = TargetFinder::unit_counts(gs, u, v, best);
 				}
 				id = Stack { next: &mut next }.after(gs);
 			}
@@ -263,8 +275,8 @@ impl PathFinder {
 			if owner < 0 || !counts(gs, owner) || left_out_as_ally(gs, owner) {
 				return -1;
 			}
-			let f = &gs.path_finder;
-			if f.kinds & PathFinder::WITH_IMPROVEMENT != 0 {
+			let f = &gs.target_finder;
+			if f.kinds & TargetFinder::WITH_IMPROVEMENT != 0 {
 				let flags = f.improvement_flags;
 				let city = city_at(gs, x, y).expect("the city its owner was found by");
 				if City::count_improvements_with_flag(gs, city, flags) == 0 {
@@ -291,7 +303,7 @@ impl PathFinder {
 			if left_out_as_ally(gs, territory) {
 				return -1;
 			}
-			if gs.path_finder.kinds & PathFinder::NO_CITY != 0
+			if gs.target_finder.kinds & TargetFinder::NO_CITY != 0
 				&& gs.tiles[map::tile_at(gs, x, y)].has_city()
 			{
 				return -1;
@@ -303,49 +315,49 @@ impl PathFinder {
 	/// What a unit `v` of a searched tile makes of the units' answer so far,
 	/// `best`, for the searching unit `u`.
 	fn unit_counts(gs: &mut GameState, u: UnitRef, v: UnitRef, best: i32) -> i32 {
-		let kinds = gs.path_finder.kinds;
-		if kinds & PathFinder::ARMED != 0 {
+		let kinds = gs.target_finder.kinds;
+		if kinds & TargetFinder::ARMED != 0 {
 			let armed = Unit::attack_strength(gs, v) > 0
 				|| Unit::defence_strength(gs, v) > 0
 				|| scenario::unit_type(gs, gs.units[v].r#type).bombard_strength > 0
-				|| Unit::has_ability(gs, v, UnitType::NUCLEAR as i32);
+				|| Unit::has_ability(gs, v, UnitPrototype::NUCLEAR as i32);
 			// The original also asks the cruise missile's ability of a unit
 			// with a bombard strength, which decides nothing.
 			if !armed {
 				return best;
 			}
 		}
-		if kinds & PathFinder::CARRIERS != 0 && !Unit::can_load(gs, v, u) {
+		if kinds & TargetFinder::CARRIERS != 0 && !Unit::can_carry(gs, v, u) {
 			return best;
 		}
 		let owner = gs.units[v].owner;
 		if !counts(gs, owner) || left_out_as_ally(gs, owner) {
 			return best;
 		}
-		if gs.path_finder.kinds & PathFinder::WITH_ABILITY != 0
-			&& !Unit::has_ability(gs, v, gs.path_finder.ability)
+		if gs.target_finder.kinds & TargetFinder::WITH_ABILITY != 0
+			&& !Unit::has_ability(gs, v, gs.target_finder.ability)
 		{
 			return best;
 		}
-		let p = gs.path_finder.player;
+		let p = gs.target_finder.player;
 		let (vx, vy) = (gs.units[v].x, gs.units[v].y);
 		if !Game::has_debug_bit(gs, SEES_ALL)
-			&& !Player::sees_tile(gs, p, vx, vy)
+			&& !Leader::sees_tile(gs, p, vx, vy)
 			&& !Unit::owner_on_military_map_of(gs, v, p)
 		{
 			return best;
 		}
-		if !Unit::is_visible_to(gs, v, gs.path_finder.player, 1) {
+		if !Unit::is_visible_to(gs, v, gs.target_finder.player, 1) {
 			return best;
 		}
-		let searcher = gs.path_finder.player;
-		let hidden = Unit::has_ability(gs, v, UnitType::HIDDEN_NATIONALITY as i32)
+		let searcher = gs.target_finder.player;
+		let hidden = Unit::has_ability(gs, v, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			&& searcher != -1
 			&& searcher != 0
 			&& searcher != gs.units[v].owner;
 		if best > (if hidden { 0 } else { gs.units[v].owner }) {
 			return best;
 		}
-		Unit::owner_seen_by(gs, v, gs.path_finder.player)
+		Unit::owner_seen_by(gs, v, gs.target_finder.player)
 	}
 }

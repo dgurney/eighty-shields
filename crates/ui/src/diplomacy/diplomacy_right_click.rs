@@ -4,22 +4,22 @@ use civ3_base::FixedString;
 use civ3_base::crt::strings::{read_decimal, write_decimal};
 use civ3_base::x86::checked_div;
 use civ3_engine::regions::WindowId;
-use civ3_engine::ui::map::regions::region_map_at;
+use civ3_engine::ui::map::regions::spot_check;
 use civ3_game::net::multiplayer::is_multiplayer;
 
 use crate::civilopedia::Civilopedia;
 use crate::diplomacy::diplomacy_window::radio_height;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::diplomacy_text::{
 	form, form_mut, is_person, line_height, offers, offers_mut, surface_of,
 };
-use crate::popup::Popup;
+use crate::popup::BasePopup;
 use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 use crate::{dispatch, source_literals as ui_literals};
 use civ3_base::literals::source as literals;
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// A right click (0x0050b830, slot 0x80), then the screen's paint.
 	/// While the two trade, on a row of the lists of what can be traded
 	/// (ours alone with a person): the Civilopedia at the treaties' concept
@@ -30,8 +30,8 @@ impl DiplomacyForm {
 	/// (of a lump sum [guess]) is refused, another replaces it, and the
 	/// player's choices are made anew.
 	pub fn right_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		DiplomacyForm::right_click_body(cx, id, x, y);
-		dispatch::paint(cx, id);
+		DiplomacyWindow::right_click_body(cx, id, x, y);
+		dispatch::on_redraw(cx, id);
 	}
 
 	/// The right click, but for its paint, which every return of the
@@ -48,9 +48,10 @@ impl DiplomacyForm {
 		// The rows that `pixels` are, in the screen's font.
 		let rows = |cx: &mut UiCx<'_>, pixels: i32| {
 			let height = line_height(cx, surface_of(id));
-			checked_div(pixels, height, "DiplomacyForm::right_click")
+			checked_div(pixels, height, "DiplomacyWindow::right_click")
 		};
-		let open = |cx: &mut UiCx<'_>, key: &[u8]| Civilopedia::open_entry(cx, pedia, key, true);
+		let open =
+			|cx: &mut UiCx<'_>, key: &[u8]| Civilopedia::view_entry_by_key(cx, pedia, key, true);
 
 		// The lists of what can be traded: ours and theirs, down to where a
 		// network game with a person shows the expressions, four radio
@@ -75,7 +76,7 @@ impl DiplomacyForm {
 				form(cx, id).first_theirs
 			};
 			let mut row = first + rows(cx, (y as u32).wrapping_sub(0xe4) as i32);
-			for k in 0..DiplomacyForm::CATEGORY_COUNT {
+			for k in 0..DiplomacyWindow::CATEGORY_COUNT {
 				let f = form(cx, id);
 				let is_open = if ours {
 					f.our_open[k as usize]
@@ -88,9 +89,9 @@ impl DiplomacyForm {
 				if row == 0 {
 					if k < 3 {
 						open(cx, ui_literals::STR_GCON_AGREEMENTS);
-					} else if k == DiplomacyForm::STRATEGIC_RESOURCES {
+					} else if k == DiplomacyWindow::STRATEGIC_RESOURCES {
 						open(cx, ui_literals::STR_GCON_RESOURCES_STRATEGIC);
-					} else if k == DiplomacyForm::LUXURIES {
+					} else if k == DiplomacyWindow::LUXURIES {
 						open(cx, ui_literals::STR_GCON_RESOURCES_LUXURY);
 					}
 					return;
@@ -129,19 +130,19 @@ impl DiplomacyForm {
 				};
 				if k < 3 {
 					open(cx, ui_literals::STR_GCON_AGREEMENTS);
-				} else if k == DiplomacyForm::STRATEGIC_RESOURCES
-					|| k == DiplomacyForm::LUXURIES
-					|| k == DiplomacyForm::TECHNOLOGIES
+				} else if k == DiplomacyWindow::STRATEGIC_RESOURCES
+					|| k == DiplomacyWindow::LUXURIES
+					|| k == DiplomacyWindow::TECHNOLOGIES
 				{
-					let kind = if k == DiplomacyForm::STRATEGIC_RESOURCES {
+					let kind = if k == DiplomacyWindow::STRATEGIC_RESOURCES {
 						3
-					} else if k == DiplomacyForm::LUXURIES {
+					} else if k == DiplomacyWindow::LUXURIES {
 						2
 					} else {
 						6
 					};
-					let entry = Civilopedia::linked_entry(cx.ui, pedia, j, kind);
-					Civilopedia::show_entry(cx, pedia, entry, true);
+					let entry = Civilopedia::entry_index(cx.ui, pedia, j, kind);
+					Civilopedia::view_entry(cx, pedia, entry, true);
 				}
 				return;
 			}
@@ -149,11 +150,11 @@ impl DiplomacyForm {
 		}
 
 		// The table: an offer of gold, whose amount a popup asks anew.
-		let Some(hit) = region_map_at(&form(cx, id).boxes, x, y) else {
+		let Some(hit) = spot_check(&form(cx, id).boxes, x, y) else {
 			return;
 		};
 		let id_at = hit.id;
-		if id_at != DiplomacyForm::TABLE_BOX as u32 || !trading(cx) {
+		if id_at != DiplomacyWindow::TABLE_BOX as u32 || !trading(cx) {
 			return;
 		}
 		let in_rows = (0x1cc..=0x21c).contains(&y);
@@ -184,7 +185,7 @@ impl DiplomacyForm {
 			return;
 		};
 		let item = list.nodes[offer].item;
-		if item[0] != DiplomacyForm::GOLD {
+		if item[0] != DiplomacyWindow::GOLD {
 			return;
 		}
 		cx.es.temp_str.chars[0] = 0;
@@ -193,7 +194,7 @@ impl DiplomacyForm {
 		cx.es.temp_str.append(digits.view());
 		let script = cx.ui.script_path.view().to_vec();
 		let amount = cx.es.temp_str.view().to_vec();
-		dispatch::set_script_text(
+		dispatch::start_popup(
 			cx,
 			popup,
 			&script,
@@ -203,15 +204,15 @@ impl DiplomacyForm {
 			0x44,
 			None,
 		);
-		dispatch::prepare_to_show(cx, popup);
+		dispatch::calculate_dimensions(cx, popup);
 		{
 			// In the middle of the 1024 by 768 screen.
-			let p = cx.ui.windows.part::<Popup>(popup);
+			let p = cx.ui.windows.part::<BasePopup>(popup);
 			let top = 0x300u32.wrapping_sub(p.height as u32) as i32 / 2;
 			let left = 0x400u32.wrapping_sub(p.width as u32) as i32 / 2;
-			Popup::set_position(cx, popup, left, top);
+			BasePopup::set_position(cx, popup, left, top);
 		}
-		if Popup::show(cx, popup, 0, None) != 0 {
+		if BasePopup::exec(cx, popup, 0, None) != 0 {
 			return;
 		}
 		// The popup's loop can take the offer off the table (a network
@@ -234,7 +235,7 @@ impl DiplomacyForm {
 				let treasury = p.gold_rest + p.gold_key;
 				if entered(cx) > treasury {
 					let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
-					dispatch::set_script_text(
+					dispatch::start_popup(
 						cx,
 						popup,
 						&script,
@@ -244,7 +245,7 @@ impl DiplomacyForm {
 						flags,
 						None,
 					);
-					Popup::show(cx, popup, 0, None);
+					BasePopup::exec(cx, popup, 0, None);
 					return;
 				}
 			}
@@ -258,7 +259,7 @@ impl DiplomacyForm {
 			// No amount: the offer is taken off the table, deleted.
 			let sub = offers(cx, id, side).nodes[offer].item[1];
 			let f = form_mut(cx, id);
-			if let Some(gold) = f.item_mut(DiplomacyForm::GOLD, sub) {
+			if let Some(gold) = f.item_mut(DiplomacyWindow::GOLD, sub) {
 				gold.offered &= !(if theirs { 1 } else { 2 });
 			}
 			let counts = if theirs {
@@ -266,10 +267,10 @@ impl DiplomacyForm {
 			} else {
 				&mut f.our_counts
 			};
-			counts[DiplomacyForm::GOLD as usize] += 1;
-			offers_mut(cx, id, side).remove(offer);
+			counts[DiplomacyWindow::GOLD as usize] += 1;
+			offers_mut(cx, id, side).delete(offer);
 		}
 		form_mut(cx, id).their_proposal = 0;
-		DiplomacyForm::reset_our_message_choices(cx, id);
+		DiplomacyWindow::reset_our_message_choices(cx, id);
 	}
 }

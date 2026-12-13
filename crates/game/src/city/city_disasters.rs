@@ -2,6 +2,7 @@
 //! each turn, the citizens it loses while it is diseased and the screen's
 //! player's popup of it; and the meltdown of a nuclear plant in disorder.
 
+use crate::biq::tech::Tech;
 use civ3_base::literals::source::STR_MELTDOWN;
 use civ3_engine::graphics::snippets::text_param_string;
 
@@ -12,7 +13,7 @@ use crate::labels;
 use crate::map::Tile;
 use crate::map::map::neighbor_offset;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_names::leader_title;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, player, scenario};
@@ -28,9 +29,6 @@ const DISEASE_TOLD: u32 = 0x10;
 // the network game shows later (mp_deferred_popup's kind).
 const MP_REQUEST_DISEASE: u32 = 4;
 const MP_REQUEST_MELTDOWN: u32 = 8;
-// The tech that lets the cities of terrains that the cure spares escape
-// their disease [guess: Medicine].
-const DISEASE_CURE_TECH: i32 = 8;
 // The tiles of a city's area (neighbor_offset's 0 to 20), and the terrains
 // the disease counts by.
 const AREA_TILES: i32 = 21;
@@ -56,7 +54,7 @@ fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
 /// and no other argument.
 fn defer_popup(gs: &mut GameState, kind: u32, city: CityRef) {
 	let id = gs.cities[city].id;
-	let mp = &mut gs.mp_object;
+	let mp = &mut gs.mp_peer;
 	mp.deferred_popup = kind;
 	mp.deferred_args[0] = id;
 	mp.deferred_args[1..].fill(-1);
@@ -79,7 +77,7 @@ impl City {
 	/// its terrain's strength, until one draws at most the city's size: then
 	/// a city of more than one citizen is diseased (of kind 3) and loses one,
 	/// as above.
-	pub fn disease(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn disease_check(cx: &mut Cx<'_>, city: CityRef) {
 		let screens = i32::from(cx.gs.cities[city].owner) == cx.ui.screen_player();
 		let tell = |cx: &mut Cx<'_>| {
 			let name = city_name(cx.gs, city);
@@ -93,12 +91,12 @@ impl City {
 			|cx: &Cx<'_>| player(cx.gs, cx.ui.screen_player() as u32).flags & DISEASE_TOLD != 0;
 		if cx.gs.cities[city].diseased != 0 {
 			if cx.gs.cities[city].population.size > 1 {
-				City::remove_population(cx, city, 1, -1, false);
+				City::decrease_population(cx, city, 1, -1, false);
 				if screens {
 					if told(cx) {
 						tell(cx);
 					} else {
-						City::disease_popup(cx, city, None);
+						City::pop_disease(cx, city, None);
 					}
 				}
 			}
@@ -152,7 +150,7 @@ impl City {
 			total += 1;
 		}
 		let owner = i32::from(gs.cities[city].owner);
-		if Player::has_tech(gs, owner, DISEASE_CURE_TECH) {
+		if Leader::has_tech(gs, owner, Tech::DISEASE_PROTECTION_INDEX) {
 			for (k, count) in counts.iter_mut().enumerate() {
 				if k as i32 >= gs.scenario.terrain_count
 					|| !scenario::terrain(gs, k as i32).disease_cured()
@@ -185,10 +183,10 @@ impl City {
 						if told(cx) && !is_multiplayer(cx.gs) {
 							tell(cx);
 						} else {
-							City::disease_popup(cx, city, Some(k as i32));
+							City::pop_disease(cx, city, Some(k as i32));
 						}
 					}
-					City::remove_population(cx, city, 1, -1, false);
+					City::decrease_population(cx, city, 1, -1, false);
 					return;
 				}
 			}
@@ -201,7 +199,7 @@ impl City {
 	/// none), with the city's name, the leader's title and the era's name. A
 	/// network game's request instead. Closed by OK, the map zooms to the
 	/// city; the player is told of it from then on in the map's messages.
-	pub fn disease_popup(cx: &mut Cx<'_>, city: CityRef, terrain: Option<i32>) {
+	pub fn pop_disease(cx: &mut Cx<'_>, city: CityRef, terrain: Option<i32>) {
 		let own = i32::from(cx.gs.cities[city].owner);
 		if own != cx.ui.screen_player() {
 			return;
@@ -214,11 +212,11 @@ impl City {
 		let name = city_name(cx.gs, city);
 		text(cx, 0, &name);
 		let government = player(cx.gs, own as u32).government;
-		let gender = Player::leader_gender(cx.gs, own);
+		let gender = Leader::leader_gender(cx.gs, own);
 		let title = leader_title(cx, government, gender).to_vec();
 		text(cx, 1, &title);
 		let era = player(cx.gs, own as u32).era;
-		let researcher = Scenario::researcher_name(cx, era as u32).to_vec();
+		let researcher = Scenario::wise_men_name(cx, era as u32).to_vec();
 		text(cx, 2, &researcher);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let terrain_text = |cx: &mut Cx<'_>, t: i32| {
@@ -268,7 +266,7 @@ impl City {
 	/// event, the city loses half its citizens (rounded down) and each of its
 	/// eight neighbouring land tiles is polluted; the screen's player sees
 	/// MELTDOWN (OK zooms to the city), a network game's request instead.
-	pub fn meltdown(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn meltdown_check(cx: &mut Cx<'_>, city: CityRef) {
 		if cx.gs.cities[city].status & 1 == 0 {
 			return;
 		}
@@ -286,7 +284,7 @@ impl City {
 		gs.game.nuclear_events += 1;
 		let size = gs.cities[city].population.size;
 		if size / 2 < size {
-			City::remove_population(cx, city, size / 2, -1, true);
+			City::decrease_population(cx, city, size / 2, -1, true);
 		}
 		for n in 1..9 {
 			let (dx, dy) = neighbor_offset(n);

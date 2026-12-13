@@ -6,22 +6,22 @@ use civ3_base::symbols::spins;
 use civ3_base::text::cstr;
 use civ3_base::x86::{divide_error, ftol};
 use civ3_core::timer::{Spin, milliseconds, wait_until};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::flc::ByteAt;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Clip, Surface, SurfaceClass, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferClass, BufferOwner, Clip};
 use civ3_engine::regions::WindowId;
 use civ3_engine::text::text_fields::text_close;
 use civ3_window::input::show_cursor;
 
 use crate::art_loader::{Art, copy_from, draw_sprite};
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::credits::{Credits, CreditsEntry};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::window::message_pump::{flush_paint_messages, pump_keyboard, pump_mouse};
 use crate::engine::window::window_helpers::reset_clip;
@@ -86,7 +86,7 @@ const DARKEST: u8 = 0xf;
 const CLIP_LEFT: i32 = 0x32;
 const CLIP_RIGHT: i32 = 0x3cc;
 /// White, and the empty grey, in RGB555 (the original asks jgl's
-/// IsRGB565, which these colours take its 0 for; the clear's black it
+/// `JGLSys::screen_mask`, which these colours take its 0 for; the clear's black it
 /// pushes whatever the answer, 0x004f85b5).
 const WHITE: u32 = 0x80007fff;
 const BLACK: u32 = 0x80000000;
@@ -121,13 +121,13 @@ fn label_text(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 		.to_vec()
 }
 
-/// The global reader's text at the parse position (prefs_value), to its
+/// The global reader's text at the parse position (prefs_line_cursor), to its
 /// NUL: the line just read.
 fn prefs_text(cx: &UiCx<'_>) -> Vec<u8> {
 	let ByteAt(at) = cx
 		.es
-		.prefs_value
-		.expect("the start-up's statics point prefs_value into the reader's line");
+		.prefs_line_cursor
+		.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 	let line = cx
 		.es
 		.text_reader
@@ -145,8 +145,8 @@ fn delete_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef) {
 }
 
 /// The width and height of a frame's surface's image, 0 without one.
-fn image_size(cx: &UiCx<'_>, surface: &Surface) -> (i32, i32) {
-	match surface.jgl_surface {
+fn image_size(cx: &UiCx<'_>, surface: &Buffer) -> (i32, i32) {
+	match surface.jgl_buffer {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
 			(image.width() as i32, image.height() as i32)
@@ -155,17 +155,19 @@ fn image_size(cx: &UiCx<'_>, surface: &Surface) -> (i32, i32) {
 	}
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>) {
 	let es: &civ3_engine::state::EngineState = cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
 
 fn colour(cx: &mut UiCx<'_>, id: WindowId, value: u32) {
-	SurfaceAt::Form(id).get(cx).set_style0(value, NONE, 2, 2);
+	SurfaceAt::Form(id)
+		.get(cx)
+		.set_text_color(value, NONE, 2, 2);
 }
 
 /// The place of an entry in the pictures' list (Credits::entries), the
@@ -199,8 +201,8 @@ fn next_entry(cx: &UiCx<'_>, id: WindowId, at: EntryAt) -> Option<EntryAt> {
 fn draw_entry_tinted(cx: &mut UiCx<'_>, id: WindowId, at: EntryAt, x: i32, y: i32, amount: u32) {
 	let mut sprite = std::mem::take(&mut entry_at_mut(cx, id, at).sprite);
 	cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-		sprite.draw_tinted(
-			SurfaceOwner::es(calls),
+		sprite.draw_translucent(
+			BufferOwner::es(calls),
 			Some(s),
 			x as u32,
 			y as u32,
@@ -229,7 +231,11 @@ impl Credits {
 	/// The screen's vtables, as its destructor writes them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CREDITS_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(CREDITS_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -238,7 +244,7 @@ impl Credits {
 	/// (0x004f7580) Its loaded parts let go of: the lines' blocks, the
 	/// sprites of the heap (in the order 0, 2, 1, 3), the pictures'
 	/// entries; no lines, and the scroll at its start.
-	pub fn free(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn unload(cx: &mut UiCx<'_>, id: WindowId) {
 		let c = credits_mut(cx, id);
 		for line in c.stack.iter_mut() {
 			*line = None;
@@ -260,10 +266,10 @@ impl Credits {
 
 	/// (0x004f7670) Its form in the middle of the screen, its scroll's
 	/// font and line height, and its close button.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
 		let y = (cx.gs.scenario.screen_height as u32).wrapping_sub(SCREEN_H as u32) as i32 / 2;
 		let x = (cx.gs.scenario.screen_width as u32).wrapping_sub(SCREEN_W as u32) as i32 / 2;
-		Form::create(cx, id, x, y, SCREEN_W, SCREEN_H, None, 0, None, None, None);
+		GraphicWindow::init(cx, id, x, y, SCREEN_W, SCREEN_H, None, 0, None, None, None);
 		let c = credits_mut(cx, id);
 		c.scrolled = FIRST_SCROLLED;
 		c.ticked = 0;
@@ -277,10 +283,10 @@ impl Credits {
 			f.baseline_height + extra
 		};
 		credits_mut(cx, id).line_height = line_height;
-		let button = credits(cx, id).button_59c.id;
-		Button::create_button(cx, button, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		let button = credits(cx, id).exit_button.id;
+		FlatButton::create_button(cx, button, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
-		let b = cx.ui.windows.part_mut::<Button>(button);
+		let b = cx.ui.windows.part_mut::<FlatButton>(button);
 		for k in 0..3 {
 			b.images[k] = Some(sprites[k]);
 		}
@@ -288,8 +294,8 @@ impl Credits {
 		let exit = label_text(cx, civ3_game::labels::EXIT_WORD);
 		cx.es.temp_str.assign(cstr::view(&exit));
 		let tip = cx.es.temp_str.view().to_vec();
-		Button::set_tooltip(cx, button, Some(&tip));
-		dispatch::close(cx, button);
+		FlatButton::set_bubble_text(cx, button, Some(&tip));
+		dispatch::hide(cx, button);
 		let font = credits(cx, id).scroll_font;
 		set_font(cx, id, font);
 	}
@@ -301,16 +307,16 @@ impl Credits {
 	/// the widest's width.
 	pub fn load(cx: &mut UiCx<'_>, id: WindowId) {
 		// Its frame's surface (at esp+0x1c, entry_esp-0x2c4).
-		let mut surf = Surface::new(cx);
-		let read_pcx = |cx: &mut UiCx<'_>, surf: &mut Surface, name: &[u8]| {
+		let mut surf = Buffer::new(cx);
+		let read_pcx = |cx: &mut UiCx<'_>, surf: &mut Buffer, name: &[u8]| {
 			let path = Art::resolve(cx, name);
-			surf.read_pcx(cx, &path, None, 0, 0x100, 1);
+			surf.load_pcx(cx, &path, None, 0, 0x100, 1);
 		};
-		let copy_surface_sized = |cx: &mut UiCx<'_>, surf: &mut Surface, sprite: &mut Sprite| {
+		let copy_surface_sized = |cx: &mut UiCx<'_>, surf: &mut Buffer, sprite: &mut Sprite| {
 			let (w, h) = image_size(cx, surf);
-			sprite.copy_surface(cx.es, Some(surf), 0, 0, w, h, 1, 1);
+			sprite.extract_private_palette(cx.es, Some(surf), 0, 0, w, h, 1, 1);
 		};
-		let load_logo = |cx: &mut UiCx<'_>, surf: &mut Surface, index: usize, name: &[u8]| {
+		let load_logo = |cx: &mut UiCx<'_>, surf: &mut Buffer, index: usize, name: &[u8]| {
 			read_pcx(cx, surf, name);
 			if credits(cx, id).sprites[index].is_some() {
 				return;
@@ -327,10 +333,10 @@ impl Credits {
 		let c = credits_mut(cx, id);
 		c.count = 0;
 		c.entries = None;
-		Credits::free(cx, id);
+		Credits::unload(cx, id);
 
 		read_pcx(cx, &mut surf, STR_CREDITS_COMPLETE_BACK);
-		let back = credits(cx, id).sprite_1498.0;
+		let back = credits(cx, id).scroll_background.0;
 		copy_from(cx, back, &mut surf, 0, 0, SCREEN_W, SCREEN_H, 1, 1);
 
 		read_pcx(cx, &mut surf, STR_CREDITS_BACKGROUND);
@@ -399,7 +405,7 @@ impl Credits {
 			}
 		}
 
-		surf.release_surface(cx.es);
+		surf.close(cx.es);
 
 		let credits_path = Art::resolve(cx, STR_CREDITS_FILE);
 		if !text_open(cx.es, Some(&credits_path), Some(STR_CREDITS_SECTION)) {
@@ -430,11 +436,11 @@ impl Credits {
 					.scroll_font
 					.expect("the set-up gives the scroll its font");
 				let current = credits(cx, id).max_line_width;
-				let width = civ3_engine::drawing::DrawingFont::text_width(cx.es, font, &raw) as i32;
+				let width = civ3_engine::drawing::Font::width(cx.es, font, &raw) as i32;
 				credits_mut(cx, id).max_line_width = if current > width {
 					current
 				} else {
-					civ3_engine::drawing::DrawingFont::text_width(cx.es, font, &raw) as i32
+					civ3_engine::drawing::Font::width(cx.es, font, &raw) as i32
 				};
 			}
 			text_close(cx.es);
@@ -445,7 +451,7 @@ impl Credits {
 	/// (0x004f7d80) A frame of the screen's stage: the pictures' entries
 	/// faded in and out at either side with their lines, the scroll of the
 	/// credits' lines and their logos, and the background's fade.
-	pub fn draw(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_credits(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let font = |cx: &UiCx<'_>, size: u32| font_get(cx, size as i32, 0);
 		let times = |ms: i32, by: f64| f64::from(ms) * by;
@@ -454,7 +460,7 @@ impl Credits {
 		let f = font(cx, SCROLL_FONT);
 		set_font(cx, id, f);
 		colour(cx, id, WHITE);
-		let back = credits(cx, id).sprite_1498.0;
+		let back = credits(cx, id).scroll_background.0;
 		if credits(cx, id).stage == SCROLL {
 			draw_sprite(cx, back, at, 0, 0, None);
 		}
@@ -464,7 +470,7 @@ impl Credits {
 		let mut first = 0;
 		if y <= 0u32.wrapping_sub(line_height as u32) as i32 {
 			if line_height == 0 {
-				divide_error("Credits::draw");
+				divide_error("Credits::draw_credits");
 			}
 			first = 0u32.wrapping_sub((y / line_height) as u32) as i32;
 			y %= line_height;
@@ -517,7 +523,7 @@ impl Credits {
 				let x = if left { TEXT_LEFT_X } else { TEXT_RIGHT_X };
 				let first_line_font = font(cx, FIRST_FONT);
 				let text = entry_at(cx, id, e).first_line.view().to_vec();
-				Surface::draw_text_centered_at_with_font(
+				Buffer::draw_text_centered_at_with_font(
 					cx,
 					at,
 					first_line_font,
@@ -534,7 +540,7 @@ impl Credits {
 				};
 				let second = font(cx, SECOND_FONT);
 				let line = entry_at(cx, id, e).second_line.view().to_vec();
-				Surface::draw_text_centered_at_with_font(
+				Buffer::draw_text_centered_at_with_font(
 					cx,
 					at,
 					second,
@@ -609,7 +615,7 @@ impl Credits {
 				bottom: SCREEN_H,
 			};
 			cx.with_surface(at, |calls, s| {
-				s.set_clip(SurfaceOwner::es(calls), Some(&clip))
+				s.set_clip(BufferOwner::es(calls), Some(&clip))
 			});
 			let mut line = first;
 			while y < SCREEN_H {
@@ -622,7 +628,7 @@ impl Credits {
 				let text = cstr::view(&text).to_vec();
 				let is = |s: &[u8]| text == s;
 				if !text.is_empty() && !is(b"$bink") && !is(b"$mss") {
-					Surface::draw_text_centered(
+					Buffer::draw_text_centered(
 						cx,
 						at,
 						&text,
@@ -638,13 +644,7 @@ impl Credits {
 					let x = (SCREEN_W - cx.es.sprites[logo].trimmed_width) / 2;
 					let mut sprite = std::mem::take(&mut cx.es.sprites[logo]);
 					cx.with_surface(at, |calls, s| {
-						sprite.draw_direct(
-							SurfaceOwner::es(calls),
-							Some(s),
-							x as u32,
-							y as u32,
-							None,
-						)
+						sprite.draw_254(BufferOwner::es(calls), Some(s), x as u32, y as u32, None)
 					});
 					cx.es.sprites[logo] = sprite;
 				}
@@ -663,17 +663,17 @@ impl Credits {
 		// the background faded out. The original's stages 5 to 7 after it
 		// (the fourth sprite faded in, held and faded out, 0x004f8617 to
 		// 0x004f87ec) are left out, as no state reaches them: the stage is
-		// set only to 0 and 1 by Credits::run_credits (0x004f8a2b,
+		// set only to 0 and 1 by Credits::show (0x004f8a2b,
 		// 0x004f8a55), 2 to 4 here (0x004f84bb, 0x004f84f0, 0x004f8556) and
 		// 6 and 7 in those stages (0x004f86bd, 0x004f86f1), never to 5; the
 		// object is the global credits, whose address only 0x004f7471,
 		// 0x004f7491 and 0x0055057a take. Nor does anything make the fourth
-		// sprite (0x004f755a and Credits::free set it to none), which they
+		// sprite (0x004f755a and Credits::unload set it to none), which they
 		// would draw.
 		while show_cursor(false) >= 0 {}
-		let button = credits(cx, id).button_59c.id;
+		let button = credits(cx, id).exit_button.id;
 		if Window::shown(cx, button) != 0 {
-			dispatch::close(cx, button);
+			dispatch::hide(cx, button);
 		}
 		if credits(cx, id).stage == SCROLL {
 			let c = credits_mut(cx, id);
@@ -694,11 +694,11 @@ impl Credits {
 			c.done = 1;
 			return;
 		}
-		Form::clear(cx, id, BLACK);
+		GraphicWindow::fill(cx, id, BLACK);
 		let amount = credits(cx, id).alpha.stored();
 		let mut sprite = std::mem::take(&mut cx.es.sprites[back]);
 		cx.with_surface(at, |calls, s| {
-			sprite.draw_tinted(SurfaceOwner::es(calls), Some(s), 0, 0, amount, None, 0)
+			sprite.draw_translucent(BufferOwner::es(calls), Some(s), 0, 0, amount, None, 0)
 		});
 		cx.es.sprites[back] = sprite;
 		let c = credits_mut(cx, id);
@@ -706,21 +706,21 @@ impl Credits {
 		c.step_time = milliseconds();
 	}
 
-	/// `void paint()`, slot 0x58 (0x004f89c0): the scroll moved on by an
+	/// `void on_redraw()`, slot 0x58 (0x004f89c0): the scroll moved on by an
 	/// eighth of a line and a frame drawn, once a stage has begun.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		if credits(cx, id).stage == 0 {
 			return;
 		}
-		let h = Surface::line_height(cx, SurfaceAt::Form(id)) as i32;
+		let h = Buffer::line_height(cx, SurfaceAt::Form(id)) as i32;
 		let c = credits_mut(cx, id);
 		c.scrolled += h / 8;
-		Credits::draw(cx, id);
+		Credits::draw_credits(cx, id);
 	}
 
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c (0x004f8970):
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c (0x004f8970):
 	/// Escape and Return end it. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		const ESCAPE: i32 = 0x1b;
 		const ENTER: i32 = 0xd;
 		if key == ESCAPE || key == ENTER {
@@ -729,9 +729,9 @@ impl Credits {
 		1
 	}
 
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4 (0x004f89a0): its close
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4 (0x004f89a0): its close
 	/// button (0) ends it; the button's id.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
 		if button == 0 {
 			credits_mut(cx, id).done = 1;
 		}
@@ -742,7 +742,7 @@ impl Credits {
 	/// opened with its button, and refreshed a tick at a time until it is
 	/// done; then its sound, closed, and the main screen and the pointer
 	/// shown again.
-	pub fn run_credits(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 		// The sound of its opening and its close, and the time between
 		// ticks (ms): a tick comes once more than this passed since the
 		// last.
@@ -753,17 +753,17 @@ impl Credits {
 			pump_keyboard(cx);
 			flush_paint_messages(cx);
 		};
-		Credits::set_up(cx, id);
-		Window::show(cx, id);
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), WHOOSH);
+		Credits::init(cx, id);
+		Window::set_default_focus(cx, id);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), WHOOSH);
 		credits_mut(cx, id).done = 0;
 		Credits::load(cx, id);
 		let c = credits_mut(cx, id);
 		c.stage = 0;
 		c.alpha = F32::new(1.0);
-		window_open(cx, id, 0);
-		let button = credits(cx, id).button_59c.id;
-		dispatch::open(cx, button, 0);
+		window_show(cx, id, 0);
+		let button = credits(cx, id).exit_button.id;
+		dispatch::show(cx, button, 0);
 		let c = credits_mut(cx, id);
 		c.stage = PICTURES;
 		c.entry_shown = 0;
@@ -777,7 +777,7 @@ impl Credits {
 			let ticked = credits(cx, id).ticked;
 			if milliseconds().wrapping_sub(ticked) > TICK_MS {
 				credits_mut(cx, id).ticked = milliseconds();
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 				drain(cx);
 			} else {
 				// The only change from the original, which spins on the
@@ -786,11 +786,11 @@ impl Credits {
 				wait_until(spin, ticked.wrapping_add(TICK_MS).wrapping_add(1));
 			}
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), WHOOSH);
-		dispatch::close(cx, id);
-		Form::reset_form(cx, id);
-		let main_screen = cx.ui.main_screen.id;
-		Window::show(cx, main_screen);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), WHOOSH);
+		dispatch::hide(cx, id);
+		GraphicWindow::close(cx, id);
+		let main_screen = cx.ui.console.id;
+		Window::set_default_focus(cx, main_screen);
 		while show_cursor(true) < 0 {}
 	}
 
@@ -798,7 +798,7 @@ impl Credits {
 	/// members' destructors, the last first, and its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		Credits::set_class(cx, id);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 		cx.engine(|calls, ui| {
 			let graphics = calls.es().jgl;
 			ui.windows
@@ -807,21 +807,21 @@ impl Credits {
 				.destruct(graphics, calls);
 		});
 		let c = credits(cx, id);
-		let (button_1cf4, surface, form, sprite, button_59c) = (
-			c.button_1cf4.id,
-			c.surface_1a3c.0,
-			c.form_14c4.id,
-			c.sprite_1498.0,
-			c.button_59c.id,
+		let (unused_button, surface, form, sprite, exit_button) = (
+			c.unused_button.id,
+			c.unused_surface.0,
+			c.unused_form.id,
+			c.scroll_background.0,
+			c.exit_button.id,
 		);
-		Button::destruct(cx, button_1cf4);
+		FlatButton::destruct(cx, unused_button);
 		cx.with_surface(SurfaceAt::Engine(surface), |calls, s| s.destruct(calls));
-		Form::destruct(cx, form);
+		GraphicWindow::destruct(cx, form);
 		let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 		lent.destruct(cx.es);
 		cx.es.sprites[sprite] = lent;
-		Button::destruct(cx, button_59c);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, exit_button);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its scalar deleting

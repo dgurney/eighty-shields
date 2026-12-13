@@ -1,12 +1,6 @@
-//! The Civilopedia (C3X's Civilopedia_Form), the global form civilopedia,
-//! its entries read from Text\Civilopedia.txt and the pages it shows of
-//! them.
-//!
-//! An entry is a value of the entries' array (`Civilopedia::entries`), its
-//! base (`CivilopediaEntry`) and its class's fields in one of `Entry`'s
-//! variants, one per original class: the original's array of pointers to heap
-//! objects, whose virtual slots match the variant
-//! (`civilopedia::entry_classes`).
+//! The Civilopedia reads entries from `Text\Civilopedia.txt`. The original
+//! keeps an array of pointers to `PediaItem` subclasses. Each `Entry` variant
+//! stores the fields for one of those classes and dispatches its virtual methods.
 
 pub mod civilopedia;
 pub mod civilopedia_buildings;
@@ -25,18 +19,18 @@ pub mod civilopedia_worker_jobs;
 pub mod entry_classes;
 
 use civ3_base::{Fields, FixedString, Handle, Vtable};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
-use civ3_game::biq::terrain::Terrain;
-use civ3_game::biq::worker_job::WorkerJob;
+use civ3_game::biq::terrain::TerrainInfo;
+use civ3_game::biq::worker_job::TerraformImprovement;
 use civ3_game::list_classes::NodeStore;
 
-use crate::civilopedia_section::CivilopediaSection;
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::civilopedia_section::PediaMenu;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::popup::GamePopup;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
@@ -66,8 +60,8 @@ pub enum RecordAt {
 	#[default]
 	None,
 	Scenario(i32),
-	Terrain(Box<Terrain>),
-	WorkerJob(Box<WorkerJob>),
+	Terrain(Box<TerrainInfo>),
+	WorkerJob(Box<TerraformImprovement>),
 }
 civ3_base::pointer_layout!(RecordAt);
 
@@ -86,7 +80,7 @@ impl std::fmt::Debug for RecordAt {
 /// 0x12c bytes. A class's own fields follow it.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct CivilopediaEntry {
+pub struct PediaItem {
 	/// Its class's vtable, its identity.
 	pub vtable: Vtable,
 	/// 0x004, which its getter (0x004cd720) reads
@@ -124,14 +118,14 @@ pub struct CivilopediaEntry {
 	/// 0x120
 	pub line_count: i32,
 	/// 0x124, the entries whose records need this one's, by kind once
-	/// sorted (CivilopediaEntry::sort_allowed)
+	/// sorted (PediaItem::sort_prerequisites)
 	#[hash(skip)]
 	pub allowed: Option<Box<CivilopediaAllowed>>,
 	/// 0x128, their count
 	pub allowed_count: i32,
 }
 
-impl CivilopediaEntry {
+impl PediaItem {
 	pub const SIZE: u32 = 0x12c;
 
 	// What it is an entry of. The sections' heads are entries too: a
@@ -175,8 +169,8 @@ impl CivilopediaEntry {
 /// tech's or unit type's.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct CivilopediaRecordEntry {
-	pub entry: CivilopediaEntry,
+pub struct PediaRecordItem {
+	pub entry: PediaItem,
 	/// 0x12c, its record (of its kind), which its page finds again
 	#[hash(skip)]
 	pub record_at: RecordAt,
@@ -186,8 +180,8 @@ pub struct CivilopediaRecordEntry {
 /// scenario's, or its own, of the heap, for what the game makes up.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct CivilopediaMadeEntry {
-	pub entry: CivilopediaEntry,
+pub struct PediaOwnedItem {
+	pub entry: PediaItem,
 	/// 0x12c, the record is its own
 	pub made: u8,
 	#[hash(skip)]
@@ -198,23 +192,23 @@ pub struct CivilopediaMadeEntry {
 }
 
 /// An entry of its class, as the entries' array holds it: one variant per
-/// original class derived from CivilopediaEntry, each with its class's fields.
+/// original class derived from PediaItem, each with its class's fields.
 #[derive(Clone, Debug)]
 pub enum Entry {
-	/// A concept's or a civilization's (vtable civilopedia_concept_vtable).
-	CivilopediaConcept(CivilopediaEntry),
-	/// The entry of what has no text (vtable civilopedia_invalid_vtable).
-	CivilopediaInvalid(CivilopediaEntry),
+	/// A concept's or a civilization's (vtable pedia_game_concept_vtable).
+	PediaGameConcept(PediaItem),
+	/// The entry of what has no text (vtable pedia_invalid_vtable).
+	PediaInvalid(PediaItem),
 	/// A government's (vtable 0x0066af8c): it requires its tech, and shows
 	/// what it allows as links in a row. Without picture files it shows
 	/// its tech's pictures, and without a tech the concepts'.
-	CivilopediaGovernment(CivilopediaRecordEntry),
+	PediaGovernment(PediaRecordItem),
 	/// A unit type's (vtable 0x0066afa4): it requires its tech and resources
 	/// (up to the first of the three that is none), and shows its figures,
 	/// its cost and the type it upgrades to: the first of its upgrades that
 	/// the screen's player's civilization may build, or the barbarians'
 	/// where it may not build this one.
-	CivilopediaUnit(CivilopediaRecordEntry),
+	PediaUnit(PediaRecordItem),
 	/// A tech's (vtable 0x0066afbc), made inline by the Civilopedia's
 	/// reading. Its page shows the techs it requires, each a link in the box
 	/// of as many; the techs it allows likewise (their names, each a link,
@@ -224,98 +218,98 @@ pub enum Entry {
 	/// the rows where it allows techs alone, and over its text where that
 	/// has nothing to show. Its pictures are the tech's own: the large one
 	/// tech_picture's, the small one the tech tree's.
-	CivilopediaTech(CivilopediaRecordEntry),
+	PediaTechnology(PediaRecordItem),
 	/// A resource's (vtable 0x0066b01c): it requires its tech, shows its
 	/// tile bonus, and lists what it allows by kind in the text, the
 	/// buildings that are spaceship parts as one link to the spaceship's
 	/// concept.
-	CivilopediaGood(CivilopediaRecordEntry),
+	PediaGood(PediaRecordItem),
 	/// A building's (vtable 0x0066b034): it requires its tech, building,
 	/// resources (up to the first of the two that is none) and government,
 	/// and shows its government, cost, maintenance, culture and the tech
 	/// that makes it obsolete.
-	CivilopediaBuilding(CivilopediaRecordEntry),
+	PediaImprovement(PediaRecordItem),
 	/// A terrain's (vtable 0x0066b04c): its page shows its movement cost and
 	/// defensive bonus, its yield of food, shields and commerce, each number
 	/// by its icon, and the bonuses of irrigation, mining and roads.
-	CivilopediaTerrain(CivilopediaMadeEntry),
+	PediaTerrain(PediaOwnedItem),
 	/// A worker job's (vtable 0x0066b064): it requires its tech and
 	/// resources (up to the first of the two that is none), and shows its
 	/// turns.
-	CivilopediaWorkerJob(CivilopediaMadeEntry),
-	/// A section's head (vtable civilopedia_section_vtable).
-	CivilopediaSection(Box<CivilopediaSection>),
+	PediaTerraformImp(PediaOwnedItem),
+	/// A section's head (vtable pedia_menu_vtable).
+	PediaMenu(Box<PediaMenu>),
 }
 
 impl Entry {
-	/// The part every class has: the original's cast to CivilopediaEntry.
-	pub fn entry(&self) -> &CivilopediaEntry {
+	/// The part every class has: the original's cast to PediaItem.
+	pub fn entry(&self) -> &PediaItem {
 		match self {
-			Entry::CivilopediaConcept(e) | Entry::CivilopediaInvalid(e) => e,
-			Entry::CivilopediaGovernment(r)
-			| Entry::CivilopediaUnit(r)
-			| Entry::CivilopediaTech(r)
-			| Entry::CivilopediaGood(r)
-			| Entry::CivilopediaBuilding(r) => &r.entry,
-			Entry::CivilopediaTerrain(m) | Entry::CivilopediaWorkerJob(m) => &m.entry,
-			Entry::CivilopediaSection(s) => &s.entry,
+			Entry::PediaGameConcept(e) | Entry::PediaInvalid(e) => e,
+			Entry::PediaGovernment(r)
+			| Entry::PediaUnit(r)
+			| Entry::PediaTechnology(r)
+			| Entry::PediaGood(r)
+			| Entry::PediaImprovement(r) => &r.entry,
+			Entry::PediaTerrain(m) | Entry::PediaTerraformImp(m) => &m.entry,
+			Entry::PediaMenu(s) => &s.entry,
 		}
 	}
-	pub fn entry_mut(&mut self) -> &mut CivilopediaEntry {
+	pub fn entry_mut(&mut self) -> &mut PediaItem {
 		match self {
-			Entry::CivilopediaConcept(e) | Entry::CivilopediaInvalid(e) => e,
-			Entry::CivilopediaGovernment(r)
-			| Entry::CivilopediaUnit(r)
-			| Entry::CivilopediaTech(r)
-			| Entry::CivilopediaGood(r)
-			| Entry::CivilopediaBuilding(r) => &mut r.entry,
-			Entry::CivilopediaTerrain(m) | Entry::CivilopediaWorkerJob(m) => &mut m.entry,
-			Entry::CivilopediaSection(s) => &mut s.entry,
+			Entry::PediaGameConcept(e) | Entry::PediaInvalid(e) => e,
+			Entry::PediaGovernment(r)
+			| Entry::PediaUnit(r)
+			| Entry::PediaTechnology(r)
+			| Entry::PediaGood(r)
+			| Entry::PediaImprovement(r) => &mut r.entry,
+			Entry::PediaTerrain(m) | Entry::PediaTerraformImp(m) => &mut m.entry,
+			Entry::PediaMenu(s) => &mut s.entry,
 		}
 	}
 
 	/// A record's entry's record (civilopedia_page::record_at's cast).
 	pub fn record_at(&self) -> &RecordAt {
 		match self {
-			Entry::CivilopediaGovernment(r)
-			| Entry::CivilopediaUnit(r)
-			| Entry::CivilopediaTech(r)
-			| Entry::CivilopediaGood(r)
-			| Entry::CivilopediaBuilding(r) => &r.record_at,
-			Entry::CivilopediaTerrain(m) | Entry::CivilopediaWorkerJob(m) => &m.record_at,
+			Entry::PediaGovernment(r)
+			| Entry::PediaUnit(r)
+			| Entry::PediaTechnology(r)
+			| Entry::PediaGood(r)
+			| Entry::PediaImprovement(r) => &r.record_at,
+			Entry::PediaTerrain(m) | Entry::PediaTerraformImp(m) => &m.record_at,
 			_ => &RecordAt::None,
 		}
 	}
 	pub fn record_at_mut(&mut self) -> Option<&mut RecordAt> {
 		match self {
-			Entry::CivilopediaGovernment(r)
-			| Entry::CivilopediaUnit(r)
-			| Entry::CivilopediaTech(r)
-			| Entry::CivilopediaGood(r)
-			| Entry::CivilopediaBuilding(r) => Some(&mut r.record_at),
-			Entry::CivilopediaTerrain(m) | Entry::CivilopediaWorkerJob(m) => Some(&mut m.record_at),
+			Entry::PediaGovernment(r)
+			| Entry::PediaUnit(r)
+			| Entry::PediaTechnology(r)
+			| Entry::PediaGood(r)
+			| Entry::PediaImprovement(r) => Some(&mut r.record_at),
+			Entry::PediaTerrain(m) | Entry::PediaTerraformImp(m) => Some(&mut m.record_at),
 			_ => None,
 		}
 	}
 
 	/// A made entry's part, the terrain's and the worker job's.
-	pub fn made(&self) -> Option<&CivilopediaMadeEntry> {
+	pub fn made(&self) -> Option<&PediaOwnedItem> {
 		match self {
-			Entry::CivilopediaTerrain(m) | Entry::CivilopediaWorkerJob(m) => Some(m),
+			Entry::PediaTerrain(m) | Entry::PediaTerraformImp(m) => Some(m),
 			_ => None,
 		}
 	}
 
 	/// A section's head's part.
-	pub fn section(&self) -> Option<&CivilopediaSection> {
+	pub fn section(&self) -> Option<&PediaMenu> {
 		match self {
-			Entry::CivilopediaSection(s) => Some(s),
+			Entry::PediaMenu(s) => Some(s),
 			_ => None,
 		}
 	}
-	pub fn section_mut(&mut self) -> Option<&mut CivilopediaSection> {
+	pub fn section_mut(&mut self) -> Option<&mut PediaMenu> {
 		match self {
-			Entry::CivilopediaSection(s) => Some(s),
+			Entry::PediaMenu(s) => Some(s),
 			_ => None,
 		}
 	}
@@ -345,8 +339,8 @@ pub type CivilopediaStepRef = Handle<CivilopediaStep>;
 #[save(none)]
 pub struct Civilopedia {
 	#[hash(skip)]
-	pub form: Form,
-	/// 0x0574, the path of the icons' file read (Civilopedia::read)
+	pub form: GraphicWindow,
+	/// 0x0574, the path of the icons' file read (Civilopedia::init)
 	pub icons: FixedString<0x104>,
 	/// 0x0678, a popup of its own, which nothing shows [guess]
 	#[hash(skip)]
@@ -354,7 +348,7 @@ pub struct Civilopedia {
 	/// 0x2d2c, its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's
 	/// styles 1, 2 and 4
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 7],
+	pub fonts: [Option<FontRef>; 7],
 	// Its art (Civilopedia::show): the backgrounds of its eight looks; the
 	// boxes of one to four advances, of those a tech requires and of those
 	// it allows ((4 - count) * 2, and the next); the heading's bars, by the
@@ -407,32 +401,32 @@ pub struct Civilopedia {
 	// entry's second page (6).
 	/// 0x365c
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x3d30
 	#[hash(skip)]
-	pub up_button: Embedded<Button>,
+	pub up_button: Embedded<FlatButton>,
 	/// 0x4404
 	#[hash(skip)]
-	pub next_button: Embedded<Button>,
+	pub next_button: Embedded<FlatButton>,
 	/// 0x4ad8
 	#[hash(skip)]
-	pub back_button: Embedded<Button>,
+	pub back_button: Embedded<FlatButton>,
 	/// 0x51ac
 	#[hash(skip)]
-	pub forward_button: Embedded<Button>,
+	pub forward_button: Embedded<FlatButton>,
 	/// 0x5880
 	#[hash(skip)]
-	pub backward_button: Embedded<Button>,
+	pub backward_button: Embedded<FlatButton>,
 	/// 0x5f54
 	#[hash(skip)]
-	pub more_button: Embedded<Button>,
+	pub more_button: Embedded<FlatButton>,
 	/// 0x6628, the history's step it is at
 	#[hash(skip)]
 	pub step: Option<CivilopediaStepRef>,
 	/// 0x662c, of the screen's size, filled with 0xff as the entries are
 	/// read
 	#[hash(skip)]
-	pub hit_surface: Held<Surface>,
+	pub hit_surface: Held<Buffer>,
 	/// 0x68e4, whether the next entry shown sounds the page's turn; a
 	/// button that sounded clears it
 	pub page_sound: u8,
@@ -525,8 +519,7 @@ impl Civilopedia {
 
 	/// The place of the head of section `number` (Section), or -1.
 	pub fn section(&self, number: u32) -> i32 {
-		self.link(CivilopediaEntry::SECTION, number as i32)
-			.unwrap_or(-1)
+		self.link(PediaItem::SECTION, number as i32).unwrap_or(-1)
 	}
 }
 
@@ -534,13 +527,13 @@ impl WindowClass for Civilopedia {
 	const CLASS: ClassId = ClassId::Civilopedia;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let popup = windows.make::<GamePopup>(es);
-		let close_button = windows.make::<Button>(es);
-		let up_button = windows.make::<Button>(es);
-		let next_button = windows.make::<Button>(es);
-		let back_button = windows.make::<Button>(es);
-		let forward_button = windows.make::<Button>(es);
-		let backward_button = windows.make::<Button>(es);
-		let more_button = windows.make::<Button>(es);
+		let close_button = windows.make::<FlatButton>(es);
+		let up_button = windows.make::<FlatButton>(es);
+		let next_button = windows.make::<FlatButton>(es);
+		let back_button = windows.make::<FlatButton>(es);
+		let forward_button = windows.make::<FlatButton>(es);
+		let backward_button = windows.make::<FlatButton>(es);
+		let more_button = windows.make::<FlatButton>(es);
 		let row_scroll = windows.make::<ScrollBar>(es);
 		let column_scroll = windows.make::<ScrollBar>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
@@ -554,7 +547,7 @@ impl WindowClass for Civilopedia {
 		let next_arrows = std::array::from_fn(|_| sprite());
 		let up_arrows = std::array::from_fn(|_| sprite());
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			icons: FixedString::new(),
 			popup,
 			fonts: [None; 7],
@@ -580,7 +573,7 @@ impl WindowClass for Civilopedia {
 			backward_button,
 			more_button,
 			step: None,
-			hit_surface: Held(es.surfaces.insert(Surface::default())),
+			hit_surface: Held(es.surfaces.insert(Buffer::default())),
 			page_sound: 0,
 			page_scrolled: 0,
 			pad1: [0; 2],

@@ -5,17 +5,17 @@ use civ3_base::{Fields, Handle, Vtable};
 use crate::engine::dataio::DataIOBase;
 use crate::list_classes::NodeStore;
 
-pub type HistoryTurnRef = Handle<HistoryTurn>;
+pub type HistographItemRef = Handle<HistographItem>;
 
 /// One turn entry in the histograph list (vtable 0x0066d4fc). Its history
-/// keeps it (`History::turns`), and the links are handles into them.
+/// keeps it (`Histograph::turns`), and the links are handles into them.
 #[derive(Clone, Default, Fields)]
 #[save(none)]
-pub struct HistoryTurn {
+pub struct HistographItem {
 	pub vtable: Vtable,
 	/// 0x04
 	#[hash(skip)]
-	pub next: Option<HistoryTurnRef>,
+	pub next: Option<HistographItemRef>,
 	/// 0x08
 	pub turn: i32,
 	/// 0x0c, 1 for year 0
@@ -46,7 +46,7 @@ pub struct TheHistory;
 
 /// The histograph and the top-5 cities' record ("HIST", 0x00b38c60).
 #[derive(Default, Fields)]
-pub struct History {
+pub struct Histograph {
 	/// 0x00, "HIST"
 	pub io: DataIOBase,
 	/// 0x1c
@@ -55,13 +55,13 @@ pub struct History {
 	pub players: u32,
 	/// 0x24
 	#[hash(skip)]
-	pub first: Option<HistoryTurnRef>,
+	pub first: Option<HistographItemRef>,
 	/// 0x28
 	#[hash(skip)]
-	pub last: Option<HistoryTurnRef>,
+	pub last: Option<HistographItemRef>,
 	/// 0x2c, top 5 city ids by culture, -1 for none
 	pub top_cities: [i32; 5],
 	/// The turns, which only the history and each other point to.
 	#[hash(skip)]
-	pub turns: NodeStore<HistoryTurn>,
+	pub turns: NodeStore<HistographItem>,
 }

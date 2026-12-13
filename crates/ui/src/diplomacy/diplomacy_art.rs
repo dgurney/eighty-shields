@@ -4,13 +4,13 @@ use civ3_base::crt::strings::same_ignoring_case;
 use civ3_engine::arena::ArenaAt;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::text::text_fields::text_close;
 use civ3_engine::text::text_fields::text_read_field_pooled;
 use civ3_game::scenario::Scenario;
 
-use crate::diplomacy_form::{DiplomacyForm, TradableItem, TradableLabel};
+use crate::diplomacy_form::{DiplomacyWindow, NegotiableItem, NegotiableLabel};
 use crate::diplomacy_text::form_mut;
 use crate::source_literals::STR_DIPLOMACY_FILE;
 use crate::state::UiCx;
@@ -40,11 +40,11 @@ fn name(cx: &mut UiCx<'_>) -> Option<ArenaAt> {
 }
 
 /// The same as a list's item's label.
-fn label(cx: &mut UiCx<'_>) -> TradableLabel {
-	name(cx).map_or(TradableLabel::None, TradableLabel::Named)
+fn label(cx: &mut UiCx<'_>) -> NegotiableLabel {
+	name(cx).map_or(NegotiableLabel::None, NegotiableLabel::Named)
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// The diplomacy screen's art, which its tables' load reads first: each
 	/// picture where the scenario resolves it to another path than the one
 	/// kept, cut into its sprites; then the names, each section of
@@ -53,41 +53,41 @@ impl DiplomacyForm {
 	/// own (one name for all of the players' three).
 	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
 		// The pictures' surface, where the original's frame has it.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let resolve = |cx: &mut UiCx<'_>, name: &[u8]| {
 			Scenario::resolve(&mut cx.rules(), name, true).to_vec()
 		};
 		// A picture read where the scenario resolves it to another path than
 		// the one kept.
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], kept: usize| {
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8], kept: usize| {
 			let path = resolve(cx, name);
 			if same_ignoring_case(&path, form_mut(cx, id).paths[kept].view()) {
 				return false;
 			}
 			form_mut(cx, id).paths[kept].assign(&path);
-			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 2);
 			true
 		};
 		let cut = |cx: &mut UiCx<'_>,
-		           surface: &Surface,
+		           surface: &Buffer,
 		           sprite: SpriteRef,
 		           x: i32,
 		           y: i32,
 		           w: i32,
 		           h: i32| {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-			lent.from_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
+			lent.extract(cx.es, Some(surface), x, y, w, h, 1, 1);
 			cx.es.sprites[sprite] = lent;
 		};
-		let size = |cx: &UiCx<'_>, surface: &Surface| {
-			surface.jgl_surface.map_or((0, 0), |graphics| {
+		let size = |cx: &UiCx<'_>, surface: &Buffer| {
+			surface.jgl_buffer.map_or((0, 0), |graphics| {
 				let jgl = &cx.es.jgl_state.surfaces[graphics];
 				(jgl.width(), jgl.height())
 			})
 		};
 		// A sprite of the whole picture, its height asked first.
 		let whole = |cx: &mut UiCx<'_>,
-		             surface: &mut Surface,
+		             surface: &mut Buffer,
 		             name: &[u8],
 		             kept: usize,
 		             sprite: SpriteRef| {
@@ -96,10 +96,10 @@ impl DiplomacyForm {
 			}
 			let (w, h) = size(cx, surface);
 			cut(cx, surface, sprite, 0, 0, w as i32, h as i32);
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		};
 		let arrow = |cx: &mut UiCx<'_>,
-		             surface: &mut Surface,
+		             surface: &mut Buffer,
 		             name: &[u8],
 		             kept: usize,
 		             sprite: SpriteRef| {
@@ -107,7 +107,7 @@ impl DiplomacyForm {
 				return;
 			}
 			cut(cx, surface, sprite, 0, 0, 0x1a, 0x18);
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		};
 		let f = form_mut(cx, id);
 		let (talk, proposal, trade, up, down, person, box_) = (
@@ -124,49 +124,49 @@ impl DiplomacyForm {
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_TALK_OFFER,
-			DiplomacyForm::TALK_ART_PATH,
+			DiplomacyWindow::TALK_ART_PATH,
 			talk,
 		);
 		whole(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_CONSIDER,
-			DiplomacyForm::PROPOSAL_ART_PATH,
+			DiplomacyWindow::PROPOSAL_ART_PATH,
 			proposal,
 		);
 		whole(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_COUNTER,
-			DiplomacyForm::TRADE_ART_PATH,
+			DiplomacyWindow::TRADE_ART_PATH,
 			trade,
 		);
 		arrow(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_UP_ARROW,
-			DiplomacyForm::UP_ARROW_PATH,
+			DiplomacyWindow::UP_ARROW_PATH,
 			up,
 		);
 		arrow(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_DOWN_ARROW,
-			DiplomacyForm::DOWN_ARROW_PATH,
+			DiplomacyWindow::DOWN_ARROW_PATH,
 			down,
 		);
 		whole(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_MP_COUNTER,
-			DiplomacyForm::PERSON_ART_PATH,
+			DiplomacyWindow::PERSON_ART_PATH,
 			person,
 		);
 		if read(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_ICONS,
-			DiplomacyForm::ICONS_PATH,
+			DiplomacyWindow::ICONS_PATH,
 		) {
 			// Each category's two icons: the large in the picture's first
 			// column, the small in a column of their own.
@@ -174,19 +174,19 @@ impl DiplomacyForm {
 				cut(cx, &surface, large, 0, 0x27 * k, 0x25, 0x25);
 				cut(cx, &surface, small, 0xe6, 0x13 * k, 0x12, 0x12);
 			}
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		whole(
 			cx,
 			&mut surface,
 			STR_ART_DIPLOMACY_BOX,
-			DiplomacyForm::ADVICE_BOX_PATH,
+			DiplomacyWindow::ADVICE_BOX_PATH,
 			box_,
 		);
 		// The names, each section of Text\diplomacy.txt until one is missing.
 		let words = resolve(cx, STR_DIPLOMACY_FILE);
-		form_mut(cx, id).paths[DiplomacyForm::WORDS_PATH].assign(&words);
-		DiplomacyForm::load_names(cx, id, &words);
+		form_mut(cx, id).paths[DiplomacyWindow::WORDS_PATH].assign(&words);
+		DiplomacyWindow::load_names(cx, id, &words);
 		surface.destruct(cx);
 	}
 
@@ -196,8 +196,8 @@ impl DiplomacyForm {
 	fn load_names(cx: &mut UiCx<'_>, id: WindowId, words: &[u8]) {
 		let open =
 			|cx: &mut UiCx<'_>, section: &[u8]| !text_open(cx.es, Some(words), Some(section));
-		let list = |cx: &mut UiCx<'_>, count: usize, one: bool| -> Vec<TradableItem> {
-			let mut items = vec![TradableItem::default(); count];
+		let list = |cx: &mut UiCx<'_>, count: usize, one: bool| -> Vec<NegotiableItem> {
+			let mut items = vec![NegotiableItem::default(); count];
 			if one {
 				let shared = label(cx);
 				for item in &mut items {

@@ -3,26 +3,27 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceOwner, SurfaceRef};
+use civ3_engine::pcx::{Buffer, BufferOwner, BufferRef};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::city::CityRef;
-use civ3_game::espionage::EspionageChoice;
-use civ3_game::player::{Espionage, Player};
+use civ3_game::espionage::EspionageMissionDetails;
+use civ3_game::game::Game;
+use civ3_game::player::{Espionage, Leader};
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{GameState, game::player_in_game, scenario};
 
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisors::advisor_base::{screen_player, set_class, sound};
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::scroll_bar::scroll_bar_defaults_large;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::{window_close, window_open};
+use crate::controls::window::{window_hide, window_show};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::window::window_tooltip::tooltip_hide;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
@@ -43,12 +44,12 @@ use source_literals::*;
 /// The city cursor's place among the screen's cursors.
 const CITY_CURSOR_INDEX: usize = 13;
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a EspionageState {
-	cx.ui.windows.part::<EspionageState>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a EspionageWindow {
+	cx.ui.windows.part::<EspionageWindow>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut EspionageState {
-	cx.ui.windows.part_mut::<EspionageState>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut EspionageWindow {
+	cx.ui.windows.part_mut::<EspionageWindow>(id)
 }
 
 fn screen_w(cx: &UiCx<'_>) -> i32 {
@@ -79,7 +80,7 @@ fn top_of(cx: &UiCx<'_>, id: WindowId) -> i32 {
 /// The civilization a row lists: its place among the civilizations; the
 /// place before the first (no row selected) reads the field before them,
 /// the count, as the original does.
-fn civ_at(screen: &EspionageState, k: i32) -> i32 {
+fn civ_at(screen: &EspionageWindow, k: i32) -> i32 {
 	if k == -1 {
 		return screen.civ_count;
 	}
@@ -109,10 +110,10 @@ fn city_known(gs: &GameState, mine: i32, city: CityRef) -> bool {
 /// allows one, else the spy, or none.
 fn first_agent(cx: &UiCx<'_>) -> i32 {
 	let p = screen_player(cx);
-	if Espionage::can_run_mission(cx.gs, p, 0) != 0 {
+	if Espionage::is_available(cx.gs, p, 0) != 0 {
 		return 0;
 	}
-	if Espionage::can_run_mission(cx.gs, p, 1) != 0 {
+	if Espionage::is_available(cx.gs, p, 1) != 0 {
 		1
 	} else {
 		-1
@@ -137,28 +138,28 @@ fn show_cities_bar(cx: &mut UiCx<'_>, id: WindowId) {
 	if count > 0xd {
 		screen_mut(cx, id).first_shown[1] = 0;
 		ScrollBar::set_range(cx, bar, 0, count - 0xd);
-		dispatch::open(cx, bar, 0);
+		dispatch::show(cx, bar, 0);
 	} else {
-		dispatch::close(cx, bar);
+		dispatch::hide(cx, bar);
 	}
 }
 
 /// The screen run anew on row `row`, unless the network game is paused.
 fn reopen(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
-	if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.mp_object.paused != 0 {
+	if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
 		let text = label(cx, 0x80);
-		let main_screen = cx.ui.main_screen.id;
-		let gui = cx.ui.windows.part::<MainScreen>(main_screen).main_gui.id;
-		crate::main_screen::MainGui::log_add(cx, gui, &text, -1, -1);
+		let main_screen = cx.ui.console.id;
+		let gui = cx.ui.windows.part::<Console>(main_screen).game_interface.id;
+		crate::main_screen::GameInterface::add_message(cx, gui, &text, -1, -1);
 		return;
 	}
-	EspionageState::setup(cx, id, row);
-	window_open(cx, id, 0);
+	EspionageWindow::setup(cx, id, row);
+	window_show(cx, id, 0);
 	let (ok, close) = (screen(cx, id).ok_button.id, screen(cx, id).close_button.id);
-	dispatch::open(cx, ok, 0);
-	dispatch::open(cx, close, 0);
+	dispatch::show(cx, ok, 0);
+	dispatch::show(cx, close, 0);
 	close_popups(cx, false);
-	dispatch::run(cx, id, 0, None, None);
+	dispatch::set_modal(cx, id, 0, None, None);
 }
 
 /// The sprite of a control: 1 hovered, 2 on, else 0.
@@ -176,7 +177,7 @@ fn state_of(hovered: bool, on: bool) -> usize {
 fn hover_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let hit = screen(cx, id).hit_surface.0;
 	let pixel = cx.with_surface(SurfaceAt::Engine(hit), |calls, s| {
-		s.pixel(SurfaceOwner::es(calls), x as u32, y as u32)
+		s.get_pixel(BufferOwner::es(calls), x as u32, y as u32)
 	});
 	screen_mut(cx, id).hover = if pixel == 0xff { -1 } else { pixel as i32 };
 }
@@ -199,26 +200,26 @@ fn label_or_none(cx: &UiCx<'_>, offset: u32) -> Option<Vec<u8>> {
 }
 
 /// A sprite drawn onto an engine surface, its pixels of `key` left out.
-fn draw_keyed(cx: &mut UiCx<'_>, sprite: SpriteRef, onto: SurfaceRef, x: i32, y: i32, key: i32) {
+fn draw_keyed(cx: &mut UiCx<'_>, sprite: SpriteRef, onto: BufferRef, x: i32, y: i32, key: i32) {
 	cx.engine(|calls, _| {
 		calls.with_sprite(sprite, |calls, sprite| {
 			calls.with_surface(onto, |calls, surface| {
-				sprite.draw_keyed(calls, Some(surface), x as u32, y as u32, key as u32, None)
+				sprite.draw_mono(calls, Some(surface), x as u32, y as u32, key as u32, None)
 			})
 		})
 	});
 }
 
 /// The screen's art read from a file into the frame's surface.
-fn read_art(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]) {
+fn read_art(cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]) {
 	let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-	surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+	surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 }
 
 /// A part of the frame's surface copied into a sprite of the screen.
 fn copy(
 	cx: &mut UiCx<'_>,
-	surface: &mut Surface,
+	surface: &mut Buffer,
 	sprite: Held<Sprite>,
 	x: i32,
 	y: i32,
@@ -226,21 +227,21 @@ fn copy(
 	h: i32,
 ) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.copy_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
+	lent.extract_private_palette(cx.es, Some(surface), x, y, w, h, 1, 1);
 	cx.es.sprites[sprite.0] = lent;
 }
 
-impl EspionageState {
+impl EspionageWindow {
 	/// The screen's members: its form, a sprite (0x574), two buttons (0x5a0
 	/// and 0xc74), four arrays of sprites, two scroll bars (0x158c) and its
 	/// surface (0x3dc8), and its vtables; its byte at 0x40a0 clear.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(ESPIONAGE_SCREEN_VTABLE),
-			civ3_base::vtable!(ESPIONAGE_SCREEN_PART_VTABLE),
+			civ3_base::vtable!(ESPIONAGE_WINDOW_VTABLE),
+			civ3_base::vtable!(ESPIONAGE_WINDOW_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (background, ok, close, bars) =
@@ -248,15 +249,15 @@ impl EspionageState {
 		let sprites: Vec<Held<Sprite>> = s.sprites().skip(1).collect();
 		let hit = s.hit_surface;
 		cx.es.sprites[background.0] = Sprite::new();
-		Button::construct(cx, ok);
-		Button::construct(cx, close);
+		FlatButton::construct(cx, ok);
+		FlatButton::construct(cx, close);
 		for sprite in sprites {
 			cx.es.sprites[sprite.0] = Sprite::new();
 		}
 		for bar in bars {
 			ScrollBar::construct(cx, bar.id);
 		}
-		let surface = Surface::new(cx);
+		let surface = Buffer::new(cx);
 		cx.es.surfaces[hit.0] = surface;
 		screen_mut(cx, id).open = 0;
 	}
@@ -266,8 +267,8 @@ impl EspionageState {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(ESPIONAGE_SCREEN_VTABLE),
-			civ3_base::vtable!(ESPIONAGE_SCREEN_PART_VTABLE),
+			civ3_base::vtable!(ESPIONAGE_WINDOW_VTABLE),
+			civ3_base::vtable!(ESPIONAGE_WINDOW_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (background, ok, close, bars) =
@@ -283,10 +284,10 @@ impl EspionageState {
 		for sprite in sprites.iter().rev() {
 			destruct_sprite(cx, *sprite);
 		}
-		Button::destruct(cx, close);
-		Button::destruct(cx, ok);
+		FlatButton::destruct(cx, close);
+		FlatButton::destruct(cx, ok);
 		destruct_sprite(cx, background);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	pub fn open_on(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
@@ -298,12 +299,12 @@ impl EspionageState {
 	/// controls' indexes, the civilizations it lists and its scroll bars.
 	pub fn setup(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
 		// The surface, where the original's frame has it.
-		let mut surface = Surface::new(cx);
-		EspionageState::setup_with(cx, id, row, &mut surface);
+		let mut surface = Buffer::new(cx);
+		EspionageWindow::setup_with(cx, id, row, &mut surface);
 		surface.destruct(cx);
 	}
 
-	fn setup_with(cx: &mut UiCx<'_>, id: WindowId, row: i32, surface: &mut Surface) {
+	fn setup_with(cx: &mut UiCx<'_>, id: WindowId, row: i32, surface: &mut Buffer) {
 		let s = screen_mut(cx, id);
 		s.open = 1;
 		s.cursor_set = 0;
@@ -318,7 +319,7 @@ impl EspionageState {
 			s.intelligence_icons,
 		);
 		read_art(cx, surface, STR_ART_ESPIONAGE_BACKGROUND);
-		let (w, h) = surface.jgl_surface.map_or((0, 0), |jgl| {
+		let (w, h) = surface.jgl_buffer.map_or((0, 0), |jgl| {
 			let art = &cx.es.jgl_state.surfaces[jgl];
 			(art.width(), art.height())
 		});
@@ -337,7 +338,7 @@ impl EspionageState {
 		read_art(cx, surface, STR_ART_ESPIONAGE_PARTS2);
 		copy(cx, surface, buttons[1], 0, 0, 0x18, 0x18);
 		copy(cx, surface, buttons[2], 0, 0x19, 0x18, 0x18);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 
 		let (x0, y0) = (left_of(cx, id), top_of(cx, id));
 		// The screen's rectangle, where the original's frame has it.
@@ -347,11 +348,11 @@ impl EspionageState {
 			right: screen_w(cx),
 			bottom: screen_h(cx),
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
 			return;
 		}
 		screen_mut(cx, id).restart = 0;
-		Form::clear(cx, id, 0x80000000);
+		GraphicWindow::fill(cx, id, 0x80000000);
 		let make_button = |cx: &mut UiCx<'_>,
 		                   button: WindowId,
 		                   button_id: i32,
@@ -362,7 +363,7 @@ impl EspionageState {
 				cx.es.sprites[sprites[0]].width,
 				cx.es.sprites[sprites[0]].height,
 			);
-			Button::create_button(
+			FlatButton::create_button(
 				cx,
 				button,
 				None,
@@ -374,11 +375,14 @@ impl EspionageState {
 				Some(id),
 				0,
 			);
-			cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
+			cx.ui.windows.part_mut::<FlatButton>(button).images = sprites.map(Some);
 			let tip = label_or_none(cx, tooltip);
-			Button::set_tooltip(cx, button, tip.as_deref());
-			cx.ui.windows.part_mut::<Button>(button).unknown_630 = 0;
-			dispatch::close(cx, button);
+			FlatButton::set_bubble_text(cx, button, tip.as_deref());
+			cx.ui
+				.windows
+				.part_mut::<FlatButton>(button)
+				.tooltip_delay_ms = 0;
+			dispatch::hide(cx, button);
 		};
 		let (ok, close) = (screen(cx, id).ok_button.id, screen(cx, id).close_button.id);
 		let (ok_sprites, close_sprites) = (cx.ui.ok_button_sprites, cx.ui.close_button_sprites);
@@ -390,7 +394,7 @@ impl EspionageState {
 		cx.engine(|calls, _| {
 			calls.with_surface(hit, |calls, s| {
 				s.init(calls, w, h, 8, 1, 0);
-				s.fill(SurfaceOwner::es(calls), 0, 0, w, h, 0xff);
+				s.fill(BufferOwner::es(calls), 0, 0, w, h, 0xff);
 			})
 		});
 
@@ -485,19 +489,19 @@ impl EspionageState {
 		if city_id == s.target { 2 } else { 0 }
 	}
 
-	/// `void paint()`, slot 0x58. The colours are RGB555's: the original asks
-	/// jgl's IsRGB565 (slot 0xb4) for each, even black, which answers 0.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58. The colours are RGB555's: the original asks
+	/// `JGLSys::screen_mask` (slot 0xb4) for each, even black, which answers 0.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let chosen = screen(cx, id).chosen;
 		if chosen > 0 && !player_in_game(cx.gs, cx.gs.players[chosen as usize].id) {
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 			reopen(cx, id, -1);
 			return;
 		}
 		let mine = screen_player(cx);
 		if !player_in_game(cx.gs, cx.gs.players[mine as usize].id) {
 			screen_mut(cx, id).open = 0;
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 			return;
 		}
 		let surface = SurfaceAt::Form(id);
@@ -515,9 +519,9 @@ impl EspionageState {
 		let style = |cx: &mut UiCx<'_>, color: u32| {
 			cx.ui
 				.windows
-				.part_mut::<Form>(id)
+				.part_mut::<GraphicWindow>(id)
 				.surface
-				.set_style0(color, !0u32, 2, 2);
+				.set_text_color(color, !0u32, 2, 2);
 		};
 		let black = |cx: &mut UiCx<'_>| style(cx, 0x80000000);
 		let yellow = |cx: &mut UiCx<'_>| style(cx, 0x80007fd9);
@@ -528,20 +532,20 @@ impl EspionageState {
 			let f = font(cx, size);
 			cx.ui
 				.windows
-				.part_mut::<Form>(id)
+				.part_mut::<GraphicWindow>(id)
 				.surface
 				.set_font(cx.es, f, None, None, None);
 		};
 		let text = |cx: &mut UiCx<'_>, at: &[u8], x: i32, y: i32| {
 			let at = civ3_base::text::cstr::view(at);
-			Surface::draw_text(cx, surface, at, x as u32, y as u32, at.len() as i32) as i32
+			Buffer::draw_text(cx, surface, at, x as u32, y as u32, at.len() as i32) as i32
 		};
 		let label_text = |cx: &mut UiCx<'_>, offset: u32, x: i32, y: i32| {
 			label_or_none(cx, offset).map_or(x, |at| text(cx, &at, x, y))
 		};
 		let text_at = |cx: &mut UiCx<'_>, with, at: &[u8], x: i32, y: i32| {
 			let at = civ3_base::text::cstr::view(at);
-			Surface::draw_text_at(cx, surface, with, at, x as u32, y as u32, at.len() as i32);
+			Buffer::draw_text_at(cx, surface, with, at, x as u32, y as u32, at.len() as i32);
 		};
 		let draw_sprite = |cx: &mut UiCx<'_>, sprite: SpriteRef, x: i32, y: i32| {
 			crate::controls::button_input::draw_sprite(cx, sprite, surface, x, y);
@@ -556,7 +560,7 @@ impl EspionageState {
 		let (w, h) = (screen_w(cx) as u32, screen_h(cx) as u32);
 		cx.engine(|calls, _| {
 			calls.with_surface(hit, |calls, s| {
-				s.fill(SurfaceOwner::es(calls), 0, 0, w, h, 0xff)
+				s.fill(BufferOwner::es(calls), 0, 0, w, h, 0xff)
 			})
 		});
 		black(cx);
@@ -564,7 +568,7 @@ impl EspionageState {
 		let title_font = font(cx, 0x18);
 		if let Some(title) = label_or_none(cx, 0xba0) {
 			let title = civ3_base::text::cstr::view(&title).to_vec();
-			Surface::draw_text_centered_at_with_font(
+			Buffer::draw_text_centered_at_with_font(
 				cx,
 				surface,
 				title_font,
@@ -580,7 +584,7 @@ impl EspionageState {
 		label_text(cx, 0xbac, x0 + 0x2c7, y0 + 0x55);
 		label_text(cx, 0xbb0, x0 + 0x2c7, y0 + 0x1f4);
 		cx.es.temp_str.data_mut()[0] = 0;
-		let name = Player::civ_formal_name(&mut cx.rules(), mine);
+		let name = Leader::civ_formal_name(&mut cx.rules(), mine);
 		cx.es.temp_str.append(&name);
 		cx.es.temp_str.append(STR_SPACE.get());
 		cx.es.temp_str.append(STR_HYPHEN);
@@ -606,7 +610,7 @@ impl EspionageState {
 		yellow(cx);
 		let after = label_text(cx, 0xbb8, lines_x, y0 + 0x249);
 		white(cx);
-		let knows = Player::knows_tech_with_flags(cx.gs, mine, 1);
+		let knows = Leader::has_tech_flag(cx.gs, mine, 1);
 		label_text(cx, yes_no(knows), after + 6, y0 + 0x249);
 		yellow(cx);
 		label_text(cx, 0xbbc, lines_x, y0 + 0x262);
@@ -616,7 +620,7 @@ impl EspionageState {
 		yellow(cx);
 		let after_2 = label_text(cx, 0xbc0, lines_x, y0 + 0x27b);
 		white(cx);
-		let has = Player::count_wonders_with_small_flag(cx.gs, mine, 0x80, None) != 0;
+		let has = Leader::count_wonders_with_small_flag(cx.gs, mine, 0x80, None) != 0;
 		label_text(cx, yes_no(has), after_2 + 6, y0 + 0x27b);
 		yellow(cx);
 		let after_3 = label_text(cx, 0xbc4, lines_x, y0 + 0x294);
@@ -633,7 +637,7 @@ impl EspionageState {
 		// The civilizations' rows: as many as the players but the player and
 		// the barbarians, of which it shows ten.
 		let others = |cx: &UiCx<'_>| {
-			civ3_game::city::city_queries::count_bits(cx.gs.game.player_bits) as i32 - 2
+			civ3_game::city::city_queries::count_bits(cx.gs.game.active_players) as i32 - 2
 		};
 		let pedia = cx.ui.civilopedia.id;
 		let first = screen(cx, id).first_shown[0];
@@ -656,7 +660,7 @@ impl EspionageState {
 			}
 			let civ = screen(cx, id).civs[k as usize];
 			let race = cx.gs.players[civ as usize].race;
-			let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
+			let link = Civilopedia::entry_index(cx.ui, pedia, race, 0xc);
 			Civilopedia::draw_entry_icon(cx, link, x + 6, y + 6, id);
 			let name = Civilopedia::entry_name(cx, pedia, link).unwrap_or_default();
 			let with = font(cx, 0x10);
@@ -680,7 +684,7 @@ impl EspionageState {
 			let x = agent_x + if k != 0 { 0x7d } else { 0 };
 			let s = screen(cx, id);
 			let (selected, hover, agent) = (s.selected, s.hover, s.agent);
-			if selected != -1 && Espionage::can_run_mission(cx.gs, mine, k) != 0 {
+			if selected != -1 && Espionage::is_available(cx.gs, mine, k) != 0 {
 				yellow(cx);
 				draw_sprite(
 					cx,
@@ -724,7 +728,7 @@ impl EspionageState {
 			} else {
 				civ
 			};
-			Espionage::can_run(cx.gs, mine, k, m, target)
+			Espionage::can_perform_mission(cx.gs, mine, k, m, target)
 		};
 		for m in 0..9 {
 			let y = y0 + 0xa1 + m * (sprite_height(cx, buttons[3]) + 8);
@@ -801,7 +805,7 @@ impl EspionageState {
 				city_id += 1;
 				continue;
 			};
-			let state = EspionageState::city_state(cx, id, at, row);
+			let state = EspionageWindow::city_state(cx, id, at, row);
 			draw_sprite(cx, cities[state as usize].0, x, y);
 			if state != 3 {
 				draw_keyed(cx, cities[0].0, hit, x, y, row + 0x29);
@@ -883,11 +887,11 @@ impl EspionageState {
 	/// was shown, its sound, and its surface, sprites and buttons released.
 	pub fn close_screen(cx: &mut UiCx<'_>, id: WindowId) {
 		let shown = Window::shown(cx, id) != 0;
-		window_close(cx, id);
+		window_hide(cx, id);
 		let bars = screen(cx, id).bars;
-		dispatch::close(cx, bars[0].id);
+		dispatch::hide(cx, bars[0].id);
 		screen_mut(cx, id).first_shown[0] = 0;
-		dispatch::close(cx, bars[1].id);
+		dispatch::hide(cx, bars[1].id);
 		screen_mut(cx, id).first_shown[1] = 0;
 		if !shown {
 			return;
@@ -905,7 +909,7 @@ impl EspionageState {
 			.collect();
 		let (ok, close, background) = (s.ok_button.id, s.close_button.id, s.background);
 		let mut surface = std::mem::take(&mut cx.es.surfaces[hit]);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		cx.es.surfaces[hit] = surface;
 		for sprite in released {
 			release_sprite(cx, sprite);
@@ -913,7 +917,7 @@ impl EspionageState {
 		dispatch::reset(cx, ok);
 		dispatch::reset(cx, close);
 		release_sprite(cx, background);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// A button (slot 0xd4): OK (0) and the close (-1) leave.
@@ -922,14 +926,14 @@ impl EspionageState {
 			return;
 		}
 		screen_mut(cx, id).open = 0;
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 	}
 
 	/// A key (slot 0x8c): Return and Escape leave.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) {
 		if key == 0xd || key == 0x1b {
 			screen_mut(cx, id).open = 0;
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 		}
 	}
 
@@ -937,7 +941,7 @@ impl EspionageState {
 	/// row shown.
 	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) {
 		screen_mut(cx, id).first_shown[bar as usize] = position;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The wheel (slot 0x64), over the civilizations' or the cities' list
@@ -978,7 +982,7 @@ impl EspionageState {
 		}
 		screen_mut(cx, id).first_shown[bar] = position;
 		ScrollBar::set_position(cx, bars[bar].id, position);
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// A move (slot 0x6c): the control under it, the city cursor and the
@@ -989,7 +993,9 @@ impl EspionageState {
 		hover_at(cx, id, x, y);
 		let now = screen(cx, id).hover;
 		if over_missions(x, y, x0, y0) || (now != before && now != -1 && now < 0x20) {
-			if cx.gs.game.preferences & 0x80000 != 0 && screen(cx, id).cursor_set == 0 {
+			if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR != 0
+				&& screen(cx, id).cursor_set == 0
+			{
 				let image = cx.ui.cursor_sprites[CITY_CURSOR_INDEX];
 				let (hot_x, hot_y) = (
 					cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
@@ -999,11 +1005,11 @@ impl EspionageState {
 				screen_mut(cx, id).cursor_set = 1;
 			}
 		} else if !(0..=0x20).contains(&now) && screen(cx, id).cursor_set != 0 {
-			Window::set_cursor(cx, id, 0x7f00);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 			screen_mut(cx, id).cursor_set = 0;
 		}
 		if before != now {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 	}
 
@@ -1015,7 +1021,7 @@ impl EspionageState {
 		let pedia = cx.ui.civilopedia.id;
 		if over_missions(x, y, x0, y0) {
 			let entry = Civilopedia::find_key(cx, pedia, STR_GCON_ESPIONAGE_MISSIONS);
-			Civilopedia::show_entry(cx, pedia, entry, true);
+			Civilopedia::view_entry(cx, pedia, entry, true);
 		}
 		let hover = screen(cx, id).hover;
 		if hover == -1 || hover >= 0x20 {
@@ -1023,8 +1029,8 @@ impl EspionageState {
 		}
 		let civ = screen(cx, id).civs[hover as usize];
 		let race = cx.gs.players[civ as usize].race;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
-		Civilopedia::show_entry(cx, pedia, link, true);
+		let link = Civilopedia::entry_index(cx.ui, pedia, race, 0xc);
+		Civilopedia::view_entry(cx, pedia, link, true);
 	}
 
 	/// A left release (slot 0x74): the control under it chosen; the go
@@ -1079,10 +1085,10 @@ impl EspionageState {
 			screen_mut(cx, id).level = hit - 0x38;
 		}
 		if !(0x3b..0x3d).contains(&hit) {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return;
 		}
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 		if hit == 0x3b {
 			let s = screen(cx, id);
 			let (target, chosen, level, mission, agent) =
@@ -1092,13 +1098,20 @@ impl EspionageState {
 				&& player_in_game(cx.gs, cx.gs.players[chosen as usize].id)
 				&& city.is_some_and(|city| i32::from(cx.gs.cities[city].owner) == chosen)
 			{
-				let choice = EspionageChoice {
+				let choice = EspionageMissionDetails {
 					city: target,
 					level,
 				};
 				let mine = screen_player(cx);
 				let slot = i32::from(agent != 0);
-				Espionage::start(&mut cx.rules(), mine, slot, mission, chosen, Some(choice));
+				Espionage::start_mission(
+					&mut cx.rules(),
+					mine,
+					slot,
+					mission,
+					chosen,
+					Some(choice),
+				);
 			}
 		}
 		if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && hit == 0x3b {
@@ -1116,7 +1129,7 @@ impl EspionageState {
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		EspionageState::destruct(cx, id);
+		EspionageWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -1124,14 +1137,14 @@ impl EspionageState {
 
 	/// The same from the second base's vtable (0x66c5cc, slot 0xc).
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		EspionageState::delete_instance(cx, id, free);
+		EspionageWindow::delete_instance(cx, id, free);
 	}
 }
 
 /// A sprite of the screen's released.
 fn release_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.release(cx.es);
+	lent.close(cx.es);
 	cx.es.sprites[sprite.0] = lent;
 }
 
@@ -1157,7 +1170,7 @@ pub fn player_knows_building_with_flags(gs: &GameState, player: i32, flags: u32)
 		}
 		let known = gs
 			.game
-			.per_tech_1
+			.players_with_tech
 			.as_ref()
 			.and_then(|bits| bits.get(tech as u32 as usize))
 			.copied()
@@ -1168,5 +1181,5 @@ pub fn player_knows_building_with_flags(gs: &GameState, player: i32, flags: u32)
 
 /// The scroll bars forward their notice to slot 0xe4 of the same window.
 pub fn window_scroll_notice(cx: &mut UiCx<'_>, id: WindowId, bar: u32, position: u32) -> u32 {
-	dispatch::scroll_tracked(cx, id, bar as i32, position as i32)
+	dispatch::on_scrolled(cx, id, bar as i32, position as i32)
 }

@@ -1,5 +1,5 @@
 //! The popup that the lobby shows while it connects to GameSpy (the global
-//! `gamespy_connecting`): "Attempting to Connect to GameSpy." and the
+//! `game_spy_window`): "Attempting to Connect to GameSpy." and the
 //! seconds left of two minutes, with a cancel button. The connect's
 //! callback ends it, as do a connection, the time running out, ESC and the
 //! button. GameSpy is dropped (`libs::gamespy`): its connect fails on the
@@ -10,21 +10,21 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::GamespyConnecting` (vtables gamespy_connecting_vtable,
-/// 0x0066ccf0, and its surface's gamespy_connecting_surface_vtable,
+/// `GameSpyWin` (vtables game_spy_window_vtable,
+/// 0x0066ccf0, and its surface's game_spy_window_surface_vtable,
 /// 0x0066ccdc), 0xcec bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct GamespyConnecting {
+pub struct GameSpyWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	#[hash(skip)]
-	pub cancel_button: Embedded<Button>,
+	pub cancel_button: Embedded<FlatButton>,
 	/// 0xc48, the button's images
 	#[hash(skip)]
 	pub cancel_sprites: [Held<Sprite>; 3],
@@ -44,18 +44,18 @@ pub struct GamespyConnecting {
 	pub success: i32,
 }
 
-impl GamespyConnecting {
+impl GameSpyWindow {
 	pub const SIZE: u32 = 0xcec;
 	/// The seconds it waits for the connect.
 	pub const TIMEOUT: i32 = 120;
 }
 
-impl WindowClass for GamespyConnecting {
-	const CLASS: ClassId = ClassId::GamespyConnecting;
+impl WindowClass for GameSpyWindow {
+	const CLASS: ClassId = ClassId::GameSpyWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
-			cancel_button: windows.make::<Button>(es),
+			form: GraphicWindow::zeroed(windows, es),
+			cancel_button: windows.make::<FlatButton>(es),
 			cancel_sprites: std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default()))),
 			rect: UiRect::default(),
 			started: 0,

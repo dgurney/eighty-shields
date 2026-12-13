@@ -4,12 +4,12 @@
 use civ3_base::x86::bit;
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{Citizen, City, CityRef};
-use crate::id_list::IdList;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{GameState, find_city, scenario};
 use crate::tile::MapBuildingRef;
+use crate::trash_array::TrashArray;
 use crate::unit::{Unit, UnitRef};
 
 /// The cities of the player of id `id`, in the city list's order.
@@ -32,7 +32,7 @@ pub(crate) fn units(gs: &GameState) -> impl Iterator<Item = &Unit> {
 /// the original reads past them.
 pub(crate) fn tech_mask(gs: &GameState, tech: i32) -> u32 {
 	gs.game
-		.per_tech_1
+		.players_with_tech
 		.as_deref()
 		.and_then(|masks| masks.get(usize::try_from(tech).ok()?))
 		.map_or(0, |&mask| mask as u32)
@@ -59,24 +59,24 @@ pub(crate) fn array_at_mut<T>(array: Option<&mut [T]>, i: i32) -> Option<&mut T>
 
 /// A great wonder is obsolete for a player that knows its obsolete_by tech,
 /// which the tech count is never.
-fn obsolete(gs: &GameState, p: &Player, b: &Building) -> bool {
+fn obsolete(gs: &GameState, p: &Leader, b: &Building) -> bool {
 	let tech = b.obsolete_by;
 	tech != -1 && tech != gs.scenario.tech_count && knows(gs, bit(p.id), tech)
 }
 
 /// The building's government is any, or the player's.
-fn allowed(p: &Player, b: &Building) -> bool {
+fn allowed(p: &Leader, b: &Building) -> bool {
 	let required = b.required_government;
 	required == -1 || required == p.government
 }
 
 fn great_wonder_city(gs: &GameState, building: i32) -> Option<CityRef> {
-	find_city(gs, gs.game.wonder_city(building))
+	find_city(gs, gs.game.wonder_location(building))
 }
 
 /// The city of the player's small wonder; a player without the array has it
 /// in none.
-fn small_wonder_city(gs: &GameState, p: &Player, building: i32) -> Option<CityRef> {
+fn small_wonder_city(gs: &GameState, p: &Leader, building: i32) -> Option<CityRef> {
 	find_city(
 		gs,
 		array_at(p.small_wonder_cities.as_deref(), building).unwrap_or(-1),
@@ -85,7 +85,7 @@ fn small_wonder_city(gs: &GameState, p: &Player, building: i32) -> Option<CityRe
 
 /// Whether a wonder's city counts: the player's (its owner's byte against
 /// the whole id), and `only` unless that is none.
-fn counts(gs: &GameState, p: &Player, city: Option<CityRef>, only: Option<CityRef>) -> bool {
+fn counts(gs: &GameState, p: &Leader, city: Option<CityRef>, only: Option<CityRef>) -> bool {
 	city.is_some_and(|c| {
 		(only.is_none() || Some(c) == only) && u32::from(gs.cities[c].owner) == p.id as u32
 	})
@@ -96,15 +96,15 @@ fn counts(gs: &GameState, p: &Player, city: Option<CityRef>, only: Option<CityRe
 pub(crate) fn landmass_at(gs: &GameState, x: i32, y: i32) -> i16 {
 	let map = &gs.scenario.map;
 	let t = map.tile(gs, map.tile_index(x, y));
-	gs.tiles[t].landmass()
+	gs.tiles[t].continent()
 }
 
 /// The player's colonies, airbases or radar towers on a landmass: their
 /// list's objects of its own (the owner's byte against the whole id).
 fn buildings_on(
 	gs: &GameState,
-	p: &Player,
-	buildings: &IdList<MapBuildingRef>,
+	p: &Leader,
+	buildings: &TrashArray<MapBuildingRef>,
 	landmass: i32,
 ) -> i32 {
 	(0..=buildings.last)
@@ -122,7 +122,7 @@ fn buildings_on(
 /// civilization other than the owner.
 pub(crate) fn owner_seen_by(gs: &GameState, id: i32, u: UnitRef) -> i32 {
 	let owner = gs.units[u].owner;
-	if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+	if Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
 		&& id != -1
 		&& id != 0
 		&& id != owner
@@ -133,7 +133,7 @@ pub(crate) fn owner_seen_by(gs: &GameState, id: i32, u: UnitRef) -> i32 {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Whether it knows a tech: -1, no tech, it does, and the tech count,
 	/// none, it does not.
 	pub fn has_tech(gs: &GameState, player: i32, tech: i32) -> bool {
@@ -154,8 +154,8 @@ impl Player {
 		if o.id == 0 || other == id {
 			return;
 		}
-		o.relations[id as usize][Player::AGGRESSION as usize] += n;
-		o.relations[id as usize][Player::AGGRESSION_NOW as usize] += n;
+		o.relations[id as usize][Leader::AGGRESSION as usize] += n;
+		o.relations[id as usize][Leader::AGGRESSION_NOW as usize] += n;
 	}
 
 	/// n units of a type lost: its count of each of the first twenty
@@ -171,20 +171,16 @@ impl Player {
 		}
 	}
 
-	/// Whether it knows a tech whose flags include all of `flags`. The tech
-	/// count and the records are read once, before the loop.
-	pub fn knows_tech_with_flags(gs: &GameState, player: i32, flags: u32) -> bool {
+	/// `Leader::has_tech_flag` requires all the bits on a single known tech.
+	pub fn has_tech_flag(gs: &GameState, player: i32, flags: u32) -> bool {
 		let id = gs.players[player as usize].id;
 		(0..gs.scenario.tech_count)
 			.any(|i| scenario::tech(gs, i).flags & flags == flags && knows(gs, bit(id), i))
 	}
 
-	/// How many of its cities, or `city` alone unless it is none, have a
-	/// wonder or a small wonder whose wonder_flags have one of `flags`, of
-	/// the buildings its government may have. A building that is a great
-	/// wonder takes the first branch, whatever its small wonder bit, and
-	/// only there do obsolete wonders not count; the original tests the
-	/// government a second time there, against the same value.
+	/// `Leader::hasWonderAbility` counts matching wonders, optionally in
+	/// one city. A building flagged as both a great and a small wonder
+	/// follows the great wonder branch, which excludes obsolete wonders.
 	pub fn count_wonders_with_flag(
 		gs: &GameState,
 		player: i32,
@@ -215,8 +211,8 @@ impl Player {
 		count
 	}
 
-	/// The same of small_wonder_flags: here a small wonder's bit takes the
-	/// first branch, and obsolete great wonders count too.
+	/// `Leader::hasSmallWonderAbility` checks `small_wonder_flags`, gives
+	/// the small wonder bit priority, and counts obsolete great wonders too.
 	pub fn count_wonders_with_small_flag(
 		gs: &GameState,
 		player: i32,
@@ -290,22 +286,33 @@ impl Player {
 		total
 	}
 
-	/// Its units in a state (Unit::State) at (x, y).
-	pub fn units_in_state_at(gs: &GameState, player: i32, state: i32, x: i32, y: i32) -> i32 {
+	/// LeaderAI::AI_getNumUnitsWithOrdersAt checks both coordinates.
+	pub fn ai_num_units_with_orders_at(
+		gs: &GameState,
+		player: i32,
+		orders: i32,
+		x: i32,
+		y: i32,
+	) -> i32 {
 		let id = gs.players[player as usize].id;
 		units(gs)
-			.filter(|u| u.owner == id && u.x == x && u.y == y && u.state == state)
+			.filter(|u| u.owner == id && u.x == x && u.y == y && u.orders == orders)
 			.count() as i32
 	}
 
-	/// Its units in a state on a landmass.
-	pub fn units_in_state_on(gs: &GameState, player: i32, state: i32, landmass: i32) -> i32 {
+	/// LeaderAI::AI_getNumUnitsWithOrdersOnCont also counts units at sea.
+	pub fn ai_num_units_with_orders_on_continent(
+		gs: &GameState,
+		player: i32,
+		orders: i32,
+		landmass: i32,
+	) -> i32 {
 		let id = gs.players[player as usize].id;
 		units(gs)
 			.filter(|u| {
 				u.owner == id
 					&& i32::from(landmass_at(gs, u.x, u.y)) == landmass
-					&& u.state == state
+					&& u.orders == orders
 			})
 			.count() as i32
 	}
@@ -322,8 +329,8 @@ impl Player {
 	/// The players 1 to 31 in the game, but itself, with cities on a
 	/// landmass. Its own index stands for it, not its id.
 	pub fn rivals_on_landmass(gs: &GameState, player: i32, landmass: i32) -> i32 {
-		let in_game = gs.game.player_bits;
-		(1..Player::COUNT as i32)
+		let in_game = gs.game.active_players;
+		(1..Leader::COUNT as i32)
 			.filter(|&q| {
 				let other = &gs.players[q as usize];
 				in_game & bit(other.id) != 0
@@ -368,12 +375,12 @@ impl Player {
 	/// Whether a unit is hostile to it: it is at war with the unit's owner as
 	/// it sees it, or has contact bit 0x20 with them. The original inlines
 	/// the owner as it sees it twice, asking the ability each time.
-	pub fn is_hostile_unit(gs: &GameState, player: i32, u: UnitRef) -> bool {
+	pub fn at_war_or_surprise_attack_unit(gs: &GameState, player: i32, u: UnitRef) -> bool {
 		let p = &gs.players[player as usize];
 		if p.at_war[owner_seen_by(gs, p.id, u) as usize] != 0 {
 			return true;
 		}
-		p.contact[owner_seen_by(gs, p.id, u) as usize] & Player::WAR_PLOTTED != 0
+		p.contact[owner_seen_by(gs, p.id, u) as usize] & Leader::WAR_PLOTTED != 0
 	}
 }
 
@@ -395,7 +402,7 @@ fn has_tech_for_mask(gs: &GameState, tech: i32, mask: impl FnOnce() -> u32) -> b
 /// so the bit is always the barbarians'.
 pub fn viewer_has_tech(gs: &GameState, viewer: i32, tech: i32) -> bool {
 	if viewer != -1 {
-		return Player::has_tech(gs, viewer, tech);
+		return Leader::has_tech(gs, viewer, tech);
 	}
 	const SOUND_PROPERTIES_5: u32 = 0;
 	has_tech_for_mask(gs, tech, || 1u32 << (SOUND_PROPERTIES_5 & 31))

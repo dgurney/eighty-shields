@@ -2,23 +2,23 @@
 
 use civ3_base::x86::bit;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::{Surface, SurfaceClass, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferClass, BufferOwner};
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::leader::Leader;
+use civ3_game::biq::leader::LeaderInfo;
 use civ3_game::game::{Game, clamp_int};
-use civ3_game::new_game::CustomLeader;
+use civ3_game::new_game::CustomLeaderInfo;
 use civ3_game::state::{labels, scenario};
 
 use crate::art_loader::{destruct_sprite, release_sprite};
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_box::list_part_set_fonts;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, ModalPoll, SurfaceAt};
-use crate::engine::window::message_pump::pump_messages_idle;
-use crate::picker::{Picker, PickerClass, PickerRef};
-use crate::player_setup::{PlayerSetup, PlayerSetupPicker};
+use crate::engine::form::{GraphicWindow, ModalPoll, SurfaceAt};
+use crate::engine::window::message_pump::do_all_tasks;
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
+use crate::player_setup::{PlayerSetup, PlayerSetupComboBox};
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
@@ -44,7 +44,7 @@ pub(crate) fn difficulty_count(cx: &UiCx<'_>) -> i32 {
 
 /// The scenario's leader `k`; none past its table, which the original reads
 /// past where a scenario's map has more players than leaders.
-pub(crate) fn leader_at<'a>(cx: &'a UiCx<'_>, k: i32) -> Option<&'a Leader> {
+pub(crate) fn leader_at<'a>(cx: &'a UiCx<'_>, k: i32) -> Option<&'a LeaderInfo> {
 	cx.gs
 		.scenario
 		.leaders
@@ -93,33 +93,33 @@ pub(crate) fn label(cx: &UiCx<'_>, offset: u32) -> Option<Vec<u8>> {
 }
 
 /// The picker of the screen's other player `k`.
-pub(crate) fn picker(cx: &UiCx<'_>, id: WindowId, k: i32) -> PickerRef {
+pub(crate) fn picker(cx: &UiCx<'_>, id: WindowId, k: i32) -> ComboBoxRef {
 	setup(cx, id).pickers[k as usize].picker
 }
 
 /// A player setup picker's own fields.
-pub(crate) fn picker_fields<'a>(cx: &'a UiCx<'_>, p: PickerRef) -> &'a PlayerSetupPicker {
+pub(crate) fn picker_fields<'a>(cx: &'a UiCx<'_>, p: ComboBoxRef) -> &'a PlayerSetupComboBox {
 	match &cx.ui.windows.pickers[p].class {
-		PickerClass::PlayerSetupPicker(own) => own,
+		ComboBoxClass::PlayerSetupComboBox(own) => own,
 		_ => panic!("{p:?} is no player setup picker"),
 	}
 }
 
 pub(crate) fn picker_fields_mut<'a>(
 	cx: &'a mut UiCx<'_>,
-	p: PickerRef,
-) -> &'a mut PlayerSetupPicker {
+	p: ComboBoxRef,
+) -> &'a mut PlayerSetupComboBox {
 	match &mut cx.ui.windows.pickers[p].class {
-		PickerClass::PlayerSetupPicker(own) => own,
+		ComboBoxClass::PlayerSetupComboBox(own) => own,
 		_ => panic!("{p:?} is no player setup picker"),
 	}
 }
 
 /// The fonts of a picker's drop list and field: the 14's.
-pub(crate) fn picker_fonts(cx: &mut UiCx<'_>, p: PickerRef) {
+pub(crate) fn picker_fonts(cx: &mut UiCx<'_>, p: ComboBoxRef) {
 	let (drop, field) = {
 		let base = &cx.ui.windows.pickers[p].picker;
-		(base.drop_list.id, base.field.id)
+		(base.list_box.id, base.top_bar.id)
 	};
 	let list_font = font_get(cx, 0xe, 0);
 	list_part_set_fonts(cx, drop, list_font, None, None);
@@ -127,24 +127,24 @@ pub(crate) fn picker_fonts(cx: &mut UiCx<'_>, p: PickerRef) {
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(field)
+		.part_mut::<GraphicWindow>(field)
 		.surface
 		.set_font(es, main_font, None, None, None);
 }
 
-impl PlayerSetupPicker {
+impl PlayerSetupComboBox {
 	/// Its constructor (0x005814f0): its picker's, then its vtable.
-	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		Picker::construct(cx, picker);
+	pub fn construct(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		ComboBox::construct(cx, picker);
 		cx.ui.windows.pickers[picker].picker.vtable =
-			civ3_base::vtable!(PLAYER_SETUP_PICKER_VTABLE);
+			civ3_base::vtable!(PLAYER_SETUP_COMBO_BOX_VTABLE);
 	}
 
 	/// Its destructor: its vtable, then its picker's.
-	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn destruct(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		cx.ui.windows.pickers[picker].picker.vtable =
-			civ3_base::vtable!(PLAYER_SETUP_PICKER_VTABLE);
-		Picker::destruct(cx, picker);
+			civ3_base::vtable!(PLAYER_SETUP_COMBO_BOX_VTABLE);
+		ComboBox::destruct(cx, picker);
 	}
 }
 
@@ -152,7 +152,11 @@ impl PlayerSetup {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PLAYER_SETUP_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(PLAYER_SETUP_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
@@ -180,7 +184,7 @@ impl PlayerSetup {
 	/// head, its sprites, its four buttons, its hit map and its 32
 	/// pickers), then no civilizations free yet.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		PlayerSetup::set_class(cx, id);
 		let (leader_surface, sprites, buttons, hit_map, pickers) = {
 			let s = setup(cx, id);
@@ -192,7 +196,7 @@ impl PlayerSetup {
 				s.pickers.map(|p| p.picker),
 			)
 		};
-		let made = Surface::new(cx);
+		let made = Buffer::new(cx);
 		cx.es.surfaces[leader_surface] = made;
 		let mut leader = setup(cx, id).leader.clone();
 		leader.construct(cx);
@@ -201,12 +205,12 @@ impl PlayerSetup {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
 		for button in buttons {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
-		let made = Surface::new(cx);
+		let made = Buffer::new(cx);
 		cx.es.surfaces[hit_map] = made;
 		for p in pickers {
-			PlayerSetupPicker::construct(cx, p);
+			PlayerSetupComboBox::construct(cx, p);
 		}
 		setup_mut(cx, id).free_civs = None;
 	}
@@ -225,11 +229,11 @@ impl PlayerSetup {
 			)
 		};
 		for p in pickers.into_iter().rev() {
-			PlayerSetupPicker::destruct(cx, p);
+			PlayerSetupComboBox::destruct(cx, p);
 		}
 		cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| s.destruct(calls));
 		for button in buttons.into_iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
 		for sprite in sprites.into_iter().rev() {
 			destruct_sprite(cx, sprite);
@@ -240,7 +244,7 @@ impl PlayerSetup {
 		cx.with_surface(SurfaceAt::Engine(leader_surface), |calls, s| {
 			s.destruct(calls)
 		});
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its deleting
@@ -262,25 +266,25 @@ impl PlayerSetup {
 	/// (the second player's first) and the custom leader `leader`: its art
 	/// for a new game's or a scenario's settings, opened and run with its
 	/// leader animated (player_setup_animate); the scenario's players put
-	/// in their places (PlayerSetup::place_players); then its choices kept
+	/// in their places (PlayerSetup::process_opponents); then its choices kept
 	/// in the game and the new game's settings, the leader copied back, and
 	/// its art let go of: the player's civilization and whether it was
 	/// accepted. The screen holds the caller's `civs` while
 	/// it runs (the original keeps its address), and gives them back after
 	/// placing the players.
-	pub fn run_setup(
+	pub fn show(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		civs: &mut [i32],
-		leader: &mut CustomLeader,
+		leader: &mut CustomLeaderInfo,
 		new_game: u8,
 	) -> (i32, bool) {
 		cx.ui.player_setup_current = Some(id);
 		let s = setup_mut(cx, id);
 		s.civs = Some(civs.to_vec());
 		s.custom_leader = leader.clone();
-		PlayerSetup::load_art(cx, id, new_game);
-		window_open(cx, id, 0);
+		PlayerSetup::init(cx, id, new_game);
+		window_show(cx, id, 0);
 		let s = setup(cx, id);
 		for b in [
 			s.back_button.id,
@@ -288,11 +292,11 @@ impl PlayerSetup {
 			s.description_button.id,
 			s.limits_button.id,
 		] {
-			dispatch::open(cx, b, 0);
+			dispatch::show(cx, b, 0);
 		}
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, Some(ModalPoll::PlayerSetupAnimate), None);
-		PlayerSetup::place_players(cx, id);
+		dispatch::set_modal(cx, id, 0, Some(ModalPoll::PlayerSetupAnimate), None);
+		PlayerSetup::process_opponents(cx, id);
 		civs.copy_from_slice(
 			setup(cx, id)
 				.civs
@@ -314,13 +318,13 @@ impl PlayerSetup {
 		settings.aggression = aggression;
 		game.turn_limit = clamp_int(if turn_limit != 0 { turn_limit } else { 0x21c }, 1, 1000);
 		game.victory_point_limit = or_else(victory[0], 50000);
-		game.unknown_340[0] = or_else(victory[1], 1);
-		game.unknown_340[1] = or_else(victory[2], 20000);
-		game.unknown_340[2] = or_else(victory[3], 100000);
-		game.unknown_340[3] = or_else(victory[4], 0x42);
-		game.unknown_340[4] = or_else(victory[5], 0x42);
+		game.victory_conditions[0] = or_else(victory[1], 1);
+		game.victory_conditions[1] = or_else(victory[2], 20000);
+		game.victory_conditions[2] = or_else(victory[3], 100000);
+		game.victory_conditions[3] = or_else(victory[4], 0x42);
+		game.victory_conditions[4] = or_else(victory[5], 0x42);
 		for k in 5..11 {
-			game.unknown_340[k] = victory[1 + k];
+			game.victory_conditions[k] = victory[1 + k];
 		}
 		game.gold_for_capture = victory[12];
 		game.flags = 0;
@@ -345,7 +349,7 @@ impl PlayerSetup {
 		s.fixed_players = 0;
 		let hit_map = s.hit_map.0;
 		cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
-			s.release_surface(calls.es());
+			s.close(calls.es());
 		});
 		let s = setup(cx, id);
 		let (frame, boxes, background) = (s.leader_frame.0, s.description_box, s.background.0);
@@ -355,11 +359,11 @@ impl PlayerSetup {
 		}
 		if setup(cx, id).civilization != civilization_count(cx) {
 			let mut art = setup(cx, id).leader.clone();
-			art.close(cx);
+			art.unload_flics(cx);
 			setup_mut(cx, id).leader = art;
 		}
 		release_sprite(cx, background);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 		cx.ui.player_setup_current = None;
 		(civilization, setup(cx, id).result == 0)
 	}
@@ -368,7 +372,7 @@ impl PlayerSetup {
 	/// the scenario's players swapped with them; and in a scenario of
 	/// several human leaders, a random civilization made one of theirs and
 	/// the scenario's leaders put in the screen's order (0x00584a50).
-	pub fn place_players(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn process_opponents(cx: &mut UiCx<'_>, id: WindowId) {
 		// The players moved up over the gaps: the first gap from the front
 		// takes the last player from the back, which the scenario swaps too
 		// (its players by their numbers, the human leader's skipped).
@@ -462,7 +466,7 @@ impl PlayerSetup {
 	/// random one where that is not playable or taken already, or none
 	/// past the seventh player without the setup's map of more than eight
 	/// (0x00582e50).
-	pub fn list_civs(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) {
+	pub fn init_opponents(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) {
 		let count = civilization_count(cx);
 		let civilization = setup(cx, id).civilization;
 		let mut taken = if civilization != count && civilization != 0 {
@@ -489,7 +493,7 @@ impl PlayerSetup {
 				if c != civilization_count(cx) && c != 0 {
 					taken |= cx.gs.civ_bit(c);
 				}
-			} else if k >= 7 && !Game::has_setup_kind(cx.gs, 2) {
+			} else if k >= 7 && !Game::is_mod(cx.gs, 2) {
 				set_civ_of(cx, id, k, 0);
 			} else {
 				set_civ_of(cx, id, k, civilization_count(cx));
@@ -565,7 +569,7 @@ impl PlayerSetup {
 
 	/// The rules (the new game's, or the scenario's where it has its own)
 	/// and the victory conditions, the scenario's (0x005858d0).
-	pub fn read_rules(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn setup_scenario_game_rules(cx: &mut UiCx<'_>, id: WindowId) {
 		let rules_of = &cx.gs.scenario.game_setup;
 		let settings = cx.gs.new_game.rules;
 		let rules = if rules_of.default_victory_conditions != 0 && rules_of.use_default_rules != 0 {
@@ -606,7 +610,7 @@ impl PlayerSetup {
 	/// The other players' pickers made, in columns of up to eight, each
 	/// with its civilization, random and none (0x00582f80); those the
 	/// scenario fixes disabled.
-	pub fn fill_lists(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn init_opponent_combo_boxes(cx: &mut UiCx<'_>, id: WindowId) {
 		let n = players(cx);
 		if n > 0 {
 			// Columns of up to eight, each as wide as 0x111 shares out, its
@@ -619,7 +623,7 @@ impl PlayerSetup {
 				let x = k / per_column * width + 0x295;
 				let y = k % per_column * row + 0x77;
 				let add = |cx: &mut UiCx<'_>, text: Option<Vec<u8>>, value: i32| {
-					Picker::add(cx, p, text.as_deref(), value);
+					ComboBox::add_item(cx, p, text.as_deref(), value);
 				};
 				let none = |cx: &mut UiCx<'_>| {
 					let text = label(cx, 0x354);
@@ -654,13 +658,13 @@ impl PlayerSetup {
 				own.x = x;
 				own.y = y;
 				own.height = 100;
-				Picker::create(cx, p, x, y, width, 100, Some(id), 0);
+				ComboBox::init(cx, p, x, y, width, 100, Some(id), 0);
 				// The drop list's row area, by its vbtable's third entry.
 				picker_fonts(cx, p);
-				Picker::reset(cx, p);
+				ComboBox::show(cx, p);
 				if has_human_leader(cx) && setup(cx, id).fixed_players & bit(k) != 0 {
-					Picker::enable(cx, p, 0);
-					Picker::close_field(cx, p);
+					ComboBox::enable(cx, p, 0);
+					ComboBox::hide(cx, p);
 				}
 			}
 		}
@@ -682,7 +686,7 @@ pub fn player_setup_animate(cx: &mut UiCx<'_>) -> u32 {
 		(s.leader_time, s.leader_surface.0)
 	};
 	let mut leader = setup(cx, id).leader.clone();
-	let time = leader.draw(cx, since, SurfaceAt::Engine(surface));
+	let time = leader.animate_head(cx, since, SurfaceAt::Engine(surface));
 	let s = setup_mut(cx, id);
 	s.leader = leader;
 	s.leader_time = time;
@@ -691,11 +695,11 @@ pub fn player_setup_animate(cx: &mut UiCx<'_>) -> u32 {
 			SurfaceAt::Engine(surface),
 			SurfaceAt::Form(id),
 			|calls, from, to| {
-				from.copy_at(calls.es(), Some(to), 0x19e, 0x19);
+				from.draw(calls.es(), Some(to), 0x19e, 0x19);
 			},
 		);
 	}
-	pump_messages_idle(cx);
-	dispatch::present(cx, id);
+	do_all_tasks(cx);
+	dispatch::update(cx, id);
 	1
 }

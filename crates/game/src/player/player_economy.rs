@@ -9,10 +9,10 @@ use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
-use crate::city::{City, CityRef};
+use crate::city::{City, CityRef, TradeBenefit};
 use crate::interface::{Popup, PopupKind};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_queries::{cities_of, units};
 use crate::state::{Cx, GameState, find_city, game, player, scenario};
 use crate::unit::Unit;
@@ -27,12 +27,8 @@ const SPLIT_OFFSET: i32 = 0x3039;
 const SPLIT_NONE_OFFSET: i32 = 0x8235;
 // The wonders' interest on the treasury: one in 20 of the gold for each, at
 // most 50.
-const TREASURY_INTEREST: u32 = 8;
 const INTEREST_DIVISOR: i32 = 20;
 const INTEREST_CAP: i32 = 50;
-// The commerce of a city's science and gold (net_commerce's kinds).
-const SCIENCE: i32 = 1;
-const GOLD_KIND: i32 = 2;
 // A city's order of an improvement, and the status bit that says it builds
 // capitalization (as city_set_production sets it).
 const ORDER_IMPROVEMENT: i32 = City::IMPROVEMENT;
@@ -145,7 +141,7 @@ fn commerce(gs: &GameState, id: i32) -> i32 {
 fn specialists_gold(gs: &mut GameState, id: i32) -> i32 {
 	let mut sum = 0;
 	each_city(gs, id, |gs, city| {
-		sum += City::specialist_commerce(gs, city, GOLD_KIND, false);
+		sum += City::specialist_benefit(gs, city, TradeBenefit::Tax, false);
 	});
 	sum
 }
@@ -158,9 +154,9 @@ fn upkeep(gs: &GameState, id: i32, gov: i32) -> i32 {
 }
 
 fn paid_to_others(gs: &GameState, p: i32) -> i32 {
-	let paid = &gs.players[p as usize].unknown_e30;
-	(1..Player::COUNT)
-		.filter(|&q| gs.game.player_bits & bit(player(gs, q).id) != 0)
+	let paid = &gs.players[p as usize].gold_per_turn_paid;
+	(1..Leader::COUNT)
+		.filter(|&q| gs.game.active_players & bit(player(gs, q).id) != 0)
 		.map(|q| paid[q as usize])
 		.sum()
 }
@@ -168,10 +164,10 @@ fn paid_to_others(gs: &GameState, p: i32) -> i32 {
 /// What the players in the game pay `p`, by their deals.
 fn paid_to(gs: &GameState, p: i32) -> i32 {
 	let id = id_of(gs, p);
-	(1..Player::COUNT)
+	(1..Leader::COUNT)
 		.map(|q| player(gs, q))
-		.filter(|other| gs.game.player_bits & bit(other.id) != 0)
-		.map(|other| other.unknown_e30[id as usize])
+		.filter(|other| gs.game.active_players & bit(other.id) != 0)
+		.map(|other| other.gold_per_turn_paid[id as usize])
 		.sum()
 }
 
@@ -180,7 +176,7 @@ fn interest(wonders: i32, treasury: i32) -> i32 {
 	((wonders * treasury) / INTEREST_DIVISOR).min(INTEREST_CAP)
 }
 
-impl Player {
+impl Leader {
 	/// The treasury set, none for less.
 	pub fn set_treasury(&mut self, amount: i32) {
 		(self.gold_key, self.gold_rest) = split_treasury(amount);
@@ -189,7 +185,7 @@ impl Player {
 	/// While a city builds capitalization (BLDG flag 0x80000), its status
 	/// bit 0x20 is set, else cleared; then its science goes to the research
 	/// and its gold to the treasury.
-	pub fn collect_income(gs: &mut GameState, player: i32) {
+	pub fn city_gold_and_science(gs: &mut GameState, player: i32) {
 		let id = id_of(gs, player);
 		let mut i = 0;
 		while i <= gs.city_list.last {
@@ -209,28 +205,28 @@ impl Player {
 			};
 			let bulbs = gs.players[player as usize].research_bulbs;
 			gs.players[player as usize].research_bulbs =
-				City::net_commerce(gs, city, SCIENCE, false) + bulbs;
-			let income = City::net_commerce(gs, city, GOLD_KIND, false);
+				City::commerce_benefit(gs, city, TradeBenefit::Science, false) + bulbs;
+			let income = City::commerce_benefit(gs, city, TradeBenefit::Tax, false);
 			let p = &mut gs.players[player as usize];
 			p.set_treasury(income + p.treasury());
 		}
 	}
 
 	/// Its cities' specialists' gold.
-	pub fn cities_gold(gs: &mut GameState, player: i32) -> i32 {
+	pub fn gold_from_tax_collectors(gs: &mut GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		specialists_gold(gs, id)
 	}
 
 	/// Its cities' corruption. The original leaves the player in ecx, which a
 	/// caller reads.
-	pub fn cities_corruption(gs: &GameState, player: i32) -> i32 {
+	pub fn total_corruption(gs: &GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		sum_cities(gs, id, |c| c.yields[City::CORRUPTION as usize])
 	}
 
 	/// The gold it pays the players in the game a turn.
-	pub fn gold_paid(gs: &GameState, player: i32) -> i32 {
+	pub fn payment_to_other_civs(gs: &GameState, player: i32) -> i32 {
 		paid_to_others(gs, player)
 	}
 
@@ -239,22 +235,23 @@ impl Player {
 	/// interest, less what it pays the players in the game, its cities'
 	/// science, luxury and corruption, and its units' and improvements'
 	/// maintenance under its government.
-	pub fn compute_income(gs: &mut GameState, player: i32) -> i32 {
+	pub fn net_gold_per_turn(gs: &mut GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		let yields = commerce(gs, id);
 		let paid_to_it = paid_to(gs, player);
-		let mut income = Player::cities_gold(gs, player) + paid_to_it;
+		let mut income = Leader::gold_from_tax_collectors(gs, player) + paid_to_it;
 		income += yields;
-		let wonders = Player::count_wonders_with_small_flag(gs, player, TREASURY_INTEREST, None);
+		let wonders =
+			Leader::count_wonders_with_small_flag(gs, player, Building::TREASURY_INTEREST, None);
 		income += interest(wonders, gs.players[player as usize].treasury());
 		let science_yield = sum_cities(gs, id, |c| c.yields[City::SCIENCE as usize]);
 		let luxury = sum_cities(gs, id, |c| c.yields[City::LUXURY as usize]);
 		let corruption = sum_cities(gs, id, |c| c.yields[City::CORRUPTION as usize]);
 		let gov = gs.players[player as usize].government;
-		let units = Player::units_maintenance(gs, player, gov);
-		let improvements = Player::improvements_maintenance(gs, player, gov);
-		let paid_to_others = &gs.players[player as usize].unknown_e30;
-		let paid: i32 = (1..Player::COUNT)
+		let units = Leader::unit_support_cost(gs, player, gov);
+		let improvements = Leader::city_maintenance_cost(gs, player, gov);
+		let paid_to_others = &gs.players[player as usize].gold_per_turn_paid;
+		let paid: i32 = (1..Leader::COUNT)
 			.filter(|&q| crate::player::player::in_game(gs, q as i32))
 			.map(|q| paid_to_others[q as usize])
 			.sum();
@@ -263,7 +260,7 @@ impl Player {
 
 	/// Its units a government keeps for free, with an AI's of its
 	/// difficulty.
-	pub fn free_unit_count(gs: &GameState, player: i32, gov: i32) -> i32 {
+	pub fn units_supported_for_free(gs: &GameState, player: i32, gov: i32) -> i32 {
 		free_units(gs, player, gov)
 	}
 
@@ -275,14 +272,14 @@ impl Player {
 
 	/// The support left over its units, none where they need more than it
 	/// has.
-	pub fn spare_unit_support(gs: &GameState, player: i32, gov: i32) -> i32 {
+	pub fn extra_free_units(gs: &GameState, player: i32, gov: i32) -> i32 {
 		let spare = free_of_maintenance(gs, player) + free_units(gs, player, gov)
 			- gs.players[player as usize].unit_count;
 		spare.max(0)
 	}
 
 	/// The gold its units cost a turn beyond those it keeps for free.
-	pub fn units_maintenance(gs: &GameState, player: i32, gov: i32) -> i32 {
+	pub fn unit_support_cost(gs: &GameState, player: i32, gov: i32) -> i32 {
 		unit_costs(gs, player, gov)
 	}
 
@@ -290,20 +287,20 @@ impl Player {
 	/// treasury empties, and at a difficulty above the first the unit its
 	/// slot 0x34 picks goes, which the screen's player is told of
 	/// (NOSUPPORT).
-	pub fn pay_unit_maintenance(cx: &mut Cx<'_>, player: i32) {
+	pub fn check_support(cx: &mut Cx<'_>, player: i32) {
 		let mut popup = Popup::new(cx, PopupKind::Shared);
-		pay_unit_maintenance(cx, &mut popup, player);
+		check_support(cx, &mut popup, player);
 		popup.release(cx);
 	}
 
 	/// Its cities' upkeep under a government that charges it.
-	pub fn improvements_maintenance(gs: &GameState, player: i32, gov: i32) -> i32 {
+	pub fn city_maintenance_cost(gs: &GameState, player: i32, gov: i32) -> i32 {
 		let id = id_of(gs, player);
 		upkeep(gs, id, gov)
 	}
 
 	/// Its cities' upkeep recomputed: each improvement it has, not obsolete.
-	pub fn recompute_maintenance(gs: &mut GameState, player: i32) {
+	pub fn recompute_all_maintenance(gs: &mut GameState, player: i32) {
 		let id = id_of(gs, player);
 		each_city(gs, id, |gs, city| {
 			gs.cities[city].upkeep = 0;
@@ -320,7 +317,7 @@ impl Player {
 
 	/// From a city the game's random number picks, the first of its own, in
 	/// the list's order round from there, that gives up a building.
-	pub fn sell_improvement(cx: &mut Cx<'_>, player: i32) -> bool {
+	pub fn destroy_random_improvement(cx: &mut Cx<'_>, player: i32) -> bool {
 		let id = id_of(cx.gs, player);
 		let count = (cx.gs.city_list.last + 1) as u32;
 		let start = (cx.gs.game.random.draw(count) as u32 & 0xFFFF) as i32;
@@ -329,7 +326,7 @@ impl Player {
 			let n = cx.gs.city_list.last + 1;
 			if let Some(city) = find_city(cx.gs, (i + start) % n)
 				&& owned(cx.gs, id, city)
-				&& City::destroy_building(cx, city, id)
+				&& City::destroy_random_improvement(cx, city, id)
 			{
 				return true;
 			}
@@ -342,10 +339,10 @@ impl Player {
 	/// recomputed after each; then the rates, if short of the whole, rise in
 	/// the order tax, science, luxury, each to the cap, a tenth at a time
 	/// with the cities recomputed.
-	pub fn limit_rates(gs: &mut GameState, player: i32) {
+	pub fn rate_upkeep(gs: &mut GameState, player: i32) {
 		let p = player as usize;
 		let cap = scenario::government(gs, gs.players[p].government).rate_cap;
-		let rates: [fn(&mut Player) -> &mut i32; 3] = [
+		let rates: [fn(&mut Leader) -> &mut i32; 3] = [
 			|pl| &mut pl.luxury_rate,
 			|pl| &mut pl.science_rate,
 			|pl| &mut pl.tax_rate,
@@ -354,7 +351,7 @@ impl Player {
 			let rate = rate_of(&mut gs.players[p]);
 			if *rate > cap {
 				*rate = cap;
-				Player::recompute_economy(gs, player);
+				Leader::all_base_compute(gs, player);
 			}
 		}
 		let pl = &gs.players[p];
@@ -371,42 +368,43 @@ impl Player {
 				return;
 			}
 			let id = pl.id;
-			each_city(gs, id, City::recompute_food_and_yields);
+			each_city(gs, id, City::base_compute);
 		}
 	}
 
-	/// Its cities' yields recomputed, by city_recompute_food_and_yields.
-	pub fn recompute_economy(gs: &mut GameState, player: i32) {
+	/// Its cities' yields recomputed, by city_base_compute.
+	pub fn all_base_compute(gs: &mut GameState, player: i32) {
 		let id = id_of(gs, player);
-		each_city(gs, id, City::recompute_food_and_yields);
+		each_city(gs, id, City::base_compute);
 	}
 
 	/// Its cities' yields recomputed, by
-	/// cities::recompute_yields_and_happiness.
-	pub fn recompute_gains(gs: &mut GameState, player: i32) {
+	/// City::city_yield.
+	pub fn all_city_yield(gs: &mut GameState, player: i32) {
 		let id = id_of(gs, player);
-		each_city(gs, id, City::recompute_yields_and_happiness);
+		each_city(gs, id, City::city_yield);
 	}
 
 	/// Its cities' commerce, corruption included (its GNP).
-	pub fn gnp(gs: &GameState, player: i32) -> i32 {
+	pub fn total_map_commerce(gs: &GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		commerce(gs, id)
 	}
 
 	/// Its gross income of a turn: its cities' commerce, what the players in
 	/// the game pay it, its cities' gold, and the wonders' interest.
-	pub fn total_income(gs: &mut GameState, player: i32) -> i32 {
+	pub fn total_income_per_turn(gs: &mut GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		let paid_to_it = paid_to(gs, player);
 		let income = commerce(gs, id) + paid_to_it + specialists_gold(gs, id);
-		let wonders = Player::count_wonders_with_small_flag(gs, player, TREASURY_INTEREST, None);
+		let wonders =
+			Leader::count_wonders_with_small_flag(gs, player, Building::TREASURY_INTEREST, None);
 		interest(wonders, gs.players[player as usize].treasury()) + income
 	}
 
 	/// What it pays a turn: its units' and improvements' maintenance under
 	/// its government, and what it pays the players in the game.
-	pub fn expenses(gs: &GameState, player: i32) -> i32 {
+	pub fn treasury_expenses_per_turn(gs: &GameState, player: i32) -> i32 {
 		let gov = gs.players[player as usize].government;
 		let units = unit_costs(gs, player, gov);
 		let id = id_of(gs, player);
@@ -414,8 +412,8 @@ impl Player {
 	}
 }
 
-/// The body of Player::pay_unit_maintenance, with the game's popup.
-fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
+/// The body of Leader::check_support, with the game's popup.
+fn check_support(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	let p = &cx.gs.players[player as usize];
 	let gov = p.government;
 	if p.city_count == 0 {
@@ -426,8 +424,8 @@ fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	let cost = support_of(cx.gs, p.id, gov).cost;
 	let units = p.unit_count;
 	let mut owed = (units
-		- Player::maintenance_free_units(cx.gs, player)
-		- Player::free_unit_count(cx.gs, player, gov))
+		- Leader::maintenance_free_units(cx.gs, player)
+		- Leader::units_supported_for_free(cx.gs, player, gov))
 		* cost;
 	if owed <= 0 {
 		return;
@@ -436,7 +434,7 @@ fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	if owed > treasury {
 		owed = treasury;
 		if cx.gs.players[player as usize].difficulty >= 1
-			&& let Some(u) = Player::unit_to_disband(cx.gs, player)
+			&& let Some(u) = Leader::ai_pick_unit_to_disband(cx.gs, player)
 		{
 			if cx.ui.screen_player() == cx.gs.players[player as usize].id {
 				let unit = &cx.gs.units[u];
@@ -447,7 +445,7 @@ fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 				};
 				text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 				let flag = if is_multiplayer(cx.gs) {
-					Popup::NOT_NOW
+					Popup::NONBLOCKING
 				} else {
 					0
 				};
@@ -456,9 +454,9 @@ fn pay_unit_maintenance(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 			}
 			if is_multiplayer(cx.gs) {
 				let id = cx.gs.units[u].id;
-				cx.ui.despawn(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
+				cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 			} else {
-				Unit::despawn(cx, u, 0, false, false, false, false, false, false);
+				Unit::kill(cx, u, 0, false, false, false, false, false, false);
 			}
 		}
 	}

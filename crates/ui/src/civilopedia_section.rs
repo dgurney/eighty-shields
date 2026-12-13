@@ -5,16 +5,16 @@
 
 use civ3_base::Fields;
 
-use crate::civilopedia::CivilopediaEntry;
-use crate::list_box::TaggedListBox;
+use crate::civilopedia::PediaItem;
+use crate::list_box::ClickOnlyListBox;
 use crate::windows::Embedded;
 
-/// A section's head (vtable civilopedia_section_vtable), 0x820 bytes, its
+/// A section's head (vtable pedia_menu_vtable), 0x820 bytes, its
 /// `record` the section's number (Civilopedia's sections).
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct CivilopediaSection {
-	pub entry: CivilopediaEntry,
+pub struct PediaMenu {
+	pub entry: PediaItem,
 	/// 0x12c, a bit for each kind of entry it lists
 	pub kinds: u32,
 	/// 0x130, the letter its list is at, where `paged`
@@ -30,9 +30,9 @@ pub struct CivilopediaSection {
 	pub chosen: i32,
 	/// 0x138, a window of its own, made with the head
 	#[hash(skip)]
-	pub list: Embedded<TaggedListBox>,
+	pub list: Embedded<ClickOnlyListBox>,
 }
 
-impl CivilopediaSection {
+impl PediaMenu {
 	pub const SIZE: u32 = 0x820;
 }

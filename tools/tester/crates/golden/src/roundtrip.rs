@@ -23,11 +23,11 @@ pub const ROUNDTRIP_RANGES: &[save::Unset] = &[
 	(b"GAME", 0x350, &[(0x254, 0x257)]),
 	// load_game (0x005920e0) recenters the map and recomputes the viewport.
 	(b"CNSL", 0xe4, &[(0xb4, 0xc3), (0xdc, 0xe3)]),
-	// rebuild_trade_network (0x005d2150) ignores enemy units on sea trade routes.
+	// setup_trade_network (0x005d2150) ignores enemy units on sea trade routes.
 	(b"CITY", 0x88, &[(0x7c, 0x7f)]),
 	// The trade rebuild calls recompute_happiness (0x004bcff0).
 	(b"CITY", 0x10, &[(0x00, 0x08)]),
-	// The map redraw replaces screen coordinates in draw_hud_icon (0x004b9c60).
+	// The map redraw replaces screen coordinates in draw_espionage_icons (0x004b9c60).
 	(b"CITY", 0x24, &[(0x00, 0x23)]),
 ];
 
@@ -62,7 +62,7 @@ pub struct BiqCounts {
 	pub resources: usize,
 	pub spaceship_parts: usize,
 	pub default_citizen: u32,
-	/// Luxury and strategic resources are rebuilt by trade_net::recompute_resources (0x0057e450).
+	/// Luxury and strategic resources are rebuilt by PathManager::recompute_all_trade (0x0057e450).
 	pub tradable: Vec<bool>,
 }
 
@@ -88,7 +88,7 @@ fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
 		let tag: [u8; 4] = biq[pos..pos + 4].try_into().ok()?;
 		pos += 4;
 		if &tag == b"FLAV" {
-			// FLAV has no per-record length prefix (`Flavors::read`, crates/game/src/biq/flavor.rs):
+			// FLAV has no per-record length prefix (`GameFlavor::read`, crates/game/src/biq/flavor.rs):
 			// u32 version, u32 count, then count * (u32 version + name[256] + u32 rel_count + 4*rel_count).
 			if pos + 8 > biq.len() {
 				return None;
@@ -347,7 +347,7 @@ fn strip_rpls_prepend(orig: &[u8], resaved: &mut Vec<u8>) -> Result<(), String> 
 	Ok(())
 }
 
-/// Mask resources rebuilt by recompute_resources (0x0057e450) for active players.
+/// Mask resources rebuilt by recompute_all_trade (0x0057e450) for active players.
 /// Check the trailing CULT tag to verify the LEAD layout (0x00559040).
 fn clear_lead_resource_arrays(
 	a: &mut [u8],
@@ -839,7 +839,7 @@ mod tests {
 		let defs = defaults();
 		let orig = synthetic_save(false);
 		let mut resaved = prepend_rplt(&orig);
-		// Allowed changes: GUID, save_nonce (< 1024), random (since !keep_random), play_time,
+		// Allowed changes: GUID, save_id (< 1024), random (since !keep_random), elapsed_time_ms,
 		// compacted TILE::unit (slot 1 on the stack of two units), at most one UNIT::selected toggle,
 		// and tradable resource (good 0) for active player (other = 1).
 		resaved[0x0e] ^= 0xff;
@@ -874,7 +874,7 @@ mod tests {
 			"{diff}"
 		);
 
-		// Out-of-range save_nonce (>= 1024) must fail!
+		// Out-of-range save_id (>= 1024) must fail!
 		let mut bad_nonce = resaved.clone();
 		bad_nonce[game..game + 4].copy_from_slice(&0xffff_ffffu32.to_le_bytes());
 		let diff = compare_bytes(orig.clone(), bad_nonce, &defs, false)

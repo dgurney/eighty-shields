@@ -1,25 +1,25 @@
 //! The map views' drawing: the terrain shaded, the territory over it and
 //! the tiles' pixels copied to the screen's.
 //!
-//! The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
-//! for each, even for black, which answers 0 (jgl's SurfaceFormat).
+//! The colours are RGB555's: the originals ask `JGLSys::screen_mask` (slot 0xb4)
+//! for each, even for black, which answers 0 (jgl's BufferFormat).
 
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
 use civ3_engine::graphics::pixel_bytes::{color_green_byte, color_red_byte};
-use civ3_engine::pcx::{Clip, SurfaceOwner, with_surface_pixels};
+use civ3_engine::pcx::{BufferOwner, Clip, with_surface_pixels};
 use civ3_engine::regions::UiRect;
 use civ3_engine::state::EngineState;
-use civ3_game::map::map::{city_at, minimap_tile};
+use civ3_game::map::map::{city_at, minimap_pixel_to_tile};
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_jgl::surface::SurfaceRef as JglSurfaceRef;
+use civ3_jgl::surface::JglBufferRef;
 
 use crate::advisors::advisors_map_view::minimap_draw;
 use crate::engine::form::SurfaceAt;
 use crate::engine::window::window_helpers::{reset_clip, surface_clip};
-use crate::main_screen::{MainGui, MainScreen};
+use crate::main_screen::{Console, GameInterface};
 use crate::map::map_renderer::set_clip;
 use crate::map_view::{
-	MAP_VIEW_DRAW_WHOLE, MAP_VIEW_NO_VIEW_BOX, MapView, MapViewHolder, MapViewTile, Point16,
+	MINIMAP_DRAW_WHOLE, MINIMAP_NO_VIEW_BOX, MiniMap, MiniMapHolder, MiniMapTile, Point16,
 };
 use crate::state::UiCx;
 use crate::windows::Held;
@@ -33,8 +33,8 @@ const REVEAL_ALL: u32 = 0x08;
 const GREY: u32 = 0x8000_1ce7;
 
 /// A surface's jgl surface (Surface's 4).
-fn jgl_of(cx: &UiCx<'_>, surface: Held<civ3_engine::pcx::Surface>) -> Option<JglSurfaceRef> {
-	cx.es.surfaces[surface.0].jgl_surface
+fn jgl_of(cx: &UiCx<'_>, surface: Held<civ3_engine::pcx::Buffer>) -> Option<JglBufferRef> {
+	cx.es.surfaces[surface.0].jgl_buffer
 }
 
 /// The index of the view's record of the tile (x, y).
@@ -42,17 +42,17 @@ fn record(cx: &UiCx<'_>, x: i32, y: i32) -> usize {
 	(cx.gs.scenario.map.width as u32 * y as u32 + x as u32) as usize
 }
 
-/// A point inserted at the front of the tile's (MapView::make_surfaces and
-/// MapView::update insert each point there); its storage doubled where it
+/// A point inserted at the front of the tile's (MiniMap::init_buffers and
+/// MiniMap::map_update insert each point there); its storage doubled where it
 /// is full.
-fn prepend_point(tile: &mut MapViewTile, point: u32) {
+fn prepend_point(tile: &mut MiniMapTile, point: u32) {
 	tile.points.items.insert(0, point);
 }
 
 /// The 16-bit pixel at (x, y) of a jgl surface (slot 0x0c's), read.
-fn read_pixel(es: &mut EngineState, jgl: JglSurfaceRef, x: u32, y: u32) -> u16 {
+fn read_pixel(es: &mut EngineState, jgl: JglBufferRef, x: u32, y: u32) -> u16 {
 	let at = es.jgl_state.surfaces[jgl]
-		.pixel16(x as i32, y as i32)
+		.get_data_16_at(x as i32, y as i32)
 		.expect("a map view's pixel is on its surfaces")
 		.0 as usize;
 	with_surface_pixels(&mut es.jgl_state, jgl, |pixels| {
@@ -62,9 +62,9 @@ fn read_pixel(es: &mut EngineState, jgl: JglSurfaceRef, x: u32, y: u32) -> u16 {
 }
 
 /// The 16-bit pixel at (x, y) of a jgl surface written.
-fn write_pixel(es: &mut EngineState, jgl: JglSurfaceRef, x: u32, y: u32, value: u16) {
+fn write_pixel(es: &mut EngineState, jgl: JglBufferRef, x: u32, y: u32, value: u16) {
 	let at = es.jgl_state.surfaces[jgl]
-		.pixel16(x as i32, y as i32)
+		.get_data_16_at(x as i32, y as i32)
 		.expect("a map view's pixel is on its surfaces")
 		.0 as usize;
 	with_surface_pixels(&mut es.jgl_state, jgl, |pixels| {
@@ -77,16 +77,16 @@ fn write_pixel(es: &mut EngineState, jgl: JglSurfaceRef, x: u32, y: u32, value: 
 /// jgl surfaces they have.
 fn copy_pixels(
 	cx: &mut UiCx<'_>,
-	view: MapViewHolder,
+	view: MiniMapHolder,
 	tile: usize,
-	from: Held<civ3_engine::pcx::Surface>,
-	to: Held<civ3_engine::pcx::Surface>,
+	from: Held<civ3_engine::pcx::Buffer>,
+	to: Held<civ3_engine::pcx::Buffer>,
 ) {
 	let (from, to) = (
 		jgl_of(cx, from).expect("a map view's surfaces have their jgl surfaces"),
 		jgl_of(cx, to).expect("a map view's surfaces have their jgl surfaces"),
 	);
-	let v = MapView::of(cx.ui, view);
+	let v = MiniMap::of(cx.ui, view);
 	let tiles = v.tiles.as_ref().expect("a laid out view's records");
 	let points = v.points.as_ref().expect("a laid out view's points");
 	let places: Vec<Point16> = tiles[tile]
@@ -107,7 +107,7 @@ fn explored(cx: &UiCx<'_>, x: i32, y: i32) -> bool {
 	let viewer = cx
 		.ui
 		.windows
-		.part::<MainScreen>(cx.ui.main_screen.id)
+		.part::<Console>(cx.ui.console.id)
 		.screen_player;
 	let gs = &*cx.gs;
 	let t = gs.scenario.map.tile_at(gs, x, y);
@@ -116,30 +116,30 @@ fn explored(cx: &UiCx<'_>, x: i32, y: i32) -> bool {
 
 /// The tile's pixels copied from the shown surface to the drawn one, the
 /// record no longer dirty, and a city on it drawn over them.
-fn present(cx: &mut UiCx<'_>, view: MapViewHolder, tile: usize) {
+fn present(cx: &mut UiCx<'_>, view: MiniMapHolder, tile: usize) {
 	let (shown, drawn) = {
-		let v = MapView::of(cx.ui, view);
+		let v = MiniMap::of(cx.ui, view);
 		(
 			Held(v.shown.expect("a laid out view shows a surface")),
 			v.drawn,
 		)
 	};
 	copy_pixels(cx, view, tile, shown, drawn);
-	let t = &mut MapView::of_mut(cx.ui, view)
+	let t = &mut MiniMap::of_mut(cx.ui, view)
 		.tiles
 		.as_mut()
 		.expect("a laid out view's records")[tile];
 	t.dirty = 0;
 	let (x, y) = (i32::from(t.x), i32::from(t.y));
 	if city_at(cx.gs, x, y).is_some() {
-		MapView::draw_city(cx, view, Some(tile));
+		MiniMap::draw_city(cx, view, Some(tile));
 	}
 }
 
 /// Each pixel of the shaded surface halfway to grey by its red, green and
 /// blue apart: the parts as the original pushes them, the blue first,
 /// below the green's and the red's asking.
-fn shade(cx: &mut UiCx<'_>, shaded: Held<civ3_engine::pcx::Surface>) {
+fn shade(cx: &mut UiCx<'_>, shaded: Held<civ3_engine::pcx::Buffer>) {
 	let jgl = jgl_of(cx, shaded);
 	let (w, h) = match jgl {
 		Some(jgl) => {
@@ -149,7 +149,7 @@ fn shade(cx: &mut UiCx<'_>, shaded: Held<civ3_engine::pcx::Surface>) {
 		None => (0, 0),
 	};
 	let count = h * w;
-	let Some(pixels) = jgl.and_then(|jgl| cx.es.jgl_state.surfaces[jgl].bits16()) else {
+	let Some(pixels) = jgl.and_then(|jgl| cx.es.jgl_state.surfaces[jgl].get_data_16()) else {
 		return;
 	};
 	let jgl = jgl.expect("a surface with bits has its jgl surface");
@@ -172,12 +172,12 @@ fn shade(cx: &mut UiCx<'_>, shaded: Held<civ3_engine::pcx::Surface>) {
 }
 
 /// The surface `from`'s pixels copied to `to` within `to`'s bounds
-/// (Surface::copy_same_rect of the bounds' rectangle, none without a jgl
+/// (Buffer::copy_same_rect of the bounds' rectangle, none without a jgl
 /// surface).
 fn copy_bounds(
 	cx: &mut UiCx<'_>,
-	from: Held<civ3_engine::pcx::Surface>,
-	to: Held<civ3_engine::pcx::Surface>,
+	from: Held<civ3_engine::pcx::Buffer>,
+	to: Held<civ3_engine::pcx::Buffer>,
 ) {
 	let bounds = jgl_of(cx, to).map(|jgl| *cx.es.jgl_state.surfaces[jgl].bounds_rect());
 	cx.with_surfaces(
@@ -193,9 +193,9 @@ fn copy_bounds(
 /// surface, shaded halfway to grey, and that copied to the territory's
 /// surface; the drawn surface cleared; and each of the view's pixels listed
 /// first among its tile's (map_minimap_tile), the tile dirty where `dirty`.
-fn draw_surfaces(cx: &mut UiCx<'_>, view: MapViewHolder, dirty: bool) {
+fn draw_surfaces(cx: &mut UiCx<'_>, view: MiniMapHolder, dirty: bool) {
 	let (terrain, territory, shaded, drawn, width, height) = {
-		let v = MapView::of(cx.ui, view);
+		let v = MiniMap::of(cx.ui, view);
 		(v.terrain, v.territory, v.shaded, v.drawn, v.width, v.height)
 	};
 	minimap_draw(cx, SurfaceAt::Engine(terrain.0), width, height);
@@ -208,10 +208,10 @@ fn draw_surfaces(cx: &mut UiCx<'_>, view: MapViewHolder, dirty: bool) {
 	for y in 0..height {
 		for x in 0..width {
 			let (mut tx, mut ty) = (0, 0);
-			minimap_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None);
+			minimap_pixel_to_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None);
 			let point = width as u32 * y as u32 + x as u32;
 			let tile = record(cx, tx, ty);
-			let t = &mut MapView::of_mut(cx.ui, view)
+			let t = &mut MiniMap::of_mut(cx.ui, view)
 				.tiles
 				.as_mut()
 				.expect("a laid out view's records")[tile];
@@ -223,7 +223,7 @@ fn draw_surfaces(cx: &mut UiCx<'_>, view: MapViewHolder, dirty: bool) {
 	}
 }
 
-impl MapView {
+impl MiniMap {
 	/// The margin its map's shape leaves in its box, halved: across or down.
 	fn margin(&self) -> (i32, i32) {
 		if self.aspect > 1 {
@@ -241,17 +241,17 @@ impl MapView {
 	/// surface; the drawn surface cleared, each of the view's pixels listed
 	/// first among its tile's (map_minimap_tile), the tile dirty; the
 	/// territory drawn over, and the tiles drawn.
-	pub fn update(cx: &mut UiCx<'_>, view: MapViewHolder) {
+	pub fn map_update(cx: &mut UiCx<'_>, view: MiniMapHolder) {
 		draw_surfaces(cx, view, true);
-		MapView::draw_territory(cx, view);
-		MapView::redraw_tiles(cx, view, 0);
+		MiniMap::update_all_territory(cx, view);
+		MiniMap::update_all_fog(cx, view, 0);
 	}
 
 	/// (0x00578a00) Of each tile the screen's player has explored, all or
 	/// the dirty ones: its pixels presented (present); after one of all, a
 	/// dirty record (which a city's drawing may set) is cleared.
-	pub fn redraw_tiles(cx: &mut UiCx<'_>, view: MapViewHolder, all: u8) {
-		if MapView::of(cx.ui, view).tiles.is_none() {
+	pub fn update_all_fog(cx: &mut UiCx<'_>, view: MiniMapHolder, all: u8) {
+		if MiniMap::of(cx.ui, view).tiles.is_none() {
 			return;
 		}
 		let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
@@ -265,7 +265,7 @@ impl MapView {
 				}
 				let tile = record(cx, x, y);
 				let dirty = |cx: &UiCx<'_>| {
-					MapView::of(cx.ui, view)
+					MiniMap::of(cx.ui, view)
 						.tiles
 						.as_ref()
 						.expect("its records")[tile]
@@ -275,7 +275,7 @@ impl MapView {
 				if all != 0 {
 					present(cx, view, tile);
 					if dirty(cx) {
-						MapView::of_mut(cx.ui, view)
+						MiniMap::of_mut(cx.ui, view)
 							.tiles
 							.as_mut()
 							.expect("its records")[tile]
@@ -293,7 +293,7 @@ impl MapView {
 	/// row): the territory's surface given the owner's colour where a player
 	/// owns it, else the shaded terrain's pixels; and where the territory's
 	/// surface is shown, a tile not dirty presented.
-	pub fn refresh_at(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, level: i32) {
+	pub fn update_territory(cx: &mut UiCx<'_>, view: MiniMapHolder, x: i32, y: i32, level: i32) {
 		let reach = level + level;
 		for r in y - reach..=y + reach {
 			for c in x - reach..=x + reach {
@@ -308,7 +308,7 @@ impl MapView {
 					break;
 				}
 				let w = map.width;
-				let tx = if map.wrap_flags & civ3_game::map::Map::WRAPS_X == 0 {
+				let tx = if map.wrap_flags & civ3_game::map::Civ3World::WRAPS_X == 0 {
 					c
 				} else if c < 0 {
 					w + c
@@ -324,17 +324,17 @@ impl MapView {
 				let owner = cx.gs.tiles[tile].territory();
 				let t = record(cx, tx, r);
 				let (territory, shaded) = {
-					let v = MapView::of(cx.ui, view);
+					let v = MiniMap::of(cx.ui, view);
 					(v.territory, v.shaded)
 				};
 				if (1..0x20).contains(&owner) {
 					let colour =
-						civ3_game::player::Player::civ_color(&mut cx.rules(), i32::from(owner));
-					MapView::tint_land(cx, view, SurfaceAt::Engine(territory.0), t, colour as i32);
+						civ3_game::player::Leader::color(&mut cx.rules(), i32::from(owner));
+					MiniMap::tint_land(cx, view, SurfaceAt::Engine(territory.0), t, colour as i32);
 				} else {
 					copy_pixels(cx, view, t, shaded, territory);
 				}
-				let v = MapView::of(cx.ui, view);
+				let v = MiniMap::of(cx.ui, view);
 				let dirty = v.tiles.as_ref().expect("its records")[t].dirty != 0;
 				if !dirty && v.shown == Some(v.territory.0) {
 					present(cx, view, t);
@@ -345,18 +345,18 @@ impl MapView {
 
 	/// (0x0057af90) The tile at the view's pixel (x, y): where there is one,
 	/// the click's sound and the main screen centred on it.
-	pub fn click(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32) {
+	pub fn click(cx: &mut UiCx<'_>, view: MiniMapHolder, x: i32, y: i32) {
 		let (width, height) = {
-			let v = MapView::of(cx.ui, view);
+			let v = MiniMap::of(cx.ui, view);
 			(v.width, v.height)
 		};
 		let (mut tx, mut ty) = (0, 0);
-		if minimap_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None) {
+		if minimap_pixel_to_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None) {
 			return;
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 2);
-		let id = cx.ui.main_screen.id;
-		MainScreen::center_on(cx, id, tx, ty, 0, 0);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 2);
+		let id = cx.ui.console.id;
+		Console::center_on(cx, id, tx, ty, 0, 0);
 	}
 
 	/// (0x005780e0) Laid out at (width, height), or, where either is
@@ -370,18 +370,18 @@ impl MapView {
 	/// leaves. Its target the interface's surface, the territory shown; its
 	/// points made anew and set; its tile records destroyed and made anew
 	/// (new[]'s), each its tile's place and dirty; its pixels a tile; its
-	/// surfaces made (MapView::make_surfaces), and with `draw` its territory
+	/// surfaces made (MiniMap::init_buffers), and with `draw` its territory
 	/// and tiles drawn.
-	pub fn lay_out(cx: &mut UiCx<'_>, view: MapViewHolder, width: i32, height: i32, draw: u8) {
+	pub fn init(cx: &mut UiCx<'_>, view: MiniMapHolder, width: i32, height: i32, draw: u8) {
 		let gui = cx
 			.ui
 			.windows
-			.part::<MainScreen>(cx.ui.main_screen.id)
-			.main_gui
+			.part::<Console>(cx.ui.console.id)
+			.game_interface
 			.id;
-		let r#box = cx.ui.windows.part::<MainGui>(gui).boxes[0];
+		let r#box = cx.ui.windows.part::<GameInterface>(gui).boxes[0];
 		let from_box = |cx: &mut UiCx<'_>| {
-			let nav = &mut cx.ui.windows.part_mut::<MainGui>(gui).navigator_rect;
+			let nav = &mut cx.ui.windows.part_mut::<GameInterface>(gui).navigator_rect;
 			*nav = r#box;
 			let mut rect = UiRect {
 				left: nav[0],
@@ -392,22 +392,22 @@ impl MapView {
 			rect_deflate(&mut rect, 0x1a, 0xc);
 			*nav = [rect.left, rect.top, rect.right, rect.bottom];
 		};
-		MapView::of_mut(cx.ui, view).laid_out = 1;
+		MiniMap::of_mut(cx.ui, view).laid_out = 1;
 		if width < 0 || height < 0 {
 			from_box(cx);
-			let nav = cx.ui.windows.part::<MainGui>(gui).navigator_rect;
-			let v = MapView::of_mut(cx.ui, view);
+			let nav = cx.ui.windows.part::<GameInterface>(gui).navigator_rect;
+			let v = MiniMap::of_mut(cx.ui, view);
 			v.width = nav[2] - nav[0];
 			v.box_width = v.width;
 			from_box(cx);
-			let nav = &mut cx.ui.windows.part_mut::<MainGui>(gui).navigator_rect;
+			let nav = &mut cx.ui.windows.part_mut::<GameInterface>(gui).navigator_rect;
 			nav[3] += 1;
 			let nav = *nav;
-			let v = MapView::of_mut(cx.ui, view);
+			let v = MiniMap::of_mut(cx.ui, view);
 			v.height = nav[3] - nav[1];
 			v.box_height = v.height;
 		} else {
-			let v = MapView::of_mut(cx.ui, view);
+			let v = MiniMap::of_mut(cx.ui, view);
 			v.width = width;
 			v.box_width = width;
 			v.height = height;
@@ -415,7 +415,7 @@ impl MapView {
 		}
 		let (map_width, map_height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
 		let aspect = map_width / map_height;
-		let v = MapView::of_mut(cx.ui, view);
+		let v = MiniMap::of_mut(cx.ui, view);
 		v.aspect = aspect;
 		if aspect > 1 {
 			v.height /= aspect;
@@ -432,8 +432,8 @@ impl MapView {
 			r#box[2] - 0x1a,
 			r#box[3] - 0xb,
 		];
-		cx.ui.windows.part_mut::<MainGui>(gui).navigator_rect = nav;
-		let v = MapView::of_mut(cx.ui, view);
+		cx.ui.windows.part_mut::<GameInterface>(gui).navigator_rect = nav;
+		let v = MiniMap::of_mut(cx.ui, view);
 		v.place = [nav[0] + dx, nav[1] + dy, nav[2], nav[3]];
 		v.target = Some(SurfaceAt::Form(gui));
 		v.shown = Some(v.territory.0);
@@ -452,7 +452,7 @@ impl MapView {
 		v.points = Some(points);
 		// The records' array, new[]'s, made anew.
 		v.tiles = None;
-		let mut tiles = vec![MapViewTile::default(); (map_height * map_width) as u32 as usize];
+		let mut tiles = vec![MiniMapTile::default(); (map_height * map_width) as u32 as usize];
 		for y in 0..map_height {
 			for x in 0..map_width {
 				let t = &mut tiles[(map_width as u32 * y as u32 + x as u32) as usize];
@@ -463,22 +463,22 @@ impl MapView {
 		}
 		v.tiles = Some(tiles);
 		v.tile_pixels = v.width / map_width;
-		MapView::make_surfaces(cx, view);
+		MiniMap::init_buffers(cx, view);
 		if draw == 0 {
 			return;
 		}
-		MapView::draw_territory(cx, view);
-		MapView::redraw_tiles(cx, view, 0);
+		MiniMap::update_all_territory(cx, view);
+		MiniMap::update_all_fog(cx, view, 0);
 	}
 
-	/// (0x005784c0) Its four surfaces made at its size (Surface::init, 16
+	/// (0x005784c0) Its four surfaces made at its size (Buffer::init, 16
 	/// bits), its terrain drawn (minimap_draw) and copied to the shaded
 	/// surface, each of whose pixels goes halfway to a grey (0x1ce7), that
 	/// copied to the territory's, the drawn surface cleared, and each of its
 	/// pixels listed first among its tile's (map_minimap_tile).
-	pub fn make_surfaces(cx: &mut UiCx<'_>, view: MapViewHolder) {
+	pub fn init_buffers(cx: &mut UiCx<'_>, view: MiniMapHolder) {
 		let (surfaces, width, height) = {
-			let v = MapView::of(cx.ui, view);
+			let v = MiniMap::of(cx.ui, view);
 			(
 				[v.terrain, v.territory, v.shaded, v.drawn],
 				v.width,
@@ -500,13 +500,13 @@ impl MapView {
 	/// and a sixteenth down from it, white (0xffff, 0x7fff in RGB555) on the
 	/// territory's surface where inside it; and where the territory is
 	/// shown, the square copied from it to the drawn surface.
-	pub fn draw_city(cx: &mut UiCx<'_>, view: MapViewHolder, tile: Option<usize>) {
-		let r = (MapView::of(cx.ui, view).tile_pixels >> 2).clamp(1, 4);
+	pub fn draw_city(cx: &mut UiCx<'_>, view: MiniMapHolder, tile: Option<usize>) {
+		let r = (MiniMap::of(cx.ui, view).tile_pixels >> 2).clamp(1, 4);
 		let Some(tile) = tile else {
 			return;
 		};
 		let (tx, ty) = {
-			let t = &MapView::of(cx.ui, view)
+			let t = &MiniMap::of(cx.ui, view)
 				.tiles
 				.as_ref()
 				.expect("its records")[tile];
@@ -527,14 +527,14 @@ impl MapView {
 	/// (map_wrap_x, map_wrap_y) and scaled to the view, and a square of
 	/// 2 * r + 1 white pixels (RGB555 0x7fff) around it on the territory's
 	/// surface, copied to the drawn one where the territory shows. Unlike
-	/// MapView::draw_city, the loops do not stop at the view's width and
+	/// MiniMap::draw_city, the loops do not stop at the view's width and
 	/// height and instead test each pixel against the territory surface's
 	/// size.
-	pub fn mark_city(cx: &mut UiCx<'_>, view: MapViewHolder, tx: i32, ty: i32) {
-		let r = (MapView::of(cx.ui, view).tile_pixels >> 2).clamp(1, 4);
+	pub fn mark_city(cx: &mut UiCx<'_>, view: MiniMapHolder, tx: i32, ty: i32) {
+		let r = (MiniMap::of(cx.ui, view).tile_pixels >> 2).clamp(1, 4);
 		let tile = record(cx, tx, ty);
 		let (rx, ry) = {
-			let t = &MapView::of(cx.ui, view)
+			let t = &MiniMap::of(cx.ui, view)
 				.tiles
 				.as_ref()
 				.expect("its records")[tile];
@@ -552,8 +552,8 @@ impl MapView {
 
 	/// (0x00579e20) Of each tile of the map (those of an even x + y), owned
 	/// by a player (its territory 1 to 31): its pixels on the territory's
-	/// surface in the owner's colour (MapView::tint_land).
-	pub fn draw_territory(cx: &mut UiCx<'_>, view: MapViewHolder) {
+	/// surface in the owner's colour (MiniMap::tint_land).
+	pub fn update_all_territory(cx: &mut UiCx<'_>, view: MiniMapHolder) {
 		let (width, height) = (cx.gs.scenario.map.width, cx.gs.scenario.map.height);
 		for y in 0..height {
 			for x in 0..width {
@@ -565,11 +565,10 @@ impl MapView {
 				if owner == 0 || owner >= 0x20 {
 					continue;
 				}
-				let colour =
-					civ3_game::player::Player::civ_color(&mut cx.rules(), i32::from(owner));
-				let territory = MapView::of(cx.ui, view).territory;
+				let colour = civ3_game::player::Leader::color(&mut cx.rules(), i32::from(owner));
+				let territory = MiniMap::of(cx.ui, view).territory;
 				let t = record(cx, x, y);
-				MapView::tint_land(cx, view, SurfaceAt::Engine(territory.0), t, colour as i32);
+				MiniMap::tint_land(cx, view, SurfaceAt::Engine(territory.0), t, colour as i32);
 			}
 		}
 	}
@@ -578,38 +577,38 @@ impl MapView {
 	/// in by half the margin its map's shape leaves (its place): where it
 	/// was laid out since it was last drawn, the tiles of the main screen's
 	/// list to redraw (map_list) that are dirty presented as
-	/// MapView::redraw_tiles presents them; its explored tiles (the drawn
+	/// MiniMap::update_all_fog presents them; its explored tiles (the drawn
 	/// surface) copied there, or with map_view_draw_whole or the debug bit
 	/// that shows everything its shown surface whole; and but with
 	/// map_view_no_view_box, the box of the main screen's view drawn over
 	/// it. Whether it had been laid out, which the draw clears.
-	pub fn draw(
+	pub fn redraw(
 		cx: &mut UiCx<'_>,
-		view: MapViewHolder,
+		view: MiniMapHolder,
 		target: SurfaceAt,
 		r#box: &UiRect,
 		flags: u32,
 	) -> bool {
-		let v = MapView::of_mut(cx.ui, view);
+		let v = MiniMap::of_mut(cx.ui, view);
 		let laid_out = v.laid_out & 1 != 0;
 		let (dx, dy) = v.margin();
 		v.place = [r#box.left + dx, r#box.top + dy, r#box.right, r#box.bottom];
 		if laid_out && v.tiles.is_some() {
-			// The main screen's list of tiles to redraw (MainScreen's
+			// The main screen's list of tiles to redraw (Console's
 			// map_list, a vector of places), its last read anew for each
 			// tile, as the original's loop reads it.
 			let mut k = 0;
 			while let Some(&place) = cx
 				.ui
 				.windows
-				.part::<MainScreen>(cx.ui.main_screen.id)
+				.part::<Console>(cx.ui.console.id)
 				.map_list
 				.places
 				.get(k)
 			{
 				k += 1;
 				let t = record(cx, i32::from(place.x), i32::from(place.y));
-				if MapView::of(cx.ui, view)
+				if MiniMap::of(cx.ui, view)
 					.tiles
 					.as_ref()
 					.expect("its records")[t]
@@ -624,8 +623,8 @@ impl MapView {
 			cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 		}
 		let whole =
-			cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL || flags & MAP_VIEW_DRAW_WHOLE != 0;
-		let v = MapView::of(cx.ui, view);
+			cx.gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL || flags & MINIMAP_DRAW_WHOLE != 0;
+		let v = MiniMap::of(cx.ui, view);
 		let from = if whole {
 			v.shown.expect("a laid out view shows a surface")
 		} else {
@@ -644,10 +643,10 @@ impl MapView {
 				h as u32,
 			);
 		});
-		if flags & MAP_VIEW_NO_VIEW_BOX == 0 {
-			MapView::draw_view_box(cx, view);
+		if flags & MINIMAP_NO_VIEW_BOX == 0 {
+			MiniMap::draw_box(cx, view);
 		}
-		MapView::of_mut(cx.ui, view).laid_out = 0;
+		MiniMap::of_mut(cx.ui, view).laid_out = 0;
 		laid_out
 	}
 
@@ -656,7 +655,7 @@ impl MapView {
 	/// target, its corners' tiles wrapped onto the map, in two or four parts
 	/// where the view runs across the map's edge; nothing where a corner is
 	/// off the map.
-	pub fn draw_view_box(cx: &mut UiCx<'_>, view: MapViewHolder) {
+	pub fn draw_box(cx: &mut UiCx<'_>, view: MiniMapHolder) {
 		let map = &cx.gs.scenario.map;
 		let wraps = map.wrap_flags;
 		// A corner's tile: the screen's, kept on the map where it does not
@@ -684,21 +683,33 @@ impl MapView {
 			let px = ((tx as u32 * w as u32) as i32) / map.width;
 			Some((px, ((ty as u32 * h as u32) as i32) / (map.height - 1)))
 		};
-		let s = cx.ui.windows.part::<MainScreen>(cx.ui.main_screen.id);
+		let s = cx.ui.windows.part::<Console>(cx.ui.console.id);
 		let (left, top) = (
-			corner(s.screen_tile_left, map.width, civ3_game::map::Map::WRAPS_X),
-			corner(s.screen_tile_top, map.height, civ3_game::map::Map::WRAPS_Y),
+			corner(
+				s.screen_tile_left,
+				map.width,
+				civ3_game::map::Civ3World::WRAPS_X,
+			),
+			corner(
+				s.screen_tile_top,
+				map.height,
+				civ3_game::map::Civ3World::WRAPS_Y,
+			),
 		);
-		let v = MapView::of(cx.ui, view);
+		let v = MiniMap::of(cx.ui, view);
 		let Some(from) = pixel(left, top, v.width, v.height) else {
 			return;
 		};
 		let (right, bottom) = (
-			corner(s.screen_tile_right, map.width, civ3_game::map::Map::WRAPS_X),
+			corner(
+				s.screen_tile_right,
+				map.width,
+				civ3_game::map::Civ3World::WRAPS_X,
+			),
 			corner(
 				s.screen_tile_bottom,
 				map.height,
-				civ3_game::map::Map::WRAPS_Y,
+				civ3_game::map::Civ3World::WRAPS_Y,
 			),
 		);
 		let Some(to) = pixel(right, bottom, v.width, v.height) else {
@@ -762,7 +773,7 @@ impl MapView {
 				bottom: y2,
 			};
 			cx.with_surface(target, |calls, s| {
-				s.draw_frame_rect(calls.es(), Some(&r#box), colour, colour);
+				s.draw_box_rect(calls.es(), Some(&r#box), colour, colour);
 			});
 		}
 		set_clip(cx, target, Some(&clip));
@@ -772,9 +783,9 @@ impl MapView {
 	/// the drawn surface's lit pixels (those not 0) taken from it anew. The
 	/// original counts down from w * h before it tests the count, as a
 	/// do-while: its surfaces are the view's, which its lay-out made at its
-	/// size (MapView::make_surfaces), so the count is never 0.
-	pub fn toggle_navigator(cx: &mut UiCx<'_>, view: MapViewHolder) {
-		let v = MapView::of_mut(cx.ui, view);
+	/// size (MiniMap::init_buffers), so the count is never 0.
+	pub fn switch_mode(cx: &mut UiCx<'_>, view: MiniMapHolder) {
+		let v = MiniMap::of_mut(cx.ui, view);
 		v.shown = Some(if v.shown == Some(v.territory.0) {
 			v.terrain.0
 		} else {
@@ -782,9 +793,9 @@ impl MapView {
 		});
 		let (drawn, shown) = (v.drawn, v.shown.expect("a surface shown"));
 		let drawn_jgl = jgl_of(cx, drawn);
-		let to = drawn_jgl.and_then(|jgl| cx.es.jgl_state.surfaces[jgl].bits16());
-		let shown_jgl = cx.es.surfaces[shown].jgl_surface;
-		let from = shown_jgl.and_then(|jgl| cx.es.jgl_state.surfaces[jgl].bits16());
+		let to = drawn_jgl.and_then(|jgl| cx.es.jgl_state.surfaces[jgl].get_data_16());
+		let shown_jgl = cx.es.surfaces[shown].jgl_buffer;
+		let from = shown_jgl.and_then(|jgl| cx.es.jgl_state.surfaces[jgl].get_data_16());
 		let (w, h) = match drawn_jgl {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
@@ -817,10 +828,10 @@ impl MapView {
 /// territory's surface where inside it (`replay`'s loops run to the
 /// square's end, the main ones stop at the view's size), and copied to the
 /// drawn one where the territory shows.
-fn mark(cx: &mut UiCx<'_>, view: MapViewHolder, x: i32, y: i32, r: i32, replay: bool) {
+fn mark(cx: &mut UiCx<'_>, view: MiniMapHolder, x: i32, y: i32, r: i32, replay: bool) {
 	let map = &cx.gs.scenario.map;
 	let (map_width, map_height) = (map.width, map.height);
-	let v = MapView::of(cx.ui, view);
+	let v = MiniMap::of(cx.ui, view);
 	let (width, height, tile_pixels, territory, drawn, shown) = (
 		v.width,
 		v.height,

@@ -9,7 +9,7 @@ use civ3_engine::timer::Word;
 use crate::check_box::CheckBoxState;
 use crate::controls::list_part::list_part_reset;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::list_box::ListBoxBase;
 use crate::state::UiCx;
 
@@ -49,26 +49,26 @@ impl CheckBoxState {
 	/// mouse cleared.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		reset_fields(cx, id);
-		cx.ui.windows.part_mut::<ListBoxBase>(id).unknown_f8 = 0;
+		cx.ui.windows.part_mut::<ListBoxBase>(id).last_hovered_row = 0;
 	}
 
 	/// The destructor (0x0061df10, before its virtual bases' destructors
 	/// where it is the most derived class, 0x0052e3e0): its reset.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		CheckBoxState::reset_control(cx, id);
+		CheckBoxState::close(cx, id);
 	}
 
 	/// (0x0061df70) Its fields reset, its list part reset and its form
 	/// reset.
-	pub fn reset_control(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
 		reset_fields(cx, id);
 		list_part_reset(cx, id);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// (0x0061e130) A row of `text` and `row_id` added, checked where
 	/// `checked` says: 3 without a text, 4 where the row is not added.
-	pub fn set_text(
+	pub fn add_item(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		text: Option<&[u8]>,
@@ -79,10 +79,10 @@ impl CheckBoxState {
 			return 3;
 		};
 		let count = cx.ui.windows.part::<ListBoxBase>(id).rows.list.count;
-		CheckBoxState::mark(cx, id, count as u32, checked != 0);
+		CheckBoxState::set_state_pos(cx, id, count as u32, checked != 0);
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		rows.name = Some(civ3_base::text::cstr::view(text).to_vec());
-		rows.unknown_20 = Word::Integer(0);
+		rows.pending_metadata = Word::Integer(0);
 		rows.tag = 0;
 		rows.add(cx.es, row_id);
 		0
@@ -90,32 +90,32 @@ impl CheckBoxState {
 
 	/// (0x0061e1a0) The row of `row_id` checked where it was not, and not
 	/// where it was.
-	pub fn toggle_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
-		let on = !CheckBoxState::marked_id(cx, id, row_id);
-		CheckBoxState::mark_id(cx, id, row_id, on);
+	pub fn flip_state_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
+		let on = !CheckBoxState::state_id(cx, id, row_id);
+		CheckBoxState::set_state_id(cx, id, row_id, on);
 	}
 
 	/// (0x0061e200) The row of `row_id` checked or not.
-	pub fn mark_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32, on: bool) {
+	pub fn set_state_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32, on: bool) {
 		let row = seek(cx, id, row_id);
-		CheckBoxState::mark(cx, id, row, on);
+		CheckBoxState::set_state_pos(cx, id, row, on);
 	}
 
 	/// (0x0061e290) Whether the row of `row_id` is checked.
-	pub fn marked_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> bool {
+	pub fn state_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> bool {
 		let row = seek(cx, id, row_id);
-		CheckBoxState::marked(cx, id, row)
+		CheckBoxState::state_pos(cx, id, row)
 	}
 
 	/// (0x0061e1d0) Row `row` checked where it was not, and not where it
 	/// was.
-	pub fn toggle(cx: &mut UiCx<'_>, id: WindowId, row: u32) {
-		let on = !CheckBoxState::marked(cx, id, row);
-		CheckBoxState::mark(cx, id, row, on);
+	pub fn flip_state_pos(cx: &mut UiCx<'_>, id: WindowId, row: u32) {
+		let on = !CheckBoxState::state_pos(cx, id, row);
+		CheckBoxState::set_state_pos(cx, id, row, on);
 	}
 
 	/// (0x0061e300) Row `row`'s bit set or cleared.
-	pub fn mark(cx: &mut UiCx<'_>, id: WindowId, row: u32, on: bool) {
+	pub fn set_state_pos(cx: &mut UiCx<'_>, id: WindowId, row: u32, on: bool) {
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(id);
 		let mask = base.selected as u32;
 		base.selected = if on {
@@ -126,14 +126,14 @@ impl CheckBoxState {
 	}
 
 	/// (0x0061e340) Whether row `row`'s bit is set.
-	pub fn marked(cx: &UiCx<'_>, id: WindowId, row: u32) -> bool {
+	pub fn state_pos(cx: &UiCx<'_>, id: WindowId, row: u32) -> bool {
 		cx.ui.windows.part::<ListBoxBase>(id).selected as u32 & bit(row as i32) != 0
 	}
 
 	/// (0x0061e360) The checked rows' mask set, and the box redrawn.
-	pub fn set_checked(cx: &mut UiCx<'_>, id: WindowId, mask: u32) {
+	pub fn set_state_flags(cx: &mut UiCx<'_>, id: WindowId, mask: u32) {
 		cx.ui.windows.part_mut::<ListBoxBase>(id).selected = mask as i32;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// Whether any row is checked.

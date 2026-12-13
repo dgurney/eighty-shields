@@ -4,11 +4,11 @@
 
 use civ3_base::{Fields, Handle, Vtable};
 
-use crate::font::{FontHolderId, FontRef};
-use crate::palette::{PaletteHolder, PaletteHolderId, PaletteRef};
-use crate::sprite::{SpriteHolderId, SpriteRef};
+use crate::font::{FontHolderId, JglFontRef};
+use crate::palette::{JglPaletteRef, PaletteHolder, PaletteHolderId};
+use crate::sprite::{JglSpriteRef, SpriteHolderId};
 use crate::state::JglState;
-use crate::surface::{EngineSurface, EngineSurfaceId, SurfaceRef};
+use crate::surface::{EngineBuffer, EngineBufferId, JglBufferRef};
 
 /// An object the list tracks: the base every jgl object has, whose vtable
 /// alone (slot 0 the scalar deleting destructor) the base constructor and
@@ -16,10 +16,10 @@ use crate::surface::{EngineSurface, EngineSurfaceId, SurfaceRef};
 /// class is its own struct and the base is the object's kind and handle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectRef {
-	Surface(SurfaceRef),
-	Sprite(SpriteRef),
-	Palette(PaletteRef),
-	Font(FontRef),
+	Surface(JglBufferRef),
+	Sprite(JglSpriteRef),
+	Palette(JglPaletteRef),
+	Font(JglFontRef),
 }
 civ3_base::pointer_layout!(ObjectRef);
 
@@ -29,12 +29,12 @@ civ3_base::pointer_layout!(ObjectRef);
 /// deletes objects that no caller resolved the holder of (graphsy's
 /// Release, its delete slots).
 pub trait Holders {
-	fn engine_surface(&mut self, id: EngineSurfaceId) -> Option<&mut dyn EngineSurface>;
+	fn engine_surface(&mut self, id: EngineBufferId) -> Option<&mut dyn EngineBuffer>;
 	fn palette_holder(&mut self, id: PaletteHolderId) -> Option<&mut dyn PaletteHolder>;
 	/// The exe's font's +4, its jgl font.
-	fn font_holder(&mut self, id: FontHolderId) -> Option<&mut Option<FontRef>>;
+	fn font_holder(&mut self, id: FontHolderId) -> Option<&mut Option<JglFontRef>>;
 	/// Where the sprite's holder keeps it.
-	fn sprite_holder(&mut self, id: SpriteHolderId) -> Option<&mut Option<SpriteRef>>;
+	fn sprite_holder(&mut self, id: SpriteHolderId) -> Option<&mut Option<JglSpriteRef>>;
 }
 
 /// A node of the list (0x14 bytes, from jgl's operator new).
@@ -60,9 +60,10 @@ pub type ObjectNodeRef = Handle<ObjectNode>;
 /// nothing calls it, so the static's constructor is omitted.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
+#[layout(size = 0x1c)]
 pub struct ObjectList {
-	/// The static's vtable (0x10068218); the other fields' names give their
-	/// original offsets.
+	/// LinkList<GSObject*, unsigned char> (0x10068218). Only close
+	/// touches the trailing word at 0x18 when destroying the list.
 	pub vtable: Vtable,
 	/// The object of the node at the cursor and that node's flag: the add
 	/// sets them to the new node's, and the base destructor to those of the
@@ -78,9 +79,6 @@ pub struct ObjectList {
 	/// The node last added, or before the one last removed.
 	#[hash(skip)]
 	pub cursor: Option<ObjectNodeRef>,
-	/// Cleared by the list's destructors (0x10001440 and the exit's
-	/// 0x10001290); nothing else writes or reads it.
-	pub unknown_18: u32,
 }
 
 fn node(jgl: &mut JglState, node: ObjectNodeRef) -> &mut ObjectNode {
@@ -101,7 +99,7 @@ impl ObjectList {
 	/// process is out of memory.
 	pub fn add(jgl: &mut JglState, object: ObjectRef, flag: u8) -> ObjectNodeRef {
 		let added = jgl.object_nodes.insert(ObjectNode {
-			vtable: civ3_base::jgl_vtable!(OBJECT_NODE_VTABLE),
+			vtable: civ3_base::jgl_vtable!(GS_OBJECT_NODE_VTABLE),
 			object: Some(object),
 			flag,
 			..ObjectNode::default()
@@ -130,25 +128,24 @@ impl ObjectList {
 
 /// The base's constructor and destructor, and its slot 0, which every jgl
 /// object shares.
-pub struct Object;
+pub struct GsObject;
 
-/// The base's vtable, where the object's base keeps it: a font's base is
-/// its second, at +4.
+/// A font has its own vtable and holder before the object base at +8.
 fn base_vtable(jgl: &mut JglState, object: ObjectRef) -> &mut Vtable {
 	const LIVE: &str = "a constructed object is live";
 	match object {
 		ObjectRef::Surface(surface) => &mut jgl.surfaces.get_mut(surface).expect(LIVE).vtable,
 		ObjectRef::Sprite(sprite) => &mut jgl.sprites.get_mut(sprite).expect(LIVE).vtable,
 		ObjectRef::Palette(palette) => &mut jgl.palettes.get_mut(palette).expect(LIVE).vtable,
-		ObjectRef::Font(font) => &mut jgl.fonts.get_mut(font).expect(LIVE).object,
+		ObjectRef::Font(font) => &mut jgl.fonts.get_mut(font).expect(LIVE).gs_object_vtable,
 	}
 }
 
-impl Object {
+impl GsObject {
 	/// The base constructor (0x10001310): the base's vtable, and the object
 	/// added to the list.
 	pub fn construct(jgl: &mut JglState, object: ObjectRef) {
-		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(OBJECT_VTABLE);
+		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(GS_OBJECT_VTABLE);
 		ObjectList::add(jgl, object, 0);
 	}
 
@@ -158,7 +155,7 @@ impl Object {
 	/// cursor's node to be taken out in its place; and with a single node
 	/// in the ring, that node goes whichever object it holds.
 	pub fn destruct(jgl: &mut JglState, object: ObjectRef) {
-		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(OBJECT_VTABLE);
+		*base_vtable(jgl, object) = civ3_base::jgl_vtable!(GS_OBJECT_VTABLE);
 		let Some(head) = jgl.object_list.head else {
 			return;
 		};
@@ -240,7 +237,7 @@ pub fn list_delete_all(jgl: &mut JglState, holders: &mut dyn Holders) {
 	let mut object = jgl.object_list.current;
 	while jgl.object_list.count != 0 {
 		if let Some(deleted) = object {
-			Object::delete(jgl, holders, deleted);
+			GsObject::delete(jgl, holders, deleted);
 			object = jgl.object_list.current;
 		}
 	}

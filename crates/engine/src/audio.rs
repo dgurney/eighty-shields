@@ -1,14 +1,9 @@
 //! The sound proxies, the sound library's objects and the mixer's devices.
 //!
-//! The sound classes are a closed set: the base, the proxy, its wave,
-//! stream and AMB set (all of the proxy's layout, told apart by their
-//! vtables), the sound library's objects and the playlist proxy (each with
-//! fields of their own). A sound is a `Sound` of the engine state's arena,
-//! the enum of those layouts; the classes' own functions are those of the
-//! marker types `SoundWave`, `SoundStream`, `SoundAmb` and
-//! `SoundPlaylistProxy`, and a slot's call (`Sound::load`,...) matches the
-//! sound's class (`SoundClass`). The mixer's devices are the engine state's
-//! three, named by their place.
+//! `Wave`, `Midi`, and `Ambience` share `SoundProxy`'s layout. Their vtables
+//! select the implementation of each method. `MpegStream` extends `Wave`
+//! with a list of tracks. The engine's arena stores these layouts in
+//! `Sound` and dispatches calls through `SoundClass`.
 //!
 //! The sound library's objects are the platform's sounds (`civ3_audio`):
 //! each holds the fields that the game and the library share, which every
@@ -23,7 +18,7 @@ use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_base::{Fields, Handle, Vtable};
 
-use crate::audio_boot::sound_wave_manager_ended;
+use crate::audio_boot::wave_device_ended;
 use crate::state::EngineState;
 
 /// A sound of the engine state's arena, by its class's layout.
@@ -35,7 +30,7 @@ pub enum Sound {
 	/// playlist's layout whatever the platform's sound): map music, and a
 	/// proxy's inner wave or AMB set.
 	Playlist(SoundPlaylist),
-	PlaylistProxy(SoundPlaylistProxy),
+	MpegStream(MpegStream),
 }
 pub type SoundRef = Handle<Sound>;
 
@@ -45,7 +40,7 @@ impl Sound {
 		match self {
 			Sound::Proxy(proxy) => proxy,
 			Sound::Playlist(playlist) => &playlist.proxy,
-			Sound::PlaylistProxy(playlist) => &playlist.wave,
+			Sound::MpegStream(playlist) => &playlist.wave,
 		}
 	}
 
@@ -53,7 +48,7 @@ impl Sound {
 		match self {
 			Sound::Proxy(proxy) => proxy,
 			Sound::Playlist(playlist) => &mut playlist.proxy,
-			Sound::PlaylistProxy(playlist) => &mut playlist.wave,
+			Sound::MpegStream(playlist) => &mut playlist.wave,
 		}
 	}
 }
@@ -112,11 +107,11 @@ impl SoundProxy {
 }
 
 /// The proxy's wave.
-pub struct SoundWave;
-/// The proxy's stream.
-pub struct SoundStream;
-/// The stream's AMB set.
-pub struct SoundAmb;
+pub struct Wave;
+/// MIDI playback uses the proxy's streaming path.
+pub struct Midi;
+/// An AMB set inherits MIDI playback.
+pub struct Ambience;
 
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
@@ -179,31 +174,30 @@ pub struct SoundDevice {
 	pub vtable: Vtable,
 	pub device_id: u32,
 	pub volume: u32,
-	pub reserved_c: u32,
-	pub reserved_10: u32,
+	/// All three device constructors clear the words on either side of the
+	/// platform device. The mixer never reads them.
+	pub reserved_before_device: [u32; 2],
 	/// The platform's audio device.
 	pub device: AudioDevice,
-	pub reserved_18: u32,
-	pub reserved_1c: u32,
-	pub reserved_20: u32,
+	pub reserved_after_device: [u32; 3],
 	pub channels: [SoundChannel; 16],
 }
 
 /// The wave manager's own functions.
-pub struct SoundWaveManager;
+pub struct WaveDevice;
 /// The MIDI manager's.
-pub struct SoundMidiManager;
+pub struct MidiDevice;
 /// The input manager's.
-pub struct SoundInputManager;
+pub struct WaveInDevice;
 
 /// The engine state's devices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SoundDevicePlace {
-	/// `EngineState::sound_wave_manager`
+	/// `EngineState::wave_device`
 	Wave,
-	/// `EngineState::sound_midi_manager`
+	/// `EngineState::midi_device`
 	Midi,
-	/// `EngineState::sound_input_manager`
+	/// `EngineState::wave_in_device`
 	Input,
 }
 
@@ -241,7 +235,7 @@ impl Default for SoundPlaylist {
 
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct SoundPlaylistProxy {
+pub struct MpegStream {
 	/// The wave base.
 	#[hash(skip)]
 	pub wave: SoundProxy,
@@ -250,7 +244,7 @@ pub struct SoundPlaylistProxy {
 	pub count: u32,
 }
 
-impl Default for SoundPlaylistProxy {
+impl Default for MpegStream {
 	fn default() -> Self {
 		Self {
 			wave: SoundProxy::default(),
@@ -270,9 +264,9 @@ pub enum SoundClass {
 	Base,
 	Proxy,
 	Wave,
-	Stream,
-	Amb,
-	PlaylistProxy,
+	Midi,
+	Ambience,
+	MpegStream,
 	/// The sound library's object (`LibrarySound`): a playlist where its
 	/// platform sound is one, else a wave or AMB set behind a proxy.
 	Library,
@@ -282,36 +276,36 @@ pub enum SoundClass {
 pub const SOUND_BASE_CLASS: Vtable = civ3_base::vtable!(SOUND_BASE_VTABLE);
 /// sound_proxy_vtable, 0x00670c20
 pub const SOUND_PROXY_CLASS: Vtable = civ3_base::vtable!(SOUND_PROXY_VTABLE);
-/// sound_wave_vtable, 0x00670ca8
-pub const SOUND_WAVE_CLASS: Vtable = civ3_base::vtable!(SOUND_WAVE_VTABLE);
-/// sound_stream_vtable, 0x00670e98
-pub const SOUND_STREAM_CLASS: Vtable = civ3_base::vtable!(SOUND_STREAM_VTABLE);
-/// sound_amb_vtable, 0x00670fe0
-pub const SOUND_AMB_CLASS: Vtable = civ3_base::vtable!(SOUND_AMB_VTABLE);
-/// sound_playlist_proxy_vtable, 0x00670da0
-pub const SOUND_PLAYLIST_PROXY_CLASS: Vtable = civ3_base::vtable!(SOUND_PLAYLIST_PROXY_VTABLE);
+/// wave_vtable, 0x00670ca8
+pub const WAVE_CLASS: Vtable = civ3_base::vtable!(WAVE_VTABLE);
+/// midi_vtable, 0x00670e98
+pub const MIDI_CLASS: Vtable = civ3_base::vtable!(MIDI_VTABLE);
+/// ambience_vtable, 0x00670fe0
+pub const AMBIENCE_CLASS: Vtable = civ3_base::vtable!(AMBIENCE_VTABLE);
+/// mpeg_stream_vtable, 0x00670da0
+pub const MPEG_STREAM_CLASS: Vtable = civ3_base::vtable!(MPEG_STREAM_VTABLE);
 /// sound_member_vtable, 0x00670aac
 pub const SOUND_MEMBER_CLASS: Vtable = civ3_base::vtable!(SOUND_MEMBER_VTABLE);
 /// sound_device_vtable, 0x006709a8
 pub const SOUND_DEVICE_CLASS: Vtable = civ3_base::vtable!(SOUND_DEVICE_VTABLE);
-/// sound_wave_manager_vtable, 0x00670a00
-pub const SOUND_WAVE_MANAGER_CLASS: Vtable = civ3_base::vtable!(SOUND_WAVE_MANAGER_VTABLE);
-/// sound_midi_manager_vtable, 0x00670ab0
-pub const SOUND_MIDI_MANAGER_CLASS: Vtable = civ3_base::vtable!(SOUND_MIDI_MANAGER_VTABLE);
-/// sound_input_manager_vtable, 0x00670b18
-pub const SOUND_INPUT_MANAGER_CLASS: Vtable = civ3_base::vtable!(SOUND_INPUT_MANAGER_VTABLE);
+/// wave_device_vtable, 0x00670a00
+pub const WAVE_DEVICE_CLASS: Vtable = civ3_base::vtable!(WAVE_DEVICE_VTABLE);
+/// midi_device_vtable, 0x00670ab0
+pub const MIDI_DEVICE_CLASS: Vtable = civ3_base::vtable!(MIDI_DEVICE_VTABLE);
+/// wave_in_device_vtable, 0x00670b18
+pub const WAVE_IN_DEVICE_CLASS: Vtable = civ3_base::vtable!(WAVE_IN_DEVICE_VTABLE);
 
 impl Sound {
 	/// The sound's class, which its calls dispatch on.
 	pub fn class(&self) -> SoundClass {
 		match self {
 			Sound::Playlist(_) => SoundClass::Library,
-			Sound::PlaylistProxy(_) => SoundClass::PlaylistProxy,
+			Sound::MpegStream(_) => SoundClass::MpegStream,
 			Sound::Proxy(proxy) => match proxy.vtable {
 				v if v == SOUND_PROXY_CLASS => SoundClass::Proxy,
-				v if v == SOUND_WAVE_CLASS => SoundClass::Wave,
-				v if v == SOUND_STREAM_CLASS => SoundClass::Stream,
-				v if v == SOUND_AMB_CLASS => SoundClass::Amb,
+				v if v == WAVE_CLASS => SoundClass::Wave,
+				v if v == MIDI_CLASS => SoundClass::Midi,
+				v if v == AMBIENCE_CLASS => SoundClass::Ambience,
 				_ => SoundClass::Base,
 			},
 		}
@@ -337,9 +331,9 @@ fn duplicate(text: &[u8]) -> Vec<u8> {
 
 fn device_mut(es: &mut EngineState, place: SoundDevicePlace) -> &mut SoundDevice {
 	match place {
-		SoundDevicePlace::Wave => &mut es.sound_wave_manager,
-		SoundDevicePlace::Midi => &mut es.sound_midi_manager,
-		SoundDevicePlace::Input => &mut es.sound_input_manager,
+		SoundDevicePlace::Wave => &mut es.wave_device,
+		SoundDevicePlace::Midi => &mut es.midi_device,
+		SoundDevicePlace::Input => &mut es.wave_in_device,
 	}
 }
 
@@ -445,7 +439,7 @@ fn unlink(es: &mut EngineState, sound: SoundRef, clear_owned: bool) {
 
 fn scaled_volume(es: &EngineState, volume: u32, channel: u32) -> u32 {
 	let fraction = f64::from(volume as i32) * (1.0 / 127.0);
-	let channel_volume = es.sound_wave_manager.channels[channel as usize].volume;
+	let channel_volume = es.wave_device.channels[channel as usize].volume;
 	ftol(fraction * f64::from(channel_volume)) as u32
 }
 
@@ -527,7 +521,7 @@ impl Sound {
 	/// free the sound.
 	pub fn delete(es: &mut EngineState, sound: SoundRef) {
 		match class(es, sound) {
-			SoundClass::PlaylistProxy => SoundPlaylistProxy::delete(),
+			SoundClass::MpegStream => MpegStream::delete(),
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x0),
 			_ => SoundProxy::delete(es, sound),
 		}
@@ -538,9 +532,9 @@ impl Sound {
 		match class(es, sound) {
 			SoundClass::Base | SoundClass::Library => {}
 			SoundClass::Proxy => SoundProxy::destruct(es, sound),
-			SoundClass::Wave => SoundWave::destruct(es, sound),
-			SoundClass::Stream | SoundClass::Amb => SoundStream::destruct(es, sound),
-			SoundClass::PlaylistProxy => SoundPlaylistProxy::destruct(es, sound),
+			SoundClass::Wave => Wave::destruct(es, sound),
+			SoundClass::Midi | SoundClass::Ambience => Midi::destruct(es, sound),
+			SoundClass::MpegStream => MpegStream::destruct(es, sound),
 		}
 	}
 
@@ -559,9 +553,9 @@ impl Sound {
 			SoundClass::Library => {
 				Sound::library_slot(es, sound, 0x10, |s, v| s.load(v, cstr::view(filename)))
 			}
-			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::load(es, sound, filename),
-			SoundClass::Stream => SoundStream::load(),
-			SoundClass::Amb => SoundAmb::load(es, sound, filename),
+			SoundClass::Wave | SoundClass::MpegStream => Wave::load(es, sound, filename),
+			SoundClass::Midi => Midi::load(),
+			SoundClass::Ambience => Ambience::load(es, sound, filename),
 			SoundClass::Base => unreachable!("a sound base has no load"),
 			SoundClass::Proxy => SoundProxy::load(es, sound, filename),
 		}
@@ -571,10 +565,10 @@ impl Sound {
 	pub fn unload(es: &mut EngineState, sound: SoundRef) -> u32 {
 		match class(es, sound) {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x14),
-			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::unload(es, sound),
-			SoundClass::Stream => SoundStream::unload(es, sound),
-			SoundClass::Amb => {
-				SoundAmb::unload(es, sound);
+			SoundClass::Wave | SoundClass::MpegStream => Wave::unload(es, sound),
+			SoundClass::Midi => Midi::unload(es, sound),
+			SoundClass::Ambience => {
+				Ambience::unload(es, sound);
 				0
 			}
 			SoundClass::Base => unreachable!("a sound base has no unload"),
@@ -586,8 +580,8 @@ impl Sound {
 	pub fn play(es: &mut EngineState, sound: SoundRef) -> u32 {
 		match class(es, sound) {
 			SoundClass::Library => Sound::library_slot(es, sound, 0x1c, |s, v| s.play(v)),
-			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::play(es, sound),
-			SoundClass::Stream | SoundClass::Amb => SoundStream::play(es, sound),
+			SoundClass::Wave | SoundClass::MpegStream => Wave::play(es, sound),
+			SoundClass::Midi | SoundClass::Ambience => Midi::play(es, sound),
 			SoundClass::Base => unreachable!("a sound base has no play"),
 			SoundClass::Proxy => SoundProxy::play(es, sound),
 		}
@@ -632,10 +626,8 @@ impl Sound {
 	pub fn set_volume(es: &mut EngineState, sound: SoundRef, volume: u32) -> u32 {
 		match class(es, sound) {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x40),
-			SoundClass::Wave | SoundClass::PlaylistProxy => {
-				SoundWave::set_volume(es, sound, volume)
-			}
-			SoundClass::Stream | SoundClass::Amb => SoundStream::set_volume(es, sound, volume),
+			SoundClass::Wave | SoundClass::MpegStream => Wave::set_volume(es, sound, volume),
+			SoundClass::Midi | SoundClass::Ambience => Midi::set_volume(es, sound, volume),
 			SoundClass::Base => unreachable!("a sound base has no set_volume"),
 			SoundClass::Proxy => SoundProxy::set_volume(es, sound, volume),
 		}
@@ -663,7 +655,7 @@ impl Sound {
 	pub fn is_playing(es: &mut EngineState, sound: SoundRef) -> u32 {
 		match class(es, sound) {
 			SoundClass::Library => Sound::library_slot(es, sound, 0x5c, |s, v| s.is_playing(v)),
-			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::is_playing(es, sound),
+			SoundClass::Wave | SoundClass::MpegStream => Wave::is_playing(es, sound),
 			SoundClass::Base => unreachable!("a sound base has no is_playing"),
 			_ => SoundProxy::is_playing(es, sound),
 		}
@@ -673,8 +665,8 @@ impl Sound {
 	pub fn playback_flags(es: &mut EngineState, sound: SoundRef) -> u32 {
 		match class(es, sound) {
 			SoundClass::Library => Sound::unreached_library(es, sound, 0x70),
-			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::playback_flags(es, sound),
-			SoundClass::Stream | SoundClass::Amb => SoundStream::playback_flags(),
+			SoundClass::Wave | SoundClass::MpegStream => Wave::playback_flags(es, sound),
+			SoundClass::Midi | SoundClass::Ambience => Midi::playback_flags(),
 			SoundClass::Base => unreachable!("a sound base has no playback_flags"),
 			SoundClass::Proxy => SoundProxy::playback_flags(),
 		}
@@ -742,8 +734,8 @@ impl Sound {
 		flags: u32,
 	) {
 		match class(es, sound) {
-			SoundClass::Wave | SoundClass::PlaylistProxy => {
-				SoundWave::prepare_open(es, sound, filename, flags)
+			SoundClass::Wave | SoundClass::MpegStream => {
+				Wave::prepare_open(es, sound, filename, flags)
 			}
 			_ => unreachable!("{:?} has no prepare_open", class(es, sound)),
 		}
@@ -752,7 +744,7 @@ impl Sound {
 	/// The wave's open finished.
 	pub fn finish_open(es: &mut EngineState, sound: SoundRef) -> u32 {
 		match class(es, sound) {
-			SoundClass::Wave | SoundClass::PlaylistProxy => SoundWave::finish_open(es, sound),
+			SoundClass::Wave | SoundClass::MpegStream => Wave::finish_open(es, sound),
 			_ => unreachable!("{:?} has no finish_open", class(es, sound)),
 		}
 	}
@@ -760,8 +752,8 @@ impl Sound {
 	/// The stream's: the frame an AMB set's animation shows.
 	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) {
 		match class(es, sound) {
-			SoundClass::Stream | SoundClass::Amb => {
-				SoundStream::set_external_position(es, sound, position)
+			SoundClass::Midi | SoundClass::Ambience => {
+				Midi::set_external_position(es, sound, position)
 			}
 			_ => unreachable!("{:?} has no set_external_position", class(es, sound)),
 		}
@@ -984,13 +976,13 @@ fn shutdown_device(es: &mut EngineState, place: SoundDevicePlace) {
 	}
 }
 
-impl SoundWaveManager {
+impl WaveDevice {
 	/// Its device, then its 16 channels. The channels are the device's
 	/// members in this layout, as all three managers' storage is a
 	/// device's; only the wave manager's are made and ended as channels.
 	pub fn new() -> SoundDevice {
 		let mut device = SoundDevice::new();
-		device.vtable = SOUND_WAVE_MANAGER_CLASS;
+		device.vtable = WAVE_DEVICE_CLASS;
 		for channel in &mut device.channels {
 			channel.start();
 		}
@@ -1000,27 +992,27 @@ impl SoundWaveManager {
 	/// Its channels ended, from the last, then the device's destructor.
 	pub fn destruct(es: &mut EngineState) {
 		for k in (0..16).rev() {
-			let mut channel = std::mem::take(&mut es.sound_wave_manager.channels[k]);
+			let mut channel = std::mem::take(&mut es.wave_device.channels[k]);
 			channel.release_members(es);
-			es.sound_wave_manager.channels[k] = channel;
+			es.wave_device.channels[k] = channel;
 		}
 		SoundDevice::destruct(es, SoundDevicePlace::Wave);
 	}
 }
 
-impl SoundMidiManager {
+impl MidiDevice {
 	pub fn new() -> SoundDevice {
 		SoundDevice {
-			vtable: SOUND_MIDI_MANAGER_CLASS,
+			vtable: MIDI_DEVICE_CLASS,
 			..SoundDevice::new()
 		}
 	}
 }
 
-impl SoundInputManager {
+impl WaveInDevice {
 	pub fn new() -> SoundDevice {
 		SoundDevice {
-			vtable: SOUND_INPUT_MANAGER_CLASS,
+			vtable: WAVE_IN_DEVICE_CLASS,
 			..SoundDevice::new()
 		}
 	}
@@ -1200,7 +1192,7 @@ impl SoundProxy {
 			unscaled
 		};
 		// This base proxy stores the scaled volume a second time. The
-		// stream's override keeps the unscaled value instead.
+		// MIDI override keeps the unscaled value instead.
 		proxy_mut(es, sound).volume = (volume & 127) as i32;
 		forward(es, sound, 0, |s, v| s.set_volume(v, volume))
 	}
@@ -1249,7 +1241,7 @@ impl SoundProxy {
 			(p.channel, p.wave_flags & 0x10 != 0)
 		};
 		if channel < 16 {
-			let ch = &es.sound_wave_manager.channels[channel as usize];
+			let ch = &es.wave_device.channels[channel as usize];
 			if ch.enabled == 0 || ch.paused != 0 {
 				return 0x14;
 			}
@@ -1322,13 +1314,13 @@ impl SoundProxy {
 	}
 }
 
-impl SoundWave {
+impl Wave {
 	/// Its constructor (0x005fa5c0): no flags of its own, a wave's type, no
 	/// pitch, a frequency of 1, no channel, length or play.
 	pub fn new() -> SoundProxy {
 		let proxy = SoundProxy::new();
 		SoundProxy {
-			vtable: SOUND_WAVE_CLASS,
+			vtable: WAVE_CLASS,
 			flags: proxy.flags | 4,
 			r#type: 1,
 			frequency: 0x3f80_0000,
@@ -1425,11 +1417,11 @@ impl SoundWave {
 	}
 }
 
-impl SoundStream {
-	/// The stream: streamed, no pitch.
+impl Midi {
+	/// MIDI playback streams without pitch changes.
 	pub fn new() -> SoundProxy {
 		let mut stream = SoundProxy::new();
-		stream.vtable = SOUND_STREAM_CLASS;
+		stream.vtable = MIDI_CLASS;
 		stream.set_wave_flags_byte(1);
 		stream.flags |= 8;
 		stream
@@ -1449,7 +1441,7 @@ impl SoundStream {
 
 	pub fn play(es: &mut EngineState, sound: SoundRef) -> u32 {
 		let channel = proxy(es, sound).channel;
-		if channel < 16 && es.sound_wave_manager.channels[channel as usize].paused != 0 {
+		if channel < 16 && es.wave_device.channels[channel as usize].paused != 0 {
 			return 0x14;
 		}
 		forward(es, sound, 0x14, |s, v| s.play(v))
@@ -1476,14 +1468,14 @@ impl SoundStream {
 	}
 }
 
-impl SoundAmb {
+impl Ambience {
 	/// The AMB set: streamed, no pitch, its flags and type.
 	pub fn new() -> SoundProxy {
 		SoundProxy {
-			vtable: SOUND_AMB_CLASS,
+			vtable: AMBIENCE_CLASS,
 			flags: 0x28,
 			r#type: 5,
-			..SoundStream::new()
+			..Midi::new()
 		}
 	}
 
@@ -1528,23 +1520,23 @@ impl SoundAmb {
 /// The sound library's playlist's slots that the game reaches, as the
 /// library's object answers them (`Sound`'s slots for a library object):
 /// the playlist is the one library object the game calls through its
-/// vtable: it is map music (map_music, map_music_previous) and a member of
+/// vtable: it is map music (build_music, fading_era_music) and a member of
 /// mixer channel 0, where the mixer's handlers dispatch on proxies and the
 /// playlist alike. The original's dispatches on it reach these slots and no
 /// others: +0x10 load: SoundDevice::mixer_enable's member walk
-/// (0x005f9380). +0x1c play: map_music_next_track (0x00535d80),
-/// AudioPreferences::enable_music (0x00588ec0). +0x20 stop:
+/// (0x005f9380). +0x1c play: update_build_music (0x00535d80),
+/// PreferencesWindow::enable_music (0x00588ec0). +0x20 stop:
 /// SoundDevice::mixer_pause (0x005f93f0), SoundDevice::mixer_disable
 /// (0x005f9480), SoundPlaylist::clear (0x005fb100), the victory screens
 /// (0x004dfe30, 0x004e0130) and main_screen_cycle_keys (0x004f0e60). +0x28
-/// start_fade: initialize_map_music on the old playlist (0x00536080). +0x34
-/// fade: DiplomacyForm::open_form (0x00505bb0), DiplomacyForm::leave
+/// start_fade: load_music on the old playlist (0x00536080). +0x34
+/// fade: DiplomacyWindow::open_form (0x00505bb0), DiplomacyWindow::leave
 /// (0x00505da0), the victory movie (0x004e2820). +0x5c is_playing:
-/// map_music_next_track on map_music_previous. +0x78 type: the type test of
+/// update_build_music on fading_era_music. +0x78 type: the type test of
 /// SoundDevice::mixer_add (0x005f9200), SoundDevice::mixer_set_volume
 /// (0x005f9300) and SoundDevice::mixer_disable. +0x84 queue_track:
-/// initialize_map_music, map_music_next_track. +0x88 is_busy:
-/// map_music_poll (0x00535ea0). +0x8c set_music_volume:
+/// load_music, update_build_music. +0x88 is_busy:
+/// auto_update_build_music (0x00535ea0). +0x8c set_music_volume:
 /// SoundProxy::playlist_set_volume (0x005fb030), which the mixer calls for
 /// a type-8 member. Every other dispatch on a sound has a proxy receiver:
 /// the loaded list that sound_shutdown walks is filled only by
@@ -1831,7 +1823,7 @@ fn remove_channel(es: &mut EngineState, sound: SoundRef) {
 	if index >= 16 {
 		return;
 	}
-	if sound_wave_manager_ended(es) {
+	if wave_device_ended(es) {
 		proxy_mut(es, sound).channel = 16;
 		return;
 	}
@@ -1847,6 +1839,19 @@ mod tests {
 	};
 	use crate::testing::{Tree, install};
 	use std::fmt::Write as _;
+
+	#[test]
+	fn original_sound_device_layout() {
+		use civ3_base::original_offset;
+
+		assert_eq!(
+			original_offset!(SoundDevice, "reserved_before_device"),
+			0x0c
+		);
+		assert_eq!(original_offset!(SoundDevice, "device"), 0x14);
+		assert_eq!(original_offset!(SoundDevice, "reserved_after_device"), 0x18);
+		assert_eq!(original_offset!(SoundDevice, "channels"), 0x24);
+	}
 
 	/// A WAV file of 100 ms: 8-bit mono PCM at 22050 Hz, a square wave.
 	fn wave_file() -> Vec<u8> {
@@ -1897,7 +1902,7 @@ mod tests {
 	}
 
 	fn show_channel(o: &mut String, when: &str, es: &EngineState, k: usize) {
-		let c = &es.sound_wave_manager.channels[k];
+		let c = &es.wave_device.channels[k];
 		writeln!(
 			o,
 			"{when}: channel {k} enabled {} paused {} volume {} count {}",
@@ -1937,15 +1942,15 @@ mod tests {
 		writeln!(
 			o,
 			"open: {opened} version {version:#x} wave device {} midi {}",
-			es.sound_wave_manager.device.0 as i32, es.sound_midi_manager.device.0 as i32
+			es.wave_device.device.0 as i32, es.midi_device.device.0 as i32
 		)
 		.unwrap();
-		let wave = es.sounds.insert(Sound::Proxy(SoundWave::new()));
+		let wave = es.sounds.insert(Sound::Proxy(Wave::new()));
 		show(&mut o, "wave new", &es, wave);
 		writeln!(
 			o,
 			"open wave: {}",
-			SoundWave::open_wave_file(&mut es, wave, Some(b"s.wav"), 0)
+			Wave::open_wave_file(&mut es, wave, Some(b"s.wav"), 0)
 		)
 		.unwrap();
 		show(&mut o, "wave opened", &es, wave);
@@ -2037,7 +2042,7 @@ mod tests {
 		.unwrap();
 		Sound::delete(&mut es, wave);
 		show_channel(&mut o, "deleted", &es, 1);
-		let stream = es.sounds.insert(Sound::Proxy(SoundStream::new()));
+		let stream = es.sounds.insert(Sound::Proxy(Midi::new()));
 		show(&mut o, "stream new", &es, stream);
 		writeln!(
 			o,

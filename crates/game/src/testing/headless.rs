@@ -29,7 +29,7 @@
 //! waits take the clock's time as the interface's do;
 //! - the units a human player who sits out the first turns skips, the map
 //! message's sound and a hut's map message for the screen's player, and the
-//! network despawn message, which the tests never send;
+//! network KillUnit message, which the tests never send;
 //! - the popups' handles, opened and released, and the AI's audience popup
 //! of the diplomacy screen, which the tests' queued input declines;
 //! - the history book's start, whose book no rule test reaches, and the
@@ -51,18 +51,18 @@ use civ3_base::raw::{load, store};
 use civ3_base::{Arena, vtable};
 use civ3_engine::animation::AnimationRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::graphics::shade_tables::shade_tables_make;
-use civ3_engine::pcx::Surface;
+use civ3_engine::graphics::shade_tables::load_civ3_color_tables;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::Statics;
 
 use crate::city::CityRef;
 use crate::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase, Transfer};
 use crate::interface::*;
-use crate::net::mp_player::Record;
+use crate::net::mp_player::PlayerData;
 use crate::net::multiplayer::is_multiplayer;
-use crate::new_game::CustomLeader;
-use crate::player::TripleList;
+use crate::new_game::CustomLeaderInfo;
+use crate::player::OfferList;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 use crate::tile_effect::TileEffectRef;
@@ -71,7 +71,7 @@ use crate::unit::UnitRef;
 mod animation;
 mod screen;
 
-pub use screen::Animator;
+pub use screen::ConsoleRender;
 
 mod source_literals {
 	pub const STR_EXPLOSION_PALETTE: &[u8] = b"Art\\ExplosionPalette.pcx";
@@ -80,13 +80,13 @@ mod source_literals {
 pub struct Headless {
 	/// The keys of the error boxes shown.
 	pub errors: Vec<Vec<u8>>,
-	/// The main screen's CNSL record (MainScreen+0x4dbc to 0x4e9f).
+	/// The main screen's CNSL record (Console+0x4dbc to 0x4e9f).
 	pub console: RecordBytes,
 	/// The foreign advisor's FAXX record (ForeignRecord+0x1c to 0x73).
 	pub foreign: RecordBytes,
 	/// The main screen's selected unit (its unit holder's current_unit).
 	pub current_unit: Option<UnitRef>,
-	/// MainScreen::turn_waiting.
+	/// Console::turn_waiting.
 	pub turn_waiting: bool,
 	/// loading_game, set while a game loads.
 	pub loading: bool,
@@ -97,17 +97,17 @@ pub struct Headless {
 	/// modal loops take as the interface's screens take them.
 	pub input: VecDeque<String>,
 	/// The main screen's animator's lists and flags (`screen`).
-	pub animator: Animator,
+	pub animator: ConsoleRender,
 	/// The popup forms the rules have open, which no rule test shows.
 	pub popups: Arena<PopupFormObject>,
-	/// Whether the history book has started (HistoryBook::started).
+	/// Whether the history book has started (GreatBooksPopup::started).
 	pub history_book_started: bool,
 }
 
 impl Default for Headless {
 	fn default() -> Self {
 		let mut console = RecordBytes::new(*b"CNSL", console::SIZE);
-		// MainScreen::MainScreen's values of the record's fields: no site,
+		// Console::Console's values of the record's fields: no site,
 		// no drag, no dirty area.
 		for at in [console::SITE_UNIT, console::SITE_X, console::SITE_Y] {
 			console.set_dword(at, -1);
@@ -125,7 +125,7 @@ impl Default for Headless {
 			loading: false,
 			turns_started: false,
 			input: VecDeque::new(),
-			animator: Animator::default(),
+			animator: ConsoleRender::default(),
 			popups: Arena::new(),
 			history_book_started: false,
 		}
@@ -138,7 +138,7 @@ fn unasked<T>(what: &str) -> T {
 }
 
 /// The CNSL record's fields that the stand-ins read or write, by their
-/// offsets in its payload (from MainScreen+0x4dbc).
+/// offsets in its payload (from Console+0x4dbc).
 pub mod console {
 	pub const SIZE: usize = 0xe4;
 	pub const SCREEN_PLAYER: usize = 0x00;
@@ -152,7 +152,7 @@ pub mod console {
 	pub const SCREEN_TILE_BOTTOM: usize = 0xc0;
 	pub const DRAGGING: usize = 0xc4;
 	pub const DRAG: usize = 0xc8;
-	pub const UNKNOWN_4E94: usize = 0xd8;
+	pub const BATTLE_JUST_ENDED: usize = 0xd8;
 	pub const SCROLL_X: usize = 0xdc;
 	pub const SCROLL_Y: usize = 0xe0;
 }
@@ -259,7 +259,7 @@ impl Headless {
 		left
 	}
 
-	/// MainScreen::select_unit's part that the save and the hash see: the
+	/// Console::set_active_unit's part that the save and the hash see: the
 	/// unit selected, unless it is already or is moving with its group in
 	/// a network game; the old one's `selected` cleared and the new one's
 	/// set; no site, no drag, and the flag at 0x4e94 cleared.
@@ -268,7 +268,7 @@ impl Headless {
 			return;
 		}
 		if let Some(u) = unit
-			&& gs.units[u].group_move != 0
+			&& gs.units[u].stack_move != 0
 			&& is_multiplayer(gs)
 		{
 			return;
@@ -288,12 +288,12 @@ impl Headless {
 		for k in 0..4 {
 			c.set_dword(console::DRAG + 4 * k, -1);
 		}
-		c.bytes[console::UNKNOWN_4E94] = 0;
+		c.bytes[console::BATTLE_JUST_ENDED] = 0;
 	}
 }
 
 impl Network for Headless {
-	fn mp_player_record(&mut self, _k: u32) -> &mut Record {
+	fn mp_player_record(&mut self, _k: u32) -> &mut PlayerData {
 		unasked("mp_player_record")
 	}
 	fn close(&mut self, _gs: &mut GameState, _es: &mut EngineState) -> u32 {
@@ -314,19 +314,19 @@ impl Network for Headless {
 	fn drop_player(&mut self, _gs: &mut GameState, _es: &mut EngineState, _record: i32) {
 		unasked("drop_player")
 	}
-	fn check_current_combat(
+	fn check_for_battles_in_tile(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_x: i32,
 		_y: i32,
 	) -> bool {
-		unasked("check_current_combat")
+		unasked("check_for_battles_in_tile")
 	}
-	fn run_game(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
-		unasked("run_game")
+	fn control_turn(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
+		unasked("control_turn")
 	}
-	fn despawn(
+	fn send_kill_unit(
 		&mut self,
 		gs: &mut GameState,
 		_es: &mut EngineState,
@@ -337,14 +337,14 @@ impl Network for Headless {
 		_keep_landmass: u8,
 		_keep_landmass_too: u8,
 	) {
-		// MpObject::despawn: the network game's message of a unit's despawn,
+		// Civ3Peer::send_kill_unit: the network game's message of a unit's despawn,
 		// sent only where the game is a network one.
 		assert!(
 			!is_multiplayer(gs),
 			"a rule test despawns in a network game"
 		);
 	}
-	fn send_diplomacy(
+	fn send_set_history(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -353,64 +353,70 @@ impl Network for Headless {
 		_bits: i32,
 		_clear: u8,
 	) {
-		unasked("send_diplomacy")
+		unasked("send_set_history")
 	}
-	fn unlock_technology(
+	fn send_tech_achieved(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_player: i32,
 		_tech: i32,
-		_researched: u8,
-		_silent: u8,
-		_era_check: u8,
+		_from_research: u8,
+		_quiet: u8,
+		_check_advancement: u8,
 	) {
-		unasked("unlock_technology")
+		unasked("send_tech_achieved")
 	}
-	fn send_city(&mut self, _gs: &mut GameState, _es: &mut EngineState, _city: i32, _unused: i32) {
-		unasked("send_city")
+	fn send_city_upkeep(
+		&mut self,
+		_gs: &mut GameState,
+		_es: &mut EngineState,
+		_city: i32,
+		_unused: i32,
+	) {
+		unasked("send_city_upkeep")
 	}
-	fn send_unit_action(
+	fn send_animation(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: i32,
-		_unknown_34: i32,
-		_other: i32,
-		_flag: u8,
+		_animation_kind: i32,
+		_despawn_player: i32,
+		_interceptor_won: u8,
 		_action: i32,
 		_x: i32,
 		_y: i32,
-		_flag_b: u8,
-		_target: i32,
+		_auto_bombard: u8,
+		_bomber: i32,
 	) {
-		unasked("send_unit_action")
+		unasked("send_animation")
 	}
-	fn send_city_owner(
+	fn send_governor_settings(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_city: i32,
 		_player: i32,
 	) {
-		unasked("send_city_owner")
+		unasked("send_governor_settings")
 	}
-	fn unit_wake(&mut self, _gs: &mut GameState, _es: &mut EngineState, _unit: UnitRef) {
-		unasked("unit_wake")
+	fn send_unit_activate(&mut self, _gs: &mut GameState, _es: &mut EngineState, _unit: UnitRef) {
+		unasked("send_unit_activate")
 	}
-	fn send_research(&mut self, _gs: &mut GameState, _es: &mut EngineState, _bulbs: i32) {
-		unasked("send_research")
+	fn send_set_researching(&mut self, _gs: &mut GameState, _es: &mut EngineState, _bulbs: i32) {
+		unasked("send_set_researching")
 	}
-	fn send_unit_moved(
+	fn send_unit_upkeep(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: UnitRef,
 		_mark: i32,
 	) {
-		unasked("send_unit_moved")
+		unasked("send_unit_upkeep")
 	}
-	fn send_relation(
+	fn send_set_memory(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -419,9 +425,9 @@ impl Network for Headless {
 		_which: i32,
 		_value: i32,
 	) {
-		unasked("send_relation")
+		unasked("send_set_memory")
 	}
-	fn send_end_deal_item(
+	fn send_stop_deal(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -431,39 +437,45 @@ impl Network for Headless {
 		_id: i32,
 		_amount: i32,
 	) {
-		unasked("send_end_deal_item")
+		unasked("send_stop_deal")
 	}
-	fn send_unit(
+	fn send_ai_action(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: UnitRef,
 		_mark: i32,
 	) {
-		unasked("send_unit")
+		unasked("send_ai_action")
 	}
-	fn send_hurry(&mut self, _gs: &mut GameState, _es: &mut EngineState, _city: i32, _reason: i32) {
-		unasked("send_hurry")
+	fn send_hurry_production(
+		&mut self,
+		_gs: &mut GameState,
+		_es: &mut EngineState,
+		_city: i32,
+		_reason: i32,
+	) {
+		unasked("send_hurry_production")
 	}
-	fn send_battle(
+	fn send_move_unit(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: UnitRef,
 		_direction: i32,
 	) {
-		unasked("send_battle")
+		unasked("send_move_unit")
 	}
-	fn send_defensive_bombard(
+	fn send_bombard_defend(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_bombarder: i32,
 		_attacker: i32,
 	) {
-		unasked("send_defensive_bombard")
+		unasked("send_bombard_defend")
 	}
-	fn send_nuke(
+	fn send_nuke_detonate(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -474,56 +486,56 @@ impl Network for Headless {
 		_victims: &[i32],
 		_roll: i32,
 	) {
-		unasked("send_nuke")
+		unasked("send_nuke_detonate")
 	}
-	fn send_unit_status(
+	fn send_set_flags(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: i32,
 		_flag: i32,
 	) {
-		unasked("send_unit_status")
+		unasked("send_set_flags")
 	}
-	fn send_unit_experience(
+	fn send_promote(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: i32,
 		_experience: i32,
 	) {
-		unasked("send_unit_experience")
+		unasked("send_promote")
 	}
-	fn send_espionage(
+	fn send_espionage_mission(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_chance: i32,
 		_city: i32,
-		_unknown_3c: i32,
+		_reserved_mission_arg: i32,
 		_cost: i32,
 		_mission: i32,
 		_spy_kind: i32,
 	) {
-		unasked("send_espionage")
+		unasked("send_espionage_mission")
 	}
-	fn unit_set_state(
+	fn send_change_order(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: i32,
-		_state: i32,
+		_orders: i32,
 	) {
-		unasked("unit_set_state")
+		unasked("send_change_order")
 	}
-	fn send_rebase(
+	fn send_load_transport(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: i32,
 		_carrier: i32,
 	) {
-		unasked("send_rebase")
+		unasked("send_load_transport")
 	}
 	fn send_interception(
 		&mut self,
@@ -536,16 +548,16 @@ impl Network for Headless {
 	) {
 		unasked("send_interception")
 	}
-	fn send_city_name(
+	fn send_city_rename(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_city: CityRef,
 		_name: &[u8],
 	) {
-		unasked("send_city_name")
+		unasked("send_city_rename")
 	}
-	fn send_pillage(
+	fn send_complete_bombard(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -555,24 +567,30 @@ impl Network for Headless {
 		_y: i32,
 		_territory: i32,
 	) {
-		unasked("send_pillage")
+		unasked("send_complete_bombard")
 	}
-	fn send_capture(
+	fn send_move_ignore_blitz(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: UnitRef,
 		_direction: i32,
 	) {
-		unasked("send_capture")
+		unasked("send_move_ignore_blitz")
 	}
-	fn send_leave_group(&mut self, _gs: &mut GameState, _es: &mut EngineState, _unit: i32) {
-		unasked("send_leave_group")
+	fn send_stack_remove(&mut self, _gs: &mut GameState, _es: &mut EngineState, _unit: i32) {
+		unasked("send_stack_remove")
 	}
-	fn send_war(&mut self, _gs: &mut GameState, _es: &mut EngineState, _player: i32, _other: i32) {
-		unasked("send_war")
+	fn send_declare_war(
+		&mut self,
+		_gs: &mut GameState,
+		_es: &mut EngineState,
+		_player: i32,
+		_other: i32,
+	) {
+		unasked("send_declare_war")
 	}
-	fn send_attack(
+	fn send_add_unit_battle(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -581,9 +599,9 @@ impl Network for Headless {
 		_y: i32,
 		_attack_direction: i32,
 	) {
-		unasked("send_attack")
+		unasked("send_add_unit_battle")
 	}
-	fn send_air_bombard(
+	fn send_bombing_run(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -592,9 +610,9 @@ impl Network for Headless {
 		_y: i32,
 		_direction: i32,
 	) {
-		unasked("send_air_bombard")
+		unasked("send_bombing_run")
 	}
-	fn send_missile_tile(
+	fn send_cruise_cleanup(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -602,22 +620,22 @@ impl Network for Headless {
 		_x: i32,
 		_y: i32,
 	) {
-		unasked("send_missile_tile")
+		unasked("send_cruise_cleanup")
 	}
-	fn send_missile_bombard(
+	fn send_cruise_detonate(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_unit: i32,
 		_direction: i32,
 	) {
-		unasked("send_missile_bombard")
+		unasked("send_cruise_detonate")
 	}
-	fn un_election(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
-		unasked("un_election")
+	fn send_call_diplo_vote(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
+		unasked("send_call_diplo_vote")
 	}
-	fn request_end(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
-		unasked("request_end")
+	fn send_end_of_game(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
+		unasked("send_end_of_game")
 	}
 	fn game_type(&self) -> i32 {
 		unasked("game_type")
@@ -891,10 +909,10 @@ impl Interface for Headless {
 		no_audience: u8,
 		_meeting: u8,
 		_their_proposal: u8,
-		_our_offers: Option<&mut TripleList>,
-		_their_offers: Option<&mut TripleList>,
+		_our_offers: Option<&mut OfferList>,
+		_their_offers: Option<&mut OfferList>,
 	) {
-		// DiplomacyForm::do_diplomacy as far as the AI's audience: an AI
+		// DiplomacyWindow::start_diplomacy as far as the AI's audience: an AI
 		// that asks a single-player game's person for one shows its popup
 		// (str_confirm_diplomacy), which the tests' queued click at
 		// (730, 252) declines, and the screen does not open. The screen
@@ -996,7 +1014,7 @@ impl Interface for Headless {
 		_gs: &mut GameState,
 		_es: &mut EngineState,
 		_civs: &mut [i32],
-		_leader: &mut CustomLeader,
+		_leader: &mut CustomLeaderInfo,
 		_new_game: bool,
 	) -> (i32, bool) {
 		unasked("player_setup_run")
@@ -1046,8 +1064,8 @@ impl Interface for Headless {
 	fn lay_out_loaded_views(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		unasked("lay_out_loaded_views")
 	}
-	fn victory_movie(&mut self, _gs: &mut GameState, _es: &mut EngineState, _race: bool) {
-		unasked("victory_movie")
+	fn play_end(&mut self, _gs: &mut GameState, _es: &mut EngineState, _space_race: bool) {
+		unasked("play_end")
 	}
 	fn popup_player_list(&mut self, _list: i32) {
 		unasked("popup_player_list")
@@ -1061,9 +1079,9 @@ impl Interface for Headless {
 		_key: &[u8],
 		_pause: i32,
 	) {
-		// MainScreen::map_message: its sound, then the message shown on the
+		// Console::set_message: its sound, then the message shown on the
 		// map, which is the interface's own.
-		crate::audio_policy::play_sound_effect(&mut Cx { gs, es, ui: self }, 0x17);
+		crate::audio_policy::play_civ_sound(&mut Cx { gs, es, ui: self }, 0x17);
 	}
 	fn notice(
 		&mut self,
@@ -1074,7 +1092,7 @@ impl Interface for Headless {
 	) {
 		unasked("notice")
 	}
-	fn wonder_started(
+	fn show_traveler_report(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,
@@ -1098,7 +1116,7 @@ impl Interface for Headless {
 		_value: HutValue<'_>,
 		_extra: i32,
 	) {
-		// MainScreen::hut_message: for the screen's player alone, the
+		// Console::hut_message: for the screen's player alone, the
 		// outcome's text and its map message, or for a tech the game's
 		// popup shown, which no rule test reaches.
 		const TECH: i32 = 6;
@@ -1158,7 +1176,7 @@ impl Interface for Headless {
 	fn redraw_all_tiles(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The map view's tiles drawn anew.
 	}
-	fn refresh_map_view(&mut self, _bits: u32) {
+	fn refresh_minimap(&mut self, _bits: u32) {
 		// The main screen's flags of what of the map to draw anew.
 	}
 	fn remove_tile_effect(
@@ -1201,7 +1219,7 @@ impl Interface for Headless {
 		unasked("spaceship_changed")
 	}
 	fn show_tile(&mut self, gs: &mut GameState, _es: &mut EngineState, x: i32, y: i32) -> bool {
-		// MainScreen::show_tile: the view centred on a tile not well within
+		// Console::show_tile: the view centred on a tile not well within
 		// it (whose pump of the pending keys is the interface's), and
 		// whether it moved.
 		let shown = self.view_tile_on_screen(gs, x, y, 4, 6);
@@ -1267,10 +1285,10 @@ impl Interface for Headless {
 		self.collect_units_now(gs);
 	}
 	fn add_moving(&mut self, u: UnitRef) -> i32 {
-		self.animator.add_moving(u)
+		self.animator.add_moving_unit(u)
 	}
 	fn drop_moving(&mut self, u: UnitRef) {
-		self.animator.drop_moving(u);
+		self.animator.remove_moving_unit(u);
 	}
 	fn forget_unit(&mut self, gs: &mut GameState, u: UnitRef) {
 		self.forget_unit_now(gs, u);
@@ -1289,7 +1307,7 @@ impl Interface for Headless {
 		}
 	}
 	fn end_shown_battle(&mut self) {
-		self.console.bytes[console::UNKNOWN_4E94] = 1;
+		self.console.bytes[console::BATTLE_JUST_ENDED] = 1;
 		self.animator.battle_shown &= !1;
 	}
 	fn add_battle_unit(&mut self, u: UnitRef) {
@@ -1319,14 +1337,14 @@ impl Interface for Headless {
 	fn keep_cursor(&mut self) {
 		self.animator.keep_cursor = true;
 	}
-	fn frame_surface(&mut self, _gs: &mut GameState, es: &mut EngineState) -> Surface {
-		Surface::new(&mut Statics(es))
+	fn frame_surface(&mut self, _gs: &mut GameState, es: &mut EngineState) -> Buffer {
+		Buffer::new(&mut Statics(es))
 	}
 	fn end_frame_surface(
 		&mut self,
 		_gs: &mut GameState,
 		es: &mut EngineState,
-		mut surface: Surface,
+		mut surface: Buffer,
 	) {
 		surface.destruct(&mut Statics(es));
 	}
@@ -1337,7 +1355,7 @@ impl Interface for Headless {
 		unasked("game_running")
 	}
 	fn start_turns(&mut self, gs: &mut GameState, _es: &mut EngineState) {
-		// MainScreen::start_turns: the view scrolled to the map's corner,
+		// Console::start_turns: the view scrolled to the map's corner,
 		// then its fonts made.
 		self.view_scroll_to(gs, 0, 0, false);
 		self.turns_started = true;
@@ -1346,7 +1364,7 @@ impl Interface for Headless {
 		unasked("lay_out_advisor_map")
 	}
 	fn history_book_start(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
-		// HistoryBook::start: the book's start, its year the interface's.
+		// GreatBooksPopup::start: the book's start, its year the interface's.
 		self.history_book_started = true;
 	}
 	fn show_main_screen(&mut self, _gs: &mut GameState, _es: &mut EngineState, _x: i32, _y: i32) {
@@ -1368,7 +1386,7 @@ impl Interface for Headless {
 		self.turn_waiting = waiting;
 	}
 	fn history_book(&mut self, _gs: &mut GameState, _es: &mut EngineState, era: i32) {
-		// HistoryBook::turn: the book shown, a modal popup that no rule test
+		// GreatBooksPopup::turn: the book shown, a modal popup that no rule test
 		// reaches, where it has been started and enough years have passed;
 		// an unstarted book shows nothing.
 		assert!(
@@ -1389,7 +1407,7 @@ impl Interface for Headless {
 		unasked("end_human_turn")
 	}
 	fn skip_if_sitting_out(&mut self, gs: &mut GameState, _es: &mut EngineState, player: i32) {
-		// MainScreen::player_sits_out and skip_units: a human player whose
+		// Console::player_sits_out and skip_units: a human player whose
 		// leader skips the first turns has its units skip their turn.
 		let id = crate::state::player(gs, player as u32).id;
 		if gs.game.human_players & civ3_base::x86::bit(id) == 0
@@ -1448,7 +1466,7 @@ impl Interface for Headless {
 	}
 	fn start_fonts(&mut self, _gs: &mut GameState, _es: &mut EngineState) {}
 	fn start_up_screens(&mut self, gs: &mut GameState, _es: &mut EngineState) {
-		// screens_start_up's MapRenderer::init of the scenario's map's
+		// screens_start_up's Civ3Painter::init of the scenario's map's
 		// renderer: its place on the screen, the whole screen, which the
 		// main screen's view centres in; no city shown on it. Its surface
 		// and the other screens are the interface's own.
@@ -1460,9 +1478,9 @@ impl Interface for Headless {
 		r.area_bottom = height;
 		r.city = None;
 	}
-	fn start_up_advisor_words(&mut self) {}
+	fn start_up_advisor_ai(&mut self) {}
 	fn load_scenario_art(&mut self, gs: &mut GameState, es: &mut EngineState, _keep: bool) {
-		// interface_load_art's startup_load_art: the explosions' shade
+		// load_misc_sprites's load_necessary_sprites: the explosions' shade
 		// tables made anew from Art\ExplosionPalette.pcx, which the scenario
 		// holds and the hash sees.
 		gs.scenario.explosion_palette = None;
@@ -1471,7 +1489,7 @@ impl Interface for Headless {
 			Scenario::resolve(&mut cx, source_literals::STR_EXPLOSION_PALETTE, true).to_vec()
 		};
 		let mut tables = None;
-		shade_tables_make(&mut Statics(es), &mut tables, &path);
+		load_civ3_color_tables(&mut Statics(es), &mut tables, &path);
 		gs.scenario.explosion_palette = tables;
 	}
 	fn free_scenario_art(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
@@ -1480,9 +1498,9 @@ impl Interface for Headless {
 	fn construct_map_renderer(
 		&mut self,
 		_es: &mut EngineState,
-		renderer: &mut crate::engine::map_renderer::MapRenderer,
+		renderer: &mut crate::engine::map_renderer::Civ3Painter,
 	) {
-		renderer.surface.surface_vtable.vtable = vtable!(MAP_RENDERER_VTABLE);
+		renderer.surface.buffer_vtable.vtable = vtable!(CIV3_PAINTER_VTABLE);
 	}
 	fn map_renderer_end(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		unasked("map_renderer_end")
@@ -1523,12 +1541,12 @@ impl Interface for Headless {
 		unasked("new_game")
 	}
 	fn reset_main_screen(&mut self, gs: &mut GameState, _es: &mut EngineState) {
-		// MainScreen's reset: no site, the units' 0x24c cleared and the list
+		// Console's reset: no site, the units' 0x24c cleared and the list
 		// it cycles through emptied, and no dirty area.
 		self.console.set_dword(console::SITE_UNIT, -1);
 		for id in 0..=gs.unit_list.last {
 			if let Some(u) = crate::state::find_unit(gs, id) {
-				gs.units[u].unknown_24c = 0;
+				gs.units[u].in_selection_cycle = 0;
 			}
 		}
 		for k in 0..4 {
@@ -1541,7 +1559,7 @@ impl Interface for Headless {
 	fn pump_messages(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
 	}
-	fn pump_messages_idle(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
+	fn do_all_tasks(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
 		// The headless interface has no windows, so no message is pending.
 	}
 	fn pump_keyboard(&mut self, _gs: &mut GameState, _es: &mut EngineState) {
@@ -1566,7 +1584,7 @@ impl Interface for Headless {
 	) -> u32 {
 		unasked("process_text_snippet")
 	}
-	fn save_file_dialog(
+	fn get_save_name(
 		&mut self,
 		_gs: &mut GameState,
 		_es: &mut EngineState,

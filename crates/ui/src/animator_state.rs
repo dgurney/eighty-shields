@@ -46,15 +46,15 @@ impl<T: Copy> PointerVector<T> {
 }
 
 /// A map message, by its slot among the main screen's
-/// (`MainScreen::map_messages`), where every map message lives.
+/// (`Console::console_messages`), where every map message lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MapMessageAt(pub u32);
-civ3_base::pointer_layout!(MapMessageAt);
+pub struct ConsoleMessageAt(pub u32);
+civ3_base::pointer_layout!(ConsoleMessageAt);
 
-/// `civ3::Animator`, 0x1af0 bytes.
+/// `ConsoleRender`, 0x1af0 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct Animator {
+pub struct ConsoleRender {
 	/// 0x0000, QueryPerformanceCounter's frequency
 	pub frequency: i64,
 	/// 0x0008, the animated units (their count in timer_count)
@@ -63,14 +63,14 @@ pub struct Animator {
 	/// 0x1008
 	pub timer_count: i32,
 	/// 0x100c, the moving units (their count in moving_count;
-	/// Animator::add_moving appends)
+	/// ConsoleRender::add_moving_unit appends)
 	#[hash(skip)]
 	pub moving: [Option<UnitRef>; 0x200],
 	/// 0x180c
 	pub moving_count: i32,
 	/// 0x1810, the map messages shown (their count in message_count)
 	#[hash(skip)]
-	pub messages: [Option<MapMessageAt>; 0x32],
+	pub messages: [Option<ConsoleMessageAt>; 0x32],
 	/// 0x18d8
 	pub message_count: i32,
 	/// 0x18dc, the animations it plays: units', cities', tiles' effects'
@@ -92,7 +92,7 @@ pub struct Animator {
 	/// 0x190f
 	pub present_all: u8,
 	/// 0x1910
-	pub unknown_1910: u8,
+	pub suspend_frames: u8,
 	/// 0x1914, bit 1 set while a battle is displayed
 	pub battle_shown: i32,
 	/// 0x1918
@@ -102,7 +102,7 @@ pub struct Animator {
 	/// 0x191c, the middle tile's views' origins (with the wrapped copies)
 	pub views: [i32; 8],
 	/// 0x193c, the animated tile marker (the go-to's target, the cursor).
-	/// Constructed where the original constructs it (Animator::construct),
+	/// Constructed where the original constructs it (ConsoleRender::construct),
 	/// not with its owner: its class's constructor draws from the game's
 	/// random numbers.
 	#[hash(skip)]
@@ -119,7 +119,7 @@ pub struct Animator {
 	pub now: i64,
 }
 
-impl Default for Animator {
+impl Default for ConsoleRender {
 	fn default() -> Self {
 		Self {
 			frequency: 0,
@@ -136,7 +136,7 @@ impl Default for Animator {
 			sight_redraw: 0,
 			keep_cursor: 0,
 			present_all: 0,
-			unknown_1910: 0,
+			suspend_frames: 0,
 			battle_shown: 0,
 			animating: 0,
 			shaking: 0,
@@ -151,7 +151,7 @@ impl Default for Animator {
 	}
 }
 
-impl Animator {
+impl ConsoleRender {
 	/// (0x004ee7c0) Its vectors empty and its marker's animation made, by
 	/// their constructors; then its counts and flags cleared.
 	pub fn construct(&mut self, es: &mut EngineState) {
@@ -167,7 +167,7 @@ impl Animator {
 		self.sight_redraw = 0;
 		self.keep_cursor = 0;
 		self.present_all = 0;
-		self.unknown_1910 = 0;
+		self.suspend_frames = 0;
 		self.animating = 0;
 		self.shaking = 0;
 		self.dirty = [0; 4];

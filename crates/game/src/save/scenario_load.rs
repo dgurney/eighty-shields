@@ -9,11 +9,11 @@ use civ3_base::literals::source::{STR_CIV3F_BIX, STR_CONQUESTS_BIQ};
 use civ3_base::symbols::globals;
 
 use crate::audio_policy::interface_sound_load;
-use crate::biq::flavor::Flavors;
-use crate::biq::leader::Leader;
+use crate::biq::flavor::GameFlavor;
+use crate::biq::leader::LeaderInfo;
 use crate::biq::records::record_at;
 use crate::engine::dataio::BlockOwner;
-use crate::engine::text::text_fields::labels_load;
+use crate::engine::text::text_fields::init_new_labels;
 use crate::prefs;
 use crate::scenario::{SCENARIO_BLOCK, Scenario};
 use crate::scenario_load::RulesHeader;
@@ -107,37 +107,37 @@ fn after_load(cx: &mut Cx<'_>, current: bool, mask: &mut [u32; MASK_WORDS]) {
 		write_biq(cx, mask);
 		return;
 	}
-	Scenario::load_art(cx, current);
+	Scenario::init_scenario(cx, current);
 }
 
 impl Scenario {
 	/// The "BIC " record's size (0x0059a270): its block from biq_size to the
 	/// file's name, with its header, and the BIQ data's bytes.
-	pub fn record_size(cx: &mut Cx<'_>) -> u32 {
+	pub fn total_data_size(cx: &mut Cx<'_>) -> u32 {
 		let s = &mut cx.gs.scenario;
 		s.io.set_block_of(BlockOwner::Global(globals::SCENARIO), &SCENARIO_BLOCK);
 		s.io.block_record_size().wrapping_add(s.biq_size)
 	}
 
 	/// FLAV's object deleted and made anew (0x00595a70).
-	pub fn renew_flavors(cx: &mut Cx<'_>) {
+	pub fn init_flavors(cx: &mut Cx<'_>) {
 		if cx.gs.scenario.flavors.is_some() {
-			Flavors::delete_with(cx, true);
+			GameFlavor::delete_with(cx, true);
 		}
-		cx.gs.scenario.flavors = Some(Flavors::new(cx));
+		cx.gs.scenario.flavors = Some(GameFlavor::new(cx));
 	}
 
 	/// The BIQ data emptied (0x005940f0): no folder, every section's array and
 	/// count none, FLAV's object made anew, GAME and RULE reset, VER# 12.8
 	/// without a description or title, no section loaded, and no default rules.
-	pub fn set_up(cx: &mut Cx<'_>) {
+	pub fn reset(cx: &mut Cx<'_>) {
 		let s = &mut cx.gs.scenario;
 		s.old_format = 0;
-		s.set_folder(ANSI_EMPTY.get());
+		s.set_scenario_folder(ANSI_EMPTY.get());
 		s.biq_size = 0;
 		empty_rules_sections(s);
 		cx.gs.expanded_civs = None;
-		Scenario::renew_flavors(cx);
+		Scenario::init_flavors(cx);
 		let s = &mut cx.gs.scenario;
 		s.dated_tech_count = 0;
 		s.base_unit_type_count = 0;
@@ -150,7 +150,7 @@ impl Scenario {
 		s.rules.reset();
 		let version = &mut s.version;
 		version.unread = 0;
-		version.unknown_8 = 0;
+		version.reserved = 0;
 		version.major = 12;
 		version.minor = 8;
 		version.description.assign_padded(ANSI_EMPTY.get());
@@ -165,16 +165,16 @@ impl Scenario {
 		s.rules_kind = 0;
 	}
 
-	/// set_up, then the load sequence of `path` and `mask` (0x0059b480).
-	pub fn reload(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
-		Scenario::set_up(cx);
-		Scenario::load_sequence(cx, path, mask)
+	/// Reset the scenario before loading `path` and `mask` (0x0059b480).
+	pub fn preview(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
+		Scenario::reset(cx);
+		Scenario::load_scenario(cx, path, mask)
 	}
 
 	/// The interface's art and texts read anew after a load (0x0059a760), under
 	/// the wait cursor and the progress bar's thirteen steps, after the BIQ
 	/// file is written; `keep`, the Civilopedia's read's last argument.
-	pub fn load_art(cx: &mut Cx<'_>, keep: bool) {
+	pub fn init_scenario(cx: &mut Cx<'_>, keep: bool) {
 		let mut mask = [0u32; MASK_WORDS];
 		let old_cursor = civ3_window::input::cursor();
 		civ3_window::input::set_cursor(IDC_WAIT);
@@ -184,7 +184,7 @@ impl Scenario {
 		}
 		write_mask(&cx.gs.scenario, &mut mask);
 		write_biq(cx, &mut mask);
-		labels_load(cx);
+		init_new_labels(cx);
 		progress(cx, 1);
 		set_script_path(cx);
 		progress(cx, 1);
@@ -207,7 +207,7 @@ impl Scenario {
 	pub fn load_default(cx: &mut Cx<'_>, with_third: bool) -> i32 {
 		let mut mask = [0u32; MASK_WORDS];
 		let s = &mut cx.gs.scenario;
-		s.set_folder(ANSI_EMPTY.get());
+		s.set_scenario_folder(ANSI_EMPTY.get());
 		empty_players(s);
 		// The original's loop skips the first word.
 		for loaded in s.sections_loaded[1..].iter_mut() {
@@ -229,7 +229,7 @@ impl Scenario {
 			} else {
 				STR_CONQUESTS_BIQ.to_vec()
 			};
-			r = Scenario::load_sequence(cx, &file, &mask);
+			r = Scenario::load_scenario(cx, &file, &mask);
 			let s = &mut cx.gs.scenario;
 			s.default_rules_kind = s.rules_kind;
 		}
@@ -243,7 +243,7 @@ impl Scenario {
 	/// folder unless a saved game's record gave it (found from `folder` where
 	/// that is given); `screen_arg` is the screen's constructor's argument. The
 	/// load sequence's result, 1 where nothing was chosen.
-	pub fn load(
+	pub fn load_custom(
 		cx: &mut Cx<'_>,
 		path: Option<&[u8]>,
 		folder: Option<&[u8]>,
@@ -267,13 +267,13 @@ impl Scenario {
 		if chosen {
 			if cx.gs.scenario.from_saved_game == 0 {
 				match folder {
-					Some(folder) => Scenario::find_folder(cx, folder),
-					None => cx.gs.scenario.set_folder(&file),
+					Some(folder) => Scenario::find_scenario_folder(cx, folder),
+					None => cx.gs.scenario.set_scenario_folder(&file),
 				}
 			}
 			let s = &mut cx.gs.scenario;
 			let was_current = rules_current(s);
-			r = Scenario::load_sequence(cx, &file, mask);
+			r = Scenario::load_scenario(cx, &file, mask);
 			if cx.gs.scenario.loaded != 0 {
 				let current = was_current && rules_current(&cx.gs.scenario);
 				after_load(cx, current, &mut write);
@@ -290,7 +290,7 @@ impl Scenario {
 	pub fn swap_players(&mut self, a: i32, b: i32) {
 		// The records the arrays have: an array that the heap refused, its
 		// count kept, has none (biq::records::record_at).
-		let mut temp = Leader::new();
+		let mut temp = LeaderInfo::new();
 		if self.leader_count > 0 && self.first_human_player > -1 {
 			let (a, b) = (a as u32 as usize, b as u32 as usize);
 			if let Some(other) = record_at(&mut self.leaders, b).cloned() {
@@ -343,7 +343,7 @@ impl Scenario {
 	/// the first ones copied into a new array, the old one destroyed, and the
 	/// BIQ file written; then the map's count of civilizations kept to it, 1
 	/// to 31 (0x00599ef0, a new game's).
-	pub fn set_up_leaders(cx: &mut Cx<'_>) {
+	pub fn validate_players(cx: &mut Cx<'_>) {
 		let mut mask = [0u32; MASK_WORDS];
 		let s = &mut cx.gs.scenario;
 		let mut civs = s.game_setup.playable_civ_count;
@@ -410,9 +410,9 @@ pub fn set_script_path(cx: &mut Cx<'_>) {
 	cx.ui.set_popup_script(cx.gs, cx.es, &path);
 }
 
-/// The dates' calendar from the preferences' FDTPrefs (0x005dee10): 0 but
-/// for its four numbers 3152, 7594, 3 and 9461, which give 1 to 4.
-pub fn read_calendar(cx: &mut Cx<'_>) {
+/// FDateTime::PrefsInit (0x005dee10) recognizes four FDTPrefs codes.
+/// Other values select the standard calendar.
+pub fn init_calendar_preference(cx: &mut Cx<'_>) {
 	let v = prefs::read_int(cx, source_literals::STR_FDT_PREFS, 0, 0);
 	let calendar = match v {
 		0xc50 => 1,
@@ -425,5 +425,5 @@ pub fn read_calendar(cx: &mut Cx<'_>) {
 }
 
 fn set_calendar(gs: &mut GameState, calendar: i32) {
-	gs.date_calendar = calendar;
+	gs.calendar_preference = calendar;
 }

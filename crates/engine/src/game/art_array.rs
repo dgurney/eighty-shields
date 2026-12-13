@@ -1,14 +1,11 @@
-//! The engine's part of MSVC 6's std::vector<int>: a list of dwords' push,
-//! which unit art fills.
+//! Growth of the animation engine's `CArray<T>`.
 
-use crate::animation::DwordList;
+use crate::animation::ArtArray;
 
-impl<T> DwordList<T> {
-	/// The unit art's lists' push (unit_art_sheets' and the others): a
-	/// dword at the end of the array, of `capacity`'s room and `count`'s
-	/// count, grown first where it is full (to 20, else twice its room), the
-	/// old array's elements moved into the new one. 0.
-	pub fn push_dword(&mut self, value: T) {
+impl<T> ArtArray<T> {
+	/// The original keeps its own capacity, starting at 20 and doubling
+	/// each time the array fills.
+	pub fn push(&mut self, value: T) {
 		let room = self.capacity;
 		let count = self.count;
 		if room <= count {
@@ -33,9 +30,9 @@ mod tests {
 
 	#[test]
 	fn grows_from_20_by_doubling() {
-		let mut list = DwordList::<i32>::default();
+		let mut list = ArtArray::<i32>::default();
 		for i in 0..41 {
-			list.push_dword(i);
+			list.push(i);
 		}
 		assert_eq!((list.count, list.capacity), (41, 80));
 		assert_eq!(list.items()[40], 40);

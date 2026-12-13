@@ -35,14 +35,14 @@ fn generated_victory_outcomes() {
 	for case in 0..600 {
 		let gs = &mut *cx.gs;
 		let g = &mut gs.game;
-		g.player_bits = (r.next() << 8 ^ r.next()) | 1;
+		g.active_players = (r.next() << 8 ^ r.next()) | 1;
 		if r.next() % 3 == 0 {
-			g.player_bits &= 0x0000_0105;
+			g.active_players &= 0x0000_0105;
 		}
 		g.flags = if r.next() % 2 != 0 { 0x26000 } else { 0 };
 		g.victory_point_limit = (r.next() % 500) as i32;
-		g.unknown_340[3] = (r.next() % 100) as i32;
-		g.unknown_340[4] = (r.next() % 100) as i32;
+		g.victory_conditions[3] = (r.next() % 100) as i32;
+		g.victory_conditions[4] = (r.next() % 100) as i32;
 		g.turn = (r.next() % 3) as i32;
 		g.turn_limit = (r.next() % 3) as i32;
 		g.end_kind = -1;

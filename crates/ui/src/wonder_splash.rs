@@ -1,5 +1,5 @@
 //! The wonder movie's window. Its constructor (0x005cf560) places the
-//! sprites, buttons and rectangle. `WonderSplash::paint` reads the
+//! sprites, buttons and rectangle. `WonderSplash::on_redraw` reads the
 //! pictures and fade, and `WonderSplash::play` supplies the city,
 //! building and text.
 
@@ -9,19 +9,19 @@ use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_game::city::CityRef;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::radio_list::RadioList;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::radio_list::RadioButton;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::WonderSplash` (vtables wonder_movie_vtable, 0x0066fe08, and its
+/// `WonderSplash` (vtables wonder_movie_vtable, 0x0066fe08, and its
 /// surface's wonder_movie_part_vtable), 0x1b6c bytes: the global
 /// `wonder_movie`.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
 pub struct WonderSplash {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, the background picture, a sprite of the heap (an entry of
 	/// the engine's sprites), or null
 	#[hash(skip)]
@@ -48,13 +48,13 @@ pub struct WonderSplash {
 	pub pad_711: [u8; 3],
 	/// 0x0714
 	#[hash(skip)]
-	pub choices: Embedded<RadioList>,
+	pub choices: Embedded<RadioButton>,
 	/// 0x0db0
 	#[hash(skip)]
-	pub eye_button: Embedded<Button>,
+	pub eye_button: Embedded<FlatButton>,
 	/// 0x1484
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x1b58
 	#[hash(skip)]
 	pub city: Option<CityRef>,
@@ -70,7 +70,7 @@ impl WindowClass for WonderSplash {
 	const CLASS: ClassId = ClassId::WonderSplash;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background: None,
 			picture: None,
 			eye: std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default()))),
@@ -82,9 +82,9 @@ impl WindowClass for WonderSplash {
 			fade: F32::new(0.0),
 			city_cursor_set: 0,
 			pad_711: [0; 3],
-			choices: windows.make::<RadioList>(es),
-			eye_button: windows.make::<Button>(es),
-			close_button: windows.make::<Button>(es),
+			choices: windows.make::<RadioButton>(es),
+			eye_button: windows.make::<FlatButton>(es),
+			close_button: windows.make::<FlatButton>(es),
 			city: None,
 			movie: UiRect::default(),
 		}

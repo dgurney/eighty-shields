@@ -1,13 +1,13 @@
 //! The domestic advisor's screen (F1).
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
+use civ3_engine::drawing::{Font, FontRef};
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::advisor_base::Advisor;
-use crate::controls::Button;
+use crate::advisor_base::AdvisorChild;
+use crate::controls::FlatButton;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
@@ -18,14 +18,14 @@ pub mod domestic {
 	pub const IDS_AT: u32 = 0x4080;
 }
 
-/// `civ3::ui::DomesticAdvisor` (vtable domestic_advisor_vtable,
+/// `DomesticWin` (vtable domestic_advisor_vtable,
 /// 0x0066c270; its surface's domestic_advisor_part_vtable, 0x0066c258),
 /// 0x7c08 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
 pub struct DomesticAdvisor {
 	#[hash(skip)]
-	pub advisor: Advisor,
+	pub advisor: AdvisorChild,
 	/// 0x05b8, #DOMESTIC_ADVISOR
 	pub labels: [FixedString<0x104>; 55],
 	/// 0x3d94
@@ -34,27 +34,27 @@ pub struct DomesticAdvisor {
 	pub order_boxes: [UiRect; 9],
 	/// 0x3eb4
 	#[hash(skip)]
-	pub row_font: Option<DrawingFontRef>,
+	pub row_font: Option<FontRef>,
 	/// 0x3eb8
 	#[hash(skip)]
-	pub fonts: [Held<DrawingFont>; 2],
+	pub fonts: [Held<Font>; 2],
 	/// 0x3ef8
 	pub tip_row: i32,
 	/// 0x3efc
 	pub tip_box: UiRect,
 	/// 0x3f0c
 	pub tip_citizen: i32,
-	/// 0x3f10
-	pub unknown_3f10: u8,
-	pub before_city_list: [u8; 0x401c - 0x3f11],
-	/// 0x401c (domestic::top_at)
+	/// 0x3f10, cleared with the other advisors' tooltip buffers
+	pub unused_tip_text: FixedString<0x104>,
+	pub before_city_list: [u8; 0x401c - 0x4014],
+	/// 0x401c
 	pub first_city: i16,
-	/// 0x401e (domestic::count_at)
+	/// 0x401e
 	pub city_count: i16,
 	/// 0x4020
 	#[hash(skip)]
-	pub regions: RegionMap,
-	/// 0x4080 (domestic::ids_at)
+	pub regions: Spot,
+	/// 0x4080
 	pub city_ids: [i16; 512],
 	/// 0x4480
 	pub science_box: UiRect,
@@ -80,7 +80,7 @@ pub struct DomesticAdvisor {
 	pub sorted_column: i32,
 	/// 0x4564
 	pub cursor_set: u8,
-	pub unknown_4565: [u8; 3],
+	pub cursor_padding: [u8; 3],
 	/// 0x4568
 	pub hovered_column: i32,
 	/// 0x456c
@@ -109,13 +109,13 @@ pub struct DomesticAdvisor {
 	pub plus_art: Option<Vec<SpriteRef>>,
 	/// 0x59d0
 	#[hash(skip)]
-	pub arrows: [Embedded<Button>; 4],
+	pub arrows: [Embedded<FlatButton>; 4],
 	/// 0x7520
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x7bf4
 	pub panel_highlighted: [u8; 2],
-	pub unknown_7bf6: [u8; 2],
+	pub panel_padding: [u8; 2],
 	/// 0x7bf8
 	pub hovered_panel: i32,
 	/// 0x7bfc
@@ -134,23 +134,23 @@ impl WindowClass for DomesticAdvisor {
 	const CLASS: ClassId = ClassId::DomesticAdvisor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let scroll_bar = windows.make::<ScrollBar>(es);
-		let arrows = std::array::from_fn(|_| windows.make::<Button>(es));
-		let close_button = windows.make::<Button>(es);
+		let arrows = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let close_button = windows.make::<FlatButton>(es);
 		Self {
-			advisor: Advisor::zeroed(windows, es),
+			advisor: AdvisorChild::zeroed(windows, es),
 			labels: [FixedString::new(); 55],
 			row_boxes: [UiRect::default(); 9],
 			order_boxes: [UiRect::default(); 9],
 			row_font: None,
-			fonts: std::array::from_fn(|_| Held(es.fonts.insert(DrawingFont::default()))),
+			fonts: std::array::from_fn(|_| Held(es.fonts.insert(Font::default()))),
 			tip_row: 0,
 			tip_box: UiRect::default(),
 			tip_citizen: 0,
-			unknown_3f10: 0,
-			before_city_list: [0; 0x401c - 0x3f11],
+			unused_tip_text: FixedString::new(),
+			before_city_list: [0; 0x401c - 0x4014],
 			first_city: 0,
 			city_count: 0,
-			regions: RegionMap::default(),
+			regions: Spot::default(),
 			city_ids: [0; 512],
 			science_box: UiRect::default(),
 			luxury_box: UiRect::default(),
@@ -165,7 +165,7 @@ impl WindowClass for DomesticAdvisor {
 			column: 0,
 			sorted_column: 0,
 			cursor_set: 0,
-			unknown_4565: [0; 3],
+			cursor_padding: [0; 3],
 			hovered_column: 0,
 			hovered_order: 0,
 			panel_sprite: Held(es.sprites.insert(Sprite::default())),
@@ -179,7 +179,7 @@ impl WindowClass for DomesticAdvisor {
 			arrows,
 			close_button,
 			panel_highlighted: [0; 2],
-			unknown_7bf6: [0; 2],
+			panel_padding: [0; 2],
 			hovered_panel: 0,
 			hovered_row: 0,
 			sounded_row: 0,

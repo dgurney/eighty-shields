@@ -1,7 +1,6 @@
-//! A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
-//! bytes, which the list's add (UnitIdList::append) makes with operator new
-//! and whose slot 0 deletes one: the main screen's units that cycle, and a
-//! network game's attacks.
+//! The main screen's unit cycle and the multiplayer attack queue each use
+//! a `CLinkList<int>`. The list and each `CLLNode<int>` occupy 0x10 bytes.
+//! The list owns its nodes and releases them through slot 0.
 
 use civ3_base::{Fields, Handle, Vtable};
 

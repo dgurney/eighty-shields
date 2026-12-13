@@ -11,40 +11,40 @@ use civ3_core::timer::milliseconds;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::regions::WindowId;
 use civ3_engine::ui::name_list::NameList;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{City, CityRef};
 use civ3_game::game::Game;
 use civ3_game::map::map::city_at;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, find_unit, map, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 use civ3_game::unit_id_list::UnitIdNode;
 
 use crate::advisor_demographics::Demographics;
-use crate::advisor_espionage::EspionageState;
-use crate::advisor_spaceship::Spaceship;
-use crate::advisor_wonders::WondersScreen;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisor_espionage::EspionageWindow;
+use crate::advisor_spaceship::SpaceShipView;
+use crate::advisor_wonders::WonderWindow;
+use crate::advisors_form::AdvisorWindow;
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
+use crate::context_menu::PullDown;
 use crate::controls::list_part::name_list_construct;
-use crate::controls::window::{window_close, window_open};
-use crate::diplomacy_form::DiplomacyForm;
+use crate::controls::window::{window_hide, window_show};
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::dispatch;
 use crate::engine::form::Window;
 use crate::engine::window::message_pump::pump_frame;
 use crate::engine::window::window_tooltip::tooltip_hide;
-use crate::game_menu::GameMenu;
-use crate::game_popup::NoticePopup;
-use crate::main_screen::{MainGui, MainScreen, MapMessage, NoticeAction};
+use crate::game_menu::MainMenu;
+use crate::game_popup::AdvisorMessagePopup;
+use crate::main_screen::{Console, ConsoleMessage, GameInterface, NoticeAction};
 use crate::palace_view::PalaceView;
-use crate::popup::{GamePopup, Popup, PopupChoices};
-use crate::preferences_screen::AudioPreferences;
-use crate::screen_statics::RightClickMenu;
+use crate::popup::{BasePopup, Dialogs, GamePopup};
+use crate::preferences_screen::PreferencesWindow;
+use crate::screen_statics::Civ3PullDown;
 use crate::screens::screen_fit::screen_fit_on_map;
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 mod source_literals {
 	pub const STR_ABANDONBASE: &[u8] = b"ABANDONBASE";
@@ -63,7 +63,7 @@ mod source_literals {
 	pub const STR_VERBOSE_PREFIX: &[u8] = b"VERBOSE_";
 }
 
-/// The debug bit that MainScreen::end_human_turn holds while the person's
+/// The debug bit that Console::end_human_turn holds while the person's
 /// turn waits without a unit to move (0x004dfcf3, 0x004dfe11): the screen's
 /// next unit leaves out its pause for a unit off the screen (0x004dbd70),
 /// and the interface shows the turn's end (0x00554860, 0x00555f80).
@@ -100,12 +100,12 @@ pub(crate) fn label_or_none(cx: &UiCx<'_>, offset: u32) -> Option<Vec<u8>> {
 	civ3_game::state::labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec)
 }
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
-	cx.ui.windows.part::<MainScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
+	cx.ui.windows.part::<Console>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
-	cx.ui.windows.part_mut::<MainScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Console {
+	cx.ui.windows.part_mut::<Console>(id)
 }
 
 /// The debug bits asked for `bit`, the network game's bits cleared first
@@ -133,7 +133,7 @@ pub(crate) fn frame_popup<T>(cx: &mut UiCx<'_>, f: impl FnOnce(&mut UiCx<'_>, Wi
 /// 0x170).
 fn set_script_text(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8], choice: u32, flags: u32) -> i32 {
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(cx, popup, &script, key, choice as i32, None, flags, None)
+	dispatch::start_popup(cx, popup, &script, key, choice as i32, None, flags, None)
 }
 
 /// A popup's text from the game's script through its non-virtual call
@@ -147,24 +147,24 @@ fn form_set_text(
 	flags: u32,
 ) -> i32 {
 	let script = cx.ui.script_path.view().to_vec();
-	Popup::form_set_text(cx, popup, &script, key, choice, field, flags, None)
+	BasePopup::form_set_text(cx, popup, &script, key, choice, field, flags, None)
 }
 
 /// The choices of a popup.
 fn choices(cx: &UiCx<'_>, popup: WindowId) -> WindowId {
-	cx.ui.windows.part::<Popup>(popup).choices_storage.id
+	cx.ui.windows.part::<BasePopup>(popup).choices_storage.id
 }
 
-impl MainScreen {
+impl Console {
 	/// A message of the script's `key` shown on the map at (`x`, `y`)
 	/// (0x004ed220), with the sound 0x17: in the first slot that shows none
 	/// or whose message has been shown its time (that one hidden first);
 	/// none where all 50 show one still. `flag` is the show's
-	/// (MapMessage::show) [guess: whether it centres the map on it].
-	pub fn map_message(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, key: &[u8], flag: i32) {
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 0x17);
+	/// (ConsoleMessage::set) [guess: whether it centres the map on it].
+	pub fn set_message(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, key: &[u8], flag: i32) {
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 0x17);
 		for k in 0..50 {
-			let m = &mut screen_mut(cx, id).map_messages[k];
+			let m = &mut screen_mut(cx, id).console_messages[k];
 			if m.shown != 0 {
 				// Shown its time: unsigned, as the clock wraps.
 				if milliseconds().wrapping_sub(m.shown_at) <= m.duration {
@@ -172,7 +172,7 @@ impl MainScreen {
 				}
 				m.shown = 0;
 			}
-			MapMessage::show(cx, id, k, x, y, key, flag != 0);
+			ConsoleMessage::set(cx, id, k, x, y, key, flag != 0);
 			return;
 		}
 	}
@@ -185,7 +185,7 @@ impl MainScreen {
 	/// messages are waited out and, unless the debug bits say not to, the
 	/// animator waits 300 ms. Of a unit that escorts others, the one at the
 	/// end of its escort chain.
-	pub fn next_unit(cx: &mut UiCx<'_>, id: WindowId) -> Option<UnitRef> {
+	pub fn ready_search(cx: &mut UiCx<'_>, id: WindowId) -> Option<UnitRef> {
 		screen_mut(cx, id).completed_unit_cycle = 0;
 		let mut start = screen(cx, id).cycle_cursor;
 		let mut found = None;
@@ -228,7 +228,7 @@ impl MainScreen {
 			if !shown {
 				// The map's messages that are being drawn [guess] waited out.
 				for k in 0..50 {
-					while screen(cx, id).map_messages[k].waiting != 0 {
+					while screen(cx, id).console_messages[k].waiting != 0 {
 						pump_frame(cx);
 					}
 				}
@@ -236,23 +236,23 @@ impl MainScreen {
 					cx.gs.game.debug_bits &= !Game::DEBUG_BITS_CLEARED_IN_MULTIPLAYER;
 				}
 				if cx.gs.game.debug_bits & DEBUG_TURN_END == 0 {
-					screen_mut(cx, id).animator.battle_shown |= 1;
+					screen_mut(cx, id).render.battle_shown |= 1;
 					if !is_multiplayer(cx.gs) {
-						crate::animator_state::Animator::wait(cx, 300, 0);
+						crate::animator_state::ConsoleRender::wait_draw(cx, 300, 0);
 					}
-					screen_mut(cx, id).animator.battle_shown &= !1;
+					screen_mut(cx, id).render.battle_shown &= !1;
 				}
 			}
 		}
 		if let Some(f) = found
-			&& cx.gs.units[f].group_move != 0
+			&& cx.gs.units[f].stack_move != 0
 		{
 			let mut u = f;
-			if cx.gs.units[u].escorted_unit() != -1 {
+			if cx.gs.units[u].protected_unit() != -1 {
 				loop {
-					let next = cx.gs.units[u].escorted_unit();
+					let next = cx.gs.units[u].protected_unit();
 					u = find_unit(cx.gs, next).expect("an escort chain's unit");
-					if cx.gs.units[u].escorted_unit() == -1 {
+					if cx.gs.units[u].protected_unit() == -1 {
 						break;
 					}
 				}
@@ -268,10 +268,10 @@ impl MainScreen {
 	/// the one nearest to it, and so on; units that can bombard first,
 	/// measured by map_distance_x, the others by the x difference wrapped
 	/// by hand.
-	pub fn assemble_units(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn update_ready_units(cx: &mut UiCx<'_>, id: WindowId) {
 		for unit_id in 0..=cx.gs.unit_list.last {
 			if let Some(u) = find_unit(cx.gs, unit_id) {
-				cx.gs.units[u].unknown_24c = 0;
+				cx.gs.units[u].in_selection_cycle = 0;
 			}
 		}
 		let s = screen_mut(cx, id);
@@ -316,7 +316,7 @@ impl MainScreen {
 					continue;
 				};
 				let unit = &cx.gs.units[u];
-				if unit.owner != screen_player || unit.unknown_24c != 0 {
+				if unit.owner != screen_player || unit.in_selection_cycle != 0 {
 					continue;
 				}
 				let d;
@@ -333,7 +333,9 @@ impl MainScreen {
 						continue;
 					}
 					let mut dx = wrapping_abs(px - unit.x);
-					if map.wrap_flags & civ3_game::map::Map::WRAPS_X != 0 && dx > map.width / 2 {
+					if map.wrap_flags & civ3_game::map::Civ3World::WRAPS_X != 0
+						&& dx > map.width / 2
+					{
 						dx = map.width - dx;
 					}
 					dx = wrapping_abs(dx);
@@ -350,9 +352,9 @@ impl MainScreen {
 			let Some(best) = best else {
 				break;
 			};
-			cx.gs.units[best].unknown_24c = 1;
+			cx.gs.units[best].in_selection_cycle = 1;
 			let best_id = cx.gs.units[best].id;
-			screen_mut(cx, id).selectable.append(best_id);
+			screen_mut(cx, id).selectable.insert_at_end(best_id);
 			prev = Some(best);
 		}
 		let s = screen_mut(cx, id);
@@ -367,12 +369,12 @@ impl MainScreen {
 	/// refreshed and the map centred on it where it is off the screen. The
 	/// cycle's cursor then goes to the unit's node, or with `regroup` the
 	/// unit's id moves ahead of the first unit on its tile.
-	pub fn select_unit(cx: &mut UiCx<'_>, id: WindowId, unit: Option<UnitRef>, regroup: u32) {
+	pub fn set_active_unit(cx: &mut UiCx<'_>, id: WindowId, unit: Option<UnitRef>, regroup: u32) {
 		if screen(cx, id).current_unit_holder.current_unit == unit {
 			return;
 		}
 		if let Some(u) = unit
-			&& cx.gs.units[u].group_move != 0
+			&& cx.gs.units[u].stack_move != 0
 			&& is_multiplayer(cx.gs)
 		{
 			return;
@@ -388,35 +390,35 @@ impl MainScreen {
 		s.site_unit = -1;
 		if s.dragging != 0 {
 			s.dragging = 0;
-			s.animator.keep_cursor = 1;
+			s.render.keep_cursor = 1;
 		}
 		s.drag = [-1; 4];
 		// The debug unit's mode outlasts the selection, which the turn's
 		// loop also changes, so one popup can place several units.
-		if s.mode_5 != 0 || (s.mode != 0 && s.mode != CREATE_UNIT) {
-			MainScreen::mode_reset(cx, id);
+		if s.invalid_target_cursor != 0 || (s.mode != 0 && s.mode != CREATE_UNIT) {
+			Console::mode_reset(cx, id);
 			if screen(cx, id).mode != 0 {
 				let (hot_x, hot_y) = (cx.ui.cursor_hot_x[0], cx.ui.cursor_hot_y[0]);
-				MainScreen::mode_cursor(cx, id, 0, hot_x, hot_y);
+				Console::mode_cursor(cx, id, 0, hot_x, hot_y);
 			}
-			screen_mut(cx, id).unknown_4ed4 = -1;
+			screen_mut(cx, id).mode_range = -1;
 			let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-			let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+			let (tile_x, tile_y, on_map) = Console::pixel_to_tile(cx, id, mouse_x, mouse_y);
 			if !on_map {
-				MainScreen::mode_target(cx, id, tile_x, tile_y);
+				Console::mode_target(cx, id, tile_x, tile_y);
 				let mode = screen(cx, id).mode;
-				if mode != 0 && mode != MainScreen::MODE_7F00 {
-					MainScreen::mode_path(cx, id);
+				if mode != 0 && mode != Window::ARROW_CURSOR {
+					Console::mode_path(cx, id);
 				}
 			}
-			screen_mut(cx, id).animator.map_redraw = 1;
+			screen_mut(cx, id).render.map_redraw = 1;
 		}
 		if screen(cx, id).loading == 0 {
-			let gui = screen(cx, id).main_gui.id;
-			dispatch::refresh(cx, gui);
+			let gui = screen(cx, id).game_interface.id;
+			dispatch::redraw(cx, gui);
 		}
-		if screen(cx, id).unknown_4e94 != 0 {
-			screen_mut(cx, id).unknown_4e94 = 0;
+		if screen(cx, id).battle_just_ended != 0 {
+			screen_mut(cx, id).battle_just_ended = 0;
 		}
 		let Some(cur) = screen(cx, id).current_unit_holder.current_unit else {
 			return;
@@ -424,7 +426,7 @@ impl MainScreen {
 		let (x, y) = (cx.gs.units[cur].x, cx.gs.units[cur].y);
 		if !screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6) {
 			screen_mut(cx, id).blink = 0;
-			MainScreen::center_on(cx, id, x, y, 0, 0);
+			Console::center_on(cx, id, x, y, 0, 0);
 			crate::engine::window::message_pump::game_prepare_screens(cx);
 		}
 		let cur_id = cx.gs.units[cur].id;
@@ -448,7 +450,7 @@ impl MainScreen {
 			let s = screen_mut(cx, id);
 			if on_tile {
 				let cursor = s.cycle_cursor;
-				s.selectable.insert(cur_id, cursor);
+				s.selectable.insert_before(cur_id, cursor);
 				s.cycle_cursor = s.cycle_cursor.and_then(|c| s.selectable.nodes[c].prev);
 				break;
 			}
@@ -489,7 +491,7 @@ impl MainScreen {
 
 	/// The person's turn on the main screen, until it ends (0x004dfb90).
 	/// The screen player's units skip their turn where its leader sits the
-	/// turn out, as MainScreen::player_sits_out and MainScreen::skip_units
+	/// turn out, as Console::player_sits_out and Console::skip_units
 	/// do it, which the original inlines (0x004dfba9 to 0x004dfc31), and the
 	/// units that cycle are listed anew. Then, while the turn waits and the
 	/// game does not quit, a round: the next unit selected; where the cycle
@@ -501,7 +503,7 @@ impl MainScreen {
 	/// unit was selected in an earlier round, or where turns are still to
 	/// end so (turns_ended_unmoved, one fewer). With one, while it can move,
 	/// the turn waits and the game does not quit: a frame of the message
-	/// pump, the unit's turn (Unit::take_turn) and the moves waited out,
+	/// pump, the unit's turn (Unit::ai_take_turn) and the moves waited out,
 	/// until none is selected. A frame of the pump ends the round. At the
 	/// end no unit is selected and, unless the game quits or a load resumes
 	/// the turn, the units' standing orders carried out, then the workers'
@@ -511,41 +513,41 @@ impl MainScreen {
 			cx.gs.quit_game != 0
 		}
 		fn select_next(cx: &mut UiCx<'_>, id: WindowId) {
-			let next = MainScreen::next_unit(cx, id);
-			MainScreen::select_unit(cx, id, next, 0);
+			let next = Console::ready_search(cx, id);
+			Console::set_active_unit(cx, id, next, 0);
 		}
 		fn run_orders(cx: &mut UiCx<'_>, id: WindowId, jobs: bool) {
 			let player = screen(cx, id).screen_player;
-			Player::run_unit_orders(&mut cx.rules(), player, jobs);
+			Leader::ai_move_units(&mut cx.rules(), player, jobs);
 		}
 		fn moving(cx: &UiCx<'_>) -> bool {
 			cx.ui.animator().moving_count > 0
 		}
 		let screen_player = screen(cx, id).screen_player;
 		screen_mut(cx, id).turn_waiting = 1;
-		if MainScreen::player_sits_out(cx, screen_player) != 0 {
-			MainScreen::skip_units(cx, screen_player);
+		if Console::player_sits_out(cx, screen_player) != 0 {
+			Console::skip_units(cx, screen_player);
 		}
-		MainScreen::assemble_units(cx, id);
+		Console::update_ready_units(cx, id);
 		let mut moved = false;
 		while screen(cx, id).turn_waiting != 0 && !quitting(cx) {
 			select_next(cx, id);
 			if screen(cx, id).completed_unit_cycle != 0 {
 				let current = screen(cx, id).current_unit_holder.current_unit;
-				MainScreen::select_unit(cx, id, None, 0);
+				Console::set_active_unit(cx, id, None, 0);
 				run_orders(cx, id, false);
-				MainScreen::select_unit(cx, id, current, 0);
+				Console::set_active_unit(cx, id, current, 0);
 			}
 			if screen(cx, id).current_unit_holder.current_unit.is_none() {
 				select_next(cx, id);
 			}
-			if !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
-				civ3_game::tutorial::Tutorial::unit_lessons(&mut cx.rules());
+			if !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
+				civ3_game::tutorial::Civ3Tutorial::do_tutorial(&mut cx.rules());
 			}
 			if screen(cx, id).current_unit_holder.current_unit.is_none() {
 				cx.gs.game.debug_bits |= DEBUG_TURN_END;
 				while moving(cx) {
-					crate::animator_state::Animator::run(cx);
+					crate::animator_state::ConsoleRender::update_states(cx);
 				}
 				let turns_ended = cx.ui.turns_ended_unmoved;
 				if cx.gs.game.preferences & Game::WAIT_AT_TURN_END == 0
@@ -568,10 +570,10 @@ impl MainScreen {
 					screen_fit_on_map(cx);
 					pump_frame(cx);
 					if let Some(u) = screen(cx, id).current_unit_holder.current_unit {
-						Unit::take_turn(&mut cx.rules(), u);
+						Unit::ai_take_turn(&mut cx.rules(), u);
 					}
 					while moving(cx) {
-						crate::animator_state::Animator::run(cx);
+						crate::animator_state::ConsoleRender::update_states(cx);
 					}
 					if screen(cx, id).current_unit_holder.current_unit.is_none() {
 						break;
@@ -582,7 +584,7 @@ impl MainScreen {
 			screen_fit_on_map(cx);
 			pump_frame(cx);
 		}
-		MainScreen::select_unit(cx, id, None, 0);
+		Console::set_active_unit(cx, id, None, 0);
 		if !quitting(cx) && screen(cx, id).loading == 0 {
 			run_orders(cx, id, false);
 			run_orders(cx, id, true);
@@ -595,14 +597,14 @@ impl MainScreen {
 	/// takes its last citizen (0x004da120): the script's ABANDONBASE popup
 	/// with the city's and the type's names, shown on the stack; its
 	/// choice.
-	pub fn confirm_population_unit(cx: &mut UiCx<'_>, r#type: i32, city: CityRef) -> i32 {
+	pub fn ask_abandon_city(cx: &mut UiCx<'_>, r#type: i32, city: CityRef) -> i32 {
 		frame_popup(cx, |cx, popup| {
 			let name = cx.gs.cities[city].name.view().to_vec();
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			let type_name = type_name(cx, r#type);
 			text_param_string(cx.es, 1, &type_name, NONE as i32, NONE as i32);
 			set_script_text(cx, popup, source_literals::STR_ABANDONBASE, NONE, 0);
-			Popup::show(cx, popup, 0, None)
+			BasePopup::exec(cx, popup, 0, None)
 		})
 	}
 
@@ -610,17 +612,17 @@ impl MainScreen {
 	/// Main_Screen_Form_handle_key_down): `ch` its character, `key` its
 	/// virtual key with the modifiers' bits 0x10000 (Shift, whose letters
 	/// are upper case) and 0x20000 (Ctrl: Ctrl+S saves, Ctrl+Q retires). 1.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, ch: i32, key: i32) -> i32 {
+	pub fn handle_key_click(cx: &mut UiCx<'_>, id: WindowId, ch: i32, key: i32) -> i32 {
 		let mut ch = ch;
 		let mut key = key;
-		let city_form = cx.ui.city_form.id;
+		let city_form = cx.ui.city_management.id;
 		if Window::shown(cx, city_form) != 0 {
 			return 1;
 		}
 		crate::popup::tutorial_popup::tutorial_key_check(cx);
 		crate::popup::popup::popup_form(cx);
 		tooltip_hide(cx);
-		let gui = screen(cx, id).main_gui.id;
+		let gui = screen(cx, id).game_interface.id;
 		reset_gui_timer(cx, gui);
 		if cx.gs.quit_game != 0 {
 			return 1;
@@ -670,7 +672,7 @@ impl MainScreen {
 		}
 		if !shift {
 			let menu = cx.ui.right_click_menu.id;
-			ContextMenu::reset_menu(cx, menu);
+			PullDown::close(cx, menu);
 		}
 		if cx.es.key_swallowed != 0 {
 			cx.es.key_swallowed = 0;
@@ -681,18 +683,18 @@ impl MainScreen {
 		}
 		let menu = cx.ui.right_click_menu.id;
 		if civ3_window::input::is_key_down(cx, 0x10)
-			&& cx.ui.windows.part::<RightClickMenu>(menu).scroll.split != 0
+			&& cx.ui.windows.part::<Civ3PullDown>(menu).scroll.split != 0
 		{
 			// Shift, with the right-click menu split into pages (its
 			// scroll's 0x8), turns the scroll's direction round and shows it
 			// on its More item (-2).
-			let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
+			let scroll = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
 			let dir = if scroll.direction >= 0 { -1 } else { 1 };
 			scroll.direction = dir;
 			let state = cx.ui.menu_scroll_arrows[usize::from(dir > 0)];
-			ContextMenu::set_state(cx, menu, -2, Some(state));
-			let item = ContextMenu::find(cx, menu, -2) as u32;
-			ContextMenu::draw_item(cx, menu, item as i32, 0);
+			PullDown::add_item_sprite(cx, menu, -2, Some(state));
+			let item = PullDown::id_to_index(cx, menu, -2) as u32;
+			PullDown::draw_item(cx, menu, item as i32, 0);
 		}
 		if key == 0 || key == 0x12 {
 			return 1;
@@ -700,26 +702,26 @@ impl MainScreen {
 		if key == 0x1b {
 			if debug(cx, 1) {
 				cx.gs.game.debug_bits &= !1;
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 				return 1;
 			}
-			dispatch::refresh(cx, id);
-			dispatch::refresh(cx, gui);
-			MainScreen::cancel(cx, id);
+			dispatch::redraw(cx, id);
+			dispatch::redraw(cx, gui);
+			Console::cancel(cx, id);
 			return 1;
 		}
 		if key == 0x0d {
-			let notice = cx.ui.notice_popup.id;
+			let notice = cx.ui.advisor_message_popup.id;
 			if Window::shown(cx, notice) != 0 {
 				stop_notice_timer(cx, notice);
-				window_close(cx, notice);
+				window_hide(cx, notice);
 				if let Some(companion) = cx.ui.windows.window(notice).companion {
-					dispatch::close(cx, companion);
+					dispatch::hide(cx, companion);
 				}
-				cx.ui.windows.part_mut::<NoticePopup>(notice).flags |= 1;
+				cx.ui.windows.part_mut::<AdvisorMessagePopup>(notice).flags |= 1;
 			}
 			if debug(cx, 2) || shift {
-				MainScreen::select_unit(cx, id, None, 0);
+				Console::set_active_unit(cx, id, None, 0);
 				screen_mut(cx, id).turn_waiting = 0;
 				return 1;
 			}
@@ -745,8 +747,8 @@ impl MainScreen {
 			return 1;
 		}
 		if key == 0x08 {
-			let control = cx.ui.windows.part::<MainGui>(gui).units_control;
-			MainGui::toggle_units_control(cx, gui, control ^ 1);
+			let control = cx.ui.windows.part::<GameInterface>(gui).units_control;
+			GameInterface::toggle_units_control(cx, gui, control ^ 1);
 			return 1;
 		}
 		if (0x70..=0x7a).contains(&key) {
@@ -757,27 +759,27 @@ impl MainScreen {
 							return 1;
 						}
 						if debug(cx, 4) {
-							MainScreen::debug_key(cx, id);
+							Console::debug_key(cx, id);
 						}
 						return 1;
 					}
 					let advisors = cx.ui.advisors.id;
-					AdvisorsForm::open_advisor(cx, advisors, 0);
+					AdvisorWindow::open_advisor(cx, advisors, 0);
 				}
 				0x71..=0x75 => {
 					let advisors = cx.ui.advisors.id;
-					AdvisorsForm::open_advisor(cx, advisors, key - 0x70);
+					AdvisorWindow::open_advisor(cx, advisors, key - 0x70);
 				}
 				0x76 => {
 					let wonders = cx.ui.wonders_screen.id;
-					WondersScreen::show(cx, wonders);
+					WonderWindow::show(cx, wonders);
 				}
 				0x77 => {
-					let status = cx.ui.victory_status.id;
-					VictoryStatus::show(cx, status);
+					let status = cx.ui.histograph_view.id;
+					HistographView::show(cx, status);
 				}
 				0x78 => {
-					if cx.gs.scenario.game_setup.unknown_1a72 != 0 {
+					if cx.gs.scenario.game_setup.is_scenario != 0 {
 						return 1;
 					}
 					let view = cx.ui.palace_view.id;
@@ -786,7 +788,7 @@ impl MainScreen {
 				}
 				0x79 => {
 					let spaceship = cx.ui.spaceship_screen.id;
-					Spaceship::update(cx, spaceship, 0);
+					SpaceShipView::update(cx, spaceship, 0);
 				}
 				_ => {
 					let demographics = cx.ui.demographics.id;
@@ -796,11 +798,11 @@ impl MainScreen {
 			return 1;
 		}
 		if key == 0x2e {
-			if cx.ui.windows.part::<MainGui>(gui).open != 0 {
-				MainGui::close_gui(cx, gui, 0);
+			if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
+				GameInterface::hide_interface(cx, gui, 0);
 			} else {
 				let buttons = {
-					let g = cx.ui.windows.part::<MainGui>(gui);
+					let g = cx.ui.windows.part::<GameInterface>(gui);
 					[
 						g.civilopedia_button.id,
 						g.menu_button.id,
@@ -808,20 +810,20 @@ impl MainScreen {
 					]
 				};
 				for b in buttons {
-					dispatch::open(cx, b, 0);
+					dispatch::show(cx, b, 0);
 				}
-				if cx.ui.windows.part::<MainGui>(gui).open == 0 {
-					cx.ui.windows.part_mut::<MainGui>(gui).open = 1;
-					dispatch::refresh(cx, gui);
+				if cx.ui.windows.part::<GameInterface>(gui).open == 0 {
+					cx.ui.windows.part_mut::<GameInterface>(gui).open = 1;
+					dispatch::redraw(cx, gui);
 				} else {
-					window_open(cx, gui, 0);
+					window_show(cx, gui, 0);
 				}
 			}
 		}
 		if civ3_window::input::is_key_toggled(0x90) {
 			// Num Lock: the arrows move the map by a screen's tiles.
 			let (x, y) = (screen(cx, id).scroll_x, screen(cx, id).scroll_y);
-			let (w, h) = MainScreen::tile_size(cx, id);
+			let (w, h) = Console::tile_size(cx, id);
 			let (mut to_x, mut to_y) = (x, y);
 			let arrow = match key {
 				0x25 => {
@@ -843,7 +845,7 @@ impl MainScreen {
 				_ => false,
 			};
 			if arrow {
-				MainScreen::scroll_to(cx, id, to_x, to_y, 0);
+				Console::set_scroll_position(cx, id, to_x, to_y, 0);
 				return 1;
 			}
 		}
@@ -860,7 +862,7 @@ impl MainScreen {
 			_ => 0,
 		};
 		let selected = screen(cx, id).current_unit_holder.current_unit;
-		if MainScreen::move_unit(cx, id, selected, direction, false) {
+		if Console::move_unit(cx, id, selected, direction, false) {
 			return 1;
 		}
 		on_character(cx, id, ch, ctrl)
@@ -879,20 +881,20 @@ impl MainScreen {
 	/// killer's palace its upgrade 0x8000000. The popup and the keys' texts
 	/// are the original's locals, 0x26c0, 0x2700 and 0x2740 below the entry
 	/// esp.
-	pub fn civ_destroyed(cx: &mut UiCx<'_>, id: WindowId, dead: i32, killer: i32) {
+	pub fn report_player_elimination(cx: &mut UiCx<'_>, id: WindowId, dead: i32, killer: i32) {
 		let mut key = FixedString::<64>::new();
 		let mut text = FixedString::<64>::new();
 		// The text's parameters' two -1s go first, the names' calls below
 		// them.
-		let noun = Player::civ_noun(&mut cx.rules(), dead);
+		let noun = Leader::civ_noun(&mut cx.rules(), dead);
 		text_param_string(cx.es, 0, &noun, -1, -1);
 		if killer > 0 {
-			let adjective = Player::civ_adjective(cx.gs, killer);
+			let adjective = Leader::civ_adjective(cx.gs, killer);
 			text_param_string(cx.es, 1, &adjective, -1, -1);
 		}
 		let s = screen(cx, id).screen_player;
 		let gov = cx.gs.players[s as usize].government;
-		let gender = Player::leader_gender(cx.gs, s);
+		let gender = Leader::leader_gender(cx.gs, s);
 		let title =
 			civ3_game::player::player_names::leader_title(&mut cx.rules(), gov, gender).to_vec();
 		text_param_string(cx.es, 2, &title, -1, -1);
@@ -920,7 +922,7 @@ impl MainScreen {
 						None,
 						0x4000,
 					);
-					Popup::show(cx, form, 0, None);
+					BasePopup::exec(cx, form, 0, None);
 				} else {
 					set_script_text(
 						cx,
@@ -929,15 +931,15 @@ impl MainScreen {
 						NONE,
 						0,
 					);
-					if Popup::show(cx, popup, 0, None) as u32 == 0 {
+					if BasePopup::exec(cx, popup, 0, None) as u32 == 0 {
 						let advisors = cx.ui.advisors.id;
-						AdvisorsForm::open_advisor(cx, advisors, 3);
+						AdvisorWindow::open_advisor(cx, advisors, 3);
 					}
 				}
 			});
 		} else {
 			let met = killer > 0
-				&& cx.gs.players[s as usize].contact[killer as usize] & Player::HAS_CONTACT != 0;
+				&& cx.gs.players[s as usize].contact[killer as usize] & Leader::HAS_CONTACT != 0;
 			key.assign(if met {
 				source_literals::STR_CIV_DESTROYED_BY_CIV
 			} else {
@@ -948,19 +950,19 @@ impl MainScreen {
 			let notice_window = cx
 				.ui
 				.windows
-				.part::<MainGui>(screen(cx, id).main_gui.id)
+				.part::<GameInterface>(screen(cx, id).game_interface.id)
 				.notice_window
 				.id;
 			let script = cx.ui.script_path.view().to_vec();
-			dispatch::set_script_text(cx, notice_window, &script, text.view(), -1, None, 0, None);
+			dispatch::start_popup(cx, notice_window, &script, text.view(), -1, None, 0, None);
 			text.assign(source_literals::STR_SUMMARY_PREFIX);
 			text.append(key.view());
-			let gui = screen(cx, id).main_gui.id;
-			MainGui::show_notice(
+			let gui = screen(cx, id).game_interface.id;
+			GameInterface::show_advisor_message(
 				cx,
 				gui,
 				text.view(),
-				Some(NoticeAction::SummaryOpenForeignAdvisor),
+				Some(NoticeAction::CivDestroyed),
 			);
 		}
 		if cx.gs.players[dead as usize].id != 0 {
@@ -974,9 +976,9 @@ impl MainScreen {
 	/// the game's, which the setup's file keeps. With the clean map on, the
 	/// map is drawn anew where they changed; else it is turned on and the
 	/// screen redrawn.
-	pub fn clean_map_popup(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn set_map_clean_prefs(cx: &mut UiCx<'_>, id: WindowId) {
 		frame_popup(cx, |cx, popup| {
-			let old = cx.gs.scenario.map.renderer.flags;
+			let old = cx.gs.scenario.map.renderer.clean_map_layers;
 			form_set_text(
 				cx,
 				popup,
@@ -986,9 +988,9 @@ impl MainScreen {
 				0x41,
 			);
 			for (k, &bits) in CLEAN_MAP_BOXES.iter().enumerate() {
-				let checked = Popup::is_checked(cx, popup);
+				let checked = BasePopup::is_checked(cx, popup);
 				let bit = 1u32 << k;
-				Popup::set_checked(
+				BasePopup::set_checked(
 					cx,
 					popup,
 					if old & bits != 0 {
@@ -998,17 +1000,17 @@ impl MainScreen {
 					},
 				);
 			}
-			if Popup::show(cx, popup, 0, None) >= 0 {
+			if BasePopup::exec(cx, popup, 0, None) >= 0 {
 				let mut bits = old;
 				for (k, &box_bits) in CLEAN_MAP_BOXES.iter().enumerate() {
-					let checked = Popup::is_checked(cx, popup);
+					let checked = BasePopup::is_checked(cx, popup);
 					bits = if (checked >> k) & 1 != 0 {
 						bits | box_bits
 					} else {
 						bits & !box_bits
 					};
 				}
-				cx.gs.scenario.map.renderer.flags = bits;
+				cx.gs.scenario.map.renderer.clean_map_layers = bits;
 				cx.gs.new_game.clean_map = bits;
 				civ3_game::prefs::write_setup(&mut cx.rules());
 				let network = |cx: &mut UiCx<'_>| {
@@ -1019,13 +1021,13 @@ impl MainScreen {
 				network(cx);
 				if cx.gs.game.debug_bits & CLEAN_MAP_ON != 0 {
 					if bits != old {
-						screen_mut(cx, id).animator.map_redraw = 1;
+						screen_mut(cx, id).render.map_redraw = 1;
 					}
 				} else {
-					cx.gs.scenario.map.renderer.flags = cx.gs.new_game.clean_map;
+					cx.gs.scenario.map.renderer.clean_map_layers = cx.gs.new_game.clean_map;
 					network(cx);
 					toggle_debug_clean_map(cx);
-					dispatch::refresh(cx, id);
+					dispatch::redraw(cx, id);
 				}
 			}
 		});
@@ -1037,12 +1039,12 @@ impl MainScreen {
 	/// redrawn (its slot 0x124, a tail call), as the clean map's popup does
 	/// where it was off.
 	pub fn toggle_clean_map(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.gs.scenario.map.renderer.flags = cx.gs.new_game.clean_map;
+		cx.gs.scenario.map.renderer.clean_map_layers = cx.gs.new_game.clean_map;
 		if is_multiplayer(cx.gs) {
 			cx.gs.game.debug_bits &= !0x0c;
 		}
 		toggle_debug_clean_map(cx);
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The game menu's load: where the turn waits for its end, the Load
@@ -1062,13 +1064,13 @@ impl MainScreen {
 	/// brackets and its owner after it, a capital's name within braces; or a
 	/// text that there are none. The city picked is centred on. The list
 	/// and the popup are where the original has them.
-	pub fn cities_popup(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn locate_city(cx: &mut UiCx<'_>, id: WindowId) {
 		const NO_CITIES: u32 = 0x7dc;
 		const TITLE: u32 = 0x7d8;
 		let mut list = NameList::default();
 		name_list_construct(cx.es, &mut list);
 		frame_popup(cx, |cx, popup| {
-			Popup::clear_choices(cx, popup, 0x42, 0);
+			BasePopup::clear_choices(cx, popup, 0x42, 0);
 			let mut empty = true;
 			let screen_player = screen(cx, id).screen_player;
 			let seer = cx.gs.players[screen_player as usize].id;
@@ -1085,14 +1087,14 @@ impl MainScreen {
 					continue;
 				}
 				list.name = Some(cx.gs.cities[city].name.view().to_vec());
-				list.unknown_20 = civ3_engine::timer::Word::Integer(0);
+				list.pending_metadata = civ3_engine::timer::Word::Integer(0);
 				list.tag = 0;
 				list.add(cx.es, city_id);
 				empty = false;
 			}
 			if empty {
 				let text = label_or_none(cx, NO_CITIES);
-				Popup::add_text(cx, popup, text.as_deref(), false);
+				BasePopup::add_text(cx, popup, text.as_deref(), false);
 			} else {
 				list.sort(cx.es, 0);
 				list.list.rewind();
@@ -1119,20 +1121,20 @@ impl MainScreen {
 					}
 					if others {
 						text.extend_from_slice(source_literals::STR_BRACKET_PAREN);
-						text.extend_from_slice(&Player::civ_formal_name(&mut cx.rules(), owner));
+						text.extend_from_slice(&Leader::civ_formal_name(&mut cx.rules(), owner));
 						text.extend_from_slice(source_literals::STR_PAREN_BRACKET);
 					}
 					cx.es.temp_str.assign(&text);
 					let text = cx.es.temp_str.view().to_vec();
 					let id_at = at_cursor(cx, &list);
 					let choices = choices(cx, popup);
-					PopupChoices::add_choice(cx, choices, Some(&text), id_at);
+					Dialogs::add_choice(cx, choices, Some(&text), id_at);
 					list.next(cx.es);
 				}
 			}
 			let text = label_or_none(cx, TITLE);
-			Popup::set_title(cx, popup, text.as_deref());
-			let picked = Popup::show(cx, popup, 0, None);
+			BasePopup::set_title(cx, popup, text.as_deref());
+			let picked = BasePopup::exec(cx, popup, 0, None);
 			if picked >= 0
 				&& let Some(city) = cx.gs.city_list.object(picked)
 			{
@@ -1140,19 +1142,19 @@ impl MainScreen {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				MainScreen::center_on(cx, id, x, y, 0, 0);
+				Console::center_on(cx, id, x, y, 0, 0);
 			}
 		});
 		list.destruct(cx.es);
 	}
 
-	/// The popup of the cities `u` can go to (MainScreen::go_to_city's,
+	/// The popup of the cities `u` can go to (Console::go_to_city's,
 	/// 0x004eb9c0); the one picked is its go-to's end, or an air unit's
 	/// base: a land unit's on its landmass; a sea unit's beside a water
 	/// landmass of those beside it, or beside its own where it is on one but
 	/// none beside it is; an air unit's it can rebase to (GOTO_CITY, by name,
 	/// a name list on the stack sorting them).
-	pub fn go_to_city_popup(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>) {
+	pub fn goto_city_dialog(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>) {
 		const SEA_LABEL: u32 = 0x7e8;
 		const AIR_LABEL: u32 = 0x7e0;
 		const LAND_LABEL: u32 = 0x7e4;
@@ -1171,7 +1173,7 @@ impl MainScreen {
 			map.tile(cx.gs, index as i32)
 		};
 		let landmass =
-			|cx: &UiCx<'_>, x: i32, y: i32| i32::from(cx.gs.tiles[tile(cx, x, y)].landmass());
+			|cx: &UiCx<'_>, x: i32, y: i32| i32::from(cx.gs.tiles[tile(cx, x, y)].continent());
 		let water = |cx: &UiCx<'_>, x: i32, y: i32| cx.gs.tiles[tile(cx, x, y)].is_water();
 		let neighbor = |cx: &UiCx<'_>, k: i32, x: i32, y: i32| {
 			let (offset_x, offset_y) = civ3_game::map::map::neighbor_offset(k);
@@ -1183,7 +1185,7 @@ impl MainScreen {
 		let mut count = 0usize;
 		// A sea unit off the land's waters: the water landmasses beside it.
 		let largest_sea = cx.gs.scenario.map.largest_sea;
-		if kind == UnitType::SEA && (largest_sea == -1 || landmass(cx, x, y) < largest_sea) {
+		if kind == UnitPrototype::SEA && (largest_sea == -1 || landmass(cx, x, y) < largest_sea) {
 			for k in 1..9 {
 				let (nx, ny) = neighbor(cx, k, x, y);
 				if !cx.gs.scenario.map.in_bounds(nx, ny) || !water(cx, nx, ny) {
@@ -1217,16 +1219,16 @@ impl MainScreen {
 				);
 				let mut add = |cx: &mut UiCx<'_>, list: &mut NameList| {
 					list.name = Some(cx.gs.cities[city].name.view().to_vec());
-					list.unknown_20 = civ3_engine::timer::Word::Integer(0);
+					list.pending_metadata = civ3_engine::timer::Word::Integer(0);
 					list.tag = 0;
 					empty = false;
 					list.add(cx.es, city_id);
 				};
-				if kind == UnitType::LAND {
+				if kind == UnitPrototype::LAND {
 					if landmass(cx, city_x, city_y) as i16 == landmass(cx, x, y) as i16 {
 						add(cx, &mut list);
 					}
-				} else if kind == UnitType::SEA {
+				} else if kind == UnitPrototype::SEA {
 					let mut open = true;
 					for k in 1..9 {
 						let (nx, ny) = neighbor(cx, k, city_x, city_y);
@@ -1249,22 +1251,22 @@ impl MainScreen {
 							open = false;
 						}
 					}
-				} else if kind == UnitType::AIR
-					&& Unit::check_rebase_target(cx.gs, u, city_x, city_y)
+				} else if kind == UnitPrototype::AIR
+					&& Unit::valid_rebase_target(cx.gs, u, city_x, city_y)
 				{
 					add(cx, &mut list);
 				}
 			}
 			if empty {
-				let at = if kind == UnitType::SEA {
+				let at = if kind == UnitPrototype::SEA {
 					SEA_LABEL
-				} else if kind == UnitType::AIR {
+				} else if kind == UnitPrototype::AIR {
 					AIR_LABEL
 				} else {
 					LAND_LABEL
 				};
 				let text = label_or_none(cx, at);
-				Popup::add_text(cx, popup, text.as_deref(), false);
+				BasePopup::add_text(cx, popup, text.as_deref(), false);
 			} else {
 				list.sort(cx.es, 0);
 				list.list.rewind();
@@ -1278,11 +1280,11 @@ impl MainScreen {
 						(0, None)
 					};
 					let choices = choices(cx, popup);
-					PopupChoices::add_choice(cx, choices, text.as_deref(), city_id);
+					Dialogs::add_choice(cx, choices, text.as_deref(), city_id);
 					list.next(cx.es);
 				}
 			}
-			let picked = Popup::show(cx, popup, 0, None);
+			let picked = BasePopup::exec(cx, popup, 0, None);
 			if let Some(city) = cx.gs.city_list.object(picked)
 				&& !empty
 			{
@@ -1290,17 +1292,17 @@ impl MainScreen {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				if kind == UnitType::AIR {
+				if kind == UnitPrototype::AIR {
 					if is_multiplayer(cx.gs) {
 						let unit_id = cx.gs.units[u].id;
-						crate::net::senders::send_air_action(cx, unit_id, city_x, city_y, 4);
+						crate::net::senders::send_cursor_action(cx, unit_id, city_x, city_y, 4);
 					} else {
 						Unit::rebase(&mut cx.rules(), u, city_x, city_y);
 					}
 				} else if is_multiplayer(cx.gs) {
 					crate::net::senders::send_goto(cx, u, city_x, city_y);
 				} else {
-					Unit::set_state(&mut cx.rules(), u, Unit::GO_TO);
+					Unit::set_orders(&mut cx.rules(), u, Unit::GO_TO);
 					cx.gs.units[u].goto_x = city_x;
 					cx.gs.units[u].goto_y = city_y;
 				}
@@ -1339,16 +1341,16 @@ fn load_and_zoom(cx: &mut UiCx<'_>, id: WindowId) {
 	}
 	let zoom = civ3_game::prefs::read_int(&mut cx.rules(), literals::STR_MAP_ZOOM, 0, 0) as u32;
 	cx.gs.scenario.map_zoomed = u8::from(zoom != 0);
-	screen_mut(cx, id).animator.map_redraw = 1;
+	screen_mut(cx, id).render.map_redraw = 1;
 }
 
 /// The interface's timer reset, as each of its pointer's slots and the
 /// screen's keys do first.
 pub(crate) fn reset_gui_timer(cx: &mut UiCx<'_>, gui: WindowId) {
 	cx.engine(|calls, ui| {
-		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+		let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 		ui.windows
-			.part_mut::<MainGui>(gui)
+			.part_mut::<GameInterface>(gui)
 			.timer
 			.reset(graphics, calls);
 	});
@@ -1356,9 +1358,9 @@ pub(crate) fn reset_gui_timer(cx: &mut UiCx<'_>, gui: WindowId) {
 
 fn stop_notice_timer(cx: &mut UiCx<'_>, notice: WindowId) {
 	cx.engine(|calls, ui| {
-		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+		let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 		ui.windows
-			.part_mut::<NoticePopup>(notice)
+			.part_mut::<AdvisorMessagePopup>(notice)
 			.timer
 			.stop(graphics, calls);
 	});
@@ -1374,13 +1376,13 @@ fn tile_of(cx: &UiCx<'_>, unit: UnitRef) -> civ3_game::map::TileRef {
 	map.tile(cx.gs, index as i32)
 }
 
-/// The keys of characters (MainScreen::on_key's switch on `ch`): 1.
+/// The keys of characters (Console::handle_key_click's switch on `ch`): 1.
 fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 	let cur = screen(cx, id).current_unit_holder.current_unit;
 	let issue_for = |cx: &mut UiCx<'_>, command: u32, unit: Option<UnitRef>| {
-		MainScreen::issue_command(cx, id, command, unit)
+		Console::issue_command(cx, id, command, unit)
 	};
-	let issue = |cx: &mut UiCx<'_>, command: u32| MainScreen::issue_command(cx, id, command, None);
+	let issue = |cx: &mut UiCx<'_>, command: u32| Console::issue_command(cx, id, command, None);
 	let strategy = |cx: &UiCx<'_>, unit: UnitRef, bit: u32| {
 		(scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).ai_strategies >> bit) & 1 != 0
 	};
@@ -1389,22 +1391,22 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 	};
 	let has_city = |cx: &UiCx<'_>, unit: UnitRef| cx.gs.tiles[tile_of(cx, unit)].has_city();
 	let can = |cx: &mut UiCx<'_>, unit: UnitRef, command: u32| {
-		Unit::can_perform_command(&mut cx.rules(), unit, command)
+		Unit::can_perform_action(&mut cx.rules(), unit, command)
 	};
 	let centre = |cx: &mut UiCx<'_>, x: i32, y: i32, b: u32, c: u32| {
-		MainScreen::center_on(cx, id, x, y, b as i32, c as u8);
+		Console::center_on(cx, id, x, y, b as i32, c as u8);
 	};
 	let civilopedia = |cx: &mut UiCx<'_>| {
 		let civilopedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, civilopedia, 0, 0xd) as u32;
-		Civilopedia::show_entry(cx, civilopedia, link as i32, true);
+		let link = Civilopedia::entry_index(cx.ui, civilopedia, 0, 0xd) as u32;
+		Civilopedia::view_entry(cx, civilopedia, link as i32, true);
 		1
 	};
 	let capital = |cx: &UiCx<'_>| {
 		let player = screen(cx, id).screen_player;
 		find_city(cx.gs, cx.gs.players[player as usize].capital)
 	};
-	let gui = screen(cx, id).main_gui.id;
+	let gui = screen(cx, id).game_interface.id;
 	let Ok(c) = u8::try_from(ch) else {
 		return 1;
 	};
@@ -1414,13 +1416,13 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			let command = if can(cx, cur, 0x20000800) {
 				0x20000800
 			} else {
-				0x10000020
+				UnitPrototype::AIRDROP_ACTION
 			};
 			issue(cx, command);
 		}
 		b'A' => {
 			let Some(cur) = cur else { return 1 };
-			if !strategy(cx, cur, 12) {
+			if !strategy(cx, cur, UnitPrototype::TERRAFORM) {
 				return 1;
 			}
 			issue(cx, if ctrl { 0x20002000 } else { 0x40000800 });
@@ -1433,30 +1435,46 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				return 1;
 			}
 			let Some(cur) = cur else { return 1 };
-			if can(cx, cur, 0x20000002) || can(cx, cur, 0x20001000) {
+			if can(cx, cur, UnitPrototype::BUILD_CITY_ACTION)
+				|| can(cx, cur, UnitPrototype::JOIN_CITY_ACTION)
+			{
 				issue(
 					cx,
 					if has_city(cx, cur) {
-						0x20001000
+						UnitPrototype::JOIN_CITY_ACTION
 					} else {
-						0x20000002
+						UnitPrototype::BUILD_CITY_ACTION
 					},
 				);
-			} else if strategy(cx, cur, 12) {
+			} else if strategy(cx, cur, UnitPrototype::TERRAFORM) {
 				issue(
 					cx,
 					if has_city(cx, cur) {
-						0x20001000
+						UnitPrototype::JOIN_CITY_ACTION
 					} else {
-						0x20000001
+						UnitPrototype::BUILD_COLONY_ACTION
 					},
 				);
-			} else if strategy(cx, cur, 14) {
-				issue(cx, 0x10000040);
-			} else if unit_class(cx, cur) == 2 {
-				issue(cx, if c == b'b' { 0x30000001 } else { 0x40001000 });
+			} else if strategy(cx, cur, UnitPrototype::LEADER_STRATEGY) {
+				issue(cx, UnitPrototype::BUILD_ARMY_ACTION);
+			} else if unit_class(cx, cur) == UnitPrototype::AIR {
+				issue(
+					cx,
+					if c == b'b' {
+						UnitPrototype::BOMBING_MISSION
+					} else {
+						0x40001000
+					},
+				);
 			} else {
-				issue(cx, if c == b'b' { 0x10000010 } else { 0x40000002 });
+				issue(
+					cx,
+					if c == b'b' {
+						UnitPrototype::BOMBARD_ACTION
+					} else {
+						0x40000002
+					},
+				);
 			}
 		}
 		b'c' => {
@@ -1474,7 +1492,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			}
 			let Some(cur) = cur else { return 1 };
 			let tile = &cx.gs.tiles[tile_of(cx, cur)];
-			if tile.has_pollution_or_craters(0) {
+			if tile.can_be_cleaned_up(0) {
 				issue(cx, 0x20000400);
 			} else if tile.terrain_type() as u32 == 7 {
 				issue(cx, 0x20000080);
@@ -1490,13 +1508,24 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		b'D' => {
 			if !ctrl
 				&& let Some(cur) = cur
-				&& strategy(cx, cur, 12)
+				&& strategy(cx, cur, UnitPrototype::TERRAFORM)
 			{
 				issue(cx, 0x40000200);
 				return 1;
 			}
-			let form = cx.ui.diplomacy_form.id;
-			DiplomacyForm::do_diplomacy(cx, form, NONE as i32, 0, NONE as i32, 1, 0, 0, None, None);
+			let form = cx.ui.diplomacy_window.id;
+			DiplomacyWindow::start_diplomacy(
+				cx,
+				form,
+				NONE as i32,
+				0,
+				NONE as i32,
+				1,
+				0,
+				0,
+				None,
+				None,
+			);
 		}
 		b'e' => {
 			if cur.is_some() {
@@ -1505,8 +1534,8 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'E' => {
 			if capital(cx).is_some() {
-				let espionage = cx.ui.espionage_screen.id;
-				EspionageState::open_on(cx, espionage, NONE as i32);
+				let espionage = cx.ui.espionage_window.id;
+				EspionageWindow::open_on(cx, espionage, NONE as i32);
 			}
 		}
 		b'f' => {
@@ -1523,7 +1552,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'F' => {
 			if let Some(cur) = cur
-				&& strategy(cx, cur, 12)
+				&& strategy(cx, cur, UnitPrototype::TERRAFORM)
 			{
 				issue(cx, 0x40000080);
 			}
@@ -1531,7 +1560,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		b'g' => {
 			if ctrl {
 				crate::map::map_renderer::toggle_grid(cx);
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			} else if cur.is_some() {
 				issue(cx, 0x10);
 			}
@@ -1540,13 +1569,13 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			if ctrl {
 				issue(cx, 0x40008000);
 			} else {
-				MainScreen::confirm_revolution(cx, id);
+				Console::confirm_revolution(cx, id);
 			}
 		}
 		b'H' | b'h' => {
 			if ctrl {
 				if cur.is_some() {
-					issue(cx, 0x10000080);
+					issue(cx, UnitPrototype::HURRY_PRODUCTION_ACTION);
 				}
 			} else if let Some(city) = capital(cx) {
 				let (x, y) = (
@@ -1574,11 +1603,19 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			let s = screen_mut(cx, id);
 			s.joining = 1;
 			s.joining_ctrl = u8::from(ctrl);
-			issue_for(cx, if cls == 2 { 0x30000008 } else { 0x10 }, Some(cur));
+			issue_for(
+				cx,
+				if cls == UnitPrototype::AIR {
+					UnitPrototype::REBASE_MISSION
+				} else {
+					0x10
+				},
+				Some(cur),
+			);
 			screen_mut(cx, id).joining = 0;
 		}
 		b'J' | b'X' => {
-			MainGui::log_jump(cx, gui);
+			GameInterface::goto_next_event(cx, gui);
 		}
 		b'l' => {
 			if ctrl {
@@ -1593,7 +1630,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			let owner = cx.gs.units[u].owner;
 			let mut capacity = scenario::unit_type(cx.gs, r#type).capacity;
 			if Unit::has_ability(cx.gs, u, 0x12)
-				&& Player::count_wonders_with_small_flag(cx.gs, owner, 4, None) > 0
+				&& Leader::count_wonders_with_small_flag(cx.gs, owner, 4, None) > 0
 			{
 				capacity = scenario::unit_type(cx.gs, r#type).capacity + 1;
 			}
@@ -1602,37 +1639,37 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				.current_unit
 				.expect("the selected unit");
 			if capacity > 0 && !Unit::has_ability(cx.gs, selected, 0x12) {
-				issue(cx, 0x10000002);
+				issue(cx, UnitPrototype::UNLOAD_ACTION);
 			} else {
-				issue(cx, 0x10000001);
+				issue(cx, UnitPrototype::LOAD_ACTION);
 			}
 		}
-		b'L' => MainScreen::cities_popup(cx, id),
+		b'L' => Console::locate_city(cx, id),
 		b'm' => {
 			if ctrl {
-				let menu = cx.ui.game_menu.id;
-				GameMenu::show(cx, menu);
+				let menu = cx.ui.main_menu.id;
+				MainMenu::show(cx, menu);
 			} else if cur.is_some() {
 				issue(cx, 0x20000020);
 			}
 		}
 		b'M' => {
 			if !ctrl {
-				MainScreen::m_key(cx, id);
+				Console::m_key(cx, id);
 				return 1;
 			}
-			cx.gs.scenario.map.renderer.flags = cx.gs.new_game.clean_map;
+			cx.gs.scenario.map.renderer.clean_map_layers = cx.gs.new_game.clean_map;
 			if debug(cx, 1) {
 				cx.gs.game.debug_bits &= !1;
 			} else {
 				cx.gs.game.debug_bits |= 1;
 			}
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		b'n' => {
 			let Some(cur) = cur else { return 1 };
 			if ctrl {
-				if strategy(cx, cur, 12) {
+				if strategy(cx, cur, UnitPrototype::TERRAFORM) {
 					issue(cx, 0x40000020);
 				}
 			} else {
@@ -1641,7 +1678,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'N' => {
 			if ctrl {
-				MainScreen::clean_map_popup(cx, id);
+				Console::set_map_clean_prefs(cx, id);
 			} else {
 				issue(cx, 0x40010000);
 			}
@@ -1654,19 +1691,19 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		b'p' => {
 			if ctrl {
 				let preferences = cx.ui.preferences_screen.id;
-				AudioPreferences::run_prefs(cx, preferences);
-				if cx.ui.windows.part::<MainGui>(gui).open != 0 {
-					dispatch::refresh(cx, gui);
+				PreferencesWindow::run_prefs(cx, preferences);
+				if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
+					dispatch::redraw(cx, gui);
 				}
 				return 1;
 			}
 			if let Some(cur) = cur {
 				issue(
 					cx,
-					if unit_class(cx, cur) == 2 {
-						0x30000010
+					if unit_class(cx, cur) == UnitPrototype::AIR {
+						UnitPrototype::PRECISION_STRIKE_MISSION
 					} else {
-						0x10000020
+						UnitPrototype::AIRDROP_ACTION
 					},
 				);
 			}
@@ -1680,24 +1717,24 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			if let Some(cur) = cur {
 				issue(
 					cx,
-					if unit_class(cx, cur) == 2 {
+					if unit_class(cx, cur) == UnitPrototype::AIR {
 						0x40002000
 					} else {
-						0x10000008
+						UnitPrototype::PILLAGE_ACTION
 					},
 				);
 			}
 		}
 		b'q' => {
 			if ctrl {
-				MainScreen::retire(cx);
+				Console::retire(cx);
 			}
 		}
 		b'Q' => {
 			if !ctrl {
 				return 1;
 			}
-			MainScreen::cancel(cx, id);
+			Console::cancel(cx, id);
 			if cx.gs.quit_game != 0 {
 				cx.gs.back_to_menu = 1;
 			}
@@ -1706,8 +1743,8 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			let Some(cur) = cur else { return 1 };
 			if ctrl {
 				issue(cx, 0x40000008);
-			} else if unit_class(cx, cur) == 2 {
-				issue(cx, 0x30000002);
+			} else if unit_class(cx, cur) == UnitPrototype::AIR {
+				issue(cx, UnitPrototype::RECON_MISSION);
 			} else {
 				let road = cx.gs.tiles[tile_of(cx, cur)].has_road(cx.gs, 0);
 				issue(cx, if road { 0x20000008 } else { 0x20000004 });
@@ -1720,8 +1757,8 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			} else {
 				issue(
 					cx,
-					if unit_class(cx, cur) == 2 {
-						0x30000008
+					if unit_class(cx, cur) == UnitPrototype::AIR {
+						UnitPrototype::REBASE_MISSION
 					} else {
 						0x20000008
 					},
@@ -1736,13 +1773,13 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				return 1;
 			}
 			if let Some(cur) = cur
-				&& unit_class(cx, cur) == 2
+				&& unit_class(cx, cur) == UnitPrototype::AIR
 			{
-				issue(cx, 0x30000004);
+				issue(cx, UnitPrototype::AIR_SUPERIORITY_MISSION);
 			}
 		}
 		b'S' => {
-			issue(cx, 0x10000200);
+			issue(cx, UnitPrototype::RESCUE_CAPTIVE_ACTION);
 		}
 		b't' => {
 			if ctrl && cur.is_some() {
@@ -1751,18 +1788,18 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'T' => {
 			if cur.is_some() {
-				issue(cx, 0x10000004);
+				issue(cx, UnitPrototype::AIRLIFT_ACTION);
 			}
 		}
 		b'u' => {
 			if cur.is_some() {
-				issue(cx, 0x10000100);
+				issue(cx, UnitPrototype::UPGRADE_ACTION);
 			}
 		}
 		b'U' => {
 			if let Some(cur) = cur {
 				let r#type = cx.gs.units[cur].r#type;
-				MainScreen::upgrade_all_units(cx, id, r#type);
+				Console::upgrade_all_units(cx, id, r#type);
 			}
 		}
 		b'w' => {
@@ -1772,7 +1809,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'W' => {
 			if let Some(cur) = cur
-				&& strategy(cx, cur, 12)
+				&& strategy(cx, cur, UnitPrototype::TERRAFORM)
 			{
 				issue(cx, 0x40000100);
 			}
@@ -1784,7 +1821,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'Y' => {
 			if cur.is_some() {
-				issue(cx, 0x40000001);
+				issue(cx, UnitPrototype::SENTRY_ENEMY_ONLY_ACTION);
 			}
 		}
 		b'Z' | b'z' => {
@@ -1828,7 +1865,7 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			}
 			p.gold_key = part as i32;
 			p.gold_rest = total - part as i32;
-			dispatch::refresh(cx, gui);
+			dispatch::redraw(cx, gui);
 		}
 		b'-' | b'_' => {
 			let s = screen_mut(cx, id);
@@ -1844,10 +1881,10 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			let s = screen_mut(cx, id);
 			if s.dragging != 0 {
 				s.dragging = 0;
-				s.animator.keep_cursor = 1;
+				s.render.keep_cursor = 1;
 			}
 			s.drag = [-1; 4];
-			if s.mode_5 != 0 || s.mode != 0 {
+			if s.invalid_target_cursor != 0 || s.mode != 0 {
 				let redraw = cx.gs.scenario.map.renderer.range_shown != 0;
 				if screen(cx, id).mode != 0 {
 					end_mode(cx, id);
@@ -1855,13 +1892,13 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				retarget(cx, id);
 				cx.gs.scenario.map.renderer.range_shown = 0;
 				if redraw {
-					dispatch::refresh(cx, id);
+					dispatch::redraw(cx, id);
 				}
 				if screen(cx, id).mode != 0 {
 					end_mode(cx, id);
 				}
 				retarget(cx, id);
-				screen_mut(cx, id).animator.map_redraw = 1;
+				screen_mut(cx, id).render.map_redraw = 1;
 			}
 			if screen(cx, id).current_unit_holder.current_unit.is_some() {
 				issue(cx, 1);
@@ -1871,14 +1908,14 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				screen_mut(cx, id).turn_waiting = 0;
 			}
 		}
-		b'<' => MainScreen::zoom_key(cx, id, 1, 1),
-		b',' => MainScreen::zoom_key(cx, id, 1, 0),
-		b'>' => MainScreen::zoom_key(cx, id, 0, 1),
-		b'.' => MainScreen::zoom_key(cx, id, 0, 0),
-		b'{' => MainScreen::bracket_key(cx, id, 1, 1),
-		b'[' => MainScreen::bracket_key(cx, id, 1, 0),
-		b'}' => MainScreen::bracket_key(cx, id, 0, 1),
-		b']' => MainScreen::bracket_key(cx, id, 0, 0),
+		b'<' => Console::zoom_key(cx, id, 1, 1),
+		b',' => Console::zoom_key(cx, id, 1, 0),
+		b'>' => Console::zoom_key(cx, id, 0, 1),
+		b'.' => Console::zoom_key(cx, id, 0, 0),
+		b'{' => Console::bracket_key(cx, id, 1, 1),
+		b'[' => Console::bracket_key(cx, id, 1, 0),
+		b'}' => Console::bracket_key(cx, id, 0, 1),
+		b']' => Console::bracket_key(cx, id, 0, 0),
 		_ => {}
 	}
 	1
@@ -1888,8 +1925,8 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
 	let s = screen_mut(cx, id);
 	s.mode = 0;
-	s.mode_5 = 0;
-	Window::set_cursor(cx, id, MainScreen::MODE_7F00);
+	s.invalid_target_cursor = 0;
+	Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 	crate::engine::window::message_pump::cursor_update(cx);
 }
 
@@ -1897,14 +1934,14 @@ fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
 /// The original writes the tile into the key handler's argument slots,
 /// which it reads no more.
 fn retarget(cx: &mut UiCx<'_>, id: WindowId) {
-	screen_mut(cx, id).unknown_4ed4 = -1;
+	screen_mut(cx, id).mode_range = -1;
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-	let (tile_x, tile_y, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+	let (tile_x, tile_y, on_map) = Console::pixel_to_tile(cx, id, mouse_x, mouse_y);
 	if !on_map {
-		MainScreen::mode_target(cx, id, tile_x, tile_y);
+		Console::mode_target(cx, id, tile_x, tile_y);
 		let mode = screen(cx, id).mode;
-		if mode != 0 && mode != MainScreen::MODE_7F00 {
-			MainScreen::mode_path(cx, id);
+		if mode != 0 && mode != Window::ARROW_CURSOR {
+			Console::mode_path(cx, id);
 		}
 	}
 }
@@ -1934,7 +1971,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		let n = name(cx);
 		text_param_string(cx.es, 1, &n, -1, -1);
 		let script = cx.ui.script_path.view().to_vec();
-		Popup::form_set_text(
+		BasePopup::form_set_text(
 			cx,
 			popup,
 			&script,
@@ -1944,20 +1981,20 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 			0x44,
 			None,
 		);
-		if Popup::show(cx, popup, 0, None) as u32 != 0 {
+		if BasePopup::exec(cx, popup, 0, None) as u32 != 0 {
 			return;
 		}
 		let entered = cx.es.entered_text[0].view().to_vec();
 		if entered != cx.gs.players[me].password.view() && entered != cx.gs.game.password.view() {
 			set_script_text(cx, popup, literals::STR_MP_INVALID_PASSWORD, !0, 0);
-			Popup::show(cx, popup, 0, None);
+			BasePopup::exec(cx, popup, 0, None);
 			return;
 		}
 	}
 	let n = name(cx);
 	text_param_string(cx.es, 1, &n, -1, -1);
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(
+	dispatch::start_popup(
 		cx,
 		popup,
 		&script,
@@ -1967,7 +2004,7 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 		0x44,
 		None,
 	);
-	let cancelled = Popup::show(cx, popup, 0, None) as u32 != 0;
+	let cancelled = BasePopup::exec(cx, popup, 0, None) as u32 != 0;
 	if cancelled {
 		cx.gs.players[me].password.assign(literals::STR_NONE);
 	} else {

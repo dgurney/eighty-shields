@@ -4,7 +4,7 @@
 //! folder, which has them all.
 //!
 //! The original reads Min_Install under HKLM\SOFTWARE\Infogrames
-//! Interactive\Civilization* III, which only a CD install sets; where it is
+//! Interactive\GameRace* III, which only a CD install sets; where it is
 //! set, the victory movies and the era music are looked for on a CD, found
 //! by a scan of the drives (0x0054c950). The GOG install does not set it,
 //! and the remaster is never a minimal install, so nothing reaches the
@@ -18,7 +18,7 @@ use civ3_engine::engine_statics::language_set;
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::text::text_fields::{text_close, text_read_number};
 
-use crate::engine::text::text_fields::labels_load;
+use crate::engine::text::text_fields::init_new_labels;
 use crate::prefs;
 use crate::scenario::Scenario;
 use crate::state::Cx;
@@ -49,7 +49,7 @@ pub fn startup_init(cx: &mut Cx<'_>) -> bool {
 	text_close(cx.es);
 	let language = prefs::read_int(cx, STR_LANGUAGE, language as i32, 0);
 	language_set(cx.es, language as u32);
-	if !labels_load(cx) {
+	if !init_new_labels(cx) {
 		return false;
 	}
 	cx.ui.start_fonts(cx.gs, cx.es);

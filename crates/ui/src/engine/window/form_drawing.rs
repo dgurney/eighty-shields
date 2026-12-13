@@ -3,12 +3,12 @@
 //! surface copied into the screen as the drawing order reaches it.
 
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::{SurfaceOwner, SurfaceRef};
+use civ3_engine::pcx::{BufferOwner, BufferRef};
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_drawing::{TITLED, frame_bottom, frame_top, part, titled};
 use crate::engine::window::window_helpers::{
 	jgl_surface_of, reset_clip, surface_bounds, surface_height, surface_width,
@@ -17,11 +17,11 @@ use crate::state::UiCx;
 
 fn lock_screen(cx: &mut UiCx<'_>) {
 	if cx.es.jgl.is_some() {
-		Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+		JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}
 }
 
-/// The form's frame sprites (`Form::frame_sprites`) by their index.
+/// The form's frame sprites (`GraphicWindow::frame_sprites`) by their index.
 mod sprite {
 	pub const TITLE_LEFT: usize = 0;
 	pub const BOTTOM_LEFT: usize = 1;
@@ -37,7 +37,7 @@ mod sprite {
 }
 
 /// A sprite drawn at (x, y) of the frame surface.
-fn draw(cx: &mut UiCx<'_>, sprite: SpriteRef, surface: SurfaceRef, x: i32, y: i32) {
+fn draw(cx: &mut UiCx<'_>, sprite: SpriteRef, surface: BufferRef, x: i32, y: i32) {
 	cx.engine(|calls, _| {
 		calls.with_sprite(sprite, |calls, sprite| {
 			calls.with_surface(surface, |calls, s| {
@@ -48,7 +48,7 @@ fn draw(cx: &mut UiCx<'_>, sprite: SpriteRef, surface: SurfaceRef, x: i32, y: i3
 }
 
 /// A sprite tiled over (x, y, w, h) of the frame surface.
-fn tile(cx: &mut UiCx<'_>, surface: SurfaceRef, sprite: SpriteRef, x: i32, y: i32, w: i32, h: i32) {
+fn tile(cx: &mut UiCx<'_>, surface: BufferRef, sprite: SpriteRef, x: i32, y: i32, w: i32, h: i32) {
 	cx.engine(|calls, _| {
 		calls.with_sprite(sprite, |calls, sprite| {
 			calls.with_surface(surface, |calls, s| {
@@ -69,7 +69,7 @@ fn tile(cx: &mut UiCx<'_>, surface: SurfaceRef, sprite: SpriteRef, x: i32, y: i3
 
 /// The frame surface cleared to its jgl surface's clear colour (0xff
 /// without one).
-fn clear(cx: &mut UiCx<'_>, surface: SurfaceRef) {
+fn clear(cx: &mut UiCx<'_>, surface: BufferRef) {
 	let at = SurfaceAt::Engine(surface);
 	let colour = match jgl_surface_of(cx, at) {
 		Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
@@ -78,17 +78,17 @@ fn clear(cx: &mut UiCx<'_>, surface: SurfaceRef) {
 	cx.with_surface(at, |calls, s| s.clear(calls.es(), colour));
 }
 
-impl Form {
+impl GraphicWindow {
 	/// A rectangle of a shown form (none: all of it), cut to its surface's
 	/// clip, given to jgl (slot 0x30) at its place on the screen. A shown
-	/// form has its surface (`Form::create` fails without it), whose clip
+	/// form has its surface (`GraphicWindow::init` fails without it), whose clip
 	/// the original passes to IntersectRect unchecked.
 	pub fn blit_rect(cx: &mut UiCx<'_>, id: WindowId, rectangle: Option<&mut UiRect>) {
 		if Window::shown(cx, id) == 0 {
 			return;
 		}
 		let Some(rectangle) = rectangle else {
-			Form::blit(cx, id);
+			GraphicWindow::blit(cx, id);
 			return;
 		};
 		let Some(bounds) = surface_bounds(cx, SurfaceAt::Form(id)) else {
@@ -110,16 +110,14 @@ impl Form {
 		cx.es
 			.window_graphics()
 			.expect("a shown form is presented through the graphics object");
-		Graphsy::invalidate_window(Some(&r));
+		JglSystem::invalidate_rect(Some(&r));
 	}
 
-	/// `void paint_surface(UiRect*)`, slot 0x13c: the form's surface copied
-	/// into the screen at its place, within its clip, blended, shaded or
-	/// filtered where its blit fields say so (flag 0x1000000), else its
-	/// area's size from its corner. The rectangle it is given is unused.
-	/// The original would draw into the surface at ui_defaults+0x14 instead
-	/// where one is set, which nothing sets.
-	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId) {
+	/// With flag 0x1000000, GraphicWin::on_paint chooses a draw method
+	/// by the first non-null table, preferring the 16-bit table over the
+	/// 8-bit one. JGL returns unsupported for all three table variants.
+	/// Otherwise the form copies its client area to the clipped screen.
+	pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId) {
 		lock_screen(cx);
 		let r = cx.ui.windows.window(id).clip_area;
 		let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);
@@ -130,7 +128,12 @@ impl Form {
 		Window::to_screen(cx, id, &mut px, &mut py);
 		let (x, y) = (px as u32, py as u32);
 		let w = cx.ui.windows.window(id);
-		let (flags, alpha, filter, shade) = (w.flags, w.blit_alpha, w.blit_filter, w.blit_shade);
+		let (flags, dest_table, table_8, table_16) = (
+			w.flags,
+			w.dest_table,
+			w.multi_table_dest_8,
+			w.multi_table_dest_16,
+		);
 		let (width, height) = (
 			w.area_right as u32 - w.area_left as u32,
 			w.area_bottom as u32 - w.area_top as u32,
@@ -138,14 +141,14 @@ impl Form {
 		cx.with_surfaces(SurfaceAt::Form(id), screen, |calls, surface, s| {
 			let es = calls.es();
 			if flags & 0x1000000 != 0 {
-				if alpha != 0 {
-					surface.copy_blended(es, Some(s), x, y, alpha);
-				} else if shade != 0 {
-					surface.copy_shaded(es, Some(s), x, y, shade);
-				} else if filter != 0 {
-					surface.copy_filtered(es, Some(s), x, y, filter);
+				if dest_table != 0 {
+					surface.draw_dest(es, Some(s), x, y, dest_table);
+				} else if table_16 != 0 {
+					surface.draw_multi_table_dest_16(es, Some(s), x, y, table_16);
+				} else if table_8 != 0 {
+					surface.draw_multi_table_dest_8(es, Some(s), x, y, table_8);
 				} else {
-					surface.copy_at(es, Some(s), x, y);
+					surface.draw(es, Some(s), x, y);
 				}
 			} else {
 				surface.copy_area(es, Some(s), 0, 0, x, y, width, height);
@@ -188,19 +191,19 @@ impl Form {
 		cx.with_surface(surface, |calls, s| {
 			let kind = s.kind;
 			s.init(calls, wd, ht, kind, 1, 0);
-			s.set_palette(calls.es(), palette);
+			s.sync_to_palette(calls.es(), palette);
 		});
-		let background = cx.ui.windows.part::<Form>(id).background_surface;
+		let background = cx.ui.windows.part::<GraphicWindow>(id).background_surface;
 		if flags & 0x40000000 != 0
 			&& let Some(background) = background
 		{
 			cx.with_surface(SurfaceAt::Engine(background), |calls, s| {
-				s.create(calls, wd, ht, 0);
-				s.set_palette(calls.es(), palette);
+				s.resize(calls, wd, ht, 0);
+				s.sync_to_palette(calls.es(), palette);
 			});
 		}
-		dispatch::draw_frame(cx, id);
-		dispatch::paint_frame(cx, id, None, -1);
+		dispatch::set_rects(cx, id);
+		dispatch::on_nc_paint(cx, id, None, -1);
 		let first = surface_bounds(cx, surface).expect("a made form has its jgl surface");
 		let second = surface_bounds(cx, surface).expect("a made form has its jgl surface");
 		Window::fit(
@@ -210,7 +213,7 @@ impl Form {
 			first.bottom as u32 - first.top as u32,
 		);
 		if Window::shown(cx, id) != 0 {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		0
 	}
@@ -220,13 +223,16 @@ impl Form {
 	/// from its sprites (corners drawn, edges tiled between them), the top's
 	/// with its title through the background hook and slot 0x168, each given
 	/// to slot 0x11c; any other draws the window's frame
-	/// (`Window::draw_frame_surfaces`).
+	/// (`Window::on_redraw_nc`).
 	pub fn draw_frame_parts(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 		if cx.ui.windows.window(id).style & Window::CHILD == 0 {
 			return;
 		}
 		lock_screen(cx);
-		let (w, form) = (cx.ui.windows.window(id), cx.ui.windows.part::<Form>(id));
+		let (w, form) = (
+			cx.ui.windows.window(id),
+			cx.ui.windows.part::<GraphicWindow>(id),
+		);
 		let title = titled(w);
 		let top = frame_top(w);
 		let sprites = form.frame_sprites;
@@ -247,15 +253,15 @@ impl Form {
 		}];
 		let bottom = frame_bottom(w);
 		if w.flags & 0x10000000 == 0 {
-			Window::draw_frame_surfaces(cx, id, which);
+			Window::on_redraw_nc(cx, id, which);
 			return;
 		}
 		let sw = |cx: &UiCx<'_>, art: SpriteRef| cx.es.sprites[art].width;
 		let sh = |cx: &UiCx<'_>, art: SpriteRef| cx.es.sprites[art].height;
 		let width =
-			|cx: &mut UiCx<'_>, f: SurfaceRef| surface_width(cx, SurfaceAt::Engine(f)) as i32;
+			|cx: &mut UiCx<'_>, f: BufferRef| surface_width(cx, SurfaceAt::Engine(f)) as i32;
 		let height =
-			|cx: &mut UiCx<'_>, f: SurfaceRef| surface_height(cx, SurfaceAt::Engine(f)) as i32;
+			|cx: &mut UiCx<'_>, f: BufferRef| surface_height(cx, SurfaceAt::Engine(f)) as i32;
 		let surfaces = w.frame_surfaces;
 		if let Some(f) = surfaces[0]
 			&& part(which, 0)
@@ -281,12 +287,12 @@ impl Form {
 			if let Some(text) = w.title.clone()
 				&& w.flags & TITLED != 0
 			{
-				if let Some(hook) = cx.ui.windows.part::<Form>(id).background_hook {
+				if let Some(hook) = cx.ui.windows.part::<GraphicWindow>(id).background_hook {
 					hook.call(cx, id, &text, SurfaceAt::Engine(f));
 				}
-				dispatch::draw_caption(cx, id, &text, SurfaceAt::Engine(f));
+				dispatch::on_caption_draw(cx, id, &text, SurfaceAt::Engine(f));
 			}
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 		if let Some(f) = surfaces[3]
 			&& part(which, 2)
@@ -313,7 +319,7 @@ impl Form {
 				let be_h = sh(cx, be);
 				tile(cx, f, be, x, y, span, be_h);
 			}
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 		if let Some(f) = surfaces[2]
 			&& part(which, 3)
@@ -339,7 +345,7 @@ impl Form {
 				let border = cx.ui.windows.window(id).frame_top;
 				tile(cx, f, le, 0, y, border, span);
 			}
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 		if let Some(f) = surfaces[1]
 			&& part(which, 1)
@@ -369,7 +375,7 @@ impl Form {
 				let re_w = sw(cx, re);
 				tile(cx, f, re, x, y, re_w, span);
 			}
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 	}
 }

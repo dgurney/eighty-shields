@@ -8,7 +8,7 @@ use civ3_base::{Fields, FixedString, fourcc, original_offset};
 
 use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{read_record, resize_records};
-use crate::biq::version::Version;
+use crate::biq::version::ScenarioVersionInfo;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 use crate::scenario::Scenario;
@@ -121,12 +121,14 @@ impl Building {
 	pub const RESEARCH_50: u32 = 1 << 2;
 	pub const LUXURY_50: u32 = 1 << 3;
 	pub const TAX_50: u32 = 1 << 4;
-	/// Mass transit [likely].
+	/// Mass Transit System in the standard rules.
 	pub const REMOVES_POPULATION_POLLUTION: u32 = 1 << 5;
 	pub const REDUCES_BUILDINGS_POLLUTION: u32 = 1 << 6;
-	/// A courthouse.
+	/// The Courthouse protects against propaganda. Both the Courthouse and
+	/// the Police Station reduce corruption.
+	pub const RESISTS_PROPAGANDA: u32 = 1 << 7;
 	pub const REDUCES_CITY_CORRUPTION: u32 = 1 << 8;
-	/// A granary [likely]: a city that changes level keeps some food.
+	/// Granaries retain food when the city grows.
 	pub const DOUBLES_CITY_GROWTH: u32 = 1 << 9;
 	/// A marketplace's luxuries make more faces happy.
 	pub const INCREASES_LUXURY_TRADE: u32 = 1 << 10;
@@ -149,12 +151,15 @@ impl Building {
 	pub const ALLOWS_AIR_TRADE: u32 = 1 << 21;
 	/// A quarter of the city's size, each (city_add_war_weariness).
 	pub const REDUCES_WAR_WEARINESS: u32 = 1 << 22;
-	/// Its tiles in water yield more shields, food or commerce: the city's
-	/// tiles are summed again when it is added or removed.
-	pub const WATER_YIELDS: u32 = 7 << 23;
-	/// A special bombard of the city's tile strikes the city only with it
-	/// (fighter_special_bombard); cleared in a scenario before 11.18.
-	pub const TAKES_SPECIAL_BOMBARD: u32 = 1 << 26;
+	// Offshore Platform, Harbor, and Commercial Dock in the standard rules.
+	pub const WATER_SHIELDS: u32 = 1 << 23;
+	pub const WATER_FOOD: u32 = 1 << 24;
+	pub const WATER_COMMERCE: u32 = 1 << 25;
+	/// Adding or removing any of these buildings recalculates the city's tile yields.
+	pub const WATER_YIELDS: u32 = Self::WATER_SHIELDS | Self::WATER_FOOD | Self::WATER_COMMERCE;
+	/// The editor calls this Charm Barrier. Only cities with the flag
+	/// receive Charm bombardment. Older scenarios clear it before 11.18.
+	pub const CHARM_BARRIER: u32 = 1 << 26;
 	/// The stealth attack's target is not chosen in its city.
 	pub const STOPS_STEALTH_ATTACK: u32 = 1 << 27;
 	/// A unit type that lists it teleports from its city.
@@ -187,11 +192,13 @@ impl Building {
 	pub const TRADE_IN_TILES: u32 = 1 << 5;
 	/// Of the commercial buildings.
 	pub const PAYS_TRADE_MAINTENANCE: u32 = 1 << 7;
+	pub const ALLOWS_NUCLEAR_WEAPONS: u32 = 1 << 8;
 	pub const TWO_FREE_ADVANCES: u32 = 1 << 10;
 	/// Of the buildings with a bombard_defence.
 	pub const DOUBLES_CITY_DEFENCES: u32 = 1 << 12;
+	pub const UNITED_NATIONS: u32 = 1 << 13;
 	pub const PLUS_TWO_SHIP_MOVEMENT: u32 = 1 << 14;
-	/// Its city earns commerce of its age (city_tourism) [likely].
+	/// City::tourism_bonus adds commerce once the building is over 1,000 years old.
 	pub const DRAWS_TOURISTS: u32 = 1 << 17;
 
 	/// The bits of `characteristics` that a format of 0 kept the flavours in
@@ -201,6 +208,7 @@ impl Building {
 	/// `REQUIRES_VICTORIOUS_ARMY` for, and the one it gives armies_required
 	/// 3 for.
 	pub const REQUIRES_VICTORIOUS_ARMY: u32 = 1 << 10;
+	pub const REQUIRES_VICTORIOUS_ELITE_SHIP: u32 = 1 << 11;
 	pub const BUILDS_LARGER_ARMIES: u32 = 1 << 2;
 	/// The small wonders' flags of building armies without a leader and of
 	/// one a capital does not build (C3X's names).
@@ -212,6 +220,12 @@ impl Building {
 	/// And of the treasury's interest, 5% up to 50 gold a turn each (C3X's
 	/// treasury_earns_5_percent).
 	pub const TREASURY_INTEREST: u32 = 1 << 3;
+
+	/// Building::isRegularImprovement only excludes the two kinds of wonders.
+	/// A regular improvement can still be ineligible for outside shields.
+	pub fn is_regular_improvement(&self) -> bool {
+		self.characteristics & (Self::WONDER | Self::SMALL_WONDER) == 0
+	}
 
 	/// The constructor, which the resize runs for each record of a new
 	/// array: the name "New Building", no key, no building, tech or resource
@@ -393,7 +407,7 @@ impl Scenario {
 				}
 			});
 		}
-		let version = Version::of(self);
+		let version = ScenarioVersionInfo::of(self);
 		if version.unrounded_below(ADDED_IN) {
 			civ3_core::process::debug_output(STR_BUILDINGS_ADDED_2_08);
 			for b in self.buildings_read() {
@@ -408,7 +422,7 @@ impl Scenario {
 		if version.below(REMOVED_IN) {
 			civ3_core::process::debug_output(STR_BUILDINGS_REMOVED_11_18);
 			for b in self.buildings_read() {
-				b.flags &= !Building::TAKES_SPECIAL_BOMBARD;
+				b.flags &= !Building::CHARM_BARRIER;
 			}
 		}
 	}

@@ -7,22 +7,22 @@
 //! of LEAD and the map's sections, whose records have destructors, make
 //! their arrays with the C runtime's array iterators (records.rs).
 
-use crate::biq::culture::Culture;
-use crate::biq::difficulty::Difficulty;
+use crate::biq::culture::CulturalOpinion;
+use crate::biq::difficulty::DifficultyLevel;
 use crate::biq::era::Era;
-use crate::biq::espionage::Espionage;
-use crate::biq::experience::Experience;
-use crate::biq::leader::Leader;
-use crate::biq::map_objects::{City, Colony, StartLocation, Unit};
+use crate::biq::espionage::EspionageMission;
+use crate::biq::experience::ExperienceLevel;
+use crate::biq::leader::LeaderInfo;
+use crate::biq::map_objects::{CityInfo, ColonyInfo, StartLocationInfo, UnitInfo};
 use crate::biq::records::{resize_array, resize_records};
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::biq::world_size::WorldSize;
 use crate::scenario::Scenario;
 
 impl Scenario {
 	/// CITY: the records destroyed and constructed by the array iterators.
 	pub fn resize_cities(&mut self, count: i32) {
-		resize_array(&mut self.cities, &mut self.city_count, count, City::new);
+		resize_array(&mut self.cities, &mut self.city_count, count, CityInfo::new);
 	}
 
 	/// CLNY: as CITY's; its destructor does nothing (the original's
@@ -32,18 +32,18 @@ impl Scenario {
 			&mut self.colonies,
 			&mut self.colony_count,
 			count,
-			Colony::new,
+			ColonyInfo::new,
 		);
 	}
 
 	/// CULT: each record nameless, a ratio of 1 to 1, 100 percent.
 	pub fn resize_cultures(&mut self, count: i32) {
 		resize_records(&mut self.cultures, &mut self.culture_count, count, || {
-			Culture {
+			CulturalOpinion {
 				ratio_numerator: 1,
 				ratio_denominator: 1,
 				ratio_percent: 100,
-				..Culture::default()
+				..CulturalOpinion::default()
 			}
 		});
 	}
@@ -55,21 +55,21 @@ impl Scenario {
 			&mut self.difficulties,
 			&mut self.difficulty_count,
 			count,
-			|| Difficulty {
+			|| DifficultyLevel {
 				cost_factor: 1,
 				optimal_cities_percent: 100,
 				ai_trade_rate: 100,
 				corruption_percent: 100,
 				quelled_citizens: 1,
-				..Difficulty::default()
+				..DifficultyLevel::default()
 			},
 		);
 	}
 
-	/// ERAS: each record nameless, without researchers, and unknown_108 1.
+	/// Older ERAS records leave the Conquests marker at its constructor value.
 	pub fn resize_eras(&mut self, count: i32) {
 		resize_records(&mut self.eras, &mut self.era_count, count, || Era {
-			unknown_108: 1,
+			conquests_marker: 1,
 			..Era::default()
 		});
 	}
@@ -80,7 +80,7 @@ impl Scenario {
 			&mut self.espionage,
 			&mut self.espionage_count,
 			count,
-			Espionage::default,
+			EspionageMission::default,
 		);
 	}
 
@@ -90,9 +90,9 @@ impl Scenario {
 			&mut self.experience,
 			&mut self.experience_count,
 			count,
-			|| Experience {
+			|| ExperienceLevel {
 				base_hit_points: 1,
-				..Experience::default()
+				..ExperienceLevel::default()
 			},
 		);
 	}
@@ -103,7 +103,7 @@ impl Scenario {
 			&mut self.leaders,
 			&mut self.leader_count,
 			count,
-			Leader::new,
+			LeaderInfo::new,
 		);
 	}
 
@@ -113,13 +113,13 @@ impl Scenario {
 			&mut self.start_locations,
 			&mut self.start_location_count,
 			count,
-			StartLocation::new,
+			StartLocationInfo::new,
 		);
 	}
 
 	/// UNIT: as CLNY's.
 	pub fn resize_units(&mut self, count: i32) {
-		resize_array(&mut self.units, &mut self.unit_count, count, Unit::new);
+		resize_array(&mut self.units, &mut self.unit_count, count, UnitInfo::new);
 	}
 
 	/// TFRM: each record by its constructor.
@@ -128,7 +128,7 @@ impl Scenario {
 			&mut self.worker_jobs,
 			&mut self.worker_job_count,
 			count,
-			WorkerJob::new,
+			TerraformImprovement::new,
 		);
 	}
 

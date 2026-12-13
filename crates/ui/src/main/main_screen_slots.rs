@@ -10,30 +10,30 @@ use civ3_engine::regions::WindowId;
 use civ3_engine::timer::{TimerCallback, Word};
 use civ3_game::engine::dataio::DataIOBase;
 
-use crate::context_menu::{ContextMenu, ContextMenuHook};
+use crate::context_menu::{PullDown, PullDownHook};
 use crate::dispatch;
 use crate::engine::form::Window;
 use crate::engine::window::event_sink::{TimerAt, set_timer};
 use crate::main::main_screen::label_or_none;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::popup::GamePopup;
-use crate::screen_statics::RightClickMenu;
+use crate::screen_statics::Civ3PullDown;
 use crate::state::UiCx;
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
-	cx.ui.windows.part::<MainScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
+	cx.ui.windows.part::<Console>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
-	cx.ui.windows.part_mut::<MainScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Console {
+	cx.ui.windows.part_mut::<Console>(id)
 }
 
-impl RightClickMenu {
+impl Civ3PullDown {
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x004d7ad0): its
 	/// destructor (0x004d7a70, the menu's), then its flags tested; the
 	/// one menu is a static, whose storage the interface's.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		ContextMenu::destruct(cx, id);
+		PullDown::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -43,19 +43,19 @@ impl RightClickMenu {
 	/// surface part's vtable (0x004edea0), which takes its part back to the
 	/// menu.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		RightClickMenu::delete_instance(cx, id, free);
+		Civ3PullDown::delete_instance(cx, id, free);
 	}
 
 	/// The menu's More item's direction flipped (0x004d7ba0), its arrow
 	/// shown on it.
 	pub fn flip_scroll(cx: &mut UiCx<'_>, id: WindowId) {
-		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
+		let scroll = &mut cx.ui.windows.part_mut::<Civ3PullDown>(id).scroll;
 		scroll.direction = if scroll.direction < 0 { 1 } else { -1 };
 		let direction = scroll.direction;
 		let state = cx.ui.menu_scroll_arrows[usize::from(direction > 0)];
-		ContextMenu::set_state(cx, id, -2, Some(state));
-		let item = ContextMenu::find(cx, id, -2);
-		ContextMenu::draw_item(cx, id, item, 0);
+		PullDown::add_item_sprite(cx, id, -2, Some(state));
+		let item = PullDown::id_to_index(cx, id, -2);
+		PullDown::draw_item(cx, id, item, 0);
 	}
 
 	/// The mouse's wheel over the menu (0x004d7cf0, its delta and two
@@ -63,47 +63,47 @@ impl RightClickMenu {
 	/// goes against the scroll's direction; the menu refreshed where it
 	/// answers.
 	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
-		let Some(hook) = cx.ui.windows.part::<ContextMenu>(id).hook else {
+		let Some(hook) = cx.ui.windows.part::<PullDown>(id).hook else {
 			return;
 		};
-		let direction = cx.ui.windows.part::<RightClickMenu>(id).scroll.direction;
+		let direction = cx.ui.windows.part::<Civ3PullDown>(id).scroll.direction;
 		if !((delta < 0 && direction > 0) || (delta > 0 && direction < 0)) {
 			return;
 		}
 		let answered = match hook {
-			ContextMenuHook::ContextMenuMore => context_menu_more(cx, -2, id),
+			PullDownHook::PullDownMore => pulldown_special_callback(cx, -2, id),
 		};
 		if answered != 0 {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 	}
 }
 
-impl ContextMenu {
+impl PullDown {
 	/// A long menu split into pages of `count` from `first` to `last`: the
 	/// items past the first page hidden, and its More item (id -2, labels'
-	/// 0xb98) with the down arrow, which context_menu_more pages by. The
+	/// 0xb98) with the down arrow, which pulldown_special_callback pages by. The
 	/// menu is the right-click menu, whose scroll it keeps.
 	pub fn split(cx: &mut UiCx<'_>, id: WindowId, first: i32, last: i32, count: i32) {
-		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
+		let scroll = &mut cx.ui.windows.part_mut::<Civ3PullDown>(id).scroll;
 		scroll.last = last;
 		scroll.top = first;
 		scroll.first = first;
 		scroll.direction = 1;
 		scroll.page = count;
 		scroll.split = 1;
-		cx.ui.windows.part_mut::<ContextMenu>(id).hook = Some(ContextMenuHook::ContextMenuMore);
-		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
+		cx.ui.windows.part_mut::<PullDown>(id).hook = Some(PullDownHook::PullDownMore);
+		let scroll = &mut cx.ui.windows.part_mut::<Civ3PullDown>(id).scroll;
 		scroll.arrow_shown = 1;
 		let shown_to = scroll.first + scroll.page;
-		let count = cx.ui.windows.part::<ContextMenu>(id).count;
+		let count = cx.ui.windows.part::<PullDown>(id).count;
 		for i in (shown_to..count).rev() {
-			ContextMenu::hide(cx, id, i);
+			PullDown::hide_pos(cx, id, i);
 		}
 		let label = label_or_none(cx, 0xb98);
-		ContextMenu::add_item(cx, id, -2, label.as_deref(), false, None);
+		PullDown::add_item(cx, id, -2, label.as_deref(), false, None);
 		let arrow = cx.ui.menu_scroll_arrows[1];
-		ContextMenu::set_state(cx, id, -2, Some(arrow));
+		PullDown::add_item_sprite(cx, id, -2, Some(arrow));
 	}
 }
 
@@ -111,19 +111,19 @@ impl ContextMenu {
 /// direction, the first item's page shown again before the last's; at the
 /// end the direction turned and the item's arrow with it. 1; 0 for no
 /// menu, which every caller has.
-pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
-	let scroll = cx.ui.windows.part::<RightClickMenu>(menu).scroll.clone();
+pub fn pulldown_special_callback(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
+	let scroll = cx.ui.windows.part::<Civ3PullDown>(menu).scroll.clone();
 	let count = scroll.page;
 	let arrow = if scroll.direction < 1 {
 		if scroll.top != scroll.first {
 			let top = scroll.top + scroll.direction;
-			let s = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
+			let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
 			s.top = top;
 			s.arrow_shown = 0;
-			ContextMenu::hide(cx, menu, top + count);
-			ContextMenu::show(cx, menu, top);
+			PullDown::hide_pos(cx, menu, top + count);
+			PullDown::show_pos(cx, menu, top);
 		}
-		let s = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
+		let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
 		if s.top != s.first {
 			return 1;
 		}
@@ -131,12 +131,12 @@ pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
 		cx.ui.menu_scroll_arrows[1]
 	} else {
 		if (scroll.top + count) as u32 <= scroll.last as u32 {
-			ContextMenu::hide(cx, menu, scroll.top);
-			ContextMenu::show(cx, menu, scroll.top + count);
-			let s = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
+			PullDown::hide_pos(cx, menu, scroll.top);
+			PullDown::show_pos(cx, menu, scroll.top + count);
+			let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
 			s.top += s.direction;
 		}
-		let s = &mut cx.ui.windows.part_mut::<RightClickMenu>(menu).scroll;
+		let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
 		if (s.page + s.top) as u32 <= s.last as u32 {
 			return 1;
 		}
@@ -145,18 +145,18 @@ pub fn context_menu_more(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -> u32 {
 	};
 	cx.ui
 		.windows
-		.part_mut::<RightClickMenu>(menu)
+		.part_mut::<Civ3PullDown>(menu)
 		.scroll
 		.arrow_shown = 1;
-	ContextMenu::set_state(cx, menu, item, Some(arrow));
+	PullDown::add_item_sprite(cx, menu, item, Some(arrow));
 	1
 }
 
 /// The main screen's DataIO part's deleting destructor (0x004edec0),
 /// which takes its part back to the screen.
 pub fn main_screen_dataio_delete(cx: &mut UiCx<'_>, free: bool) -> WindowId {
-	let screen = cx.ui.main_screen.id;
-	MainScreen::delete_instance(cx, screen, free);
+	let screen = cx.ui.console.id;
+	Console::delete_instance(cx, screen, free);
 	screen
 }
 
@@ -166,34 +166,34 @@ pub fn main_screen_record_size(io: &DataIOBase) -> u32 {
 	io.block_record_size()
 }
 
-impl MainScreen {
+impl Console {
 	/// Its deleting destructor (0x004df330): its destructor, then its
 	/// flags tested.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		MainScreen::destruct(cx, id);
+		Console::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 
-	/// `void paint()`, slot 0x58 (0x004ee7a0): its drawing is the
+	/// `void on_redraw()`, slot 0x58 (0x004ee7a0): its drawing is the
 	/// animator's, the map drawn anew, but as the game quits.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		if cx.gs.quit_game == 0 {
-			screen_mut(cx, id).animator.map_redraw = 1;
+			screen_mut(cx, id).render.map_redraw = 1;
 		}
 	}
 
 	/// `void delete_owned(uint32_t)`: its surface part's deleting
 	/// destructor (0x004edeb0), of the screen the part is of.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		MainScreen::delete_instance(cx, id, free);
+		Console::delete_instance(cx, id, free);
 	}
 
 	/// The mouse wheel's scroll of the map by `delta` (0x004de3a0): two
 	/// steps a notch of the wheel (WHEEL_DELTA, 120), across with Shift.
 	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
-		let (width, height) = MainScreen::tile_size(cx, id);
+		let (width, height) = Console::tile_size(cx, id);
 		let (mut x, mut y) = (screen(cx, id).scroll_x, screen(cx, id).scroll_y);
 		let notches = delta / -120;
 		if civ3_window::input::is_key_down(cx, 0x10) {
@@ -201,18 +201,22 @@ impl MainScreen {
 		} else {
 			y += 2 * notches * height;
 		}
-		MainScreen::scroll_to(cx, id, x, y, 0);
+		Console::set_scroll_position(cx, id, x, y, 0);
 	}
 
-	/// The mode ended, giving the mode it was, 5 for mode 5's cursor
-	/// (0x004df5d0): as MainScreen::mode_reset, and nothing without a mode.
+	/// End the command and return the mode the cursor showed, including
+	/// the invalid-target override (0x004df5d0).
 	pub fn end_mode(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 		let s = screen(cx, id);
-		let mode = if s.mode_5 != 0 { 5 } else { s.mode };
+		let mode = if s.invalid_target_cursor != 0 {
+			Self::INVALID_TARGET
+		} else {
+			s.mode
+		};
 		if mode == 0 {
 			return 0;
 		}
-		MainScreen::mode_reset(cx, id);
+		Console::mode_reset(cx, id);
 		mode
 	}
 
@@ -230,7 +234,7 @@ impl MainScreen {
 			u32::from(zoomed != 0),
 			0,
 		);
-		MainScreen::center_on(cx, id, x - 1, y - 1, 1, 0);
+		Console::center_on(cx, id, x - 1, y - 1, 1, 0);
 	}
 
 	/// A key routed on (0x004e05b0), with Tab speaking to the other players
@@ -262,8 +266,8 @@ impl MainScreen {
 		let wait = (((cx.es.rand.rand() as i32) % 0x7530) as u32 & 0xffff) + 0x7530;
 		set_timer(
 			cx,
-			TimerAt::Window(id, MainScreen::TURN_TIMER_OFFSET),
-			TimerCallback::MainScreenTimerTick,
+			TimerAt::Window(id, Console::TURN_TIMER_OFFSET),
+			TimerCallback::ConsoleTimerTick,
 			Word::Window(id),
 			wait,
 			5,
@@ -273,9 +277,9 @@ impl MainScreen {
 
 /// The turn's timer's callback, its word the screen (0x004ee790): the
 /// ambient sound played and its next set. What it returns nothing reads.
-pub fn main_screen_timer_tick(cx: &mut UiCx<'_>, screen: Word) {
+pub fn console_timer_tick(cx: &mut UiCx<'_>, screen: Word) {
 	if let Word::Window(s) = screen {
-		MainScreen::play_ambient_sound(cx, s);
+		Console::play_ambient_sound(cx, s);
 	}
 }
 

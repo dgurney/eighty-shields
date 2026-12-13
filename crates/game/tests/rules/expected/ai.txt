@@ -1,33 +1,33 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
-ai city_ai_choose_production 0x0042c8a0 rival_city_1 | owner=7 type=2 choice=0 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_1 | owner=7 type=2 choice=0 rng=0xf56082c7 crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_1 | attacker=6 defender=-1 warship=-1 defenders_short=2 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_2 | owner=6 type=2 choice=0 rng=0xe766ec06 crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_2 | owner=6 type=2 choice=0 rng=0xe766ec06 crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_2 | attacker=6 defender=-1 warship=119 defenders_short=3 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_3 | owner=5 type=2 choice=140 rng=0xff501cdb crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_3 | owner=5 type=2 choice=140 rng=0xff501cdb crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_3 | attacker=121 defender=140 warship=-1 defenders_short=9 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_4 | owner=4 type=2 choice=0 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_4 | owner=4 type=2 choice=0 rng=0xf56082c7 crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_4 | attacker=6 defender=-1 warship=-1 defenders_short=2 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_5 | owner=3 type=2 choice=0 rng=0x170b701d crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_5 | owner=3 type=2 choice=0 rng=0x170b701d crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_5 | attacker=6 defender=-1 warship=-1 defenders_short=2 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_6 | owner=2 type=2 choice=7 rng=0x170b701d crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_6 | owner=2 type=2 choice=7 rng=0x170b701d crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_6 | attacker=7 defender=-1 warship=-1 defenders_short=3 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_8 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_8 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_8 | attacker=7 defender=-1 warship=-1 defenders_short=3 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_9 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_9 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_9 | attacker=7 defender=-1 warship=-1 defenders_short=3 rng=0x7fedcba9
-ai city_ai_choose_production 0x0042c8a0 rival_city_22 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_ai_base_build 0x0042c8a0 rival_city_22 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
 ai city_best_defender 0x00434d50 rival_city_22 | attacker=7 defender=-1 warship=-1 defenders_short=4 rng=0x7fedcba9
 ai city_ai_enough_defenders 0x00435260 peacetime_short | at_war=0 present=0 wanted=10 short_any=9 short_inf=10 enough=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_ai_enough_defenders 0x00435260 peacetime_one_fewer | at_war=0 present=9 wanted=10 short_any=9 short_inf=1 enough=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_ai_enough_defenders 0x00435260 war_with_same_garrison | at_war=1 present=9 wanted=10 short_any=9 short_inf=1 enough=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_ai_enough_defenders 0x00435260 war_at_threshold | at_war=1 present=10 wanted=10 short_any=9 short_inf=0 enough=true rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai city_ai_prefers_irrigation 0x0042b820 irrigation_preferred | terrain=2 fast=true exact=true rng=0x7fedcba9
-ai city_ai_prefers_irrigation 0x0042b820 mining_preferred | terrain=2 fast=false exact=false rng=0x7fedcba9
-ai city_ai_prefers_irrigation 0x0042b820 irrigate_plains | terrain=1 fast=true exact=true rng=0x7fedcba9
-ai city_ai_terraform_pays 0x0042bbb0 forest_to_grassland | from=7 to=2 fast=false exact=true rng=0x7fedcba9
-ai city_ai_terraform_pays 0x0042bbb0 marsh_to_grassland | from=9 to=2 fast=true exact=true rng=0x7fedcba9
-ai city_ai_terraform_pays 0x0042bbb0 grassland_to_forest | from=2 to=7 fast=false exact=false rng=0x7fedcba9
+ai city_ai_good_for_irrigation 0x0042b820 irrigation_preferred | terrain=2 fast=true exact=true rng=0x7fedcba9
+ai city_ai_good_for_irrigation 0x0042b820 mining_preferred | terrain=2 fast=false exact=false rng=0x7fedcba9
+ai city_ai_good_for_irrigation 0x0042b820 irrigate_plains | terrain=1 fast=true exact=true rng=0x7fedcba9
+ai city_ai_change_terrain 0x0042bbb0 forest_to_grassland | from=7 to=2 fast=false exact=true rng=0x7fedcba9
+ai city_ai_change_terrain 0x0042bbb0 marsh_to_grassland | from=9 to=2 fast=true exact=true rng=0x7fedcba9
+ai city_ai_change_terrain 0x0042bbb0 grassland_to_forest | from=2 to=7 fast=false exact=false rng=0x7fedcba9
 ai city_ai_rush_unit 0x00436a10 paid_rush_unit | save=saves/xerxes_espionage.SAV city=Tsingtao id=39 owner=4 cities=8 unit_type=135 before=22 shields=90 gold_spent=163 rng=0x54572848 crt_rng=0x7fedcba9
 ai city_ai_rush_unit 0x00436a10 exact_interest_reserve | reserve=1128 balance=1128 gold_spent=0 shields=22 unit_type=135 rng=0x54572848 crt_rng=0x7fedcba9
 ai city_ai_rush_unit 0x00436a10 one_gold_above_interest_reserve | reserve=1128 balance=1129 gold_spent=163 shields=90 unit_type=135 rng=0x54572848 crt_rng=0x7fedcba9
@@ -36,7 +36,7 @@ ai city_ai_take_wonder 0x00436d10 takes_wonder_and_draws_for_donor | city=40 shi
 ai city_ai_take_wonder 0x00436d10 keeps_wonder_in_other_city | city=20 shields=299 shields_per_turn=31 before_type=1 before_order=16 other_city=6 other_shields=394 other_before=62 after_type=1 after_order=28 other_after_type=1 other_after=62 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_ai_take_wonder 0x00436d10 at_eight_turns | city=3 shields=8 shields_per_turn=1 before_type=2 before_order=121 after_type=1 after_order=24 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_ai_take_wonder 0x00436d10 below_eight_turns | city=2 shields=10 shields_per_turn=2 before_type=2 before_order=6 after_type=2 after_order=6 rng=0x54572848 crt_rng=0x7fedcba9
-ai city_cheapest_defender_order 0x0042bee0 rival_city | city=2 unit=17 cost=8
+ai city_ai_base_build_cheapest_defender 0x0042bee0 rival_city | city=2 unit=17 cost=8
 ai city_ai_unit_value 0x0042c030 gold_8 | unit=17 gold=8 value=141 rng=0x7fedcba9
 ai city_ai_unit_value 0x0042c030 gold_16 | unit=17 gold=16 value=101 rng=0x7fedcba9
 ai city_ai_unit_value 0x0042c030 gold_32 | unit=17 gold=32 value=69 rng=0x7fedcba9
@@ -92,88 +92,88 @@ ai map_city_site_value 0x005d3830 one_good_shield_tile | x=78 y=74 value=7812 te
 ai map_city_site_value 0x005d3830 two_good_shield_tiles | x=84 y=70 value=1000024 terrain=1 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 irrigable_jungle | x=20 y=42 terrain=8 score=65 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 irrigable_tundra | x=75 y=85 terrain=3 score=15 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_add_gold 0x0043a5d0 cash_round_down | offered=30 have=130 rng=0x7fedcba9
-ai player_ai_add_gold 0x0043a5d0 cash_round_up | offered=40 have=140 rng=0x7fedcba9
-ai player_ai_add_gold 0x0043a5d0 rounded_payments | offered=50 have=145 rng=0x7fedcba9
-ai player_ai_add_gold 0x0043a5d0 already_balanced | offered=0 have=137 rng=0x7fedcba9
-ai player_ai_adjust_value 0x00438470 base | asked=137 rng=0x7fedcba9
-ai player_ai_adjust_value 0x00438470 haggle | asked=137 rng=0x5a03652e
-ai player_ai_adjust_value 0x00438470 attitude | asked=137 rng=0x7fedcba9
-ai player_ai_adjust_value 0x00438470 both | asked=137 rng=0x5a03652e
-ai player_ai_demand_tribute 0x0043b880 map_with_capped_gold | ruler=5 partner_gold=5000 made=true ask=3,1,0/7,1,100 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_demand_tribute 0x0043b880 technology | ruler=4 partner_gold=3894 made=true ask=8,1,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_demand_tribute 0x0043b880 strategic_resource | ruler=2 partner_gold=2976 made=true ask=5,5,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_demand_tribute 0x0043b880 luxury | ruler=6 partner_gold=3298 made=true ask=6,15,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_demand_tribute 0x0043b880 map_with_empty_treasury | ruler=5 partner_gold=0 made=true ask=3,0,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_offer_pact 0x0043d8c0 peaceful_rival | offered=true ours=0,1,0 theirs=0,1,0 rng=0x5a03652e
-ai player_ai_offer_pact 0x0043d8c0 wartime_rival | offered=false ours=none theirs=none rng=0x7fedcba9
-ai player_ai_offer_peace 0x0043d160 already_at_peace | proposer=2 war=false offered=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_offer_peace 0x0043d160 advancing_rival | proposer=4 war=true offered=true ask=0,0,0/7,1,166/7,0,3 give=0,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_offer_peace 0x0043d160 rival_down_to_one_city | proposer=4 war=true offered=true ask=0,0,0 give=0,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_sweeten_deal_with_gold 0x0043a5d0 cash_round_down | offered=30 have=130 rng=0x7fedcba9
+ai leader_ai_sweeten_deal_with_gold 0x0043a5d0 cash_round_up | offered=40 have=140 rng=0x7fedcba9
+ai leader_ai_sweeten_deal_with_gold 0x0043a5d0 rounded_payments | offered=50 have=145 rng=0x7fedcba9
+ai leader_ai_sweeten_deal_with_gold 0x0043a5d0 already_balanced | offered=0 have=137 rng=0x7fedcba9
+ai leader_ai_diplo_factor 0x00438470 base | asked=137 rng=0x7fedcba9
+ai leader_ai_diplo_factor 0x00438470 haggle | asked=137 rng=0x5a03652e
+ai leader_ai_diplo_factor 0x00438470 attitude | asked=137 rng=0x7fedcba9
+ai leader_ai_diplo_factor 0x00438470 both | asked=137 rng=0x5a03652e
+ai leader_ai_create_tribute_demand 0x0043b880 map_with_capped_gold | ruler=5 partner_gold=5000 made=true ask=3,1,0/7,1,100 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tribute_demand 0x0043b880 technology | ruler=4 partner_gold=3894 made=true ask=8,1,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tribute_demand 0x0043b880 strategic_resource | ruler=2 partner_gold=2976 made=true ask=5,5,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tribute_demand 0x0043b880 luxury | ruler=6 partner_gold=3298 made=true ask=6,15,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tribute_demand 0x0043b880 map_with_empty_treasury | ruler=5 partner_gold=0 made=true ask=3,0,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_mutual_protection_offer 0x0043d8c0 peaceful_rival | offered=true ours=0,1,0 theirs=0,1,0 rng=0x5a03652e
+ai leader_ai_create_mutual_protection_offer 0x0043d8c0 wartime_rival | offered=false ours=none theirs=none rng=0x7fedcba9
+ai leader_ai_create_peace_treaty_offer 0x0043d160 already_at_peace | proposer=2 war=false offered=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_peace_treaty_offer 0x0043d160 advancing_rival | proposer=4 war=true offered=true ask=0,0,0/7,1,166/7,0,3 give=0,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_peace_treaty_offer 0x0043d160 rival_down_to_one_city | proposer=4 war=true offered=true ask=0,0,0 give=0,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_sabotage_target 0x0044a800 rival_1 | city=0 shields=290 order_type=2 order=28 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_propaganda_target 0x0044a630 rival_1 | city=113 population=14 capital=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_sabotage_target 0x0044a800 rival_4 | city=19 shields=182 order_type=1 order=63 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_propaganda_target 0x0044a630 rival_4 | city=37 population=9 capital=false rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_communications 0x0043ceb0 technology_required | made=false third=-1 ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_communications 0x0043ceb0 no_new_contacts | made=false third=-1 ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_communications 0x0043ceb0 contact_for_technology | made=true third=3 ask=8,0,0 give=4,3,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_communications 0x0043ceb0 reciprocal_contacts | made=true third=3 ask=4,4,0 give=4,3,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_loan 0x0043c9b0 below_city_reserve | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_loan 0x0043c9b0 one_short_of_quarter | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_loan 0x0043c9b0 minimum_loan | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,25 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_loan 0x0043c9b0 round_payment_up | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,27 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_loan 0x0043c9b0 cannot_pay | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 persia_2_unprompted | made=false ask=none give=none rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 persia_2_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 persia_2_unprompted | made=false ask=none give=none rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 persia_2_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 persia_2_unprompted | made=true ask=3,0,0/7,1,3 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 persia_2_prompted | made=true ask=3,0,0/7,1,3 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 persia_2_unprompted | made=true ask=3,1,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 persia_2_prompted | made=true ask=3,1,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 persia_5_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 persia_5_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 persia_5_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 persia_5_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 persia_5_unprompted | made=true ask=3,0,0/8,27,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 persia_5_prompted | made=true ask=3,0,0/8,27,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 persia_5_unprompted | made=true ask=3,1,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 persia_5_prompted | made=true ask=3,1,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 persia_8_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 persia_8_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 persia_8_unprompted | made=true ask=8,55,0 give=8,58,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 persia_8_prompted | made=true ask=8,55,0 give=8,58,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 persia_8_unprompted | made=true ask=3,0,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 persia_8_prompted | made=true ask=3,0,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 persia_8_unprompted | made=true ask=3,1,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 persia_8_prompted | made=true ask=3,1,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 iroquois_2_unprompted | made=true ask=6,12,0/7,0,39 give=6,11,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 iroquois_2_prompted | made=true ask=6,12,0/7,0,38 give=6,11,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 iroquois_2_unprompted | made=true ask=8,53,0 give=8,51,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 iroquois_2_prompted | made=true ask=8,53,0 give=8,51,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 iroquois_2_unprompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 iroquois_2_prompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 iroquois_2_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 iroquois_2_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 iroquois_6_unprompted | made=true ask=6,9,0/7,0,41 give=6,8,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 iroquois_6_prompted | made=true ask=6,9,0/7,0,39 give=6,8,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 iroquois_6_unprompted | made=true ask=8,53,0 give=8,51,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 iroquois_6_prompted | made=true ask=8,53,0 give=8,51,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 iroquois_6_unprompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 iroquois_6_prompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 iroquois_6_unprompted | made=true ask=3,1,0/8,53,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 iroquois_6_prompted | made=true ask=3,1,0/8,53,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 iroquois_7_unprompted | made=true ask=6,9,0/7,0,46 give=6,11,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_luxury 0x0043c700 iroquois_7_prompted | made=true ask=6,9,0/7,0,45 give=6,11,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 iroquois_7_unprompted | made=true ask=8,52,0 give=8,51,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_tech 0x0043c480 iroquois_7_prompted | made=true ask=8,52,0 give=8,51,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 iroquois_7_unprompted | made=true ask=3,0,0/8,52,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_0 0x0043cb50 iroquois_7_prompted | made=true ask=3,0,0/8,52,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 iroquois_7_unprompted | made=true ask=3,1,0/8,52,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
-ai player_ai_propose_map_1 0x0043cd00 iroquois_7_prompted | made=true ask=3,1,0/8,52,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_passage 0x0043dab0 accepts_passage | withholding=-1 offered=true ours=0,2,0 theirs=0,2,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_passage 0x0043dab0 third_party_withholds_passage | withholding=7 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_ai_propose_passage 0x0043dab0 terms_value_too_low | withholding=-1 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_communications_offer 0x0043ceb0 technology_required | made=false third=-1 ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_communications_offer 0x0043ceb0 no_new_contacts | made=false third=-1 ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_communications_offer 0x0043ceb0 contact_for_technology | made=true third=3 ask=8,0,0 give=4,3,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_communications_offer 0x0043ceb0 reciprocal_contacts | made=true third=3 ask=4,4,0 give=4,3,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_loan_offer 0x0043c9b0 below_city_reserve | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_loan_offer 0x0043c9b0 one_short_of_quarter | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_loan_offer 0x0043c9b0 minimum_loan | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,25 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_loan_offer 0x0043c9b0 round_payment_up | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,27 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_loan_offer 0x0043c9b0 cannot_pay | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 persia_2_unprompted | made=false ask=none give=none rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 persia_2_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 persia_2_unprompted | made=false ask=none give=none rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 persia_2_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 persia_2_unprompted | made=true ask=3,0,0/7,1,3 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 persia_2_prompted | made=true ask=3,0,0/7,1,3 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 persia_2_unprompted | made=true ask=3,1,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 persia_2_prompted | made=true ask=3,1,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 persia_5_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 persia_5_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 persia_5_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 persia_5_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 persia_5_unprompted | made=true ask=3,0,0/8,27,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 persia_5_prompted | made=true ask=3,0,0/8,27,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 persia_5_unprompted | made=true ask=3,1,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 persia_5_prompted | made=true ask=3,1,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 persia_8_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 persia_8_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 persia_8_unprompted | made=true ask=8,55,0 give=8,58,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 persia_8_prompted | made=true ask=8,55,0 give=8,58,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 persia_8_unprompted | made=true ask=3,0,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 persia_8_prompted | made=true ask=3,0,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 persia_8_unprompted | made=true ask=3,1,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 persia_8_prompted | made=true ask=3,1,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 iroquois_2_unprompted | made=true ask=6,12,0/7,0,39 give=6,11,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 iroquois_2_prompted | made=true ask=6,12,0/7,0,38 give=6,11,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 iroquois_2_unprompted | made=true ask=8,53,0 give=8,51,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 iroquois_2_prompted | made=true ask=8,53,0 give=8,51,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 iroquois_2_unprompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 iroquois_2_prompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 iroquois_2_unprompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 iroquois_2_prompted | made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 iroquois_6_unprompted | made=true ask=6,9,0/7,0,41 give=6,8,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 iroquois_6_prompted | made=true ask=6,9,0/7,0,39 give=6,8,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 iroquois_6_unprompted | made=true ask=8,53,0 give=8,51,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 iroquois_6_prompted | made=true ask=8,53,0 give=8,51,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 iroquois_6_unprompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 iroquois_6_prompted | made=true ask=3,0,0/8,53,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 iroquois_6_unprompted | made=true ask=3,1,0/8,53,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 iroquois_6_prompted | made=true ask=3,1,0/8,53,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 iroquois_7_unprompted | made=true ask=6,9,0/7,0,46 give=6,11,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_luxury_trade_offer 0x0043c700 iroquois_7_prompted | made=true ask=6,9,0/7,0,45 give=6,11,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 iroquois_7_unprompted | made=true ask=8,52,0 give=8,51,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_tech_trade_offer 0x0043c480 iroquois_7_prompted | made=true ask=8,52,0 give=8,51,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 iroquois_7_unprompted | made=true ask=3,0,0/8,52,0 give=3,0,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_world_map_trade_offer 0x0043cb50 iroquois_7_prompted | made=true ask=3,0,0/8,52,0 give=3,0,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 iroquois_7_unprompted | made=true ask=3,1,0/8,52,0 give=3,1,0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai leader_ai_create_territory_map_trade_offer 0x0043cd00 iroquois_7_prompted | made=true ask=3,1,0/8,52,0 give=3,1,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_right_of_passage_offer 0x0043dab0 accepts_passage | withholding=-1 offered=true ours=0,2,0 theirs=0,2,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_right_of_passage_offer 0x0043dab0 third_party_withholds_passage | withholding=7 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_create_right_of_passage_offer 0x0043dab0 terms_value_too_low | withholding=-1 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_24 | research=144 trade=1748 noisy=222 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_30 | research=223 trade=826 noisy=301 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value_untradeable 0x00448bf0 untradeable_philosophy | value=180 rng=0x4bda48cf crt_rng=0x7fedcba9
@@ -181,51 +181,51 @@ ai player_balance_rates 0x00444cc0 peaceful_research | wars=0 expenses=497 resea
 ai player_balance_rates 0x00444cc0 empty_treasury | wars=0 expenses=497 research_complete=false rates_before=6,4,0 rates_after=6,4,0 income_before=1290 income_after=1290 rng=0x7fedcba9
 ai player_balance_rates 0x00444cc0 wartime_research | wars=1 expenses=165 research_complete=false rates_before=6,4,0 rates_after=7,3,0 income_before=-6 income_after=18 rng=0x7fedcba9
 ai player_balance_rates 0x00444cc0 technologies_gifted | wars=0 expenses=11 research_complete=true rates_before=0,1,9 rates_after=9,1,0 income_before=-11 income_after=-7 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_1 | value=-130 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_2 | value=409 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_3 | value=515 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_4 | value=663 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_5 | value=877 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_6 | value=654 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_2_gov_7 | value=322 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_1 | value=-130 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_2 | value=409 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_3 | value=515 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_4 | value=663 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_5 | value=877 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_6 | value=654 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_2_gov_7 | value=322 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_2 | government=5 selected=5 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_1 | value=-84 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_2 | value=281 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_3 | value=336 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_4 | value=506 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_5 | value=560 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_6 | value=476 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_3_gov_7 | value=338 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_1 | value=-84 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_2 | value=281 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_3 | value=336 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_4 | value=506 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_5 | value=560 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_6 | value=476 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_3_gov_7 | value=338 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_3 | government=5 selected=5 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_5_gov_1 | value=-12 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_5_gov_2 | value=175 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_5_gov_3 | value=214 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_5_gov_4 | value=252 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_5_gov_7 | value=195 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_5_gov_1 | value=-12 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_5_gov_2 | value=175 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_5_gov_3 | value=214 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_5_gov_4 | value=252 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_5_gov_7 | value=195 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_5 | government=4 selected=4 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_1 | value=-378 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_2 | value=180 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_3 | value=289 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_4 | value=419 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_5 | value=582 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_6 | value=449 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_6_gov_7 | value=-208 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_1 | value=-378 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_2 | value=180 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_3 | value=289 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_4 | value=419 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_5 | value=582 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_6 | value=449 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_6_gov_7 | value=-208 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_6 | government=5 selected=5 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_1 | value=-124 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_2 | value=316 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_3 | value=311 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_4 | value=560 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_5 | value=767 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_6 | value=516 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_7_gov_7 | value=211 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_1 | value=-124 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_2 | value=316 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_3 | value=311 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_4 | value=560 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_5 | value=767 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_6 | value=516 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_7_gov_7 | value=211 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_7 | government=5 selected=5 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_1 | value=-107 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_2 | value=197 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_3 | value=259 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_4 | value=369 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_5 | value=554 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_6 | value=331 rng=0x7fedcba9
-ai player_ai_government_value 0x004446c0 rival_8_gov_7 | value=163 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_1 | value=-107 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_2 | value=197 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_3 | value=259 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_4 | value=369 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_5 | value=554 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_6 | value=331 rng=0x7fedcba9
+ai leader_ai_government_value 0x004446c0 rival_8_gov_7 | value=163 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_8 | government=5 selected=5 rng=0x7fedcba9
 ai player_best_target_city 0x00443f80 peace | rival=2 landmass=1 weakest=-1 best=-1 rng=0x7fedcba9
 ai player_best_target_city 0x00443f80 war | rival=4 landmass=0 weakest=50 best=20 rng=0x7fedcba9
@@ -241,70 +241,70 @@ ai player_consider_revolution 0x00444a10 revolution_in_peace | ruler=7 wars=0 go
 ai player_consider_revolution 0x00444a10 revolution_in_war | ruler=4 wars=1 government_before=5 preferred=6 government_after=0 anarchy_turns=4 timer_before=0 timer_after=20 rng=0xa70427df crt_rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor | city=7 found=true offset=19 rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor_excluded | city=7 found=false offset=0 rng=0x7fedcba9
-ai player_landmass_has_site 0x00449cf0 occupied_island | owner=5 landmass=39 available=false rng=0x7fedcba9
-ai player_pay_unit_maintenance 0x0055dfd0 late_funded | player=2 cost=169 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_ai_is_city_site_on_continent 0x00449cf0 occupied_island | owner=5 landmass=39 available=false rng=0x7fedcba9
+ai leader_check_support 0x0055dfd0 late_funded | player=2 cost=169 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_unit_to_disband 0x00445730 late | player=2 unit=641 type=24 x=120 y=80 rng=0x7fedcba9
-ai player_pay_unit_maintenance 0x0055dfd0 late_short | player=2 cost=169 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_pay_unit_maintenance 0x0055dfd0 war_funded | player=2 cost=143 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_check_support 0x0055dfd0 late_short | player=2 cost=169 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_check_support 0x0055dfd0 war_funded | player=2 cost=143 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_unit_to_disband 0x00445730 war | player=2 unit=195 type=8 x=85 y=63 rng=0x7fedcba9
-ai player_pay_unit_maintenance 0x0055dfd0 war_short | player=2 cost=143 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_pay_unit_maintenance 0x0055dfd0 workers_funded | player=4 cost=76 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_check_support 0x0055dfd0 war_short | player=2 cost=143 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_check_support 0x0055dfd0 workers_funded | player=4 cost=76 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_unit_to_disband 0x00445730 workers | player=4 unit=78 type=12 x=79 y=49 rng=0x7fedcba9
-ai player_pay_unit_maintenance 0x0055dfd0 workers_short | player=4 cost=76 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai leader_check_support 0x0055dfd0 workers_short | player=4 cost=76 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_queue_ai_contact 0x0056b450 ai_first_meeting_queued | waiting=1 kind=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_greet 0x0056b5e0 queued_contact_consumed | waiting=0 kind=-1 offer_pending=0 message=-1 their_terms=0 our_terms=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_queue_ai_deal 0x0056b4a0 technology_purchase_queued | waiting=1 message=1 argument=0 from=3 no_audience=1 meeting=0 their_proposal=0 ours=8,3,0 theirs=7,1,130 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_air_threat_at 0x0044b100 airfield_at_peace | threat=0 rng=0x7fedcba9
-ai unit_ai_air_danger_at 0x0044b2a0 peace | danger=0 rng=0x7fedcba9
-ai unit_ai_air_threat_at 0x0044b100 airfield_at_war | threat=80 rng=0x7fedcba9
-ai unit_ai_air_danger_at 0x0044b2a0 sam_in_war | danger=1 rng=0x7fedcba9
-ai unit_ai_air_danger_at 0x0044b2a0 sam_and_interceptor | danger=2 rng=0x7fedcba9
-ai unit_ai_air_danger_at 0x0044b2a0 interceptor_without_sam | danger=1 rng=0x7fedcba9
-ai unit_ai_air_danger_at 0x0044b2a0 beyond_interceptor_range | danger=0 rng=0x7fedcba9
-ai unit_ai_army 0x004557d0 army_waits_for_one_more_unit | capacity=3 carried=2 x_before=29 y_before=55 path_before=0 x=29 y=55 at_goal=false state=1 path_left=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_army 0x004557d0 full_army_follows_its_path | capacity=3 carried=3 x_before=29 y_before=53 path_before=1 x=30 y=52 at_goal=true state=0 path_left=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_enemy_bombing_threat 0x0044b100 airfield_at_peace | threat=0 rng=0x7fedcba9
+ai unit_ai_enemy_interception_threat 0x0044b2a0 peace | danger=0 rng=0x7fedcba9
+ai unit_ai_enemy_bombing_threat 0x0044b100 airfield_at_war | threat=80 rng=0x7fedcba9
+ai unit_ai_enemy_interception_threat 0x0044b2a0 sam_in_war | danger=1 rng=0x7fedcba9
+ai unit_ai_enemy_interception_threat 0x0044b2a0 sam_and_interceptor | danger=2 rng=0x7fedcba9
+ai unit_ai_enemy_interception_threat 0x0044b2a0 interceptor_without_sam | danger=1 rng=0x7fedcba9
+ai unit_ai_enemy_interception_threat 0x0044b2a0 beyond_interceptor_range | danger=0 rng=0x7fedcba9
+ai unit_ai_army_move 0x004557d0 army_waits_for_one_more_unit | capacity=3 carried=2 x_before=29 y_before=55 path_before=0 x=29 y=55 at_goal=false state=1 path_left=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_army_move 0x004557d0 full_army_follows_its_path | capacity=3 carried=3 x_before=29 y_before=53 path_before=1 x=30 y=52 at_goal=true state=0 path_left=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_find_carrier 0x0044d1d0 aircraft_carrier_refuses_ground_unit | found=false rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_board_here 0x0044d310 no_army_in_city | boarded=false first=false second=false cargo=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_board_here 0x0044d310 prefers_army_with_one_member | boarded=true first=false second=true cargo=2 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_board_here 0x0044d310 full_army_is_skipped | boarded=true first=true second=false cargo=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_join_army 0x0044d310 no_army_in_city | boarded=false first=false second=false cargo=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_join_army 0x0044d310 prefers_army_with_one_member | boarded=true first=false second=true cargo=2 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_join_army 0x0044d310 full_army_is_skipped | boarded=true first=true second=false cargo=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_107 | kind=0 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_108 | kind=1 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_109 | kind=2 form_army=false start_science_age=true rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 first_city | owner=2 x=86 y=80 cities=1 capital=true settler_survives=false rng=0x5a03652e crt_rng=0x6de7f511
-ai unit_ai_move_settler 0x0045f630 leaves_for_next_city | owner=2 capital_x=86 capital_y=80 step_x=84 step_y=80 target_x=79 target_y=81 cities=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 disband_in_city | city=1 population_added=0 settler_survives=false rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 join_city | city=2 population_added=2 settler_survives=false rng=0x4bda48cf crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 first_claim | x=28 y=56 target_x=23 target_y=57 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 second_claim | x=29 y=53 target_x=30 target_y=48 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 third_claim | x=29 y=57 target_x=28 target_y=62 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 boards_after_local_claims | x=29 y=55 target_x=-1 target_y=-1 aboard=true state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 searches_landmass_without_transport | x=29 y=53 target_x=22 target_y=50 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 walks_to_transport_in_madrid | start_x=30 start_y=54 at_port=true x=29 y=55 target_x=-1 target_y=-1 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 walks_to_site_without_transport | start_x=30 start_y=54 at_port=false x=28 y=54 target_x=22 target_y=50 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 follows_stored_site_path | from_x=28 from_y=54 goal_x=22 goal_y=50 x=26 y=54 same_target=true path_before=5 path_after=4 rng=0x54572848 crt_rng=0xdceaec82
-ai unit_ai_move_settler 0x0045f630 founds_at_best_local_site | cities_added=1 founds_here=true settler_survives=false x=-1 y=-1 state=-1 rng=0x5f75c292 crt_rng=0x6de7f511
-ai unit_ai_move_settler 0x0045f630 seeks_escort_at_best_site | cities_added=0 founds_here=false settler_survives=true x=25 y=57 state=28 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 fortifies_without_escort | cities_added=0 founds_here=false settler_survives=true x=30 y=48 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_naval_transport 0x0045a170 without_naval_escort | port=Madrid x=29 y=55 target_x=-1 target_y=-1 state=1 carried=2 settler_aboard=true requires_escort=true rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_naval_transport 0x0045a170 with_naval_escort | port=Madrid x=30 y=56 target_x=28 target_y=66 state=0 carried=2 settler_aboard=true requires_escort=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 first_city | owner=2 x=86 y=80 cities=1 capital=true settler_survives=false rng=0x5a03652e crt_rng=0x6de7f511
+ai unit_ai_settle_move 0x0045f630 leaves_for_next_city | owner=2 capital_x=86 capital_y=80 step_x=84 step_y=80 target_x=79 target_y=81 cities=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 disband_in_city | city=1 population_added=0 settler_survives=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 join_city | city=2 population_added=2 settler_survives=false rng=0x4bda48cf crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 first_claim | x=28 y=56 target_x=23 target_y=57 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 second_claim | x=29 y=53 target_x=30 target_y=48 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 third_claim | x=29 y=57 target_x=28 target_y=62 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 boards_after_local_claims | x=29 y=55 target_x=-1 target_y=-1 aboard=true state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 searches_landmass_without_transport | x=29 y=53 target_x=22 target_y=50 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 walks_to_transport_in_madrid | start_x=30 start_y=54 at_port=true x=29 y=55 target_x=-1 target_y=-1 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 walks_to_site_without_transport | start_x=30 start_y=54 at_port=false x=28 y=54 target_x=22 target_y=50 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 follows_stored_site_path | from_x=28 from_y=54 goal_x=22 goal_y=50 x=26 y=54 same_target=true path_before=5 path_after=4 rng=0x54572848 crt_rng=0xdceaec82
+ai unit_ai_settle_move 0x0045f630 founds_at_best_local_site | cities_added=1 founds_here=true settler_survives=false x=-1 y=-1 state=-1 rng=0x5f75c292 crt_rng=0x6de7f511
+ai unit_ai_settle_move 0x0045f630 seeks_escort_at_best_site | cities_added=0 founds_here=false settler_survives=true x=25 y=57 state=28 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 fortifies_without_escort | cities_added=0 founds_here=false settler_survives=true x=30 y=48 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_naval_transport_move 0x0045a170 without_naval_escort | port=Madrid x=29 y=55 target_x=-1 target_y=-1 state=1 carried=2 settler_aboard=true requires_escort=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_naval_transport_move 0x0045a170 with_naval_escort | port=Madrid x=30 y=56 target_x=28 target_y=66 state=0 carried=2 settler_aboard=true requires_escort=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 coast_claimed_by_transport | x=28 y=66 own_claim_ignored=true other_claim_ignored=false rng=0x7fedcba9
-ai unit_ai_naval_transport 0x0045a170 waits_for_spent_naval_escort | port=Madrid x=29 y=55 target_x=-1 target_y=-1 state=1 carried=2 settler_aboard=true requires_escort=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_naval_transport_move 0x0045a170 waits_for_spent_naval_escort | port=Madrid x=29 y=55 target_x=-1 target_y=-1 state=1 carried=2 settler_aboard=true requires_escort=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_seek_best_tile 0x0044eb10 scout_seeks_better_tile | current_value=1031 chosen=true state=16 target_x=27 target_y=31 target_value=1134 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_seek_best_tile 0x0044eb10 another_telepad_reduces_value | current_value=527 chosen=true state=16 target_x=27 target_y=31 target_value=1134 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_seek_best_tile 0x0044eb10 no_better_reachable_tile | current_value=1152 chosen=false state=0 target_x=-1 target_y=-1 target_value=-1 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_work_resource_route 0x00454700 roads_from_the_city | save=saves/rome_multiplayer.SAV city=Washington cx=48 cy=56 resource=12 x=47 y=57 state=17 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_work_resource_route 0x00454700 worker_already_assigned | ordered=false x=-1 y=-1 state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_auto_trade_routes 0x00462670 falls_back_to_assigned_route | save=saves/rome_multiplayer.SAV capital=Rome first_worker=1 new_worker=5 workers=2 x=48 y=38 target_x=51 target_y=59 state=21 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_attempt_road_rail_build 0x00454700 roads_from_the_city | save=saves/rome_multiplayer.SAV city=Washington cx=48 cy=56 resource=12 x=47 y=57 state=17 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_attempt_road_rail_build 0x00454700 worker_already_assigned | ordered=false x=-1 y=-1 state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_do_build_trade_network 0x00462670 falls_back_to_assigned_route | save=saves/rome_multiplayer.SAV capital=Rome first_worker=1 new_worker=5 workers=2 x=48 y=38 target_x=51 target_y=59 state=21 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_escort_worth 0x0044ad50 unit_0 | defence=0 air_defence=0 capacity=0 worth=10 strength=2 rng=0x7fedcba9
 ai unit_escort_worth 0x0044ad50 unit_11 | defence=1 air_defence=0 capacity=0 worth=3 strength=3 rng=0x7fedcba9
 ai unit_escort_worth 0x0044ad50 unit_49 | defence=1 air_defence=0 capacity=2 worth=10 strength=3 rng=0x7fedcba9
 ai unit_escort_worth 0x0044ad50 flak | defence=6 air_defence=2 capacity=0 worth=3 strength=14 rng=0x7fedcba9
-ai unit_rescue_captive 0x005c0b70 take_captured_princess_in_custom_rules | default_allows=false custom_allows=true flag_removed=true carrying_original=true rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai unit_ai_go_to_capital 0x0044f040 head_for_beijing_with_the_princess | routed=true x=30 y=32 moves_used=9 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_capture_flag 0x005c0b70 take_captured_princess_in_custom_rules | default_allows=false custom_allows=true flag_removed=true carrying_original=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_handle_princess 0x0044f040 head_for_beijing_with_the_princess | routed=true x=30 y=32 moves_used=9 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_wrapped_edge | west=0 east=98 y=50 free_before=true free_after=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_flat_map | west=0 east=98 y=50 free_before=true free_after=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_wrapped_poles | north_x=50 south_x=51 south_y=99 free_before=true free_after=false four_away_free=false five_away_free=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_flat_poles | north_x=50 south_x=51 south_y=99 free_before=true free_after=true four_away_free=false five_away_free=true rng=0x7fedcba9 crt_rng=0x7fedcba9
-ai player_landmass_has_site 0x00449cf0 settler_home | landmass=0 available=true rng=0x7fedcba9
+ai leader_ai_is_city_site_on_continent 0x00449cf0 settler_home | landmass=0 available=true rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 claimed_by_another_settler | own_claim_is_ignored=true other_claim_is_ignored=false second_x=-1 second_y=-1 rng=0x7fedcba9
-ai unit_ai_move_settler 0x0045f630 move_with_claimed_site | still_a_unit=true state=28 x=42 y=60 target_x=-1 target_y=-1 cities_changed=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_settle_move 0x0045f630 move_with_claimed_site | still_a_unit=true state=28 x=42 y=60 target_x=-1 target_y=-1 cities_changed=0 rng=0x7fedcba9 crt_rng=0x7fedcba9

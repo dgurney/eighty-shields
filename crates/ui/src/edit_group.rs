@@ -1,15 +1,15 @@
-//! The fields and labels of a group of edit controls. The list part holds
+//! The edit controls and their default text. The list part holds
 //! the text drawn before the fields in the form.
 
 use civ3_base::Fields;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::list_box::ListBoxBase;
 use crate::windows::{Class, ClassId, WindowClass, Windows};
 
-/// `civ3::TextFieldGroupState`, a `ChoiceControl`: the third base of its
+/// `civ3::EditGroupState`, a `ChoiceControl`: the third base of its
 /// control, laid out as the original's: its pointer to its virtual bases
 /// at 0, its fields from 4, and the two displacements of those bases after
 /// them. The form and the list part it uses are those of the window that
@@ -17,25 +17,25 @@ use crate::windows::{Class, ClassId, WindowClass, Windows};
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 #[layout(size = 0x90)]
-pub struct TextFieldGroupState {
+pub struct EditGroupState {
 	/// 0x04, its fields, of the heap
 	#[layout(offset = 0x04)]
 	#[hash(skip)]
 	pub fields: [Option<WindowId>; 10],
-	/// 0x2c, their labels, copies of the heap
+	/// 0x2c, owned copies of the default text
 	#[hash(skip)]
-	pub labels: [Option<Vec<u8>>; 10],
+	pub default_text: [Option<Vec<u8>>; 10],
 	/// 0x54, their lengths
 	pub limits: [u32; 10],
 	/// 0x7c
 	pub widest_name: i32,
 	/// 0x80
-	pub widest_label: i32,
+	pub widest_default_text: i32,
 	/// 0x84
-	pub unknown_84: u32,
+	pub selected_color: u32,
 }
 
-impl TextFieldGroupState {
+impl EditGroupState {
 	pub const COUNT: u32 = 10;
 
 	/// The state of the window `id`, which holds one: a text field group's,
@@ -43,41 +43,41 @@ impl TextFieldGroupState {
 	#[track_caller]
 	pub fn of(windows: &Windows, id: WindowId) -> &Self {
 		match &windows[id].class {
-			Class::TextFieldGroup(group) => &group.state,
-			Class::PopupChoices(choices) => &choices.text_fields_storage,
-			class => crate::windows::not_derived(class.id(), "TextFieldGroupState"),
+			Class::EditGroup(group) => &group.state,
+			Class::Dialogs(choices) => &choices.text_fields_storage,
+			class => crate::windows::not_derived(class.id(), "EditGroupState"),
 		}
 	}
 
 	#[track_caller]
 	pub fn of_mut(windows: &mut Windows, id: WindowId) -> &mut Self {
 		match &mut windows[id].class {
-			Class::TextFieldGroup(group) => &mut group.state,
-			Class::PopupChoices(choices) => &mut choices.text_fields_storage,
-			class => crate::windows::not_derived(class.id(), "TextFieldGroupState"),
+			Class::EditGroup(group) => &mut group.state,
+			Class::Dialogs(choices) => &mut choices.text_fields_storage,
+			class => crate::windows::not_derived(class.id(), "EditGroupState"),
 		}
 	}
 }
 
-/// `civ3::TextFieldGroup` (constructor 0x0061f4a0; vtables
-/// text_field_group_form_vtable, 0x00671e10, its surface's,
-/// text_field_group_surface_vtable, 0x00671dfc, and its part's,
-/// text_field_group_part_vtable, 0x00671df0): its form, its list part and
+/// `EditGroup` (constructor 0x0061f4a0; vtables
+/// edit_group_form_vtable, 0x00671e10, its surface's,
+/// edit_group_surface_vtable, 0x00671dfc, and its part's,
+/// edit_group_part_vtable, 0x00671df0): its form, its list part and
 /// its state.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct TextFieldGroup {
+pub struct EditGroup {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	pub part: ListBoxBase,
-	pub state: TextFieldGroupState,
+	pub state: EditGroupState,
 }
 
-impl WindowClass for TextFieldGroup {
-	const CLASS: ClassId = ClassId::TextFieldGroup;
+impl WindowClass for EditGroup {
+	const CLASS: ClassId = ClassId::EditGroup;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			part: ListBoxBase::zeroed(es),
 			..Self::default()
 		}

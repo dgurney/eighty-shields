@@ -2,17 +2,17 @@
 //! +0x574 (a part's index, or 0xfc to 0xfe for buttons).
 
 use civ3_base::{F32, Fields};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, WindowClass, Windows};
 
-/// `civ3::ui::Spaceship` (vtable spaceship_screen_vtable, 0x0066ee48; its
-/// surface's spaceship_screen_part_vtable, 0x0066ee34), 0xe58 bytes: its
+/// `SpaceShipView` (vtable space_ship_view_vtable, 0x0066ee48; its
+/// surface's space_ship_view_part_vtable, 0x0066ee34), 0xe58 bytes: its
 /// hot spots' surface, its fonts, its art, and each part's fade, colour,
 /// building, city, queue slot and progress.
 ///
@@ -20,19 +20,19 @@ use crate::windows::{ClassId, WindowClass, Windows};
 /// values.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct Spaceship {
+pub struct SpaceShipView {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574, 8 bits a pixel: a part's index, or 0xfc to 0xfe for its
 	/// buttons, 0xff for none
 	#[hash(skip)]
-	pub hot_spots: Surface,
+	pub hot_spots: Buffer,
 	/// 0x82c
 	#[hash(skip)]
-	pub font: Option<DrawingFontRef>,
+	pub font: Option<FontRef>,
 	/// 0x830
 	#[hash(skip)]
-	pub underlined_font: Option<DrawingFontRef>,
+	pub underlined_font: Option<FontRef>,
 	/// 0x834
 	#[hash(skip)]
 	pub background: Sprite,
@@ -85,16 +85,16 @@ pub struct Spaceship {
 	pub locked: u8,
 }
 
-impl Spaceship {
+impl SpaceShipView {
 	pub const SIZE: u32 = 0xe58;
 }
 
-impl WindowClass for Spaceship {
-	const CLASS: ClassId = ClassId::Spaceship;
+impl WindowClass for SpaceShipView {
+	const CLASS: ClassId = ClassId::SpaceShipView;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
-			hot_spots: Surface::default(),
+			form: GraphicWindow::zeroed(windows, es),
+			hot_spots: Buffer::default(),
 			font: None,
 			underlined_font: None,
 			background: Sprite::default(),

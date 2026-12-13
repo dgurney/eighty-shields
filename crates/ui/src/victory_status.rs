@@ -5,28 +5,28 @@
 //! each civilization's power, score, culture or victory points over the
 //! history's turns (`screens::histograph`); its slots, its set-up and its
 //! show (`screens::victory_status`). The replay's screen draws its graph
-//! with the same object (VictoryStatus::draw_graph, 0x0058e2c4).
+//! with the same object (HistographView::draw_graph, 0x0058e2c4).
 
 use civ3_base::{F32, Fields};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::picker::{HeldPicker, PickerClass};
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::picker::{ComboBoxClass, HeldComboBox};
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::VictoryStatusPicker` (vtable victory_status_picker_vtable,
+/// `HGComboBox` (vtable histograph_combo_box_vtable,
 /// 0x0066d4f0), 0x34c4 bytes: a picker with the screen it is in and which
 /// of the two it is. Only the first, the pages', is ever made (the
-/// set-up's Picker::create); the second's fields keep the static object's
+/// set-up's ComboBox::init); the second's fields keep the static object's
 /// zeros.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct VictoryStatusPicker {
+pub struct HistographComboBox {
 	/// 0x34bc, the screen, which the set-up gives the first
 	#[layout(offset = 0x34bc)]
 	#[hash(skip)]
@@ -35,44 +35,44 @@ pub struct VictoryStatusPicker {
 	pub which: i32,
 }
 
-impl VictoryStatusPicker {
+impl HistographComboBox {
 	pub const SIZE: u32 = 0x34c4;
 }
 
-/// `civ3::VictoryStatus` (vtable victory_status_vtable, 0x0066d380; its
-/// surface's victory_status_part_vtable, 0x0066d36c), 0x8a18 bytes. Its
+/// `HistographView` (vtable histograph_view_vtable, 0x0066d380; its
+/// surface's histograph_view_part_vtable, 0x0066d36c), 0x8a18 bytes. Its
 /// constructor and destructor are its members'.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct VictoryStatus {
+pub struct HistographView {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, its fonts (the set-up's font_get): of 24 points, of 14 bold
 	/// [guess: style 1], of 14 of style 5, of 12, and the graph's, of 10 (8
 	/// for the replay's screen, whose set-up asks for the small one)
 	#[hash(skip)]
-	pub title_font: Option<DrawingFontRef>,
+	pub title_font: Option<FontRef>,
 	/// 0x0578
 	#[hash(skip)]
-	pub label_font: Option<DrawingFontRef>,
+	pub label_font: Option<FontRef>,
 	/// 0x057c
 	#[hash(skip)]
-	pub heading_font: Option<DrawingFontRef>,
+	pub heading_font: Option<FontRef>,
 	/// 0x0580
 	#[hash(skip)]
-	pub text_font: Option<DrawingFontRef>,
+	pub text_font: Option<FontRef>,
 	/// 0x0584
 	#[hash(skip)]
-	pub graph_font: Option<DrawingFontRef>,
+	pub graph_font: Option<FontRef>,
 	/// 0x0588, the first page's background (art\histograph-win5_final.pcx)
 	#[hash(skip)]
 	pub status_art: Held<Sprite>,
 	/// 0x05b4, the histograph's (art\histograph-top5_final.pcx)
 	#[hash(skip)]
 	pub histograph_art: Held<Sprite>,
-	/// 0x05e0, VictoryStatus's axes, of range_from and range_to
+	/// 0x05e0, HistographView's axes, of range_from and range_to
 	pub axis: i32,
-	/// 0x05e4, VictoryStatus's pages
+	/// 0x05e4, HistographView's pages
 	pub page: i32,
 	/// 0x05e8, what the graph spans, the history's first turn to its last
 	/// as the show sets them, as turns or years by the axis
@@ -89,7 +89,7 @@ pub struct VictoryStatus {
 	pub scroll_bar: Embedded<ScrollBar>,
 	/// 0x19b8, id 0x1f
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x208c, the score page's real scores (game_turn_score's, braced) in
 	/// place of the averaged ones, while Shift is held: the key T turns it
 	/// on and off
@@ -100,21 +100,21 @@ pub struct VictoryStatus {
 	pub pad0: [u8; 2],
 	/// 0x2090
 	#[hash(skip)]
-	pub pickers: [HeldPicker<VictoryStatusPicker>; 2],
+	pub pickers: [HeldComboBox<HistographComboBox>; 2],
 }
 
-impl VictoryStatus {
+impl HistographView {
 	pub const SIZE: u32 = 0x8a18;
 
-	// The pages, the picker's ids of its choices (VictoryStatus::Page): the
+	// The pages, the picker's ids of its choices (HistographView::Page): the
 	// victory conditions, then the histograph of the history's arrays
-	// (HistoryTurn's unknown_28, scores, cultures and victory_points).
+	// (HistographItem's power, scores, cultures, and victory_points).
 	pub const STATUS: i32 = 0;
 	pub const POWER: i32 = 1;
 	pub const SCORE: i32 = 2;
 	pub const CULTURE: i32 = 3;
 	pub const VICTORY_POINTS: i32 = 4;
-	// The graph's axes (VictoryStatus::Axis).
+	// The graph's axes (HistographView::Axis).
 	pub const TURNS: i32 = 0;
 	pub const YEARS: i32 = 1;
 	pub const CLOSE_ID: i32 = 0x1f;
@@ -123,18 +123,18 @@ impl VictoryStatus {
 	pub const RANKING_ROWS: i32 = 16;
 }
 
-impl WindowClass for VictoryStatus {
-	const CLASS: ClassId = ClassId::VictoryStatus;
+impl WindowClass for HistographView {
+	const CLASS: ClassId = ClassId::HistographView;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let scroll_bar = windows.make::<ScrollBar>(es);
-		let close_button = windows.make::<Button>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let pickers = std::array::from_fn(|_| {
-			HeldPicker::new(
-				windows.make_picker(es, PickerClass::VictoryStatusPicker(Box::default())),
+			HeldComboBox::new(
+				windows.make_picker(es, ComboBoxClass::HistographComboBox(Box::default())),
 			)
 		});
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			title_font: None,
 			label_font: None,
 			heading_font: None,

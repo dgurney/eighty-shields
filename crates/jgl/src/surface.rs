@@ -3,28 +3,28 @@
 use civ3_base::{Fields, Handle, Vtable};
 
 use crate::blit::{Source, lend, load16, store16};
-use crate::font::FontRef;
-use crate::object::{Object, ObjectRef};
-use crate::palette::{PaletteHolder, PaletteRef, global_jgl_palette, global_palette, rgb555};
+use crate::font::JglFontRef;
+use crate::object::{GsObject, ObjectRef};
+use crate::palette::{JglPaletteRef, PaletteHolder, global_jgl_palette, global_palette, rgb555};
 use crate::rect::Rect;
 use crate::state::JglState;
 
-/// The exe's engine surface (`civ3::Surface`), which holds a jgl surface,
+/// The exe's engine surface (`civ3_engine::pcx::Buffer`), which holds a jgl surface,
 /// as jgl reaches it apart from the game: its +4 keeps the jgl surface,
 /// which the jgl surface's destructor clears and graphsy's present reads.
 /// The engine's surface implements it. Its slot 0, which makes the jgl
 /// surface, and slot 0x08, which releases it, need the game's whole state
 /// (making a surface pumps the posted timer ticks), so jgl calls them
 /// through the event sink (`EventSink::make_surface`, `release_surface`).
-pub trait EngineSurface {
-	/// Its +4 (`civ3::Surface::jgl_surface`): its jgl surface, or none.
-	fn jgl_surface(&mut self) -> &mut Option<SurfaceRef>;
+pub trait EngineBuffer {
+	/// Its +4 (`civ3_engine::pcx::Buffer::jgl_buffer`): its jgl surface, or none.
+	fn jgl_buffer(&mut self) -> &mut Option<JglBufferRef>;
 }
 
 /// The exe's surfaces as jgl names them: an identity the engine gives each
 /// engine surface, which jgl cannot name.
-pub enum EngineSurfaceObject {}
-pub type EngineSurfaceId = Handle<EngineSurfaceObject>;
+pub enum EngineBufferObject {}
+pub type EngineBufferId = Handle<EngineBufferObject>;
 
 /// A pointer into a surface's or a sprite's pixels: its byte offset from
 /// the pixels' start, which wraps as the original's 32-bit pointers do.
@@ -33,9 +33,9 @@ pub struct PixelAt(pub u32);
 civ3_base::pointer_layout!(PixelAt);
 
 /// Surface pixel format (+0x24). jgl.dll always constructs RGB555 surfaces
-/// (IsRGB565 at 0x1003bf10 returns 0), so RGB565 paths are omitted.
+/// (`JGLSys::screen_mask` at 0x1003bf10 returns 0), so RGB565 paths are omitted.
 #[derive(Fields, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SurfaceFormat {
+pub struct BufferFormat {
 	/// 8 or 16
 	pub bits: i32,
 	/// 0: RGB555 (1 would be RGB565)
@@ -45,31 +45,31 @@ pub struct SurfaceFormat {
 /// The slots of a surface's vtable, all thiscall.
 pub mod surface_slot {
 	/// (): its drawing surface deleted
-	pub const DESTROY: u32 = 0x08;
+	pub const CLOSE: u32 = 0x08;
 	/// (x, y): the pixel's address, locked once more, or null
-	pub const PIXEL: u32 = 0x0c;
+	pub const GET_DATA_AT: u32 = 0x0c;
 	/// (): its pixels, locked once more, or null for one without
-	pub const LOCK: u32 = 0x10;
+	pub const GET_DATA: u32 = 0x10;
 	/// (x, y): the same as pixel, through slot 0x0c
-	pub const PIXEL8: u32 = 0x14;
+	pub const GET_DATA_8_AT: u32 = 0x14;
 	/// (): its pixels, locked once more (lock again)
-	pub const BITS8: u32 = 0x18;
+	pub const GET_DATA_8: u32 = 0x18;
 	/// (x, y): as pixel8
-	pub const PIXEL16: u32 = 0x1c;
+	pub const GET_DATA_16_AT: u32 = 0x1c;
 	/// (): its pixels, locked once more (lock again)
-	pub const BITS16: u32 = 0x20;
+	pub const GET_DATA_16: u32 = 0x20;
 	/// (count): as many locks undone
-	pub const UNLOCK: u32 = 0x24;
+	pub const RELEASE_DATA: u32 = 0x24;
 	/// (): its DC, held once more
-	pub const HOLD_DC: u32 = 0x28;
+	pub const GET_HDC: u32 = 0x28;
 	/// (count): as many holds undone
-	pub const RELEASE_DC: u32 = 0x2c;
+	pub const RELEASE_HDC: u32 = 0x2c;
 	/// (RECT): the clip that RECT within its bounds
 	pub const SET_CLIP: u32 = 0x34;
 	/// (RECT or null, colour)
 	pub const FILL: u32 = 0x44;
 	/// (RECT, 256 palette indices)
-	pub const REMAP: u32 = 0x5c;
+	pub const MAP_COLORS: u32 = 0x5c;
 	/// (x0, y0, x1, y1, colour, unused)
 	pub const LINE: u32 = 0x64;
 	/// (RECT): its clip copied out
@@ -84,10 +84,10 @@ pub mod surface_slot {
 	pub const HEIGHT: u32 = 0xdc;
 	/// (): the pixels of a row
 	pub const PITCH: u32 = 0xe0;
-	/// (): its SurfaceFormat
-	pub const FORMAT: u32 = 0xe4;
+	/// (): its BufferFormat
+	pub const PIXFORMAT: u32 = 0xe4;
 	/// (): its palette, or null
-	pub const PALETTE: u32 = 0xe8;
+	pub const CURRENT_PALETTE: u32 = 0xe8;
 }
 
 /// A BITMAPINFOHEADER.
@@ -107,19 +107,21 @@ pub struct BitmapInfoHeader {
 	pub colours_important: u32,
 }
 
-/// Surface (0x4d4 bytes, ctor 0x100015f0; DIB section allocated by slot
+/// JGLBuffer (0x4d4 bytes, ctor 0x100015f0; DIB section allocated by slot
 /// 0x04, 0x10001800).
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct Surface {
+pub struct JglBuffer {
 	pub vtable: Vtable,
-	pub unknown_04: u32,
-	pub unknown_08: u32,
+	pub object_reserved: u32,
+	// The derived constructor clears 0x08. No GSObject or drawing
+	// method uses it.
 	/// a CRITICAL_SECTION
+	#[layout(offset = 0xc)]
 	pub lock: [u8; 0x18],
-	/// Its pixel format, which slot 0xe4 points to: as SurfaceFormat, then
+	/// Its pixel format, which slot 0xe4 points to: as BufferFormat, then
 	/// the channels' shifts and masks of its 16-bit pixels, RGB555's.
-	pub pixel_format: SurfaceFormat,
+	pub pixel_format: BufferFormat,
 	pub red_shift: u16,
 	pub green_shift: u16,
 	pub blue_shift: u16,
@@ -133,21 +135,19 @@ pub struct Surface {
 	pub clip: Rect,
 	/// (0, 0, width, height)
 	pub bounds: Rect,
-	pub unknown_64: [u8; 0x10],
-	/// The constructor clears it; nothing of the surface's own code reads
-	/// it.
-	pub unknown_74: u8,
-	pub unknown_75: [u8; 3],
+	// JGLBuffer leaves 0x64..0x74 untouched. It clears the byte at 0x74
+	// on construction and never consults it, including on a clip reset.
 	/// Serial of the palette last applied to the colour table (slot 0xec).
+	#[layout(offset = 0x78)]
 	pub colours_serial: u32,
 	/// its Palette, or null
 	#[hash(skip)]
-	pub palette: Option<PaletteRef>,
+	pub palette: Option<JglPaletteRef>,
 	/// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's
-	/// engine surface, whose jgl_surface (its +4) keeps it and which the
+	/// engine surface, whose jgl_buffer (its +4) keeps it and which the
 	/// destructor clears.
 	#[hash(skip)]
-	pub holder: Option<EngineSurfaceId>,
+	pub holder: Option<EngineBufferId>,
 	/// The BITMAPINFO of its DIB section in the original: the header and
 	/// 256 colours, which its drawing surface is made of.
 	pub info: BitmapInfoHeader,
@@ -184,20 +184,20 @@ pub struct Surface {
 	#[hash(skip)]
 	pub locked: Option<PixelAt>,
 	/// What clears it (slot 0xc0): RGB555's magenta with bit 31 set, which
-	/// the constructor picks by graphsy's IsRGB565 (SurfaceFormat). Slot
+	/// the constructor picks by `JGLSys::screen_mask` (BufferFormat). Slot
 	/// 0x84 draws the surface with it as its sprite's key.
 	pub clear_colour: u32,
 }
-pub type SurfaceRef = Handle<Surface>;
+pub type JglBufferRef = Handle<JglBuffer>;
 
-impl Default for Surface {
+impl Default for JglBuffer {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
-			unknown_04: 0,
-			unknown_08: 0,
+			object_reserved: 0,
+
 			lock: [0; 0x18],
-			pixel_format: SurfaceFormat::default(),
+			pixel_format: BufferFormat::default(),
 			red_shift: 0,
 			green_shift: 0,
 			blue_shift: 0,
@@ -209,9 +209,7 @@ impl Default for Surface {
 			pitch: 0,
 			clip: Rect::default(),
 			bounds: Rect::default(),
-			unknown_64: [0; 0x10],
-			unknown_74: 0,
-			unknown_75: [0; 3],
+
 			colours_serial: 0,
 			palette: None,
 			holder: None,
@@ -252,7 +250,7 @@ const NO_SERIAL: u32 = 0xffff_ffff;
 const CLEAR_RGB555: u32 = 0x8000_7c1f;
 
 /// The surface `surface` of the arena, which the caller holds as live.
-pub(crate) fn live(jgl: &mut JglState, surface: SurfaceRef) -> &mut Surface {
+pub(crate) fn live(jgl: &mut JglState, surface: JglBufferRef) -> &mut JglBuffer {
 	jgl.surfaces
 		.get_mut(surface)
 		.expect("a surface in use is live")
@@ -281,8 +279,8 @@ struct Placed {
 
 fn place(
 	jgl: &mut JglState,
-	surface: SurfaceRef,
-	onto: SurfaceRef,
+	surface: JglBufferRef,
+	onto: JglBufferRef,
 	mut x: i32,
 	mut y: i32,
 	mut to_x: i32,
@@ -330,20 +328,20 @@ fn place(
 	})
 }
 
-impl Surface {
+impl JglBuffer {
 	/// Of `holder`'s (0x100015f0): the surface at `surface`, which the arena
 	/// holds zeroed, constructed: the base's, then its own.
-	pub fn construct(jgl: &mut JglState, surface: SurfaceRef, holder: Option<EngineSurfaceId>) {
-		Object::construct(jgl, ObjectRef::Surface(surface));
+	pub fn construct(jgl: &mut JglState, surface: JglBufferRef, holder: Option<EngineBufferId>) {
+		GsObject::construct(jgl, ObjectRef::Surface(surface));
 		let s = live(jgl, surface);
-		s.vtable = civ3_base::jgl_vtable!(SURFACE_VTABLE);
-		s.unknown_08 = 0;
+		s.vtable = civ3_base::jgl_vtable!(JGL_BUFFER_VTABLE);
+
 		s.pixel_format.rgb565 = 0;
 		s.width = 0;
 		s.height = 0;
 		s.pitch = 0;
 		s.bounds = Rect::default();
-		s.unknown_74 = 0;
+
 		// None yet, so that the first set_palette sets the colours. The
 		// original leaves the debug heap's 0xcdcdcdcd, which no palette's
 		// serial number equals: its constructor (0x1003cee0) and invalidate
@@ -367,8 +365,8 @@ impl Surface {
 		s.dc_holds = 0;
 		s.locks = 0;
 		// The original initializes the critical section `lock` here, which
-		// nothing ever enters. It asks graphsy's IsRGB565 (slot 0xb4) to
-		// pick RGB565's magenta or this one; it answers 0 (SurfaceFormat).
+		// nothing ever enters. It asks `JGLSys::screen_mask` (slot 0xb4) to
+		// pick RGB565's magenta or this one; it answers 0 (BufferFormat).
 		s.clear_colour = CLEAR_RGB555;
 	}
 
@@ -377,30 +375,34 @@ impl Surface {
 	/// surface destroyed, then the base's.
 	pub fn destruct(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		holder: Option<&mut dyn EngineSurface>,
+		surface: JglBufferRef,
+		holder: Option<&mut dyn EngineBuffer>,
 	) {
 		let s = live(jgl, surface);
 		if s.holder.is_some()
 			&& let Some(holder) = holder
 		{
-			*holder.jgl_surface() = None;
+			*holder.jgl_buffer() = None;
 		}
-		s.destroy();
-		Object::destruct(jgl, ObjectRef::Surface(surface));
+		s.close();
+		GsObject::destruct(jgl, ObjectRef::Surface(surface));
 	}
 
 	/// Destroyed and freed (its scalar deleting destructor, 0x100015d0).
-	pub fn delete(jgl: &mut JglState, surface: SurfaceRef, holder: Option<&mut dyn EngineSurface>) {
+	pub fn delete(
+		jgl: &mut JglState,
+		surface: JglBufferRef,
+		holder: Option<&mut dyn EngineBuffer>,
+	) {
 		Self::destruct(jgl, surface, holder);
 		jgl.surfaces.remove(surface);
 	}
 
 	/// Slot 0x04 (0x10001800): make its drawing surface, top down; the
 	/// program ends where there is no memory for it.
-	pub fn do_create(
+	pub fn do_init(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
+		surface: JglBufferRef,
 		width: i32,
 		height: i32,
 		bits: i32,
@@ -414,7 +416,7 @@ impl Surface {
 			{
 				return 0;
 			}
-			s.destroy();
+			s.close();
 		}
 		let chosen = if bits == 0 {
 			// The display's bits, which the original asks graphsy for
@@ -426,7 +428,7 @@ impl Surface {
 				.graphsy_objects
 				.get(graphsy)
 				.expect("graphsy is live")
-				.screen_bits();
+				.screen_bpp();
 			if display != 0 { display } else { 8 }
 		} else {
 			bits
@@ -486,7 +488,7 @@ impl Surface {
 
 	/// Slot 0x08: its drawing surface deleted, and with it its clip's
 	/// region.
-	pub fn destroy(&mut self) {
+	pub fn close(&mut self) {
 		let dc = self.dc;
 		if dc != 0 {
 			self.dc_holds = 0;
@@ -499,7 +501,7 @@ impl Surface {
 	}
 
 	/// Slot 0x28: its DC, held once more.
-	pub fn hold_dc(&mut self) -> u32 {
+	pub fn get_hdc(&mut self) -> u32 {
 		let dc = self.dc;
 		self.dc_held = dc;
 		self.dc_holds += 1;
@@ -508,7 +510,7 @@ impl Surface {
 
 	/// Slot 0x2c's body: `count` holds undone, and at none or fewer, the
 	/// count and the held DC cleared. The count, as it went.
-	pub fn do_release_dc(&mut self, count: i32) -> i32 {
+	pub fn do_release_hdc(&mut self, count: i32) -> i32 {
 		let left = self.dc_holds - count;
 		self.dc_holds = left;
 		if left <= 0 {
@@ -529,7 +531,7 @@ impl Surface {
 		if self.clip.empty() {
 			return FAILED;
 		}
-		let dc = self.hold_dc();
+		let dc = self.get_hdc();
 		if dc != 0 {
 			// The original deletes the old clip region and selects a new
 			// one, or none where the clip is the bounds.
@@ -541,7 +543,7 @@ impl Surface {
 				civ3_render2d::surface::set_clip(dc, platform_rect(&self.clip));
 			}
 		}
-		self.release_dc(1);
+		self.release_hdc(1);
 		0
 	}
 
@@ -549,26 +551,26 @@ impl Surface {
 	/// drawing surface held while it is.
 	pub fn copy_rects(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		onto: Option<SurfaceRef>,
+		surface: JglBufferRef,
+		onto: Option<JglBufferRef>,
 		from: Option<&Rect>,
 		to: Option<&Rect>,
 	) -> u32 {
 		let (Some(onto), Some(from), Some(to)) = (onto, from, to) else {
 			return MISSING;
 		};
-		let onto_dc = live(jgl, onto).hold_dc();
+		let onto_dc = live(jgl, onto).get_hdc();
 		if onto_dc == 0 {
 			return NOT_HELD;
 		}
-		let dc = live(jgl, surface).hold_dc();
+		let dc = live(jgl, surface).get_hdc();
 		if dc == 0 {
-			live(jgl, onto).release_dc(1);
+			live(jgl, onto).release_hdc(1);
 			return NOT_HELD;
 		}
 		civ3_render2d::surface::blit(onto_dc, platform_rect(to), dc, platform_rect(from));
-		live(jgl, onto).release_dc(1);
-		live(jgl, surface).release_dc(1);
+		live(jgl, onto).release_hdc(1);
+		live(jgl, surface).release_hdc(1);
 		0
 	}
 
@@ -577,8 +579,8 @@ impl Surface {
 	/// for null.
 	pub fn draw_behind(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		onto: SurfaceRef,
+		surface: JglBufferRef,
+		onto: JglBufferRef,
 		x: i32,
 		y: i32,
 		to_x: i32,
@@ -610,8 +612,8 @@ impl Surface {
 	/// caller. Where the surface's pixel is null, `onto` is left locked.
 	fn draw_behind_8_to_16(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		onto: SurfaceRef,
+		surface: JglBufferRef,
+		onto: JglBufferRef,
 		p: &Placed,
 		key: u32,
 		global: Option<&mut dyn PaletteHolder>,
@@ -624,12 +626,12 @@ impl Surface {
 		let Some(palette) = palette else {
 			return MISSING;
 		};
-		// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
+		// The table of `onto`'s format, which is RGB555 (BufferFormat).
 		let table = rgb555(jgl, palette);
-		let Some(PixelAt(mut to)) = live(jgl, onto).pixel16(p.to.left, p.to.top) else {
+		let Some(PixelAt(mut to)) = live(jgl, onto).get_data_16_at(p.to.left, p.to.top) else {
 			return BAD_ARGUMENT;
 		};
-		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
+		let Some(PixelAt(mut from)) = live(jgl, surface).get_data_8_at(p.x, p.y) else {
 			return BAD_ARGUMENT;
 		};
 		let to_pitch = live(jgl, onto).pitch();
@@ -656,8 +658,8 @@ impl Surface {
 				to += 2 * (to_pitch - columns);
 			}
 		});
-		live(jgl, surface).unlock(1);
-		live(jgl, onto).unlock(1);
+		live(jgl, surface).release_data(1);
+		live(jgl, onto).release_data(1);
 		0
 	}
 
@@ -665,15 +667,15 @@ impl Surface {
 	/// themselves.
 	fn draw_behind_8_to_8(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		onto: SurfaceRef,
+		surface: JglBufferRef,
+		onto: JglBufferRef,
 		p: &Placed,
 		key: u32,
 	) -> u32 {
-		let Some(PixelAt(mut to)) = live(jgl, onto).pixel8(p.to.left, p.to.top) else {
+		let Some(PixelAt(mut to)) = live(jgl, onto).get_data_8_at(p.to.left, p.to.top) else {
 			return BAD_ARGUMENT;
 		};
-		let Some(PixelAt(mut from)) = live(jgl, surface).pixel8(p.x, p.y) else {
+		let Some(PixelAt(mut from)) = live(jgl, surface).get_data_8_at(p.x, p.y) else {
 			return BAD_ARGUMENT;
 		};
 		let to_pitch = live(jgl, onto).pitch();
@@ -698,36 +700,36 @@ impl Surface {
 				to += to_pitch - columns;
 			}
 		});
-		live(jgl, surface).unlock(1);
-		live(jgl, onto).unlock(1);
+		live(jgl, surface).release_data(1);
+		live(jgl, onto).release_data(1);
 		0
 	}
 
 	/// Slot 0xa8's body: the jgl font `font` (what the holder's font
 	/// pointer holds) selected; its platform font is its +0x18, which the
 	/// original reads after it holds the DC.
-	pub fn do_select_font(jgl: &mut JglState, surface: SurfaceRef, font: Option<FontRef>) {
-		let dc = live(jgl, surface).hold_dc();
+	pub fn do_select_font(jgl: &mut JglState, surface: JglBufferRef, font: Option<JglFontRef>) {
+		let dc = live(jgl, surface).get_hdc();
 		let selected = jgl
 			.fonts
 			.get(font.expect("a selected font is made"))
 			.expect("a selected font is live")
 			.font;
 		civ3_render2d::surface::set_font(dc, selected);
-		live(jgl, surface).release_dc(1);
+		live(jgl, surface).release_hdc(1);
 	}
 
 	/// Slot 0xac's body: the original selects the stock SYSTEM_FONT.
 	pub fn do_deselect_font(&mut self) {
-		let dc = self.hold_dc();
+		let dc = self.get_hdc();
 		civ3_render2d::surface::set_font(dc, civ3_render2d::text::system_font());
-		self.release_dc(1);
+		self.release_hdc(1);
 	}
 
 	/// Slot 0xb0's body: the text in a colour of the colour table's index
 	/// (the original's DIBINDEX COLORREF).
 	pub fn text_index(&mut self, index: u16) {
-		let dc = self.hold_dc();
+		let dc = self.get_hdc();
 		civ3_render2d::surface::set_text_color(
 			dc,
 			civ3_render2d::surface::Color {
@@ -736,12 +738,12 @@ impl Surface {
 				..Default::default()
 			},
 		);
-		self.release_dc(1);
+		self.release_hdc(1);
 	}
 
 	/// Slot 0xb4's body.
 	pub fn text_rgb(&mut self, red: u8, green: u8, blue: u8) {
-		let dc = self.hold_dc();
+		let dc = self.get_hdc();
 		civ3_render2d::surface::set_text_color(
 			dc,
 			civ3_render2d::surface::Color {
@@ -751,30 +753,30 @@ impl Surface {
 				..Default::default()
 			},
 		);
-		self.release_dc(1);
+		self.release_hdc(1);
 	}
 
 	/// Slot 0xb8's body: `length` bytes of `text`, its baseline at y, over
 	/// what is there: create's TA_BASELINE and TRANSPARENT in the original.
-	pub fn do_text_out(&mut self, x: i32, y: i32, text: &[u8], length: i32) {
-		let dc = self.hold_dc();
+	pub fn do_write_text(&mut self, x: i32, y: i32, text: &[u8], length: i32) {
+		let dc = self.get_hdc();
 		// No more than `text` holds: the original reads on past a length
 		// longer than the caller's text.
 		let length = text.len().min(length as u32 as usize);
 		civ3_render2d::surface::draw_text(dc, x, y, &text[..length]);
-		self.release_dc(1);
+		self.release_hdc(1);
 	}
 
 	/// Slot 0xec: its palette, and its colour table made of it where its
 	/// serial number is new. The colours go through a buffer where the
 	/// original's frame has it (0x400 bytes), and the colour table set
-	/// (SetDIBColorTable's) is that of the DC that hold_dc left in dc_held.
+	/// (SetDIBColorTable's) is that of the DC that get_hdc left in dc_held.
 	/// Without a palette eax is left as it was; with colours already of its
 	/// serial number it is that number, and where the DC is not held 0.
-	pub fn set_palette(
+	pub fn set_current_palette(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		palette: Option<PaletteRef>,
+		surface: JglBufferRef,
+		palette: Option<JglPaletteRef>,
 	) -> u32 {
 		let Some(palette) = palette else {
 			return 0;
@@ -791,11 +793,11 @@ impl Surface {
 			return serial;
 		}
 		s.colours_serial = serial;
-		if s.hold_dc() == 0 {
+		if s.get_hdc() == 0 {
 			return 0;
 		}
 		civ3_render2d::surface::set_palette(s.dc_held, &quads);
-		s.release_dc(1)
+		s.release_hdc(1)
 	}
 
 	/// The drawing surface's pixels lent to `draw`, as the exe's own drawing

@@ -8,12 +8,12 @@ use civ3_base::x86::divide_error;
 use civ3_engine::animation::AnimationObject;
 use civ3_engine::unit_art::UnitArt;
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::engine::graphics::unit_art::{AnimationAt, UnitArtRules};
 use crate::map::occupancy::occupier_at;
-use crate::net::mp_object::MpObject;
+use crate::net::civ3_peer::Civ3Peer;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
@@ -40,7 +40,7 @@ pub fn list_text<'a, const N: usize>(
 impl Unit {
 	/// A new unit's fields: its id, type and owner, the owner's race, a
 	/// barbarian's tribe (0x4b where it has none), no place, no orders, no
-	/// escorters (those it had let go), and its state 0; on a waiting turn the
+	/// protectors. On a waiting turn the
 	/// screen player's unit joins the main screen's units that cycle, after the
 	/// one the cycle is on.
 	pub fn init(cx: &mut Cx<'_>, unit: UnitRef, id: i32, r#type: i32, owner: i32, tribe: i32) {
@@ -70,16 +70,16 @@ impl Unit {
 		u.container = -1;
 		u.selected = 0;
 		u.automated = 0;
-		u.unknown_24d = 0;
-		u.unknown_24e = 0;
-		u.unknown_1dc = 0;
-		u.group_move = 0;
-		u.unknown_24f = 0;
-		u.unknown_250 = 0;
+		u.has_animation_focus = 0;
+		u.in_battle_animation = 0;
+		u.animating_action = 0;
+		u.stack_move = 0;
+		u.entering_sight = 0;
+		u.leaving_sight = 0;
 		u.moving = 0;
-		u.captive_race = -1;
-		u.captive_type = -1;
-		u.unknown_1ed = 0;
+		u.princess_race = -1;
+		u.princess_type = -1;
+		u.charmed = 0;
 		u.recon_x = -1;
 		u.recon_y = -1;
 		u.bombard_x = -1;
@@ -87,44 +87,41 @@ impl Unit {
 		u.name[0] = 0;
 		u.goto_x = -1;
 		u.goto_y = -1;
-		u.target_x = -1;
-		u.target_y = -1;
+		u.ai_target_x = -1;
+		u.ai_target_y = -1;
 		u.path_length = 0;
-		u.escortee = -1;
-		u.ai_city = -1;
+		u.protected_unit_id = -1;
+		u.worker_city_id = -1;
 		u.army_top_defender = -1;
 		u.army_size = 0;
-		u.old_escorter = -1;
-		// Its escorters let go of it, and its list reset.
+		u.old_protector = -1;
+		// Its protectors let go of it, and its list reset.
 		let mut i = 0u32;
 		loop {
-			let e = &cx.gs.units[unit].escorters.ids;
+			let e = &cx.gs.units[unit].protectors.ids;
 			if e.first.is_none() || i >= e.size() {
 				break;
 			}
-			let escorter = e.items()[i as usize];
+			let protector = e.items()[i as usize];
 			i += 1;
-			if escorter == -1 {
+			if protector == -1 {
 				continue;
 			}
-			if let Some(v) = find_unit(cx.gs, escorter) {
-				Unit::set_escortee(cx, v, -1);
+			if let Some(v) = find_unit(cx.gs, protector) {
+				Unit::set_protected_unit(cx, v, -1);
 			}
 		}
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		let u = &mut cx.gs.units[unit];
-		u.escorters.reset();
+		u.protectors.clear_all();
 		u.name[0] = 0;
 		u.record_version = Unit::CURRENT_RECORD_VERSION;
-		u.unknown_26c = [width, height, 0, 0];
-		// The original calls set_state(0) before anything sets u.state()
-		// (Unit+0x64): stale heap bytes of 0 return early (skipping the idle
-		// animation reset) and 0x10 (Unit::go_to) takes the go-to branch for
-		// the screen player's unit. Start at -1 ("no state yet") so
-		// set_state(0) neither returns early nor takes the go-to branch on unset
-		// heap bytes.
-		u.state = -1;
-		Unit::set_state(cx, unit, 0);
+		u.unused_screen_rect = [width, height, 0, 0];
+		// The original reads the old orders before initializing them. A stale
+		// NO_ORDERS skips the idle animation reset, and a stale GO_TO starts
+		// path cleanup. Use a value that takes neither branch.
+		u.orders = -1;
+		Unit::set_orders(cx, unit, Unit::NO_ORDERS);
 		cx.ui.new_selectable_unit(cx.gs, cx.es, owner, id);
 	}
 
@@ -137,7 +134,7 @@ impl Unit {
 	pub fn is_scientific_leader(gs: &GameState, unit: UnitRef) -> bool {
 		let army = Unit::army_type(gs, unit);
 		let has = |r#type: i32| {
-			scenario::unit_type(gs, r#type).has_ability(UnitType::GREAT_LEADER as i32)
+			scenario::unit_type(gs, r#type).has_ability(UnitPrototype::GREAT_LEADER as i32)
 		};
 		let u = &gs.units[unit];
 		let kind = has(u.r#type) || (army != -1 && has(army));
@@ -145,7 +142,7 @@ impl Unit {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Its new unit of `type` at (x, y), or none: none where the unit list is
 	/// full, for no type, where another's unit holds the tile unless
 	/// `occupied_ok`, or where `id` names a unit already. At `id` in the unit
@@ -221,17 +218,17 @@ impl Player {
 		let mut military = Unit::attack_strength(gs, u) > 0 || Unit::defence_strength(gs, u) > 0;
 		if !military {
 			let bombard = || scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0;
-			let cruise = || Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32);
+			let cruise = || Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32);
 			military = if bombard() && !cruise() {
 				true
-			} else if Unit::has_ability(gs, u, UnitType::NUCLEAR as i32) {
+			} else if Unit::has_ability(gs, u, UnitPrototype::NUCLEAR as i32) {
 				true
 			} else {
 				bombard() && cruise()
 			};
 		}
 		let strategies = scenario::unit_type(gs, r#type).ai_strategies;
-		let army = scenario::unit_type(gs, r#type).has_ability(UnitType::ARMY as i32);
+		let army = scenario::unit_type(gs, r#type).has_ability(UnitPrototype::ARMY as i32);
 		let p = &mut cx.gs.players[player as u32 as usize];
 		if military {
 			p.military_unit_count += 1;
@@ -265,34 +262,34 @@ impl Player {
 		UnitArt::load_animation(cx, &path, AnimationAt::Unit(u), unit_owner, !0, 1, true);
 		let a = &mut cx.gs.units[u].animation;
 		if a.holds_art != 0 {
-			a.tile_y = y;
-			a.tile_x = x;
+			a.status.tile_y = y;
+			a.status.tile_x = x;
 			let halved = |bits: u32| {
 				let v = bits as i32;
 				((v as u32).wrapping_sub((v >> 31) as u32) as i32) >> 1
 			};
-			a.set_position(halved((x as u32) << 7), halved((y as u32) << 6));
-			a.hold_position();
+			a.set_current_xy(halved((x as u32) << 7), halved((y as u32) << 6));
+			a.reset_requested_xy();
 			a.object = Some(AnimationObject::of(u));
 		}
-		if Unit::has_ability(cx.gs, u, UnitType::KING as i32) {
+		if Unit::has_ability(cx.gs, u, UnitPrototype::KING as i32) {
 			// The leader's title, a space and the leader's name, as
 			// player_leader_title and player_leader_name give them (inlined).
 			cx.es.temp_str[0] = 0;
-			let title = Player::leader_title_text(cx, player);
+			let title = Leader::leader_title_text(cx, player);
 			cx.es.temp_append(&title);
 			cx.es.temp_str.append(STR_SPACE.get());
-			let name = Player::leader_name_text(cx, player);
+			let name = Leader::leader_name_text(cx, player);
 			cx.es.temp_append(&name);
 			let text = cx.es.temp_str.view().to_vec();
 			cx.gs.units[u].name.assign(&text);
 		} else if Unit::is_leader(cx.gs, u) {
-			Player::name_leader(cx, player, u);
+			Leader::name_leader(cx, player, u);
 		}
 		Unit::r#move(cx, u, x, y);
 		if is_multiplayer(cx.gs) {
 			let id = cx.gs.units[u].id;
-			MpObject::forget_unit(cx.gs, id);
+			Civ3Peer::clean_unit_for_animation_queue(cx.gs, id);
 		}
 		civ3_window::input::set_cursor(cursor);
 		Some(u)
@@ -324,7 +321,7 @@ impl Player {
 		let text = list_text(names.iter().skip(next as u32 as usize).map(|n| &n.text));
 		cx.es.temp_append(&text);
 		if count == 0 {
-			divide_error("Player::name_leader");
+			divide_error("Leader::name_leader");
 		}
 		let following = (next + 1) % count;
 		let p = &mut cx.gs.players[player as u32 as usize];

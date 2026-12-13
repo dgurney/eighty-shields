@@ -7,7 +7,7 @@ use civ3_game::net::multiplayer::is_multiplayer;
 
 use crate::engine::engine_start::engine_shutdown;
 use crate::net::mp_setup;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::state::UiCx;
 
 /// The label of the fatal error's last line ("^[The game will now
@@ -51,15 +51,15 @@ pub fn error_message(cx: &mut UiCx<'_>, key: &[u8], code: i32) -> u32 {
 		}
 	}
 	let script = cx.ui.script_path.view().to_vec();
-	crate::dispatch::set_script_text(cx, popup, &script, key, -1, None, 0, None);
+	crate::dispatch::start_popup(cx, popup, &script, key, -1, None, 0, None);
 	cx.es.temp_str.assign(b"");
 	let label = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_FATAL)
 		.map(<[u8]>::to_vec)
 		.unwrap_or_default();
 	cx.es.temp_str.assign(&label);
 	let text = cx.es.temp_str.view().to_vec();
-	Popup::add_text(cx, popup, Some(&text), false);
-	Popup::show(cx, popup, 0, None);
+	BasePopup::add_text(cx, popup, Some(&text), false);
+	BasePopup::exec(cx, popup, 0, None);
 	game_shutdown(cx);
 	civ3_core::lifetime::exit(code as u32)
 }

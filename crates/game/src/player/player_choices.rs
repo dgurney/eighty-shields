@@ -7,21 +7,18 @@
 use civ3_base::x86::{bit, checked_div};
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::count_units_at;
-use crate::player::Player;
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::player::player_queries::knows;
 use crate::state::{Cx, GameState, find_city, find_unit, game, map, player, scenario};
-use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 const NONE: u32 = 0xFFFF_FFFF;
-// A city's order of an improvement; the improvement flag that makes
-// propaganda harder [guess: a courthouse-like flag].
 const ORDER_IMPROVEMENT: i32 = City::IMPROVEMENT;
-const PROPAGANDA_FLAG: u32 = 0x80;
 // The distance below which an uprising's camp is near a city; none found.
 const CAMP_NEAR: i32 = 10;
 const FAR: i32 = 9999;
@@ -34,25 +31,25 @@ impl Unit {
 	/// Whether it is military by its abilities: a nuclear weapon (ability
 	/// 0x10), or a bombard of a cruise missile (3).
 	pub fn has_military_ability(gs: &GameState, unit: UnitRef) -> bool {
-		if Unit::has_ability(gs, unit, UnitType::NUCLEAR as i32) {
+		if Unit::has_ability(gs, unit, UnitPrototype::NUCLEAR as i32) {
 			return true;
 		}
 		scenario::unit_type(gs, gs.units[unit].r#type).bombard_strength > 0
-			&& Unit::has_ability(gs, unit, UnitType::CRUISE_MISSILE as i32)
+			&& Unit::has_ability(gs, unit, UnitPrototype::CRUISE_MISSILE as i32)
 	}
 }
 
-impl Player {
-	/// Each of its cities' rush_unit (their slot 0x4c), the list read anew
+impl Leader {
+	/// Each of its cities' ai_prepare_for_war (their slot 0x4c), the list read anew
 	/// after each.
-	pub fn cities_rush_unit(cx: &mut Cx<'_>, player: i32) {
+	pub fn ai_prepare_for_war(cx: &mut Cx<'_>, player: i32) {
 		let id = id_of(cx.gs, player);
 		let mut i = 0;
 		while i <= cx.gs.city_list.last {
 			if let Some(city) = find_city(cx.gs, i)
 				&& i32::from(cx.gs.cities[city].owner) == id
 			{
-				City::rush_unit(cx, city);
+				City::ai_prepare_for_war(cx, city);
 			}
 			i += 1;
 		}
@@ -60,7 +57,7 @@ impl Player {
 
 	/// A tech is reachable where it is none, known, or of an era with each of
 	/// its prerequisites reachable.
-	pub fn tech_reachable(gs: &GameState, player: i32, tech: i32) -> bool {
+	pub fn can_get_tech(gs: &GameState, player: i32, tech: i32) -> bool {
 		if tech == -1 {
 			return true;
 		}
@@ -72,12 +69,12 @@ impl Player {
 			&& record
 				.prerequisites
 				.iter()
-				.all(|&pre| Player::tech_reachable(gs, player, pre))
+				.all(|&pre| Leader::can_get_tech(gs, player, pre))
 	}
 
 	/// A new research starts with no bulbs and no turns; the original leaves
 	/// eax the tech where it was the research already, else 0.
-	pub fn set_research(&mut self, tech: i32) -> i32 {
+	pub fn set_researching(&mut self, tech: i32) -> i32 {
 		if tech == self.research {
 			return tech;
 		}
@@ -90,11 +87,11 @@ impl Player {
 	/// Its at_war byte toward the unit's owner, or toward the barbarians for
 	/// a unit of hidden nationality where it is a civilization other than the
 	/// owner.
-	pub fn is_enemy_unit(gs: &GameState, player: i32, u: UnitRef) -> u8 {
+	pub fn at_war_with_unit(gs: &GameState, player: i32, u: UnitRef) -> u8 {
 		let p = &gs.players[player as usize];
 		let id = p.id;
 		let owner = gs.units[u].owner;
-		if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+		if Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			&& id != -1
 			&& id != 0
 			&& id != owner
@@ -107,14 +104,14 @@ impl Player {
 	/// The capital set, or none; with one, the trade network's resources
 	/// recomputed and the players in the game with an embassy or a spy with
 	/// it shown its tile.
-	pub fn set_capital(cx: &mut Cx<'_>, player: i32, city: Option<CityRef>) {
+	pub fn move_capital_city(cx: &mut Cx<'_>, player: i32, city: Option<CityRef>) {
 		let Some(city) = city else {
 			cx.gs.players[player as usize].capital = -1;
 			return;
 		};
 		cx.gs.players[player as usize].capital = cx.gs.cities[city].id;
-		TradeNet::recompute_resources(cx, false);
-		for q in 1..Player::COUNT as i32 {
+		PathManager::recompute_all_trade(cx, false);
+		for q in 1..Leader::COUNT as i32 {
 			let p = &cx.gs.players[player as usize];
 			if q == p.id {
 				continue;
@@ -126,7 +123,7 @@ impl Player {
 			if p.embassy[q as usize] != 0 || p.spy[q as usize] != 0 {
 				let c = &cx.gs.cities[city];
 				let (x, y) = (i32::from(c.x), i32::from(c.y));
-				Player::reveal_tile(cx, q, x, y);
+				Leader::reveal_tile(cx, q, x, y);
 			}
 		}
 	}
@@ -135,13 +132,13 @@ impl Player {
 	/// three times the attack, twice the defence and the bombard, with twice
 	/// the moves added where that is above none, if that is above none; -1
 	/// for none.
-	pub fn best_unit(gs: &GameState, player: i32) -> i32 {
+	pub fn ai_best_military_land_unit(gs: &GameState, player: i32) -> i32 {
 		let id = id_of(gs, player);
 		let mut best = 0;
 		let mut best_type = -1;
 		for t in 0..gs.scenario.unit_type_count {
-			if scenario::unit_type(gs, t).unit_class != UnitType::LAND
-				|| !Player::can_build_unit(gs, player, t, false)
+			if scenario::unit_type(gs, t).unit_class != UnitPrototype::LAND
+				|| !Leader::can_build_unit(gs, player, t, false)
 			{
 				continue;
 			}
@@ -165,7 +162,12 @@ impl Player {
 	}
 
 	/// Its units of a type with the AI strategy on the landmass.
-	pub fn strategy_units_on(gs: &GameState, player: i32, strategy: i32, landmass: i32) -> i32 {
+	pub fn ai_num_units_with_plan_on_continent(
+		gs: &GameState,
+		player: i32,
+		strategy: i32,
+		landmass: i32,
+	) -> i32 {
 		let id = id_of(gs, player);
 		(0..=gs.unit_list.last)
 			.filter_map(|i| find_unit(gs, i))
@@ -173,24 +175,24 @@ impl Player {
 				let u = &gs.units[u];
 				u.owner == id
 					&& scenario::unit_type(gs, u.r#type).ai_strategies & bit(strategy) != 0
-					&& i32::from(gs.tiles[map::tile_at(gs, u.x, u.y)].landmass()) == landmass
+					&& i32::from(gs.tiles[map::tile_at(gs, u.x, u.y)].continent()) == landmass
 			})
 			.count() as i32
 	}
 
 	/// The tech other knows that it can research and values most (slot 0x54,
 	/// as its own research's), above none; -1 for none.
-	pub fn best_tech_from(gs: &mut GameState, player: i32, other: i32) -> i32 {
+	pub fn ai_pick_tech_to_steal(gs: &mut GameState, player: i32, other: i32) -> i32 {
 		let mut best = 0;
 		let mut best_tech = -1;
 		for t in 0..gs.scenario.tech_count {
-			if !Player::can_research(gs, player, t) {
+			if !Leader::tech_available(gs, player, t) {
 				continue;
 			}
-			if !Player::has_tech(gs, other, t) {
+			if !Leader::has_tech(gs, other, t) {
 				continue;
 			}
-			let v = Player::tech_value(gs, player, t, false, false);
+			let v = Leader::ai_tech_value(gs, player, t, false, false);
 			if v > best {
 				best = v;
 				best_tech = t;
@@ -214,16 +216,16 @@ impl Player {
 		let tiles = u32::from(gs.scenario.map.tile_count) & 0xFFFF;
 		for i in 0..tiles {
 			let half = gs.scenario.map.width >> 1;
-			let y = checked_div(i as i32, half, "Player::city_for_message");
+			let y = checked_div(i as i32, half, "Leader::city_for_message");
 			let x = (y & 1) + (i as i32 % half) * 2;
 			let at = |gs: &GameState| map::tile_at(gs, x, y);
-			if landmass != -1 && i32::from(gs.tiles[at(gs)].landmass()) != landmass {
+			if landmass != -1 && i32::from(gs.tiles[at(gs)].continent()) != landmass {
 				continue;
 			}
-			if !gs.tiles[at(gs)].has_camp(0) {
+			if !gs.tiles[at(gs)].has_barbarian_camp(0) {
 				continue;
 			}
-			let on = i32::from(gs.tiles[at(gs)].landmass());
+			let on = i32::from(gs.tiles[at(gs)].continent());
 			let city = nearest_city(
 				gs,
 				x & 0xFFFF,
@@ -240,7 +242,7 @@ impl Player {
 			{
 				continue;
 			}
-			let tribe = i32::from(gs.tiles[at(gs)].barbarian_tribe() as i16);
+			let tribe = i32::from(gs.tiles[at(gs)].barbarian_camp_id() as i16);
 			best = gs.nearest_city_distance;
 			found = city.map(|city| (city, tribe));
 		}
@@ -250,7 +252,7 @@ impl Player {
 	/// The target's city with the most stored shields toward its order, 16
 	/// times for a spaceship part and 4 times for a wonder; -1 for none
 	/// above none.
-	pub fn ai_sabotage_target(gs: &GameState, target: i32) -> i32 {
+	pub fn ai_pick_city_to_sabotage_production(gs: &GameState, target: i32) -> i32 {
 		let mut best = 0;
 		let mut found: Option<CityRef> = None;
 		for i in 0..=gs.city_list.last {
@@ -284,7 +286,11 @@ impl Player {
 	/// city; more where no unit is there and less the more units are; less
 	/// for a capital, a city with an improvement of flag 0x80 and one
 	/// celebrating, more for one in civil disorder. -1 for none above none.
-	pub fn ai_propaganda_target(gs: &mut GameState, player: i32, target: i32) -> i32 {
+	pub fn ai_pick_city_to_initiate_propaganda(
+		gs: &mut GameState,
+		player: i32,
+		target: i32,
+	) -> i32 {
 		let (id, race) = (id_of(gs, player), gs.players[player as usize].race);
 		let mut best = 0;
 		let mut found: Option<CityRef> = None;
@@ -306,7 +312,7 @@ impl Player {
 			let mut v = checked_div(
 				(size + ours) * 1000,
 				gs.nearest_city_distance,
-				"Player::ai_propaganda_target",
+				"Leader::ai_pick_city_to_initiate_propaganda",
 			);
 			let units = count_units_at(gs, x, y, 4, NONE as i32, 0, NONE as i32);
 			if units == 0 {
@@ -322,7 +328,7 @@ impl Player {
 			if c.id == player_of(gs, i32::from(c.owner)).capital {
 				v /= 2;
 			}
-			if City::count_improvements_with_flag(gs, city, PROPAGANDA_FLAG) != 0 {
+			if City::count_improvements_with_flag(gs, city, Building::RESISTS_PROPAGANDA) != 0 {
 				v = (v * 2) / 3;
 			}
 			let status = gs.cities[city].status;
@@ -341,6 +347,6 @@ impl Player {
 	}
 }
 
-fn player_of(gs: &GameState, i: i32) -> &Player {
+fn player_of(gs: &GameState, i: i32) -> &Leader {
 	player(gs, i as u32)
 }

@@ -9,8 +9,8 @@ use civ3_game::state::scenario;
 use crate::civilopedia::Civilopedia;
 use crate::dispatch;
 use crate::main::main_screen_revolution::{show_picture, tech_icon};
-use crate::main_screen::MainScreen;
-use crate::popup::Popup;
+use crate::main_screen::Console;
+use crate::popup::BasePopup;
 use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
@@ -28,7 +28,7 @@ mod source_literals {
 const NONE: i32 = -1;
 /// The popup text's flag of a network game [guess: not modal].
 const NETWORK_TEXT: u32 = 0x4000;
-/// The kinds of hut_outcome's messages.
+/// The kinds of apply_goody_hut_outcome's messages.
 const GOLD: i32 = 0;
 const MAPS: i32 = 1;
 const CITY: i32 = 2;
@@ -40,7 +40,7 @@ const BARBARIANS: i32 = 7;
 /// The Civilopedia's kind of a tech.
 const PEDIA_TECH: i32 = 6;
 
-impl MainScreen {
+impl Console {
 	/// A goody hut's outcome told to the screen's player (0x004dcaf0, cdecl
 	/// with the screen first): for the screen's player alone (asked again
 	/// before it is shown), the message of a hut's outcome at (x, y): its
@@ -61,7 +61,7 @@ impl MainScreen {
 		value: HutValue<'_>,
 		extra: i32,
 	) {
-		let mine = |cx: &UiCx<'_>| player == cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let mine = |cx: &UiCx<'_>| player == cx.ui.windows.part::<Console>(id).screen_player;
 		if !mine(cx) || !(GOLD..=BARBARIANS).contains(&kind) {
 			return;
 		}
@@ -89,7 +89,7 @@ impl MainScreen {
 		};
 		let tell = |cx: &mut UiCx<'_>, key: &[u8]| {
 			if mine(cx) {
-				MainScreen::map_message(cx, id, x, y, key, 1);
+				Console::set_message(cx, id, x, y, key, 1);
 			}
 		};
 		match kind {
@@ -135,7 +135,7 @@ impl MainScreen {
 					0
 				};
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(
+				dispatch::start_popup(
 					cx,
 					form,
 					&script,
@@ -148,7 +148,7 @@ impl MainScreen {
 				let icon = tech_icon(cx, extra);
 				show_picture(cx, form, icon, extra);
 				if mine(cx) {
-					Popup::show(cx, form, 0, None);
+					BasePopup::exec(cx, form, 0, None);
 				}
 			}
 			_ => {

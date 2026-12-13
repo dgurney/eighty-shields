@@ -2,20 +2,20 @@
 //! vtables.
 
 use civ3_base::Fields;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
 use crate::popup::GamePopup;
 use crate::windows::{ClassId, WindowClass, Windows};
 
-/// `civ3::ui::GameMenu` (vtable game_menu_vtable, 0x0066dd80; its surface's
-/// game_menu_part_vtable, 0x0066dd6c): a game popup and the menu it shows.
+/// `MainMenu` (vtable main_menu_vtable, 0x0066dd80; its surface's
+/// main_menu_part_vtable, 0x0066dd6c): a game popup and the menu it shows.
 /// Its constructor is the game popup's with its own vtables; its destructor
 /// (0x0056c590) the game popup's.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct GameMenu {
+pub struct MainMenu {
 	#[hash(skip)]
 	pub game_popup: GamePopup,
 	/// The menu shown: 0 the map's, 7 the main one.
@@ -25,11 +25,11 @@ pub struct GameMenu {
 	pub flags: u32,
 	/// The list's fonts: plain, and its two styles.
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 3],
+	pub fonts: [Option<FontRef>; 3],
 }
 
-impl WindowClass for GameMenu {
-	const CLASS: ClassId = ClassId::GameMenu;
+impl WindowClass for MainMenu {
+	const CLASS: ClassId = ClassId::MainMenu;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
 			game_popup: GamePopup::zeroed(windows, es),

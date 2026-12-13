@@ -2,36 +2,38 @@
 //! pickers and the players' records), the most players it takes, and the
 //! records put in order before the game starts.
 
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_game::net::mp_player::{self, Record};
+use civ3_game::net::mp_player::{self, PlayerData};
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::mp::{construct_sprite, destruct_sprite, human_leader, leader, set_vtables};
-use crate::mp_setup_screen::{MpSession, MpSetupSlot};
+use crate::mp_setup_screen::{NetSetupComboBox, NetSetupWindow};
 use crate::net::state::NetworkState;
-use crate::picker::{Picker, PickerRef};
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
-impl MpSetupSlot {
+impl NetSetupComboBox {
 	/// Its constructor (0x004961e0): the picker's, its vtable, and its id
 	/// 0.
-	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(MP_SETUP_SLOT_VTABLE);
-		MpSetupSlot::set_id(&mut cx.ui.windows, picker, 0);
+	pub fn construct(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		ComboBox::construct(cx, picker);
+		cx.ui.windows.pickers[picker].picker.vtable =
+			civ3_base::vtable!(NET_SETUP_COMBO_BOX_VTABLE);
+		NetSetupComboBox::set_id(&mut cx.ui.windows, picker, 0);
 	}
 
 	/// Its destructor (0x00496200): its vtable and its id 0, then the
 	/// picker's.
-	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(MP_SETUP_SLOT_VTABLE);
-		MpSetupSlot::set_id(&mut cx.ui.windows, picker, 0);
-		Picker::destruct(cx, picker);
+	pub fn destruct(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		cx.ui.windows.pickers[picker].picker.vtable =
+			civ3_base::vtable!(NET_SETUP_COMBO_BOX_VTABLE);
+		NetSetupComboBox::set_id(&mut cx.ui.windows, picker, 0);
+		ComboBox::destruct(cx, picker);
 	}
 }
 
@@ -39,43 +41,43 @@ fn vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	set_vtables(
 		cx,
 		id,
-		civ3_base::vtable!(MP_SESSION_VTABLE),
-		civ3_base::vtable!(MP_SESSION_SURFACE_VTABLE),
+		civ3_base::vtable!(NET_SETUP_WINDOW_VTABLE),
+		civ3_base::vtable!(NET_SETUP_WINDOW_SURFACE_VTABLE),
 	);
 }
 
-fn session<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
-	cx.ui.windows.part_mut::<MpSession>(id)
+fn session<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut NetSetupWindow {
+	cx.ui.windows.part_mut::<NetSetupWindow>(id)
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// Its constructor (0x00496010): its form, sprites, buttons, pickers,
 	/// surface, chat field and scroll bars, in the order of their places,
 	/// then its vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		let s = session(cx, id).clone_members();
 		for sprite in s.limits_sprites {
 			construct_sprite(cx, sprite);
 		}
-		Button::construct(cx, s.limits_button);
+		FlatButton::construct(cx, s.limits_button);
 		for picker in s.settings {
-			MpSetupSlot::construct(cx, picker);
+			NetSetupComboBox::construct(cx, picker);
 		}
-		Button::construct(cx, s.close_button);
+		FlatButton::construct(cx, s.close_button);
 		for sprite in s.sprites {
 			construct_sprite(cx, sprite);
 		}
 		cx.engine(|calls, ui| {
-			ui.windows.part_mut::<MpSession>(id).surface = Surface::new(calls);
+			ui.windows.part_mut::<NetSetupWindow>(id).unused_buffer = Buffer::new(calls);
 		});
 		for button in s.ready_buttons {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
 		for picker in s.civs.into_iter().chain(s.players) {
-			MpSetupSlot::construct(cx, picker);
+			NetSetupComboBox::construct(cx, picker);
 		}
-		TextField::construct(cx, s.chat_field);
+		EditBox::construct(cx, s.chat_field);
 		ScrollBar::construct(cx, s.messages_bar);
 		ScrollBar::construct(cx, s.rules_bar);
 		vtables(cx, id);
@@ -88,34 +90,34 @@ impl MpSession {
 		let s = session(cx, id).clone_members();
 		ScrollBar::destruct(cx, s.rules_bar);
 		ScrollBar::destruct(cx, s.messages_bar);
-		TextField::destruct(cx, s.chat_field);
+		EditBox::destruct(cx, s.chat_field);
 		for picker in s.civs.into_iter().chain(s.players).rev() {
-			MpSetupSlot::destruct(cx, picker);
+			NetSetupComboBox::destruct(cx, picker);
 		}
 		for button in s.ready_buttons.into_iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
-		let mut surface = std::mem::take(&mut session(cx, id).surface);
+		let mut surface = std::mem::take(&mut session(cx, id).unused_buffer);
 		surface.destruct(cx);
-		session(cx, id).surface = surface;
+		session(cx, id).unused_buffer = surface;
 		for sprite in s.sprites.into_iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		Button::destruct(cx, s.close_button);
+		FlatButton::destruct(cx, s.close_button);
 		for picker in s.settings.into_iter().rev() {
-			MpSetupSlot::destruct(cx, picker);
+			NetSetupComboBox::destruct(cx, picker);
 		}
-		Button::destruct(cx, s.limits_button);
+		FlatButton::destruct(cx, s.limits_button);
 		for sprite in s.limits_sprites.into_iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
-	/// Its deleting destructor, slot 0 of mp_session_vtable (0x004966d0):
+	/// Its deleting destructor, slot 0 of net_setup_window_vtable (0x004966d0):
 	/// the destructor, and the storage freed where `flags` has 1.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		MpSession::destruct(cx, id);
+		NetSetupWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -123,7 +125,7 @@ impl MpSession {
 
 	/// The same from its surface's slot 3 (0x004961d0).
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		MpSession::delete_instance(cx, id, free);
+		NetSetupWindow::delete_instance(cx, id, free);
 	}
 
 	/// Its members' handles, in the order of their places.
@@ -135,8 +137,8 @@ impl MpSession {
 			close_button: self.close_button.id,
 			sprites: std::iter::once(self.background)
 				.chain(self.ready_sprites)
-				.chain(self.unknown_sprites_25898)
-				.chain(self.unknown_sprites_2591c)
+				.chain(self.ready_mark_sprites)
+				.chain(self.player_number_sprites)
 				.collect(),
 			ready_buttons: self.ready_buttons.map(|b| b.id),
 			civs: self.civs.map(|p| p.picker),
@@ -152,12 +154,12 @@ impl MpSession {
 struct Members {
 	limits_sprites: [crate::windows::Held<civ3_engine::flc::Sprite>; 3],
 	limits_button: WindowId,
-	settings: [PickerRef; 11],
+	settings: [ComboBoxRef; 11],
 	close_button: WindowId,
 	sprites: Vec<crate::windows::Held<civ3_engine::flc::Sprite>>,
 	ready_buttons: [WindowId; 8],
-	civs: [PickerRef; 8],
-	players: [PickerRef; 8],
+	civs: [ComboBoxRef; 8],
+	players: [ComboBoxRef; 8],
 	chat_field: WindowId,
 	messages_bar: WindowId,
 	rules_bar: WindowId,
@@ -191,11 +193,11 @@ fn unplayed(kind: i32) -> bool {
 /// The records put in order before the game starts (0x00494220): the
 /// played slots before the open and closed, the scenario's players and
 /// leaders with them, or a saved game's records at their players' places.
-pub fn mp_sort_player_records(cx: &mut UiCx<'_>) {
-	let screen = cx.ui.mp_session.id;
-	let from_save = |cx: &UiCx<'_>| cx.ui.windows.part::<MpSession>(screen).from_save != 0;
+pub fn fix_player_numbers(cx: &mut UiCx<'_>) {
+	let screen = cx.ui.net_setup_window.id;
+	let from_save = |cx: &UiCx<'_>| cx.ui.windows.part::<NetSetupWindow>(screen).from_save != 0;
 	let kind = |cx: &UiCx<'_>, k: i32| cx.ui.net.record(k as u32).kind;
-	fn record<'a>(cx: &'a mut UiCx<'_>, k: i32) -> &'a mut Record {
+	fn record<'a>(cx: &'a mut UiCx<'_>, k: i32) -> &'a mut PlayerData {
 		cx.ui.net.record_mut(k as u32)
 	}
 	let leaders = |cx: &UiCx<'_>| human_leader(cx);
@@ -339,15 +341,15 @@ pub fn mp_sort_player_records(cx: &mut UiCx<'_>) {
 /// The static constructor of the global mp_session (in the C runtime's
 /// table of initialisers), and its destructor registered.
 pub fn mp_session_static_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.mp_session.id;
-	MpSession::construct(cx, id);
-	at_exit(cx, ExitDestroyer::MpSessionStaticDestroy);
+	let id = cx.ui.net_setup_window.id;
+	NetSetupWindow::construct(cx, id);
+	at_exit(cx, ExitDestroyer::NetSetupWindowStaticDestroy);
 }
 
 /// That destructor, which exit calls.
 pub fn mp_session_static_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.mp_session.id;
-	MpSession::destruct(cx, id);
+	let id = cx.ui.net_setup_window.id;
+	NetSetupWindow::destruct(cx, id);
 }
 
 /// A static object of no constructor and an empty destructor after the
@@ -362,7 +364,7 @@ pub fn mp_empty_static_destroy() {}
 /// and their destructor registered.
 pub fn mp_player_records_static_initialize(cx: &mut UiCx<'_>) {
 	for record in cx.ui.net.mp_player_record_base.iter_mut() {
-		*record = Record::new();
+		*record = PlayerData::new();
 	}
 	at_exit(cx, ExitDestroyer::MpPlayerRecordsStaticDestroy);
 }

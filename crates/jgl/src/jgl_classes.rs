@@ -7,79 +7,79 @@
 
 use civ3_base::diagnostics::{vtable_dropped_trap, vtable_purecall_trap};
 
-use crate::font::{Font, FontBase, FontHolderId, FontRef};
-use crate::graphsy::{self, EventSink, Graphsy, GraphsyBase, GraphsyRef, GrowingArray, Mode};
-use crate::object::{Holders, Object, ObjectRef};
-use crate::palette::{Palette, PaletteHolder, PaletteHolderId, PaletteRef};
+use crate::font::{FontHolderId, GsFont, JglFont, JglFontRef};
+use crate::graphsy::{self, EventSink, GraphSystem, GrowingArray, JglSystem, JglSystemRef, Mode};
+use crate::object::{GsObject, Holders, ObjectRef};
+use crate::palette::{JglPalette, JglPaletteRef, PaletteHolder, PaletteHolderId};
 use crate::rect::Rect;
-use crate::sprite::{Sprite, SpriteHolderId, SpriteRef};
+use crate::sprite::{JglSprite, JglSpriteRef, SpriteHolderId};
 use crate::state::JglState;
-use crate::surface::{EngineSurface, EngineSurfaceId, PixelAt, Surface, SurfaceRef};
+use crate::surface::{EngineBuffer, EngineBufferId, JglBuffer, JglBufferRef, PixelAt};
 
-impl Object {
+impl GsObject {
 	/// The object deleted and freed through slot 0 of its vtable, its scalar
 	/// deleting destructor: its class's, its holder found through `holders`.
-	/// jgl::object_vtable's own slot 0, which no object keeps, the
+	/// jgl::gs_object_vtable's own slot 0, which no object keeps, the
 	/// original's tables drop.
 	pub fn delete(jgl: &mut JglState, holders: &mut dyn Holders, object: ObjectRef) {
 		match object {
 			ObjectRef::Surface(surface) => {
 				let holder = jgl.surfaces.get(surface).and_then(|s| s.holder);
 				let holder = holder.and_then(|id| holders.engine_surface(id));
-				Surface::delete(jgl, surface, holder);
+				JglBuffer::delete(jgl, surface, holder);
 			}
 			ObjectRef::Sprite(sprite) => {
 				let holder = jgl.sprites.get(sprite).and_then(|s| s.holder);
 				let holder = holder.and_then(|id| holders.sprite_holder(id));
-				Sprite::delete(jgl, sprite, holder);
+				JglSprite::delete(jgl, sprite, holder);
 			}
 			ObjectRef::Palette(palette) => {
 				let holder = jgl.palettes.get(palette).and_then(|p| p.holder);
 				let holder = holder.and_then(|id| holders.palette_holder(id));
-				Palette::delete(jgl, palette, holder);
+				JglPalette::delete(jgl, palette, holder);
 			}
 			ObjectRef::Font(font) => {
 				let holder = jgl.fonts.get(font).and_then(|f| f.holder);
 				let holder = holder.and_then(|id| holders.font_holder(id));
-				Font::delete(jgl, font, holder);
+				JglFont::delete(jgl, font, holder);
 			}
 		}
 	}
 }
 
-/// jgl::surface_vtable.
-impl Surface {
-	pub fn create(
+/// jgl::jgl_buffer_vtable.
+impl JglBuffer {
+	pub fn init(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
+		surface: JglBufferRef,
 		width: u32,
 		height: u32,
 		bits: u32,
 		_flags: u32,
 	) -> u32 {
-		Self::do_create(jgl, surface, width as i32, height as i32, bits as i32)
+		Self::do_init(jgl, surface, width as i32, height as i32, bits as i32)
 	}
 
-	pub fn pixel16(&mut self, x: i32, y: i32) -> Option<PixelAt> {
-		self.pixel8(x, y)
+	pub fn get_data_16_at(&mut self, x: i32, y: i32) -> Option<PixelAt> {
+		self.get_data_8_at(x, y)
 	}
 
-	pub fn bits16(&mut self) -> Option<PixelAt> {
-		self.bits8()
+	pub fn get_data_16(&mut self) -> Option<PixelAt> {
+		self.get_data_8()
 	}
 
-	pub fn unlock(&mut self, count: u32) -> u32 {
-		self.do_unlock(count as i32) as u32
+	pub fn release_data(&mut self, count: u32) -> u32 {
+		self.do_release_data(count as i32) as u32
 	}
 
-	pub fn release_dc(&mut self, count: u32) -> u32 {
-		self.do_release_dc(count as i32) as u32
+	pub fn release_hdc(&mut self, count: u32) -> u32 {
+		self.do_release_hdc(count as i32) as u32
 	}
 
-	pub fn copy_masked_area(
+	pub fn copy_mask(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		onto: SurfaceRef,
+		surface: JglBufferRef,
+		onto: JglBufferRef,
 		x: u32,
 		y: u32,
 		to_x: u32,
@@ -104,35 +104,35 @@ impl Surface {
 		)
 	}
 
-	pub fn copy_at(
+	pub fn draw(
 		jgl: &mut JglState,
-		surface: SurfaceRef,
-		onto: Option<SurfaceRef>,
+		surface: JglBufferRef,
+		onto: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::draw(jgl, surface, onto, x as i32, y as i32, global)
+		Self::do_draw(jgl, surface, onto, x as i32, y as i32, global)
 	}
 
-	pub fn copy_keyed(&mut self, _x: u32, _y: u32, _key: u32) -> u32 {
-		graphsy::unimplemented_4()
+	pub fn draw_mono(&mut self, _x: u32, _y: u32, _colour: u32) -> u32 {
+		graphsy::unsupported_buffer_draw()
 	}
 
-	pub fn copy_blended(&mut self, _x: u32, _y: u32, _alpha: u32) -> u32 {
-		graphsy::unimplemented_4()
+	pub fn draw_dest(&mut self, _x: u32, _y: u32, _table: u32) -> u32 {
+		graphsy::unsupported_buffer_draw()
 	}
 
-	pub fn copy_shaded(&mut self, _x: u32, _y: u32, _shade: u32) -> u32 {
-		graphsy::unimplemented_4()
+	pub fn draw_multi_table_dest_16(&mut self, _x: u32, _y: u32, _table: u32) -> u32 {
+		graphsy::unsupported_buffer_draw()
 	}
 
-	pub fn copy_filtered(&mut self, _x: u32, _y: u32, _filter: u32) -> u32 {
-		graphsy::unimplemented_4()
+	pub fn draw_multi_table_dest_8(&mut self, _x: u32, _y: u32, _table: u32) -> u32 {
+		graphsy::unsupported_buffer_draw()
 	}
 
 	/// `font` is what the holder's font pointer (`Font**`) holds.
-	pub fn select_font(jgl: &mut JglState, surface: SurfaceRef, font: Option<FontRef>) {
+	pub fn select_font(jgl: &mut JglState, surface: JglBufferRef, font: Option<JglFontRef>) {
 		Self::do_select_font(jgl, surface, font);
 	}
 
@@ -148,42 +148,42 @@ impl Surface {
 		self.text_rgb(red as u8, green as u8, blue as u8);
 	}
 
-	pub fn text_out(&mut self, x: u32, y: u32, text: &[u8], length: u32) {
-		self.do_text_out(x as i32, y as i32, text, length as i32);
+	pub fn write_text(&mut self, x: u32, y: u32, text: &[u8], length: u32) {
+		self.do_write_text(x as i32, y as i32, text, length as i32);
 	}
 }
 
-/// jgl::sprite_vtable. `global` is the global palette holder
+/// jgl::jgl_sprite_vtable. `global` is the global palette holder
 /// (`JglState::global_palette_holder`), resolved by the caller.
-impl Sprite {
+impl JglSprite {
 	pub fn copy_from(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		from: Option<SpriteRef>,
-	) -> Option<SpriteRef> {
+		sprite: JglSpriteRef,
+		from: Option<JglSpriteRef>,
+	) -> Option<JglSpriteRef> {
 		Self::copy(jgl, sprite, from)
 	}
 
 	/// The palette set; the original returns it.
-	pub fn set_palette(&mut self, palette: Option<PaletteRef>) -> Option<PaletteRef> {
+	pub fn set_palette(&mut self, palette: Option<JglPaletteRef>) -> Option<JglPaletteRef> {
 		self.do_set_palette(palette)
 	}
 
-	pub fn palette(&self) -> Option<PaletteRef> {
+	pub fn palette(&self) -> Option<JglPaletteRef> {
 		self.do_get_palette()
 	}
 
-	pub fn set_key(&mut self, key: u32) {
-		self.do_set_key(key as i32);
+	pub fn set_seethru(&mut self, key: u32) {
+		self.do_set_seethru(key as i32);
 	}
 
 	/// After its pixels were used, which does nothing: 0.
-	pub fn written(&mut self, _flag: u32) -> u32 {
+	pub fn release_data(&mut self, _flag: u32) -> u32 {
 		0
 	}
 
-	pub fn bit_depth(&self) -> u32 {
-		self.do_bit_depth() as u32
+	pub fn color_depth(&self) -> u32 {
+		self.do_color_depth() as u32
 	}
 
 	pub fn pitch(&self) -> u32 {
@@ -200,67 +200,67 @@ impl Sprite {
 
 	pub fn draw(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		Self::do_draw(jgl, sprite, surface, x as i32, y as i32, palette, global)
 	}
 
-	pub fn draw_alpha(
+	pub fn draw_antialiased(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		alpha: Option<SpriteRef>,
-		under: Option<SurfaceRef>,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		alpha: Option<JglSpriteRef>,
+		under: Option<JglBufferRef>,
+		onto: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_alpha(
+		Self::do_draw_antialiased(
 			jgl, sprite, alpha, under, onto, x as i32, y as i32, palette, global,
 		)
 	}
 
-	pub fn draw_masked(
+	pub fn draw_with_alpha(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		mask: Option<SpriteRef>,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		mask: Option<JglSpriteRef>,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 	) -> u32 {
-		Self::do_draw_masked(jgl, sprite, mask, surface, x as i32, y as i32, palette)
+		Self::do_draw_with_alpha(jgl, sprite, mask, surface, x as i32, y as i32, palette)
 	}
 
-	pub fn draw_direct(
+	pub fn draw_254(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_direct(jgl, sprite, surface, x as i32, y as i32, palette, global)
+		Self::do_draw_254(jgl, sprite, surface, x as i32, y as i32, palette, global)
 	}
 
-	pub fn draw_keyed(
+	pub fn draw_mono(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		colour: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_keyed(
+		Self::do_draw_mono(
 			jgl,
 			sprite,
 			surface,
@@ -272,53 +272,53 @@ impl Sprite {
 		)
 	}
 
-	pub fn draw_shaded(
+	pub fn draw_multi_table_dest(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		table: &[u16],
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_shaded(
+		Self::do_draw_multi_table_dest(
 			jgl, sprite, surface, x as i32, y as i32, table, palette, global,
 		)
 	}
 
 	/// Its table is the shaded draw's, of 16-bit entries, which the exe
 	/// declares as bytes.
-	pub fn draw_filtered(
+	pub fn draw_16_shadows(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		table: &[u16],
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_filtered(
+		Self::do_draw_16_shadows(
 			jgl, sprite, surface, x as i32, y as i32, table, palette, global,
 		)
 	}
 
-	pub fn draw_blended_scaled(
+	pub fn draw_civ3_units_scaled(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		under: Option<SurfaceRef>,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		under: Option<JglBufferRef>,
+		onto: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		scale_x: u32,
 		scale_y: u32,
 		unit: u32,
 		shades: &[u16],
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_blended_scaled(
+		Self::do_draw_civ3_units_scaled(
 			jgl,
 			sprite,
 			under,
@@ -334,35 +334,35 @@ impl Sprite {
 		)
 	}
 
-	pub fn draw_blended(
+	pub fn draw_civ3_units(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		under: Option<SurfaceRef>,
-		onto: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		under: Option<JglBufferRef>,
+		onto: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		shades: &[u16],
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::do_draw_blended(
+		Self::do_draw_civ3_units(
 			jgl, sprite, under, onto, x as i32, y as i32, shades, palette, global,
 		)
 	}
 
 	/// Slot 0x94: the translucent draw.
-	pub fn draw_tinted(
+	pub fn draw_translucent(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		surface: Option<SurfaceRef>,
+		sprite: JglSpriteRef,
+		surface: Option<JglBufferRef>,
 		x: u32,
 		y: u32,
 		level_bits: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 		skip_last_eight: u32,
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
-		Self::draw_translucent(
+		Self::do_draw_translucent(
 			jgl,
 			sprite,
 			surface,
@@ -376,14 +376,14 @@ impl Sprite {
 	}
 }
 
-/// jgl::palette_vtable.
-impl Palette {
-	pub fn reset(&mut self) {
-		self.do_reset();
+/// jgl::jgl_palette_vtable.
+impl JglPalette {
+	pub fn init(&mut self) {
+		self.do_init();
 	}
 
-	pub fn animate(jgl: &mut JglState, _palette: PaletteRef) {
-		Self::do_animate(jgl);
+	pub fn set(jgl: &mut JglState, _palette: JglPaletteRef) {
+		Self::do_set(jgl);
 	}
 
 	pub fn get_entries(&self, out: &mut [u8], first: u32, count: u32) {
@@ -395,65 +395,65 @@ impl Palette {
 	}
 }
 
-/// jgl::font_vtable (its slots 0x04 to 0x0c are `font`'s load_font,
-/// make_font and release_font), and the object base's
-/// jgl::font_object_vtable.
-impl Font {
-	pub fn text_width(jgl: &mut JglState, font: FontRef, text: &[u8], length: u32) -> u32 {
-		Self::do_text_width(jgl, font, text, length) as u32
+/// jgl::jgl_font_vtable (its slots 0x04 to 0x0c are `font`'s init_from_file,
+/// init and close), and the object base's
+/// jgl::jgl_font_object_vtable.
+impl JglFont {
+	pub fn width(jgl: &mut JglState, font: JglFontRef, text: &[u8], length: u32) -> u32 {
+		Self::do_width(jgl, font, text, length) as u32
 	}
 }
 
-/// font_base_vtable's slots, which the original's tables drop or thunk to
+/// gs_font_vtable's slots, which the original's tables drop or thunk to
 /// graphsy's shared methods: the font's while it is constructed or
 /// destroyed.
-impl FontBase {
+impl GsFont {
 	pub fn delete_font() -> ! {
-		vtable_dropped_trap("jgl::font_base_vtable", 0x0, "interface_vtables")
+		vtable_dropped_trap("jgl::gs_font_vtable", 0x0, "interface_vtables")
 	}
 
-	pub fn load_font(_size: u32, _style: u32) -> u32 {
-		graphsy::unimplemented_4()
+	pub fn init_from_file(_size: u32, _style: u32) -> u32 {
+		graphsy::unsupported_buffer_draw()
 	}
 
-	pub fn make_font() -> ! {
-		vtable_dropped_trap("jgl::font_base_vtable", 0x8, "interface_vtables")
+	pub fn init() -> ! {
+		vtable_dropped_trap("jgl::gs_font_vtable", 0x8, "interface_vtables")
 	}
 
-	pub fn release_font() -> ! {
-		vtable_dropped_trap("jgl::font_base_vtable", 0xc, "interface_vtables")
+	pub fn close() -> ! {
+		vtable_dropped_trap("jgl::gs_font_vtable", 0xc, "interface_vtables")
 	}
 
-	pub fn text_width() -> ! {
-		vtable_dropped_trap("jgl::font_base_vtable", 0x10, "interface_vtables")
+	pub fn width() -> ! {
+		vtable_dropped_trap("jgl::gs_font_vtable", 0x10, "interface_vtables")
 	}
 }
 
-/// jgl::graphsy_vtable, whose slots are graphsy's while its vtable is its
-/// own; its base's (graphsy_base_vtable) while it is the base's.
-impl Graphsy {
-	pub fn shutdown(sink: &mut dyn EventSink, graphsy: GraphsyRef) {
-		Self::do_shutdown(sink, graphsy);
+/// jgl::jgl_system_vtable, whose slots are graphsy's while its vtable is its
+/// own; its base's (graph_system_vtable) while it is the base's.
+impl JglSystem {
+	pub fn close_app(sink: &mut dyn EventSink, graphsy: JglSystemRef) {
+		Self::do_close_app(sink, graphsy);
 	}
 
-	pub fn place_window(sink: &mut dyn EventSink, x: u32, y: u32, width: u32, height: u32) {
-		Self::do_place_window(sink, x as i32, y as i32, width as i32, height as i32);
+	pub fn set_window_pos(sink: &mut dyn EventSink, x: u32, y: u32, width: u32, height: u32) {
+		Self::do_set_window_pos(sink, x as i32, y as i32, width as i32, height as i32);
 	}
 
-	pub fn screen_to_client(sink: &mut dyn EventSink, x: &mut i32, y: &mut i32) {
-		(*x, *y) = Self::pointer(sink);
+	pub fn get_cursor_pos(sink: &mut dyn EventSink, x: &mut i32, y: &mut i32) {
+		(*x, *y) = Self::cursor_pos(sink);
 	}
 
-	pub fn set_mode_refresh(
+	pub fn init_display_with_refresh(
 		sink: &mut dyn EventSink,
-		graphsy: GraphsyRef,
+		graphsy: JglSystemRef,
 		width: u32,
 		height: u32,
 		bits: u32,
 		keep: u32,
 		wanted: u32,
 	) -> u32 {
-		Self::do_set_mode_refresh(
+		Self::do_init_display_with_refresh(
 			sink,
 			graphsy,
 			width as i32,
@@ -464,64 +464,71 @@ impl Graphsy {
 		)
 	}
 
-	pub fn modes(jgl: &mut JglState) -> &GrowingArray<Mode> {
-		Self::do_modes(jgl)
+	pub fn display_modes(jgl: &mut JglState) -> &GrowingArray<Mode> {
+		Self::do_display_modes(jgl)
 	}
 
-	pub fn switch_mode(&mut self, width: i32, height: i32) -> u32 {
-		self.do_switch_mode(width as u32, height as u32)
+	pub fn set_temporary_resolution(&mut self, width: i32, height: i32) -> u32 {
+		self.do_set_temporary_resolution(width as u32, height as u32)
 	}
 
 	/// Slot 0x74: a font made of the holder whose font pointer (`Font**`)
 	/// `holder` names.
-	pub fn make_font(jgl: &mut JglState, holder: Option<FontHolderId>) -> Option<FontRef> {
-		Self::new_font(jgl, holder)
+	pub fn get_font_data(jgl: &mut JglState, holder: Option<FontHolderId>) -> Option<JglFontRef> {
+		Self::allocate_font_data(jgl, holder)
 	}
 
-	pub fn make_palette(jgl: &mut JglState, holder: Option<PaletteHolderId>) -> Option<PaletteRef> {
-		Self::new_palette(jgl, holder)
-	}
-
-	pub fn make_surface(
+	pub fn get_palette_data(
 		jgl: &mut JglState,
-		holder: Option<EngineSurfaceId>,
-		_flags: u32,
-	) -> Option<SurfaceRef> {
-		Self::new_surface(jgl, holder)
+		holder: Option<PaletteHolderId>,
+	) -> Option<JglPaletteRef> {
+		Self::allocate_palette_data(jgl, holder)
 	}
 
-	pub fn make_sprite(
+	pub fn get_buffer_data(
+		jgl: &mut JglState,
+		holder: Option<EngineBufferId>,
+		_flags: u32,
+	) -> Option<JglBufferRef> {
+		Self::allocate_buffer_data(jgl, holder)
+	}
+
+	pub fn get_sprite_data(
 		jgl: &mut JglState,
 		holder: Option<SpriteHolderId>,
 		_flags: u32,
-	) -> Option<SpriteRef> {
-		Self::new_sprite(jgl, holder)
+	) -> Option<JglSpriteRef> {
+		Self::allocate_sprite_data(jgl, holder)
 	}
 
-	pub fn destroy_font(jgl: &mut JglState, holders: &mut dyn Holders, font: Option<FontRef>) {
+	pub fn delete_font_data(
+		jgl: &mut JglState,
+		holders: &mut dyn Holders,
+		font: Option<JglFontRef>,
+	) {
 		Self::delete_graphics_object(jgl, holders, font.map(ObjectRef::Font));
 	}
 
-	pub fn destroy_surface(
+	pub fn delete_buffer_data(
 		jgl: &mut JglState,
 		holders: &mut dyn Holders,
-		surface: Option<SurfaceRef>,
+		surface: Option<JglBufferRef>,
 	) {
 		Self::delete_graphics_object(jgl, holders, surface.map(ObjectRef::Surface));
 	}
 
-	pub fn destroy_palette(
+	pub fn delete_palette_data(
 		jgl: &mut JglState,
 		holders: &mut dyn Holders,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 	) {
 		Self::delete_graphics_object(jgl, holders, palette.map(ObjectRef::Palette));
 	}
 
-	pub fn destroy_sprite(
+	pub fn delete_sprite_data(
 		jgl: &mut JglState,
 		holders: &mut dyn Holders,
-		sprite: Option<SpriteRef>,
+		sprite: Option<JglSpriteRef>,
 	) {
 		Self::delete_graphics_object(jgl, holders, sprite.map(ObjectRef::Sprite));
 	}
@@ -535,64 +542,64 @@ impl Graphsy {
 		(*x, *y, *unit) = (sx as u32, sy as u32, su as u32);
 	}
 
-	pub fn present(
+	pub fn flip(
 		jgl: &mut JglState,
 		rect: Option<&Rect>,
-		screen: &mut dyn EngineSurface,
+		screen: &mut dyn EngineBuffer,
 		global: Option<&mut dyn PaletteHolder>,
 	) {
-		Self::do_present(jgl, rect, screen, global);
+		Self::do_flip(jgl, rect, screen, global);
 	}
 
 	pub fn screen_width(&self) -> u32 {
-		self.do_width() as u32
+		self.do_screen_width() as u32
 	}
 
 	pub fn screen_height(&self) -> u32 {
-		self.do_height() as u32
+		self.do_screen_height() as u32
 	}
 
-	pub fn is_rgb565(&self) -> u32 {
+	pub fn screen_mask(&self) -> u32 {
 		0
 	}
 
-	pub fn shutdown_fonts(jgl: &mut JglState) {
-		graphsy::close_measuring_context(jgl);
+	pub fn close_font_system(jgl: &mut JglState) {
+		graphsy::close_font_dc(jgl);
 	}
 
-	pub fn discard_keys(sink: &mut dyn EventSink) {
-		Self::do_discard_keys(sink);
+	pub fn flush_keyboard(sink: &mut dyn EventSink) {
+		Self::do_flush_keyboard(sink);
 	}
 
-	pub fn discard_mouse(sink: &mut dyn EventSink) {
-		Self::do_discard_mouse(sink);
+	pub fn flush_mouse(sink: &mut dyn EventSink) {
+		Self::do_flush_mouse(sink);
 	}
 }
 
-/// graphsy_base_vtable's slots: pure (`_purecall`), dropped by the
+/// graph_system_vtable's slots: pure (`_purecall`), dropped by the
 /// original's tables, or thunks to graphsy's shared methods.
-impl GraphsyBase {
+impl GraphSystem {
 	fn pure(slot: u32) -> ! {
-		vtable_purecall_trap("jgl::graphsy_base_vtable", slot, "_purecall")
+		vtable_purecall_trap("jgl::graph_system_vtable", slot, "_purecall")
 	}
 
 	pub fn delete_object() -> ! {
-		vtable_dropped_trap("jgl::graphsy_base_vtable", 0x0, "interface_vtables")
+		vtable_dropped_trap("jgl::graph_system_vtable", 0x0, "interface_vtables")
 	}
 
-	pub fn initialize() -> ! {
+	pub fn init_app() -> ! {
 		Self::pure(0x4)
 	}
 
-	pub fn shutdown() -> ! {
+	pub fn close_app() -> ! {
 		Self::pure(0x8)
 	}
 
-	pub fn release() -> ! {
+	pub fn cleanup_system() -> ! {
 		Self::pure(0xc)
 	}
 
-	pub fn start() -> ! {
+	pub fn show_app() -> ! {
 		Self::pure(0x10)
 	}
 
@@ -600,19 +607,19 @@ impl GraphsyBase {
 		0
 	}
 
-	pub fn instance_handle() -> u32 {
+	pub fn app_instance() -> u32 {
 		0
 	}
 
-	pub fn place_window() -> ! {
-		vtable_dropped_trap("jgl::graphsy_base_vtable", 0x28, "interface_vtables")
+	pub fn set_window_pos() -> ! {
+		vtable_dropped_trap("jgl::graph_system_vtable", 0x28, "interface_vtables")
 	}
 
-	pub fn screen_to_client() -> ! {
+	pub fn get_cursor_pos() -> ! {
 		Self::pure(0x2c)
 	}
 
-	pub fn invalidate_window() -> ! {
+	pub fn invalidate_rect() -> ! {
 		Self::pure(0x30)
 	}
 
@@ -620,63 +627,63 @@ impl GraphsyBase {
 		Self::pure(0x38)
 	}
 
-	pub fn set_mode() -> ! {
+	pub fn init_display_quick() -> ! {
 		Self::pure(0x58)
 	}
 
-	pub fn set_mode_refresh() -> ! {
+	pub fn init_display_with_refresh() -> ! {
 		Self::pure(0x5c)
 	}
 
-	pub fn keep_mode() -> ! {
+	pub fn init_display_keep_resolution() -> ! {
 		Self::pure(0x60)
 	}
 
-	pub fn change_mode() -> ! {
+	pub fn init_display() -> ! {
 		Self::pure(0x64)
 	}
 
-	pub fn modes() -> ! {
+	pub fn display_modes() -> ! {
 		Self::pure(0x68)
 	}
 
-	pub fn switch_mode() -> ! {
+	pub fn set_temporary_resolution() -> ! {
 		Self::pure(0x6c)
 	}
 
-	pub fn restore_mode() -> ! {
+	pub fn reset_temporary_resolution() -> ! {
 		Self::pure(0x70)
 	}
 
-	pub fn make_font() -> ! {
+	pub fn get_font_data() -> ! {
 		Self::pure(0x74)
 	}
 
-	pub fn make_palette() -> ! {
+	pub fn get_palette_data() -> ! {
 		Self::pure(0x78)
 	}
 
-	pub fn make_surface() -> ! {
+	pub fn get_buffer_data() -> ! {
 		Self::pure(0x7c)
 	}
 
-	pub fn make_sprite() -> ! {
+	pub fn get_sprite_data() -> ! {
 		Self::pure(0x80)
 	}
 
-	pub fn destroy_font() -> ! {
+	pub fn delete_font_data() -> ! {
 		Self::pure(0x88)
 	}
 
-	pub fn destroy_surface() -> ! {
+	pub fn delete_buffer_data() -> ! {
 		Self::pure(0x8c)
 	}
 
-	pub fn destroy_palette() -> ! {
+	pub fn delete_palette_data() -> ! {
 		Self::pure(0x90)
 	}
 
-	pub fn destroy_sprite() -> ! {
+	pub fn delete_sprite_data() -> ! {
 		Self::pure(0x94)
 	}
 
@@ -688,7 +695,7 @@ impl GraphsyBase {
 		Self::pure(0xa0)
 	}
 
-	pub fn present() -> ! {
+	pub fn flip() -> ! {
 		Self::pure(0xa4)
 	}
 
@@ -700,67 +707,67 @@ impl GraphsyBase {
 		Self::pure(0xac)
 	}
 
-	pub fn screen_bits() -> ! {
+	pub fn screen_bpp() -> ! {
 		Self::pure(0xb0)
 	}
 
-	pub fn is_rgb565() -> ! {
+	pub fn screen_mask() -> ! {
 		Self::pure(0xb4)
 	}
 
-	pub fn initialize_fonts() -> ! {
+	pub fn init_font_system() -> ! {
 		Self::pure(0xb8)
 	}
 
-	pub fn shutdown_fonts() -> ! {
+	pub fn close_font_system() -> ! {
 		Self::pure(0xbc)
 	}
 
-	pub fn init_global_palette() -> ! {
+	pub fn init_palette_system() -> ! {
 		Self::pure(0xc0)
 	}
 
-	pub fn release_global_palette() -> ! {
+	pub fn close_palette_system() -> ! {
 		Self::pure(0xc4)
 	}
 
-	pub fn pump_frame() -> ! {
+	pub fn wait_task() -> ! {
 		Self::pure(0x124)
 	}
 
-	pub fn pump_message() -> ! {
+	pub fn do_task() -> ! {
 		Self::pure(0x128)
 	}
 
-	pub fn pump_other() -> ! {
+	pub fn do_non_input() -> ! {
 		Self::pure(0x12c)
 	}
 
-	pub fn pump_paint() -> ! {
+	pub fn do_draw() -> ! {
 		Self::pure(0x130)
 	}
 
-	pub fn pump_key() -> ! {
+	pub fn do_key() -> ! {
 		Self::pure(0x134)
 	}
 
-	pub fn pump_char() -> ! {
+	pub fn do_char() -> ! {
 		Self::pure(0x138)
 	}
 
-	pub fn pump_mouse() -> ! {
+	pub fn do_mouse() -> ! {
 		Self::pure(0x13c)
 	}
 
-	pub fn discard_keys() -> ! {
+	pub fn flush_keyboard() -> ! {
 		Self::pure(0x148)
 	}
 
-	pub fn discard_mouse() -> ! {
+	pub fn flush_mouse() -> ! {
 		Self::pure(0x14c)
 	}
 
-	pub fn pump_timers() -> ! {
+	pub fn flush_timer() -> ! {
 		Self::pure(0x150)
 	}
 }

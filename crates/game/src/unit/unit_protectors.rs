@@ -1,5 +1,5 @@
-//! A unit's escorters (the record of their ids), its vtable's methods, the
-//! escortee each escorter follows, and the unit's destructors, which take
+//! A unit's protectors (the record of their ids), its vtable's methods, the
+//! protected unit each protector follows, and the unit's destructors, which take
 //! the record down with it.
 //!
 //! The ids are a std::vector<int> whose free slots hold -1.
@@ -11,34 +11,34 @@ use civ3_base::x86::wrapping_abs;
 use civ3_engine::unit_art::UnitArt;
 
 use crate::engine::dataio::{BlockBound, DataIO};
-use crate::list_classes::LIST_ITEM_VTABLE;
-use crate::map::Map;
+use crate::list_classes::TRASH_ITEM_VTABLE;
+use crate::map::Civ3World;
 use crate::object_lifetimes::{
 	destruct_dataio, member_place, place_of, read_record_at, save_tail, set_block_at,
 	write_record_at,
 };
 use crate::state::{Cx, GameState, find_unit};
-use crate::unit::{Unit, UnitEscorters, UnitRef};
+use crate::unit::{IdList, Unit, UnitRef};
 
 const FREE_SLOT: i32 = -1;
 /// The free slots a reset leaves.
 const RESET_SLOTS: u32 = 10;
-/// The distance of a new escorter that has no unit, against which a farther
+/// The distance of a new protector that has no unit, against which a farther
 /// one is replaced.
 const NO_DISTANCE: i32 = 50000;
 
-const ESCORTER_BLOCK: SavedRange = saved!(UnitEscorters, "unknown_1c", "count");
+const ID_LIST_BLOCK: SavedRange = saved!(IdList, "list_header", "count");
 
-fn id_at(e: &UnitEscorters, i: u32) -> i32 {
-	e.ids.first.as_ref().expect("the escorters' block")[i as usize]
+fn id_at(e: &IdList, i: u32) -> i32 {
+	e.ids.first.as_ref().expect("the protectors' block")[i as usize]
 }
 /// The count the record saves, the vector's size as it is now.
-fn recount(e: &mut UnitEscorters) {
+fn recount(e: &mut IdList) {
 	e.count = e.ids.size() as i32;
 }
 
 /// The vector grown to n with 0s at its end, or cut to n.
-fn resize(e: &mut UnitEscorters, n: u32) {
+fn resize(e: &mut IdList, n: u32) {
 	let size = e.ids.size();
 	if size < n {
 		let last = e.ids.last;
@@ -48,15 +48,15 @@ fn resize(e: &mut UnitEscorters, n: u32) {
 	}
 }
 
-/// The place of a unit's escorters.
-fn escorters_place(unit: UnitRef) -> BlockBound {
+/// The place of a unit's protectors.
+fn protector_ids_place(unit: UnitRef) -> BlockBound {
 	member_place(
 		place_of(unit),
-		civ3_base::original_offset!(Unit, "escorters"),
+		civ3_base::original_offset!(Unit, "protectors"),
 	)
 }
 
-impl UnitEscorters {
+impl IdList {
 	/// Slot 0: its destructor (the ids' storage freed, then the DataIO's);
 	/// the record is freed with its unit, whatever the flags.
 	pub fn delete_this(&mut self) {
@@ -64,13 +64,19 @@ impl UnitEscorters {
 		destruct_dataio(&mut self.io);
 	}
 
-	/// The IDLS record: unknown_1c and the count, then that many ids. The
+	/// The IDLS record holds the list header, the count, then that many IDs. The
 	/// count is the vector's size: each change recounts it, and the read
 	/// takes it as the ids it read.
 	pub fn write(gs: &mut GameState, unit: UnitRef, bytes: &mut [u8]) -> u32 {
-		let e = &mut gs.units[unit].escorters;
+		let e = &mut gs.units[unit].protectors;
 		let mut io = e.io;
-		let mut n = write_record_at(&mut io, escorters_place(unit), &*e, &ESCORTER_BLOCK, bytes);
+		let mut n = write_record_at(
+			&mut io,
+			protector_ids_place(unit),
+			&*e,
+			&ID_LIST_BLOCK,
+			bytes,
+		);
 		e.io = io;
 		for i in 0..e.count {
 			store(bytes, n as usize, id_at(e, i as u32));
@@ -82,13 +88,13 @@ impl UnitEscorters {
 	/// The vector is sized to the record's count, then the ids copied from
 	/// after it.
 	pub fn read(gs: &mut GameState, unit: UnitRef, bytes: &[u8]) -> u32 {
-		let e = &mut gs.units[unit].escorters;
+		let e = &mut gs.units[unit].protectors;
 		let mut io = e.io;
 		let mut n = read_record_at(
 			&mut io,
-			escorters_place(unit),
+			protector_ids_place(unit),
 			&mut *e,
-			&ESCORTER_BLOCK,
+			&ID_LIST_BLOCK,
 			bytes,
 		);
 		e.io = io;
@@ -109,8 +115,8 @@ impl UnitEscorters {
 	}
 
 	pub fn record_size(gs: &mut GameState, unit: UnitRef) -> u32 {
-		let e = &mut gs.units[unit].escorters;
-		set_block_at(&mut e.io, escorters_place(unit), &ESCORTER_BLOCK);
+		let e = &mut gs.units[unit].protectors;
+		set_block_at(&mut e.io, protector_ids_place(unit), &ID_LIST_BLOCK);
 		let n = e.io.block_record_size();
 		let count = e.count;
 		if count > 0 {
@@ -122,7 +128,7 @@ impl UnitEscorters {
 
 	/// The id is not added twice; it takes the first free slot, else one
 	/// more.
-	pub fn add(&mut self, id: i32) -> bool {
+	pub fn add_id(&mut self, id: i32) -> bool {
 		if self.ids.items().contains(&id) {
 			return false;
 		}
@@ -143,7 +149,7 @@ impl UnitEscorters {
 	}
 
 	/// Ten free slots, as the constructor and a read leave them.
-	pub fn reset(&mut self) {
+	pub fn clear_all(&mut self) {
 		resize(self, RESET_SLOTS);
 		self.ids.items_mut()[..RESET_SLOTS as usize].fill(FREE_SLOT);
 		recount(self);
@@ -151,7 +157,7 @@ impl UnitEscorters {
 
 	/// The next id after the slot at `cursor` (from the first with
 	/// `restart`), its slot left at `cursor`, -1 at the end.
-	pub fn next(&self, cursor: &mut i32, restart: bool) -> i32 {
+	pub fn next_id(&self, cursor: &mut i32, restart: bool) -> i32 {
 		if restart {
 			*cursor = -1;
 		}
@@ -175,15 +181,15 @@ impl UnitEscorters {
 		}
 	}
 
-	/// Whether a slot holds an id: the unit escorts any (0x005b21b0).
-	pub fn any(&self) -> bool {
+	/// Whether the unit has a protector (0x005b21b0).
+	pub fn any_valid(&self) -> bool {
 		self.ids.items().iter().any(|&id| id != FREE_SLOT)
 	}
 }
 
 impl Unit {
 	/// The base's destructor: the animator forgets it and its animation goes,
-	/// then its members' (its animation's, its escorters' record's) and the
+	/// then its members' (its animation's, its protectors' record's) and the
 	/// DataIO's. The unit's own destructor is the base's.
 	pub fn destruct_base(cx: &mut Cx<'_>, unit: UnitRef) {
 		{
@@ -194,11 +200,11 @@ impl Unit {
 		cx.ui.forget_unit(cx.gs, unit);
 		let Cx { gs, es, .. } = cx;
 		UnitArt::release_animation(es, &mut gs.units[unit].animation);
-		gs.units[unit].unknown_1dc = 0;
+		gs.units[unit].animating_action = 0;
 		gs.units[unit].animation.destruct(es);
 		let u = &mut gs.units[unit];
-		u.escorters.delete_this();
-		u.item_vtable = LIST_ITEM_VTABLE;
+		u.protectors.delete_this();
+		u.item_vtable = TRASH_ITEM_VTABLE;
 		destruct_dataio(&mut u.io);
 	}
 
@@ -223,16 +229,16 @@ impl Unit {
 	}
 
 	/// Whether a unit escorts it.
-	pub fn has_escorters(&self) -> bool {
-		self.escorters.any()
+	pub fn has_protectors(&self) -> bool {
+		self.protectors.any_valid()
 	}
 
-	/// Where it has the escorters it wants (the vtable's escorts_needed), the
+	/// Where it has the protectors it wants (the vtable's ai_max_num_protectors), the
 	/// new one takes the place of the farthest that is farther than the new
 	/// one (50000 for an id of no unit), which is let go and fortified; none
-	/// such, no place. The distances to its escorters are map_distance's,
+	/// such, no place. The distances to its protectors are map_distance's,
 	/// inlined. Whether it was added.
-	pub fn add_escorter(cx: &mut Cx<'_>, unit: UnitRef, id: i32) -> bool {
+	pub fn add_protector(cx: &mut Cx<'_>, unit: UnitRef, id: i32) -> bool {
 		if id == -1 {
 			return false;
 		}
@@ -244,8 +250,8 @@ impl Unit {
 			Some(a) => map.distance(gs.units[a].x, gs.units[a].y, u.x, u.y),
 			None => NO_DISTANCE,
 		};
-		let (mut farthest, mut farthest_distance, mut escorters) = (None, 0i32, 0i32);
-		for (i, &other) in u.escorters.ids.items().iter().enumerate() {
+		let (mut farthest, mut farthest_distance, mut protectors) = (None, 0i32, 0i32);
+		for (i, &other) in u.protectors.ids.items().iter().enumerate() {
 			if other == FREE_SLOT {
 				continue;
 			}
@@ -253,9 +259,9 @@ impl Unit {
 				continue;
 			};
 			let v = &gs.units[v];
-			escorters += 1;
+			protectors += 1;
 			let mut dx = wrapping_abs((v.x as u32).wrapping_sub(u.x as u32) as i32);
-			if map.wrap_flags & Map::WRAPS_X != 0 && dx > map.width / 2 {
+			if map.wrap_flags & Civ3World::WRAPS_X != 0 && dx > map.width / 2 {
 				dx = (map.width as u32).wrapping_sub(dx as u32) as i32;
 			}
 			dx = wrapping_abs(dx);
@@ -272,55 +278,55 @@ impl Unit {
 				farthest = Some(i as u32);
 			}
 		}
-		if escorters >= Unit::escorts_needed(cx.gs, unit) {
+		if protectors >= Unit::ai_max_num_protectors(cx.gs, unit) {
 			let Some(farthest) = farthest else {
 				return false;
 			};
-			let dropped_id = id_at(&cx.gs.units[unit].escorters, farthest);
-			let dropped = find_unit(cx.gs, dropped_id).expect("the farthest escorter");
-			Unit::set_escortee(cx, dropped, -1);
-			Unit::set_state(cx, dropped, Unit::FORTIFIED);
+			let dropped_id = id_at(&cx.gs.units[unit].protectors, farthest);
+			let dropped = find_unit(cx.gs, dropped_id).expect("the farthest protector");
+			Unit::set_protected_unit(cx, dropped, -1);
+			Unit::set_orders(cx, dropped, Unit::FORTIFIED);
 		}
-		cx.gs.units[unit].escorters.add(id)
+		cx.gs.units[unit].protectors.add_id(id)
 	}
 
-	/// It leaves its escortee's escorters (its slot freed, where it is in
+	/// It leaves its protected unit's protectors (its slot freed, where it is in
 	/// them at all) and escorts the new one where that takes it.
-	pub fn set_escortee(cx: &mut Cx<'_>, unit: UnitRef, id: i32) {
+	pub fn set_protected_unit(cx: &mut Cx<'_>, unit: UnitRef, id: i32) {
 		let gs = &mut *cx.gs;
-		if gs.units[unit].escortee == id {
+		if gs.units[unit].protected_unit_id == id {
 			return;
 		}
-		if let Some(old) = find_unit(gs, gs.units[unit].escortee) {
+		if let Some(old) = find_unit(gs, gs.units[unit].protected_unit_id) {
 			let this = gs.units[unit].id;
-			let e = &mut gs.units[old].escorters;
+			let e = &mut gs.units[old].protectors;
 			if let Some(slot) = e.ids.items_mut().iter_mut().find(|slot| **slot == this) {
 				*slot = FREE_SLOT;
 				recount(e);
 			}
 		}
-		gs.units[unit].escortee = -1;
-		if let Some(escortee) = find_unit(gs, id) {
+		gs.units[unit].protected_unit_id = -1;
+		if let Some(protected_unit_id) = find_unit(gs, id) {
 			let this = gs.units[unit].id;
-			if Unit::add_escorter(cx, escortee, this) {
-				cx.gs.units[unit].escortee = id;
+			if Unit::add_protector(cx, protected_unit_id, this) {
+				cx.gs.units[unit].protected_unit_id = id;
 			}
 		}
 	}
 
-	/// Each escorter is let go, then the slots reset as the vector's calls
+	/// Each protector is let go, then the slots reset as the vector's calls
 	/// cut them.
-	pub fn release_escorters(cx: &mut Cx<'_>, unit: UnitRef) {
-		// Each escorter let go frees its slot, so the slots are read anew.
+	pub fn clear_protection(cx: &mut Cx<'_>, unit: UnitRef) {
+		// Each protector let go frees its slot, so the slots are read anew.
 		let mut i = 0;
-		while let Some(&other) = cx.gs.units[unit].escorters.ids.items().get(i) {
+		while let Some(&other) = cx.gs.units[unit].protectors.ids.items().get(i) {
 			i += 1;
 			if other != FREE_SLOT
 				&& let Some(v) = find_unit(cx.gs, other)
 			{
-				Unit::set_escortee(cx, v, -1);
+				Unit::set_protected_unit(cx, v, -1);
 			}
 		}
-		cx.gs.units[unit].escorters.reset();
+		cx.gs.units[unit].protectors.clear_all();
 	}
 }

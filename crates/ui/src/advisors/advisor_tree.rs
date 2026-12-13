@@ -13,43 +13,43 @@ use civ3_engine::files::{TextReader, text_open, text_read_line};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
 use civ3_engine::graphics::snippets::{text_param_link, text_param_string};
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::biq::era::Era;
 use civ3_game::interface::Network;
 use civ3_game::net::message::{MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::{Player, Ring};
+use civ3_game::player::{Leader, TechQueue};
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{GameState, labels, player, player_mut, scenario};
 
-use crate::advisor_base::Advisor;
-use crate::advisor_tree::{PlayerRing, TechRow, TechTree, TreeRows};
-use crate::advisors::AdvisorWords;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisor_base::AdvisorChild;
+use crate::advisor_tree::{PlayerTechQueue, TechChooser, TechDisplay, TreeRows};
+use crate::advisors::AdvisorAi;
+use crate::advisors_form::AdvisorWindow;
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{Art, cut_from, draw_sprite};
 use crate::civilopedia::Civilopedia;
 use crate::civilopedia::civilopedia_entry::small_picture;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::choice_grid::popup_picture_set;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::{window_close, window_refresh};
+use crate::controls::window::{window_hide, window_redraw};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_helpers::surface_width;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::engine::window::window_tooltip::tooltip_hide;
-use crate::interface_art::ImprovementArt;
+use crate::interface_art::BuildingIcon;
 use crate::main::main_gui::clear_colour;
-use crate::main_screen::MainGui;
+use crate::main_screen::GameInterface;
 use crate::popup::popup::popup_form;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::state::UiCx;
 
 mod source_literals {
@@ -84,7 +84,7 @@ use source_literals::*;
 /// writes: Text\labels.txt.
 const TECH_LABELS_FILE: Text = crate::art::interface_art::source_literals::STR_MAIN_GUI_LABELS;
 
-/// The tree's fonts, by their places in `TechTree::fonts`.
+/// The tree's fonts, by their places in `TechChooser::fonts`.
 #[derive(Clone, Copy)]
 enum TreeFont {
 	TitleFont,
@@ -96,23 +96,23 @@ enum TreeFont {
 	HeadingFont,
 }
 
-fn tree<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TechTree {
-	cx.ui.windows.part::<TechTree>(id)
+fn tree<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TechChooser {
+	cx.ui.windows.part::<TechChooser>(id)
 }
 
-fn tree_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut TechTree {
-	cx.ui.windows.part_mut::<TechTree>(id)
+fn tree_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut TechChooser {
+	cx.ui.windows.part_mut::<TechChooser>(id)
 }
 
 /// The rows, which the tree has while it is built.
-fn rows<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a [TechRow] {
+fn rows<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a [TechDisplay] {
 	tree(cx, id)
 		.rows
 		.as_deref()
 		.expect("the tree's rows are made with its art")
 }
 
-fn rows_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut [TechRow] {
+fn rows_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut [TechDisplay] {
 	tree_mut(cx, id)
 		.rows
 		.as_deref_mut()
@@ -130,7 +130,7 @@ fn debugging(cx: &UiCx<'_>) -> bool {
 }
 
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	cx.gs.game.player_bits & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
+	cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
 }
 
 fn surface(id: WindowId) -> SurfaceAt {
@@ -148,17 +148,17 @@ fn ring_index(i: i32) -> usize {
 	i.rem_euclid(256) as usize
 }
 
-fn ring<'a>(cx: &'a UiCx<'_>, at: PlayerRing) -> &'a Ring {
+fn tech_queue<'a>(cx: &'a UiCx<'_>, at: PlayerTechQueue) -> &'a TechQueue {
 	&player(cx.gs, at.0 as u32).research_goals
 }
 
-fn ring_mut<'a>(cx: &'a mut UiCx<'_>, at: PlayerRing) -> &'a mut Ring {
+fn tech_queue_mut<'a>(cx: &'a mut UiCx<'_>, at: PlayerTechQueue) -> &'a mut TechQueue {
 	&mut player_mut(cx.gs, at.0 as u32).research_goals
 }
 
-fn tree_ring(cx: &UiCx<'_>, id: WindowId) -> PlayerRing {
+fn tree_ring(cx: &UiCx<'_>, id: WindowId) -> PlayerTechQueue {
 	tree(cx, id)
-		.ring
+		.tech_queue
 		.expect("the tree's ring is the shown player's from its showing")
 }
 
@@ -181,8 +181,8 @@ fn label_button(cx: &mut UiCx<'_>, id: WindowId, button: WindowId, era_step: i32
 	temp.append(b" ");
 	temp.append(&name);
 	let text = temp.view().to_vec();
-	Button::set_text(cx, button, Some(&text));
-	dispatch::refresh(cx, button);
+	FlatButton::set_text(cx, button, Some(&text));
+	dispatch::redraw(cx, button);
 }
 
 fn era_name(cx: &UiCx<'_>, era: i32) -> Vec<u8> {
@@ -203,7 +203,7 @@ fn step_labels(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// A player's leader's title, by government and gender.
 fn leader_title_param(cx: &mut UiCx<'_>, index: u32, p: i32) {
-	let gender = Player::leader_gender(cx.gs, p);
+	let gender = Leader::leader_gender(cx.gs, p);
 	let government = player(cx.gs, p as u32).government;
 	let title =
 		civ3_game::player::player_names::leader_title(&mut cx.rules(), government, gender).to_vec();
@@ -213,12 +213,12 @@ fn leader_title_param(cx: &mut UiCx<'_>, index: u32, p: i32) {
 /// The popup's picture: the tech's icon, which it also keeps where it has
 /// no list [guess].
 fn popup_icon(cx: &mut UiCx<'_>, popup: WindowId, icon: SpriteRef) {
-	let grid = cx.ui.windows.part::<Popup>(popup).choices_id();
-	let count = crate::choice_grid::ChoiceGridState::of(&cx.ui.windows, grid)
+	let grid = cx.ui.windows.part::<BasePopup>(popup).choices_id();
+	let count = crate::choice_grid::SpriteBoxState::of(&cx.ui.windows, grid)
 		.pictures
 		.list
 		.count;
-	cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 =
+	cx.ui.windows.part_mut::<BasePopup>(popup).inline_picture =
 		if count != 0 { None } else { Some(icon) };
 	popup_picture_set(cx, grid, Some(icon), None, 0);
 }
@@ -234,7 +234,7 @@ fn tech_icon(cx: &UiCx<'_>, id: WindowId, tech: i32) -> SpriteRef {
 fn clear_goals(cx: &mut UiCx<'_>, id: WindowId) {
 	let at = tree_ring(cx, id);
 	tree_mut(cx, id).queued = 0;
-	let ring = ring_mut(cx, at);
+	let ring = tech_queue_mut(cx, at);
 	ring.start = 0;
 	ring.count = 0;
 	ring.changed = 1;
@@ -246,9 +246,9 @@ fn clear_goals(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// What its era's buttons need after the era changed.
 fn era_changed(cx: &mut UiCx<'_>, id: WindowId) {
-	TechTree::sync_rows(cx, id);
+	TechChooser::init_techs(cx, id);
 	let advisors = cx.ui.advisors.id;
-	window_refresh(cx, advisors);
+	window_redraw(cx, advisors);
 }
 
 /// A picture's path, if it isn't the one read last into `last`.
@@ -275,26 +275,26 @@ fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: TreeFont) {
 		let t = tree(cx, id);
 		(t.fonts[font as usize], t.colours[0])
 	};
-	let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+	let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 	s.set_font(cx.es, font, None, None, None);
-	s.set_style0(colour, !0, 2, 2);
+	s.set_text_color(colour, !0, 2, 2);
 }
 
 fn decimal(v: i32) -> Vec<u8> {
 	v.to_string().into_bytes()
 }
 
-impl TechTree {
+impl TechChooser {
 	/// The tree's art, each picture read where its path changed: the era
 	/// buttons' and their arrows' (scienceNAV), the boxes of four eras, four
 	/// kinds and four states (techboxes), and the marker and its shadow.
 	pub fn load_tree_art(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, path: &[u8]| {
-			surface.read_pcx(cx, path, None, 0, 0x100, 2);
+		let mut surface = Buffer::new(cx);
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, path: &[u8]| {
+			surface.load_pcx(cx, path, None, 0, 0x100, 2);
 		};
 		let cut = |cx: &mut UiCx<'_>,
-		           surface: &Surface,
+		           surface: &Buffer,
 		           sprite: SpriteRef,
 		           x: u32,
 		           y: u32,
@@ -314,7 +314,7 @@ impl TechTree {
 			}
 			cut(cx, &surface, nav[3], 1, 0x67, 0x2c, 9, 1);
 			cut(cx, &surface, nav[4], 0x2e, 0x67, 0x2c, 9, 1);
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_TECH_BOXES), 1) {
 			read(cx, &mut surface, &path);
@@ -329,16 +329,16 @@ impl TechTree {
 					cut(cx, &surface, boxes[at + 48], x, y + 0xbe, 0xbd, 0x53, 1);
 				}
 			}
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_NON_REQUIRED), 2) {
 			read(cx, &mut surface, &path);
 			cut(cx, &surface, nav[5], 1, 1, 0x1a, 0x1a, 0);
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_NON_REQUIRED_SHADOW), 3) {
 			read(cx, &mut surface, &path);
-			let (w, h) = match surface.jgl_surface {
+			let (w, h) = match surface.jgl_buffer {
 				Some(jgl) => {
 					let s = &cx.es.jgl_state.surfaces[jgl];
 					(s.width(), s.height())
@@ -355,7 +355,7 @@ impl TechTree {
 				h.wrapping_sub(1),
 				0,
 			);
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		surface.destruct(cx);
 	}
@@ -364,11 +364,11 @@ impl TechTree {
 	/// read from the file its PediaIcons entry names (an error where it has
 	/// none), then its art.
 	pub fn build(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		tree_mut(cx, id).rows = None;
 		let techs = cx.gs.scenario.tech_count;
 		if techs != 0 {
-			let row = TechRow {
+			let row = TechDisplay {
 				off_chart: 1,
 				hovered: 0,
 				goal: 0,
@@ -380,7 +380,7 @@ impl TechTree {
 			};
 			tree_mut(cx, id).rows = Some(vec![row; techs.max(0) as usize]);
 		}
-		TechTree::count_rows(cx, id);
+		TechChooser::count_rows(cx, id);
 		if let Some(icons) = tree_mut(cx, id).icons.take() {
 			delete_sprites(cx, icons);
 		}
@@ -399,7 +399,7 @@ impl TechTree {
 				if !text_open(cx.es, Some(&list), Some(entry.view())) {
 					let line = line_or_empty(text_read_line(cx.es));
 					let path = Art::resolve(cx, &line);
-					surface.read_pcx(cx, &path, None, 0, 0x100, 2);
+					surface.load_pcx(cx, &path, None, 0, 0x100, 2);
 					let icon = tech_icon(cx, id, k);
 					cut_from(cx, icon, &surface, 0, 0, 0x20, 0x20, 1, 1);
 				} else {
@@ -413,9 +413,9 @@ impl TechTree {
 					);
 				}
 			}
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
-		TechTree::load_tree_art(cx, id);
+		TechChooser::load_tree_art(cx, id);
 		surface.destruct(cx);
 	}
 
@@ -445,7 +445,7 @@ impl TechTree {
 			let button = tree(cx, id).era_buttons[k].id;
 			let (width, height) = sprite_of(cx, nav[k]);
 			let text = tree(cx, id).labels[k * 2];
-			Button::create_button(
+			FlatButton::create_button(
 				cx,
 				button,
 				Some(text.view()),
@@ -458,28 +458,28 @@ impl TechTree {
 				0,
 			);
 			for i in 0..3 {
-				cx.ui.windows.part_mut::<Button>(button).images[i] = Some(nav[i]);
+				cx.ui.windows.part_mut::<FlatButton>(button).images[i] = Some(nav[i]);
 			}
 			let font = tree(cx, id).fonts[TreeFont::TitleFont as usize];
-			let s = &mut cx.ui.windows.part_mut::<Form>(button).surface;
+			let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(button).surface;
 			s.set_font(cx.es, font, None, None, None);
-			dispatch::refresh(cx, button);
+			dispatch::redraw(cx, button);
 			let tip = tree(cx, id).labels[k * 2 + 1];
-			Button::set_tooltip(cx, button, Some(tip.view()));
-			dispatch::close(cx, button);
+			FlatButton::set_bubble_text(cx, button, Some(tip.view()));
+			dispatch::hide(cx, button);
 		}
 		let close = tree(cx, id).close.id;
-		Button::create_button(cx, close, None, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, close, None, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let pictures = cx.ui.advisor_close_sprites;
 		for i in 0..3 {
-			cx.ui.windows.part_mut::<Button>(close).images[i] = Some(pictures[i]);
+			cx.ui.windows.part_mut::<FlatButton>(close).images[i] = Some(pictures[i]);
 		}
 		let label = game_label(cx, 0x6f0);
 		cx.es.temp_str.data_mut()[0] = 0;
 		cx.es.temp_str.append(&label);
 		let tip = cx.es.temp_str.view().to_vec();
-		Button::set_tooltip(cx, close, Some(&tip));
-		dispatch::close(cx, close);
+		FlatButton::set_bubble_text(cx, close, Some(&tip));
+		dispatch::hide(cx, close);
 	}
 
 	/// Whether it may close: not where the player must choose a tech to
@@ -497,9 +497,10 @@ impl TechTree {
 		if !is_multiplayer(cx.gs) {
 			if thief != -1 {
 				ask = tree(cx, id).stole == 0 && !all_known(cx, thief);
-			} else if ring(cx, tree_ring(cx, id)).count == 0 && !all_known(cx, shown(cx, id)) {
+			} else if tech_queue(cx, tree_ring(cx, id)).count == 0 && !all_known(cx, shown(cx, id))
+			{
 				let me = shown(cx, id);
-				ask = Player::research_income(cx.gs, me) as u32 != 0;
+				ask = Leader::total_science(cx.gs, me) as u32 != 0;
 			}
 		}
 		if ask {
@@ -508,7 +509,7 @@ impl TechTree {
 				let me = shown(cx, id);
 				leader_title_param(cx, 0, me);
 				let era = player(cx.gs, me as u32).era as u32;
-				let researcher = Scenario::researcher_name(&mut cx.rules(), era).to_vec();
+				let researcher = Scenario::wise_men_name(&mut cx.rules(), era).to_vec();
 				text_param_string(cx.es, 1, &researcher, -1, -1);
 				STR_TECH_MUST_SELECT_FOR_RESEARCH
 			} else {
@@ -524,8 +525,8 @@ impl TechTree {
 				STR_TECH_MUST_SELECT_FOR_STEALING
 			};
 			let script = cx.ui.script_path;
-			Popup::form_set_text(cx, popup, script.view(), key, -1, None, flags, None);
-			Popup::show(cx, popup, 0, None);
+			BasePopup::form_set_text(cx, popup, script.view(), key, -1, None, flags, None);
+			BasePopup::exec(cx, popup, 0, None);
 			return false;
 		}
 		if thief != -1 {
@@ -539,30 +540,30 @@ impl TechTree {
 		let at = tree_ring(cx, id);
 		let me = shown(cx, id);
 		let mut k = 0;
-		while k < ring(cx, at).count {
-			let r = ring(cx, at);
+		while k < tech_queue(cx, at).count {
+			let r = tech_queue(cx, at);
 			let tech = r.items[ring_index(r.start + k)];
-			if Player::has_tech(cx.gs, me, tech) {
-				ring_remove_at(ring_mut(cx, at), k);
+			if Leader::has_tech(cx.gs, me, tech) {
+				tech_queue_remove_cell(tech_queue_mut(cx, at), k);
 				k -= 1;
 			}
 			k += 1;
 		}
-		if ring(cx, at).count != 0 {
-			let r = ring(cx, at);
+		if tech_queue(cx, at).count != 0 {
+			let r = tech_queue(cx, at);
 			let first = r.items[ring_index(r.start)];
 			if first != player(cx.gs, me as u32).research {
-				player_mut(cx.gs, me as u32).set_research(first);
+				player_mut(cx.gs, me as u32).set_researching(first);
 			}
 		}
-		if ring(cx, at).changed == 0 {
+		if tech_queue(cx, at).changed == 0 {
 			return true;
 		}
 		if is_multiplayer(cx.gs) {
 			let p = tree(cx, id).player as i32;
-			mp_send_goals(cx, p);
+			mp_send_tech_queue_change(cx, p);
 		}
-		ring_mut(cx, at).changed = 0;
+		tech_queue_mut(cx, at).changed = 0;
 		true
 	}
 
@@ -575,36 +576,36 @@ impl TechTree {
 		let wanted = tree(cx, id).shown_player;
 		let me = cx.ui.screen_player();
 		tree_mut(cx, id).player = if wanted == !0 { me as u32 } else { wanted };
-		TechTree::count_rows(cx, id);
+		TechChooser::count_rows(cx, id);
 		let p = shown(cx, id);
-		tree_mut(cx, id).ring = Some(player_ring_of(p));
+		tree_mut(cx, id).tech_queue = Some(player_ring_of(p));
 		player_mut(cx.gs, p as u32).research_goals.changed = 0;
 		tree_mut(cx, id).era = player(cx.gs, p as u32).era as u32;
-		TechTree::read_labels(cx, id);
-		TechTree::make_buttons(cx, id);
+		TechChooser::read_labels(cx, id);
+		TechChooser::make_buttons(cx, id);
 		step_labels(cx, id);
-		TechTree::sync_rows(cx, id);
-		if dispatch::kind(cx, id) != 6 {
-			play_sound_effect(&mut cx.rules(), 0x15);
+		TechChooser::init_techs(cx, id);
+		if dispatch::advisor_type(cx, id) != 6 {
+			play_civ_sound(&mut cx.rules(), 0x15);
 			let t = tree_mut(cx, id);
 			t.advisor.said_at = milliseconds();
 			t.advisor.fading = 0;
-			let kind = dispatch::kind(cx, id);
-			AdvisorWords::advice(cx, kind);
+			let kind = dispatch::advisor_type(cx, id);
+			AdvisorAi::next_message(cx, kind);
 		}
-		dispatch::kind(cx, id) != 6
+		dispatch::advisor_type(cx, id) != 6
 	}
 
-	/// `void paint()`, slot 0x58: its era's boxes, its heading (its name in
+	/// `void on_redraw()`, slot 0x58: its era's boxes, its heading (its name in
 	/// the language's order, upper case and spread out), in debug mode the
 	/// players in the game, the era's name, its buttons and their arrows,
 	/// then the advisor's word box.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let colour = clear_colour(cx, surface(id));
-		Form::clear(cx, id, colour);
+		GraphicWindow::fill(cx, id, colour);
 		for k in 0..cx.gs.scenario.tech_count {
 			if rows(cx, id)[k as usize].off_chart == 0 {
-				TechTree::draw_box(cx, id, k);
+				TechChooser::redraw_tech(cx, id, k);
 			}
 		}
 		set_font(cx, id, TreeFont::HeadingFont);
@@ -613,7 +614,7 @@ impl TechTree {
 		// original writes on past it.
 		let mut text = FixedString::<0x104>::new();
 		let (name, country) = {
-			let advisors = cx.ui.windows.part::<AdvisorsForm>(cx.ui.advisors.id);
+			let advisors = cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id);
 			(advisors.tab_names[5], advisors.tab_names[6])
 		};
 		if cx.es.language == 4 {
@@ -645,7 +646,7 @@ impl TechTree {
 		let back_width = surface_width(cx, back);
 		copy_background(cx, id, 0, 0x15, back_width, 0x1a);
 		let shown_text = text.view().to_vec();
-		Surface::draw_text_in_rect(
+		Buffer::draw_text_in_rect(
 			cx,
 			surface(id),
 			&shown_text,
@@ -686,7 +687,7 @@ impl TechTree {
 				}
 				set_font(cx, id, TreeFont::TitleFont);
 				let shown_text = text.view().to_vec();
-				Surface::draw_text_in_rect(
+				Buffer::draw_text_in_rect(
 					cx,
 					surface(id),
 					&shown_text,
@@ -704,9 +705,9 @@ impl TechTree {
 		let era = tree(cx, id).era as i32;
 		let era_name = era_name(cx, era);
 		let width = surface_width(cx, surface(id)) as i32;
-		let height = Surface::baseline_height(cx, surface(id));
-		let text_width = Surface::text_width(cx, surface(id), Some(&era_name));
-		let half = (width - Surface::text_width(cx, surface(id), Some(&era_name)) as i32) / 2;
+		let height = Buffer::baseline_height(cx, surface(id));
+		let text_width = Buffer::text_width(cx, surface(id), Some(&era_name));
+		let half = (width - Buffer::text_width(cx, surface(id), Some(&era_name)) as i32) / 2;
 		copy_background(
 			cx,
 			id,
@@ -715,7 +716,7 @@ impl TechTree {
 			text_width,
 			height.wrapping_mul(2),
 		);
-		Surface::draw_text_centered(
+		Buffer::draw_text_centered(
 			cx,
 			surface(id),
 			&era_name,
@@ -730,9 +731,9 @@ impl TechTree {
 		};
 		let show = |cx: &mut UiCx<'_>, button: WindowId, on: bool| {
 			if on {
-				dispatch::open(cx, button, 0);
+				dispatch::show(cx, button, 0);
 			} else {
-				dispatch::close(cx, button);
+				dispatch::hide(cx, button);
 			}
 		};
 		show(cx, next_button, (tree(cx, id).era as i32) < 3);
@@ -747,7 +748,7 @@ impl TechTree {
 			let x = (sprite_of(cx, nav[0]).0 as u32).wrapping_add(0x2a0);
 			draw_sprite(cx, nav[4], surface(id), x, 0x2e4, None);
 		}
-		Advisor::paint(cx, id);
+		AdvisorChild::on_redraw(cx, id);
 	}
 
 	/// A key: in debug mode, + or = makes every tech of the era known; the
@@ -759,15 +760,15 @@ impl TechTree {
 			}
 			clear_goals(cx, id);
 			let me = shown(cx, id);
-			player_mut(cx.gs, me as u32).set_research(-1);
+			player_mut(cx.gs, me as u32).set_researching(-1);
 			for k in 0..cx.gs.scenario.tech_count {
 				if rows(cx, id)[k as usize].off_chart != 0 {
 					continue;
 				}
-				if Player::has_tech(cx.gs, me, k) {
+				if Leader::has_tech(cx.gs, me, k) {
 					continue;
 				}
-				Player::unlock_technology(&mut cx.rules(), me, k, false, 1, true);
+				Leader::tech_achieved(&mut cx.rules(), me, k, false, 1, true);
 			}
 			era_changed(cx, id);
 			return 1;
@@ -807,28 +808,28 @@ impl TechTree {
 	/// spy's tree asks whether to steal it, and does.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let popup = popup_form(cx);
-		Advisor::word_box_click(cx, id, x, y);
-		let hit = TechTree::hit(cx, id, x, y);
+		AdvisorChild::word_box_click(cx, id, x, y);
+		let hit = TechChooser::hit(cx, id, x, y);
 		if hit == -1 {
 			return;
 		}
 		tooltip_hide(cx);
-		play_sound_effect(&mut cx.rules(), 0x1e);
+		play_civ_sound(&mut cx.rules(), 0x1e);
 		let tech = hit as u32;
 		let thief_at = tree(cx, id).thief as u32;
-		let has = |cx: &UiCx<'_>| Player::has_tech(cx.gs, shown(cx, id), tech as i32);
+		let has = |cx: &UiCx<'_>| Leader::has_tech(cx.gs, shown(cx, id), tech as i32);
 		let flags = |cx: &UiCx<'_>| if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
 		let refuse = |cx: &mut UiCx<'_>, key: &[u8], directly: bool| {
 			let f = flags(cx);
 			let script = cx.ui.script_path;
 			if directly {
-				Popup::form_set_text(cx, popup, script.view(), key, -1, None, f, None);
+				BasePopup::form_set_text(cx, popup, script.view(), key, -1, None, f, None);
 			} else {
-				Popup::set_text_key(cx, popup, script.view(), key, -1, None, f);
+				BasePopup::set_text_key(cx, popup, script.view(), key, -1, None, f);
 			}
 			let icon = tech_icon(cx, id, hit);
 			popup_icon(cx, popup, icon);
-			Popup::show(cx, popup, 0, None);
+			BasePopup::exec(cx, popup, 0, None);
 		};
 		if thief_at == !0 {
 			if has(cx) {
@@ -849,15 +850,15 @@ impl TechTree {
 				.take()
 				.expect("the tree's rows are made with its art");
 			let mut queued = tree(cx, id).queued;
-			tech_row_queue(cx.gs, &mut rows, tech as usize, &mut queued, at);
+			tech_display_select(cx.gs, &mut rows, tech as usize, &mut queued, at);
 			let t = tree_mut(cx, id);
 			t.rows = Some(rows);
 			t.queued = queued;
 			let advisors = cx.ui.advisors.id;
-			window_refresh(cx, advisors);
+			window_redraw(cx, advisors);
 			return;
 		}
-		let can = |cx: &UiCx<'_>| Player::can_research(cx.gs, thief_at as i32, tech as i32);
+		let can = |cx: &UiCx<'_>| Leader::tech_available(cx.gs, thief_at as i32, tech as i32);
 		if !(can(cx) && has(cx)) {
 			let known = has(cx);
 			leader_title_param(cx, 0, thief_at as i32);
@@ -866,9 +867,9 @@ impl TechTree {
 				return;
 			}
 			let victim = shown(cx, id);
-			let title = Player::leader_title(&mut cx.rules(), victim);
+			let title = Leader::leader_title(&mut cx.rules(), victim);
 			text_param_string(cx.es, 1, &title, -1, -1);
-			let name = Player::leader_name(&mut cx.rules(), victim);
+			let name = Leader::leader_name(&mut cx.rules(), victim);
 			text_param_string(cx.es, 2, &name, -1, -1);
 			refuse(cx, STR_TECH_HAS_NOT_LEARNED, false);
 			return;
@@ -877,12 +878,12 @@ impl TechTree {
 		let ask = cx.ui.windows.make::<GamePopup>(cx.es).id;
 		GamePopup::construct(cx, ask);
 		let civilopedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, civilopedia, tech as i32, 6) as u32;
+		let link = Civilopedia::entry_index(cx.ui, civilopedia, tech as i32, 6) as u32;
 		let name = scenario::tech(cx.gs, tech as i32).name;
 		text_param_link(cx.es, 0, name.view(), link as i32);
 		leader_title_param(cx, 0, thief_at as i32);
 		let script = cx.ui.script_path;
-		Popup::set_text_key(
+		BasePopup::set_text_key(
 			cx,
 			ask,
 			script.view(),
@@ -893,29 +894,29 @@ impl TechTree {
 		);
 		let icon = tech_icon(cx, id, hit);
 		popup_icon(cx, ask, icon);
-		if Popup::show(cx, ask, 0, None) >= 0 {
+		if BasePopup::exec(cx, ask, 0, None) >= 0 {
 			let index = thief_at as i32;
 			tree_mut(cx, id).stole = 1;
 			let advisors = cx.ui.advisors.id;
-			if Window::shown(cx, advisors) != 0 && AdvisorsForm::can_close_shown(cx, advisors) {
-				dispatch::end_modal(cx, advisors);
-				window_close(cx, advisors);
+			if Window::shown(cx, advisors) != 0 && AdvisorWindow::can_close_shown(cx, advisors) {
+				dispatch::release_modal(cx, advisors);
+				window_hide(cx, advisors);
 			}
 			if player(cx.gs, index as u32).research as u32 == tech {
 				// The TECH_ACQUIRED popup (0x005625d0) names the civilization
 				// from which it stole the advance it was researching.
 				player_mut(cx.gs, index as u32).tech_acquired_pending = 1;
 				let victim = shown(cx, id);
-				let noun = Player::civ_noun(&mut cx.rules(), victim);
+				let noun = Leader::civ_noun(&mut cx.rules(), victim);
 				let thief = player_mut(cx.gs, index as u32);
 				thief.copy_tech_source(false, &noun);
 				thief.tech_acquired_second_source.data_mut()[0] = 0;
 				thief.acquired_tech = tech as i32;
 			}
 			if is_multiplayer(cx.gs) {
-				Network::unlock_technology(cx.ui, cx.gs, cx.es, index, tech as i32, 0, 1, 1);
+				Network::send_tech_achieved(cx.ui, cx.gs, cx.es, index, tech as i32, 0, 1, 1);
 			} else {
-				Player::unlock_technology(&mut cx.rules(), index, tech as i32, false, 1, true);
+				Leader::tech_achieved(&mut cx.rules(), index, tech as i32, false, 1, true);
 			}
 		}
 		GamePopup::destruct(cx, ask);
@@ -926,24 +927,24 @@ impl TechTree {
 	/// mode with the shift key, the tech made known.
 	pub fn right_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		tooltip_hide(cx);
-		let hit = TechTree::hit(cx, id, x, y);
+		let hit = TechChooser::hit(cx, id, x, y);
 		if hit == -1 {
 			return;
 		}
 		let tech = hit;
 		if civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT) && debugging(cx) {
 			let me = shown(cx, id);
-			if Player::has_tech(cx.gs, me, tech) {
+			if Leader::has_tech(cx.gs, me, tech) {
 				return;
 			}
-			Player::unlock_technology(&mut cx.rules(), me, tech, false, 1, true);
+			Leader::tech_achieved(&mut cx.rules(), me, tech, false, 1, true);
 			let advisors = cx.ui.advisors.id;
-			window_refresh(cx, advisors);
+			window_redraw(cx, advisors);
 			return;
 		}
 		let civilopedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, civilopedia, tech, 6) as u32;
-		Civilopedia::show_entry(cx, civilopedia, link as i32, true);
+		let link = Civilopedia::entry_index(cx.ui, civilopedia, tech, 6) as u32;
+		Civilopedia::view_entry(cx, civilopedia, link as i32, true);
 	}
 
 	/// A tech's tooltip, where its text is wider than its box's room: its
@@ -962,12 +963,12 @@ impl TechTree {
 		let (name, rx, ry) = (record.name, record.x, record.y);
 		cstr::append(tip.data_mut(), name.view());
 		let me = shown(cx, id);
-		if tree(cx, id).thief as u32 == !0 && Player::can_research(cx.gs, me, index as i32) {
+		if tree(cx, id).thief as u32 == !0 && Leader::tech_available(cx.gs, me, index as i32) {
 			let now = rows(cx, id)[index as usize];
 			if now.goal == 0 || now.order == 1 {
 				cstr::append(tip.data_mut(), b" ");
 				cstr::append(tip.data_mut(), b"(");
-				Player::research_turns_text(
+				Leader::tech_turns_left_string(
 					&mut cx.rules(),
 					me,
 					tip.data_mut(),
@@ -990,7 +991,7 @@ impl TechTree {
 			2
 		};
 		const ROOM: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
-		let wide = Surface::text_width(cx, surface(id), Some(tip.view())) as i32;
+		let wide = Buffer::text_width(cx, surface(id), Some(tip.view())) as i32;
 		if wide + 10 <= ROOM[style as usize] {
 			return;
 		}
@@ -1011,12 +1012,12 @@ impl TechTree {
 	/// with the science advisor's word on it where the player may research
 	/// it (or in debug mode), the last one put back; the tabs lit.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_move(cx, x, y);
-		let hit = TechTree::hit(cx, id, x, y);
+		AdvisorChild::word_box_move(cx, x, y);
+		let hit = TechChooser::hit(cx, id, x, y);
 		let mark = |cx: &mut UiCx<'_>, tech: i32, on: u8| {
 			rows_mut(cx, id)[tech as usize].hovered = on;
-			TechTree::draw_box(cx, id, tech);
-			Form::blit(cx, id);
+			TechChooser::redraw_tech(cx, id, tech);
+			GraphicWindow::blit(cx, id);
 		};
 		if hit != tree(cx, id).hovered {
 			tooltip_hide(cx);
@@ -1026,7 +1027,7 @@ impl TechTree {
 			}
 			if hit != -1 {
 				let me = shown(cx, id);
-				if Player::can_research(cx.gs, me, hit) || debugging(cx) {
+				if Leader::tech_available(cx.gs, me, hit) || debugging(cx) {
 					let temp = &mut cx.es.temp_str;
 					temp.data_mut()[0] = 0;
 					temp.append(b"SCIENCEADVICETECH");
@@ -1035,18 +1036,18 @@ impl TechTree {
 					let t = tree_mut(cx, id);
 					t.advisor.said_at = milliseconds();
 					t.advisor.fading = 0;
-					let kind = dispatch::kind(cx, id);
-					AdvisorWords::say_key(cx, kind, &key);
-					window_refresh(cx, id);
+					let kind = dispatch::advisor_type(cx, id);
+					AdvisorAi::set_message(cx, kind, &key);
+					window_redraw(cx, id);
 				}
-				TechTree::describe(cx, id, hit);
-				play_sound_effect(&mut cx.rules(), 0xf);
+				TechChooser::describe(cx, id, hit);
+				play_civ_sound(&mut cx.rules(), 0xf);
 				mark(cx, hit, 1);
 			}
 			tree_mut(cx, id).hovered = hit;
 		}
 		let advisors = cx.ui.advisors.id;
-		AdvisorsForm::hover_tabs(cx, advisors, x, y);
+		AdvisorWindow::hover_tabs(cx, advisors, x, y);
 	}
 
 	/// Its buttons: the close passed to its parent's button 0; the era
@@ -1059,13 +1060,13 @@ impl TechTree {
 				.window(id)
 				.parent
 				.expect("the tech tree is the advisors' form's");
-			dispatch::invoke_button(cx, parent, 0);
+			dispatch::on_button_clicked(cx, parent, 0);
 			return;
 		}
 		if button != 0 && button != 1 {
 			return;
 		}
-		play_sound_effect(&mut cx.rules(), 0xc);
+		play_civ_sound(&mut cx.rules(), 0xc);
 		let era = tree(cx, id).era;
 		let limit = if button == 0 {
 			0
@@ -1081,7 +1082,7 @@ impl TechTree {
 			step_labels(cx, id);
 			era_changed(cx, id);
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// Its icons and rows freed.
@@ -1100,7 +1101,7 @@ impl TechTree {
 		t.advisor.faded_at = 0;
 		t.advisor.fade = 0;
 		t.advisor.fading = 0;
-		// RGB555's colours: the original asks jgl's IsRGB565 (slot 0xb4) for
+		// RGB555's colours: the original asks `JGLSys::screen_mask` (slot 0xb4) for
 		// each, even black, which answers 0 (jgl's surface format).
 		t.hover_colour = 0x80005960;
 		t.colours[0] = 0x80000000;
@@ -1129,7 +1130,7 @@ impl TechTree {
 	/// (0x005a71a0) Its rows for the era shown: each tech's row cleared, on
 	/// the chart where it is of the era and the player may reach it; then
 	/// the goals marked by their order in the player's ring.
-	pub fn sync_rows(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn init_techs(cx: &mut UiCx<'_>, id: WindowId) {
 		let count = cx.gs.scenario.tech_count;
 		let (player_shown, era) = (tree(cx, id).player, tree(cx, id).era);
 		for t in 0..count {
@@ -1142,18 +1143,18 @@ impl TechTree {
 			row.player = player_shown;
 			row.rows = Some(TreeRows);
 			let tech_era = scenario::tech(cx.gs, t).era;
-			if tech_era == era as i32 && Player::tech_reachable(cx.gs, player_shown as i32, t) {
+			if tech_era == era as i32 && Leader::can_get_tech(cx.gs, player_shown as i32, t) {
 				rows_mut(cx, id)[t as usize].off_chart = 0;
 			}
 		}
 		// The goals, by their order in the player's ring.
 		let at = tree_ring(cx, id);
-		if ring(cx, at).count == 0 {
+		if tech_queue(cx, at).count == 0 {
 			return;
 		}
 		let mut k = 0;
-		while k < ring(cx, at).count {
-			let r = ring(cx, at);
+		while k < tech_queue(cx, at).count {
+			let r = tech_queue(cx, at);
 			let tech = r.items[ring_index(r.start + k)];
 			if tech >= 0 && tech < count {
 				let row = &mut rows_mut(cx, id)[tech as usize];
@@ -1181,7 +1182,7 @@ impl TechTree {
 					if scenario::unit_type(cx.gs, u).base_type != -1 {
 						continue;
 					}
-					if Player::may_build_unit_type(cx.gs, shown_player as i32, u)
+					if Leader::may_build_unit_type(cx.gs, shown_player as i32, u)
 						&& scenario::unit_type(cx.gs, u).required_tech == t
 					{
 						n += 1;
@@ -1250,7 +1251,7 @@ impl TechTree {
 				&& py >= 0
 				&& py < j.height() as i32
 				&& pixels[(j.pitch() * py as u32 + px as u32) as usize] != 0xff;
-			cx.es.jgl_state.sprites[jgl].written(1);
+			cx.es.jgl_state.sprites[jgl].release_data(1);
 			if over {
 				return t;
 			}
@@ -1284,11 +1285,11 @@ impl TechTree {
 		if !crossed {
 			return;
 		}
-		// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4) for each
+		// Red, RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4) for each
 		// line, which answers 0 (jgl's surface format).
 		const RED: u32 = 0x80007c00;
-		let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-		s.draw_line(
+		let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+		s.line(
 			cx.es,
 			x as u32,
 			y as u32,
@@ -1296,7 +1297,7 @@ impl TechTree {
 			(y + 0x1f) as u32,
 			RED,
 		);
-		s.draw_line(
+		s.line(
 			cx.es,
 			x as u32,
 			(y + 0x1f) as u32,
@@ -1308,10 +1309,10 @@ impl TechTree {
 
 	/// (0x005a7f20) A box's icons: the tech's, then what it brings, as many
 	/// as the box has room for, six at most.
-	pub fn draw_icons(cx: &mut UiCx<'_>, id: WindowId, tech: i32, place: &UiRect) {
+	pub fn redraw_icons(cx: &mut UiCx<'_>, id: WindowId, tech: i32, place: &UiRect) {
 		// The surface a unit's own picture is read into, where the original's
 		// frame has it.
-		let mut picture_surface = Surface::new(cx);
+		let mut picture_surface = Buffer::new(cx);
 		let icon = tech_icon(cx, id, tech);
 		draw_sprite(
 			cx,
@@ -1324,7 +1325,7 @@ impl TechTree {
 		let mut slot = 0;
 		let room = |cx: &UiCx<'_>, slot: i32| slot < rows(cx, id)[tech as usize].units && slot < 6;
 		let icon = |cx: &mut UiCx<'_>, slot: &mut i32, sprite: Option<SpriteRef>, crossed: bool| {
-			TechTree::draw_icon(cx, id, sprite, place, *slot, tech, crossed);
+			TechChooser::draw_icon(cx, id, sprite, place, *slot, tech, crossed);
 			*slot += 1;
 		};
 		// The units of their own that the shown player may build: their
@@ -1338,7 +1339,7 @@ impl TechTree {
 				continue;
 			}
 			let shown_player = shown(cx, id);
-			if !Player::may_build_unit_type(cx.gs, shown_player, u) {
+			if !Leader::may_build_unit_type(cx.gs, shown_player, u) {
 				continue;
 			}
 			let unit_type = scenario::unit_type(cx.gs, u);
@@ -1348,7 +1349,7 @@ impl TechTree {
 			let unit_icon = unit_type.icon;
 			let picture = |cx: &mut UiCx<'_>| {
 				let civilopedia = cx.ui.civilopedia.id;
-				let link = Civilopedia::linked_entry(cx.ui, civilopedia, u, 9) as u32;
+				let link = Civilopedia::entry_index(cx.ui, civilopedia, u, 9) as u32;
 				small_picture(cx, civilopedia, link as i32)
 			};
 			if picture(cx).first().copied().unwrap_or(0) == 0 {
@@ -1364,7 +1365,7 @@ impl TechTree {
 			let sprite = cx.es.sprites.insert(Sprite::new());
 			let name = picture(cx);
 			let path = Art::resolve(cx, &name);
-			picture_surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+			picture_surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 			let height = surface_height_of(cx, &picture_surface);
 			let width = surface_width_of(cx, &picture_surface);
 			crate::art_loader::copy_from(
@@ -1398,7 +1399,7 @@ impl TechTree {
 				break;
 			}
 			if scenario::building(cx.gs, b).required_tech == tech {
-				let sprite = ImprovementArt::load_icon(cx, b, owner, false);
+				let sprite = BuildingIcon::get_sprite(cx, b, owner, false);
 				icon(cx, &mut slot, Some(sprite), false);
 			}
 		}
@@ -1407,8 +1408,8 @@ impl TechTree {
 		if room(cx, slot) {
 			for j in 0..13 {
 				if worker_job_tech(cx.gs, j) == tech {
-					let gui = cx.ui.main_gui();
-					let sprite = cx.ui.windows.part::<MainGui>(gui).job_icon(j);
+					let gui = cx.ui.game_interface();
+					let sprite = cx.ui.windows.part::<GameInterface>(gui).terraform_icon(j);
 					icon(cx, &mut slot, sprite, false);
 				}
 			}
@@ -1416,7 +1417,7 @@ impl TechTree {
 		if room(cx, slot) {
 			for b in 0..built {
 				if scenario::building(cx.gs, b).obsolete_by == tech {
-					let sprite = ImprovementArt::load_icon(cx, b, owner, false);
+					let sprite = BuildingIcon::get_sprite(cx, b, owner, false);
 					icon(cx, &mut slot, Some(sprite), true);
 				}
 			}
@@ -1430,7 +1431,7 @@ impl TechTree {
 	/// where it is flagged 0x20000, and its text: its goal's number, its
 	/// name, in debug mode the players that know it, and its turns; cut
 	/// with an ellipsis to its room but in debug mode.
-	pub fn draw_box(cx: &mut UiCx<'_>, id: WindowId, tech: i32) {
+	pub fn redraw_tech(cx: &mut UiCx<'_>, id: WindowId, tech: i32) {
 		let row = rows(cx, id)[tech as usize];
 		if row.off_chart != 0 {
 			return;
@@ -1458,8 +1459,8 @@ impl TechTree {
 			bottom: top + h,
 		};
 		let me = tree(cx, id).player as i32;
-		let has = |cx: &UiCx<'_>, p: i32| Player::has_tech(cx.gs, p, tech);
-		let researchable = |cx: &UiCx<'_>, p: i32| Player::can_research(cx.gs, p, tech);
+		let has = |cx: &UiCx<'_>, p: i32| Leader::has_tech(cx.gs, p, tech);
+		let researchable = |cx: &UiCx<'_>, p: i32| Leader::tech_available(cx.gs, p, tech);
 		// Its box by what the player knows of it, in the colour its text
 		// takes.
 		#[derive(PartialEq)]
@@ -1502,10 +1503,10 @@ impl TechTree {
 		let colour = tree(cx, id).colours[colour];
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.set_style0(colour, !0, 2, 2);
-		TechTree::draw_icons(cx, id, tech, &place);
+			.set_text_color(colour, !0, 2, 2);
+		TechChooser::redraw_icons(cx, id, tech, &place);
 		// The font: the one researched, and the marker of a tech flagged
 		// 0x20000.
 		let flagged = flags & 0x20000 == 0x20000;
@@ -1517,7 +1518,7 @@ impl TechTree {
 			(false, false) => TreeFont::TechFont,
 		};
 		let font = tree(cx, id).fonts[font as usize];
-		let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+		let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 		s.set_font(cx.es, font, None, None, None);
 		if flagged {
 			const MARKER_X: [i32; 4] = [0x58, 0x91, 0x91, 0xac];
@@ -1528,8 +1529,8 @@ impl TechTree {
 			draw_sprite(cx, nav[5], surface(id), mx, my, None);
 			let shade = cx.gs.scenario.explosion_palette.clone().unwrap_or_default();
 			crate::main::main_gui::sprite_onto(cx, nav[6], surface(id), |calls, s, d| {
-				s.draw_filtered(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+				s.draw_16_shadows(
+					civ3_engine::pcx::BufferOwner::es(calls),
 					Some(d),
 					mx,
 					my,
@@ -1561,21 +1562,20 @@ impl TechTree {
 		if thief == -1 && researchable(cx, me) && (row.goal == 0 || row.order == 1) {
 			temp.append(b" ");
 			temp.append(b"(");
-			Player::research_turns_text(&mut cx.rules(), me, temp.data_mut(), tech, true);
+			Leader::tech_turns_left_string(&mut cx.rules(), me, temp.data_mut(), tech, true);
 			temp.append(b")");
 		}
 		if row.hovered != 0 {
 			let colour = tree(cx, id).hover_colour;
 			cx.ui
 				.windows
-				.part_mut::<Form>(id)
+				.part_mut::<GraphicWindow>(id)
 				.surface
-				.set_style0(colour, !0, 2, 2);
+				.set_text_color(colour, !0, 2, 2);
 		}
 		// Cut to the room with an ellipsis, but in debug mode.
-		let width = |cx: &mut UiCx<'_>, text: &[u8]| {
-			Surface::text_width(cx, surface(id), Some(text)) as i32
-		};
+		let width =
+			|cx: &mut UiCx<'_>, text: &[u8]| Buffer::text_width(cx, surface(id), Some(text)) as i32;
 		let text = temp.view().to_vec();
 		if !debugging(cx) && width(cx, &text) + 0xa > room {
 			let mut cut_text = FixedString::<0x100>::new();
@@ -1606,7 +1606,7 @@ impl TechTree {
 		}
 		*cx.es.temp_str = temp;
 		let text = temp.view().to_vec();
-		Surface::draw_text(
+		Buffer::draw_text(
 			cx,
 			surface(id),
 			&text,
@@ -1618,9 +1618,13 @@ impl TechTree {
 
 	/// The tree's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(TECH_TREE_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(TECH_TREE_PART_VTABLE),
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(TECH_CHOOSER_VTABLE);
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(TECH_CHOOSER_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -1630,8 +1634,8 @@ impl TechTree {
 	/// 0x28e4), and its vtables; its texts empty, its rows' dwords none, its
 	/// pointers null.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Advisor::construct(cx, id);
-		TechTree::set_class(cx, id);
+		AdvisorChild::construct(cx, id);
+		TechChooser::set_class(cx, id);
 		let (buttons, sprites) = {
 			let t = tree(cx, id);
 			let buttons = [t.era_buttons[0].id, t.era_buttons[1].id, t.close.id];
@@ -1639,7 +1643,7 @@ impl TechTree {
 			(buttons, sprites)
 		};
 		for button in buttons {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
 		for sprite in sprites {
 			cx.es.sprites[sprite] = Sprite::new();
@@ -1662,14 +1666,14 @@ impl TechTree {
 		t.target_city = None;
 		t.queued = 0;
 		t.rows = None;
-		t.ring = None;
+		t.tech_queue = None;
 		t.icons = None;
 	}
 
 	/// Its destructor: its icons and rows freed, then its members'
 	/// destructors and the advisors' base's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		TechTree::set_class(cx, id);
+		TechChooser::set_class(cx, id);
 		if let Some(icons) = tree_mut(cx, id).icons.take() {
 			delete_sprites(cx, icons);
 		}
@@ -1686,15 +1690,15 @@ impl TechTree {
 			cx.es.sprites[sprite] = lent;
 		}
 		for &button in buttons.iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
-		Advisor::destruct(cx, id);
+		AdvisorChild::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		TechTree::destruct(cx, id);
+		TechChooser::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -1703,7 +1707,7 @@ impl TechTree {
 	/// `void delete_owned(uint32_t)`: the same through its surface's
 	/// vtable.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		TechTree::delete_instance(cx, id, free);
+		TechChooser::delete_instance(cx, id, free);
 	}
 }
 
@@ -1716,15 +1720,15 @@ fn worker_job_tech(gs: &GameState, job: i32) -> i32 {
 	jobs[job as usize].required_tech
 }
 
-fn surface_width_of(cx: &UiCx<'_>, surface: &Surface) -> u32 {
+fn surface_width_of(cx: &UiCx<'_>, surface: &Buffer) -> u32 {
 	surface
-		.jgl_surface
+		.jgl_buffer
 		.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].width())
 }
 
-fn surface_height_of(cx: &UiCx<'_>, surface: &Surface) -> u32 {
+fn surface_height_of(cx: &UiCx<'_>, surface: &Buffer) -> u32 {
 	surface
-		.jgl_surface
+		.jgl_buffer
 		.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].height())
 }
 
@@ -1734,7 +1738,7 @@ fn copy_background(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, width: u32, 
 	let back = SurfaceAt::Form(cx.ui.advisors.id);
 	cx.with_surfaces(back, surface(id), |calls, from, onto| {
 		from.copy_same_area(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+			civ3_engine::pcx::BufferOwner::es(calls),
 			Some(onto),
 			x,
 			y,
@@ -1744,8 +1748,9 @@ fn copy_background(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, width: u32, 
 	});
 }
 
-/// The goal at `index` of the ring taken out, the rest moved up.
-pub fn ring_remove_at(ring: &mut Ring, index: i32) {
+/// `Queue_1K<int>::removeCell` shifts the following goals, including the
+/// cell after the last goal, before decrementing the count.
+pub fn tech_queue_remove_cell(ring: &mut TechQueue, index: i32) {
 	let mut k = index;
 	while k < ring.count {
 		ring.items[ring_index(ring.start + k)] = ring.items[ring_index(ring.start + k + 1)];
@@ -1758,26 +1763,26 @@ pub fn ring_remove_at(ring: &mut Ring, index: i32) {
 /// A tech's row made a goal, after its prerequisites' rows (which the
 /// rows' own `rows` names, the tree's), where its player does not know it:
 /// the tech added to the ring and its order the count of goals made.
-pub fn tech_row_queue(
+pub fn tech_display_select(
 	gs: &mut GameState,
-	rows: &mut [TechRow],
+	rows: &mut [TechDisplay],
 	row: usize,
 	order: &mut u32,
-	ring: PlayerRing,
+	ring: PlayerTechQueue,
 ) {
 	if rows[row].goal != 0 {
 		return;
 	}
 	let tech = rows[row].tech;
 	let p = rows[row].player as i32;
-	if Player::has_tech(gs, p, tech as i32) {
+	if Leader::has_tech(gs, p, tech as i32) {
 		return;
 	}
 	rows[row].goal = 1;
 	for k in 0..4 {
 		let need = scenario::tech(gs, tech as i32).prerequisites[k];
 		if need != -1 {
-			tech_row_queue(gs, rows, need as usize, order, ring);
+			tech_display_select(gs, rows, need as usize, order, ring);
 		}
 	}
 	let r = &mut player_mut(gs, ring.0 as u32).research_goals;
@@ -1788,39 +1793,46 @@ pub fn tech_row_queue(
 	rows[row].order = *order as i32;
 }
 
-/// The player's research goals sent to the others (mp_send_goals,
+/// The player's research goals sent to the others (mp_send_tech_queue_change,
 /// 0x00471790), where the session has others to tell: the message of kind
 /// 0x14, with the player, the ring's type word (its original vtable), its
 /// start, count and items.
-pub fn mp_send_goals(cx: &mut UiCx<'_>, p: i32) {
+pub fn mp_send_tech_queue_change(cx: &mut UiCx<'_>, p: i32) {
 	let goals = player(cx.gs, p as u32).research_goals.clone();
 	let mut head = MessageHead::default();
-	crate::net::message::make(cx, &mut head, MessageKind::Goals, 0x444, 0, TO_ALL);
+	crate::net::message::make(
+		cx,
+		&mut head,
+		MessageKind::TechQueueChange,
+		0x444,
+		0,
+		TO_ALL,
+	);
 	// The message's body past its head: the player (0x30), the ring's type
 	// (0x34), its changed byte and padding (0x38), its start (0x3c), its
 	// count (0x40) and its items (0x44).
 	let mut body = Vec::with_capacity(0x414);
 	body.extend_from_slice(&p.to_le_bytes());
-	body.extend_from_slice(&civ3_base::symbols::globals::RING_VTABLE.to_le_bytes());
+	body.extend_from_slice(&civ3_base::symbols::globals::TECH_QUEUE_VTABLE.to_le_bytes());
 	body.extend_from_slice(&[1, 0, 0, 0]);
 	body.extend_from_slice(&goals.start.to_le_bytes());
 	body.extend_from_slice(&goals.count.to_le_bytes());
 	for item in goals.items.iter() {
 		body.extend_from_slice(&item.to_le_bytes());
 	}
-	if cx.gs.mp_object.started() {
+	if cx.gs.mp_peer.started() {
 		crate::net::layer_state::message_send(cx, 0, &mut head, &body, 8);
 	}
 }
 
-/// A player's research goals (`Player::research_goals`).
-pub fn player_ring_of(player: i32) -> PlayerRing {
-	PlayerRing(player)
+/// A player's research goals (`Leader::research_goals`).
+pub fn player_ring_of(player: i32) -> PlayerTechQueue {
+	PlayerTechQueue(player)
 }
 
 /// The static tree's constructor, and its exit destructor registered.
 pub fn tech_tree_static_init(cx: &mut UiCx<'_>) {
-	let tree = cx.ui.tech_tree.id;
-	TechTree::construct(cx, tree);
-	at_exit(cx, ExitDestroyer::TechTreeStaticDestruct);
+	let tree = cx.ui.tech_chooser.id;
+	TechChooser::construct(cx, tree);
+	at_exit(cx, ExitDestroyer::TechChooserStaticDestruct);
 }

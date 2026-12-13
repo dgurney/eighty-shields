@@ -15,12 +15,12 @@
 //! sounds' flags); its whole paint past the last phase, the close box plain
 //! and lit; and its mouse and keys.
 //! - `replay`: the replay screen's map view laid out at 426 by 202, then
-//! each turn of the log drawn on it (replay_draw_turn, the screen not
+//! each turn of the log drawn on it (play_turn_forward, the screen not
 //! shown, so that no entry is listed): the territory's and the drawn
 //! surfaces' pixels after each, folded, the last ones and the founded
 //! cities' tiles kept; then the last three turns undone quietly; then the
-//! screen set up (ReplayScreen::set_up) and from the first turn on each
-//! turn's date (add_date) and each of its entries' rows (list_entry): the
+//! screen set up (ReplayScreen::init) and from the first turn on each
+//! turn's date (say_date) and each of its entries' rows (decipher_string): the
 //! text buffer after each, folded, the rows listed and the screen's place;
 //! then, back on the last turn, its paint as listed, with play under the
 //! mouse and playing, and with the culture's histograph chosen. Each save
@@ -29,7 +29,7 @@
 //! - `setup`: a player setup screen (made as the game's setup makes it)
 //! given what its art's load gives it but the art: its fonts, a surface of
 //! the screen's size, its hit map, its choices from the new game's
-//! settings, its lists (PlayerSetup::list_civs, and with a human leader
+//! settings, its lists (PlayerSetup::init_opponents, and with a human leader
 //! make_civ_list and count_civs) and rules (read_rules); its paint (its
 //! surface's and hit map's pixels); a move and a left click on the first
 //! place of each spot of its hit map but the custom leader's (its choices
@@ -50,9 +50,9 @@ use std::path::Path;
 use civ3_base::F32;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_core::hash::{FNV_BASIS, fnv1a64};
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::replay::Replay;
+use civ3_game::replay::ReplaySystem;
 use civ3_game::state::scenario;
 
 use crate::art::scenario_art::unit_art_load_palettes;
@@ -60,14 +60,14 @@ use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::controls::interface_start_up::interface_start_up;
 use crate::controls::ui_styles::font_get;
 use crate::end_screens::RankView;
-use crate::engine::form::{Form, SurfaceAt};
-use crate::map_view::MapView;
+use crate::engine::form::{GraphicWindow, SurfaceAt};
+use crate::map_view::MiniMap;
 use crate::palace_view::{PalaceIndex, PalaceView};
 use crate::player_setup::PlayerSetup;
 use crate::replay_screen::ReplayScreen;
-use crate::screens::replay_draw::{replay_draw_turn, replay_undraw_turn};
+use crate::screens::replay_draw::{play_turn_forward, play_turn_reverse};
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 /// Saves tested for each part, in expected-output order.
 const PARTS: [(&str, &[&str]); 4] = [
@@ -121,7 +121,7 @@ fn digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> String {
 }
 
 fn pixel(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32) -> u32 {
-	cx.with_surface(at, |calls, s| s.pixel(calls.es(), x, y))
+	cx.with_surface(at, |calls, s| s.get_pixel(calls.es(), x, y))
 }
 
 /// The palace part of a save.
@@ -137,7 +137,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	v.palace = Some(PalaceIndex(p));
 	v.reset_style();
 	v.style = group;
-	let r = PalaceView::load(cx, id);
+	let r = PalaceView::load_art(cx, id);
 	let v = cx.ui.windows.part::<PalaceView>(id);
 	let mut line = format!(
 		"{save} load={r} most={} style={} counts",
@@ -154,7 +154,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	PalaceView::command(cx, id, style);
 	let surface = SurfaceAt::Engine(cx.ui.windows.part::<PalaceView>(id).surface.0);
 	out.push(format!("{save} choices={}", digest(cx, surface)));
-	PalaceView::paint(cx, id);
+	PalaceView::on_redraw(cx, id);
 	out.push(format!("{save} paint={}", digest(cx, SurfaceAt::Form(id))));
 	// The first part to choose, from the top left.
 	let mut first = None;
@@ -170,7 +170,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		PalaceView::hover_at(cx, id, px, py);
 		let hover = cx.ui.windows.part::<PalaceView>(id).hover;
 		out.push(format!("{save} at {px},{py} hover={hover}"));
-		PalaceView::paint(cx, id);
+		PalaceView::on_redraw(cx, id);
 		out.push(format!(
 			"{save} hovered={}",
 			digest(cx, SurfaceAt::Form(id))
@@ -183,7 +183,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			"{save} clicked levels={}/{} built={} parts={:?} hover={hover} choices={choices}",
 			palace.levels_to_build, palace.levels_built, palace.built, palace.parts
 		));
-		PalaceView::paint(cx, id);
+		PalaceView::on_redraw(cx, id);
 		out.push(format!(
 			"{save} repaint={}",
 			digest(cx, SurfaceAt::Form(id))
@@ -224,7 +224,7 @@ const RANK_STEPS: [(i32, i32); 14] = [
 fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.windows.make::<RankView>(cx.es).id;
 	RankView::construct(cx, id);
-	RankView::set_up(cx, id);
+	RankView::init(cx, id);
 	let (w, h) = {
 		let v = cx.ui.windows.part::<RankView>(id);
 		let b = &cx.es.sprites[v.background.0];
@@ -282,7 +282,7 @@ fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
 			s.fill(calls.es(), 0, 0, 1024, 768, 0);
 		});
-		RankView::paint(cx, id);
+		RankView::on_redraw(cx, id);
 		painted += &format!(" {}", digest(cx, SurfaceAt::Form(id)));
 	}
 	out.push(painted);
@@ -305,10 +305,10 @@ fn rank(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 /// The replay part of a save.
 fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.replay_screen.id;
-	MapView::lay_out(cx, id, 0x1aa, 0xca, 0);
-	Replay::first_turn_caught_up(cx.gs);
+	MiniMap::init(cx, id, 0x1aa, 0xca, 0);
+	ReplaySystem::first_turn_caught_up(cx.gs);
 	let surfaces = |cx: &UiCx<'_>| {
-		let v = MapView::of(cx.ui, id);
+		let v = MiniMap::of(cx.ui, id);
 		(
 			SurfaceAt::Engine(v.territory.0),
 			SurfaceAt::Engine(v.drawn.0),
@@ -318,8 +318,8 @@ fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let mut seq = FNV_BASIS;
 	let mut turns = 0;
 	loop {
-		let n = Replay::cursor_turn_number(cx.gs);
-		replay_draw_turn(cx, id);
+		let n = ReplaySystem::current_turn_number(cx.gs);
+		play_turn_forward(cx, id);
 		let (territory, drawn) = surfaces(cx);
 		let (t, d) = (pixels_digest(cx, territory), pixels_digest(cx, drawn));
 		if verbose {
@@ -328,10 +328,10 @@ fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		seq = fnv1a64(&t.to_le_bytes(), seq);
 		seq = fnv1a64(&d.to_le_bytes(), seq);
 		turns += 1;
-		if n >= Replay::last_turn_number(cx.gs) {
+		if n >= ReplaySystem::final_turn_number(cx.gs) {
 			break;
 		}
-		if Replay::next_turn(cx.gs).is_none() {
+		if ReplaySystem::advance_turn(cx.gs).is_none() {
 			break;
 		}
 	}
@@ -344,12 +344,12 @@ fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		tiles.len()
 	));
 	for _ in 0..3 {
-		let n = Replay::cursor_turn_number(cx.gs);
-		replay_undraw_turn(cx, id, 1);
+		let n = ReplaySystem::current_turn_number(cx.gs);
+		play_turn_reverse(cx, id, 1);
 		let (territory, drawn) = surfaces(cx);
 		let both = format!("{}/{}", digest(cx, territory), digest(cx, drawn));
 		out.push(format!("{save} undrawn {n} {both}"));
-		if Replay::previous_turn(cx.gs).is_none() {
+		if ReplaySystem::retreat_turn(cx.gs).is_none() {
 			break;
 		}
 	}
@@ -361,7 +361,7 @@ fn replay(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 /// (the text buffer after each), and the rows and the screen's place.
 fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.replay_screen.id;
-	ReplayScreen::set_up(cx, id);
+	ReplayScreen::init(cx, id);
 	let verbose = std::env::var_os("CIV3R_SCREEN_SAVE_TESTS_TURNS").is_some();
 	let mut texts = FNV_BASIS;
 	let mut text = |cx: &UiCx<'_>| {
@@ -373,7 +373,7 @@ fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	};
 	let mut entries = 0;
 	loop {
-		ReplayScreen::add_date(cx, id);
+		ReplayScreen::say_date(cx, id);
 		text(cx);
 		let (head, turn) = {
 			let node = cx
@@ -389,12 +389,12 @@ fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		while node != Some(head) {
 			let at = node.expect("a list's nodes link round to its head");
 			let entry = cx.gs.replay_entry_nodes[at].value.expect("an entry");
-			ReplayScreen::list_entry(cx, id, entry, turn, 0);
+			ReplayScreen::decipher_string(cx, id, entry, turn, 0);
 			text(cx);
 			entries += 1;
 			node = cx.gs.replay_entry_nodes[at].next;
 		}
-		if Replay::next_turn(cx.gs).is_none() {
+		if ReplaySystem::advance_turn(cx.gs).is_none() {
 			break;
 		}
 		screen_turn_to_cursor(cx, id);
@@ -408,7 +408,7 @@ fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	// Back on the last turn, where the screen's steps stop, then painted
 	// as listed, with play under the mouse and playing, and with the
 	// culture's histograph chosen.
-	Replay::previous_turn(cx.gs);
+	ReplaySystem::retreat_turn(cx.gs);
 	screen_turn_to_cursor(cx, id);
 	let picker = cx.ui.windows.part::<ReplayScreen>(id).picker.picker;
 	let mut painted = format!("{save} paint");
@@ -421,12 +421,12 @@ fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		s.hovered = hovered;
 		s.playing = playing;
 		if let Some(chosen) = chosen {
-			cx.ui.windows.pickers[picker].picker.chosen = chosen;
+			cx.ui.windows.pickers[picker].picker.selected_id = chosen;
 		}
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
 			s.fill(calls.es(), 0, 0, 1024, 768, 0);
 		});
-		ReplayScreen::paint(cx, id);
+		ReplayScreen::on_redraw(cx, id);
 		painted += &format!(" {}", digest(cx, SurfaceAt::Form(id)));
 	}
 	out.push(painted);
@@ -475,7 +475,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		right: 1024,
 		bottom: 768,
 	};
-	Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None);
+	GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None);
 	let map = SurfaceAt::Engine(setup_of(cx, id).hit_map.0);
 	cx.with_surface(map, |calls, m| {
 		m.init(calls, 1024, 768, 8, 1, 0);
@@ -512,12 +512,12 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		settings.gold_for_capture,
 	];
 	v.open_picker = -1;
-	PlayerSetup::list_civs(cx, id, 1);
+	PlayerSetup::init_opponents(cx, id, 1);
 	if cx.gs.scenario.leader_count > 0 && cx.gs.scenario.first_human_player > -1 {
 		PlayerSetup::make_civ_list(cx, id);
 		PlayerSetup::count_civs(cx, id);
 	}
-	PlayerSetup::read_rules(cx, id);
+	PlayerSetup::setup_scenario_game_rules(cx, id);
 	let civs = |cx: &mut UiCx<'_>| setup_of(cx, id).civs.clone().unwrap();
 	let v = setup_of(cx, id);
 	let (civilization, rules, victory, fixed) =
@@ -529,7 +529,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	));
 	out.push(format!("{save} victory {}", victory_conditions(victory)));
 	out.push(format!("{save} civs {all:?}"));
-	PlayerSetup::paint(cx, id);
+	PlayerSetup::on_redraw(cx, id);
 	let (form, hits) = (digest(cx, SurfaceAt::Form(id)), digest(cx, map));
 	out.push(format!("{save} paint={form} map={hits}"));
 	// Each of its draws on its surface cleared.
@@ -540,7 +540,7 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		});
 		match k {
 			0 => PlayerSetup::draw_civilizations(cx, id),
-			1 => PlayerSetup::draw_all_random(cx, id),
+			1 => PlayerSetup::draw_opponents(cx, id),
 			2 => PlayerSetup::draw_difficulty(cx, id),
 			3 => PlayerSetup::draw_rules(cx, id),
 			_ => PlayerSetup::draw_aggression(cx, id),
@@ -575,10 +575,10 @@ fn setup(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			p.civilization, p.difficulty, p.rules, p.aggression, p.hovered
 		));
 	}
-	PlayerSetup::paint(cx, id);
+	PlayerSetup::on_redraw(cx, id);
 	let (form, hits) = (digest(cx, SurfaceAt::Form(id)), digest(cx, map));
 	out.push(format!("{save} repaint={form} map={hits}"));
-	PlayerSetup::place_players(cx, id);
+	PlayerSetup::process_opponents(cx, id);
 	let all = civs(cx);
 	let mut line = format!(
 		"{save} placed civ={} civs={all:?} leaders",
@@ -606,8 +606,8 @@ fn run(install: &Path, part: &str, save: &str) -> Vec<String> {
 			PalaceView::init(cx, palace);
 			let replay = cx.ui.replay_screen.id;
 			ReplayScreen::construct(cx, replay);
-			let status = cx.ui.victory_status.id;
-			VictoryStatus::construct(cx, status);
+			let status = cx.ui.histograph_view.id;
+			HistographView::construct(cx, status);
 		},
 		interface_start_up,
 	);

@@ -52,8 +52,8 @@ pub const TURNS: u32 = 0x370;
 pub const OK: u32 = 0x374;
 /// "Cancel"
 pub const CANCEL: u32 = 0x378;
-// The civilizations' eight traits' names, by trait (biq::Civilization's
-// has_trait): "Militaristic" first.
+// The civilizations' eight traits' names, by trait (biq::GameRace's
+// has_civ_bonus): "Militaristic" first.
 pub const TRAITS: u32 = 0x4d4;
 /// "and"
 pub const AND_WORD: u32 = 0x510;
@@ -99,7 +99,7 @@ pub const WORKER_JOBS: u32 = 0xc34;
 // "Bombardment failed. Cannot bombard until current combat is resolved."
 pub const BOMBARD_IN_COMBAT: u32 = 0xd84;
 
-// The tile's menu (MainScreen::open_right_click_menu) and its info box
+// The tile's menu (Console::right_click_menu) and its info box
 // (open_tile_info).
 /// "Conduct Espionage"
 pub const CONDUCT_ESPIONAGE: u32 = 0x28c;
@@ -238,7 +238,7 @@ pub const SHOW_EXPRESSION: u32 = 0xbf4;
 // turns").
 /// "Production"
 pub const PRODUCTION: u32 = 0x258;
-// The Civilopedia's sections (Civilopedia::read), and its entry of what
+// The Civilopedia's sections (Civilopedia::init), and its entry of what
 // has no text ("INVALID").
 /// "Main"
 pub const CIVILOPEDIA_MAIN: u32 = 0x594;
@@ -436,7 +436,7 @@ pub const VICTORY_POINTS: u32 = 0x74c;
 /// "Exit"
 pub const EXIT_WORD: u32 = 0x6f0;
 // The replay's events' rows, by the log's kinds (`crate::replay`'s
-// Replay::Kind): "$CITY0 founded in $DATE1" and the others of a city and a
+// ReplaySystem::Kind): "$CITY0 founded in $DATE1" and the others of a city and a
 // wonder; a king killed; a princess captured, picked up and rescued; a
 // victory point location secured and lost; a great leader; a golden age.
 /// "$WONDER0 created in $DATE1"

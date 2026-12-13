@@ -2,19 +2,20 @@
 //! and its part's setters; with the name list's search by id and its next
 //! name, which only the interface uses.
 
+use crate::engine::auto_sound::event;
 use civ3_base::crt::strings::compare_ignoring_case;
 use civ3_base::x86::checked_div;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::pcx::{SurfaceClass, SurfaceOwner};
+use civ3_engine::drawing::FontRef;
+use civ3_engine::pcx::{BufferClass, BufferOwner};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_engine::ui::name_list::NameList;
 
 use crate::controls::list_part::{list_part_construct, list_part_destruct, list_part_reset};
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::list_box::{ListBox, ListBoxBase};
 use crate::state::UiCx;
 
@@ -74,7 +75,7 @@ fn seek_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> i32 {
 
 /// The parent's sound of a selection (its event hook 32), played.
 pub(crate) fn update_holder(cx: &mut UiCx<'_>, parent: WindowId) {
-	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[32] {
+	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[event::SELECTED] {
 		SoundProxy::play(cx.es, hook);
 	}
 }
@@ -119,7 +120,7 @@ pub(crate) fn set_part_font(cx: &mut UiCx<'_>, id: WindowId) {
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	let (window, list_box) = cx.ui.windows.window_and_part_mut::<ListBox>(id);
 	window.vtable = civ3_base::vtable!(LIST_BOX_FORM_VTABLE);
-	list_box.form.surface.surface_vtable = SurfaceClass {
+	list_box.form.surface.buffer_vtable = BufferClass {
 		vtable: civ3_base::vtable!(LIST_BOX_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
@@ -133,20 +134,20 @@ fn set_looks(cx: &mut UiCx<'_>, id: WindowId) {
 	let look = cx.ui.list_box_look.clone();
 	let settings = cx.ui.list_box_settings.clone();
 	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	b.unknown_38 = look.frame_light;
-	b.unknown_3c = settings.frame_dark;
-	b.unknown_40 = look.frame_width;
-	b.unknown_18 = look.selected_text;
+	b.selected_frame_light = look.frame_light;
+	b.selected_frame_dark = settings.frame_dark;
+	b.selected_frame_width = look.frame_width;
+	b.selected_text = look.selected_text;
 	b.row_color = look.selected_fill;
-	b.unknown_20 = settings.selected_tint_percent;
-	b.unknown_44 = settings.hover_sound;
+	b.selected_tint_percent = settings.selected_tint_percent;
+	b.hover_sound = settings.hover_sound;
 }
 
 impl ListBox {
 	/// The constructor (0x00615ce0), after its virtual bases (its form and
 	/// its list part) where it is the most derived class.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		list_part_construct(cx, id);
 		write_vtables(cx, id);
 		let look = cx.ui.list_box_look.clone();
@@ -155,24 +156,24 @@ impl ListBox {
 		b.mouse_x = -1;
 		b.mouse_y = -1;
 		b.frame = None;
-		b.unknown_0c = 0;
+		b.multi_select = 0;
 		b.selecting = 0;
-		b.unknown_18 = look.selected_text;
+		b.selected_text = look.selected_text;
 		b.row_color = look.selected_fill;
-		b.unknown_20 = settings.selected_tint_percent;
-		b.unknown_44 = settings.hover_sound;
+		b.selected_tint_percent = settings.selected_tint_percent;
+		b.hover_sound = settings.hover_sound;
 		b.top = 0;
 		b.shown = 0;
 		b.lines = 0;
-		b.unknown_38 = look.frame_light;
-		b.unknown_3c = settings.frame_dark;
+		b.selected_frame_light = look.frame_light;
+		b.selected_frame_dark = settings.frame_dark;
 		b.row_draw = None;
-		b.unknown_40 = look.frame_width;
+		b.selected_frame_width = look.frame_width;
 		b.draw_entire_row = None;
 		b.draw_row_background = None;
 		b.on_select = None;
 		b.on_chosen = None;
-		b.part.unknown_b8 = 1;
+		b.part.frame_width = 1;
 		b.layout = 0;
 		b.look = 0;
 	}
@@ -182,9 +183,9 @@ impl ListBox {
 	/// the most derived class.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		write_vtables(cx, id);
-		ListBox::clear(cx, id);
+		ListBox::close(cx, id);
 		list_part_destruct(cx, id);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// A row of `text` and `row_id` added (0x00618a10): its height the
@@ -192,7 +193,7 @@ impl ListBox {
 	/// (a byte's worth) and where nothing is left of the width, added to
 	/// the box's lines either way. The rows' add's result, or 3 without a
 	/// text.
-	pub fn add(
+	pub fn add_item(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		text: Option<&[u8]>,
@@ -210,7 +211,7 @@ impl ListBox {
 			.wrapping_sub(part.text_indent as u32) as i32;
 		let surface = SurfaceAt::Form(id);
 		if width > 0 {
-			civ3_engine::pcx::Surface::wrap(cx, surface, Some(text), width, None, None);
+			civ3_engine::pcx::Buffer::wrap(cx, surface, Some(text), width, None, None);
 		}
 		let lines = if width != 0 {
 			surface.get(cx).lines as i32
@@ -228,7 +229,7 @@ impl ListBox {
 
 	/// The row whose text is `text` but for its case (0x006188c0), or -1
 	/// (also for no text or no rows); the rows' cursor back where it was.
-	pub fn find(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> i32 {
+	pub fn find_entry(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> i32 {
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		let Some(text) = text else {
 			return -1;
@@ -250,20 +251,20 @@ impl ListBox {
 
 	/// The box emptied (0x00615e80): the cursor's refresh, the list's part
 	/// reset and the box's fields from their defaults.
-	pub fn clear(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::reset_form(cx, id);
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
+		GraphicWindow::close(cx, id);
 		list_part_reset(cx, id);
 		let b = cx.ui.windows.part_mut::<ListBox>(id);
 		b.mouse_x = -1;
 		b.mouse_y = -1;
-		b.unknown_0c = 0;
+		b.multi_select = 0;
 		b.selecting = 0;
 		b.top = 0;
 		b.shown = 0;
 		b.lines = 0;
 		set_looks(cx, id);
 		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		b.part.unknown_b8 = 1;
+		b.part.frame_width = 1;
 		b.row_draw = None;
 		b.draw_entire_row = None;
 		b.draw_row_background = None;
@@ -274,14 +275,14 @@ impl ListBox {
 
 	/// The row of `row_id` selected (0x00615f20), or none where no row has
 	/// it, the parent told.
-	pub fn select(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
+	pub fn set_selected_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		let row = if rows.find_id(cx.es, row_id) {
 			rows.list.index
 		} else {
 			-1
 		};
-		ListBox::select_row(cx, id, row, 1);
+		ListBox::set_selected_pos(cx, id, row, 1);
 	}
 
 	/// Row `row` selected, or none for a negative one (0x00615fa0): unless
@@ -290,7 +291,7 @@ impl ListBox {
 	/// told where `notify` asks (its slots 0x104 with the id and 0x100 with
 	/// the id and `list_box_notice`, and its selection's sound), and the box
 	/// redrawn.
-	pub fn select_row(cx: &mut UiCx<'_>, id: WindowId, row: i32, notify: i32) {
+	pub fn set_selected_pos(cx: &mut UiCx<'_>, id: WindowId, row: i32, notify: i32) {
 		let b = cx.ui.windows.part_mut::<ListBox>(id);
 		if row == b.part.selected && b.selecting == 0 {
 			return;
@@ -321,15 +322,15 @@ impl ListBox {
 			if notify != 0 && cx.ui.windows.window(id).parent.is_some() {
 				let row_id = list_box_id_at(cx, id, row);
 				let parent = cx.ui.windows.window(id).parent.expect("the box's parent");
-				dispatch::list_selection(cx, parent, row_id);
+				dispatch::on_selected(cx, parent, row_id);
 				list_box_id_at(cx, id, row);
 				let parent = cx.ui.windows.window(id).parent.expect("the box's parent");
-				dispatch::list_selection_notice(cx, parent);
+				dispatch::on_selected_with_id(cx, parent);
 				let parent = cx.ui.windows.window(id).parent.expect("the box's parent");
 				update_holder(cx, parent);
 			}
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The box drawn anew (0x00618af0): where its rows no longer fit as they
@@ -337,13 +338,13 @@ impl ListBox {
 	/// (or none, where none was) and the input let go; otherwise the
 	/// selected row selected again. Then its scroll bars' ranges, its
 	/// callback and its parent told of the selected row. 0.
-	pub fn refresh_list(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+	pub fn update_changes(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 		let shown = Window::shown(cx, id);
 		// Its side effect: the rows' cursor on the selected row.
 		list_box_selected_id(cx, id);
 		let b = cx.ui.windows.part::<ListBox>(id);
 		let (layout, selected) = (b.layout, b.part.selected);
-		ListBox::draw_list(cx, id);
+		ListBox::calculate_dimensions(cx, id);
 		if layout != cx.ui.windows.part::<ListBox>(id).layout {
 			let w = cx.ui.windows.window(id);
 			let (parent, flags) = (w.parent, w.flags);
@@ -351,14 +352,14 @@ impl ListBox {
 			if error != 0 {
 				return error;
 			}
-			ListBox::select_row(cx, id, if selected == -1 { -1 } else { 0 }, 1);
+			ListBox::set_selected_pos(cx, id, if selected == -1 { -1 } else { 0 }, 1);
 			// The original lets go of the mouse capture (ReleaseCapture)
 			// here, which the game never takes.
 			if shown != 0 {
-				window_open(cx, id, 0);
+				window_show(cx, id, 0);
 			}
 		} else {
-			ListBox::select_row(cx, id, selected, 1);
+			ListBox::set_selected_pos(cx, id, selected, 1);
 		}
 		let flags = cx.ui.windows.window(id).flags;
 		scroll_ranges(cx, id, flags);
@@ -368,13 +369,13 @@ impl ListBox {
 		}
 		if let Some(parent) = cx.ui.windows.window(id).parent {
 			let selected = list_box_selected_id(cx, id);
-			dispatch::list_selection(cx, parent, selected);
+			dispatch::on_selected(cx, parent, selected);
 		}
 		if let Some(parent) = cx.ui.windows.window(id).parent {
 			update_holder(cx, parent);
 		}
 		if shown != 0 {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		0
 	}
@@ -406,7 +407,7 @@ pub fn list_box_attach(
 	};
 	let mut flags = (flags & !(ListBox::SCROLLS_ACROSS | ListBox::SCROLLS_DOWN)) | ListBox::ALWAYS;
 	cx.ui.windows.window_mut(id).flags = flags;
-	let drawn = ListBox::draw_list(cx, id) as i32;
+	let drawn = ListBox::calculate_dimensions(cx, id) as i32;
 	if drawn != 0 {
 		if drawn != 7 {
 			return drawn;
@@ -429,12 +430,12 @@ pub fn list_box_attach(
 	}
 	let (width, height) = (b.part.window_width, b.part.window_height);
 	if cx.ui.windows.window(parent).flags & ListBox::PARENT_FLAG == 0 {
-		flags |= ListBox::FLAG_100000;
+		flags |= ListBox::REGISTER_CONTROL;
 	}
-	if flags & ListBox::FLAG_40 != 0 {
-		flags |= ListBox::FLAG_800;
+	if flags & ListBox::CUSTOM_SCROLL_BARS != 0 {
+		flags |= ListBox::USE_CLIENT_SIZE;
 	}
-	let error = Form::create(
+	let error = GraphicWindow::init(
 		cx,
 		id,
 		x,
@@ -512,9 +513,9 @@ pub fn list_part_find_id(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) -> i32 {
 pub fn list_part_set_fonts(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	main: Option<DrawingFontRef>,
-	selected: Option<DrawingFontRef>,
-	alternate: Option<DrawingFontRef>,
+	main: Option<FontRef>,
+	selected: Option<FontRef>,
+	alternate: Option<FontRef>,
 ) {
 	let Some(font) = main else {
 		return;
@@ -582,9 +583,9 @@ pub fn list_set_alternate_text_style(
 /// kept only where it has its jgl font; nothing without one.
 pub fn control_set_default_fonts(
 	cx: &mut UiCx<'_>,
-	main: Option<DrawingFontRef>,
-	selected: Option<DrawingFontRef>,
-	alternate: Option<DrawingFontRef>,
+	main: Option<FontRef>,
+	selected: Option<FontRef>,
+	alternate: Option<FontRef>,
 ) {
 	let Some(font) = main else {
 		return;

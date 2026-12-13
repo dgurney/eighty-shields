@@ -37,11 +37,11 @@ use civ3_base::text::until_nul;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::files::MappedFile;
 
-use crate::audio_policy::{initialize_map_music, map_music_stop};
-use crate::dates::{date_format, date_format_current};
+use crate::audio_policy::{load_music, unload_build_music};
+use crate::dates::{say_current_date, say_date};
 use crate::engine::dataio::{BlockOwner, DataIO};
-use crate::engine::graphics::unit_art::units_set_animations;
-use crate::game::{Date, Game};
+use crate::engine::graphics::unit_art::init_unit_animations;
+use crate::game::{Game, GameDate};
 use crate::image_strings::{
 	STR_AUTOSAVE_FOLDER_TEXT, STR_AUTOSAVE_PREFIX_TEXT, STR_TEMP_NAME_PREFIX_TEXT,
 	STR_TEMP_NAME_SUFFIX_TEXT,
@@ -49,16 +49,16 @@ use crate::image_strings::{
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::map::TheMap;
-use crate::net::mp_object::TheMpObject;
+use crate::net::civ3_peer::TheCiv3Peer;
 use crate::net::multiplayer::is_multiplayer;
 use crate::net::net_queue::TheNetQueue;
 use crate::palace::PalaceAt;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::prefs;
 use crate::save::save_body::serialize_game_data;
 use crate::save::{FileStreams, SaveHeader, TempFile, load};
 use crate::scenario::Scenario;
-use crate::score::History;
+use crate::score::Histograph;
 use crate::state::{Cx, GameState};
 use crate::tutorial::TheTutorial;
 
@@ -256,9 +256,9 @@ impl Drop for TempFile {
 
 /// The objects of a list by id asked for their records' bytes, by its slots
 /// in turn as far as its last, which each call can change.
-fn list_records<H: DataIO + crate::id_list::ListItem>(
+fn list_records<H: DataIO + crate::trash_array::ListItem>(
 	cx: &mut Cx<'_>,
-	list: impl Fn(&GameState) -> &crate::id_list::IdList<H>,
+	list: impl Fn(&GameState) -> &crate::trash_array::TrashArray<H>,
 ) -> u32 {
 	let mut n: u32 = 0;
 	let mut id = 0;
@@ -285,12 +285,12 @@ const SLACK: u32 = 0x100;
 /// each object's records' (DataIO's record_size) and 0x100.
 pub fn save_size(cx: &mut Cx<'_>) -> u32 {
 	let mut n = HEADER_SIZE;
-	n = n.wrapping_add(Scenario::record_size(cx));
+	n = n.wrapping_add(Scenario::total_data_size(cx));
 	n = n.wrapping_add(Game::record_size(cx.gs));
 	let mut console = cx.ui.console_record();
 	n = n.wrapping_add(record_size(console.as_mut(), cx));
-	for i in 0..Player::COUNT {
-		n = n.wrapping_add(Player::record_size(cx, i as i32));
+	for i in 0..Leader::COUNT {
+		n = n.wrapping_add(Leader::record_size(cx, i as i32));
 	}
 	n = n.wrapping_add(DataIO::record_size(&mut TheMap, cx));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.unit_list.0));
@@ -300,13 +300,13 @@ pub fn save_size(cx: &mut Cx<'_>) -> u32 {
 	for i in 0..crate::palace::Palace::COUNT {
 		n = n.wrapping_add(record_size(&mut PalaceAt(i as i32), cx));
 	}
-	n = n.wrapping_add(History::record_size(cx.gs) as i32 as u32);
+	n = n.wrapping_add(Histograph::record_size(cx.gs) as i32 as u32);
 	n = n.wrapping_add(record_size(&mut TheTutorial, cx));
 	let mut foreign = cx.ui.foreign_advisor_record();
 	n = n.wrapping_add(record_size(foreign.as_mut(), cx));
-	n = n.wrapping_add(crate::replay::Replay::record_size(cx.gs) as i32 as u32);
+	n = n.wrapping_add(crate::replay::ReplaySystem::total_data_size(cx.gs) as i32 as u32);
 	n = n.wrapping_add(DataIO::record_size(&mut TheNetQueue, cx));
-	n = n.wrapping_add(record_size(&mut TheMpObject, cx));
+	n = n.wrapping_add(record_size(&mut TheCiv3Peer, cx));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.airbase_list.0));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.victory_location_list.0));
 	n = n.wrapping_add(list_records(cx, |gs| &gs.radar_tower_list.0));
@@ -336,13 +336,13 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
 	let now = civ3_core::timer::milliseconds();
-	let last = cx.gs.game.ticks_at_save;
-	cx.gs.game.play_time += if now > last {
+	let last = cx.gs.game.elapsed_time_start_ms;
+	cx.gs.game.elapsed_time_ms += if now > last {
 		now - last
 	} else {
 		now - last - 1
 	};
-	cx.gs.game.ticks_at_save = civ3_core::timer::milliseconds();
+	cx.gs.game.elapsed_time_start_ms = civ3_core::timer::milliseconds();
 	cx.gs.save_major = SaveHeader::CURRENT_MAJOR;
 	cx.gs.save_minor = SaveHeader::CURRENT_MINOR;
 	let size = save_size(cx);
@@ -432,7 +432,7 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 		if SoundProxy::wave_is_playing(cx.es, music) != 0 {
 			SoundProxy::fade_out(cx.es, music, FADE_MS);
 		}
-		map_music_stop(cx);
+		unload_build_music(cx);
 		match read_header(cx.gs, view) {
 			Err(refusal) => r = refusal,
 			Ok(records) => {
@@ -449,7 +449,7 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 				if read == 0 {
 					r = load::BAD_RECORDS;
 				} else {
-					cx.gs.game.ticks_at_save = civ3_core::timer::milliseconds();
+					cx.gs.game.elapsed_time_start_ms = civ3_core::timer::milliseconds();
 					cx.ui.redraw_map();
 					match cx.ui.selected_unit() {
 						Some(unit) => {
@@ -458,12 +458,12 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 						}
 						None => cx.ui.scroll_back(cx.gs, cx.es),
 					}
-					units_set_animations(cx);
+					init_unit_animations(cx);
 					let id = cx.ui.screen_player();
 					// A screen player past the 32, from a corrupt console
 					// record, has era 0.
 					let era = cx.gs.players.get(id as u32 as usize).map_or(0, |p| p.era);
-					initialize_map_music(cx, id as u32, era as u32, 0);
+					load_music(cx, id as u32, era as u32, 0);
 				}
 			}
 		}
@@ -527,7 +527,7 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	let mut chosen = FixedString::<{ PATH_SIZE as usize }>::new();
 	if cx
 		.ui
-		.save_file_dialog(cx.gs, cx.es, chosen.data_mut(), PATH_SIZE)
+		.get_save_name(cx.gs, cx.es, chosen.data_mut(), PATH_SIZE)
 		!= 0
 	{
 		return;
@@ -551,7 +551,7 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	}
 	civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 	let flags = if is_multiplayer(cx.gs) {
-		Popup::NOT_NOW
+		Popup::NONBLOCKING
 	} else {
 		0
 	};
@@ -605,17 +605,17 @@ pub fn autosave(cx: &mut Cx<'_>) {
 	let oldest = turn.wrapping_sub(kept as u32) as i32;
 	if oldest > 0 {
 		autosave_prefix(cx);
-		let mut date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		date.set_turn(cx.gs, oldest);
 		let mut out = *cx.es.temp_str;
-		date_format(cx, out.data_mut(), &mut date);
+		say_date(cx, out.data_mut(), &mut date);
 		*cx.es.temp_str = out;
 		add_extension(cx);
 		let _ = civ3_io::file::remove(cx.es.temp_str.view());
 	}
 	autosave_prefix(cx);
 	let mut out = *cx.es.temp_str;
-	date_format_current(cx, out.data_mut());
+	say_current_date(cx, out.data_mut());
 	*cx.es.temp_str = out;
 	add_extension(cx);
 	let path = cx.es.temp_str.view().to_vec();

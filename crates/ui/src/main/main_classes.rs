@@ -5,106 +5,106 @@
 
 use civ3_base::Vtable;
 use civ3_engine::regions::WindowId;
-use civ3_game::engine::map_renderer::MapRenderer;
+use civ3_game::engine::map_renderer::Civ3Painter;
 
 use crate::engine::form::SurfaceAt;
 use crate::game::folded_methods::form_poll_network;
-use crate::game_menu::GameMenu;
+use crate::game_menu::MainMenu;
 use crate::game_popup::TutorialPopup;
-use crate::main_screen::{CurrentUnitHolder, MainGui, MainScreen};
+use crate::main_screen::{Console, ConsoleUnit, GameInterface};
 use crate::map::map_renderer;
 use crate::popup::tutorial_popup::{
 	tutorial_popup_close, tutorial_popup_paint, tutorial_popup_part_delete,
 };
-use crate::screen_statics::TileInfo;
+use crate::screen_statics::TileStatsWindow;
 use crate::screens::screen_statics::tutorial_popup_delete;
 use crate::state::UiCx;
 
-// MainGui: main_gui_vtable, 0x0066b570, main_gui_part_vtable, 0x0066b558
-impl MainGui {
-	/// `void input_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
-		MainGui::drop_hand_cursor(cx, id);
+// GameInterface: game_interface_vtable, 0x0066b570, game_interface_part_vtable, 0x0066b558
+impl GameInterface {
+	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId) {
+		GameInterface::drop_hand_cursor(cx, id);
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		MainGui::button_press(cx, id, a0);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		GameInterface::button_press(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		MainGui::r#move(cx, id, a0 as i32, a1 as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+		GameInterface::r#move(cx, id, a0 as i32, a1 as i32);
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		MainGui::left_up(cx, id, a0, a1);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		GameInterface::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		MainGui::left_down(cx, id, a0, a1);
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		GameInterface::left_down(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_released(int32_t, int32_t)`.
-	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		MainGui::on_left_released(cx, id);
+	/// `uint32_t on_left_up(int32_t, int32_t)`.
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		GameInterface::handle_left_up(cx, id);
 		0
 	}
 }
 
-// MainScreen: main_screen_vtable, 0x0066b3d8, main_screen_part_vtable, 0x0066b3c4
-impl MainScreen {
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		MainScreen::wheel(cx, id, a0);
+// Console: console_vtable, 0x0066b3d8, console_part_vtable, 0x0066b3c4
+impl Console {
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		Console::wheel(cx, id, a0);
 		0
 	}
-	/// `void input_key(uint32_t, uint32_t)`.
-	pub fn input_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		MainScreen::route_key(cx, id, a0 as i32, a1 as i32);
+	/// `void on_key(uint32_t, uint32_t)`.
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+		Console::route_key(cx, id, a0 as i32, a1 as i32);
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		MainScreen::r#move(cx, id, a0 as i32, a1 as i32);
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+		Console::r#move(cx, id, a0 as i32, a1 as i32);
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		MainScreen::left_up(cx, id, a0, a1);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		Console::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		MainScreen::left_down(cx, id, a0, a1);
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		Console::left_down(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		MainScreen::double_click(cx, id, a0, a1);
+	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		Console::double_click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MainScreen::on_key(cx, id, a0 as i32, a1);
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+		Console::handle_key_click(cx, id, a0 as i32, a1);
 		1
 	}
-	/// `uint32_t left_released(int32_t, int32_t)`.
-	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		MainScreen::on_left_released(cx, id, a0, a1);
+	/// `uint32_t on_left_up(int32_t, int32_t)`.
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		Console::handle_left_up(cx, id, a0, a1);
 		0
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		MainScreen::on_right_up(cx, id, a0 as i32, a1 as i32);
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+		Console::handle_right_click(cx, id, a0 as i32, a1 as i32);
 	}
-	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down() {}
+	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
+	pub fn on_right_down() {}
 }
 
-// GameMenu: game_menu_vtable, 0x0066dd80, game_menu_part_vtable, 0x0066dd6c
-impl GameMenu {
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		GameMenu::on_key(cx, id, a0, a1 as u32)
+// MainMenu: main_menu_vtable, 0x0066dd80, main_menu_part_vtable, 0x0066dd6c
+impl MainMenu {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+		MainMenu::on_key(cx, id, a0, a1 as u32)
 	}
 }
 
@@ -114,242 +114,343 @@ impl TutorialPopup {
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		tutorial_popup_delete(cx, id, free);
 	}
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		tutorial_popup_paint(cx, id)
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		tutorial_popup_part_delete(cx, id, free);
 	}
-	/// `void reset_contents()`.
-	pub fn reset_contents(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_close()`.
+	pub fn on_close(cx: &mut UiCx<'_>, id: WindowId) {
 		tutorial_popup_close(cx, id)
 	}
 }
 
-// TileInfo: tile_info_vtable, 0x0066f5c8, tile_info_part_vtable, 0x0066f5b4
-impl TileInfo {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+// TileStatsWindow: tile_stats_window_vtable, 0x0066f5c8, tile_stats_window_part_vtable, 0x0066f5b4
+impl TileStatsWindow {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		TileInfo::command(cx, id, a0);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		TileStatsWindow::command(cx, id, a0);
 		0
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		TileInfo::click(cx, id, a0, a1);
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		TileStatsWindow::click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
-		TileInfo::on_key(cx, id, a1 as u32)
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+		TileStatsWindow::on_key(cx, id, a1 as u32)
 	}
-	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		TileInfo::click(cx, id, a0 as i32, a1 as i32);
+	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+		TileStatsWindow::click(cx, id, a0 as i32, a1 as i32);
 	}
 }
 
-// current_unit_holder_vtable, 0x0066b548
-impl CurrentUnitHolder {
+// console_unit_vtable, 0x0066b548
+impl ConsoleUnit {
 	/// Its destructor (0x004ee550): its vtable put back and the unit
 	/// cleared.
 	pub fn destruct(&mut self) {
-		self.vtable = civ3_base::vtable!(CURRENT_UNIT_HOLDER_VTABLE);
+		self.vtable = civ3_base::vtable!(CONSOLE_UNIT_VTABLE);
 		self.current_unit = None;
 	}
 }
 
-// MapRenderer: map_renderer_vtable, 0x0066a508
+// Civ3Painter: civ3_painter_vtable, 0x0066a508
 
 /// The slots of the game's map's renderer that its vtable holds here, as
 /// associated functions of its type: the renderer is the scenario's map's.
-pub trait MapRendererSlots {
+pub trait Civ3PainterSlots {
 	/// `Vtable surface_class() const`.
 	fn surface_class() -> Vtable;
-	/// `uint8_t clean_map()`, slot 0x14.
-	fn clean_map(cx: &mut UiCx<'_>) -> u8;
-	/// `void draw_layer_10000(...)`, slot 0x104: draws nothing.
-	fn draw_layer_10000(
+	/// `uint8_t should_draw_clean()`, slot 0x14.
+	fn should_draw_clean(cx: &mut UiCx<'_>) -> u8;
+	/// `void draw_unit(...)`, slot 0x104: draws nothing.
+	fn draw_unit(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: i32,
-		a3: SurfaceAt,
-		a4: i32,
-		a5: i32,
+		player: i32,
+		x: i32,
+		y: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
 	);
-	/// `void draw_units(...)`, slot 0xd8: draws nothing.
-	fn draw_units(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: i32, a5: i32);
-	/// `void draw_fog(...)`, slot 0xe0: draws nothing.
-	fn draw_fog(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: i32, a5: i32);
-	/// `void draw_terrain_images(...)`, slot 0x60.
-	fn draw_terrain_images(
+	/// `void draw_start_location(...)`, slot 0xd8: draws nothing.
+	fn draw_start_location(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
-		a6: u32,
+		player: i32,
+		surface: SurfaceAt,
+		x: i32,
+		y: i32,
+		px: i32,
+		py: i32,
 	);
-	/// `void draw_forests_large(...)`, slot 0x70.
-	fn draw_forests_large(
+	/// `void draw_text(...)`, slot 0xe0: draws nothing.
+	fn draw_text(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		player: i32,
+		surface: SurfaceAt,
+		x: i32,
+		y: i32,
+		px: i32,
+		py: i32,
 	);
-	/// `void draw_forests_pines(...)`, slot 0x74.
-	fn draw_forests_pines(
+	/// `void draw_base_terrain_sprite(...)`, slot 0x60.
+	fn draw_base_terrain_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		file: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		neighbours: u32,
+		landmark: u32,
 	);
-	/// `void draw_forests_small(...)`, slot 0x78.
-	fn draw_forests_small(
+	/// `void draw_forest_large_sprite(...)`, slot 0x70.
+	fn draw_forest_large_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		kind: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	);
-	/// `void draw_hills(...)`, slot 0x94.
-	fn draw_hills(cx: &mut UiCx<'_>, a0: i32, a1: i32, a2: SurfaceAt, a3: i32, a4: i32, a5: u32);
-	/// `void draw_mountains_picture(...)`, slot 0xa8.
-	fn draw_mountains_picture(
+	/// `void draw_forest_pine_sprite(...)`, slot 0x74.
+	fn draw_forest_pine_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		kind: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	);
-	/// `void draw_yields_desert(...)`, slot 0xec.
-	fn draw_yields_desert(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: u32);
-	/// `void draw_yields_plains(...)`, slot 0xfc.
-	fn draw_yields_plains(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: u32);
-	/// `void draw_yields_grassland(...)`, slot 0xf4.
-	fn draw_yields_grassland(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, a4: u32);
-	/// `void draw_yields_shield_grassland(...)`, slot 0xf8.
-	fn draw_yields_shield_grassland(
+	/// `void draw_forest_small_sprite(...)`, slot 0x78.
+	fn draw_forest_small_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: SurfaceAt,
-		a2: i32,
-		a3: i32,
-		a4: u32,
+		kind: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
+	);
+	/// `void draw_hill_sprite(...)`, slot 0x94.
+	fn draw_hill_sprite(
+		cx: &mut UiCx<'_>,
+		kind: i32,
+		corners: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
+	);
+	/// `void draw_mountain_sprite(...)`, slot 0xa8.
+	fn draw_mountain_sprite(
+		cx: &mut UiCx<'_>,
+		kind: i32,
+		corners: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
+	);
+	/// `void draw_tufts_and_rocks_desert_sprite(...)`, slot 0xec.
+	fn draw_tufts_and_rocks_desert_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
+	);
+	/// `void draw_tufts_and_rocks_plains_sprite(...)`, slot 0xfc.
+	fn draw_tufts_and_rocks_plains_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
+	);
+	/// `void draw_tufts_and_rocks_grassland_sprite(...)`, slot 0xf4.
+	fn draw_tufts_and_rocks_grassland_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
+	);
+	/// `void draw_tufts_and_rocks_grassland_shield_sprite(...)`, slot 0xf8.
+	fn draw_tufts_and_rocks_grassland_shield_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	);
 }
 
-impl MapRendererSlots for MapRenderer {
+impl Civ3PainterSlots for Civ3Painter {
 	fn surface_class() -> Vtable {
-		civ3_base::vtable!(MAP_RENDERER_VTABLE)
+		civ3_base::vtable!(CIV3_PAINTER_VTABLE)
 	}
-	fn clean_map(cx: &mut UiCx<'_>) -> u8 {
-		u8::from(map_renderer::shows_clean_map(cx))
+	fn should_draw_clean(cx: &mut UiCx<'_>) -> u8 {
+		u8::from(map_renderer::should_draw_clean(cx))
 	}
-	fn draw_layer_10000(_: &mut UiCx<'_>, _: i32, _: i32, _: i32, _: SurfaceAt, _: i32, _: i32) {}
-	fn draw_units(_: &mut UiCx<'_>, _: i32, _: SurfaceAt, _: i32, _: i32, _: i32, _: i32) {}
-	fn draw_fog(_: &mut UiCx<'_>, _: i32, _: SurfaceAt, _: i32, _: i32, _: i32, _: i32) {}
-	fn draw_terrain_images(
+	fn draw_unit(_: &mut UiCx<'_>, _: i32, _: i32, _: i32, _: SurfaceAt, _: i32, _: i32) {}
+	fn draw_start_location(_: &mut UiCx<'_>, _: i32, _: SurfaceAt, _: i32, _: i32, _: i32, _: i32) {
+	}
+	fn draw_text(_: &mut UiCx<'_>, _: i32, _: SurfaceAt, _: i32, _: i32, _: i32, _: i32) {}
+	fn draw_base_terrain_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
-		a6: u32,
+		file: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		neighbours: u32,
+		landmark: u32,
 	) {
-		map_renderer::terrain_images(cx, a0, a1, a2, a3, a4, a5, a6 as u8 != 0);
+		map_renderer::draw_base_terrain_sprite(
+			cx,
+			file,
+			picture,
+			surface,
+			px,
+			py,
+			neighbours,
+			landmark as u8 != 0,
+		);
 	}
-	fn draw_forests_large(
+	fn draw_forest_large_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		kind: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	) {
-		map_renderer::forests_large(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
+		map_renderer::draw_forest_large_sprite(
+			cx,
+			kind,
+			picture,
+			surface,
+			px,
+			py,
+			landmark as u8 != 0,
+		);
 	}
-	fn draw_forests_pines(
+	fn draw_forest_pine_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		kind: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	) {
-		map_renderer::forests_pines(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
+		map_renderer::draw_forest_pine_sprite(
+			cx,
+			kind,
+			picture,
+			surface,
+			px,
+			py,
+			landmark as u8 != 0,
+		);
 	}
-	fn draw_forests_small(
+	fn draw_forest_small_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		kind: i32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	) {
-		map_renderer::forests_small(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
+		map_renderer::draw_forest_small_sprite(
+			cx,
+			kind,
+			picture,
+			surface,
+			px,
+			py,
+			landmark as u8 != 0,
+		);
 	}
-	fn draw_hills(cx: &mut UiCx<'_>, a0: i32, a1: i32, a2: SurfaceAt, a3: i32, a4: i32, a5: u32) {
-		map_renderer::hills(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
-	}
-	fn draw_mountains_picture(
+	fn draw_hill_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: i32,
-		a2: SurfaceAt,
-		a3: i32,
-		a4: i32,
-		a5: u32,
+		kind: i32,
+		corners: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	) {
-		map_renderer::mountains_picture(cx, a0, a1, a2, a3, a4, a5 as u8 != 0);
+		map_renderer::draw_hill_sprite(cx, kind, corners, surface, px, py, landmark as u8 != 0);
 	}
-	fn draw_yields_desert(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, _a4: u32) {
-		map_renderer::yields_desert(cx, a0, a1, a2, a3);
-	}
-	fn draw_yields_plains(cx: &mut UiCx<'_>, a0: i32, a1: SurfaceAt, a2: i32, a3: i32, _a4: u32) {
-		map_renderer::yields_plains(cx, a0, a1, a2, a3);
-	}
-	fn draw_yields_grassland(
+	fn draw_mountain_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: SurfaceAt,
-		a2: i32,
-		a3: i32,
-		_a4: u32,
+		kind: i32,
+		corners: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		landmark: u32,
 	) {
-		map_renderer::yields_grassland(cx, a0, a1, a2, a3);
+		map_renderer::draw_mountain_sprite(cx, kind, corners, surface, px, py, landmark as u8 != 0);
 	}
-	fn draw_yields_shield_grassland(
+	fn draw_tufts_and_rocks_desert_sprite(
 		cx: &mut UiCx<'_>,
-		a0: i32,
-		a1: SurfaceAt,
-		a2: i32,
-		a3: i32,
-		_a4: u32,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		_landmark: u32,
 	) {
-		map_renderer::yields_shield_grassland(cx, a0, a1, a2, a3);
+		map_renderer::draw_tufts_and_rocks_desert_sprite(cx, picture, surface, px, py);
+	}
+	fn draw_tufts_and_rocks_plains_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		_landmark: u32,
+	) {
+		map_renderer::draw_tufts_and_rocks_plains_sprite(cx, picture, surface, px, py);
+	}
+	fn draw_tufts_and_rocks_grassland_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		_landmark: u32,
+	) {
+		map_renderer::draw_tufts_and_rocks_grassland_sprite(cx, picture, surface, px, py);
+	}
+	fn draw_tufts_and_rocks_grassland_shield_sprite(
+		cx: &mut UiCx<'_>,
+		picture: i32,
+		surface: SurfaceAt,
+		px: i32,
+		py: i32,
+		_landmark: u32,
+	) {
+		map_renderer::draw_tufts_and_rocks_grassland_shield_sprite(cx, picture, surface, px, py);
 	}
 }

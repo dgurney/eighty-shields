@@ -4,9 +4,9 @@
 //! Loads the save as session host with a started network game (type 2, step
 //! 10, records 1 and 2 mapped to the local loopback player), invokes each
 //! sender, and compares each emitted message's destination, kind, size, and
-//! bytes (with layer-written header fields `sequence`, `sent_at`, `to_id`,
-//! `buffer`, `label`, and—except for timed messages—`time` zeroed). Skipped
-//! without `CIV3_DIR`.
+//! bytes. It zeroes `sequence`, `sent_at`, `peer_id`, `receive_buffer_handle`,
+//! and `sender_context`, plus `turn_slice_elapsed_ms` for untimed messages.
+//! Skipped without `CIV3_DIR`.
 
 use std::path::Path;
 
@@ -15,8 +15,9 @@ use civ3_game::net::multiplayer::LayerState;
 use civ3_game::state::find_city;
 
 use crate::city::saved_games::{children, load, report};
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::message::read_head;
+use crate::net::mp_setup;
 use crate::net::senders::*;
 use crate::state::UiCx;
 
@@ -55,10 +56,10 @@ fn message_lines(name: &str, index: usize, message: &[u8]) -> Vec<String> {
 	let mut bytes = message.to_vec();
 	bytes[0x14..0x28].fill(0);
 	let timed = [
-		MessageKind::UnitMoved,
-		MessageKind::Unit,
-		MessageKind::City,
-		MessageKind::Step,
+		MessageKind::UnitUpkeep,
+		MessageKind::AiAction,
+		MessageKind::CityUpkeep,
+		MessageKind::FactionUpkeep,
 		MessageKind::SaveGame,
 	];
 	if !timed.iter().any(|&k| k as u32 == head.kind) {
@@ -78,14 +79,14 @@ fn message_lines(name: &str, index: usize, message: &[u8]) -> Vec<String> {
 /// The session's state as both programs make it.
 fn prepare(cx: &mut UiCx<'_>, id: u32, other: i32) {
 	cx.gs.multiplayer_state = LayerState::LayerHost;
-	let m = &mut cx.gs.mp_object;
-	m.steps_since_reset = 3;
-	m.step = 10;
-	m.interval = 4;
+	let m = &mut cx.gs.mp_peer;
+	m.turn_slices_since_reset = 3;
+	m.turn_slice = 10;
+	m.turn_slices_between_faction_upkeep = 4;
 	m.turn_begun = 1;
-	m.step_began = 0;
+	m.turn_slice_started_at = 0;
 	let net = &mut cx.ui.net;
-	net.mp_setup.game_type = 2;
+	net.mp_setup.game_type = mp_setup::TURNLESS;
 	net.mp_setup.turn_timer = 1;
 	net.mp_local_id = id;
 	net.mp_host_id = id;
@@ -112,7 +113,8 @@ fn pick(cx: &UiCx<'_>) -> (civ3_game::unit::UnitRef, civ3_game::city::CityRef, i
 		.expect("a city of the screen player's");
 	let other = (1..32)
 		.find(|&p| {
-			p != screen && gs.game.player_bits & civ3_base::x86::bit(gs.players[p as usize].id) != 0
+			p != screen
+				&& gs.game.active_players & civ3_base::x86::bit(gs.players[p as usize].id) != 0
 		})
 		.expect("another player in the game");
 	(unit, city, other)
@@ -159,167 +161,183 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 			index += 1;
 		}
 	};
-	step(cx, "request_end", &|cx| request_end(cx));
-	step(cx, "send_hurry", &|cx| send_hurry(cx, city_id, 2));
-	step(cx, "send_unit_name", &|cx| {
-		send_unit_name(cx, unit_id, b"Rex")
+	step(cx, "send_end_of_game", &|cx| send_end_of_game(cx));
+	step(cx, "send_hurry_production", &|cx| {
+		send_hurry_production(cx, city_id, 2)
 	});
-	step(cx, "send_clear_deal", &|cx| send_clear_deal(cx, other));
-	step(cx, "unit_wake", &|cx| unit_wake(cx, unit));
+	step(cx, "send_rename_unit", &|cx| {
+		send_rename_unit(cx, unit_id, b"Rex")
+	});
+	step(cx, "send_end_deals", &|cx| send_end_deals(cx, other));
+	step(cx, "send_unit_activate", &|cx| send_unit_activate(cx, unit));
 	step(cx, "send_goto", &|cx| send_goto(cx, unit, ux + 1, uy));
 	step(cx, "send_teleport", &|cx| {
 		send_teleport(cx, unit, None, 3, 4)
 	});
-	step(cx, "send_rate_change", &|cx| send_rate_change(cx, -2, 1));
-	step(cx, "send_queue_set", &|cx| {
-		send_queue_set(cx, city, 2, 5, 1, 1, 0)
+	step(cx, "send_tax_change", &|cx| send_tax_change(cx, -2, 1));
+	step(cx, "send_city_queue_change", &|cx| {
+		send_city_queue_change(cx, city, 2, 5, 1, 1, 0)
 	});
-	step(cx, "send_city_name", &|cx| {
-		send_city_name(cx, city, b"Newname")
+	step(cx, "send_city_rename", &|cx| {
+		send_city_rename(cx, city, b"Newname")
 	});
-	step(cx, "unit_set_state", &|cx| unit_set_state(cx, unit_id, 3));
-	step(cx, "send_specialist_type", &|cx| {
-		send_specialist_type(cx, 1, city_id, 2)
+	step(cx, "send_change_order", &|cx| {
+		send_change_order(cx, unit_id, 3)
 	});
-	step(cx, "send_end_audience", &|cx| {
-		send_end_audience(cx, other, true)
+	step(cx, "send_citizen_click", &|cx| {
+		send_citizen_click(cx, 1, city_id, 2)
 	});
-	step(cx, "send_espionage", &|cx| {
-		send_espionage(cx, 30, city_id, -1, 100, 4, 2)
+	step(cx, "send_diplo_exit", &|cx| {
+		send_diplo_exit(cx, other, true)
 	});
-	step(cx, "send_unit_target", &|cx| {
-		send_unit_target(cx, unit_id, 5, 6, 0x13)
+	step(cx, "send_espionage_mission", &|cx| {
+		send_espionage_mission(cx, 30, city_id, -1, 100, 4, 2)
 	});
-	step(cx, "start_revolution", &|cx| start_revolution(cx, screen));
-	step(cx, "send_city_citizens", &|cx| {
-		send_city_citizens(cx, city_id, -1, 2, -1, 1)
+	step(cx, "send_construct_to", &|cx| {
+		send_construct_to(cx, unit_id, 5, 6, 0x13)
+	});
+	step(cx, "send_revolution", &|cx| send_revolution(cx, screen));
+	step(cx, "send_right_click_citizen", &|cx| {
+		send_right_click_citizen(cx, city_id, -1, 2, -1, 1)
 	});
 	step(cx, "send_upgrade_all", &|cx| {
 		send_upgrade_all(cx, screen, 3)
 	});
-	step(cx, "send_mobilization", &|cx| {
-		send_mobilization(cx, screen, 1)
+	step(cx, "send_mobilization_level", &|cx| {
+		send_mobilization_level(cx, screen, 1)
 	});
-	step(cx, "send_leave_group", &|cx| send_leave_group(cx, unit_id));
-	step(cx, "send_governor", &|cx| {
+	step(cx, "send_stack_remove", &|cx| {
+		send_stack_remove(cx, unit_id)
+	});
+	step(cx, "send_change_governor", &|cx| {
 		let general: Vec<i32> = (1..=14).collect();
 		let production: Vec<i32> = (1..=30).map(|k| k * 3).collect();
-		send_governor(cx, city_id, screen, &general, &production)
+		send_change_governor(cx, city_id, screen, &general, &production)
 	});
-	step(cx, "send_relation", &|cx| {
-		send_relation(cx, screen, other, 2, 7)
+	step(cx, "send_set_memory", &|cx| {
+		send_set_memory(cx, screen, other, 2, 7)
 	});
-	step(cx, "send_end_deals", &|cx| {
-		send_end_deals(cx, screen, other)
+	step(cx, "send_cancel_peace", &|cx| {
+		send_cancel_peace(cx, screen, other)
 	});
-	step(cx, "send_war", &|cx| send_war(cx, screen, other));
+	step(cx, "send_declare_war", &|cx| {
+		send_declare_war(cx, screen, other)
+	});
 	step(cx, "send_create_unit", &|cx| {
 		send_create_unit(cx, screen, 4, 2, 7, 8)
 	});
-	step(cx, "send_unit_action", &|cx| {
-		send_unit_action(cx, unit_id, 3, -1, 1, 4, 9, 10, 1, -1)
+	step(cx, "send_animation", &|cx| {
+		send_animation(cx, unit_id, 3, -1, 1, 4, 9, 10, 1, -1)
 	});
-	step(cx, "send_step_delay", &|cx| send_step_delay(cx, other));
+	step(cx, "send_whose_turn", &|cx| send_whose_turn(cx, other));
 	step(cx, "send_fortify_all", &|cx| send_fortify_all(cx, unit_id));
 	step(cx, "send_wake_all", &|cx| send_wake_all(cx, unit_id));
-	step(cx, "send_city_rally", &|cx| {
-		send_city_rally(cx, city_id, 11, 12)
+	step(cx, "send_set_rally_point", &|cx| {
+		send_set_rally_point(cx, city_id, 11, 12)
 	});
-	step(cx, "send_defensive_bombard", &|cx| {
-		send_defensive_bombard(cx, unit_id, unit_id + 1)
+	step(cx, "send_bombard_defend", &|cx| {
+		send_bombard_defend(cx, unit_id, unit_id + 1)
 	});
-	step(cx, "send_nuke", &|cx| {
-		send_nuke(cx, unit_id, 5, 6, -1, &[1, 2, 3, 4, 5, 6, 7, 8], 0)
+	step(cx, "send_nuke_detonate", &|cx| {
+		send_nuke_detonate(cx, unit_id, 5, 6, -1, &[1, 2, 3, 4, 5, 6, 7, 8], 0)
 	});
-	step(cx, "send_missile_tile", &|cx| {
-		send_missile_tile(cx, unit_id, 5, 6)
+	step(cx, "send_cruise_cleanup", &|cx| {
+		send_cruise_cleanup(cx, unit_id, 5, 6)
 	});
-	step(cx, "send_missile_bombard", &|cx| {
-		send_missile_bombard(cx, unit_id, 3)
+	step(cx, "send_cruise_detonate", &|cx| {
+		send_cruise_detonate(cx, unit_id, 3)
 	});
 	step(cx, "send_interception", &|cx| {
 		send_interception(cx, unit_id, 7, 5, 6)
 	});
-	step(cx, "send_air_bombard", &|cx| {
-		send_air_bombard(cx, unit_id, 5, 6, 2)
+	step(cx, "send_bombing_run", &|cx| {
+		send_bombing_run(cx, unit_id, 5, 6, 2)
 	});
-	step(cx, "send_expression", &|cx| {
-		send_expression(cx, screen, other, 1)
+	step(cx, "send_diplo_adjust_mood", &|cx| {
+		send_diplo_adjust_mood(cx, screen, other, 1)
 	});
-	step(cx, "send_preferences", &|cx| {
-		send_preferences(cx, screen, 1)
+	step(cx, "send_build_last_unit", &|cx| {
+		send_build_last_unit(cx, screen, 1)
 	});
 	step(cx, "send_wake_transported", &|cx| {
 		send_wake_transported(cx, unit_id)
 	});
-	step(cx, "send_research", &|cx| send_research(cx, 55));
-	step(cx, "send_check_elimination", &|cx| {
-		send_check_elimination(cx, other)
+	step(cx, "send_set_researching", &|cx| {
+		send_set_researching(cx, 55)
 	});
-	step(cx, "send_diplomacy", &|cx| {
-		send_diplomacy(cx, screen, other, 0x13, 1)
+	step(cx, "send_eliminate_player", &|cx| {
+		send_eliminate_player(cx, other)
 	});
-	step(cx, "send_pillage", &|cx| {
-		send_pillage(cx, unit_id, 1, 5, 6, other)
+	step(cx, "send_set_history", &|cx| {
+		send_set_history(cx, screen, other, 0x13, 1)
 	});
-	step(cx, "send_unit_experience", &|cx| {
-		send_unit_experience(cx, unit_id, 2)
+	step(cx, "send_complete_bombard", &|cx| {
+		send_complete_bombard(cx, unit_id, 1, 5, 6, other)
 	});
-	step(cx, "send_unit_status", &|cx| {
-		send_unit_status(cx, unit_id, 0x40)
+	step(cx, "send_promote", &|cx| send_promote(cx, unit_id, 2));
+	step(cx, "send_set_flags", &|cx| {
+		send_set_flags(cx, unit_id, 0x40)
 	});
-	step(cx, "send_attack", &|cx| send_attack(cx, unit_id, 5, 6, 3));
-	step(cx, "send_end_deal_item", &|cx| {
-		send_end_deal_item(cx, screen, other, 2, 3, 4)
+	step(cx, "send_add_unit_battle", &|cx| {
+		send_add_unit_battle(cx, unit_id, 5, 6, 3)
+	});
+	step(cx, "send_stop_deal", &|cx| {
+		send_stop_deal(cx, screen, other, 2, 3, 4)
 	});
 	step(cx, "send_drop_player", &|cx| send_drop_player(cx, 2));
-	step(cx, "send_landmass_rally", &|cx| {
-		send_landmass_rally(cx, city_id, 5, 6)
+	step(cx, "send_set_continent_rally_point", &|cx| {
+		send_set_continent_rally_point(cx, city_id, 5, 6)
 	});
-	step(cx, "send_rebase", &|cx| send_rebase(cx, unit_id, 9));
-	step(cx, "despawn", &|cx| despawn(cx, unit_id, other, 1, 0, 1, 0));
-	step(cx, "unlock_technology", &|cx| {
-		unlock_technology(cx, screen, 3, 1, 0, 1)
+	step(cx, "send_load_transport", &|cx| {
+		send_load_transport(cx, unit_id, 9)
+	});
+	step(cx, "send_kill_unit", &|cx| {
+		send_kill_unit(cx, unit_id, other, 1, 0, 1, 0)
+	});
+	step(cx, "send_tech_achieved", &|cx| {
+		send_tech_achieved(cx, screen, 3, 1, 0, 1)
 	});
 	step(cx, "send_abandon_city", &|cx| {
 		send_abandon_city(cx, city_id, screen, 3)
 	});
 	step(cx, "send_pause", &|cx| send_pause(cx, screen));
-	step(cx, "send_city_owner", &|cx| {
-		send_city_owner(cx, city_id, screen)
+	step(cx, "send_governor_settings", &|cx| {
+		send_governor_settings(cx, city_id, screen)
 	});
-	step(cx, "send_unit_moved", &|cx| send_unit_moved(cx, unit, 7));
-	step(cx, "send_unit", &|cx| send_unit(cx, unit, 7));
-	step(cx, "send_city", &|cx| send_city(cx, city_id));
-	step(cx, "send_step", &|cx| send_step(cx, 5));
-	step(cx, "send_deal", &|cx| {
+	step(cx, "send_unit_upkeep", &|cx| send_unit_upkeep(cx, unit, 7));
+	step(cx, "send_ai_action", &|cx| send_ai_action(cx, unit, 7));
+	step(cx, "send_city_upkeep", &|cx| send_city_upkeep(cx, city_id));
+	step(cx, "send_faction_upkeep", &|cx| send_faction_upkeep(cx, 5));
+	step(cx, "send_new_deal", &|cx| {
 		let theirs: Vec<[i32; 3]> = (0..0x264)
 			.map(|k| if k < 3 { [k, k + 1, k + 2] } else { [-1; 3] })
 			.collect();
 		let ours: Vec<[i32; 3]> = (0..0x264)
 			.map(|k| if k < 2 { [k + 5, 0, 9] } else { [-1; 3] })
 			.collect();
-		send_deal(cx, screen, other, &theirs, &ours)
+		send_new_deal(cx, screen, other, &theirs, &ours)
 	});
-	step(cx, "send_audience", &|cx| send_audience(cx, screen, other));
-	step(cx, "un_election", &|cx| un_election(cx));
+	step(cx, "send_contact_civ", &|cx| {
+		send_contact_civ(cx, screen, other)
+	});
+	step(cx, "send_call_diplo_vote", &|cx| send_call_diplo_vote(cx));
 	step(cx, "send_bombard", &|cx| {
 		send_bombard(cx, unit_id, ux, uy, 0)
 	});
-	step(cx, "send_air_action", &|cx| {
-		send_air_action(cx, unit_id, 5, 6, 2)
+	step(cx, "send_cursor_action", &|cx| {
+		send_cursor_action(cx, unit_id, 5, 6, 2)
 	});
-	step(cx, "send_unit_command", &|cx| {
-		send_unit_command(cx, unit_id, 4)
+	step(cx, "send_unit_action", &|cx| {
+		send_unit_action(cx, unit_id, 4)
 	});
 	step(cx, "send_end_turn", &|cx| {
-		cx.ui.net.mp_setup.game_type = 0;
+		cx.ui.net.mp_setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
 		send_end_turn(cx);
-		cx.ui.net.mp_setup.game_type = 2;
+		cx.ui.net.mp_setup.game_type = mp_setup::TURNLESS;
 	});
 	step(cx, "send_player", &|cx| {
-		let session = cx.ui.windows.make::<MpSession>(cx.es).id;
-		MpSession::send_player(cx, 1);
+		let session = cx.ui.windows.make::<NetSetupWindow>(cx.es).id;
+		NetSetupWindow::send_player(cx, 1);
 		cx.ui.windows.free(cx.es, session);
 	});
 	step(cx, "send_rules_file", &|cx| {
@@ -337,7 +355,7 @@ fn run_save(install: &Path, name: &str) {
 	// runs.
 	let records = |cx: &mut UiCx<'_>| {
 		for k in 0..civ3_game::net::mp_player::COUNT {
-			*cx.ui.net.record_mut(k) = civ3_game::net::mp_player::Record::new();
+			*cx.ui.net.record_mut(k) = civ3_game::net::mp_player::PlayerData::new();
 		}
 	};
 	let mut loaded = load(install, name, records, |_| {});

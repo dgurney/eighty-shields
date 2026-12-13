@@ -1,5 +1,5 @@
 //! The popup that a join shows while the network layer connects to the
-//! session (the global `mp_joining`, the interface's `mp_connecting`):
+//! session (the global `mp_joining`, the interface's `connection_window`):
 //! "Attempting to Connect to Multiplayer Game." and the seconds left of
 //! twenty, with a cancel button. The lobby joins a game of its list with it,
 //! and the setup screen a session at an address (Direct IP) or the one it
@@ -12,20 +12,20 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::MpJoining` (vtables mp_joining_vtable, 0x00666b50, and its
-/// surface's mp_joining_surface_vtable, 0x00666b3c), 0xcf0 bytes.
+/// `ConnectionWin` (vtables connection_window_vtable, 0x00666b50, and its
+/// surface's connection_window_surface_vtable, 0x00666b3c), 0xcf0 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MpJoining {
+pub struct ConnectionWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	#[hash(skip)]
-	pub cancel_button: Embedded<Button>,
+	pub cancel_button: Embedded<FlatButton>,
 	/// 0xc48, the button's images
 	#[hash(skip)]
 	pub cancel_sprites: [Held<Sprite>; 3],
@@ -51,18 +51,18 @@ pub struct MpJoining {
 	pub pad_cee: [u8; 2],
 }
 
-impl MpJoining {
+impl ConnectionWindow {
 	pub const SIZE: u32 = 0xcf0;
 	/// The seconds it waits for the connect.
 	pub const TIMEOUT: i32 = 20;
 }
 
-impl WindowClass for MpJoining {
-	const CLASS: ClassId = ClassId::MpJoining;
+impl WindowClass for ConnectionWindow {
+	const CLASS: ClassId = ClassId::ConnectionWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
-			cancel_button: windows.make::<Button>(es),
+			form: GraphicWindow::zeroed(windows, es),
+			cancel_button: windows.make::<FlatButton>(es),
 			cancel_sprites: std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default()))),
 			rect: UiRect::default(),
 			connect: 0,

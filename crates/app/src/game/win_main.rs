@@ -32,7 +32,7 @@ use civ3_game::prefs;
 use civ3_game::scenario::Scenario;
 use civ3_game::source_literals::STR_NEWLINE;
 use civ3_game::win_main::{flavors, pref};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 use civ3_ui::engine::engine_start::{engine_shutdown, engine_start};
 use civ3_ui::net::state::NetworkState;
 use civ3_ui::state::UiCx;
@@ -152,7 +152,7 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
 	// filling 0x00b42998) and ignores its result. The only reader of what
 	// it finds is the FLC palette loader's choice of copy, which gives the
-	// same palette either way (Flc::color), so the call is left out.
+	// same palette either way (FlicAnim::decode_color256), so the call is left out.
 	read_switches(&mut cx.ui.net, &command_line());
 	// The game's random numbers seeded with the time, and the C runtime's.
 	cx.gs.game.random.state = civ3_core::timer::milliseconds();
@@ -163,7 +163,6 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 	let quick_start = pref(&mut cx.rules(), STR_QUICK_START, 0);
 	let no_sound = pref(&mut cx.rules(), STR_NO_SOUND, 0);
 	let refresh = pref(&mut cx.rules(), STR_REFRESH, 0);
-	// Yumbo's number, a debugging switch [guess].
 	cx.es.yumbo = u8::from(pref(&mut cx.rules(), STR_YUMBO, 0) == 0x38b);
 	// Read in the original's order of reads, though the remaster has no
 	// force feedback.
@@ -193,9 +192,9 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 			.window_graphics()
 			.expect("the engine's start made the graphics object");
 		let mode_failed = if keep_res != 0 && mode != 0 {
-			Graphsy::keep_mode(cx, graphics, w, h, DEPTH_BITS, true)
+			JglSystem::init_display_keep_resolution(cx, graphics, w, h, DEPTH_BITS, true)
 		} else if refresh != 0 {
-			Graphsy::set_mode_refresh(
+			JglSystem::init_display_with_refresh(
 				cx,
 				graphics,
 				w as u32,
@@ -205,18 +204,18 @@ pub fn win_main(cx: &mut UiCx<'_>) {
 				refresh as u32,
 			)
 		} else {
-			Graphsy::set_mode(cx, graphics, w, h, DEPTH_BITS)
+			JglSystem::init_display_quick(cx, graphics, w, h, DEPTH_BITS)
 		};
 		if mode_failed == 0 {
 			cx.es.text_palette = Some(cx.es.static_palette);
 			// Magenta, the colour key, RGB555's: the original asks jgl's
-			// IsRGB565 (slot 0xb4), which answers 0
-			// (civ3_jgl::graphsy::is_rgb565).
+			// `JGLSys::screen_mask` (slot 0xb4), which answers 0
+			// (JglSystem::screen_mask).
 			cx.es.color_key = 0x8000_7c1f;
 			if no_sound == 0 {
 				civ3_engine::audio::sound_open_device(cx.es, 2);
 			}
-			Graphsy::start(cx);
+			JglSystem::show_app(cx);
 			unit_art::set_up(cx.es);
 			save_version_reset(cx.gs);
 			Scenario::run(&mut cx.rules(), w, h, quick_start);

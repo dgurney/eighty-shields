@@ -1,9 +1,9 @@
 //! A window's constructor, its reset, which its destructor and its
 //! re-making run, and its deleting destructors.
 
-use civ3_engine::pcx::SurfaceRef;
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
-use civ3_engine::ui::map::regions::region_map_clear;
+use civ3_engine::pcx::BufferRef;
+use civ3_engine::regions::{Spot, UiRect, WindowId};
+use civ3_engine::ui::map::regions::spot_shutdown;
 
 use crate::dispatch;
 use crate::engine::form::{ControlList, Window};
@@ -52,26 +52,26 @@ fn clear_cursor(window: &mut Window) {
 	window.cursor_image = None;
 	window.cursor_x = 0;
 	window.cursor_y = 0;
-	window.cursor_214 = None;
+	window.cursor_handle = None;
 	window.system_cursor = 0;
 	window.layout_state = 0;
 }
 
 fn clear_input(window: &mut Window) {
 	window.resize_callback = None;
-	window.unknown_234 = 0;
-	window.unknown_238 = None;
+	window.sys_close_callback = 0;
+	window.mouse_move_callback = None;
 	window.input_callbacks = [None; 11];
-	window.unknown_268 = 0;
+	window.mouse_over_callback = 0;
 }
 
 fn clear_fields(cx: &mut UiCx<'_>, id: WindowId) {
 	let window = cx.ui.windows.window_mut(id);
 	window.flags = 0;
 	window.style = 0;
-	window.blit_alpha = 0;
-	window.blit_filter = 0;
-	window.blit_shade = 0;
+	window.dest_table = 0;
+	window.multi_table_dest_8 = 0;
+	window.multi_table_dest_16 = 0;
 	window.routing_root = Some(id);
 	window.routing_related = [0; 2];
 	window.parent = None;
@@ -92,7 +92,7 @@ fn clear_fields(cx: &mut UiCx<'_>, id: WindowId) {
 /// An engine surface of the window's (a frame's, a form's background)
 /// deleted: its scalar deleting destructor (slot 3), then its place in the
 /// engine's arena freed.
-pub(crate) fn delete_engine_surface(cx: &mut UiCx<'_>, surface: SurfaceRef) {
+pub(crate) fn delete_engine_surface(cx: &mut UiCx<'_>, surface: BufferRef) {
 	cx.engine(|calls, _| {
 		calls.with_surface(surface, |calls, s| s.delete_owned(calls));
 	});
@@ -109,14 +109,14 @@ fn bar_field(window: &mut Window, vertical: bool) -> &mut Option<WindowId> {
 }
 
 impl Window {
-	/// The constructor: its hooks (the `WindowHooks` base's), its hit
+	/// The constructor: its hooks (the `AutoSound` base's), its hit
 	/// regions and its list of controls, then its fields.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Window::construct_hooks(cx, id);
+		Window::construct_auto_sound(cx, id);
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_VTABLE);
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-			ui.windows.window_mut(id).regions = RegionMap::new(graphics, calls);
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+			ui.windows.window_mut(id).regions = Spot::new(graphics, calls);
 		});
 		cx.ui.windows.window_mut(id).controls = ControlList::new();
 		cx.ui.windows.begin(id);
@@ -145,35 +145,35 @@ impl Window {
 	/// frame's surfaces, and its hooks reset.
 	pub fn reset_window(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-			region_map_clear(&mut ui.windows.window_mut(id).regions, graphics, calls);
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+			spot_shutdown(&mut ui.windows.window_mut(id).regions, graphics, calls);
 		});
-		let state = &cx.ui.ui_defaults;
-		let hovered = state.hovered_window.or(state.secondary_hovered_window);
+		let state = &cx.ui.window_system;
+		let hovered = state.internal_capture.or(state.nc_internal_capture);
 		if hovered == Some(id) || Window::contains(cx, id, hovered) != 0 {
-			cx.ui.ui_defaults.hovered_window = None;
-			cx.ui.ui_defaults.secondary_hovered_window = None;
+			cx.ui.window_system.internal_capture = None;
+			cx.ui.window_system.nc_internal_capture = None;
 		}
-		if cx.ui.ui_defaults.input_holder == Some(id) {
-			cx.ui.ui_defaults.input_holder = None;
-			dispatch::released(cx, id);
+		if cx.ui.window_system.mouse_capture == Some(id) {
+			cx.ui.window_system.mouse_capture = None;
+			dispatch::on_lose_mouse_capture(cx, id);
 		}
-		if cx.ui.ui_defaults.secondary_input_holder == Some(id) {
-			cx.ui.ui_defaults.secondary_input_holder = None;
+		if cx.ui.window_system.nc_mouse_capture == Some(id) {
+			cx.ui.window_system.nc_mouse_capture = None;
 		}
-		if cx.ui.tooltip_owner == Some(id) {
+		if cx.ui.bubble_window == Some(id) {
 			tooltip_hide(cx);
 		}
-		if cx.ui.ui_defaults.moved_over == Some(id) {
-			cx.ui.ui_defaults.moved_over = None;
+		if cx.ui.window_system.last_mouse_move == Some(id) {
+			cx.ui.window_system.last_mouse_move = None;
 		}
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 		for vertical in [true, false] {
 			let Some(mut bar) = *bar_field(cx.ui.windows.window_mut(id), vertical) else {
 				continue;
 			};
 			if cx.ui.windows.window(id).flags & 0x40 != 0 {
-				let detached = dispatch::detach_scroll_bar(cx, id, Some(bar));
+				let detached = dispatch::on_scroll_delete(cx, id, Some(bar));
 				*bar_field(cx.ui.windows.window_mut(id), vertical) = detached;
 				let Some(detached) = detached else {
 					continue;
@@ -232,9 +232,9 @@ impl Window {
 		clear_input(window);
 		window.state = 2;
 		window.style = 0;
-		window.blit_alpha = 0;
-		window.blit_filter = 0;
-		window.blit_shade = 0;
+		window.dest_table = 0;
+		window.multi_table_dest_8 = 0;
+		window.multi_table_dest_16 = 0;
 		window.descendant_count = 0;
 		for i in 0..4 {
 			if let Some(surface) = cx.ui.windows.window(id).frame_surfaces[i] {
@@ -242,7 +242,7 @@ impl Window {
 				cx.ui.windows.window_mut(id).frame_surfaces[i] = None;
 			}
 		}
-		Window::reset_hooks(cx, id);
+		Window::reset_auto_sound(cx, id);
 	}
 
 	/// The destructor: its class's, the reset, then its list of controls',
@@ -255,10 +255,10 @@ impl Window {
 		ControlList::destruct(cx, &mut controls);
 		cx.ui.windows.window_mut(id).controls = controls;
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 			ui.windows.window_mut(id).regions.destruct(graphics, calls);
 		});
-		Window::destruct_hooks(cx, id);
+		Window::destruct_auto_sound(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
@@ -270,10 +270,10 @@ impl Window {
 		}
 	}
 
-	/// The `WindowHooks` base's slot 0: its destructor, and the storage
+	/// The `AutoSound` base's slot 0: its destructor, and the storage
 	/// freed where `free`.
-	pub fn delete_hooks_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		Window::destruct_hooks(cx, id);
+	pub fn delete_auto_sound_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
+		Window::destruct_auto_sound(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}

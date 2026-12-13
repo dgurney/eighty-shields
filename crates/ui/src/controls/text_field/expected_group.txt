@@ -1,14 +1,14 @@
-made -> 0: rows 0 index 0 84 0: | -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10
-add -> 0: rows 1 index 0 84 0: 0=Name/0 | Caesar:20 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10
-add -> 0: rows 2 index 1 84 0: 0=Name/0 1=Leader/0 | Caesar:20 -:7 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10
-add -> 0: rows 3 index 2 84 0: 0=Name/0 1=Leader/0 2=Title/0 | Caesar:20 -:7 Emperor:12 -:10 -:10 -:10 -:10 -:10 -:10 -:10
-fill -> 0: rows 4 index 3 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 | Caesar:20 -:7 Emperor:12 y:3 -:10 -:10 -:10 -:10 -:10 -:10
-fill -> 0: rows 5 index 4 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 -:10 -:10 -:10 -:10 -:10
-fill -> 0: rows 6 index 5 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 -:10 -:10 -:10 -:10
-fill -> 0: rows 7 index 6 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 -:10 -:10 -:10
-fill -> 0: rows 8 index 7 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 -:10 -:10
-fill -> 0: rows 9 index 8 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 8=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 y:3 -:10
-fill -> 0: rows 10 index 9 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 8=x/0 9=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 y:3 y:3
-fill -> 1: rows 10 index 9 84 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 8=x/0 9=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 y:3 y:3
-reset -> 0: rows 0 index 0 84 0: | -:20 -:7 -:12 -:3 -:3 -:3 -:3 -:3 -:3 -:3
-add after reset -> 0: rows 1 index 0 84 0: 0=Again/0 | z:9 -:7 -:12 -:3 -:3 -:3 -:3 -:3 -:3 -:3
+made -> 0: rows 0 index 0 selected_color 0: | -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10
+add -> 0: rows 1 index 0 selected_color 0: 0=Name/0 | Caesar:20 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10
+add -> 0: rows 2 index 1 selected_color 0: 0=Name/0 1=Leader/0 | Caesar:20 -:7 -:10 -:10 -:10 -:10 -:10 -:10 -:10 -:10
+add -> 0: rows 3 index 2 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 | Caesar:20 -:7 Emperor:12 -:10 -:10 -:10 -:10 -:10 -:10 -:10
+fill -> 0: rows 4 index 3 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 | Caesar:20 -:7 Emperor:12 y:3 -:10 -:10 -:10 -:10 -:10 -:10
+fill -> 0: rows 5 index 4 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 -:10 -:10 -:10 -:10 -:10
+fill -> 0: rows 6 index 5 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 -:10 -:10 -:10 -:10
+fill -> 0: rows 7 index 6 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 -:10 -:10 -:10
+fill -> 0: rows 8 index 7 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 -:10 -:10
+fill -> 0: rows 9 index 8 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 8=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 y:3 -:10
+fill -> 0: rows 10 index 9 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 8=x/0 9=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 y:3 y:3
+fill -> 1: rows 10 index 9 selected_color 0: 0=Name/0 1=Leader/0 2=Title/0 3=x/0 4=x/0 5=x/0 6=x/0 7=x/0 8=x/0 9=x/0 | Caesar:20 -:7 Emperor:12 y:3 y:3 y:3 y:3 y:3 y:3 y:3
+reset -> 0: rows 0 index 0 selected_color 65280: | -:20 -:7 -:12 -:3 -:3 -:3 -:3 -:3 -:3 -:3
+add after reset -> 0: rows 1 index 0 selected_color 65280: 0=Again/0 | z:9 -:7 -:12 -:3 -:3 -:3 -:3 -:3 -:3 -:3

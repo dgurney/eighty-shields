@@ -1,119 +1,119 @@
-6779d591568ace6e 2351b4ac05178c76 54293285f9ba7a6f 0 Conquests/Conquests/1 Mesopotamia.biq
-91f85acc850df3fe 5c7a025ecea508e5 c6fd0cb48e983bf0 0 Conquests/Conquests/3 Fall of Rome.biq
-73bfd5e84af87ca6 358c477a2b06d43b 8009e1f0e059faf1 0 Conquests/Conquests/4 Middle Ages.biq
-3f6c6c6a3ccde0c7 141c036bca464aa8 b0b2a5b909aaa994 0 Conquests/Conquests/5 Mesoamerica.biq
-62da37a25b17a837 914d5330c346a1e7 d7ce4e54f799a79f 0 Conquests/Conquests/6 Age of Discovery.biq
-bb2600426e3a39c4 81e28613c0351c32 f909d085fc41aea4 0 Conquests/Conquests/7 Sengoku - Sword of the Shogun.biq
-891dd9769648d8fd 6a505aed9819eb85 6a280a780abb4ea6 0 Conquests/Conquests/8 Napoleonic Europe.biq
-28c63df6c72f4b65 d6a24a72059f306b 3cae445ccf7f9a43 0 Conquests/Conquests/9 WWII in the Pacific.biq
-7dc0eebf02b37757 0d0d66e9d1c60aab 6d4ce3fdbfb399de 0 Conquests/Conquests/Intro1 Ancient Treasures.biq
-1f290b0a6102051b 292372827b949621 8c04fb94cce432c1 0 Conquests/Conquests/Intro2 The Three Sisters.biq
-c9c44e34087bc513 f6a27c3bc1432f7d 9141026f7f94d899 0 Conquests/Conquests/Intro3 New Alliances.biq
-696aa869cb98c4ec 7a0d5f55b1b7975e a53d9b87c2da0c9d 0 Conquests/Scenarios/1 MP Mesopotamia.biq
-afde3ee715566fca 8bb54e5c4ffd1b34 8bfdff0c6d888390 0 Conquests/Scenarios/2 MP Rise of Rome.biq
-9faac6c2d86afa8e 8fa9e4303226d1aa 281a554f55913d97 0 Conquests/Scenarios/3 MP Fall of Rome.biq
-8cb7c77fb10ebafa 624112ea4ae3b82b 1b127b732ddfd973 0 Conquests/Scenarios/4 MP Middle Ages.biq
-6c599a915fdd81ff 6022aad9309397af f8b4dfcde4f9c129 0 Conquests/Scenarios/5 MP Mesoamerica.biq
-f47f70b6e5d6bc33 e46aa60c9e01ee8a 0bedab97063d6025 0 Conquests/Scenarios/6 MP Age of Discovery.biq
-fb5bf8d071db41f9 8f7624b6109a2047 defc77858c8fe0e4 0 Conquests/Scenarios/7 MP Sengoku - Sword of the Shogun.biq
-7b8d3eb8cd3d09e1 e6c468e34c1277eb 3b4811a8337f4e0c 0 Conquests/Scenarios/8 MP Napoleonic Europe.biq
-354696404f40691f dd0f3937a61e1a50 43a597b3c7e03942 0 Conquests/Scenarios/9 MP WWII in the Pacific.biq
-c05b89183714d93e acffb23d555de5d1 2e2260ea499e2b6d 0 Conquests/Scenarios/Cheaper Upgrades.biq
-b6d4647e0f16a852 3b0f9fa29d6a7553 c7bc7dbd4488160f 0 Conquests/Scenarios/MPFastCiv3Conquests.biq
-4485c0155bcb2b5e a1ede4eb2fd2d76d 3ead6c173b906891 0 Conquests/Scenarios/MPTournament.biq
-18fb5067086b09f2 14499c8650ced334 4de208cf395f9827 0 Conquests/Scenarios/No Civ Traits.biq
-9ac17afd49454af5 a11e791422e138dd 84cc7243d1b4ab65 0 Conquests/Scenarios/No Unique Units.biq
-ab2630a7bb8c150e 48c4e67b4a7ef6ab 1dd0fbe68ebadfd4 0 Conquests/Scenarios/Quick Civ.biq
-a6f4fed438b279f4 fef15a09fbbea6b5 6ac74261b8d40544 0 Conquests/Scenarios/With Plague.biq
-98b2bdb4370e1296 2ab80ed9e3c4b2c1 2e2260ea499e2b6d 0 Conquests/conquests.biq
-0e94bf9e412a9552 bc906b82b1b75dae de8f2c4aee9abf60 0 Scenarios/Earth (Huge).bic
-3e6e3d9ba08a25f2 7e05acda5deb29b5 71685326cfb5f553 0 Scenarios/Earth (Standard).bic
-b6554dfc0943a90c 6e2b7a068986e5d3 cca512ab961f31c5 0 civ3PTW/Scenarios/8 Kingdoms.bic
-75ba41183dd48c1b 8de623930dfdc0f8 4c8d0bfa38fc21e6 0 civ3PTW/Scenarios/An Eye in the sea.bic
-98200f0c564f16ba f955b84439c1881e 0af5b5ae32f853b7 0 civ3PTW/Scenarios/Ancient Mediterranean.bix
-5864741e32511483 bbd6fac1a66e0fef a991f1100d279a5c 0 civ3PTW/Scenarios/Ancient World.bix
-f4bf49cbe0742222 8f932cbd475eb985 e3e7af002c561533 0 civ3PTW/Scenarios/Antartida H.bic
-c9282efee0b5f413 507a98bcfcdac33c e896acc3b4226e0a 0 civ3PTW/Scenarios/Antartida L.bic
-958c17eabadcbeb9 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/Antartida S.bic
-7be0bfdc724125cc ddad9f4ba88949ed e9f0b9c959d63f4c 0 civ3PTW/Scenarios/Apshai Ancient.bix
-3148e42174b511dc df791afdea18ec78 2d5e077a6bf3eb4d 0 civ3PTW/Scenarios/BTM_Basic.4.1.bix
-49785d0a10e5802d e85544a4c6c29468 6d105c44d7aa42b1 0 civ3PTW/Scenarios/BTM_Basic.bix
-d2fce95ad96094d2 48ea6c5429d786c7 1103843d8a725080 0 civ3PTW/Scenarios/Balancer.bix
-b2cfe9b5503957c3 f2c9451bbc003217 48a3458c5b52c187 0 civ3PTW/Scenarios/Barbarian Stronghold 2.bix
-ed6f19e51ad8315b 073b7ef1a90d2d72 c13b2a083507ca37 0 civ3PTW/Scenarios/Barbarian Stronghold.bix
-87fb53d36b1f67ba c203594059907c45 67c90c9cffff80e3 0 civ3PTW/Scenarios/Boatless Journey v1.1.bic
-fb5fa0722da1ff47 f253abb0027cabdf 8ec28621f5806de1 0 civ3PTW/Scenarios/Bulls Eye Standard.bic
-08daa2982b02493b 45be8d0237810bce 14cbc730e3308b30 0 civ3PTW/Scenarios/Bulls Eye.bic
-07ee6e43a2398ec7 7b6825a2e4f88309 46950d1fb9d4c6dd 0 civ3PTW/Scenarios/Close quarters v1.2.bix
-cb638c1247bbb3a4 3dd7382fd5cede75 81af0fa8e05d3d43 0 civ3PTW/Scenarios/Dominatrix1_1.bic
-8c47c60bb03861b2 3114576d6509beb4 e246e6ef65ca923d 0 civ3PTW/Scenarios/Double Your Pleasure.bix
-98e07b8273b96d70 bf7f3c7aec7f6862 646c1ec103c6d514 0 civ3PTW/Scenarios/EarlyCombat.bix
-e0e3c989b3cd42d4 5597b1f68df4f79a 4ee7595ebea9bc19 0 civ3PTW/Scenarios/Earth_(Standard)_Matt.bix
-caa1b688c5e9c6f2 98511b6979cab24e 646c1ec103c6d514 0 civ3PTW/Scenarios/Europe.bix
-586656a8e9f3e41d 1382db362c9f6744 cd86502ddccfdff0 0 civ3PTW/Scenarios/European Terrain.bix
-df684278dcec5f83 82f62fb2deced4c7 b9942bc5fb462729 0 civ3PTW/Scenarios/Firaxis logo.bic
-36b4036cc55214ac f58d917a8c428f78 430f5e62a82d0470 0 civ3PTW/Scenarios/Future Era Start.bix
-82adaf2b423fe42d 791521691265da25 3842dc6103e1d733 0 civ3PTW/Scenarios/Great lakes G.bic
-da16f5ee759fd514 228036f83baab429 799cc42453a5ba67 0 civ3PTW/Scenarios/Great lakes S.bic
-a946e6a8d2a7c37c 4e886b1dd12d5f04 c444d236070e6232 0 civ3PTW/Scenarios/Imperialism.bic
-ae691768f108016f 476698182116a3da 646c1ec103c6d514 0 civ3PTW/Scenarios/Industrial Sprawl.bix
-6df53f8035474987 da7f4cbb61de7b54 3762ac250bc6be86 0 civ3PTW/Scenarios/Industrial start.bix
-01781d990925b8ec ae0cb3faeb8891d7 1a89768f3651faed 0 civ3PTW/Scenarios/Island Hop.bix
-2d0819597f3f6bfb 08b4e8032fd27a6e 646c1ec103c6d514 0 civ3PTW/Scenarios/Japan (Huge).bix
-b14c2287ae1778ee ccaa683dadccb54a 2e7aa69347522384 0 civ3PTW/Scenarios/Kal-Els Clean 180x180 Earth v1.3.bic
-dd5e851dab360f24 d73d3b4cccbf1ca3 a27441d87b8b48eb 0 civ3PTW/Scenarios/Kal-Els Clean 180x180 Earth v2.0.bix
-b14c2287ae1778ee ccaa683dadccb54a 2e7aa69347522384 0 civ3PTW/Scenarios/Kal-Els Earth 180x180 v1.3.bic
-7296111b54f7b3ad 3f6f6bfb458bac9b f948cb4b4822a066 0 civ3PTW/Scenarios/Kal-Els Earth 180x180 v1.6.bix
-827dfa21911d20b7 e049842449419225 36c650737530675b 0 civ3PTW/Scenarios/Long Distance Relationship.bix
-719ce8658713ecb4 1e34e1a13b5d656f 316c0a13c58ff44f 0 civ3PTW/Scenarios/Lord Nelson.bix
-ae691768f108016f 476698182116a3da 646c1ec103c6d514 0 civ3PTW/Scenarios/Lush Cities.bix
-2f88d7c6816e5923 b2b529d36b04f6ff b0b105d79387ad9c 0 civ3PTW/Scenarios/Marla Singer's World Map.bix
-676faf5adc8e0137 78fb4ccf9be2893d 83f8ab875ef19f2f 0 civ3PTW/Scenarios/Mediterranean Small by Truelight.bix
-ea0b9f8b048ef390 e47c7936bd0d52c7 50bcda8e0bed9165 0 civ3PTW/Scenarios/Plenty.bix
-268ace0d24ca7a86 088edc2d3824239d fb854ed9158ca9df 0 civ3PTW/Scenarios/Quad Damage.bix
-32d2c6e3ce488bf7 ec1bf3915df44df0 9c95a20c955419b2 0 civ3PTW/Scenarios/Quaysan by Mizaq (Rev.).bix
-dc1bfc604d9c1d4e 6031dac90ac1be77 cb69ff2c94b894ae 0 civ3PTW/Scenarios/Raan by Mizaq.bix
-0f95f0ca64038862 f799d703d1038973 5a5d820eee62c545 0 civ3PTW/Scenarios/RingWorld (Large) v2.bic
-48d98d89dc9a757c 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/Rome.bic
-1c8d38e523df7325 cd67ee73e7c18d9f 646c1ec103c6d514 0 civ3PTW/Scenarios/Sean Morgan's Great Lakes.bix
-a17d9dde4debdd3f 09167bceb9197abd bd450feede6cee8b 0 civ3PTW/Scenarios/Skull_Island.bic
-20cc1e85cc6b3b92 eb2a1777270ce1c7 91709e42e1cc786b 0 civ3PTW/Scenarios/Sn00pys Terrain.bix
-02cbe38d28e42dc4 ad294e63c8c7fdb1 0bd7ac1275be498d 0 civ3PTW/Scenarios/Sn00pys TerrainG.bix
-d6d900227bfb8a1c 98c1c3a15ce66851 7aa1625579b9cfa9 0 civ3PTW/Scenarios/Sn00pys TerrainX.bix
-efc675a241c50089 c4dc3b301731b8ae 784fc0fc7fb01a32 0 civ3PTW/Scenarios/Strategic Conquest (Small).bix
-12a033a5c1e57ecb 9dac8e182681c5ef 13e8863104fc1123 0 civ3PTW/Scenarios/TETurkhan Test of Time (Cities).bix
-8b50c7e62fd9a972 2f169b356415ee09 8e5da704c21f39cb 0 civ3PTW/Scenarios/TETurkhan Test of Time (Regular).bix
-b7a729e926257c9b cc6e2275ccf829e2 005ad3b2d0e1e6e0 0 civ3PTW/Scenarios/TETurkhan Test of Time (start position only).bix
-2a377ad6ba1ba4a7 c79cc83712ecb00a 4d1bf3c0f15beabd 0 civ3PTW/Scenarios/TETurkhan Test of Time (with cities).bix
-31b6920e796140f7 a36734842a33336b 6a70370f8db28f7d 0 civ3PTW/Scenarios/TETurkhan.bix
-d63b6efbb22a635d 4b9b84bbe8f3af94 d6c48fc2da973512 0 civ3PTW/Scenarios/Ten Bands.bic
-d7bd895f0939e335 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/The Beach.bic
-a494cfa45685ac14 d92291a95080aa68 fd88bbb8437efc46 0 civ3PTW/Scenarios/The One.bic
-225f6cdbce06a455 413290e4bbb05e0f 231a21d203c385a1 0 civ3PTW/Scenarios/The Promised Land.bic
-08bf5a11f3b1e612 e22d7e2eb72e0112 c56647ab180b0c44 0 civ3PTW/Scenarios/Tiger H.bic
-7b37022e423d7998 63fe1973773122ea 3acecd55b86abadc 0 civ3PTW/Scenarios/Tower of Babel.bix
-499073cad0bdc716 1535a25e9a4edc80 6ad76535e3272fc3 0 civ3PTW/Scenarios/Traders Delight.bix
-cdf3ff8906fe0574 7b2c344fd00c4085 4b354da1bd13626c 0 civ3PTW/Scenarios/Traped.bix
-91f53ab9add67041 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/UK.bic
-38a8a52865cdf57f f9aaabd3ff68fea4 f005d45d82c74f26 0 civ3PTW/Scenarios/Warlust.bix
-ca5cace9739297ab 501a328905f9b808 a438c83ba41911d5 0 civ3PTW/Scenarios/Warpstorm Watercolor Terrain.bix
-1b3524f930144c29 7495a5f3600306f0 0f98ad8675deb00c 0 civ3PTW/Scenarios/Winter Terrain.bix
-22a140c0523b16d7 8a6f2c7e0ba43bf2 24a5be9ecf8414d4 0 civ3PTW/Scenarios/age of bronze.bix
-ab51f3d71a900358 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/andrew small.bic
-4f42f03892a80927 71ed6dbc0fffb9e6 c94ff25f0f150e68 0 civ3PTW/Scenarios/barbaria_huge.bic
-d931778433dfb06a 5176773d9d87e72a 1ccdc321b9a1e71f 0 civ3PTW/Scenarios/dinobarbs.bix
-2dfcb98f13884f70 fea2ad8b9f855f85 646c1ec103c6d514 0 civ3PTW/Scenarios/gameboard-120x106.bix
-c63dbd8f5d71be8d 40ca44e6801230f8 e568fbc2135c5bec 0 civ3PTW/Scenarios/gandagoosta harbor.bix
-0b88122487c993af 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/islands.bic
-c3a70610357992f2 8766985ceef17613 90cc6a1cb33997c5 0 civ3PTW/Scenarios/merilinja_huge.bic
-7afdd505558c1a4f e7b258e6f59b5c98 5ae5e8c1c0f02412 0 civ3PTW/Scenarios/mid island.bix
-e23715668b0b8e96 1fa56f19118111a8 7defc32fd6f8141a 0 civ3PTW/Scenarios/middle ages start.bix
-0cd2f85b0e72d30f bb68cba24d346b5b 7405dcfa38ddb191 0 civ3PTW/Scenarios/modern start.bix
-a6acb42e616b6d32 bc5454cc35796db5 c81e6637f5069b84 0 civ3PTW/Scenarios/player1mod.bix
-073d18b29c3cc930 8cc2bb68b889a8dd e6eb91801a273651 0 civ3PTW/Scenarios/sgb7 - naval hex 140x140.bix
-5636852c7361662b 24db943df1fe47e5 7627ab068f8fc8ee 0 civ3PTW/Scenarios/starmap.bic
-fce2aff87454ff31 c34fc0318743d6b8 7b64f9716b6612ab 0 civ3PTW/Scenarios/stiansworld.bix
-f225b32224d462a2 f4cc849b9eb3c503 412f0b157c57d01f 0 civ3PTW/Scenarios/thebay.bix
-e9c44658fb40fd69 eae9e38628dff47b de8b3b6a465de166 0 civ3PTW/Scenarios/vally of death.bix
-df574b18060235b9 041eaa70a3e55ce6 646c1ec103c6d514 0 civ3PTW/civ3X.bix
-1aa6ec08054508cd 8ea5d9ae4cb1f5b4 646c1ec103c6d514 0 civ3mod.bic
+ea41879104f497e0 2351b4ac05178c76 54293285f9ba7a6f 0 Conquests/Conquests/1 Mesopotamia.biq
+f627a3e004c01c41 5c7a025ecea508e5 c6fd0cb48e983bf0 0 Conquests/Conquests/3 Fall of Rome.biq
+5cba91a0f71dd593 358c477a2b06d43b 8009e1f0e059faf1 0 Conquests/Conquests/4 Middle Ages.biq
+68f7c8f689fd1c56 141c036bca464aa8 b0b2a5b909aaa994 0 Conquests/Conquests/5 Mesoamerica.biq
+9281db8046195a89 914d5330c346a1e7 d7ce4e54f799a79f 0 Conquests/Conquests/6 Age of Discovery.biq
+0411c22626167e99 81e28613c0351c32 f909d085fc41aea4 0 Conquests/Conquests/7 Sengoku - Sword of the Shogun.biq
+a5b13220bab583e8 6a505aed9819eb85 6a280a780abb4ea6 0 Conquests/Conquests/8 Napoleonic Europe.biq
+68643888c6ea1fbb d6a24a72059f306b 3cae445ccf7f9a43 0 Conquests/Conquests/9 WWII in the Pacific.biq
+c52f92203926345e 0d0d66e9d1c60aab 6d4ce3fdbfb399de 0 Conquests/Conquests/Intro1 Ancient Treasures.biq
+c9101f555ca45c03 292372827b949621 8c04fb94cce432c1 0 Conquests/Conquests/Intro2 The Three Sisters.biq
+208fd27e4feb98bd f6a27c3bc1432f7d 9141026f7f94d899 0 Conquests/Conquests/Intro3 New Alliances.biq
+5396b13f951aff7c 7a0d5f55b1b7975e a53d9b87c2da0c9d 0 Conquests/Scenarios/1 MP Mesopotamia.biq
+0fee277c661f74a1 8bb54e5c4ffd1b34 8bfdff0c6d888390 0 Conquests/Scenarios/2 MP Rise of Rome.biq
+abb45bba70394ea5 8fa9e4303226d1aa 281a554f55913d97 0 Conquests/Scenarios/3 MP Fall of Rome.biq
+441ef1361d76e5f5 624112ea4ae3b82b 1b127b732ddfd973 0 Conquests/Scenarios/4 MP Middle Ages.biq
+46b6deaf63bfb0da 6022aad9309397af f8b4dfcde4f9c129 0 Conquests/Scenarios/5 MP Mesoamerica.biq
+663be79f676cbf24 e46aa60c9e01ee8a 0bedab97063d6025 0 Conquests/Scenarios/6 MP Age of Discovery.biq
+9593bf92bb66e17c 8f7624b6109a2047 defc77858c8fe0e4 0 Conquests/Scenarios/7 MP Sengoku - Sword of the Shogun.biq
+586fc7a4a1b5a6f0 e6c468e34c1277eb 3b4811a8337f4e0c 0 Conquests/Scenarios/8 MP Napoleonic Europe.biq
+e7c177fcbad978a7 dd0f3937a61e1a50 43a597b3c7e03942 0 Conquests/Scenarios/9 MP WWII in the Pacific.biq
+1f258ccab68f67ef acffb23d555de5d1 2e2260ea499e2b6d 0 Conquests/Scenarios/Cheaper Upgrades.biq
+7ef01eebbec50547 3b0f9fa29d6a7553 c7bc7dbd4488160f 0 Conquests/Scenarios/MPFastCiv3Conquests.biq
+5ffee5f9b2c30c56 a1ede4eb2fd2d76d 3ead6c173b906891 0 Conquests/Scenarios/MPTournament.biq
+238b20e85360dddd 14499c8650ced334 4de208cf395f9827 0 Conquests/Scenarios/No Civ Traits.biq
+d33b15d9cb13a07f a11e791422e138dd 84cc7243d1b4ab65 0 Conquests/Scenarios/No Unique Units.biq
+287139b5b54506af 48c4e67b4a7ef6ab 1dd0fbe68ebadfd4 0 Conquests/Scenarios/Quick Civ.biq
+cf4e2f5e9b4b1bf1 fef15a09fbbea6b5 6ac74261b8d40544 0 Conquests/Scenarios/With Plague.biq
+bd8618a02d288909 2ab80ed9e3c4b2c1 2e2260ea499e2b6d 0 Conquests/conquests.biq
+7c68862d0c0938aa bc906b82b1b75dae de8f2c4aee9abf60 0 Scenarios/Earth (Huge).bic
+0f5a36babc433654 7e05acda5deb29b5 71685326cfb5f553 0 Scenarios/Earth (Standard).bic
+4f2ad9fa47254866 6e2b7a068986e5d3 cca512ab961f31c5 0 civ3PTW/Scenarios/8 Kingdoms.bic
+4c915ebb18f8ada9 8de623930dfdc0f8 4c8d0bfa38fc21e6 0 civ3PTW/Scenarios/An Eye in the sea.bic
+49081fb71250d8d1 f955b84439c1881e 0af5b5ae32f853b7 0 civ3PTW/Scenarios/Ancient Mediterranean.bix
+84f6f77db524df0e bbd6fac1a66e0fef a991f1100d279a5c 0 civ3PTW/Scenarios/Ancient World.bix
+73a407a5cba6e8fe 8f932cbd475eb985 e3e7af002c561533 0 civ3PTW/Scenarios/Antartida H.bic
+4d98bb760a9cfc4b 507a98bcfcdac33c e896acc3b4226e0a 0 civ3PTW/Scenarios/Antartida L.bic
+3d44c81458942cf5 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/Antartida S.bic
+7cc6320b29dd8b5c ddad9f4ba88949ed e9f0b9c959d63f4c 0 civ3PTW/Scenarios/Apshai Ancient.bix
+395ac5568e1ec1f3 df791afdea18ec78 2d5e077a6bf3eb4d 0 civ3PTW/Scenarios/BTM_Basic.4.1.bix
+75c0a95ebcafb27e e85544a4c6c29468 6d105c44d7aa42b1 0 civ3PTW/Scenarios/BTM_Basic.bix
+dec85fc953e78309 48ea6c5429d786c7 1103843d8a725080 0 civ3PTW/Scenarios/Balancer.bix
+6150890af3bc06e7 f2c9451bbc003217 48a3458c5b52c187 0 civ3PTW/Scenarios/Barbarian Stronghold 2.bix
+69848d5e6679415b 073b7ef1a90d2d72 c13b2a083507ca37 0 civ3PTW/Scenarios/Barbarian Stronghold.bix
+96782c010bb15a4e c203594059907c45 67c90c9cffff80e3 0 civ3PTW/Scenarios/Boatless Journey v1.1.bic
+ac28b94cb5652dd1 f253abb0027cabdf 8ec28621f5806de1 0 civ3PTW/Scenarios/Bulls Eye Standard.bic
+9d8afe6f0d01af9b 45be8d0237810bce 14cbc730e3308b30 0 civ3PTW/Scenarios/Bulls Eye.bic
+e1cee111017b9c37 7b6825a2e4f88309 46950d1fb9d4c6dd 0 civ3PTW/Scenarios/Close quarters v1.2.bix
+6f2d4964895186b8 3dd7382fd5cede75 81af0fa8e05d3d43 0 civ3PTW/Scenarios/Dominatrix1_1.bic
+92c6f5493358576c 3114576d6509beb4 e246e6ef65ca923d 0 civ3PTW/Scenarios/Double Your Pleasure.bix
+a13871840f444a02 bf7f3c7aec7f6862 646c1ec103c6d514 0 civ3PTW/Scenarios/EarlyCombat.bix
+87e3051ad363470e 5597b1f68df4f79a 4ee7595ebea9bc19 0 civ3PTW/Scenarios/Earth_(Standard)_Matt.bix
+d0eaf5890dfee538 98511b6979cab24e 646c1ec103c6d514 0 civ3PTW/Scenarios/Europe.bix
+3ffc7213a993e8a3 1382db362c9f6744 cd86502ddccfdff0 0 civ3PTW/Scenarios/European Terrain.bix
+afe286b141dcb101 82f62fb2deced4c7 b9942bc5fb462729 0 civ3PTW/Scenarios/Firaxis logo.bic
+344873a92472090a f58d917a8c428f78 430f5e62a82d0470 0 civ3PTW/Scenarios/Future Era Start.bix
+fb8d34fcb5482941 791521691265da25 3842dc6103e1d733 0 civ3PTW/Scenarios/Great lakes G.bic
+4ba4960f47173b2e 228036f83baab429 799cc42453a5ba67 0 civ3PTW/Scenarios/Great lakes S.bic
+15628bb5eaadbc24 4e886b1dd12d5f04 c444d236070e6232 0 civ3PTW/Scenarios/Imperialism.bic
+fb50d8ad973b7f01 476698182116a3da 646c1ec103c6d514 0 civ3PTW/Scenarios/Industrial Sprawl.bix
+82e6b58d570dad1f da7f4cbb61de7b54 3762ac250bc6be86 0 civ3PTW/Scenarios/Industrial start.bix
+3635fda2dc62ba38 ae0cb3faeb8891d7 1a89768f3651faed 0 civ3PTW/Scenarios/Island Hop.bix
+bee2c187b480a28d 08b4e8032fd27a6e 646c1ec103c6d514 0 civ3PTW/Scenarios/Japan (Huge).bix
+bf6ad0bc9331fd6a ccaa683dadccb54a 2e7aa69347522384 0 civ3PTW/Scenarios/Kal-Els Clean 180x180 Earth v1.3.bic
+4a12ddc3d7ab77ca d73d3b4cccbf1ca3 a27441d87b8b48eb 0 civ3PTW/Scenarios/Kal-Els Clean 180x180 Earth v2.0.bix
+bf6ad0bc9331fd6a ccaa683dadccb54a 2e7aa69347522384 0 civ3PTW/Scenarios/Kal-Els Earth 180x180 v1.3.bic
+98f34972a620b5f3 3f6f6bfb458bac9b f948cb4b4822a066 0 civ3PTW/Scenarios/Kal-Els Earth 180x180 v1.6.bix
+a05003a75cc78d87 e049842449419225 36c650737530675b 0 civ3PTW/Scenarios/Long Distance Relationship.bix
+28e0401b0a84c182 1e34e1a13b5d656f 316c0a13c58ff44f 0 civ3PTW/Scenarios/Lord Nelson.bix
+fb50d8ad973b7f01 476698182116a3da 646c1ec103c6d514 0 civ3PTW/Scenarios/Lush Cities.bix
+c7205c297edae1db b2b529d36b04f6ff b0b105d79387ad9c 0 civ3PTW/Scenarios/Marla Singer's World Map.bix
+20f209c2bcba98cc 78fb4ccf9be2893d 83f8ab875ef19f2f 0 civ3PTW/Scenarios/Mediterranean Small by Truelight.bix
+ea855877a4ed36de e47c7936bd0d52c7 50bcda8e0bed9165 0 civ3PTW/Scenarios/Plenty.bix
+407939126724b9ca 088edc2d3824239d fb854ed9158ca9df 0 civ3PTW/Scenarios/Quad Damage.bix
+dbd692f63b8de0cf ec1bf3915df44df0 9c95a20c955419b2 0 civ3PTW/Scenarios/Quaysan by Mizaq (Rev.).bix
+ab290fbdc764efe2 6031dac90ac1be77 cb69ff2c94b894ae 0 civ3PTW/Scenarios/Raan by Mizaq.bix
+755baf08a7d16536 f799d703d1038973 5a5d820eee62c545 0 civ3PTW/Scenarios/RingWorld (Large) v2.bic
+71c3b5dcc4559030 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/Rome.bic
+672de5f4652754bf cd67ee73e7c18d9f 646c1ec103c6d514 0 civ3PTW/Scenarios/Sean Morgan's Great Lakes.bix
+6318c2bdea465617 09167bceb9197abd bd450feede6cee8b 0 civ3PTW/Scenarios/Skull_Island.bic
+da99c95d25cf4144 eb2a1777270ce1c7 91709e42e1cc786b 0 civ3PTW/Scenarios/Sn00pys Terrain.bix
+ba091c588b9bb600 ad294e63c8c7fdb1 0bd7ac1275be498d 0 civ3PTW/Scenarios/Sn00pys TerrainG.bix
+069de1d831ae10b8 98c1c3a15ce66851 7aa1625579b9cfa9 0 civ3PTW/Scenarios/Sn00pys TerrainX.bix
+963ce8f529540131 c4dc3b301731b8ae 784fc0fc7fb01a32 0 civ3PTW/Scenarios/Strategic Conquest (Small).bix
+7c0e26d09b310456 9dac8e182681c5ef 13e8863104fc1123 0 civ3PTW/Scenarios/TETurkhan Test of Time (Cities).bix
+a366a8ac59f00111 2f169b356415ee09 8e5da704c21f39cb 0 civ3PTW/Scenarios/TETurkhan Test of Time (Regular).bix
+5ffb994699ed3d70 cc6e2275ccf829e2 005ad3b2d0e1e6e0 0 civ3PTW/Scenarios/TETurkhan Test of Time (start position only).bix
+561298e716e66ebe c79cc83712ecb00a 4d1bf3c0f15beabd 0 civ3PTW/Scenarios/TETurkhan Test of Time (with cities).bix
+69a2b05a223b1028 a36734842a33336b 6a70370f8db28f7d 0 civ3PTW/Scenarios/TETurkhan.bix
+33a0f14e54b82d6f 4b9b84bbe8f3af94 d6c48fc2da973512 0 civ3PTW/Scenarios/Ten Bands.bic
+8fca331293c97611 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/The Beach.bic
+a7b711fe95ffb79e d92291a95080aa68 fd88bbb8437efc46 0 civ3PTW/Scenarios/The One.bic
+2dcd30fa47023513 413290e4bbb05e0f 231a21d203c385a1 0 civ3PTW/Scenarios/The Promised Land.bic
+b0bc5234639fde12 e22d7e2eb72e0112 c56647ab180b0c44 0 civ3PTW/Scenarios/Tiger H.bic
+3149b7d97cf40544 63fe1973773122ea 3acecd55b86abadc 0 civ3PTW/Scenarios/Tower of Babel.bix
+f359a13c8671f53e 1535a25e9a4edc80 6ad76535e3272fc3 0 civ3PTW/Scenarios/Traders Delight.bix
+891b92098a953db2 7b2c344fd00c4085 4b354da1bd13626c 0 civ3PTW/Scenarios/Traped.bix
+07fad9c57dddd2e5 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/UK.bic
+4d9b3ef4534e9eeb f9aaabd3ff68fea4 f005d45d82c74f26 0 civ3PTW/Scenarios/Warlust.bix
+505725b9d3ff5df1 501a328905f9b808 a438c83ba41911d5 0 civ3PTW/Scenarios/Warpstorm Watercolor Terrain.bix
+3b0cf556302a407b 7495a5f3600306f0 0f98ad8675deb00c 0 civ3PTW/Scenarios/Winter Terrain.bix
+f654d6245b15688d 8a6f2c7e0ba43bf2 24a5be9ecf8414d4 0 civ3PTW/Scenarios/age of bronze.bix
+ec46d56113a38634 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/andrew small.bic
+7efd60df0044242b 71ed6dbc0fffb9e6 c94ff25f0f150e68 0 civ3PTW/Scenarios/barbaria_huge.bic
+473f7551bed776bf 5176773d9d87e72a 1ccdc321b9a1e71f 0 civ3PTW/Scenarios/dinobarbs.bix
+1fd97deccd6aa66a fea2ad8b9f855f85 646c1ec103c6d514 0 civ3PTW/Scenarios/gameboard-120x106.bix
+8837d4f7b31d5e73 40ca44e6801230f8 e568fbc2135c5bec 0 civ3PTW/Scenarios/gandagoosta harbor.bix
+45cbb5947bc162b3 51aa8a1ad634dd7e 83c984f7ac4d2130 0 civ3PTW/Scenarios/islands.bic
+7cb2d5fca9ef9cdc 8766985ceef17613 90cc6a1cb33997c5 0 civ3PTW/Scenarios/merilinja_huge.bic
+4224e03d33a56f5f e7b258e6f59b5c98 5ae5e8c1c0f02412 0 civ3PTW/Scenarios/mid island.bix
+d854ebe79cb581b0 1fa56f19118111a8 7defc32fd6f8141a 0 civ3PTW/Scenarios/middle ages start.bix
+aae5d666c4960135 bb68cba24d346b5b 7405dcfa38ddb191 0 civ3PTW/Scenarios/modern start.bix
+2387de738d0553ee bc5454cc35796db5 c81e6637f5069b84 0 civ3PTW/Scenarios/player1mod.bix
+1481422b31ab9e3c 8cc2bb68b889a8dd e6eb91801a273651 0 civ3PTW/Scenarios/sgb7 - naval hex 140x140.bix
+08ee8f9975bf02f1 24db943df1fe47e5 7627ab068f8fc8ee 0 civ3PTW/Scenarios/starmap.bic
+e09d31c3004e11f5 c34fc0318743d6b8 7b64f9716b6612ab 0 civ3PTW/Scenarios/stiansworld.bix
+1bf5e9275dcd9968 f4cc849b9eb3c503 412f0b157c57d01f 0 civ3PTW/Scenarios/thebay.bix
+d2df7dfc422ee1d7 eae9e38628dff47b de8b3b6a465de166 0 civ3PTW/Scenarios/vally of death.bix
+5ea2f6f8c4565d96 041eaa70a3e55ce6 646c1ec103c6d514 0 civ3PTW/civ3X.bix
+1a347b394fa78a40 8ea5d9ae4cb1f5b4 646c1ec103c6d514 0 civ3mod.bic

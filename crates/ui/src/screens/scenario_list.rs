@@ -93,7 +93,7 @@ pub(crate) fn search_next(nodes: &Arena<NameNode>, list: &mut NameList) {
 
 /// The folder the screen lists: Conquests!' (0x00593f30's) or the
 /// Scenarios folders (0x00593f20's).
-pub(crate) fn folder(scenarios: i32) -> Vec<u8> {
+pub(crate) fn featured_scenario_path(scenarios: i32) -> Vec<u8> {
 	if scenarios != 0 {
 		source_literals::STR_SCENARIOS.to_vec()
 	} else {
@@ -206,7 +206,7 @@ fn list_files(cx: &mut UiCx<'_>, into: Into, pattern: &[u8], tag: u32, id: &mut 
 		name.assign(&entry.name);
 		let list = into_mut(cx.ui, into);
 		list.name = Some(name.view().to_vec());
-		list.unknown_20 = Word::Integer(0);
+		list.pending_metadata = Word::Integer(0);
 		list.tag = tag;
 		list.add(cx.es, *id);
 		*id += 1;
@@ -220,14 +220,14 @@ impl ScenarioScreen {
 	/// BIX and BIC file, the current folder's BIQs in the first list, the
 	/// BICs in the third and the rest in the second, each tagged with its
 	/// folder's game; then each list sorted by name, without case.
-	pub fn fill_list(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn load_scenarios(cx: &mut UiCx<'_>, id: WindowId) {
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
 		let any = STR_ANY_EXTENSION;
 		let mut next = 0;
 		// Each folder's root asked for before the folder is listed.
 		let mut search = |cx: &mut UiCx<'_>, tag: u32, e: Extension, list: ScenarioList| {
 			let mut pattern = root(cx, tag);
-			pattern.extend_from_slice(&folder(scenarios));
+			pattern.extend_from_slice(&featured_scenario_path(scenarios));
 			pattern.extend_from_slice(any);
 			pattern.extend_from_slice(extension(e));
 			list_files(cx, Into::List(list), &pattern, tag, &mut next);
@@ -258,7 +258,7 @@ impl ScenarioScreen {
 	/// the screen's `path` and true; else the list emptied and false. The
 	/// list keeps what it found, and a later search lists the folder after
 	/// it again.
-	pub fn find_scenario(cx: &mut UiCx<'_>, id: WindowId, name: &[u8]) -> bool {
+	pub fn find_scenario_by_substring(cx: &mut UiCx<'_>, id: WindowId, name: &[u8]) -> bool {
 		// The list is a static of the original's, made at its first call.
 		let made = cx.ui.conquests_scenario_list_made;
 		if made & 1 == 0 {
@@ -271,7 +271,7 @@ impl ScenarioScreen {
 		}
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).path.data_mut()[..0x104].fill(0);
 		let scenarios = cx.ui.windows.part::<ScenarioScreen>(id).scenarios;
-		let mut pattern = folder(scenarios);
+		let mut pattern = featured_scenario_path(scenarios);
 		pattern.extend_from_slice(STR_ANY_EXTENSION);
 		pattern.extend_from_slice(extension(Extension::Biq));
 		let mut next = 0;
@@ -281,7 +281,7 @@ impl ScenarioScreen {
 		for _ in 0..cx.ui.conquests_scenario_list.list.count {
 			let (file, _) = cursor_item(cx, &cx.ui.conquests_scenario_list);
 			if contains(&file, name) {
-				let mut path = folder(scenarios);
+				let mut path = featured_scenario_path(scenarios);
 				path.extend_from_slice(&file);
 				cx.es.temp_str.assign(&path);
 				let path = cx.es.temp_str.view().to_vec();
@@ -301,7 +301,7 @@ impl ScenarioScreen {
 	/// The list box set up and given the lists' files, and the scenario of
 	/// conquests.ini's Latest Scenario selected, or the first file listed
 	/// (0x0059d220).
-	pub fn show_screen(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn init_list(cx: &mut UiCx<'_>, id: WindowId) {
 		let screen = cx.ui.windows.part_mut::<ScenarioScreen>(id);
 		screen.path.data_mut()[0] = 0;
 		let (frame, list_box, scenarios) = (screen.frame, screen.list.id, screen.scenarios);
@@ -318,7 +318,7 @@ impl ScenarioScreen {
 			background: Some(ui.scenario_pane_middle),
 			key: 7,
 		};
-		ListBox::clear(cx, list_box);
+		ListBox::close(cx, list_box);
 		list_part_set_bounds(cx, list_box, 0x49, 0x73, 0x190, 0x21c, 0);
 		cx.ui.windows.part_mut::<ListBox>(list_box).row_draw = Some(ListRowDraw::ScenarioRowDraw);
 		// The rows 1.5 times as high as the wider of the BIC and BIX icons is
@@ -328,14 +328,14 @@ impl ScenarioScreen {
 			.max(cx.es.sprites[cx.ui.scenario_icon_bix].width);
 		let b = cx.ui.windows.part_mut::<ListBox>(list_box);
 		b.part.text_indent = ((icon as u32).wrapping_mul(3) as i32) / 2;
-		b.part.unknown_4c = 0x1e;
-		b.unknown_40 = 0;
+		b.part.fixed_row_height = 0x1e;
+		b.selected_frame_width = 0;
 		b.frame = Some(frame.0);
-		b.unknown_18 = -1;
-		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
+		b.selected_text = -1;
+		// The colours are RGB555's: the original asks `JGLSys::screen_mask` (slot
 		// 0xb4) for each, which answers 0.
 		b.row_color = 0x80002507;
-		b.unknown_20 = 0x24;
+		b.selected_tint_percent = 0x24;
 		let font = font_get(cx, 0x12, 0);
 		list_part_set_fonts(cx, list_box, font, None, None);
 		list_set_normal_text_style(cx, list_box, 0x80007fd9_u32 as i32, -1, 1, 1);
@@ -348,7 +348,7 @@ impl ScenarioScreen {
 				} else {
 					(None, 0)
 				};
-				ListBox::add(cx, list_box, name.as_deref(), row_id, 0);
+				ListBox::add_item(cx, list_box, name.as_deref(), row_id, 0);
 				let l = list_mut(cx.ui, which);
 				l.list.advance(&cx.es.name_nodes);
 			}
@@ -377,7 +377,7 @@ impl ScenarioScreen {
 					if let Some((_, tag)) = item {
 						path = root(cx, tag);
 					}
-					path.extend_from_slice(&folder(scenarios));
+					path.extend_from_slice(&featured_scenario_path(scenarios));
 					if let Some((name, _)) = &item {
 						path.extend_from_slice(name);
 					}
@@ -398,9 +398,9 @@ impl ScenarioScreen {
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).previewed = 0;
 		cx.ui.windows.part_mut::<ListBox>(list_box).selecting = 1;
 		if found != -1 {
-			ListBox::select(cx, list_box, found);
+			ListBox::set_selected_id(cx, list_box, found);
 		} else if cx.ui.windows.part::<ListBoxBase>(list_box).rows.list.count > 0 {
-			ListBox::select(cx, list_box, 0);
+			ListBox::set_selected_id(cx, list_box, 0);
 		}
 		cx.ui.windows.part_mut::<ListBox>(list_box).selecting = 0;
 	}
@@ -422,7 +422,7 @@ impl ScenarioScreen {
 				if cursor_id(cx, list(cx.ui, which)) == row_id {
 					let (name, tag) = cursor_item(cx, list(cx.ui, which));
 					let mut path = root(cx, tag);
-					path.extend_from_slice(&folder(scenarios));
+					path.extend_from_slice(&featured_scenario_path(scenarios));
 					path.extend_from_slice(&name);
 					put_path(cx, id, &path);
 					break 'lists;
@@ -435,14 +435,14 @@ impl ScenarioScreen {
 		let mask = [0xffff_ffffu32; 5];
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).previewed = 0;
 		let path = path_text(cx, id);
-		if Scenario::reload(&mut cx.rules(), &path, &mask) as u32 != 0 {
+		if Scenario::preview(&mut cx.rules(), &path, &mask) as u32 != 0 {
 			return;
 		}
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).previewed = 1;
-		dispatch::refresh(cx, id);
-		dispatch::present(cx, id);
-		ScenarioScreen::describe(cx, id);
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
+		dispatch::update(cx, id);
+		ScenarioScreen::generate_preview(cx, id);
+		dispatch::redraw(cx, id);
 	}
 }
 

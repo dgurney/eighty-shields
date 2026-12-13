@@ -1,7 +1,7 @@
 //! The main screen's view of the map and its animator's lists of units, as
 //! far as the rules read them or they write the game's units: the interface's
-//! MainScreen view (`civ3_ui::main::main_screen_view`), its unit_at
-//! (`civ3_ui::map::map_view`) and watches_unit_at, and the Animator's moving
+//! Console view (`civ3_ui::main::main_screen_view`), its unit_at
+//! (`civ3_ui::map::map_view`) and watches_unit_at, and the ConsoleRender's moving
 //! units, collected units, battle units and frame
 //! (`civ3_ui::map::{animator, animator_play}`), without their drawing.
 //!
@@ -16,15 +16,15 @@
 
 use civ3_base::F32;
 use civ3_base::x86::alldiv;
-use civ3_engine::animation::{Animation, AnimationRef, AnimationSummary};
+use civ3_engine::animation::{Animation, AnimationRef};
 use civ3_engine::state::EngineState;
 
-use crate::biq::unit_type::UnitType;
+use crate::battle_manager::BattleManager;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::CityRef;
-use crate::fighter::Fighter;
 use crate::map::wrap_coord;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::testing::headless::animation::Step;
@@ -37,7 +37,7 @@ use crate::unit::{Unit, UnitRef};
 /// (`timers`, collected from the tiles shown), the battle's units and
 /// effects, and its flags.
 #[derive(Default)]
-pub struct Animator {
+pub struct ConsoleRender {
 	pub moving: Vec<UnitRef>,
 	pub timers: Vec<UnitRef>,
 	pub battle_units: Vec<UnitRef>,
@@ -54,7 +54,7 @@ pub struct Animator {
 	/// The frames' count of eight (animator_frames), at whose 0 a frame
 	/// collects the units anew.
 	pub frames: u32,
-	/// The counter's reading at the last frame (Animator::last).
+	/// The counter's reading at the last frame (ConsoleRender::last).
 	pub last: i64,
 	/// The presenter's deadline of the window's blits, on the virtual
 	/// clock.
@@ -72,14 +72,14 @@ const REVEAL_ALL: u32 = 0x08;
 /// The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much zoomed
 /// out.
 fn tile_width(gs: &GameState) -> i32 {
-	if gs.scenario.map.zoomed(gs) {
+	if gs.scenario.map.is_zoomed(gs) {
 		0x40
 	} else {
 		0x80
 	}
 }
 fn tile_height(gs: &GameState) -> i32 {
-	if gs.scenario.map.zoomed(gs) {
+	if gs.scenario.map.is_zoomed(gs) {
 		0x20
 	} else {
 		0x40
@@ -91,7 +91,7 @@ impl Headless {
 		self.console.dword(at)
 	}
 
-	/// MainScreen::tile_on_screen: whether (x, y) is within the tiles shown,
+	/// Console::tile_on_screen: whether (x, y) is within the tiles shown,
 	/// `margin` tiles in from their edges.
 	pub fn view_tile_on_screen(
 		&self,
@@ -129,14 +129,14 @@ impl Headless {
 			v
 		};
 		let tx = across(
-			wraps & crate::map::Map::WRAPS_X != 0,
+			wraps & crate::map::Civ3World::WRAPS_X != 0,
 			&mut left,
 			right,
 			x,
 			width,
 		);
 		let ty = across(
-			wraps & crate::map::Map::WRAPS_Y != 0,
+			wraps & crate::map::Civ3World::WRAPS_Y != 0,
 			&mut top,
 			bottom,
 			y,
@@ -145,7 +145,7 @@ impl Headless {
 		tx > left && tx < right && ty > top && ty < bottom
 	}
 
-	/// MainScreen::center_on: the view scrolled to put (x, y) in the middle
+	/// Console::center_on: the view scrolled to put (x, y) in the middle
 	/// of the map's area; the city screen, which would keep it in a network
 	/// game, is never shown here.
 	pub fn view_center_on(&mut self, gs: &GameState, mut x: i32, y: i32, force: bool) {
@@ -165,7 +165,7 @@ impl Headless {
 		self.view_scroll_to(gs, px - w / 2, py - h / 2, force);
 	}
 
-	/// MainScreen::scroll_to: the view's scroll, kept on the map (rounded
+	/// Console::set_scroll_position: the view's scroll, kept on the map (rounded
 	/// where it wraps, else within half a tile of its edges, or with the
 	/// flag 4 from 0 to its edge); where it moved, or forced, the tiles
 	/// shown anew, one more around, and the map to be drawn anew.
@@ -179,7 +179,7 @@ impl Headless {
 		let map_height = (tile_height(gs) / 2) * map.height;
 		let view_height = bottom - top;
 		let wraps = map.wrap_flags;
-		if wraps & crate::map::Map::WRAPS_X == 0 {
+		if wraps & crate::map::Civ3World::WRAPS_X == 0 {
 			let last = left - right + map_width;
 			let edge = tile_width(gs) / 2;
 			sx = if last < edge || sx < edge {
@@ -194,7 +194,7 @@ impl Headless {
 		} else if sx > map_width {
 			sx -= map_width;
 		}
-		if wraps & crate::map::Map::WRAPS_Y != 0 {
+		if wraps & crate::map::Civ3World::WRAPS_Y != 0 {
 			if sy < 0 {
 				sy += map_height;
 			} else if sy > map_height {
@@ -237,7 +237,7 @@ impl Headless {
 			.set_dword(console::SCREEN_TILE_BOTTOM, (bottom + sy) / th + 1);
 	}
 
-	/// MainScreen::extend_dirty: each bound of the dirty area becomes x or
+	/// Console::extend_dirty: each bound of the dirty area becomes x or
 	/// y where it is -1 (none yet), else the lesser or the greater.
 	pub fn view_extend_dirty(&mut self, x: i32, y: i32) {
 		let mut extend = |k: usize, v: i32, least: bool| {
@@ -258,7 +258,7 @@ impl Headless {
 		extend(3, y, false);
 	}
 
-	/// MainScreen::watches_unit_at: whether the screen's player sees the
+	/// Console::watches_unit_at: whether the screen's player sees the
 	/// tile (by any of its visible masks or its reconnaissance) or owns the
 	/// unit.
 	pub fn view_watches(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool {
@@ -273,7 +273,7 @@ impl Headless {
 		self.console.dword(console::SCREEN_PLAYER)
 	}
 
-	/// MainScreen::unit_at: the unit the screen shows on (x, y) but
+	/// Console::unit_at: the unit the screen shows on (x, y) but
 	/// `except`: one that moves or fights, else one whose animation shows
 	/// an action, else the selected one of the screen's player's, else the
 	/// best defender of the tile's kind (sea on water), by its defence with
@@ -307,20 +307,21 @@ impl Headless {
 					break 'unit;
 				}
 				let unit = &gs.units[u];
-				let active = unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0;
+				let active =
+					unit.in_battle_animation != 0 || unit.animating_action != 0 || unit.moving != 0;
 				// While a battle is shown, a moving or fighting unit takes
 				// precedence over group-move hiding and over an idle selected
 				// unit earlier in the tile's stack.
 				if in_battle && active {
 					return Some(u);
 				}
-				if unit.group_move != 0 && unit.has_escorters() {
+				if unit.stack_move != 0 && unit.has_protectors() {
 					break 'unit;
 				}
 				if active {
 					return Some(u);
 				}
-				let kind = unit.animation.kind;
+				let kind = unit.animation.status.current_animation;
 				if !Unit::is_visible_to(gs, u, screen, 1) {
 					if is_multiplayer(gs) {
 						gs.game.debug_bits &= !NETWORK_CLEARED;
@@ -330,7 +331,7 @@ impl Headless {
 					}
 				}
 				let unit = &gs.units[u];
-				if (3..=6).contains(&kind) || kind == 9 {
+				if (3..=6).contains(&kind) || kind == Animation::VICTORY {
 					return Some(u);
 				}
 				if Some(u) == self.current_unit && unit.owner == screen && unit.automated == 0 {
@@ -348,10 +349,10 @@ impl Headless {
 				let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
 				let bonus = if let Some(army) = Unit::containing_army(gs, u) {
 					Unit::fortification_bonus(gs, army)
-				} else if class == UnitType::LAND {
+				} else if class == UnitPrototype::LAND {
 					let unit = &gs.units[u];
 					let t = gs.scenario.map.tile_at(gs, unit.x, unit.y);
-					let fortified = !gs.tiles[t].is_water() && unit.state == Unit::FORTIFIED;
+					let fortified = !gs.tiles[t].is_water() && unit.orders == Unit::FORTIFIED;
 					if fortified
 						&& (Unit::max_move_points(gs, u) - gs.units[u].moves_used).clamp(0, 9999)
 							> 0
@@ -369,7 +370,14 @@ impl Headless {
 					/ 100;
 				if (0..=2).contains(&class) {
 					let c = class as usize;
-					if Fighter::prefer_defender(gs, u, strength, best[c], strength_of[c], false) {
+					if BattleManager::is_best_defensive_unit(
+						gs,
+						u,
+						strength,
+						best[c],
+						strength_of[c],
+						false,
+					) {
 						strength_of[c] = strength;
 						best[c] = Some(u);
 					}
@@ -408,26 +416,26 @@ impl Headless {
 		if seen & 1u32.wrapping_shl(viewer.id as u32 & 31) != 0 {
 			return true;
 		}
-		viewer.contact[gs.units[u].owner as usize] & Player::MILITARY_MAP != 0
+		viewer.contact[gs.units[u].owner as usize] & Leader::MILITARY_MAP != 0
 	}
 
-	/// Animator::collect_units: the units it drew last let go, then each
+	/// ConsoleRender::update_visible_units: the units it drew last let go, then each
 	/// unit the screen shows on the tiles shown that the screen's player
 	/// sees (with the one under a moving or fighting one, where seen), then
 	/// the battle's living units.
 	pub fn collect_units_now(&mut self, gs: &mut GameState) {
 		for &u in &self.animator.timers {
 			if let Some(unit) = gs.units.get_mut(u) {
-				unit.unknown_24d = 0;
+				unit.has_animation_focus = 0;
 				if unit.animation.holds_art != 0 {
-					unit.animation.unknown_12c = 0;
+					unit.animation.redraw_underlying_unit = 0;
 				}
 			}
 		}
 		if is_multiplayer(gs) {
 			for id in 0..=gs.unit_list.last {
 				if let Some(u) = find_unit(gs, id) {
-					gs.units[u].unknown_24d = 0;
+					gs.units[u].has_animation_focus = 0;
 				}
 			}
 		}
@@ -454,8 +462,8 @@ impl Headless {
 				if gs.units[u].spent != 0 {
 					continue;
 				}
-				if gs.units[u].unknown_24f == 0
-					&& gs.units[u].unknown_24e == 0
+				if gs.units[u].entering_sight == 0
+					&& gs.units[u].in_battle_animation == 0
 					&& !Self::unit_seen_by(gs, u, screen, wx, wy)
 				{
 					continue;
@@ -463,13 +471,13 @@ impl Headless {
 				if self.animator.timers.len() >= MOST_TIMERS {
 					continue;
 				}
-				if is_multiplayer(gs) && gs.units[u].unknown_250 != 0 {
+				if is_multiplayer(gs) && gs.units[u].leaving_sight != 0 {
 					continue;
 				}
 				// The unit shown under a moving or fighting one, out of any
 				// container, where the screen's player sees its tile or has
 				// its owner's military map, or everything is shown.
-				if gs.units[u].moving != 0 || gs.units[u].unknown_24e != 0 {
+				if gs.units[u].moving != 0 || gs.units[u].in_battle_animation != 0 {
 					let under = self.unit_at(gs, wx, wy, Some(u));
 					if let Some(under) = under
 						&& gs.units[under].container == -1
@@ -479,18 +487,18 @@ impl Headless {
 						}
 						let owner = gs.units[under].owner;
 						let shown = gs.game.debug_bits & REVEAL_ALL == REVEAL_ALL
-							|| Player::sees_tile(gs, screen, wx, wy)
+							|| Leader::sees_tile(gs, screen, wx, wy)
 							|| player(gs, screen as u32).contact[owner as usize]
-								& Player::MILITARY_MAP
+								& Leader::MILITARY_MAP
 								!= 0;
 						if shown {
 							self.animator.timers.push(under);
-							gs.units[under].unknown_24d = 1;
+							gs.units[under].has_animation_focus = 1;
 						}
 					}
 				}
-				gs.units[u].unknown_24d = 1;
-				if gs.units[u].unknown_24e == 0 {
+				gs.units[u].has_animation_focus = 1;
+				if gs.units[u].in_battle_animation == 0 {
 					self.animator.timers.push(u);
 				}
 			}
@@ -503,7 +511,7 @@ impl Headless {
 		}
 	}
 
-	/// Animator::end_moves: of the units whose moves it animates, one whose
+	/// ConsoleRender::update_moving_units: of the units whose moves it animates, one whose
 	/// animation is complete stops moving and has the unit shown on its tile
 	/// drawn again; the others are put at their targets but a unit it draws,
 	/// one fighting where the game is no network game, and one in an army it
@@ -514,26 +522,26 @@ impl Headless {
 		while i < self.animator.moving.len() {
 			let u = self.animator.moving[i];
 			i += 1;
-			if AnimationSummary::complete(&gs.units[u].animation) {
+			if gs.units[u].animation.status.is_done() {
 				unit_set_moving(&mut Cx { gs, es, ui: self }, u, 0);
 				let (x, y) = (gs.units[u].x, gs.units[u].y);
 				if let Some(shown) = self.unit_at(gs, x, y, None) {
-					gs.units[shown].animation.unknown_12c |= 1;
+					gs.units[shown].animation.redraw_underlying_unit |= 1;
 				}
-			} else if gs.units[u].unknown_24d == 0
-				&& (gs.units[u].unknown_24e == 0 || is_multiplayer(gs))
+			} else if gs.units[u].has_animation_focus == 0
+				&& (gs.units[u].in_battle_animation == 0 || is_multiplayer(gs))
 			{
 				let army = Unit::containing_army(gs, u);
-				if army.is_none_or(|army| gs.units[army].unknown_24d == 0) {
+				if army.is_none_or(|army| gs.units[army].has_animation_focus == 0) {
 					// Its arrival, and the debugger's "DRAW ERROR: Focus not
 					// on moving unit!".
-					AnimationSummary::arrive(&mut gs.units[u].animation);
+					gs.units[u].animation.status.set_done();
 				}
 			}
 		}
 	}
 
-	/// Animator::update, without its drawing: nothing where the screen
+	/// ConsoleRender::update_frame, without its drawing: nothing where the screen
 	/// waits for no turn, nothing is to be drawn and no unit moves or is
 	/// animated; else the whole map drawn anew where asked or the view
 	/// moved, the units collected anew at every eighth frame or after such
@@ -591,7 +599,7 @@ impl Headless {
 				u,
 				current_unit,
 			}
-			.update(step);
+			.advance_time(step);
 		};
 		for &u in &self.animator.timers {
 			if gs.units[u].id < 0 {
@@ -600,7 +608,7 @@ impl Headless {
 			if gs.units[u].animation.holds_art != 0 {
 				update(gs, es, u);
 			}
-			if !Unit::has_ability(gs, u, UnitType::ARMY as i32) {
+			if !Unit::has_ability(gs, u, UnitPrototype::ARMY as i32) {
 				continue;
 			}
 			if Unit::max_hit_points(gs, u) - gs.units[u].damage <= 0 {
@@ -628,7 +636,7 @@ impl Headless {
 		civ3_core::clock::advance_us(*deadline - now);
 	}
 
-	/// A frame where the animator runs (Animator::run): the moves' ends
+	/// A frame where the animator runs (ConsoleRender::update_states): the moves' ends
 	/// first where any unit moves, then its update. It never runs while a
 	/// play-by-email game loads.
 	pub fn run_frame(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -641,7 +649,7 @@ impl Headless {
 		self.update_now(gs, es);
 	}
 
-	/// Animator::wait: frames for `ms` milliseconds of the counter, at
+	/// ConsoleRender::wait_draw: frames for `ms` milliseconds of the counter, at
 	/// least one (the person's input, which `pump` takes, is the
 	/// interface's).
 	pub fn wait_now(&mut self, gs: &mut GameState, es: &mut EngineState, ms: i32) {
@@ -660,15 +668,15 @@ impl Headless {
 		}
 	}
 
-	/// Animator::forget_unit: a unit it draws let go (its animation's
+	/// ConsoleRender::forget_unit: a unit it draws let go (its animation's
 	/// fields cleared), out of the units it draws and the battle's.
 	pub fn forget_unit_now(&mut self, gs: &mut GameState, u: UnitRef) {
 		let Some(i) = self.animator.timers.iter().position(|&t| t == u) else {
 			return;
 		};
 		if let Some(unit) = gs.units.get_mut(u) {
-			unit.unknown_24d = 0;
-			unit.animation.unknown_12c = 0;
+			unit.has_animation_focus = 0;
+			unit.animation.redraw_underlying_unit = 0;
 		}
 		self.animator.timers.remove(i);
 		if let Some(j) = self.animator.battle_units.iter().position(|&b| b == u) {
@@ -676,7 +684,7 @@ impl Headless {
 		}
 	}
 
-	/// Animator::reset, as a game's units end: its lists of units and
+	/// ConsoleRender::reset, as a game's units end: its lists of units and
 	/// animations emptied and its flags cleared (the fields it clears are
 	/// the ending units'); its view, frames' count and clock stay.
 	pub fn reset_animator(&mut self) {
@@ -693,7 +701,7 @@ impl Headless {
 		a.shaking = false;
 	}
 
-	/// Animator::play_unit: the kind queued and a frame; where the
+	/// ConsoleRender::wait_draw_unit: the kind queued and a frame; where the
 	/// animation does not play it yet, up to five frames more until it
 	/// does. Then its start mark cleared and frames until the animation
 	/// ends: until the unit has no art, the animation is on its kind's last
@@ -707,15 +715,15 @@ impl Headless {
 		u: UnitRef,
 		kind: i32,
 	) {
-		gs.units[u].animation.queued_kind = kind;
+		gs.units[u].animation.status.set_required_animation(kind);
 		self.run_frame(gs, es);
 		for _ in 0..5 {
-			if gs.units[u].animation.kind == kind {
+			if gs.units[u].animation.status.current_animation == kind {
 				break;
 			}
 			self.run_frame(gs, es);
 		}
-		if gs.units[u].animation.kind != kind {
+		if gs.units[u].animation.status.current_animation != kind {
 			return;
 		}
 		gs.units[u].animation.started = 0;
@@ -724,11 +732,11 @@ impl Headless {
 			let Some(art) = a.info else {
 				return;
 			};
-			let count = es.unit_type_arts[art].frame_count(a.kind);
-			if a.kind == Animation::IDLE {
+			let count = es.unit_type_arts[art].anim_length(a.status.current_animation);
+			if a.status.current_animation == Animation::IDLE {
 				return;
 			}
-			let last = if a.kind == Animation::FORTIFY {
+			let last = if a.status.current_animation == Animation::FORTIFY {
 				count - 1
 			} else {
 				count
@@ -751,18 +759,18 @@ impl Headless {
 	}
 }
 
-impl Animator {
-	/// Animator::add_moving: the unit added to the units whose moves it
+impl ConsoleRender {
+	/// ConsoleRender::add_moving_unit: the unit added to the units whose moves it
 	/// animates, while it has room: their count.
-	pub fn add_moving(&mut self, u: UnitRef) -> i32 {
+	pub fn add_moving_unit(&mut self, u: UnitRef) -> i32 {
 		if self.moving.len() < MOST_MOVING {
 			self.moving.push(u);
 		}
 		self.moving.len() as i32
 	}
 
-	/// Animator::drop_unit: the unit out of the moving units.
-	pub fn drop_moving(&mut self, u: UnitRef) {
+	/// ConsoleRender::remove_moving_unit: the unit out of the moving units.
+	pub fn remove_moving_unit(&mut self, u: UnitRef) {
 		if let Some(i) = self.moving.iter().position(|&m| m == u) {
 			self.moving.remove(i);
 		}

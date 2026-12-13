@@ -276,7 +276,7 @@ const fn same(a: &[u8], from: usize, to: usize, b: &[u8]) -> bool {
 
 /// The original offset and layout of what `path` names in a `layout`:
 /// fields by name and elements by index, as offsetof takes them
-/// (`"escorters.ids"`, `"yields[9]"`, `"ruler_titles[2][1]"`).
+/// (`"protectors.ids"`, `"yields[9]"`, `"ruler_titles[2][1]"`).
 pub const fn locate(layout: &'static Layout, path: &str) -> (u32, &'static Layout) {
 	let path = path.as_bytes();
 	let mut layout = layout;
@@ -333,12 +333,16 @@ pub const fn offset_of(layout: &'static Layout, path: &str) -> u32 {
 	locate(layout, path).0
 }
 
-/// The original offset of a field of a class, or of an element of one, by
-/// its path: `original_offset!(Unit, "escorters.ids")`. A path the class
-/// does not have fails to compile.
+/// Looks up an original field or element offset by path, as in
+/// `original_offset!(Unit, "protectors.ids")`. Invalid paths fail to compile.
 ///
-/// ```compile_fail #[derive(civ3_base::Fields)] struct Record { a: [i32;
-/// 2], } let _ = civ3_base::original_offset!(Record, "a[2]"); ```
+/// ```compile_fail,E0080
+/// #[derive(civ3_base::Fields)]
+/// struct Record {
+///     a: [i32; 2],
+/// }
+/// let _ = civ3_base::original_offset!(Record, "a[2]");
+/// ```
 #[macro_export]
 macro_rules! original_offset {
 	($t:ty, $path:expr) => {
@@ -450,27 +454,44 @@ pub const fn saved(layout: &'static Layout, first: u32, last: u32, last_size: u3
 	}
 }
 
-/// The saved range of class `V` from the field `first` to the end of the
-/// field `last`, by their paths: `saved!(City, "unknown_1c", "yields[9]")`;
-/// with a fourth argument, to the end of that many bytes at `last`, the
-/// original's block where it saves part of a field or runs past it.
+/// Describes the saved bytes from the first field through the last, as in
+/// `saved!(City, "id", "animation_id")`. The optional fourth argument supplies
+/// the byte count at the last field when the original saves part of it or
+/// reads beyond it.
 ///
-/// ``` #[derive(civ3_base::Fields)] struct Record { vtable:
-/// civ3_base::Vtable, a: i32, b: [u8; 3], #[hash(reference)] owner:
-/// Option<civ3_base::Handle<Record>>, } const BLOCK:
-/// civ3_base::layout::SavedRange = civ3_base::saved!(Record, "a", "b");
-/// assert_eq!((BLOCK.file_first, BLOCK.size()), (4, 7)); ```
+/// ```
+/// #[derive(civ3_base::Fields)]
+/// struct Record {
+///     vtable: civ3_base::Vtable,
+///     a: i32,
+///     b: [u8; 3],
+///     #[hash(reference)]
+///     owner: Option<civ3_base::Handle<Record>>,
+/// }
+/// const BLOCK: civ3_base::layout::SavedRange = civ3_base::saved!(Record, "a", "b");
+/// assert_eq!((BLOCK.file_first, BLOCK.size()), (4, 7));
+/// ```
 ///
-/// A range holding a vtable or a pointer fails to compile:
+/// A range holding a vtable or a pointer fails to compile.
 ///
-/// ```compile_fail #[derive(civ3_base::Fields)] struct Record { vtable:
-/// civ3_base::Vtable, a: i32, } const BLOCK: civ3_base::layout::SavedRange
-/// = civ3_base::saved!(Record, "vtable", "a"); ```
+/// ```compile_fail,E0080
+/// #[derive(civ3_base::Fields)]
+/// struct Record {
+///     vtable: civ3_base::Vtable,
+///     a: i32,
+/// }
+/// const BLOCK: civ3_base::layout::SavedRange = civ3_base::saved!(Record, "vtable", "a");
+/// ```
 ///
-/// ```compile_fail #[derive(civ3_base::Fields)] struct Record { a: i32,
-/// #[hash(reference)] owner: Option<civ3_base::Handle<Record>>, } const
-/// BLOCK: civ3_base::layout::SavedRange = civ3_base::saved!(Record, "a",
-/// "owner"); ```
+/// ```compile_fail,E0080
+/// #[derive(civ3_base::Fields)]
+/// struct Record {
+///     a: i32,
+///     #[hash(reference)]
+///     owner: Option<civ3_base::Handle<Record>>,
+/// }
+/// const BLOCK: civ3_base::layout::SavedRange = civ3_base::saved!(Record, "a", "owner");
+/// ```
 #[macro_export]
 macro_rules! saved {
 	($t:ty, $first:expr, $last:expr) => {

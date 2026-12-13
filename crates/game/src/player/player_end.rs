@@ -8,19 +8,19 @@
 
 use civ3_base::x86::{bit, checked_div};
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::City;
 use crate::game::Game;
-use crate::id_list::IdList;
 use crate::map::map::neighbor_offset;
 use crate::map::occupancy::{holder_at, occupier_at};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::player::player_economy::split_treasury;
 use crate::source_literals::FLOAT_MINUS_1;
 use crate::state::{Cx, GameState, find_city, find_unit, map, scenario};
 use crate::tile::{MapBuilding, MapBuildingRef};
-use crate::trade_net::TradeNet;
+use crate::trash_array::TrashArray;
 use crate::unit::Unit;
 
 const NONE: u32 = 0xFFFF_FFFF;
@@ -61,7 +61,7 @@ fn id_of(gs: &GameState, player: i32) -> i32 {
 /// The buildings of a list of the player's removed: whether any was.
 fn remove_buildings(
 	cx: &mut Cx<'_>,
-	list: fn(&GameState) -> &IdList<MapBuildingRef>,
+	list: fn(&GameState) -> &TrashArray<MapBuildingRef>,
 	owner: i32,
 	mut remove: impl FnMut(&mut Cx<'_>, MapBuildingRef),
 ) -> bool {
@@ -82,7 +82,7 @@ fn remove_buildings(
 	any
 }
 
-impl Player {
+impl Leader {
 	/// Its end, checked once it lost a city or a unit on `landmass` to
 	/// `killer`: none for the barbarians; unless `forced`, a player of a city
 	/// or of a unit that founds cities stays, in regicide one of a king. Else
@@ -104,7 +104,7 @@ impl Player {
 		if id == 0 {
 			return false;
 		}
-		if cx.gs.game.player_bits & bit(id) != 0 {
+		if cx.gs.game.active_players & bit(id) != 0 {
 			// Not forced, a player of a city, or a unit that founds cities,
 			// stays; in regicide, one of a king, whatever its cities.
 			if !forced {
@@ -118,10 +118,10 @@ impl Player {
 					.filter(|&u| gs.units[u].owner == id)
 					.any(|u| {
 						if flags & REGICIDE_GAMES != 0 {
-							Unit::has_ability(gs, u, UnitType::KING as i32)
+							Unit::has_ability(gs, u, UnitPrototype::KING as i32)
 						} else {
 							scenario::unit_type(gs, gs.units[u].r#type).actions
-								[UnitType::WORKER_ACTIONS as usize]
+								[UnitPrototype::WORKER_ACTIONS as usize]
 								& FOUNDS_CITIES
 								!= 0
 						}
@@ -132,8 +132,8 @@ impl Player {
 			}
 
 			// Its contacts both ways, and its bits in the game's.
-			for k in 1..Player::COUNT as usize {
-				if k as i32 == id || cx.gs.game.player_bits & bit(cx.gs.players[k].id) == 0 {
+			for k in 1..Leader::COUNT as usize {
+				if k as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[k].id) == 0 {
 					continue;
 				}
 				cx.gs.players[pl].embassy[k] = 0;
@@ -145,7 +145,7 @@ impl Player {
 			let race = cx.gs.players[pl].race;
 			let game = &mut cx.gs.game;
 			game.human_players &= !bit(id);
-			game.player_bits &= !bit(id);
+			game.active_players &= !bit(id);
 			cx.gs.set_civ_in_play(race, false);
 
 			// Its cities razed, its colonies, airbases, radar towers and
@@ -191,18 +191,18 @@ impl Player {
 				if cx.gs.units[u].owner != id {
 					continue;
 				}
-				if Unit::has_ability(cx.gs, u, UnitType::FLAG_UNIT as i32) {
+				if Unit::has_ability(cx.gs, u, UnitPrototype::FLAG_UNIT as i32) {
 					continue;
 				}
-				if !Unit::has_ability(cx.gs, u, UnitType::ARMY as i32)
+				if !Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32)
 					&& Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage <= 0
 				{
 					continue;
 				}
-				Unit::despawn(cx, u, killer, false, false, true, false, false, false);
+				Unit::kill(cx, u, killer, false, false, true, false, false, false);
 			}
 			if removed {
-				TradeNet::recompute_resources(cx, false);
+				PathManager::recompute_all_trade(cx, false);
 			}
 
 			// An AI's new start, once: a city at the best place of its
@@ -217,10 +217,10 @@ impl Player {
 				for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 					let map = &cx.gs.scenario.map;
 					let half = map.width >> 1;
-					let row = checked_div(i & 0xffff, half, "Player::check_elimination");
+					let row = checked_div(i & 0xffff, half, "Leader::check_elimination");
 					let x = (row & 1) + ((i & 0xffff) - row * half) * 2;
 					let t = map.tile_at(cx.gs, x, row);
-					if i32::from(cx.gs.tiles[t].landmass()) != landmass {
+					if i32::from(cx.gs.tiles[t].continent()) != landmass {
 						continue;
 					}
 					let (sx, sy) = (x & 0xffff, row & 0xffff);
@@ -245,7 +245,7 @@ impl Player {
 					if !free {
 						continue;
 					}
-					let score = Game::city_site_value(cx.gs, sx, sy, id, false, None);
+					let score = Game::ai_site_value(cx.gs, sx, sy, id, false, None);
 					if score > best {
 						best = score;
 						best_x = sx;
@@ -254,10 +254,10 @@ impl Player {
 				}
 				if cx.gs.scenario.map.in_bounds(best_x, best_y)
 					&& let Some(city) =
-						Player::create_city(cx, player, best_x, best_y, -1, -1, &[], true)
+						Leader::create_city(cx, player, best_x, best_y, -1, -1, &[], true)
 				{
 					let spawn = |cx: &mut Cx<'_>, r#type: i32| {
-						Player::spawn_unit(
+						Leader::spawn_unit(
 							cx,
 							player,
 							r#type,
@@ -271,10 +271,10 @@ impl Player {
 						);
 					};
 					for _ in 0..3 {
-						let defender = City::best_defender(cx.gs, city, false, true);
+						let defender = City::ai_best_defensive_land_unit(cx.gs, city, false, true);
 						spawn(cx, defender);
 					}
-					let attacker = City::best_attacker(cx.gs, city);
+					let attacker = City::ai_best_offensive_land_unit(cx.gs, city);
 					spawn(cx, attacker);
 					let first = cx.gs.scenario.rules.start_unit_1;
 					spawn(cx, first);
@@ -305,10 +305,10 @@ impl Player {
 							.any(|u| {
 								let unit = &gs.units[u];
 								// The captor's player, as the byte the original keeps.
-								let captor = if unit.captive_race == -1 {
+								let captor = if unit.princess_race == -1 {
 									-1
 								} else {
-									scenario::civilization(gs, i32::from(unit.captive_race))
+									scenario::civilization(gs, i32::from(unit.princess_race))
 										.player(gs) as i8
 								};
 								i32::from(captor) == id
@@ -328,35 +328,35 @@ impl Player {
 					(p.gold_key, p.gold_rest) = split_treasury(total);
 					p.flags |= RESPAWNED;
 					let race = p.race;
-					cx.gs.game.player_bits |= bit(id);
+					cx.gs.game.active_players |= bit(id);
 					cx.gs.set_civ_in_play(race, true);
 					return false;
 				}
 			}
 
 			// Its deals with the others, and theirs against it.
-			for j in 1..Player::COUNT as i32 {
+			for j in 1..Leader::COUNT as i32 {
 				let q_id = cx.gs.players[j as usize].id;
-				if j == id || cx.gs.game.player_bits & bit(q_id) == 0 {
+				if j == id || cx.gs.game.active_players & bit(q_id) == 0 {
 					continue;
 				}
-				Player::cancel_deals(cx, player, j, false);
-				for k in 1..Player::COUNT as i32 {
+				Leader::end_all_deals(cx, player, j, false);
+				for k in 1..Leader::COUNT as i32 {
 					if k == id
 						|| k == j
-						|| cx.gs.game.player_bits & bit(cx.gs.players[k as usize].id) == 0
+						|| cx.gs.game.active_players & bit(cx.gs.players[k as usize].id) == 0
 					{
 						continue;
 					}
-					Player::cancel_pact(cx, j, k, PACT_ALLIANCE, id, false);
-					Player::cancel_pact(cx, j, k, PACT_EMBARGO, id, false);
+					Leader::end_deal_giving_to(cx, j, k, PACT_ALLIANCE, id, false);
+					Leader::end_deal_giving_to(cx, j, k, PACT_EMBARGO, id, false);
 				}
 			}
 			// The others at war with it and mobilized are no longer.
-			for k in 1..Player::COUNT as usize {
+			for k in 1..Leader::COUNT as usize {
 				let other = &cx.gs.players[k];
 				if k as i32 == id
-					|| cx.gs.game.player_bits & bit(other.id) == 0
+					|| cx.gs.game.active_players & bit(other.id) == 0
 					|| other.at_war[id as usize] == 0
 					|| other.mobilized != 1
 				{
@@ -368,7 +368,7 @@ impl Player {
 					if let Some(city) = find_city(cx.gs, i)
 						&& i32::from(cx.gs.cities[city].owner) == cx.gs.players[k].id
 					{
-						City::recompute_yields_and_happiness(cx.gs, city);
+						City::city_yield(cx.gs, city);
 					}
 					i += 1;
 				}
@@ -382,7 +382,7 @@ impl Player {
 				let winner = if killer == 0 {
 					let mut winner = -1;
 					let mut best = f64::from(FLOAT_MINUS_1);
-					for at in (1..Player::COUNT as i32).rev() {
+					for at in (1..Leader::COUNT as i32).rev() {
 						if at == id || at > cx.gs.game.last_player {
 							continue;
 						}
@@ -406,7 +406,7 @@ impl Player {
 						if is_multiplayer(cx.gs) {
 							cx.ui.close(cx.gs, cx.es);
 						}
-						crate::victory_end::end(cx, END_DESTROYED, winner);
+						crate::victory_end::end_sequence(cx, END_DESTROYED, winner);
 					}
 				}
 			} else {

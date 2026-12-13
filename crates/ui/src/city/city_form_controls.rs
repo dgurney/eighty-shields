@@ -1,11 +1,11 @@
 //! The city screen's controls' draws and slots (`crate::city_form`): a row of
 //! one of its lists, which tells a row's value (the list's own,
-//! `TaggedListBox::values`) to the surface's draw style; the production
+//! `ClickOnlyListBox::values`) to the surface's draw style; the production
 //! button's draw; and a list's right press, which opens the Civilopedia's
 //! entry of a row's order.
 
 use civ3_base::x86::{checked_div, checked_rem};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::ui::name_list::NameList;
@@ -14,18 +14,20 @@ use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::scenario;
 
-use crate::city_form::{CityForm, CityList, CityProductionButton, CityProductionText};
+use crate::city_form::{
+	CityManagementWindow, CityProductionText, CityWindowListBox, ProductionButton,
+};
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_box::{list_box_id_at, set_part_font};
 use crate::controls::list_box_draw::{cursor_name, draw_frame_lines, set_clip, set_styles};
 use crate::controls::ui_styles::font_get;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::{jgl_surface_of, surface_bounds};
-use crate::list_box::{ListBox, ListBoxBase, TaggedListBox};
-use crate::main_screen::MainScreen;
+use crate::list_box::{ClickOnlyListBox, ListBox, ListBoxBase};
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 /// The cursor's row's lines (its item's tag), 0 where the cursor is past
@@ -62,9 +64,9 @@ fn draw_text(cx: &mut UiCx<'_>, id: WindowId, rect: &mut UiRect) {
 			return;
 		}
 		if lines > 1 {
-			Surface::draw_wrapped_text(cx, surface, name, rect, None, None);
+			Buffer::draw_wrapped_text(cx, surface, name, rect, None, None);
 		} else if let Some(name) = name {
-			Surface::draw_text_left_in_rect(cx, surface, name, rect, name.len() as i32);
+			Buffer::draw_text_left_in_rect(cx, surface, name, rect, name.len() as i32);
 		}
 	};
 	let bar = name
@@ -79,10 +81,10 @@ fn draw_text(cx: &mut UiCx<'_>, id: WindowId, rect: &mut UiRect) {
 	let name = name.expect("a name with its '|'");
 	text(cx, rect, Some(&name[..split]));
 	let after = &name[split + 1..];
-	Surface::draw_text_right_in_rect(cx, surface, after, rect, after.len() as i32);
+	Buffer::draw_text_right_in_rect(cx, surface, after, rect, after.len() as i32);
 }
 
-impl TaggedListBox {
+impl ClickOnlyListBox {
 	/// `void draw_row(int32_t)`: a row of one of the screen's lists
 	/// (0x004238e0, the slot 0 of each list's own vtable); nothing for a
 	/// negative row or one past the last. Its rectangle: in a list of one
@@ -128,34 +130,38 @@ impl TaggedListBox {
 		if row >= p.rows.list.count {
 			return;
 		}
-		let chosen = if b.unknown_0c == 0 {
+		let chosen = if b.multi_select == 0 {
 			b.part.selected == row
 		} else {
 			let rows = &mut b.part.rows;
 			rows.seek(cx.es, row);
 			let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
-			cx.es.name_items[item].unknown_8 != 0
+			cx.es.name_items[item].metadata != 0
 		};
 		set_clip(cx, id, &rect);
 		set_styles(cx, id, None);
 		set_part_font(cx, id);
 		// The surface's draw style is the row's value: each row is added
-		// with one (`TaggedListBox::add`).
+		// with one (`ClickOnlyListBox::add`).
 		let value = cx
 			.ui
 			.windows
-			.part::<TaggedListBox>(id)
+			.part::<ClickOnlyListBox>(id)
 			.values
 			.as_ref()
 			.expect("the rows' values")[row as usize];
-		cx.ui.windows.part_mut::<Form>(id).surface.draw_style = value;
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.draw_style = value;
 		if !chosen {
 			set_styles(cx, id, None);
 		} else {
 			set_clip(cx, id, &rect);
 			let b = cx.ui.windows.part::<ListBox>(id);
-			let color = if b.unknown_18 != -1 {
-				b.unknown_18
+			let color = if b.selected_text != -1 {
+				b.selected_text
 			} else {
 				b.part.background as i32
 			};
@@ -164,7 +170,7 @@ impl TaggedListBox {
 		let row_id = list_box_id_at(cx, id, row);
 		let mut frame = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
 		let p = cx.ui.windows.part::<ListBoxBase>(id);
-		let (count, light, dark) = (p.unknown_b8, p.frame_colors[0], p.frame_colors[1]);
+		let (count, light, dark) = (p.frame_width, p.frame_colors[0], p.frame_colors[1]);
 		draw_frame_lines(cx, id, &mut frame, count, light, dark);
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		rows.seek(cx.es, row);
@@ -201,12 +207,12 @@ impl TaggedListBox {
 			set_clip(cx, id, &rect);
 			let row_color = cx.ui.windows.part::<ListBox>(id).row_color;
 			if row_color != u32::MAX {
-				Form::fill_area(cx, id, &mut rect, row_color);
+				GraphicWindow::fill_area(cx, id, &mut rect, row_color);
 			}
 		}
 		// The text inside the chosen row's frame and after the indent.
 		let b = cx.ui.windows.part::<ListBox>(id);
-		let inset = b.unknown_40 + 1;
+		let inset = b.selected_frame_width + 1;
 		let indent = b.part.text_indent;
 		rect.right -= inset;
 		rect.left += indent + inset;
@@ -219,29 +225,33 @@ impl TaggedListBox {
 			return;
 		}
 		let b = cx.ui.windows.part::<ListBox>(id);
-		let (count, light, dark) = (b.unknown_40, b.unknown_38 as u32, b.unknown_3c as u32);
+		let (count, light, dark) = (
+			b.selected_frame_width,
+			b.selected_frame_light as u32,
+			b.selected_frame_dark as u32,
+		);
 		draw_frame_lines(cx, id, &mut rect, count, light, dark);
 	}
 }
 
-impl CityProductionButton {
-	/// `void paint()`, slot 0x58: the production button's draw, while the
+impl ProductionButton {
+	/// `void on_redraw()`, slot 0x58: the production button's draw, while the
 	/// screen shows a city: the button's own, then the production's picture,
 	/// and its two lines (what the city builds and its turns) in the box
 	/// below it, lower for an improvement's taller picture.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut lines = CityProductionText::default();
-		let screen = cx.ui.city_form.id;
-		let Some(city) = cx.ui.windows.part::<CityForm>(screen).city else {
+		let screen = cx.ui.city_management.id;
+		let Some(city) = cx.ui.windows.part::<CityManagementWindow>(screen).city else {
 			return;
 		};
-		Button::paint(cx, id);
-		CityForm::print_production(cx, screen, &mut lines);
+		FlatButton::on_redraw(cx, id);
+		CityManagementWindow::make_production_button_label(cx, screen, &mut lines);
 		let (r#type, order) = {
 			let o = &cx.gs.cities[city].order;
 			(o.r#type, o.id)
 		};
-		CityForm::draw_production_art(cx, r#type, order, Some(id));
+		CityManagementWindow::draw_production_unit(cx, r#type, order, Some(id));
 		let surface = SurfaceAt::Form(id);
 		let height = match jgl_surface_of(cx, surface) {
 			Some(image) => cx.es.jgl_state.surfaces[image].height() as i32,
@@ -257,12 +267,12 @@ impl CityProductionButton {
 		};
 		let font = font_get(cx, 0xa, 0);
 		let order_line = lines.order.view().to_vec();
-		Surface::draw_text_fit_rect_with_font(cx, surface, font, &order_line, &mut b);
+		Buffer::draw_text_fit_rect_with_font(cx, surface, font, &order_line, &mut b);
 	}
 }
 
-impl CityList {
-	/// `void right_down(uint32_t, uint32_t)`, slot 0x84: a right press on
+impl CityWindowListBox {
+	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84: a right press on
 	/// the production list or the queue, for the player's city (or another's
 	/// outside a network game with the debug bits' 4): the row under it
 	/// found as the list box finds it (in a list of one column by the rows'
@@ -270,20 +280,20 @@ impl CityList {
 	/// improvement's (kind 1), a unit's (2), or that of the city's queued
 	/// order of the row (0, the queue's rows). Nothing for a row of a
 	/// negative id or another kind.
-	pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		const FUNCTION: &str = "city_list_right_press";
 		let (x, y) = (a0 as i32, a1 as i32);
-		let screen = cx.ui.city_form.id;
+		let screen = cx.ui.city_management.id;
 		let city = cx
 			.ui
 			.windows
-			.part::<CityForm>(screen)
+			.part::<CityManagementWindow>(screen)
 			.city
 			.expect("the city screen's city");
 		let screen_player = cx
 			.ui
 			.windows
-			.part::<MainScreen>(cx.ui.main_screen.id)
+			.part::<Console>(cx.ui.console.id)
 			.screen_player;
 		if u32::from(cx.gs.cities[city].owner) != screen_player as u32 {
 			if is_multiplayer(cx.gs) {
@@ -343,7 +353,7 @@ impl CityList {
 				.list
 				.current(&cx.es.name_nodes)
 				.expect("a row's item");
-			kind = cx.es.name_items[item].unknown_8;
+			kind = cx.es.name_items[item].metadata;
 		}
 		let mut r#type = if kind == 1 {
 			City::IMPROVEMENT
@@ -367,6 +377,6 @@ impl CityList {
 			return;
 		};
 		let pedia = cx.ui.civilopedia.id;
-		Civilopedia::open_entry(cx, pedia, key.view(), true);
+		Civilopedia::view_entry_by_key(cx, pedia, key.view(), true);
 	}
 }

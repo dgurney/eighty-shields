@@ -2,14 +2,14 @@
 //! surface's size, its rows and its asterisks.
 
 use civ3_base::Fields;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 
 use crate::engine::form::SurfaceAt;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::window::window_helpers;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
 /// The edit fields' look (`the_edit_field_style`, the interface's
 /// `ui_colors_a`).
@@ -75,7 +75,7 @@ pub fn surface_height(cx: &mut UiCx<'_>, at: SurfaceAt) -> i32 {
 
 /// The height of a line of the field's text.
 pub fn line_height(cx: &mut UiCx<'_>, field: WindowId) -> i32 {
-	<Surface as SurfaceTextAlignment>::line_height(cx, surface(field)) as i32
+	<Buffer as SurfaceTextAlignment>::line_height(cx, surface(field)) as i32
 }
 
 /// The lines the field shows: its height over a line's, at least 1. The
@@ -91,13 +91,10 @@ pub fn rows(cx: &mut UiCx<'_>, field: WindowId, function: &str) -> i32 {
 	measure(cx)
 }
 
-/// The field's text as asterisks, one for each of its characters, as the
-/// original writes them into a buffer of `MASK_SIZE`. Only a text field
-/// group's field in a popup of the flag `TEXT_FRAMED` is masked, which no
-/// caller passes; its text would stay under 0x100 characters by its
-/// limit's setting, so the buffer is cut there.
+/// The original masks the displayed text in a fixed buffer. Reserve its
+/// final byte for the terminator even when the field limit is larger.
 pub fn mask(cx: &UiCx<'_>, field: WindowId) -> Vec<u8> {
-	let n = cx.ui.windows.part::<TextField>(field).text_len();
+	let n = cx.ui.windows.part::<EditBox>(field).text_len();
 	vec![b'*'; n.min(MASK_SIZE - 1)]
 }
 
@@ -117,7 +114,7 @@ pub fn rest(buffer: &[u8], at: usize) -> &[u8] {
 pub fn raw_text(cx: &UiCx<'_>, field: WindowId) -> Vec<u8> {
 	cx.ui
 		.windows
-		.part::<TextField>(field)
+		.part::<EditBox>(field)
 		.text
 		.clone()
 		.unwrap_or_default()
@@ -125,5 +122,5 @@ pub fn raw_text(cx: &UiCx<'_>, field: WindowId) -> Vec<u8> {
 
 /// Whether the field shows its text as asterisks.
 pub fn masked(cx: &UiCx<'_>, field: WindowId) -> bool {
-	cx.ui.windows.part::<TextField>(field).flags & TextField::MASKED != 0
+	cx.ui.windows.part::<EditBox>(field).flags & EditBox::MASKED != 0
 }

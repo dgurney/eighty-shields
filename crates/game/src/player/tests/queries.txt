@@ -24,11 +24,11 @@ has_tech player=0 tech=21 known=true
 has_tech player=0 tech=22 known=true
 has_tech player=0 tech=23 known=true
 has_tech player=0 tech=24 known=false
-knows_tech_with_flags player=0 flags=0x0 known=true
-knows_tech_with_flags player=0 flags=0x1 known=true
-knows_tech_with_flags player=0 flags=0x20000 known=true
-knows_tech_with_flags player=0 flags=0x400000 known=true
-knows_tech_with_flags player=0 flags=0x2001 known=true
+has_tech_flag player=0 flags=0x0 known=true
+has_tech_flag player=0 flags=0x1 known=true
+has_tech_flag player=0 flags=0x20000 known=true
+has_tech_flag player=0 flags=0x400000 known=true
+has_tech_flag player=0 flags=0x2001 known=true
 wonder_count player=0 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=0 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=0 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=0 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -266,11 +266,11 @@ has_tech player=1 tech=21 known=true
 has_tech player=1 tech=22 known=true
 has_tech player=1 tech=23 known=false
 has_tech player=1 tech=24 known=false
-knows_tech_with_flags player=1 flags=0x0 known=true
-knows_tech_with_flags player=1 flags=0x1 known=true
-knows_tech_with_flags player=1 flags=0x20000 known=true
-knows_tech_with_flags player=1 flags=0x400000 known=true
-knows_tech_with_flags player=1 flags=0x2001 known=true
+has_tech_flag player=1 flags=0x0 known=true
+has_tech_flag player=1 flags=0x1 known=true
+has_tech_flag player=1 flags=0x20000 known=true
+has_tech_flag player=1 flags=0x400000 known=true
+has_tech_flag player=1 flags=0x2001 known=true
 wonder_count player=1 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=1 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=1 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=1 only_city=1 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -508,11 +508,11 @@ has_tech player=2 tech=21 known=false
 has_tech player=2 tech=22 known=true
 has_tech player=2 tech=23 known=true
 has_tech player=2 tech=24 known=false
-knows_tech_with_flags player=2 flags=0x0 known=true
-knows_tech_with_flags player=2 flags=0x1 known=true
-knows_tech_with_flags player=2 flags=0x20000 known=true
-knows_tech_with_flags player=2 flags=0x400000 known=true
-knows_tech_with_flags player=2 flags=0x2001 known=true
+has_tech_flag player=2 flags=0x0 known=true
+has_tech_flag player=2 flags=0x1 known=true
+has_tech_flag player=2 flags=0x20000 known=true
+has_tech_flag player=2 flags=0x400000 known=true
+has_tech_flag player=2 flags=0x2001 known=true
 wonder_count player=2 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=2 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=2 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=2 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -750,11 +750,11 @@ has_tech player=3 tech=21 known=true
 has_tech player=3 tech=22 known=false
 has_tech player=3 tech=23 known=false
 has_tech player=3 tech=24 known=false
-knows_tech_with_flags player=3 flags=0x0 known=true
-knows_tech_with_flags player=3 flags=0x1 known=true
-knows_tech_with_flags player=3 flags=0x20000 known=true
-knows_tech_with_flags player=3 flags=0x400000 known=true
-knows_tech_with_flags player=3 flags=0x2001 known=true
+has_tech_flag player=3 flags=0x0 known=true
+has_tech_flag player=3 flags=0x1 known=true
+has_tech_flag player=3 flags=0x20000 known=true
+has_tech_flag player=3 flags=0x400000 known=true
+has_tech_flag player=3 flags=0x2001 known=true
 wonder_count player=3 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=3 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=1 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=3 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=1 only_city=3 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -992,11 +992,11 @@ has_tech player=4 tech=21 known=false
 has_tech player=4 tech=22 known=true
 has_tech player=4 tech=23 known=false
 has_tech player=4 tech=24 known=false
-knows_tech_with_flags player=4 flags=0x0 known=true
-knows_tech_with_flags player=4 flags=0x1 known=true
-knows_tech_with_flags player=4 flags=0x20000 known=true
-knows_tech_with_flags player=4 flags=0x400000 known=true
-knows_tech_with_flags player=4 flags=0x2001 known=true
+has_tech_flag player=4 flags=0x0 known=true
+has_tech_flag player=4 flags=0x1 known=true
+has_tech_flag player=4 flags=0x20000 known=true
+has_tech_flag player=4 flags=0x400000 known=true
+has_tech_flag player=4 flags=0x2001 known=true
 wonder_count player=4 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=4 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=4 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=4 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -1234,11 +1234,11 @@ has_tech player=5 tech=21 known=false
 has_tech player=5 tech=22 known=true
 has_tech player=5 tech=23 known=true
 has_tech player=5 tech=24 known=false
-knows_tech_with_flags player=5 flags=0x0 known=true
-knows_tech_with_flags player=5 flags=0x1 known=true
-knows_tech_with_flags player=5 flags=0x20000 known=true
-knows_tech_with_flags player=5 flags=0x400000 known=true
-knows_tech_with_flags player=5 flags=0x2001 known=true
+has_tech_flag player=5 flags=0x0 known=true
+has_tech_flag player=5 flags=0x1 known=true
+has_tech_flag player=5 flags=0x20000 known=true
+has_tech_flag player=5 flags=0x400000 known=true
+has_tech_flag player=5 flags=0x2001 known=true
 wonder_count player=5 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=5 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=5 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=5 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -1476,11 +1476,11 @@ has_tech player=6 tech=21 known=false
 has_tech player=6 tech=22 known=true
 has_tech player=6 tech=23 known=false
 has_tech player=6 tech=24 known=false
-knows_tech_with_flags player=6 flags=0x0 known=true
-knows_tech_with_flags player=6 flags=0x1 known=true
-knows_tech_with_flags player=6 flags=0x20000 known=true
-knows_tech_with_flags player=6 flags=0x400000 known=true
-knows_tech_with_flags player=6 flags=0x2001 known=false
+has_tech_flag player=6 flags=0x0 known=true
+has_tech_flag player=6 flags=0x1 known=true
+has_tech_flag player=6 flags=0x20000 known=true
+has_tech_flag player=6 flags=0x400000 known=true
+has_tech_flag player=6 flags=0x2001 known=false
 wonder_count player=6 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=6 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=6 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=6 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
@@ -1718,11 +1718,11 @@ has_tech player=7 tech=21 known=false
 has_tech player=7 tech=22 known=false
 has_tech player=7 tech=23 known=true
 has_tech player=7 tech=24 known=false
-knows_tech_with_flags player=7 flags=0x0 known=true
-knows_tech_with_flags player=7 flags=0x1 known=true
-knows_tech_with_flags player=7 flags=0x20000 known=true
-knows_tech_with_flags player=7 flags=0x400000 known=true
-knows_tech_with_flags player=7 flags=0x2001 known=true
+has_tech_flag player=7 flags=0x0 known=true
+has_tech_flag player=7 flags=0x1 known=true
+has_tech_flag player=7 flags=0x20000 known=true
+has_tech_flag player=7 flags=0x400000 known=true
+has_tech_flag player=7 flags=0x2001 known=true
 wonder_count player=7 flags=0x1 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=7 flags=0x2 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0
 wonder_count player=7 flags=0x8 wonder_flag_count=0 small_wonder_flag_count=0 only_city=7 wonder_flag_count_in_only_city=0 small_wonder_flag_count_in_only_city=0

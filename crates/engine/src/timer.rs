@@ -11,7 +11,7 @@ use civ3_base::hash::{Hasher, Reference, Target, Visit};
 use civ3_base::layout::{Layout, OriginalLayout, SaveBytes};
 use civ3_base::symbols::functions;
 use civ3_base::{Fields, Handle, Vtable};
-use civ3_jgl::graphsy::{EventSink, GraphsyRef};
+use civ3_jgl::graphsy::{EventSink, JglSystemRef};
 
 use crate::regions::WindowId;
 use crate::state::EngineState;
@@ -44,10 +44,10 @@ impl Default for Word {
 /// arguments in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimerCallback {
-	TextFieldBlink,
-	MapMessageFirstSecond,
-	MapMessageTimeRestart,
-	MainScreenTimerTick,
+	EditBoxBlink,
+	ConsoleMessageThawCallbackDaemon,
+	ConsoleMessageDelayCallbackDaemon,
+	ConsoleTimerTick,
 	InputTick,
 }
 civ3_base::pointer_layout!(TimerCallback);
@@ -55,10 +55,14 @@ civ3_base::pointer_layout!(TimerCallback);
 impl TimerCallback {
 	pub const fn address(self) -> u32 {
 		match self {
-			TimerCallback::TextFieldBlink => functions::TEXT_FIELD_BLINK,
-			TimerCallback::MapMessageFirstSecond => functions::MAP_MESSAGE_FIRST_SECOND,
-			TimerCallback::MapMessageTimeRestart => functions::MAP_MESSAGE_TIME_RESTART,
-			TimerCallback::MainScreenTimerTick => functions::MAIN_SCREEN_TIMER_TICK,
+			TimerCallback::EditBoxBlink => functions::EDIT_BOX_BLINK,
+			TimerCallback::ConsoleMessageThawCallbackDaemon => {
+				functions::CONSOLE_MESSAGE_THAW_CALLBACK_DAEMON
+			}
+			TimerCallback::ConsoleMessageDelayCallbackDaemon => {
+				functions::CONSOLE_MESSAGE_DELAY_CALLBACK_DAEMON
+			}
+			TimerCallback::ConsoleTimerTick => functions::CONSOLE_TIMER_TICK,
 			TimerCallback::InputTick => functions::INPUT_TICK,
 		}
 	}
@@ -71,24 +75,24 @@ impl Reference for TimerCallback {
 }
 
 /// The timers' callbacks of two arguments. Button timers take the event
-/// then the button, while main_screen_hold_timer takes the screen then a
+/// then the button, while console_hold_timer takes the screen then a
 /// packed tile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimerMethod {
-	ButtonTimer,
-	MainScreenHoldTimer,
-	MainScreenClickTimer,
-	RegionMapTimer,
+	ButtonTimerCallbackDaemon,
+	ConsoleHoldTimer,
+	ConsoleClickTimer,
+	SpotTimer,
 }
 civ3_base::pointer_layout!(TimerMethod);
 
 impl TimerMethod {
 	pub const fn address(self) -> u32 {
 		match self {
-			TimerMethod::ButtonTimer => functions::BUTTON_TIMER,
-			TimerMethod::MainScreenHoldTimer => functions::MAIN_SCREEN_HOLD_TIMER,
-			TimerMethod::MainScreenClickTimer => functions::MAIN_SCREEN_CLICK_TIMER,
-			TimerMethod::RegionMapTimer => functions::REGION_MAP_TIMER,
+			TimerMethod::ButtonTimerCallbackDaemon => functions::BUTTON_TIMER_CALLBACK_DAEMON,
+			TimerMethod::ConsoleHoldTimer => functions::CONSOLE_HOLD_TIMER,
+			TimerMethod::ConsoleClickTimer => functions::CONSOLE_CLICK_TIMER,
+			TimerMethod::SpotTimer => functions::SPOT_TIMER_CALLBACK,
 		}
 	}
 }
@@ -212,7 +216,7 @@ impl EngineTimer {
 	}
 
 	/// The destructor: `reset`.
-	pub fn destruct(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
+	pub fn destruct(&mut self, graphics: Option<JglSystemRef>, sink: &mut dyn TimerSink) {
 		self.reset(graphics, sink);
 	}
 
@@ -220,7 +224,7 @@ impl EngineTimer {
 	/// milliseconds.
 	pub fn configure_callback(
 		&mut self,
-		graphics: Option<GraphsyRef>,
+		graphics: Option<JglSystemRef>,
 		sink: &mut dyn TimerSink,
 		callback: Option<TimerCallback>,
 		first_argument: Word,
@@ -251,7 +255,7 @@ impl EngineTimer {
 	/// milliseconds.
 	pub fn configure_method(
 		&mut self,
-		graphics: Option<GraphsyRef>,
+		graphics: Option<JglSystemRef>,
 		sink: &mut dyn TimerSink,
 		method: Option<TimerMethod>,
 		first_argument: Word,
@@ -291,7 +295,7 @@ impl EngineTimer {
 	/// the original), by which the event sink finds the timer.
 	pub fn set(
 		&mut self,
-		graphics: Option<GraphsyRef>,
+		graphics: Option<JglSystemRef>,
 		sink: &mut dyn TimerSink,
 		tick_object: usize,
 		callback: Option<TimerCallback>,
@@ -313,7 +317,7 @@ impl EngineTimer {
 	/// Configured with `method`, and started periodic.
 	pub fn set_method(
 		&mut self,
-		graphics: Option<GraphsyRef>,
+		graphics: Option<JglSystemRef>,
 		sink: &mut dyn TimerSink,
 		tick_object: usize,
 		method: Option<TimerMethod>,
@@ -337,7 +341,7 @@ impl EngineTimer {
 	/// Configured with `method`, and started on the window's messages.
 	pub fn set_window(
 		&mut self,
-		graphics: Option<GraphsyRef>,
+		graphics: Option<JglSystemRef>,
 		sink: &mut dyn TimerSink,
 		tick_object: usize,
 		method: Option<TimerMethod>,
@@ -372,7 +376,7 @@ impl EngineTimer {
 	/// Stopped: its platform timer cancelled (a queued one only where the
 	/// graphics object, `graphics`, is there), and unless it runs once, the
 	/// ticks already posted handled (`timer_flush_messages`) through `sink`.
-	pub fn stop(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
+	pub fn stop(&mut self, graphics: Option<JglSystemRef>, sink: &mut dyn TimerSink) {
 		let (flags, id) = (self.flags, self.id);
 		if id != 0 {
 			if self.interval < 50 {
@@ -389,7 +393,7 @@ impl EngineTimer {
 
 	/// The timer stopped and cleared (0x006207b0), which its destructor and
 	/// its set-ups run first.
-	pub fn reset(&mut self, graphics: Option<GraphsyRef>, sink: &mut dyn TimerSink) {
+	pub fn reset(&mut self, graphics: Option<JglSystemRef>, sink: &mut dyn TimerSink) {
 		self.stop(graphics, sink);
 		self.clear();
 	}
@@ -488,7 +492,7 @@ pub fn timer_system_shutdown(es: &mut EngineState) -> u32 {
 /// does (its event sink's `reset_timer` and `set_timer`).
 pub trait TimerSink {
 	/// `timer_flush_messages` with the graphics object `graphics`.
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>);
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>);
 }
 
 /// The event sink of the static objects' constructors and exit destructors
@@ -508,7 +512,7 @@ impl civ3_window::Game for NoSink {
 }
 
 impl TimerSink for NoSink {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
 		timer_flush_messages(graphics, self);
 	}
 }
@@ -519,19 +523,19 @@ impl TimerSink for NoSink {
 pub struct Statics<'a>(pub &'a mut EngineState);
 
 impl TimerSink for Statics<'_> {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
 		timer_flush_messages(graphics, &mut NoSink);
 	}
 }
 
-impl crate::pcx::SurfaceOwner for Statics<'_> {
+impl crate::pcx::BufferOwner for Statics<'_> {
 	fn es(&mut self) -> &mut EngineState {
 		self.0
 	}
 	fn resize(
 		&mut self,
 		_window: WindowId,
-		_surface: &mut crate::pcx::Surface,
+		_surface: &mut crate::pcx::Buffer,
 		_width: i32,
 		_height: i32,
 		_client: u32,
@@ -547,7 +551,7 @@ impl EventSink for NoSink {
 	}
 	fn make_surface(
 		&mut self,
-		_surface: civ3_jgl::surface::EngineSurfaceId,
+		_surface: civ3_jgl::surface::EngineBufferId,
 		_width: i32,
 		_height: i32,
 		_bits: i32,
@@ -555,7 +559,7 @@ impl EventSink for NoSink {
 	) -> u32 {
 		unreachable!("no graphics object makes a surface through the static objects' sink")
 	}
-	fn release_surface(&mut self, _surface: civ3_jgl::surface::EngineSurfaceId) -> u32 {
+	fn release_surface(&mut self, _surface: civ3_jgl::surface::EngineBufferId) -> u32 {
 		unreachable!("no graphics object releases a surface through the static objects' sink")
 	}
 	fn size(&mut self, _width: u32, _height: u32) {}

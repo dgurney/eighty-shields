@@ -9,7 +9,7 @@ use civ3_engine::regions::WindowId;
 use civ3_game::labels;
 use civ3_game::state::scenario;
 
-use crate::civilopedia::{CivilopediaEntry, CivilopediaRecordEntry, Entry, RecordAt};
+use crate::civilopedia::{Entry, PediaItem, PediaRecordItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, allow_by, draw_file, draw_scaled, entry, form_surface, label, record_at,
 	resource, resource_kind, small_ground, temp, the_civilopedia, window_surface,
@@ -23,11 +23,11 @@ use crate::state::UiCx;
 /// what a resource allows, for the kinds that have one.
 fn allowed_heading(kind: i32) -> Option<u32> {
 	match kind {
-		CivilopediaEntry::IMPROVEMENT => Some(labels::CITY_IMPROVEMENTS),
-		CivilopediaEntry::WORKER_JOB => Some(labels::WORKER_ACTIONS),
-		CivilopediaEntry::UNIT => Some(labels::UNITS_SECTION),
-		CivilopediaEntry::GREAT_WONDER => Some(labels::GREAT_WONDERS),
-		CivilopediaEntry::SMALL_WONDER => Some(labels::SMALL_WONDERS),
+		PediaItem::IMPROVEMENT => Some(labels::CITY_IMPROVEMENTS),
+		PediaItem::WORKER_JOB => Some(labels::WORKER_ACTIONS),
+		PediaItem::UNIT => Some(labels::UNITS_SECTION),
+		PediaItem::GREAT_WONDER => Some(labels::GREAT_WONDERS),
+		PediaItem::SMALL_WONDER => Some(labels::SMALL_WONDERS),
 		_ => None,
 	}
 }
@@ -49,25 +49,25 @@ fn draw_map_sprite(
 	});
 }
 
-impl CivilopediaRecordEntry {
+impl PediaRecordItem {
 	/// Its constructor (0x004ce710), of the GOOD record's index: the kind is
 	/// the record's (a luxury's 2, a strategic one's 3, else 1), the name and
 	/// key its, cut to 0x3f bytes.
 	pub fn good(cx: &mut UiCx<'_>, index: i32) -> Entry {
 		let r = resource(cx, index);
-		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_GOOD_VTABLE),
+		let mut e = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_GOOD_VTABLE),
 			kind: resource_kind(r),
 			record: index,
 			more_count: -1,
 			line_count: -1,
-			..CivilopediaEntry::default()
+			..PediaItem::default()
 		};
 		e.name.assign(r.name.view());
 		e.name.chars[0x3f] = 0;
 		e.key.assign(r.civilopedia_entry.view());
 		e.key.chars[0x3f] = 0;
-		Entry::CivilopediaGood(CivilopediaRecordEntry {
+		Entry::PediaGood(PediaRecordItem {
 			entry: e,
 			record_at: RecordAt::Scenario(index),
 		})
@@ -75,7 +75,7 @@ impl CivilopediaRecordEntry {
 }
 
 impl Entry {
-	pub fn good_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn good_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let record = entry(cx, place).record;
 		if let Some(at) = page::the_civilopedia_mut(cx)
@@ -98,7 +98,7 @@ impl Entry {
 		let tech_y = page.baseline(cx, page::HEADING_FONT) + 0x1c9;
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, tech_y);
-		if let Some(at) = the_civilopedia(cx).link(CivilopediaEntry::TECH, r.required_tech) {
+		if let Some(at) = the_civilopedia(cx).link(PediaItem::TECH, r.required_tech) {
 			page.draw_link(cx, at, 0xf2, tech_y, 0);
 			page.add_link(cx, at, 0xf2, tech_y);
 		}
@@ -115,7 +115,7 @@ impl Entry {
 			page.draw_sprite(cx, icon, x, at);
 			let text = temp(cx);
 			let x = x - if amount == 1 { 1 } else { 3 };
-			civ3_engine::pcx::Surface::draw_text_right(
+			civ3_engine::pcx::Buffer::draw_text_right(
 				cx,
 				page.surface(),
 				&text,
@@ -163,7 +163,7 @@ impl Entry {
 				group = Some(kind);
 			}
 			let last = i as i32 >= allowed_count - 1;
-			if kind == CivilopediaEntry::IMPROVEMENT
+			if kind == PediaItem::IMPROVEMENT
 				&& scenario::building(cx.gs, linked_record).spaceship_part != -1
 			{
 				if !spaceship {
@@ -200,12 +200,12 @@ impl Entry {
 		page.wrapped(cx, &text, 0x36, y, 0x1a3);
 	}
 
-	pub fn good_link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn good_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		let tech = resource(cx, record_at(cx, place)).required_tech;
-		allow_by(cx, place, CivilopediaEntry::TECH, tech);
+		allow_by(cx, place, PediaItem::TECH, tech);
 	}
 
-	pub fn good_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn good_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let target = form_surface(cx);
 		let e = entry(cx, place);
 		if e.large_picture.is_empty() {
@@ -216,7 +216,13 @@ impl Entry {
 		}
 	}
 
-	pub fn good_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, window: WindowId) {
+	pub fn good_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		window: WindowId,
+	) {
 		small_ground(cx, window, x, y, 0x80007ee7);
 		let e = entry(cx, place);
 		if e.small_picture.is_empty() {

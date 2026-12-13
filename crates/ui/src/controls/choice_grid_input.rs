@@ -4,9 +4,9 @@
 
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::Word;
-use civ3_engine::ui::map::regions::region_map_at;
+use civ3_engine::ui::map::regions::spot_check;
 
-use crate::choice_grid::ChoiceGridState;
+use crate::choice_grid::SpriteBoxState;
 use crate::dispatch;
 use crate::engine::form::SurfaceAt;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
@@ -15,15 +15,15 @@ use crate::state::UiCx;
 
 /// The id of the picture's region under (x, y), where there is one.
 fn picture_at(cx: &UiCx<'_>, grid: WindowId, x: i32, y: i32) -> Option<u32> {
-	region_map_at(&ChoiceGridState::of(&cx.ui.windows, grid).regions, x, y).map(|hit| hit.id)
+	spot_check(&SpriteBoxState::of(&cx.ui.windows, grid).regions, x, y).map(|hit| hit.id)
 }
 
 /// The old selection and the new one drawn, and the grid shown.
 fn redraw_selection(cx: &mut UiCx<'_>, grid: WindowId, old: u32) -> u32 {
-	ChoiceGridState::draw_item(cx, grid, old as i32);
+	SpriteBoxState::draw_item(cx, grid, old as i32);
 	let selected = cx.ui.windows.part::<ListBoxBase>(grid).selected;
-	ChoiceGridState::draw_item(cx, grid, selected);
-	dispatch::present(cx, grid)
+	SpriteBoxState::draw_item(cx, grid, selected);
+	dispatch::update(cx, grid)
 }
 
 /// A press that would go to one of the grid's handlers with the picture's
@@ -50,7 +50,7 @@ pub fn choice_grid_paint(cx: &mut UiCx<'_>, grid: WindowId) -> Word {
 	let (x, y) = (part.x as u32, part.y as u32);
 	cx.with_surfaces(SurfaceAt::Form(parent), surface, |calls, from, onto| {
 		from.copy_area(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+			civ3_engine::pcx::BufferOwner::es(calls),
 			Some(onto),
 			x,
 			y,
@@ -60,12 +60,9 @@ pub fn choice_grid_paint(cx: &mut UiCx<'_>, grid: WindowId) -> Word {
 			height,
 		);
 	});
-	let count = ChoiceGridState::of(&cx.ui.windows, grid)
-		.pictures
-		.list
-		.count;
+	let count = SpriteBoxState::of(&cx.ui.windows, grid).pictures.list.count;
 	for i in 0..count {
-		ChoiceGridState::draw_item(cx, grid, i);
+		SpriteBoxState::draw_item(cx, grid, i);
 	}
 	Word::Integer(count as u32)
 }
@@ -77,36 +74,36 @@ pub fn choice_grid_select_at(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) 
 		return u32::MAX;
 	};
 	let old = cx.ui.windows.part::<ListBoxBase>(grid).selected as u32;
-	let index = ChoiceGridState::find(cx, grid, picture_id as i32);
+	let index = SpriteBoxState::find(cx, grid, picture_id as i32);
 	cx.ui.windows.part_mut::<ListBoxBase>(grid).selected = index;
 	redraw_selection(cx, grid, old)
 }
 
-pub fn choice_grid_press_78(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_left_button_down(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
-pub fn choice_grid_press_7c(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_left_released(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
-pub fn choice_grid_press_80(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_right_up(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
-pub fn choice_grid_press_84(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_right_down(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
-pub fn choice_grid_press_88(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_right_released(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
-pub fn choice_grid_press_98(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_left_double_click(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
-pub fn choice_grid_press_9c(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
+pub fn choice_grid_right_double_click(cx: &mut UiCx<'_>, grid: WindowId, x: i32, y: i32) -> u32 {
 	press(cx, grid, x, y)
 }
 
@@ -127,10 +124,7 @@ pub fn choice_grid_key(cx: &mut UiCx<'_>, grid: WindowId, key: u32) -> u32 {
 		0x28 | 0x62 => Move::Down,
 		_ => return 0,
 	};
-	let count = ChoiceGridState::of(&cx.ui.windows, grid)
-		.pictures
-		.list
-		.count;
+	let count = SpriteBoxState::of(&cx.ui.windows, grid).pictures.list.count;
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(grid);
 	let sel = part.selected;
 	match movement {
@@ -178,5 +172,5 @@ pub fn choice_grid_key(cx: &mut UiCx<'_>, grid: WindowId, key: u32) -> u32 {
 
 /// The focus's change: redrawn.
 pub fn choice_grid_refresh(cx: &mut UiCx<'_>, grid: WindowId) -> u32 {
-	dispatch::refresh(cx, grid)
+	dispatch::redraw(cx, grid)
 }

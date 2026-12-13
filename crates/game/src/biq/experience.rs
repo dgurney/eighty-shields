@@ -9,7 +9,7 @@ use crate::biq::reader::RecordReader;
 use crate::biq::writer::RecordWriter;
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Experience {
+pub struct ExperienceLevel {
 	/// 0x00, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x04
@@ -20,7 +20,7 @@ pub struct Experience {
 	pub retreat_bonus: i32,
 }
 
-impl Experience {
+impl ExperienceLevel {
 	pub const TAG: u32 = fourcc(b"EXPR");
 
 	/// The name, then the numbers as one group.
@@ -50,7 +50,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<Experience>(
+		crate::engine::check_layout::<ExperienceLevel>(
 			0x2c,
 			&[
 				("unread", 0x00),

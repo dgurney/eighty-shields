@@ -5,11 +5,11 @@
 //! handler and the setup screen share (`net::setup::setup_records`), the
 //! game's start from the setup (`net::setup::setup_start`) and the
 //! resynchronisation (`net::resynch`). The staging screen's methods are
-//! `MpSession`'s; the free functions are these.
+//! `NetSetupWindow`'s; the free functions are these.
 
 pub use crate::net::setup::setup_records::{
-	records_take_leaders, setup_take_difficulty, setup_take_game_rules,
+	setup_scenario_difficulty, setup_scenario_game_rules, setup_scenario_leader_info,
 };
 pub use crate::net::transfers::{
-	scenario_file_is_tournament, scenario_load_temp, scenario_write_temp, send_rules_file,
+	has_valid_tournament_checksum, scenario_load_temp, scenario_write_temp, send_rules_file,
 };

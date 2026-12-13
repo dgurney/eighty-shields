@@ -5,28 +5,30 @@
 //! has the resources for it; the overlays a job adds, and a tile's change of
 //! terrain.
 
+use crate::biq::civilization::GameRace;
+use crate::biq::tech::Tech;
 use civ3_base::literals::source::FLOAT_HALF;
 use civ3_base::x86::{bit, checked_div, ftol};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::state::EngineState;
 use civ3_engine::unit_art::UnitArt;
 
-use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::UnitType;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::unit_type::UnitPrototype;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::city::City;
 use crate::engine::graphics::unit_art::UnitArtRules;
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::map::map::{city_at, neighbor_offset};
-use crate::map::{Map, MapJob, Tile, TileRef, wrap_coord};
+use crate::map::{Civ3World, TerrainImp, Tile, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::source_literals::FLOAT_1_5;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, map, player, scenario};
 use crate::tile::MapBuilding;
-use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
@@ -36,11 +38,6 @@ mod source_literals {
 use source_literals::*;
 
 const NONE: u32 = 0xFFFF_FFFF;
-/// The civilizations' trait that speeds their workers by half [guess:
-/// industrious], by has_trait (vtable slot 0), and the techs' flag that
-/// doubles the rate [guess: replaceable parts' "doubles work rate"].
-const FAST_WORKERS: i32 = 5;
-const DOUBLE_WORK: u32 = 0x40000;
 /// The last arguments of the worker's check for enemies near.
 const ENEMIES_KIND: i32 = 0x31;
 /// The terrains (Tile::terrain_type_slot, base_terrain) the jobs treat apart.
@@ -58,24 +55,17 @@ const CRATERS_BIT: u32 = 0x100;
 const HARVESTED_BIT: u32 = 0x1000_0000;
 const REDRAW_BIT: u32 = 0x40_0000;
 const FEATURES: i32 = 2;
-/// The techs' flag of one that lets irrigation reach from anywhere [guess:
-/// electricity's].
-const IRRIGATION_ANYWHERE: u32 = 2;
-/// The states (Unit::State) of the jobs' orders: the job plus this.
-const JOB_STATES: i32 = 2;
 /// The tiles around a forest a harvest looks for a city in: neighbor_offset's
 /// 1 to 20.
 const HARVEST_TILES: i32 = 21;
-/// The city's status bit of shields from outside [guess: what reads it].
-const OUTSIDE_SHIELDS: u32 = 0x10;
 
 fn screen_id(cx: &Cx<'_>) -> i32 {
 	player(cx.gs, cx.ui.screen_player() as u32).id
 }
-fn job_of(gs: &GameState, j: i32) -> &WorkerJob {
+fn job_of(gs: &GameState, j: i32) -> &TerraformImprovement {
 	scenario::record(gs.scenario.worker_jobs.as_deref(), j)
 }
-fn map_job(gs: &GameState, j: i32) -> &MapJob {
+fn map_job(gs: &GameState, j: i32) -> &TerrainImp {
 	&gs.scenario.map.jobs[j as u32 as usize]
 }
 
@@ -138,10 +128,10 @@ impl Unit {
 		let government = scenario::government(gs, p.government);
 		let mut rate = f64::from(government.worker_rate) as f32;
 		let civ = scenario::civilization(gs, p.race);
-		if civ.has_trait(FAST_WORKERS) {
+		if civ.has_civ_bonus(GameRace::INDUSTRIOUS) {
 			rate = (f64::from(rate) * f64::from(FLOAT_1_5)) as f32;
 		}
-		let doubled = Player::knows_tech_with_flags(gs, owner, DOUBLE_WORK);
+		let doubled = Leader::has_tech_flag(gs, owner, Tech::DOUBLE_WORK_RATE);
 		let mut work = f64::from(rate);
 		if doubled {
 			work += work;
@@ -196,10 +186,10 @@ impl Unit {
 		}
 	}
 
-	pub fn work_simple_job(cx: &mut Cx<'_>, unit: UnitRef, job: i32) {
+	pub fn ai_do_terraform(cx: &mut Cx<'_>, unit: UnitRef, job: i32) {
 		let u = &cx.gs.units[unit];
 		let (x, y, owner) = (u.x, u.y, u.owner);
-		let stop = |cx: &mut Cx<'_>, v: UnitRef| Unit::set_state(cx, v, 0);
+		let stop = |cx: &mut Cx<'_>, v: UnitRef| Unit::set_orders(cx, v, Unit::NO_ORDERS);
 		if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_city() {
 			stop(cx, unit);
 			return;
@@ -208,9 +198,9 @@ impl Unit {
 		if cx.gs.game.human_players & bit(player(cx.gs, owner as u32).id) == 0
 			|| cx.gs.units[unit].automated != 0
 		{
-			let other = !Unit::has_ability(cx.gs, unit, UnitType::HIDDEN_NATIONALITY as i32);
+			let other = !Unit::has_ability(cx.gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32);
 			let mut found = 0;
-			let near = Player::find_enemy_near(
+			let near = Leader::ai_check_for_enemy(
 				cx.gs,
 				owner,
 				x as u32,
@@ -240,7 +230,7 @@ impl Unit {
 		u.job_progress = rate + progress;
 		u.job = job;
 		u.moves_used = max;
-		if cx.gs.game.player_bits & bit(screen_id(cx)) != 0 {
+		if cx.gs.game.active_players & bit(screen_id(cx)) != 0 {
 			UnitArt::set_worker_animation(cx, unit, job as u32);
 		}
 
@@ -269,7 +259,7 @@ impl Unit {
 						vu.job_progress = 0;
 						vu.job = -1;
 					}
-					if vu.state == job + JOB_STATES {
+					if vu.orders == job + Unit::FIRST_JOB {
 						stop(cx, v);
 					}
 				}
@@ -281,49 +271,51 @@ impl Unit {
 		let mut removes = map_job(cx.gs, job).removes;
 		let adds = map_job(cx.gs, job).adds;
 		if scenario::terrain(cx.gs, cx.gs.tiles[t].terrain_type()).worker_job == job {
-			if job == WorkerJob::PLANT_FOREST && cx.gs.tiles[t].base_terrain() == TUNDRA {
+			if job == TerraformImprovement::PLANT_FOREST && cx.gs.tiles[t].base_terrain() == TUNDRA
+			{
 				Tile::set_flags(cx, t, FEATURES, PINE_BIT, -1, -1);
 			}
-			let to = cx.gs.tiles[t].terrain_rule_70(cx.gs);
-			Map::change_tile_terrain(cx, to, x, y);
+			let to = cx.gs.tiles[t].terrain_after_worker_job(cx.gs);
+			Civ3World::safe_change_terrain(cx, to, x, y);
 		}
 		// A fortress or barricade takes the place of an airfield, radar tower
 		// or outpost.
-		if (job == WorkerJob::FORTRESS || job == WorkerJob::BARRICADE)
-			&& cx.gs.tiles[t].has_building()
+		if (job == TerraformImprovement::FORTRESS || job == TerraformImprovement::BARRICADE)
+			&& cx.gs.tiles[t].has_satellite()
 		{
 			if cx.gs.tiles[t].has_airfield(0) {
-				let id = cx.gs.tiles[t].building();
+				let id = cx.gs.tiles[t].satellite_index();
 				if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 					MapBuilding::remove_airbase(cx, b, true);
 				}
 			}
 			if cx.gs.tiles[t].has_radar(0) {
-				Map::remove_radar_tower(cx, x, y);
+				Civ3World::clear_tower(cx, x, y);
 			}
 			if cx.gs.tiles[t].has_outpost(0) {
-				Map::remove_outpost(cx, x, y);
+				Civ3World::clear_outpost(cx, x, y);
 			}
 		}
-		if (WorkerJob::PLANT_FOREST..=WorkerJob::CLEAR_WETLANDS).contains(&job)
+		if (TerraformImprovement::PLANT_FOREST..=TerraformImprovement::CLEAR_WETLANDS)
+			.contains(&job)
 			&& cx.gs.tiles[t].is_landmark() as u8 != 0
 		{
 			cx.gs.tiles[t].set_landmark(false);
 		}
 		match job {
-			WorkerJob::MINE
-			| WorkerJob::IRRIGATION
-			| WorkerJob::FORTRESS
-			| WorkerJob::BARRICADE
-			| WorkerJob::ROAD
-			| WorkerJob::RAILROAD
-			| WorkerJob::PLANT_FOREST
-			| WorkerJob::AIRFIELD
-			| WorkerJob::RADAR_TOWER
-			| WorkerJob::OUTPOST => cx.gs.tiles[t].set_unknown_24(0),
+			TerraformImprovement::MINE
+			| TerraformImprovement::IRRIGATION
+			| TerraformImprovement::FORTRESS
+			| TerraformImprovement::BARRICADE
+			| TerraformImprovement::ROAD
+			| TerraformImprovement::RAILROAD
+			| TerraformImprovement::PLANT_FOREST
+			| TerraformImprovement::AIRFIELD
+			| TerraformImprovement::RADAR_TOWER
+			| TerraformImprovement::OUTPOST => cx.gs.tiles[t].set_ruins(0),
 			_ => {}
 		}
-		if job == WorkerJob::CLEAR_DAMAGE
+		if job == TerraformImprovement::CLEAR_DAMAGE
 			&& !cx.gs.tiles[t].has_pollution(0)
 			&& cx.gs.tiles[t].has_craters(0)
 		{
@@ -344,14 +336,14 @@ impl Unit {
 			let mut city = None;
 			for k in 1..HARVEST_TILES {
 				let (dx, dy) = neighbor_offset(k);
-				let nx = wrap_coord(x + dx, width, wraps & Map::WRAPS_X != 0);
-				let ny = wrap_coord(y + dy, height, wraps & Map::WRAPS_Y != 0);
+				let nx = wrap_coord(x + dx, width, wraps & Civ3World::WRAPS_X != 0);
+				let ny = wrap_coord(y + dy, height, wraps & Civ3World::WRAPS_Y != 0);
 				if !cx.gs.scenario.map.in_bounds(nx, ny) {
 					continue;
 				}
 				if let Some(near) = city_at(cx.gs, nx, ny)
 					&& i32::from(cx.gs.cities[near].owner) == owner
-					&& City::can_take_outside_shields(cx.gs, near)
+					&& City::can_add_shields(cx.gs, near)
 				{
 					city = Some(near);
 					break;
@@ -361,7 +353,7 @@ impl Unit {
 			if let Some(city) = city
 				&& shields > 0
 			{
-				cx.gs.cities[city].status |= OUTSIDE_SHIELDS;
+				cx.gs.cities[city].status |= City::OUTSIDE_SHIELDS;
 				let sum = cx.gs.scenario.rules.forest_shields + cx.gs.cities[city].shields;
 				cx.gs.cities[city].shields = if sum < City::order_cost(cx.gs, city) {
 					sum
@@ -385,32 +377,32 @@ impl Unit {
 	pub fn build_airfield(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = &cx.gs.units[unit];
 		let (owner, x, y) = (u.owner, u.x, u.y);
-		Player::add_airbase(cx, owner, x, y, NONE as i32, true);
+		Leader::init_airbase(cx, owner, x, y, NONE as i32, true);
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		redraw_if_seen(cx, unit, x, y);
-		Unit::despawn(cx, unit, 0, true, false, false, false, false, false);
+		Unit::kill(cx, unit, 0, true, false, false, false, false, false);
 	}
 
 	pub fn build_radar_tower(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = &cx.gs.units[unit];
 		let (owner, x, y) = (u.owner, u.x, u.y);
-		Player::add_radar_tower(cx, owner, x, y, NONE as i32);
+		Leader::init_radar_tower(cx, owner, x, y, NONE as i32);
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		redraw_if_seen(cx, unit, x, y);
-		Unit::despawn(cx, unit, 0, true, false, false, false, false, false);
+		Unit::kill(cx, unit, 0, true, false, false, false, false, false);
 	}
 
 	pub fn build_outpost(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = &cx.gs.units[unit];
 		let (owner, x, y) = (u.owner, u.x, u.y);
-		Player::add_outpost(cx, owner, x, y, NONE as i32);
+		Leader::init_outpost(cx, owner, x, y, NONE as i32);
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		redraw_if_seen(cx, unit, x, y);
-		Unit::despawn(cx, unit, 0, true, false, false, false, false, false);
+		Unit::kill(cx, unit, 0, true, false, false, false, false, false);
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Its workers' jobs: whether it can do a job at (x, y), by the job's own
 	/// conditions, the tech, the overlays the job needs and conflicts with, the
 	/// territory and terrain of a job that changes it, and its resources; with
@@ -419,7 +411,7 @@ impl Player {
 	/// connected to (x, y) has each resource the job needs.
 	///
 	/// The popup form is the game's, which the original looks up first.
-	pub fn can_do_worker_job(
+	pub fn can_terraform(
 		cx: &mut Cx<'_>,
 		player: i32,
 		job: i32,
@@ -433,14 +425,14 @@ impl Player {
 		can
 	}
 
-	pub fn has_resources_for_job(
+	pub fn has_terraforming_resources_at(
 		gs: &mut GameState,
 		player: i32,
 		job: i32,
 		x: i32,
 		y: i32,
 	) -> bool {
-		if job == WorkerJob::ROAD {
+		if job == TerraformImprovement::ROAD {
 			return true;
 		}
 		let id = crate::state::player(gs, player as u32).id;
@@ -460,7 +452,7 @@ impl Player {
 				if i32::from(gs.cities[city].owner) != id {
 					continue;
 				}
-				found = TradeNet::tile_connected(gs, city, x, y)
+				found = PathManager::is_city_connected_to(gs, city, x, y)
 					&& City::has_resource(gs, city, job_of(gs, job).required_resources[k]);
 			}
 			if !found {
@@ -471,7 +463,7 @@ impl Player {
 	}
 }
 
-/// can_do_worker_job with its popup form.
+/// can_terraform with its popup form.
 fn can_do_job(
 	cx: &mut Cx<'_>,
 	form: &mut Popup,
@@ -484,7 +476,7 @@ fn can_do_job(
 	fn at(gs: &GameState, x: i32, y: i32) -> &Tile {
 		&gs.tiles[map::tile_at(gs, x, y)]
 	}
-	fn terrain_at(gs: &GameState, x: i32, y: i32) -> &Terrain {
+	fn terrain_at(gs: &GameState, x: i32, y: i32) -> &TerrainInfo {
 		scenario::terrain(gs, at(gs, x, y).terrain_type())
 	}
 	let p_id = crate::state::player(cx.gs, player as u32).id;
@@ -493,11 +485,11 @@ fn can_do_job(
 	let terrain = |gs| terrain_at(gs, x, y);
 	let gs = &*cx.gs;
 	match job {
-		WorkerJob::AIRFIELD | WorkerJob::OUTPOST => {
+		TerraformImprovement::AIRFIELD | TerraformImprovement::OUTPOST => {
 			if territory(gs) != 0 && i32::from(territory(gs)) != p_id {
 				return false;
 			}
-			let allowed = if job == WorkerJob::AIRFIELD {
+			let allowed = if job == TerraformImprovement::AIRFIELD {
 				terrain(gs).allow_airfields
 			} else {
 				terrain(gs).allow_outposts
@@ -506,28 +498,28 @@ fn can_do_job(
 				return false;
 			}
 		}
-		WorkerJob::RADAR_TOWER => {
+		TerraformImprovement::RADAR_TOWER => {
 			if i32::from(territory(gs)) != p_id || terrain(gs).allow_radar_towers == 0 {
 				return false;
 			}
 		}
-		WorkerJob::MINE => {
+		TerraformImprovement::MINE => {
 			if tile(gs).mining_bonus(gs) as u32 == 0 {
 				return false;
 			}
 		}
-		WorkerJob::IRRIGATION => {
+		TerraformImprovement::IRRIGATION => {
 			if tile(gs).irrigation_bonus(gs) == 0 {
 				return false;
 			}
-			if !Map::near_fresh_water(gs, x, y, true) {
+			if !Civ3World::adjacent_to_fresh_water(gs, x, y, true) {
 				// Away from fresh water, a tech of the player's must carry it.
 				let techs = gs.scenario.tech_count;
-				let known_by = gs.game.per_tech_1.as_deref().unwrap_or_default();
+				let known_by = gs.game.players_with_tech.as_deref().unwrap_or_default();
 				let mut known = false;
 				let mut t = 0;
 				while !known && t < techs {
-					known = scenario::tech(gs, t).flags & IRRIGATION_ANYWHERE != 0
+					known = scenario::tech(gs, t).flags & Tech::IRRIGATION_ANYWHERE != 0
 						&& known_by[t as usize] as u32 & bit(p_id) != 0;
 					t += 1;
 				}
@@ -536,22 +528,22 @@ fn can_do_job(
 				}
 			}
 		}
-		WorkerJob::ROAD | WorkerJob::RAILROAD => {
+		TerraformImprovement::ROAD | TerraformImprovement::RAILROAD => {
 			if tile(gs).road_bonus(gs) as u32 == 0 {
 				return false;
 			}
 		}
-		WorkerJob::CLEAR_DAMAGE => {
-			if !tile(gs).has_pollution_or_craters(0) {
+		TerraformImprovement::CLEAR_DAMAGE => {
+			if !tile(gs).can_be_cleaned_up(0) {
 				return false;
 			}
 		}
-		WorkerJob::FORTRESS => {
+		TerraformImprovement::FORTRESS => {
 			if terrain(gs).allow_forts == 0 {
 				return false;
 			}
 		}
-		WorkerJob::BARRICADE
+		TerraformImprovement::BARRICADE
 			if (terrain(gs).allow_forts == 0
 				|| !tile(gs).has_fortress(0)
 				|| tile(gs).has_barricade(0)) =>
@@ -567,7 +559,7 @@ fn can_do_job(
 	// The tech count itself, as an index, counts as one not known.
 	let tech = job_of(gs, job).required_tech;
 	if tech != -1 {
-		let known_by = gs.game.per_tech_1.as_deref().unwrap_or_default();
+		let known_by = gs.game.players_with_tech.as_deref().unwrap_or_default();
 		if tech == gs.scenario.tech_count || known_by[tech as u32 as usize] as u32 & bit(p_id) == 0
 		{
 			return false;
@@ -581,7 +573,7 @@ fn can_do_job(
 	if overlays(gs) & needs != needs {
 		return false;
 	}
-	if map_job(gs, job).changes_terrain != -1 {
+	if map_job(gs, job).terrain_change_to != -1 {
 		let holder = territory(gs);
 		if i32::from(holder) != p_id && holder != 0 {
 			return false;
@@ -590,7 +582,7 @@ fn can_do_job(
 			return false;
 		}
 	}
-	if !Player::has_resources_for_job(cx.gs, player, job, x, y) {
+	if !Leader::has_terraforming_resources_at(cx.gs, player, job, x, y) {
 		return false;
 	}
 	if is_multiplayer(cx.gs) || !ask || cx.ui.screen_player() != p_id {
@@ -606,7 +598,7 @@ fn can_do_job(
 	let removes = map_job(cx.gs, job).removes;
 	let replaced = at(cx.gs, x, y).overlays(0) & removes;
 	if replaced != 0 {
-		for j in 0..WorkerJob::COUNT {
+		for j in 0..TerraformImprovement::COUNT {
 			if map_job(cx.gs, j).adds & replaced == 0 {
 				continue;
 			}
@@ -621,7 +613,10 @@ fn can_do_job(
 	if !at(cx.gs, x, y).has_colony() {
 		return true;
 	}
-	if job != WorkerJob::AIRFIELD && job != WorkerJob::RADAR_TOWER && job != WorkerJob::OUTPOST {
+	if job != TerraformImprovement::AIRFIELD
+		&& job != TerraformImprovement::RADAR_TOWER
+		&& job != TerraformImprovement::OUTPOST
+	{
 		return true;
 	}
 	// The colony's label, where the text buffer has it; else the parameter
@@ -633,39 +628,40 @@ fn can_do_job(
 	confirmed(cx, form)
 }
 
-impl Map {
-	/// The terrain of (x, y) changed: set (the tile's set_terrain_at), and
+impl Civ3World {
+	/// The terrain of (x, y) changed: set (the tile's change_terrain), and
 	/// where its base terrain changes, set back unless each of the four groups
 	/// of tiles whose corner it is has four base terrains; else its neighbours
 	/// drawn anew.
 	///
 	/// The tile's lookups but the change's own are the original's inlined ones,
 	/// of the game's map; the neighbours' wrap and bounds are of the map's.
-	pub fn change_tile_terrain(cx: &mut Cx<'_>, terrain: i32, x: i32, y: i32) {
+	pub fn safe_change_terrain(cx: &mut Cx<'_>, terrain: i32, x: i32, y: i32) {
 		let old_base = cx.gs.tiles[tile_inline(cx.gs, x, y)].base_terrain();
 		let old_terrain = cx.gs.tiles[map::tile_at(cx.gs, x, y)].terrain_type();
 		let t = tile_inline(cx.gs, x, y);
-		Tile::set_terrain_at(cx, t, terrain, x, y);
+		Tile::change_terrain(cx, t, terrain, x, y);
 		if cx.gs.tiles[map::tile_at(cx.gs, x, y)].base_terrain() == old_base {
 			return;
 		}
 		let mut kept = true;
 		let mut k = 0;
 		while kept && k < 4 {
-			kept = Map::corner_base_terrains(cx.gs, x + k / 2 - (k & 1), y + (k + 1) / 2 - 1) >= 4;
+			kept = Civ3World::corner_base_terrains(cx.gs, x + k / 2 - (k & 1), y + (k + 1) / 2 - 1)
+				>= 4;
 			k += 1;
 		}
 		if !kept {
 			let t = map::tile_at(cx.gs, x, y);
-			Tile::set_terrain_at(cx, t, old_terrain, x, y);
+			Tile::change_terrain(cx, t, old_terrain, x, y);
 			return;
 		}
 		let neighbours = |cx: &mut Cx<'_>, set: bool| {
 			for k in 1..9 {
 				let (dx, dy) = neighbor_offset(k);
 				let m = &cx.gs.scenario.map;
-				let nx = wrap_coord(dx + x, m.width, m.wrap_flags & Map::WRAPS_X != 0);
-				let ny = wrap_coord(dy + y, m.height, m.wrap_flags & Map::WRAPS_Y != 0);
+				let nx = wrap_coord(dx + x, m.width, m.wrap_flags & Civ3World::WRAPS_X != 0);
+				let ny = wrap_coord(dy + y, m.height, m.wrap_flags & Civ3World::WRAPS_Y != 0);
 				if !m.in_bounds(nx, ny) {
 					continue;
 				}
@@ -678,7 +674,7 @@ impl Map {
 			}
 		};
 		neighbours(cx, true);
-		Map::fix_terrain(cx);
+		Civ3World::fix_world(cx);
 		neighbours(cx, false);
 	}
 

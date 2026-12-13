@@ -7,17 +7,17 @@ use civ3_base::FixedString;
 use civ3_base::crt::strings::read_decimal;
 use civ3_base::text::cstr;
 use civ3_engine::files::{string_trim, text_open, text_read_line};
-use civ3_engine::graphics::image_size::pcx_image_size;
+use civ3_engine::graphics::image_size::get_pcx_dimensions;
 use civ3_engine::regions::WindowId;
 use civ3_engine::text::text_fields::script_keyword;
 use civ3_engine::text::text_fields::text_close;
 
+use crate::edit_group::EditGroupState;
 use crate::engine::graphics::snippets::process_text_snippet;
 use crate::list_box::ListBoxBase;
 use crate::popup::popup_setters::popup;
-use crate::popup::{Popup, PopupChoices};
+use crate::popup::{BasePopup, Dialogs};
 use crate::state::UiCx;
-use crate::text_field_group::TextFieldGroupState;
 
 // The script's words (script_keywords, as script_keyword numbers them).
 const NONE: i32 = -1;
@@ -49,7 +49,7 @@ const CANCEL_TEXT: i32 = 23;
 const TEMPLATE_KEPT: u32 = 0x80;
 const FIELD_SIZE: usize = 0x1000;
 
-impl Popup {
+impl BasePopup {
 	/// (0x00610df0) The popup's slot 0x170: its text, choices, look and
 	/// sounds from a section of a script (Text\script.txt), after a reset
 	/// and the start of its filling unless the flags have 0x80. 0 at the
@@ -85,25 +85,25 @@ impl Popup {
 		let mut next_id = 0;
 		let kept = flags & TEMPLATE_KEPT != 0;
 		if !kept {
-			Popup::reset_popup(cx, id);
+			BasePopup::reset_popup(cx, id);
 		}
 		let kind = if flags & 1 != 0 {
-			PopupChoices::CHECK_KIND
+			Dialogs::CHECK_KIND
 		} else if flags & 2 != 0 {
-			PopupChoices::LIST_KIND
+			Dialogs::LIST_KIND
 		} else if flags & 4 != 0 {
-			PopupChoices::TEXT_KIND
+			Dialogs::TEXT_KIND
 		} else {
-			PopupChoices::RADIO_KIND
+			Dialogs::RADIO_KIND
 		};
-		cx.ui.windows.part_mut::<PopupChoices>(choices).kind = kind;
+		cx.ui.windows.part_mut::<Dialogs>(choices).kind = kind;
 		if !kept {
-			let error = Popup::clear_choices(cx, id, flags, 0);
+			let error = BasePopup::clear_choices(cx, id, flags, 0);
 			if error != 0 {
 				return error;
 			}
 		}
-		if flags & Popup::IN_OWNER == 0 {
+		if flags & BasePopup::IN_OWNER == 0 {
 			popup(cx, id).owner = None;
 		}
 		if let Some(frame) = owner_frame {
@@ -115,7 +115,7 @@ impl Popup {
 			return 3;
 		};
 		if let Some(text) = text {
-			TextFieldGroupState::set_label(cx, choices, Some(text), 0);
+			EditGroupState::set_default(cx, choices, Some(text), 0);
 		}
 		let path = match path {
 			Some(path) => path.to_vec(),
@@ -141,17 +141,17 @@ impl Popup {
 				// A line of the text, of a text field, or a choice (of the
 				// id itemindex gave, or the next row's).
 				if in_text {
-					Popup::add_text(cx, id, Some(&expanded), false);
-				} else if popup(cx, id).flags & PopupChoices::TEXT_KIND != 0 {
-					let count = PopupChoices::choice_count(cx, choices);
-					let buffer = if count as i32 >= TextFieldGroupState::COUNT as i32 {
+					BasePopup::add_text(cx, id, Some(&expanded), false);
+				} else if popup(cx, id).flags & Dialogs::TEXT_KIND != 0 {
+					let count = Dialogs::choice_count(cx, choices);
+					let buffer = if count as i32 >= EditGroupState::COUNT as i32 {
 						None
 					} else if text.is_some() && count == 0 {
 						text.map(<[u8]>::to_vec)
 					} else {
 						Some(cx.es.entered_text[count as usize].view().to_vec())
 					};
-					TextFieldGroupState::add(
+					EditGroupState::add_edit(
 						cx,
 						choices,
 						Some(&expanded),
@@ -159,11 +159,11 @@ impl Popup {
 						choice as u32,
 					);
 				} else if numbered {
-					PopupChoices::add_choice(cx, choices, Some(&expanded), next_id);
+					Dialogs::add_choice(cx, choices, Some(&expanded), next_id);
 					numbered = false;
 				} else {
 					let rows = cx.ui.windows.part::<ListBoxBase>(choices).rows.list.count;
-					PopupChoices::add_choice(cx, choices, Some(&expanded), rows);
+					Dialogs::add_choice(cx, choices, Some(&expanded), rows);
 				}
 				continue;
 			}
@@ -200,41 +200,43 @@ impl Popup {
 					if argument.first() == Some(&b'#') {
 						continue;
 					}
-					if crate::dispatch::read_directive(cx, id, &argument) & 0xff == 0 {
+					if crate::dispatch::handle_game_specific_control_lines(cx, id, &argument) & 0xff
+						== 0
+					{
 						text_close(cx.es);
 						return 0;
 					}
 				}
 				XS => {
 					if popup(cx, id).owner.is_none() {
-						Popup::set_choice_height(cx, id, number(&argument));
+						BasePopup::set_choice_height(cx, id, number(&argument));
 					}
 				}
 				YS => {
 					if popup(cx, id).owner.is_none() {
-						Popup::set_choice_spacing(cx, id, number(&argument));
+						BasePopup::set_choice_spacing(cx, id, number(&argument));
 					}
 				}
 				X => {
-					Popup::set_position(cx, id, number(&argument), Popup::KEEP);
+					BasePopup::set_position(cx, id, number(&argument), BasePopup::KEEP);
 				}
 				Y => {
-					Popup::set_position(cx, id, Popup::KEEP, number(&argument));
+					BasePopup::set_position(cx, id, BasePopup::KEEP, number(&argument));
 				}
 				COL => {
 					cx.ui.windows.part_mut::<ListBoxBase>(choices).column_count = number(&argument);
 				}
 				CAPTION => {
-					Popup::set_title(cx, id, Some(&argument));
+					BasePopup::set_title(cx, id, Some(&argument));
 				}
 				CHECKBOX | LISTBOX => {
 					let kind = if word == CHECKBOX {
-						PopupChoices::CHECK_KIND
+						Dialogs::CHECK_KIND
 					} else {
-						PopupChoices::LIST_KIND
+						Dialogs::LIST_KIND
 					};
 					popup(cx, id).flags |= kind;
-					cx.ui.windows.part_mut::<PopupChoices>(choices).kind = kind;
+					cx.ui.windows.part_mut::<Dialogs>(choices).kind = kind;
 					let rows = number(&argument);
 					if rows != 0 {
 						cx.ui
@@ -245,7 +247,7 @@ impl Popup {
 				}
 				EDITBOX => {
 					popup(cx, id).flags |= 4;
-					cx.ui.windows.part_mut::<PopupChoices>(choices).kind = PopupChoices::TEXT_KIND;
+					cx.ui.windows.part_mut::<Dialogs>(choices).kind = Dialogs::TEXT_KIND;
 				}
 				ACTIVE => popup(cx, id).preset = number(&argument),
 				TEXT_WORD => in_text = true,
@@ -255,9 +257,9 @@ impl Popup {
 					next_id = number(&argument);
 				}
 				BUTTON => {
-					Popup::add_script_button(cx, id, Some(&argument));
+					BasePopup::add_script_button(cx, id, Some(&argument));
 				}
-				EXTRA => popup(cx, id).unknown_1f84 = number(&argument) as u32,
+				EXTRA => popup(cx, id).script_extra = number(&argument) as u32,
 				WAVE => {
 					let (hidden, at) = sound(cx, &argument);
 					if at.first().is_some_and(u8::is_ascii_digit) {
@@ -285,23 +287,23 @@ impl Popup {
 					record(cx, id, hidden).pan = number(&at);
 				}
 				SPRITE => {
-					let Ok((width, height)) = pcx_image_size(cx.es, &argument) else {
+					let Ok((width, height)) = get_pcx_dimensions(cx.es, &argument) else {
 						continue;
 					};
 					let picture = popup(cx, id).picture_sprite.0;
 					let mut lent = std::mem::take(&mut cx.es.sprites[picture]);
-					lent.defer_file(cx.es, &argument, width, height);
+					lent.init_from_file(cx.es, &argument, width, height);
 					cx.es.sprites[picture] = lent;
-					popup(cx, id).unknown_13d8 = Some(picture);
+					popup(cx, id).inline_picture = Some(picture);
 				}
 				COMMENT => {}
 				OK_TEXT => {
-					Popup::set_ok_button_text(cx, id, Some(&argument));
-					Popup::set_ok_tooltip(cx, id, Some(&argument));
+					BasePopup::set_ok_button_text(cx, id, Some(&argument));
+					BasePopup::set_ok_tooltip(cx, id, Some(&argument));
 				}
 				CANCEL_TEXT => {
-					Popup::set_cancel_button_text(cx, id, Some(&argument));
-					Popup::set_cancel_tooltip(cx, id, Some(&argument));
+					BasePopup::set_cancel_button_text(cx, id, Some(&argument));
+					BasePopup::set_cancel_tooltip(cx, id, Some(&argument));
 				}
 				_ => {}
 			}

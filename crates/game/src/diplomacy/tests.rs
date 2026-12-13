@@ -10,13 +10,13 @@ use std::fmt::Write as _;
 use civ3_base::F32;
 use civ3_engine::state::EngineState;
 
-use crate::biq::flavor::Flavors;
+use crate::biq::flavor::GameFlavor;
 use crate::city::City;
-use crate::diplomacy::attitude::by_affinity;
-use crate::diplomacy::diplomacy::item_lasts;
+use crate::diplomacy::attitude::apply_relation_to_value;
+use crate::diplomacy::diplomacy::is_annual_offer;
 use crate::game_start;
 use crate::game_statics;
-use crate::player::{Espionage, Player};
+use crate::player::{Espionage, Leader};
 use crate::state::{Cx, GameState};
 use crate::testing::{Headless, Lcg};
 use crate::unit::Unit;
@@ -67,7 +67,7 @@ fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 	s.map.width = 60;
 	s.map.height = 40;
 	s.map.stored_continent_count = LANDMASSES as u16;
-	let mut f = Flavors::new(cx);
+	let mut f = GameFlavor::new(cx);
 	f.count = FLAVORS;
 	for flavor in &mut f.flavors.first[..FLAVORS as usize] {
 		let relations = flavor.relations.first.as_mut().unwrap();
@@ -77,14 +77,14 @@ fn records(cx: &mut Cx<'_>, r: &mut Lcg) {
 	}
 	cx.gs.scenario.flavors = Some(f);
 	let g = &mut cx.gs.game;
-	g.player_bits = 0xbf;
+	g.active_players = 0xbf;
 	g.human_players = 0x12;
 	g.last_player = PLAYERS - 1;
 	g.difficulty = r.below(6);
 	g.aggression = r.below(5);
 	g.random.state = 0x0123_4567;
 	g.turn = 50;
-	g.per_tech_1 = Some((0..TECHS).map(|_| (r.next() & 0xff) as i32).collect());
+	g.players_with_tech = Some((0..TECHS).map(|_| (r.next() & 0xff) as i32).collect());
 	cx.gs.flavor_relation_type = r.below(5);
 	cx.gs.scenario.map.resource_counts = Some((0..GOODS).map(|_| r.below(4)).collect());
 	for (k, rank) in cx.gs.game.players_by_rank.iter_mut().enumerate() {
@@ -98,8 +98,8 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 		p.id = i;
 		p.race = if i == 0 { 0 } else { 1 + r.below(CIVS - 1) };
 		p.government = r.below(GOVERNMENTS);
-		p.unknown_24 = r.below(32);
-		p.unknown_28 = r.below(1000);
+		p.power_rank = r.below(32);
+		p.power = r.below(1000);
 		p.city_count = r.below(8);
 		p.culture.total = r.below(400);
 		p.tech_count = r.below(30);
@@ -118,11 +118,11 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 			p.treaties[q] = r.next() & 7;
 			p.alliances[q] = if r.below(3) == 0 { r.next() & 0xff } else { 0 };
 			p.embargoes[q] = if r.below(3) == 0 { r.next() & 0xff } else { 0 };
-			p.unknown_bb0[q] = r.below(7);
-			p.unknown_c30[q] = r.below(30) - 5;
-			p.unknown_cb0[q] = r.below(100);
+			p.war_peace_cooldown[q] = r.below(7);
+			p.demand_budget[q] = r.below(30) - 5;
+			p.war_weariness_by_player[q] = r.below(100);
 		}
-		p.unknown_1614 = Some(
+		p.resource_trades = Some(
 			(0..GOODS * 32 * 3)
 				.map(|_| u8::from(r.below(3) == 0))
 				.collect(),
@@ -130,7 +130,7 @@ fn player_fields(gs: &mut GameState, r: &mut Lcg) {
 		p.spare_resources = Some((0..GOODS).map(|_| r.below(3) as u8).collect());
 		p.landmass_count = LANDMASSES;
 		p.cities_on_landmass = Some((0..LANDMASSES).map(|_| r.below(3)).collect());
-		p.unknown_1608 = Some(vec![-1; LANDMASSES as usize]);
+		p.target_city_by_landmass = Some(vec![-1; LANDMASSES as usize]);
 	}
 }
 
@@ -182,7 +182,7 @@ fn affinity_blending_matches_expected() {
 							write!(
 								actual,
 								" {value}:{}",
-								by_affinity(gs, affinity, value, toward)
+								apply_relation_to_value(gs, affinity, value, toward)
 							)
 							.unwrap();
 						}
@@ -207,7 +207,9 @@ fn lasting_deal_items_match_their_kinds() {
 			7 => [false, true, false, false],
 			_ => [false; 4],
 		};
-		let actual: Vec<bool> = (-1..3).map(|sub_kind| item_lasts(kind, sub_kind)).collect();
+		let actual: Vec<bool> = (-1..3)
+			.map(|sub_kind| is_annual_offer(kind, sub_kind))
+			.collect();
 		assert_eq!(actual, expected, "kind {kind}, sub-kinds -1 through 2");
 	}
 }
@@ -244,71 +246,76 @@ fn check_player_pairs(gs: &mut GameState) {
 			writeln!(
 				actual,
 				"  attitude_with_others={} attitude_alone={} mood={} race_comparison={}",
-				Player::attitude_toward(gs, p, q, false),
-				Player::attitude_toward(gs, p, q, true),
-				Player::mood_toward(gs, p, q, false),
-				Player::compare_races(gs, p, q),
+				Leader::ai_anger_at(gs, p, q, false),
+				Leader::ai_anger_at(gs, p, q, true),
+				Leader::ai_anger_at_level(gs, p, q, false),
+				Leader::ai_racial_relationship(gs, p, q),
 			)
 			.unwrap();
 			writeln!(
 				actual,
-				"  relation_score={} would_meet={} embassy_or_spy={} shares_landmass={}",
-				Player::relation_score(gs, p, q),
-				Player::would_meet_with(gs, p, q),
-				gs.players[p as usize].embassy_or_spy(q),
-				Player::shares_landmass(gs, p, q),
+				"  min_turns_before_peace={} would_meet={} embassy_or_spy={} shares_landmass={}",
+				Leader::ai_min_turns_before_peace(gs, p, q),
+				Leader::ai_is_willing_to_talk(gs, p, q),
+				gs.players[p as usize].has_diplomatic_connection_with(q),
+				Leader::shares_landmass(gs, p, q),
 			)
 			.unwrap();
 			let treaties = [1, 2, 4, 7].map(|kinds| gs.players[p as usize].has_treaty(q, kinds));
 			writeln!(
 				actual,
-				"  treaty_bits_for_masks_1_2_4_7={treaties:?} trades_resource={} exchanges_resource={}",
-				Player::trades_resource_with(gs, p, q),
-				Player::exchanges_resource_with(gs, p, q),
+				"  treaty_bits_for_masks_1_2_4_7={treaties:?} trades_resource={} imports_from={}",
+				Leader::trades_resource_with(gs, p, q),
+				Leader::is_importing_from(gs, p, q),
 			)
 			.unwrap();
 			writeln!(
 				actual,
 				"  alliances_with={} allies_against={} pact_value={} passage_value={}",
-				Player::alliances_with_count(gs, p, q),
-				Player::allies_against_count(gs, p, q),
-				Player::pact_value(gs, p, q),
-				Player::passage_value(gs, p, q),
+				Leader::num_alliances_with(gs, p, q),
+				Leader::num_alliances_against(gs, p, q),
+				Leader::ai_mutual_protection_pact_value(gs, p, q),
+				Leader::ai_right_of_passage_value(gs, p, q),
 			)
 			.unwrap();
 			writeln!(
 				actual,
 				"  communications_value={} relation_thirds=[{}, {}, {}] peace_value={}",
-				Player::communications_value(gs, p, q),
-				Player::third_of_relation_1(gs, p, q),
-				Player::third_of_relation_2(gs, p, q),
-				Player::third_of_relation_3(gs, p, q),
-				Player::peace_value(gs, p, q),
+				Leader::ai_communications_value(gs, p, q),
+				Leader::most_broken_deals_known_by(gs, p, q),
+				Leader::most_military_retractions_known_by(gs, p, q),
+				Leader::most_passage_violations_known_by(gs, p, q),
+				Leader::ai_peace_treaty_value(gs, p, q),
 			)
 			.unwrap();
 			let amount = q * 3 - 7;
 			writeln!(
 				actual,
 				"  cannot_plot_war={} roll_to_declare_war={} war_target_value={} would_yield_to_{amount}={}",
-				Player::cannot_plot_war_against(gs, p, q),
-				Player::roll_to_declare_war(gs, p, q),
-				Player::war_target_value(gs, p, q),
-				Player::would_yield_to_demand(gs, p, q, amount),
+				Leader::ai_ignore_declare_war(gs, p, q),
+				Leader::ai_is_pissed_off_at(gs, p, q),
+				Leader::ai_declare_war_value(gs, p, q),
+				Leader::ai_give_tribute(gs, p, q, amount),
 			)
 			.unwrap();
 			writeln!(
 				actual,
-				"  grudge_after_demand={}",
-				gs.players[p as usize].unknown_c30[q as usize],
+				"  budget_after_demand={}",
+				gs.players[p as usize].demand_budget[q as usize],
 			)
 			.unwrap();
 			let alliances: Vec<String> = (1..PLAYERS)
 				.filter(|&e| e != p && e != q)
-				.map(|e| format!("{e}:{}", Player::alliance_value(gs, p, q, e)))
+				.map(|e| {
+					format!(
+						"{e}:{}",
+						Leader::ai_military_alliance_against_value(gs, p, q, e)
+					)
+				})
 				.collect();
 			writeln!(actual, "  alliance_values_by_enemy={}", alliances.join(" ")).unwrap();
 			let tradable_techs: Vec<i32> = (0..TECHS)
-				.filter(|&tech| Player::would_trade_tech(gs, p, tech, q))
+				.filter(|&tech| Leader::tech_permissible(gs, p, tech, q))
 				.collect();
 			writeln!(
 				actual,
@@ -331,28 +338,28 @@ fn check_player_resources(gs: &mut GameState) {
 		writeln!(
 			actual,
 			"player={p} contacts={} wars={} current_wars={} pacts={}",
-			Player::contact_count(gs, p),
-			Player::war_count(gs, p, false),
-			Player::war_count(gs, p, true),
-			Player::pact_count(gs, p),
+			Leader::num_known_civs(gs, p),
+			Leader::num_civs_at_war_with(gs, p, false),
+			Leader::num_civs_at_war_with(gs, p, true),
+			Leader::num_mutual_protection_pacts(gs, p),
 		)
 		.unwrap();
 		for good in 0..GOODS {
 			writeln!(
 				actual,
-				"  good={good} imports={} spare_sources={} export_offers={} uses_received={}",
-				Player::imports_resource(gs, p, good),
-				Player::count_resource_spare(gs, p, good),
-				Player::count_resource_offers(gs, p, good),
-				gs.players[p as usize].uses_received_resource(good),
+				"  good={good} has_resource={} imports={} exports={} local={}",
+				Leader::has_resource(gs, p, good),
+				Leader::count_resource_imports(gs, p, good),
+				Leader::count_resource_exports(gs, p, good),
+				gs.players[p as usize].has_local_resource(good),
 			)
 			.unwrap();
 			writeln!(
 				actual,
 				"    luxury_value_base={} luxury_value_offered={} luxury_value_offered_and_received={}",
-				Player::luxury_value(gs, p, good, false, false),
-				Player::luxury_value(gs, p, good, true, false),
-				Player::luxury_value(gs, p, good, true, true),
+				Leader::ai_luxury_value(gs, p, good, false, false),
+				Leader::ai_luxury_value(gs, p, good, true, false),
+				Leader::ai_luxury_value(gs, p, good, true, true),
 			)
 			.unwrap();
 		}
@@ -375,9 +382,9 @@ fn check_resource_exports(gs: &mut GameState, r: &mut Lcg) {
 				writeln!(
 						actual,
 						"player={p} other={q} good={good} export_any_forbid_war={} export_spare_allow_war={} import_any_allow_war={}",
-						Player::can_export(gs, p, q, good, false, true, false),
-						Player::can_export(gs, p, q, good, true, false, false),
-						Player::can_import_from(gs, p, q, good, false, false, false),
+						Leader::can_export_resource_to(gs, p, q, good, false, true, false),
+						Leader::can_export_resource_to(gs, p, q, good, true, false, false),
+						Leader::can_import_resource_from(gs, p, q, good, false, false, false),
 					)
 					.unwrap();
 			}
@@ -395,14 +402,14 @@ fn check_resource_exports(gs: &mut GameState, r: &mut Lcg) {
 			.unwrap();
 			continue;
 		}
-		let recorded = Player::record_export(gs, p, q, good);
+		let recorded = Leader::send_resource_to(gs, p, q, good);
 		writeln!(
 			actual,
 			"record_attempt={attempt} player={p} other={q} good={good} recorded={recorded}",
 		)
 		.unwrap();
 		for who in [p, q] {
-			let trades = gs.players[who as usize].unknown_1614.as_ref().unwrap();
+			let trades = gs.players[who as usize].resource_trades.as_ref().unwrap();
 			let states: Vec<String> = (0..PLAYERS)
 				.map(|other| {
 					let at = good as usize * 96 + other as usize * 3;
@@ -437,21 +444,25 @@ fn check_deal_lists(gs: &mut GameState, r: &mut Lcg) {
 		for _ in 0..5 {
 			let n = r.below(4);
 			let ends = 45 + r.below(10);
-			let list = &mut gs.players[p as usize].lists[q as usize];
-			list.append(-1, n, ends);
+			let list = &mut gs.players[p as usize].active_deals[q as usize];
+			list.insert_at_end(-1, n, ends);
 			for _ in 0..n {
 				let (a, b, c) = (r.below(11), r.below(4), r.below(50));
-				gs.players[p as usize].lists[q as usize].append(a, b, c);
+				gs.players[p as usize].active_deals[q as usize].insert_at_end(a, b, c);
 			}
 			if r.below(3) == 0 {
 				let (a, b, c) = (r.below(11), r.below(4), r.below(50));
-				gs.players[p as usize].lists[q as usize].prepend(-1, 0, 30 + a + b + c);
+				gs.players[p as usize].active_deals[q as usize].insert_at_beginning(
+					-1,
+					0,
+					30 + a + b + c,
+				);
 			}
 		}
 		writeln!(actual, "player={p} other={q}").unwrap();
 		for kind in 0..11 {
 			let holds: Vec<bool> = (0..4)
-				.map(|sub_kind| Player::deal_holds(gs, p, q, kind, sub_kind))
+				.map(|sub_kind| Leader::deal_giving_to_still_locked(gs, p, q, kind, sub_kind))
 				.collect();
 			writeln!(actual, "  kind={kind} holds_for_subkinds_0_to_3={holds:?}").unwrap();
 		}
@@ -459,7 +470,7 @@ fn check_deal_lists(gs: &mut GameState, r: &mut Lcg) {
 		let mut node = player.first_deal_node(q);
 		let mut visit = 0;
 		while let Some(n) = node {
-			let item = player.lists[q as usize].nodes[n].item;
+			let item = player.active_deals[q as usize].nodes[n].item;
 			let remove = visit % 3 == 1;
 			node = if remove {
 				player.remove_deal_node(q, n)
@@ -477,7 +488,7 @@ fn check_deal_lists(gs: &mut GameState, r: &mut Lcg) {
 		writeln!(
 			actual,
 			"  count_after_visits={}",
-			player.lists[q as usize].count()
+			player.active_deals[q as usize].count()
 		)
 		.unwrap();
 		player.toggle_hotseat_accepted(q);
@@ -487,11 +498,11 @@ fn check_deal_lists(gs: &mut GameState, r: &mut Lcg) {
 			player.is_hotseat_accepted(q),
 		)
 		.unwrap();
-		let list = &mut player.lists[q as usize];
+		let list = &mut player.active_deals[q as usize];
 		let mut drain = 0;
 		while let Some(head) = list.head {
 			let removed = list.nodes[head].item;
-			let next = list.remove(head);
+			let next = list.delete(head);
 			let next_item = next.map(|n| list.nodes[n].item);
 			writeln!(
 				actual,
@@ -520,7 +531,7 @@ fn check_espionage_missions(gs: &mut GameState) {
 		for slot in 0..2 {
 			for mission in 0..9 {
 				let targets: Vec<i32> = (0..PLAYERS)
-					.filter(|&q| Espionage::can_run(gs, p, slot, mission, q))
+					.filter(|&q| Espionage::can_perform_mission(gs, p, slot, mission, q))
 					.collect();
 				writeln!(
 					actual,
@@ -571,9 +582,9 @@ fn check_start(gs: &mut GameState, r: &mut Lcg) {
 			.map(|relation| relation[0])
 			.collect();
 		let at_war: Vec<u8> = player.at_war[..PLAYERS as usize].to_vec();
-		let waits: Vec<i32> = player.unknown_bb0[..PLAYERS as usize].to_vec();
-		let weariness: Vec<i32> = player.unknown_cb0[..PLAYERS as usize].to_vec();
-		let deal_counts: Vec<i32> = player.lists[..PLAYERS as usize]
+		let waits: Vec<i32> = player.war_peace_cooldown[..PLAYERS as usize].to_vec();
+		let weariness: Vec<i32> = player.war_weariness_by_player[..PLAYERS as usize].to_vec();
+		let deal_counts: Vec<i32> = player.active_deals[..PLAYERS as usize]
 			.iter()
 			.map(|list| list.count)
 			.collect();
@@ -598,11 +609,11 @@ fn a_deal_run_short_holds_only_its_items() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	gs.game.turn = 10;
-	let list = &mut gs.players[1].lists[2];
-	list.append(-1, 3, 30);
-	list.append(5, 1, 0);
-	assert!(Player::deal_holds(&gs, 1, 2, 5, 1));
-	assert!(!Player::deal_holds(&gs, 1, 2, 7, 0));
+	let list = &mut gs.players[1].active_deals[2];
+	list.insert_at_end(-1, 3, 30);
+	list.insert_at_end(5, 1, 0);
+	assert!(Leader::deal_giving_to_still_locked(&gs, 1, 2, 5, 1));
+	assert!(!Leader::deal_giving_to_still_locked(&gs, 1, 2, 7, 0));
 }
 
 /// A player without arrays by landmass, as one out of the game has, has no
@@ -615,10 +626,10 @@ fn a_player_without_landmass_arrays_shares_none() {
 	gs.players[1].cities_on_landmass = Some(vec![1, 1]);
 	gs.players[2].cities_on_landmass = None;
 	gs.players[3].cities_on_landmass = Some(vec![1]);
-	assert!(!Player::shares_landmass(&gs, 1, 2));
-	assert!(Player::shares_landmass(&gs, 1, 3));
+	assert!(!Leader::shares_landmass(&gs, 1, 2));
+	assert!(Leader::shares_landmass(&gs, 1, 3));
 	gs.players[3].cities_on_landmass = Some(vec![0]);
-	assert!(!Player::shares_landmass(&gs, 1, 3));
+	assert!(!Leader::shares_landmass(&gs, 1, 3));
 }
 
 /// A government's espionage level past the table takes the nearest level's
@@ -637,13 +648,13 @@ fn an_espionage_level_past_the_table_takes_the_nearest() {
 	p.diplomat_espionage.kind = 1;
 	p.spy_espionage.owner = 1;
 	p.spy_espionage.kind = 2;
-	Espionage::set_up(&mut gs, 1, 0, 40, 3, -1, 9, 2);
+	Espionage::set_mission_parameters(&mut gs, 1, 0, 40, 3, -1, 9, 2);
 	let e = &gs.players[1].diplomat_espionage;
 	assert_eq!(
 		(e.chance, e.city, e.city_owner, e.cost, e.mission),
 		(65, 3, -1, 9, 2)
 	);
-	Espionage::set_up(&mut gs, 1, 1, 40, 3, -1, 9, 2);
+	Espionage::set_mission_parameters(&mut gs, 1, 1, 40, 3, -1, 9, 2);
 	assert_eq!(gs.players[1].spy_espionage.chance, 10);
 }
 
@@ -735,7 +746,7 @@ fn with_cities(cx: &mut Cx<'_>, r: &mut Lcg) -> String {
 		player.culture.total = 1 + r.below(400);
 		player.unit_count = r.below(30);
 		for k in 0..LANDMASSES as usize {
-			player.unknown_1608.as_mut().unwrap()[k] = r.below(13) - 1;
+			player.target_city_by_landmass.as_mut().unwrap()[k] = r.below(13) - 1;
 		}
 	}
 	let mut actual = String::new();
@@ -747,15 +758,20 @@ fn with_cities(cx: &mut Cx<'_>, r: &mut Lcg) -> String {
 			writeln!(
 				actual,
 				"player={p} other={q} attitude={} war_target_value={} peace_value={} passage_value={}",
-				Player::attitude_toward(gs, p, q, false),
-				Player::war_target_value(gs, p, q),
-				Player::peace_value(gs, p, q),
-				Player::passage_value(gs, p, q),
+				Leader::ai_anger_at(gs, p, q, false),
+				Leader::ai_declare_war_value(gs, p, q),
+				Leader::ai_peace_treaty_value(gs, p, q),
+				Leader::ai_right_of_passage_value(gs, p, q),
 			)
 			.unwrap();
 			let alliances: Vec<String> = (1..PLAYERS)
 				.filter(|&e| e != p && e != q)
-				.map(|e| format!("{e}:{}", Player::alliance_value(gs, p, q, e)))
+				.map(|e| {
+					format!(
+						"{e}:{}",
+						Leader::ai_military_alliance_against_value(gs, p, q, e)
+					)
+				})
 				.collect();
 			writeln!(actual, "  alliance_values_by_enemy={}", alliances.join(" ")).unwrap();
 		}

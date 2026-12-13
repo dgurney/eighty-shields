@@ -5,12 +5,12 @@
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::Word;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_domestic::DomesticAdvisor;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_science::ScienceAdvisor;
+use crate::advisor_soren::SorenAdvisor;
 use crate::advisor_trade::TradeAdvisor;
 use crate::advisors::advisor_base::screen_no_advisor;
 use crate::advisors::advisor_espionage::window_scroll_notice;
@@ -21,63 +21,63 @@ use crate::end_screens::{RankView, VictoryScreen};
 use crate::era_splash::EraSplash;
 use crate::front_end::WorldSetup;
 use crate::game::folded_methods::form_poll_network;
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame};
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame};
 use crate::palace_view::PalaceView;
 use crate::player_setup::PlayerSetup;
-use crate::preferences_screen::AudioPreferences;
+use crate::preferences_screen::PreferencesWindow;
 use crate::replay_screen::ReplayScreen;
 use crate::scenario_list::ScenarioScreen;
 use crate::screens::campaign_screen::screen_key_down;
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 use crate::wonder_splash::WonderSplash;
 
 impl CultureAdvisor {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window(_cx: &mut UiCx<'_>, _id: WindowId) -> u32 {
-		CultureAdvisor::kind() as u32
+		CultureAdvisor::advisor_type() as u32
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		Advisor::poll_jump(cx, id) as u32
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorChild::poll_jump(cx, id) as u32
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		CultureAdvisor::wheel(cx, id, a0, a1);
 		0
 	}
-	/// `void advisor_screen_made()`, slot 0x184.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_advisor_init()`, slot 0x184.
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 		CultureAdvisor::init(cx, id)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		CultureAdvisor::command(cx, id, a0);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		CultureAdvisor::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		CultureAdvisor::double_click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		CultureAdvisor::scrolled(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		CultureAdvisor::scrolled(cx, id, a0, a1);
 		0
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset(_cx: &mut UiCx<'_>, _id: WindowId) {
-		CultureAdvisor::kind();
+		CultureAdvisor::advisor_type();
 	}
 }
 
@@ -86,53 +86,53 @@ impl DomesticAdvisor {
 	pub fn attach_window() -> u32 {
 		0
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		Advisor::poll_jump(cx, id) as u32
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorChild::poll_jump(cx, id) as u32
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		DomesticAdvisor::wheel(cx, id, a0);
 		0
 	}
-	/// `void advisor_screen_made()`, slot 0x184.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_advisor_init()`, slot 0x184.
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 		DomesticAdvisor::init(cx, id)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		DomesticAdvisor::command(cx, id, a0);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		DomesticAdvisor::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		DomesticAdvisor::press(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
 		DomesticAdvisor::scrolled(cx, id, a1);
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
 		DomesticAdvisor::scrolled(cx, id, a1);
 		0
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {}
-	/// `uint32_t left_released(int32_t, int32_t)`.
-	pub fn left_released(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	/// `uint32_t on_left_up(int32_t, int32_t)`.
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		DomesticAdvisor::release_drag(cx, id);
 		0
 	}
-	/// `int32_t kind()`.
-	pub fn kind() -> i32 {
+	/// `int32_t advisor_type()`.
+	pub fn advisor_type() -> i32 {
 		0 as i32
 	}
 }
@@ -142,61 +142,61 @@ impl ForeignAdvisor {
 	pub fn attach_window() -> u32 {
 		foreign_advisor_kind() as u32
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		ForeignAdvisor::poll(cx, id) as u32
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		ForeignAdvisor::on_button(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		ForeignAdvisor::on_move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		ForeignAdvisor::on_left(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		ForeignAdvisor::on_double(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
 		ForeignAdvisor::scrolled(cx, id, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(id: WindowId, _a0: u32, _a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(id: WindowId, _a0: u32, _a1: i32) -> u32 {
 		control_ignore(Word::Window(id));
 		0
 	}
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		ForeignAdvisor::draw(cx, id)
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {
 		foreign_advisor_kind();
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		ForeignAdvisor::on_right(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `int32_t kind()`.
-	pub fn kind() -> i32 {
+	/// `int32_t advisor_type()`.
+	pub fn advisor_type() -> i32 {
 		foreign_advisor_kind()
 	}
-	/// `uint8_t may_close()`.
-	pub fn may_close(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	/// `uint8_t on_advisor_hide()`.
+	pub fn on_advisor_hide(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		u8::from(ForeignAdvisor::can_close(cx, id))
 	}
 }
@@ -204,76 +204,76 @@ impl ForeignAdvisor {
 impl MilitaryAdvisor {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window() -> u32 {
-		MilitaryAdvisor::kind() as u32
+		MilitaryAdvisor::advisor_type() as u32
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		Advisor::poll_jump(cx, id) as u32
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		AdvisorChild::poll_jump(cx, id) as u32
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
 		MilitaryAdvisor::wheel(cx, id, a0, a1, a2);
 		0
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		MilitaryAdvisor::scrolled(cx, id, a0);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		MilitaryAdvisor::left_click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		MilitaryAdvisor::set_scroll(cx, id, a0, a1 as u32);
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		MilitaryAdvisor::track_scroll(cx, id, a0, a1 as u32);
 		0
 	}
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		MilitaryAdvisor::draw(cx, id)
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {
-		MilitaryAdvisor::kind();
+		MilitaryAdvisor::advisor_type();
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		MilitaryAdvisor::right_click(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint8_t may_close()`.
-	pub fn may_close() -> u8 {
+	/// `uint8_t on_advisor_hide()`.
+	pub fn on_advisor_hide() -> u8 {
 		u8::from(true)
 	}
 }
 
-impl ScienceAdvisor {
+impl SorenAdvisor {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window() -> u32 {
 		screen_no_advisor() as u32
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		ScienceAdvisor::button(cx, id, a0);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		SorenAdvisor::button(cx, id, a0);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		ScienceAdvisor::click(cx, id, a0, a1);
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		SorenAdvisor::click(cx, id, a0, a1);
 		0
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {
 		screen_no_advisor();
 	}
-	/// `int32_t kind()`.
-	pub fn kind() -> i32 {
+	/// `int32_t advisor_type()`.
+	pub fn advisor_type() -> i32 {
 		screen_no_advisor()
 	}
 }
@@ -283,394 +283,394 @@ impl TradeAdvisor {
 	pub fn attach_window() -> u32 {
 		1
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
 		TradeAdvisor::wheel(cx, id, a0, a1, a2);
 		0
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		TradeAdvisor::button(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		TradeAdvisor::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		TradeAdvisor::click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		TradeAdvisor::double_click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		TradeAdvisor::scrolled(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		TradeAdvisor::scrolled(cx, id, a0, a1);
 		0
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		TradeAdvisor::right_click(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `int32_t kind()`.
-	pub fn kind() -> i32 {
+	/// `int32_t advisor_type()`.
+	pub fn advisor_type() -> i32 {
 		1 as i32
 	}
-	/// `uint8_t may_close()`.
-	pub fn may_close() -> u8 {
+	/// `uint8_t on_advisor_hide()`.
+	pub fn on_advisor_hide() -> u8 {
 		u8::from(true)
 	}
 }
 
-impl AudioPreferences {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		AudioPreferences::poll(cx, id)
+impl PreferencesWindow {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		PreferencesWindow::poll(cx, id)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		AudioPreferences::command(cx, id, a0);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		PreferencesWindow::command(cx, id, a0);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		AudioPreferences::scrolled(cx, id, a0 as u32, a1)
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+		PreferencesWindow::scrolled(cx, id, a0 as u32, a1)
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		window_scroll_notice(cx, id, a0 as u32, a1 as u32)
 	}
-	/// `uint32_t close()`, slot 0x8.
-	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		AudioPreferences::close_prefs(cx, id);
+	/// `uint32_t hide()`, slot 0x8.
+	pub fn hide(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		PreferencesWindow::close_prefs(cx, id);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		AudioPreferences::on_key(cx, id, a1 as u32)
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+		PreferencesWindow::on_key(cx, id, a1 as u32)
 	}
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
-		AudioPreferences::paint_prefs(cx, id);
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		PreferencesWindow::paint_prefs(cx, id);
 	}
 }
 
-impl CampaignScreen {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal() -> u32 {
+impl CampaignRecordWindow {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal() -> u32 {
 		1
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		CampaignScreen::button(cx, id, a0);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		CampaignRecordWindow::button(cx, id, a0);
 		0
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up() -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click() -> u32 {
 		0
 	}
-	/// `void list_row_chosen(int32_t)`.
-	pub fn list_row_chosen(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) {
-		CampaignScreen::list_chosen(cx, id);
+	/// `void on_double_clicked(int32_t)`.
+	pub fn on_double_clicked(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) {
+		CampaignRecordWindow::list_chosen(cx, id);
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		screen_key_down(cx, id, a1)
 	}
 }
 
 impl Credits {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal() -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal() -> u32 {
 		1
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move() {}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up() -> u32 {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move() {}
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click() -> u32 {
 		0
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down() -> u32 {
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down() -> u32 {
 		0
 	}
-	/// `void right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn right_down() {}
+	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
+	pub fn on_right_down() {}
 }
 
 impl EraSplash {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		EraSplash::tick(cx, id)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		EraSplash::command(cx, id, a0);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		EraSplash::on_key(cx, id, a1)
 	}
 }
 
 impl HallOfFame {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		HallOfFame::tick(cx, id)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) -> u32 {
 		HallOfFame::command(cx, id);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		HallOfFame::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		HallOfFame::left_down(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked() -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled() -> u32 {
 		0
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved() -> u32 {
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling() -> u32 {
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		screen_key_down(cx, id, a1)
 	}
 }
 
 impl PalaceView {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		PalaceView::command(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		PalaceView::hover_at(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		PalaceView::click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		PalaceView::on_key(cx, id, a1)
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up() {}
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click() {}
 }
 
 impl PlayerSetup {
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		PlayerSetup::command(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		PlayerSetup::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		PlayerSetup::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		PlayerSetup::on_key(cx, id, a1)
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		PlayerSetup::right_click(cx, id, a0 as i32, a1 as i32)
 	}
 }
 
 impl RankView {
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		RankView::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		RankView::click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		RankView::on_key(cx, id, a1 as u32)
 	}
 }
 
 impl ReplayScreen {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		ReplayScreen::tick(cx, id)
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		ReplayScreen::command(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		ReplayScreen::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		ReplayScreen::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		ReplayScreen::on_key(cx, id, a1)
 	}
 }
 
 impl ScenarioScreen {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal() -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal() -> u32 {
 		1
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		ScenarioScreen::button(cx, id, a0);
 		0
 	}
-	/// `void list_selection(int32_t)`.
-	pub fn list_selection(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+	/// `void on_selected(int32_t)`.
+	pub fn on_selected(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 		ScenarioScreen::choose(cx, id, a0)
 	}
-	/// `void list_row_chosen(int32_t)`.
-	pub fn list_row_chosen(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+	/// `void on_double_clicked(int32_t)`.
+	pub fn on_double_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 		ScenarioScreen::select_scenario(cx, id, a0 as u32)
 	}
 }
 
 impl VictoryScreen {
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		VictoryScreen::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		VictoryScreen::click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		VictoryScreen::on_key(cx, id, a1 as u32) as u32
 	}
 }
 
-impl VictoryStatus {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+impl HistographView {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		form_poll_network(cx)
 	}
-	/// `uint32_t input_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		VictoryStatus::wheel(cx, id, a0, a1, a2);
+	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
+		HistographView::wheel(cx, id, a0, a1, a2);
 		0
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		VictoryStatus::command(cx, id, a0);
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+		HistographView::command(cx, id, a0);
 		0
 	}
-	/// `uint32_t press_key(uint32_t)`, slot 0x90.
-	pub fn press_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		VictoryStatus::raw_key(cx, id, a0 as i32)
+	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+		HistographView::raw_key(cx, id, a0 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up() -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click() -> u32 {
 		0
 	}
-	/// `uint32_t scroll_tracked(int32_t, int32_t)`, slot 0xe4.
-	pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
 	}
-	/// `uint32_t scroll_moved(int32_t, int32_t)`, slot 0xe8.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, a1: i32) -> u32 {
-		VictoryStatus::scroll_dragged(cx, id, a1);
+	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, a1: i32) -> u32 {
+		HistographView::scroll_dragged(cx, id, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		VictoryStatus::on_key(cx, id, a0 as i32, a1)
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+		HistographView::on_key(cx, id, a0 as i32, a1)
 	}
 }
 
 impl WonderSplash {
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		WonderSplash::idle(cx, id) as u32
 	}
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		WonderSplash::button(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		WonderSplash::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		WonderSplash::click(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
 		WonderSplash::on_key(cx, id, a1) as u32
 	}
-	/// `void right_up(uint32_t, uint32_t)`.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_right_click(uint32_t, uint32_t)`.
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		WonderSplash::click(cx, id, a0 as i32, a1 as i32)
 	}
 }
 
 impl WorldSetup {
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		WorldSetup::command(cx, id, a0);
 		0
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		WorldSetup::r#move(cx, id, a0 as i32, a1 as i32)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		WorldSetup::left_up(cx, id, a0, a1);
 		0
 	}
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
 		WorldSetup::on_key(cx, id, a1)
 	}
 }

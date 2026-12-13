@@ -4,16 +4,16 @@
 //! constructors and destructors.
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::flc::{Flc, FlcPlayer, Sprite};
-use civ3_engine::pcx::SurfaceClass;
+use civ3_engine::flc::{FlicAnim, FlicSprite, Sprite};
+use civ3_engine::pcx::BufferClass;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::state::UiCx;
 use crate::windows::{ClassId, Held, WindowClass, Windows};
 
-/// `civ3::VictoryScreen` (vtable victory_screen_vtable, 0x0066b888; its
+/// `VictoryWin` (vtable victory_screen_vtable, 0x0066b888; its
 /// surface's victory_screen_part_vtable, 0x0066b870), 0x8fc bytes: the
 /// kind's picture with the leaders of the game around it and their remarks
 /// in a bubble.
@@ -21,7 +21,7 @@ use crate::windows::{ClassId, Held, WindowClass, Windows};
 #[save(none)]
 pub struct VictoryScreen {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	pub winner: i32,
 	/// 0x578, VictoryScreen's kinds
@@ -102,7 +102,11 @@ impl VictoryScreen {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(VICTORY_SCREEN_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(VICTORY_SCREEN_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -110,7 +114,7 @@ impl VictoryScreen {
 
 	/// Its constructor: its form's, its vtables, and its sprites'.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		VictoryScreen::set_class(cx, id);
 		let sprites: Vec<_> = cx.ui.windows.part::<VictoryScreen>(id).sprites().collect();
 		for sprite in sprites {
@@ -128,7 +132,7 @@ impl VictoryScreen {
 			lent.destruct(cx.es);
 			cx.es.sprites[sprite.0] = lent;
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 }
 
@@ -139,7 +143,7 @@ impl VictoryScreen {
 #[save(none)]
 pub struct RankView {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574, Ranking_background.pcx
 	#[hash(skip)]
 	pub background: Held<Sprite>,
@@ -152,10 +156,10 @@ pub struct RankView {
 	/// 0x860, indexed by RankView::Warrior; entries of the engine's FLCs,
 	/// as their players point at them
 	#[hash(skip)]
-	pub flcs: [Held<Flc>; 4],
+	pub flcs: [Held<FlicAnim>; 4],
 	/// 0xa70
 	#[hash(skip)]
-	pub players: [FlcPlayer; 4],
+	pub players: [FlicSprite; 4],
 	/// 0xb80
 	pub phase_done: u8,
 	/// 0xb81
@@ -199,7 +203,11 @@ impl RankView {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(RANK_VIEW_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(RANK_VIEW_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -208,7 +216,7 @@ impl RankView {
 	/// Its constructor: its form's, its vtables, and its members' (its
 	/// sprites, its FLCs and their players).
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		RankView::set_class(cx, id);
 		let (sprites, flcs) = {
 			let v = cx.ui.windows.part::<RankView>(id);
@@ -218,10 +226,10 @@ impl RankView {
 			cx.es.sprites[sprite.0] = Sprite::new();
 		}
 		for flc in flcs {
-			cx.es.flcs[flc.0] = Flc::new();
+			cx.es.flcs[flc.0] = FlicAnim::new();
 		}
 		for player in cx.ui.windows.part_mut::<RankView>(id).players.iter_mut() {
-			*player = FlcPlayer::new();
+			*player = FlicSprite::new();
 		}
 	}
 
@@ -239,21 +247,21 @@ impl RankView {
 			(v.sprites(), v.flcs)
 		};
 		for flc in flcs.into_iter().rev() {
-			Flc::destruct(cx.es, flc.0);
+			FlicAnim::destruct(cx.es, flc.0);
 		}
 		for sprite in sprites.into_iter().rev() {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
 			lent.destruct(cx.es);
 			cx.es.sprites[sprite.0] = lent;
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 }
 
 impl WindowClass for RankView {
 	const CLASS: ClassId = ClassId::RankView;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
+		let form = GraphicWindow::zeroed(windows, es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let background = sprite();
 		let banners = std::array::from_fn(|_| sprite());
@@ -263,7 +271,7 @@ impl WindowClass for RankView {
 			background,
 			banners,
 			bulbs,
-			flcs: std::array::from_fn(|_| Held(es.flcs.insert(Flc::default()))),
+			flcs: std::array::from_fn(|_| Held(es.flcs.insert(FlicAnim::default()))),
 			players: Default::default(),
 			phase_done: 0,
 			closed: 0,
@@ -294,7 +302,7 @@ impl WindowClass for RankView {
 impl WindowClass for VictoryScreen {
 	const CLASS: ClassId = ClassId::VictoryScreen;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
+		let form = GraphicWindow::zeroed(windows, es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		Self {
 			form,

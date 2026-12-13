@@ -5,13 +5,13 @@ use civ3_base::x86::ftol;
 use civ3_base::{F32, vtable};
 
 use crate::city::{Citizen, City};
-use crate::game::{Date, Game};
+use crate::game::{Game, GameDate};
 use crate::map::occupancy::{count_units_at, occupier_at};
 use crate::object_lifetimes::{frame_place, heap_array};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_queries::array_at_mut as at;
-use crate::replay::Replay;
-use crate::score::{History, HistoryTurn};
+use crate::replay::ReplaySystem;
+use crate::score::{Histograph, HistographItem};
 use crate::state::GameState;
 use crate::tile::MapBuildingRef;
 
@@ -21,13 +21,13 @@ const POINT_GAMES: u32 = 0x26000;
 const LOCATION_GAMES: u32 = 0x2000;
 // The terrain type of a lake, which counts as land.
 const LAKE: i32 = 0xb;
-// The victory locations' points a turn, Game::unknown_340's tenth.
+// Points per turn for holding a victory location.
 const LOCATION_POINTS: usize = 9;
 // The kinds of replay entries of a victory location: taken and lost.
 const REPLAY_LOCATION_TAKEN: u8 = 0xb;
 const REPLAY_LOCATION_LOST: u8 = 0xc;
 // The players' loops of the history, all 32 slots.
-const PLAYER_SLOTS: u32 = Player::COUNT;
+const PLAYER_SLOTS: u32 = Leader::COUNT;
 // The alliances' entries of a turn, by the scenario's alliances.
 const ALLIANCE_SLOTS: usize = 5;
 
@@ -41,7 +41,7 @@ fn alliance_victories(gs: &GameState) -> bool {
 /// The original indexes its frame's five entries by it unchecked; an
 /// alliance past them (an edited scenario's) is none here, so that each of
 /// its members has an entry of its own.
-fn alliance_of(gs: &GameState, p: &Player) -> usize {
+fn alliance_of(gs: &GameState, p: &Leader) -> usize {
 	let a = gs.scenario.game_setup.civ_alliance(p.race);
 	if (0..ALLIANCE_SLOTS as i32).contains(&a) {
 		a as usize
@@ -50,12 +50,12 @@ fn alliance_of(gs: &GameState, p: &Player) -> usize {
 	}
 }
 
-fn in_game(gs: &GameState, p: &Player) -> bool {
-	gs.game.player_bits & (1u32 << (p.id as u32 & 31)) != 0
+fn in_game(gs: &GameState, p: &Leader) -> bool {
+	gs.game.active_players & (1u32 << (p.id as u32 & 31)) != 0
 }
 
 /// The score, truncated by ftol.
-fn truncated_score(p: &Player) -> i32 {
+fn truncated_score(p: &Leader) -> i32 {
 	ftol(f64::from(p.score.get()))
 }
 
@@ -67,7 +67,7 @@ fn average(avg: &mut F32, value: i32, turn: f64, next_turn: f64) {
 fn replay(gs: &mut GameState, kind: u8, player: i32, place: MapBuildingRef) {
 	let b = &gs.map_buildings[place];
 	let (x, y) = (i32::from(b.x()), i32::from(b.y()));
-	Replay::add(gs, kind, player, x, y, None, 0);
+	ReplaySystem::log_replay_event(gs, kind, player, x, y, None, 0);
 }
 
 /// The victory location's turn: its holder is the occupier of its tile
@@ -104,21 +104,21 @@ fn hold_location(gs: &mut GameState, place: MapBuildingRef) {
 		replay(gs, REPLAY_LOCATION_TAKEN, occupier, place);
 		gs.map_buildings[place].owner_word = i32::from(occupier as i16);
 	}
-	let points = gs.game.unknown_340[LOCATION_POINTS];
+	let points = gs.game.victory_conditions[LOCATION_POINTS];
 	let p = &mut gs.players[occupier as usize];
 	p.victory_points[0] += points;
 	p.victory_points[2] += points;
 }
 
 impl Game {
-	/// The players' running averages of their score's parts and of their
+	/// Game::computeScores updates the running averages of each component and the
 	/// score, and the victory locations' holders where they count.
-	pub fn update_averages(gs: &mut GameState) {
+	pub fn compute_scores(gs: &mut GameState) {
 		let mut i = 1;
 		while i <= gs.game.last_player {
 			let player = i;
 			i += 1;
-			let (score, parts) = turn_score(gs, player);
+			let (score, parts) = compute_score(gs, player);
 			let turn = gs.game.turn;
 			let p = &mut gs.players[player as usize];
 			if turn == 0 {
@@ -146,14 +146,14 @@ impl Game {
 		}
 	}
 
-	/// Game::unknown_340[2] where the GAME has unknown_1a72, else the map's
-	/// width and height times that as a percentage, halved and rounded to
+	/// Game::getLimitCultCivForMap uses the scenario threshold directly. Other games scale it
+	/// by half the map's width plus height as a percentage, rounded to
 	/// thousands, from 5000 to 500000. The original sums the two the other
 	/// way round, which an exact integer sum does not see. Its factors are
 	/// the image's floats 0.01f and -0.5f.
-	pub fn culture_to_win(gs: &mut GameState) -> i32 {
-		let culture = gs.game.unknown_340[2];
-		if gs.scenario.game_setup.unknown_1a72 != 0 {
+	pub fn civ_culture_limit_for_map(gs: &mut GameState) -> i32 {
+		let culture = gs.game.victory_conditions[2];
+		if gs.scenario.game_setup.is_scenario != 0 {
 			return culture;
 		}
 		let map = &gs.scenario.map;
@@ -168,7 +168,7 @@ impl Game {
 	}
 }
 
-impl HistoryTurn {
+impl HistographItem {
 	/// A turn's entry of the players in the game, `player_count` of them: an
 	/// entry per player in the game but the barbarians; where the victories
 	/// go to alliances, an alliance's first player's entry takes its later
@@ -176,8 +176,8 @@ impl HistoryTurn {
 	pub fn new_turn(gs: &mut GameState, of_turn: i32, of_year: i32, player_count: i32) -> Self {
 		let mut entries = [-1i32; ALLIANCE_SLOTS];
 		let new_array = || heap_array::<i32>(player_count as u32, 4);
-		let mut t = HistoryTurn {
-			vtable: vtable!(HISTORY_TURN_VTABLE),
+		let mut t = HistographItem {
+			vtable: vtable!(HISTOGRAPH_ITEM_VTABLE),
 			next: None,
 			count: player_count,
 			turn: of_turn,
@@ -194,7 +194,7 @@ impl HistoryTurn {
 		};
 		let alliances = alliance_victories(gs);
 		let points = gs.game.flags & POINT_GAMES != 0;
-		// The entries are as many as add_turn counted the players, which it
+		// The entries are as many as add_item counted the players, which it
 		// counts as this does.
 		let mut n = 0;
 		for i in 0..PLAYER_SLOTS {
@@ -208,7 +208,7 @@ impl HistoryTurn {
 					let e = entries[a];
 					if e != -1 {
 						if let Some(v) = at(t.power.as_deref_mut(), e) {
-							*v += p.unknown_28;
+							*v += p.power;
 						}
 						if let Some(v) = at(t.scores.as_deref_mut(), e) {
 							*v += truncated_score(p);
@@ -228,7 +228,7 @@ impl HistoryTurn {
 				*v = i as i32;
 			}
 			if let Some(v) = at(t.power.as_deref_mut(), n) {
-				*v = p.unknown_28;
+				*v = p.power;
 			}
 			if let Some(v) = at(t.scores.as_deref_mut(), n) {
 				*v = truncated_score(p);
@@ -245,17 +245,17 @@ impl HistoryTurn {
 	}
 }
 
-impl History {
+impl Histograph {
 	/// The turn's record: the cities ranked, then the turn added.
-	pub fn record_turn(gs: &mut GameState) {
-		History::rank_cities(gs);
-		History::add_turn(gs);
+	pub fn update(gs: &mut GameState) {
+		Histograph::update_cities(gs);
+		Histograph::add_item(gs);
 	}
 
 	/// The five cities of the most culture of their owners, by the city
 	/// list's order among equals: a city above one of the list's goes before
 	/// it, the rest moving down. A listed id is of a city this pass found.
-	pub fn rank_cities(gs: &mut GameState) {
+	pub fn update_cities(gs: &mut GameState) {
 		let mut top = [-1i32; 5];
 		let mut id = 0;
 		while id <= gs.city_list.last {
@@ -302,8 +302,8 @@ impl History {
 	/// alliance's once where the victories go to alliances) and their bits
 	/// kept, and the entry of the turn's date, its year 1 for year 0. The
 	/// turn's date and the alliances' counts are locals of the frame.
-	pub fn add_turn(gs: &mut GameState) {
-		let now = Date::new_at_turn(gs, frame_place(), gs.game.turn);
+	pub fn add_item(gs: &mut GameState) {
+		let now = GameDate::new_at_turn(gs, frame_place(), gs.game.turn);
 		let mut counts = [0i32; ALLIANCE_SLOTS];
 		let mut count = 0;
 		let alliances = alliance_victories(gs);
@@ -325,7 +325,7 @@ impl History {
 		gs.history.turn_count += 1;
 		let year = now.year;
 		let turn = gs.game.turn;
-		let entry = HistoryTurn::new_turn(gs, turn, if year != 0 { year } else { 1 }, count);
+		let entry = HistographItem::new_turn(gs, turn, if year != 0 { year } else { 1 }, count);
 		let added = gs.history.turns.insert(entry);
 		let h = &mut gs.history;
 		if h.first.is_none() {
@@ -341,7 +341,7 @@ impl History {
 /// resisting and more the happy; its land and lakes; and its future techs;
 /// all by one more than the difficulty; with its four parts: the happy
 /// citizens, the content, the territory and the future techs.
-pub fn turn_score(gs: &mut GameState, player: i32) -> (i32, [i32; 4]) {
+pub fn compute_score(gs: &mut GameState, player: i32) -> (i32, [i32; 4]) {
 	let (mut happy, mut content, mut territory) = (0, 0, 0);
 	let mut score = 0;
 	let mut id = 0;

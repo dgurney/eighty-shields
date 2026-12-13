@@ -8,7 +8,7 @@ use civ3_base::saved;
 
 use crate::engine::dataio::{BlockBound, DataIO};
 use crate::map::tile::tile_record_size;
-use crate::map::{Map, Tile, TileRef};
+use crate::map::{Civ3World, Tile, TileRef};
 use crate::object_lifetimes::{
 	global_place, read_record_at, save_load, save_tail, set_block_at, write_record_at,
 };
@@ -17,9 +17,13 @@ use crate::state::{Cx, GameState};
 // The map's parts as the record has them: the landmasses' count, the WMAP
 // fields from largest_sea to wrap_flags, and the map's own, its WCHR
 // record's fields.
-const COUNT_PART: SavedRange = saved!(Map, "stored_continent_count", "stored_continent_count");
-const WMAP_PART: SavedRange = saved!(Map, "largest_sea", "wrap_flags");
-const OWN_PART: SavedRange = saved!(Map, "world.aridity", "world.world_size");
+const COUNT_PART: SavedRange = saved!(
+	Civ3World,
+	"stored_continent_count",
+	"stored_continent_count"
+);
+const WMAP_PART: SavedRange = saved!(Civ3World, "largest_sea", "wrap_flags");
+const OWN_PART: SavedRange = saved!(Civ3World, "world.aridity", "world.world_size");
 
 /// The map's place, the global map of the scenario's.
 fn map_place() -> BlockBound {
@@ -51,10 +55,10 @@ fn read_part(gs: &mut GameState, part: &SavedRange, bytes: &[u8]) -> u32 {
 	n
 }
 
-impl Map {
+impl Civ3World {
 	/// The WRLD record's write: the map's parts, then its tiles', its
 	/// landmasses' and its resources' counts.
-	pub fn world_write(cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
+	pub fn write_data(cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		let mut n = write_part(cx.gs, &COUNT_PART, bytes);
 		if n == 0 {
 			return 0;
@@ -95,7 +99,7 @@ impl Map {
 	/// The WRLD record's read: the map's parts (the old ones kept where the
 	/// dimensions describe no map), the map made ready for them, then its
 	/// tiles', its landmasses' and its resources' counts.
-	pub fn world_read(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
+	pub fn read_data(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
 		let m = &cx.gs.scenario.map;
 		let (previous_width, previous_height) = (m.width, m.height);
 		let previous_wraps = m.wrap_flags;
@@ -127,7 +131,7 @@ impl Map {
 			n += r;
 		}
 		let wraps = cx.gs.scenario.map.wrap_flags;
-		if !Map::prepare_generation(cx) {
+		if !Civ3World::init_world(cx) {
 			return 0;
 		}
 		cx.gs.scenario.map.wrap_flags = wraps;
@@ -141,7 +145,7 @@ impl Map {
 			n += r;
 		}
 		let count = cx.gs.scenario.map.continent_count();
-		Map::make_continents(cx.gs, count);
+		Civ3World::set_num_continents(cx.gs, count);
 		for k in 0..cx.gs.scenario.map.continent_count() {
 			let mut landmass = cx.gs.scenario.map.continent(k);
 			let r = landmass.read(cx, save_tail(bytes, n));
@@ -156,7 +160,7 @@ impl Map {
 				resource_counts[(b / 4) as usize] = save_load(bytes, n.wrapping_add(b));
 			}
 			n += size;
-			Map::alloc_resource_counts(cx.gs);
+			Civ3World::alloc_resource_counts(cx.gs);
 		}
 		n
 	}
@@ -168,7 +172,7 @@ impl Map {
 	/// size does not depend on what the tile holds (its blocks' extents are
 	/// fixed), and nothing reads the rest of the copy. The frame's tile is
 	/// one of the tiles' arena while the function runs.
-	pub fn world_record_size(cx: &mut Cx<'_>) -> u32 {
+	pub fn total_data_size(cx: &mut Cx<'_>) -> u32 {
 		let mut n = 0u32;
 		for part in [&COUNT_PART, &WMAP_PART, &OWN_PART] {
 			let m = &mut cx.gs.scenario.map;

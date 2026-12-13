@@ -5,26 +5,27 @@
 use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::{STR_COLON_SPACE, STR_NONE};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::labels;
 use civ3_game::net::message::{GUARANTEED, MessageKind};
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::scenario::Scenario;
 
-use crate::controls::window::window_refresh;
-use crate::engine::form::{Form, Window};
+use crate::controls::window::window_redraw;
+use crate::edit_group::EditGroupState;
+use crate::engine::form::{GraphicWindow, Window};
 use crate::mp::mp_setup_session::mp_session_player_limit;
 use crate::mp::{human_leader, label, leader, local_slot, picker_field_font, seek_rows, session};
-use crate::mp_setup_screen::{MpSession, MpSetupSlot};
+use crate::mp_setup_screen::{NetSetupComboBox, NetSetupWindow};
 use crate::net::messages::Message;
+use crate::net::mp_setup;
 use crate::net::setup_messages::SaveQueryMessage;
-use crate::picker::{Picker, PickerRef};
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::popup::popup::popup_form;
-use crate::popup::{Popup, PopupChoices};
+use crate::popup::{BasePopup, Dialogs};
 use crate::source_literals::{STR_CUSTOMGENDER, STR_CUSTOMNAMES, STR_MP_NO_LOAD_WHILE_LOADING};
 use crate::state::UiCx;
-use crate::text_field_group::TextFieldGroupState;
 
 const STR_MP_TOURNAMENT: &[u8] = b"Scenarios\\MPTournament.biq";
 
@@ -40,11 +41,11 @@ fn close_pickers(cx: &mut UiCx<'_>, screen: civ3_engine::regions::WindowId) {
 		)
 	};
 	for picker in settings {
-		Picker::close(cx, picker);
+		ComboBox::hide_list_box(cx, picker);
 	}
 	for k in 0..8 {
-		Picker::close(cx, players[k]);
-		Picker::close(cx, civs[k]);
+		ComboBox::hide_list_box(cx, players[k]);
+		ComboBox::hide_list_box(cx, civs[k]);
 	}
 }
 
@@ -57,11 +58,11 @@ fn add_field(
 	text: &[u8],
 	limit: u32,
 ) {
-	let choices = Popup::choices(cx, popup);
-	TextFieldGroupState::add(cx, choices, Some(name), Some(text), limit);
+	let choices = BasePopup::choices(cx, popup);
+	EditGroupState::add_edit(cx, choices, Some(name), Some(text), limit);
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
 	/// asked until they are not empty and no other machine's player has
 	/// the same name; then the machine's name in the session set to it. The
@@ -70,7 +71,7 @@ impl MpSession {
 	/// a name of 0x102 or 0x103 bytes, which the layer carries, and "_1"
 	/// run past the original's 0x104 bytes of its frame, so the renamed
 	/// name has room for both.
-	pub fn name_leader(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, k: i32) {
+	pub fn set_custom_leader_info(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, k: i32) {
 		let mut name_at = FixedString::<32>::new();
 		let mut title_at = FixedString::<24>::new();
 		let mut formal_at = FixedString::<40>::new();
@@ -87,14 +88,14 @@ impl MpSession {
 		loop {
 			let form = popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(
+			BasePopup::form_set_text(
 				cx,
 				form,
 				&script,
 				STR_CUSTOMNAMES,
 				-1,
 				None,
-				Popup::CANCEL | 0x4,
+				BasePopup::CANCEL | 0x4,
 				None,
 			);
 			// The names shown: with a civilization chosen, this machine's
@@ -123,7 +124,7 @@ impl MpSession {
 				let name = label(cx, offset);
 				add_field(cx, form, &name, text, limit);
 			}
-			let shown = Popup::show(cx, form, 0, None);
+			let shown = BasePopup::exec(cx, form, 0, None);
 			let result = session(cx, id).result;
 			if result == 3 || result == 2 {
 				return;
@@ -139,7 +140,7 @@ impl MpSession {
 				record.name.assign(old_at.view());
 				return;
 			}
-			if cx.ui.windows.part::<Popup>(form).unknown_1fd8 != 0 {
+			if cx.ui.windows.part::<BasePopup>(form).answer_button != 0 {
 				// [guess] The script's reset button: the names cleared.
 				let none = STR_NONE;
 				let record = cx.ui.net.record_mut(r);
@@ -187,7 +188,7 @@ impl MpSession {
 				if renamed {
 					let name = cx.ui.net.record(r).name.view().to_vec();
 					civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &name, -1, -1);
-					crate::dispatch::set_script_text(
+					crate::dispatch::start_popup(
 						cx,
 						form,
 						&script,
@@ -197,13 +198,13 @@ impl MpSession {
 						0,
 						None,
 					);
-					let choices = Popup::choices(cx, form);
+					let choices = BasePopup::choices(cx, form);
 					let male = label(cx, 0x41c);
-					PopupChoices::add_choice(cx, choices, Some(&male), 0);
+					Dialogs::add_choice(cx, choices, Some(&male), 0);
 					let female = label(cx, 0x420);
-					PopupChoices::add_choice(cx, choices, Some(&female), 1);
-					cx.ui.windows.part_mut::<Popup>(form).preset = gender;
-					let chosen = Popup::show(cx, form, 0, None);
+					Dialogs::add_choice(cx, choices, Some(&female), 1);
+					cx.ui.windows.part_mut::<BasePopup>(form).preset = gender;
+					let chosen = BasePopup::exec(cx, form, 0, None);
 					cx.ui.net.record_mut(r).gender = chosen.max(0);
 				}
 			}
@@ -244,7 +245,7 @@ impl MpSession {
 				continue;
 			}
 			let name = cx.ui.net.record(r).name.view().to_vec();
-			crate::net::layer::set_player_name(cx, &name);
+			crate::net::layer::set_peer_info(cx, &name);
 			session(cx, id).set_owes_record(k as usize);
 			return;
 		}
@@ -262,11 +263,11 @@ impl MpSession {
 	) -> bool {
 		let choices = [u32::MAX; 5];
 		let previous = cx.gs.scenario.civilization_count;
-		let failed = Scenario::load(&mut cx.rules(), Some(path), None, &choices, 1);
+		let failed = Scenario::load_custom(&mut cx.rules(), Some(path), None, &choices, 1);
 		if failed != 0 {
 			return false;
 		}
-		MpSession::change_roster(cx, id, previous);
+		NetSetupWindow::change_roster(cx, id, previous);
 		for k in 2..=mp_player::MACHINES {
 			if cx.ui.net.record(k).kind != mp_player::REMOTE {
 				continue;
@@ -274,7 +275,7 @@ impl MpSession {
 			if session(cx, id).joined[k as usize] == 0 {
 				session(cx, id).owes_scenario[k as usize] = 1;
 			} else {
-				MpSession::send_scenario_file(cx, id, k as i32);
+				NetSetupWindow::send_scenario_file(cx, id, k as i32);
 			}
 		}
 		let label = label(cx, labels::SCENARIO);
@@ -285,7 +286,7 @@ impl MpSession {
 		line.append_truncated(STR_COLON_SPACE);
 		let file = cx.gs.scenario.file;
 		line.append_truncated(file.view());
-		MpSession::add_line(cx, id, line.view(), 0);
+		NetSetupWindow::add_chat(cx, id, line.view(), 0);
 		true
 	}
 
@@ -296,8 +297,8 @@ impl MpSession {
 	pub fn take_loaded_players(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId) {
 		let kind = cx.ui.net.mp_setup.game_type;
 		cx.gs.game.is_offline_mp = 1;
-		let types = session(cx, id).settings[MpSetupSlot::GAME_TYPE as usize].picker;
-		Picker::select(cx, types, kind);
+		let types = session(cx, id).settings[NetSetupComboBox::GAME_TYPE as usize].picker;
+		ComboBox::set_selected_id(cx, types, kind);
 		for k in 1..=8 {
 			let (race, player_id) = {
 				let p = &cx.gs.players[k];
@@ -306,16 +307,16 @@ impl MpSession {
 			let slot = session(cx, id).players[k - 1].picker;
 			cx.ui.net.record_mut(k as u32).civ = race;
 			let bit = 1u32 << (player_id as u32 & 31);
-			if cx.gs.game.player_bits & bit == 0 {
-				Picker::close_field(cx, slot);
+			if cx.gs.game.active_players & bit == 0 {
+				ComboBox::hide(cx, slot);
 			} else if cx.gs.game.human_players & bit != 0 {
 				if cx.ui.net.record(k as u32).id == 0 {
 					cx.ui.net.record_mut(k as u32).kind = mp_player::PERSON;
-					Picker::select(cx, slot, mp_player::PERSON);
+					ComboBox::set_selected_id(cx, slot, mp_player::PERSON);
 				}
 			} else {
 				cx.ui.net.record_mut(k as u32).kind = mp_player::AI;
-				Picker::select(cx, slot, mp_player::AI);
+				ComboBox::set_selected_id(cx, slot, mp_player::AI);
 			}
 		}
 	}
@@ -375,7 +376,7 @@ impl MpSession {
 		let civ = leader(cx, p - 1).civ;
 		cx.ui.net.record_mut(r).civ = civ;
 		let picker = session(cx, id).civs[(slot - 1) as usize].picker;
-		Picker::select(cx, picker, civ);
+		ComboBox::set_selected_id(cx, picker, civ);
 	}
 
 	/// The settings taken on a picker's choice (0x0048fc80): on the host,
@@ -384,20 +385,24 @@ impl MpSession {
 	/// civilization from its picker; and on the host the others'
 	/// civilizations and the slots' kinds with their leaders, the host
 	/// asked again after each slot as the original does.
-	pub fn settings_changed(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, picker_id: i32) {
+	pub fn check_combo_box_changes(
+		cx: &mut UiCx<'_>,
+		id: civ3_engine::regions::WindowId,
+		picker_id: i32,
+	) {
 		let chosen = |cx: &UiCx<'_>, k: i32| {
-			let picker = cx.ui.windows.part::<MpSession>(id).settings[k as usize].picker;
-			cx.ui.windows.pickers[picker].picker.chosen
+			let picker = cx.ui.windows.part::<NetSetupWindow>(id).settings[k as usize].picker;
+			cx.ui.windows.pickers[picker].picker.selected_id
 		};
 		let mut changed = false;
 		if is_multiplayer_host(cx.gs) {
-			let kind = chosen(cx, MpSetupSlot::GAME_TYPE);
+			let kind = chosen(cx, NetSetupComboBox::GAME_TYPE);
 			if kind != cx.ui.net.mp_setup.game_type {
 				cx.ui.net.mp_setup.game_type = kind;
-				MpSession::make_speed_picker(cx, id);
+				NetSetupWindow::initialize_speed_combo_box(cx, id);
 				let kind = cx.ui.net.mp_setup.game_type;
 				if (kind == 3 || kind == 4) && session(cx, id).from_save != 0 {
-					MpSession::take_loaded_players(cx, id);
+					NetSetupWindow::take_loaded_players(cx, id);
 				} else {
 					// Every machine's slot its host's, and a person's slot
 					// the AI's where no machine has it.
@@ -419,11 +424,11 @@ impl MpSession {
 						session(cx, id).owes_record[k as usize] = 1;
 					}
 				}
-				MpSession::fill_players(cx, id);
+				NetSetupWindow::reinitialize_player_combo_boxes(cx, id);
 				changed = true;
 			}
 			// The turn timer, none (-1) for its last choice.
-			let timer = chosen(cx, MpSetupSlot::TURN_TIMER);
+			let timer = chosen(cx, NetSetupComboBox::TURN_TIMER);
 			let game = &mut cx.ui.net.mp_setup;
 			if timer != game.turn_timer && !(game.turn_timer == -1 && timer == 3) {
 				game.turn_timer = timer;
@@ -433,14 +438,14 @@ impl MpSession {
 				changed = true;
 			}
 			let values = [
-				chosen(cx, MpSetupSlot::WORLD_SIZE),
-				chosen(cx, MpSetupSlot::BARBARIANS) - 1,
-				chosen(cx, MpSetupSlot::LAND_MASS),
-				chosen(cx, MpSetupSlot::WATER),
-				chosen(cx, MpSetupSlot::CLIMATE),
-				chosen(cx, MpSetupSlot::TEMPERATURE),
-				chosen(cx, MpSetupSlot::AGE),
-				chosen(cx, MpSetupSlot::DIFFICULTY),
+				chosen(cx, NetSetupComboBox::WORLD_SIZE),
+				chosen(cx, NetSetupComboBox::BARBARIANS) - 1,
+				chosen(cx, NetSetupComboBox::LAND_MASS),
+				chosen(cx, NetSetupComboBox::WATER),
+				chosen(cx, NetSetupComboBox::CLIMATE),
+				chosen(cx, NetSetupComboBox::TEMPERATURE),
+				chosen(cx, NetSetupComboBox::AGE),
+				chosen(cx, NetSetupComboBox::DIFFICULTY),
 			];
 			let game = &mut cx.ui.net.mp_setup;
 			for (setting, value) in [
@@ -471,9 +476,9 @@ impl MpSession {
 		// The local player's civilization from its picker, where it shows.
 		let local = local_slot(cx);
 		if let Some(civ_picker) = civ_picker(cx, id, local).filter(|_| local != 0) {
-			let field = cx.ui.windows.pickers[civ_picker].picker.field.id;
+			let field = cx.ui.windows.pickers[civ_picker].picker.top_bar.id;
 			if Window::shown(cx, field) != 0 {
-				let civ = cx.ui.windows.pickers[civ_picker].picker.chosen;
+				let civ = cx.ui.windows.pickers[civ_picker].picker.selected_id;
 				if civ != cx.ui.net.record(local as u32).civ {
 					cx.ui.net.record_mut(local as u32).civ = civ;
 					session(cx, id).set_owes_record(local as usize);
@@ -491,7 +496,7 @@ impl MpSession {
 					let kind = cx.ui.net.record(slot).kind;
 					if kind == mp_player::AI || kind == mp_player::PERSON {
 						let picker = session(cx, id).civs[k as usize].picker;
-						let civ = cx.ui.windows.pickers[picker].picker.chosen;
+						let civ = cx.ui.windows.pickers[picker].picker.selected_id;
 						let had = cx.ui.net.record(slot).civ;
 						if had != civ && had >= 0 {
 							cx.ui.net.record_mut(slot).civ = civ;
@@ -512,26 +517,26 @@ impl MpSession {
 				let slot = k as u32 + 1;
 				let kind = cx.ui.net.record(slot).kind;
 				let picker = session(cx, id).players[k as usize].picker;
-				let to = cx.ui.windows.pickers[picker].picker.chosen;
+				let to = cx.ui.windows.pickers[picker].picker.selected_id;
 				if kind != mp_player::REMOTE && to != kind {
 					let count = cx.gs.scenario.civilization_count;
 					let r = cx.ui.net.record_mut(slot);
 					r.civ = count;
 					r.kind = to;
 					kinds = true;
-					MpSession::take_leader(cx, id, k + 1);
+					NetSetupWindow::take_leader(cx, id, k + 1);
 					let mut kind = cx.ui.net.mp_setup.game_type;
 					if (kind == 3 || kind == 4)
 						&& cx.ui.net.record(slot).kind == mp_player::PERSON
-						&& picker_id - MpSetupSlot::FIRST_PLAYER == k
+						&& picker_id - NetSetupComboBox::FIRST_PLAYER == k
 					{
-						MpSession::name_leader(cx, id, k + 1);
-						MpSession::fill_players(cx, id);
+						NetSetupWindow::set_custom_leader_info(cx, id, k + 1);
+						NetSetupWindow::reinitialize_player_combo_boxes(cx, id);
 						kind = cx.ui.net.mp_setup.game_type;
 					}
 					if (kind == 3 || kind == 4) && session(cx, id).from_save != 0 {
 						let picker = session(cx, id).players[k as usize].picker;
-						let shown = cx.ui.windows.pickers[picker].picker.chosen;
+						let shown = cx.ui.windows.pickers[picker].picker.selected_id;
 						if cx.ui.net.record(slot).kind != shown {
 							session(cx, id).owes_record[slot as usize] = 1;
 						}
@@ -557,7 +562,7 @@ fn civ_picker(
 	cx: &mut UiCx<'_>,
 	id: civ3_engine::regions::WindowId,
 	local: i32,
-) -> Option<PickerRef> {
+) -> Option<ComboBoxRef> {
 	let s = session(cx, id);
 	match local - 1 {
 		k @ 0..=7 => Some(s.civs[k as usize].picker),
@@ -567,25 +572,25 @@ fn civ_picker(
 }
 
 /// The setup screen's picker's id.
-fn picker_id(cx: &UiCx<'_>, picker: PickerRef) -> i32 {
-	MpSetupSlot::id_of(&cx.ui.windows, picker)
+fn picker_id(cx: &UiCx<'_>, picker: ComboBoxRef) -> i32 {
+	NetSetupComboBox::id_of(&cx.ui.windows, picker)
 }
 
-impl MpSetupSlot {
-	/// A picker's open (slot 0 of mp_setup_slot_vtable, 0x00484a00): the
+impl NetSetupComboBox {
+	/// A picker's open (slot 0 of net_setup_combo_box_vtable, 0x00484a00): the
 	/// others closed, and a civilization's choices made anew: the
 	/// civilizations that no other slot has, playable, each with the AI's
 	/// mark of a scenario's leader of it, and random. The text of a
 	/// civilization's choice is where the original's frame has it.
-	pub fn open_slot(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn open_slot(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		let mut text = FixedString::<0x104>::new();
-		let screen = cx.ui.mp_session.id;
+		let screen = cx.ui.net_setup_window.id;
 		close_pickers(cx, screen);
 		let own = picker_id(cx, picker);
-		session(cx, screen).unknown_73f3c = own;
-		if own < MpSetupSlot::FIRST_CIV {
-			Picker::open_list(cx, picker);
-			play_sound_effect(&mut cx.rules(), 0x27);
+		session(cx, screen).open_picker_id = own;
+		if own < NetSetupComboBox::FIRST_CIV {
+			ComboBox::show_list_box(cx, picker);
+			play_civ_sound(&mut cx.rules(), 0x27);
 			return;
 		}
 		let count = cx.gs.scenario.civilization_count;
@@ -606,7 +611,7 @@ impl MpSetupSlot {
 			}
 			if civ == count {
 				let random = label(cx, 0x884);
-				Picker::add(cx, picker, Some(&random), civ);
+				ComboBox::add_item(cx, picker, Some(&random), civ);
 				civ += 1;
 				continue;
 			}
@@ -628,31 +633,35 @@ impl MpSetupSlot {
 				.name(cx.es)
 				.to_vec();
 			text.append(&name);
-			Picker::add(cx, picker, Some(text.view()), civ);
+			ComboBox::add_item(cx, picker, Some(text.view()), civ);
 			civ += 1;
 		}
-		let k = own - MpSetupSlot::FIRST_CIV;
+		let k = own - NetSetupComboBox::FIRST_CIV;
 		let civ_slot = session(cx, screen).civs[k as usize].picker;
-		Picker::create(
+		ComboBox::init(
 			cx,
 			civ_slot,
 			0x2ae,
-			0x78 + MpSession::ROW_HEIGHT * k,
+			0x78 + NetSetupWindow::ROW_HEIGHT * k,
 			0xea,
 			0x12c,
 			Some(screen),
 			0,
 		);
 		picker_field_font(cx, civ_slot, 0xe);
-		MpSetupSlot::set_id(&mut cx.ui.windows, civ_slot, k + MpSetupSlot::FIRST_CIV);
+		NetSetupComboBox::set_id(
+			&mut cx.ui.windows,
+			civ_slot,
+			k + NetSetupComboBox::FIRST_CIV,
+		);
 		// The rows' cursor on random's, inlined.
 		let random = cx.gs.scenario.civilization_count;
 		seek_rows(cx, civ_slot, random);
-		Picker::reset(cx, civ_slot);
+		ComboBox::show(cx, civ_slot);
 		let count = cx.gs.scenario.civilization_count;
-		Picker::select(cx, civ_slot, count);
-		Picker::open_list(cx, picker);
-		play_sound_effect(&mut cx.rules(), 0x27);
+		ComboBox::set_selected_id(cx, civ_slot, count);
+		ComboBox::show_list_box(cx, picker);
+		play_civ_sound(&mut cx.rules(), 0x27);
 	}
 
 	/// A picker's choice (slot 8, 0x00484dc0): the settings taken
@@ -660,17 +669,17 @@ impl MpSetupSlot {
 	/// saved game asked of every machine, or the tournament. The path of a
 	/// loaded game, the request sent for it and a message's text are where
 	/// the original's frame has them.
-	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
-		let screen = cx.ui.mp_session.id;
+	pub fn choice_changed(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		let screen = cx.ui.net_setup_window.id;
 		let old_choice = cx.ui.net.mp_setup.game_kind;
 		let own = picker_id(cx, picker);
-		MpSession::settings_changed(cx, screen, own);
+		NetSetupWindow::check_combo_box_changes(cx, screen, own);
 		let end = |cx: &mut UiCx<'_>| {
-			play_sound_effect(&mut cx.rules(), 0x1b);
-			session(cx, screen).unknown_73f3c = -1;
+			play_civ_sound(&mut cx.rules(), 0x1b);
+			session(cx, screen).open_picker_id = -1;
 		};
 		let refresh_end = |cx: &mut UiCx<'_>| {
-			window_refresh(cx, screen);
+			window_redraw(cx, screen);
 			session(cx, screen).hosting = 1;
 			end(cx);
 		};
@@ -686,19 +695,19 @@ impl MpSetupSlot {
 		// limits and its rules.
 		let take_scenario = |cx: &mut UiCx<'_>| {
 			if human_leader(cx) {
-				crate::net::session::records_take_leaders(cx);
-				MpSession::take_leader_civs(cx, screen);
-				crate::net::session::setup_take_difficulty(cx);
+				crate::net::session::setup_scenario_leader_info(cx);
+				NetSetupWindow::setup_scenario_players(cx, screen);
+				crate::net::session::setup_scenario_difficulty(cx);
 			}
-			crate::net::session::setup_take_game_rules(cx);
-			MpSession::take_rules_flags(cx, screen);
+			crate::net::session::setup_scenario_game_rules(cx);
+			NetSetupWindow::take_rules_flags(cx, screen);
 		};
 		let reset_game = |cx: &mut UiCx<'_>| {
 			let previous = cx.gs.scenario.civilization_count;
 			Scenario::load_default(&mut cx.rules(), false);
-			MpSession::change_roster(cx, screen, previous);
-			civ3_game::new_game::reset(&mut cx.rules());
-			crate::net::mp_object::reset(cx);
+			NetSetupWindow::change_roster(cx, screen, previous);
+			civ3_game::new_game::reset_game(&mut cx.rules());
+			crate::net::civ3_peer::initialize(cx);
 		};
 		let clamp_civs = |cx: &mut UiCx<'_>| {
 			cx.gs.scenario.map.civ_count = civ3_game::game::clamp_int(8, 1, 0x1f);
@@ -706,16 +715,16 @@ impl MpSetupSlot {
 		// A new game of the default rules, the scenario's settings taken.
 		let new_game = |cx: &mut UiCx<'_>| {
 			crate::net::setup_resets::game_type_reset(cx, false);
-			MpSession::fill_players(cx, screen);
+			NetSetupWindow::reinitialize_player_combo_boxes(cx, screen);
 			let s = session(cx, screen);
-			s.unknown_ccd = 1;
+			s.use_random_map = 1;
 			s.from_save = 0;
 			s.sends_scenario = 0;
 			if old_choice != 0 {
 				unsent(cx);
 			}
 		};
-		if own != MpSetupSlot::GAME_MODE || !is_multiplayer_host(cx.gs) {
+		if own != NetSetupComboBox::GAME_MODE || !is_multiplayer_host(cx.gs) {
 			return end(cx);
 		}
 		// Not while a machine loads, nor within 7 s of Launch.
@@ -726,7 +735,7 @@ impl MpSetupSlot {
 		if late || !ok {
 			let popup = popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(
+			BasePopup::form_set_text(
 				cx,
 				popup,
 				&script,
@@ -736,17 +745,17 @@ impl MpSetupSlot {
 				0,
 				None,
 			);
-			Popup::show(cx, popup, 0, None);
-			let mode = session(cx, screen).settings[MpSetupSlot::GAME_MODE as usize].picker;
+			BasePopup::exec(cx, popup, 0, None);
+			let mode = session(cx, screen).settings[NetSetupComboBox::GAME_MODE as usize].picker;
 			let kind = cx.ui.net.mp_setup.game_kind;
-			Picker::select(cx, mode, kind);
+			ComboBox::set_selected_id(cx, mode, kind);
 			return;
 		}
-		let mode = session(cx, screen).settings[MpSetupSlot::GAME_MODE as usize].picker;
-		let choice = cx.ui.windows.pickers[mode].picker.chosen;
+		let mode = session(cx, screen).settings[NetSetupComboBox::GAME_MODE as usize].picker;
+		let choice = cx.ui.windows.pickers[mode].picker.selected_id;
 		cx.ui.net.mp_setup.game_kind = choice;
 		if choice == 0 {
-			// Standard: the victories' mode of the rules (rules_hit's), the
+			// Standard: the victories' mode of the rules (clicked_on_rules's), the
 			// old choice's where they set none.
 			let game = &mut cx.ui.net.mp_setup;
 			let rules = game.rules;
@@ -772,37 +781,37 @@ impl MpSetupSlot {
 			reset_game(cx);
 			clamp_civs(cx);
 			cx.ui.net.record_mut(1).kind = mp_player::REMOTE;
-			session(cx, screen).unknown_73fc0 = 0;
+			session(cx, screen).unused_scenario_state = 0;
 			take_scenario(cx);
 			new_game(cx);
 			cx.ui.net.record_mut(1).kind = mp_player::REMOTE;
 			session(cx, screen).hosting = 1;
-			window_refresh(cx, screen);
+			window_redraw(cx, screen);
 			return end(cx);
 		}
 		cx.ui.net.mp_setup.game_rules = choice;
 		if choice == 1 || choice == 3 {
 			// A scenario, or the tournament's.
-			crate::net::mp_object::reset(cx);
+			crate::net::civ3_peer::initialize(cx);
 			let file = if choice == 1 {
 				STR_NONE
 			} else {
 				STR_MP_TOURNAMENT
 			};
-			let loaded = MpSession::load_scenario(cx, screen, file);
+			let loaded = NetSetupWindow::load_scenario(cx, screen, file);
 			if choice == 1 && !loaded {
 				cx.ui.net.mp_setup.game_kind = 0;
 				reset_game(cx);
 				clamp_civs(cx);
-				session(cx, screen).unknown_73fc0 = 0;
+				session(cx, screen).unused_scenario_state = 0;
 				take_scenario(cx);
 				new_game(cx);
 				return refresh_end(cx);
 			}
-			session(cx, screen).unknown_73fc0 = 0;
+			session(cx, screen).unused_scenario_state = 0;
 			take_scenario(cx);
 			let s = session(cx, screen);
-			s.unknown_ccd = 0;
+			s.use_random_map = 0;
 			s.from_save = 0;
 			s.sends_scenario = 1;
 			if choice == 1 {
@@ -826,7 +835,7 @@ impl MpSetupSlot {
 			cx.ui.net.mp_setup.game_kind = 0;
 			reset_game(cx);
 			cx.gs.scenario.map.civ_count = 8;
-			session(cx, screen).unknown_73fc0 = 0;
+			session(cx, screen).unused_scenario_state = 0;
 			if human_leader(cx) {
 				// mp_records_take_leaders inlined: each leader's name and
 				// gender where the dword at its 0x70, the next leader's
@@ -850,15 +859,15 @@ impl MpSetupSlot {
 					}
 					r.gender = l.gender;
 				}
-				MpSession::take_leader_civs(cx, screen);
+				NetSetupWindow::setup_scenario_players(cx, screen);
 				let first = cx.gs.scenario.first_human_player;
 				let difficulty = leader(cx, first).difficulty;
 				if difficulty != -2 {
 					cx.ui.net.mp_setup.difficulty = difficulty;
 				}
 			}
-			crate::net::session::setup_take_game_rules(cx);
-			MpSession::take_rules_flags(cx, screen);
+			crate::net::session::setup_scenario_game_rules(cx);
+			NetSetupWindow::take_rules_flags(cx, screen);
 			new_game(cx);
 			return refresh_end(cx);
 		}
@@ -873,7 +882,7 @@ impl MpSetupSlot {
 		// Each slot's kind but the hosts' and the AI's open, shown in its
 		// own picker. The original shows each in the next slot's picker,
 		// and the last past the slots, over the chat field's mouse-move
-		// sound, so the field's next mouse move crashes. fill_players below
+		// sound, so the field's next mouse move crashes. reinitialize_player_combo_boxes below
 		// chooses every picker again from its record, so the own picker
 		// changes only that.
 		for k in 0..8 {
@@ -883,13 +892,13 @@ impl MpSetupSlot {
 			}
 			let kind = r.kind;
 			let slot = session(cx, screen).players[k].picker;
-			Picker::select(cx, slot, kind);
+			ComboBox::set_selected_id(cx, slot, kind);
 		}
 		let s = session(cx, screen);
 		s.from_save = 1;
 		s.sends_scenario = 0;
 		unsent(cx);
-		MpSession::take_save_players(cx, screen);
+		NetSetupWindow::take_save_players(cx, screen);
 		for k in 2..=8 {
 			if cx.ui.net.record(k as u32).id == 0 {
 				continue;
@@ -898,10 +907,10 @@ impl MpSetupSlot {
 			let text = sprintf(&format, &[Arg::Int(k as u32)]);
 			let mut line = FixedString::<0x104>::new();
 			line.assign_truncated(&text);
-			MpSession::add_line(cx, screen, line.view(), 0x80000000);
-			window_refresh(cx, screen);
-			Form::present_window(cx, screen);
-			MpSession::send_player(cx, k);
+			NetSetupWindow::add_chat(cx, screen, line.view(), 0x80000000);
+			window_redraw(cx, screen);
+			GraphicWindow::present_window(cx, screen);
+			NetSetupWindow::send_player(cx, k);
 			let guid = cx.gs.save_guid;
 			let mut request = SaveQueryMessage::default();
 			let size = SaveQueryMessage::size();
@@ -914,14 +923,14 @@ impl MpSetupSlot {
 		let text = label(cx, 0x8);
 		let mut line = FixedString::<0x104>::new();
 		line.assign(&text);
-		MpSession::add_line(cx, screen, line.view(), 0x80000000);
-		window_refresh(cx, screen);
+		NetSetupWindow::add_chat(cx, screen, line.view(), 0x80000000);
+		window_redraw(cx, screen);
 		// The loaded game's players: the AI's where no person plays, closed
 		// where none does.
 		for k in 1..=8 {
 			let (player_id, bits, humans) = {
 				let p = &cx.gs.players[k];
-				(p.id, cx.gs.game.player_bits, cx.gs.game.human_players)
+				(p.id, cx.gs.game.active_players, cx.gs.game.human_players)
 			};
 			let (players, civs) = {
 				let s = session(cx, screen);
@@ -931,47 +940,47 @@ impl MpSetupSlot {
 			let kind = cx.ui.net.record(k as u32).kind;
 			if bits & bit != 0 && player_id != 0 && humans & bit == 0 && kind != mp_player::REMOTE {
 				cx.ui.net.record_mut(k as u32).kind = mp_player::AI;
-				Picker::select(cx, players, mp_player::AI);
+				ComboBox::set_selected_id(cx, players, mp_player::AI);
 				let civ = cx.ui.net.record(k as u32).civ;
-				Picker::select(cx, civs, civ);
+				ComboBox::set_selected_id(cx, civs, civ);
 			}
 			let kind = cx.ui.net.record(k as u32).kind;
 			if bits & bit == 0 && kind != mp_player::REMOTE {
 				cx.ui.net.record_mut(k as u32).kind = mp_player::CLOSED;
-				Picker::select(cx, players, mp_player::CLOSED);
+				ComboBox::set_selected_id(cx, players, mp_player::CLOSED);
 				let civ = cx.ui.net.record(k as u32).civ;
-				Picker::select(cx, civs, civ);
+				ComboBox::set_selected_id(cx, civs, civ);
 			}
 		}
 		let mut loaded_players = true;
 		if cx.gs.game.is_pbem != 0 {
-			cx.ui.net.mp_setup.game_type = 4;
+			cx.ui.net.mp_setup.game_type = mp_setup::EMAIL;
 		} else if cx.gs.game.is_offline_mp != 0 {
-			cx.ui.net.mp_setup.game_type = 3;
+			cx.ui.net.mp_setup.game_type = mp_setup::HOTSEAT;
 		} else {
 			let kind = cx.ui.net.mp_setup.game_type;
 			if kind == 3 || kind == 4 {
 				cx.ui.net.record_mut(1).kind = mp_player::REMOTE;
 			}
-			cx.ui.net.mp_setup.game_type = cx.gs.mp_object.game_type;
-			MpSession::make_speed_picker(cx, screen);
-			cx.ui.net.mp_setup.turn_timer = cx.gs.mp_object.turn_timer;
+			cx.ui.net.mp_setup.game_type = cx.gs.mp_peer.game_type;
+			NetSetupWindow::initialize_speed_combo_box(cx, screen);
+			cx.ui.net.mp_setup.turn_timer = cx.gs.mp_peer.turn_timer;
 			loaded_players = false;
 		}
 		if loaded_players {
-			MpSession::take_loaded_players(cx, screen);
+			NetSetupWindow::take_loaded_players(cx, screen);
 		}
 		cx.ui.net.mp_setup.rules = cx.gs.game.flags;
-		MpSession::fill_players(cx, screen);
+		NetSetupWindow::reinitialize_player_combo_boxes(cx, screen);
 		for k in 0..8 {
 			if cx.ui.net.record(k as u32 + 1).kind == mp_player::AI {
 				let slot = session(cx, screen).players[k].picker;
-				Picker::select(cx, slot, mp_player::AI);
+				ComboBox::set_selected_id(cx, slot, mp_player::AI);
 			}
 		}
 		let timer = cx.ui.net.mp_setup.turn_timer;
-		let slot = session(cx, screen).settings[MpSetupSlot::TURN_TIMER as usize].picker;
-		Picker::select(cx, slot, if timer == -1 { 3 } else { timer });
+		let slot = session(cx, screen).settings[NetSetupComboBox::TURN_TIMER as usize].picker;
+		ComboBox::set_selected_id(cx, slot, if timer == -1 { 3 } else { timer });
 		refresh_end(cx);
 	}
 }

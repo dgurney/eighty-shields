@@ -11,12 +11,12 @@ use crate::animation::{
 	Animation, AnimationInfo, UnitArtCounts, UnitArtFlcs, UnitArtLengths, UnitArtNames,
 	UnitArtSounds, UnitTypeArt, UnitTypeArtRef,
 };
-use crate::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy, SoundWave};
-use crate::audio_boot::sound_wave_manager_ended;
-use crate::flc::{Flc, FlcRef};
+use crate::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy, Wave};
+use crate::audio_boot::wave_device_ended;
+use crate::flc::{FlicAnim, FlicAnimRef};
 use crate::graphics::animation_ends::list;
 use crate::graphics::surface::delete_palette;
-use crate::ini_file::IniFile;
+use crate::ini_file::IniReader;
 use crate::list_template::{ListNode, ListNodeRef};
 use crate::state::EngineState;
 use crate::unit_art::{ArtPaths, UnitArt};
@@ -48,11 +48,11 @@ impl AnimationInfo {
 		art.height = 0;
 		art.trimmed_width = 0;
 		art.trimmed_height = 0;
-		art.unknown_20 = 0;
-		art.unknown_24 = 0;
+		art.base_centre_x = 0;
+		art.base_centre_y = 0;
 		art.path = None;
 		art.palette = None;
-		art.unknown_0c = -1;
+		art.unused_graph_word = -1;
 	}
 }
 
@@ -75,7 +75,7 @@ impl UnitTypeArt {
 		for k in 0..19 {
 			art.sound_paths[k] = None;
 		}
-		art.unknown_1f4 = [0; 6];
+		art.unused_animation_words = [0; 6];
 		art.show_launch = 1;
 		art.show_drop = 1;
 		art.users = 0;
@@ -86,8 +86,8 @@ impl UnitTypeArt {
 
 	/// Its reset before its INI is read (0x004046c0): no users, no countdown
 	/// and the INI's flags as unread. 0.
-	pub fn reset(&mut self) {
-		self.unknown_1f4 = [0; 6];
+	pub fn init(&mut self) {
+		self.unused_animation_words = [0; 6];
 		self.users = 0;
 		self.release_countdown = 0;
 		self.show_attack_once = 0;
@@ -109,12 +109,12 @@ impl UnitTypeArt {
 			let a = &es.unit_type_arts[art];
 			let (flc, version) = (a.loaded.items()[k as usize], a.version);
 			if let Some(flc) = flc {
-				Flc::delete_with(es, flc, true);
+				FlicAnim::delete_with(es, flc, true);
 			}
 			if version == 0
 				&& let Some(flc) = second_flc(&es.unit_type_arts[art], k)
 			{
-				Flc::delete_with(es, flc, true);
+				FlicAnim::delete_with(es, flc, true);
 			}
 			k += 1;
 		}
@@ -127,7 +127,7 @@ impl UnitTypeArt {
 		let mut k = 0;
 		while k < es.unit_type_arts[art].sounds.count {
 			let sound = es.unit_type_arts[art].sounds.items()[k as usize];
-			if !sound_wave_manager_ended(es) {
+			if !wave_device_ended(es) {
 				SoundDevice::mixer_remove(es, SoundDevicePlace::Wave, sound);
 			}
 			if let Some(sound) = es.unit_type_arts[art].sounds.items()[k as usize] {
@@ -163,16 +163,21 @@ impl UnitTypeArt {
 		}
 	}
 
-	/// load_flc(path, flags) (0x00404710): an FLC made and opened (of its
+	/// load_standard_anim(path, flags) (0x00404710): an FLC made and opened (of its
 	/// own palette where `flags` is -1), then the art's FLC of the next
 	/// kind, its loaded FLC and the kind's frames (its header's
 	/// frames_per_direction), and its palette the FLC's own: 0. Where the
 	/// open fails, the FLC deleted, the kind without an FLC (none, and no
 	/// second one), the debugger told, and 0x16.
-	pub fn load_flc(es: &mut EngineState, art: UnitTypeArtRef, path: &[u8], flags: u32) -> u32 {
-		let flc = es.flcs.insert(Flc::new());
+	pub fn load_standard_anim(
+		es: &mut EngineState,
+		art: UnitTypeArtRef,
+		path: &[u8],
+		flags: u32,
+	) -> u32 {
+		let flc = es.flcs.insert(FlicAnim::new());
 		let load_flags = es.flcs[flc].load_flags;
-		if Flc::open(
+		if FlicAnim::load(
 			es,
 			flc,
 			path,
@@ -181,20 +186,20 @@ impl UnitTypeArt {
 			u32::from(flags == 0xffff_ffff),
 		) != 0
 		{
-			Flc::delete_with(es, flc, true);
+			FlicAnim::delete_with(es, flc, true);
 			let a = &mut es.unit_type_arts[art];
-			a.flcs.push_dword(None);
-			a.flcs2.push_dword(None);
+			a.flcs.push(None);
+			a.flcs2.push(None);
 			civ3_core::process::debug_output(civ3_base::text::until_nul(path));
 			civ3_core::process::debug_output(STR_ANIMATION_NOT_FOUND);
 			return 0x16;
 		}
-		let frames = Flc::header_of(es, flc).frames_per_direction;
+		let frames = FlicAnim::header_of(es, flc).frames_per_direction;
 		let own = es.flcs[flc].own_palette;
 		let a = &mut es.unit_type_arts[art];
-		a.flcs.push_dword(Some(flc));
-		a.loaded.push_dword(Some(flc));
-		a.frame_counts.push_dword(i32::from(frames));
+		a.flcs.push(Some(flc));
+		a.loaded.push(Some(flc));
+		a.frame_counts.push(i32::from(frames));
 		a.palette = own;
 		0
 	}
@@ -202,7 +207,7 @@ impl UnitTypeArt {
 	/// The art's extent (0x00405830): the largest trimmed width and height
 	/// and width and height of its kinds' FLCs' frames, kept where they are
 	/// larger. 0.
-	pub fn finish(es: &mut EngineState, art: UnitTypeArtRef) {
+	pub fn measure(es: &mut EngineState, art: UnitTypeArtRef) {
 		for k in 0..19 {
 			let Some(flc) = es.unit_type_arts[art].flcs.items()[k] else {
 				continue;
@@ -222,7 +227,7 @@ impl UnitTypeArt {
 		}
 	}
 
-	/// read_ini(path, flags) (0x00404ab0, its vtable's slot 8): the art of a
+	/// load_data(path, flags) (0x00404ab0, its vtable's slot 8): the art of a
 	/// unit type's INI, read through an INI file of the original's frame:
 	/// its path (as the scenario resolves it), its Speed's speeds, its
 	/// VERSION, its PALETTE (a file of the INI's folder), its ShowLaunch,
@@ -235,7 +240,7 @@ impl UnitTypeArt {
 	/// sound: none, an AMB's path kept for the animation's load
 	/// (Animation::load_sounds), or a WAV loaded and added to the sound
 	/// mixer. Then its extent. 0.
-	pub fn read_ini(
+	pub fn load_data(
 		es: &mut EngineState,
 		paths: &mut dyn ArtPaths,
 		art: UnitTypeArtRef,
@@ -260,25 +265,28 @@ impl UnitTypeArt {
 			folder[end] = 0;
 			folder.append(value.view());
 		};
-		let mut file = IniFile::new(&resolved);
+		let mut file = IniReader::new(&resolved);
 		es.unit_type_arts[art].path = Some(resolved);
 		let none = civ3_base::literals::source::STR_NONE;
-		let text =
-			|es: &mut EngineState, file: &mut IniFile, value: &mut FixedString<100>, key: &[u8]| {
-				file.read_string(es, key, value.data_mut(), none);
-			};
-		let number = |es: &mut EngineState, file: &mut IniFile, key: &[u8], fallback: i32| -> i32 {
-			file.read_int(es, key).unwrap_or(fallback)
+		let text = |es: &mut EngineState,
+		            file: &mut IniReader,
+		            value: &mut FixedString<100>,
+		            key: &[u8]| {
+			file.read_string(es, key, value.data_mut(), none);
 		};
-		file.set_section(STR_INI_SPEED);
+		let number =
+			|es: &mut EngineState, file: &mut IniReader, key: &[u8], fallback: i32| -> i32 {
+				file.read_integer(es, key).unwrap_or(fallback)
+			};
+		file.select_section(STR_INI_SPEED);
 		let n = number(es, &mut file, STR_INI_NORMAL_SPEED, 100);
 		es.unit_type_arts[art].normal_speed = n;
 		let n = number(es, &mut file, STR_INI_FAST_SPEED, 150);
 		es.unit_type_arts[art].fast_speed = n;
-		file.set_section(STR_INI_VERSION_SECTION);
+		file.select_section(STR_INI_VERSION_SECTION);
 		let n = number(es, &mut file, STR_INI_VERSION, 0);
 		es.unit_type_arts[art].version = n;
-		file.set_section(STR_INI_PALETTE_SECTION);
+		file.select_section(STR_INI_PALETTE_SECTION);
 		text(es, &mut file, &mut value, STR_INI_PALETTE);
 		if value.is_empty() {
 			es.unit_type_arts[art].palette_path.assign(value.view());
@@ -288,7 +296,7 @@ impl UnitTypeArt {
 			let found = resolve(paths, es, folder.view());
 			es.unit_type_arts[art].palette_path.assign(&found);
 		}
-		file.set_section(STR_INI_ANIMATIONS);
+		file.select_section(STR_INI_ANIMATIONS);
 		let n = number(es, &mut file, STR_INI_SHOW_LAUNCH, 1);
 		es.unit_type_arts[art].show_launch = n;
 		let n = number(es, &mut file, STR_INI_SHOW_DROP, 1);
@@ -302,9 +310,9 @@ impl UnitTypeArt {
 			in_folder(&mut folder, &value);
 			if value.is_empty() {
 				let a = &mut es.unit_type_arts[art];
-				a.flcs.push_dword(None);
-				a.flcs2.push_dword(None);
-				a.frame_counts.push_dword(1);
+				a.flcs.push(None);
+				a.flcs2.push(None);
+				a.frame_counts.push(1);
 				continue;
 			}
 			let mut i = 0;
@@ -320,18 +328,18 @@ impl UnitTypeArt {
 					None
 				};
 				let loaded = a.loaded.items()[i as usize].expect("a named FLC was loaded");
-				let frames = Flc::header_of(es, loaded).frames_per_direction;
+				let frames = FlicAnim::header_of(es, loaded).frames_per_direction;
 				let a = &mut es.unit_type_arts[art];
-				a.flcs.push_dword(flc);
-				a.flcs2.push_dword(second);
-				a.frame_counts.push_dword(i32::from(frames));
+				a.flcs.push(flc);
+				a.flcs2.push(second);
+				a.frame_counts.push(i32::from(frames));
 				continue;
 			}
 			let animation_path = resolve(paths, es, folder.view());
-			if UnitTypeArt::load_flc(es, art, &animation_path, flags) == 0 {
-				names.push_dword(Some(folder.view().to_vec()));
+			if UnitTypeArt::load_standard_anim(es, art, &animation_path, flags) == 0 {
+				names.push(Some(folder.view().to_vec()));
 			} else {
-				es.unit_type_arts[art].frame_counts.push_dword(1);
+				es.unit_type_arts[art].frame_counts.push(1);
 			}
 		}
 		for name in names.array.iter_mut().flatten().take(names.count as usize) {
@@ -339,7 +347,7 @@ impl UnitTypeArt {
 				*name = None;
 			}
 		}
-		file.set_section(STR_INI_TIMING);
+		file.select_section(STR_INI_TIMING);
 		for k in 0..19 {
 			// The kind's [Timing] seconds, which the original reads and
 			// ignores: the FLC's own timing gives the frame's length.
@@ -350,30 +358,26 @@ impl UnitTypeArt {
 				None => None,
 			};
 			let Some(flc) = flc else {
-				es.unit_type_arts[art]
-					.frame_lengths
-					.push_dword(F32::new(0.0));
+				es.unit_type_arts[art].frame_lengths.push(F32::new(0.0));
 				continue;
 			};
 			let mut ms = 0u32;
 			if es.flcs[flc].data.is_some() {
-				let header = Flc::header_of(es, flc);
+				let header = FlicAnim::header_of(es, flc);
 				let frames = u32::from(header.frames_per_direction);
 				if frames == 0 {
-					civ3_base::x86::divide_error("UnitTypeArt::read_ini");
+					civ3_base::x86::divide_error("UnitTypeArt::load_data");
 				}
 				ms = header.direction_ms / frames;
 			}
-			es.unit_type_arts[art]
-				.frame_lengths
-				.push_dword(seconds_of(ms));
+			es.unit_type_arts[art].frame_lengths.push(seconds_of(ms));
 		}
-		file.set_section(STR_INI_SOUND_EFFECTS);
+		file.select_section(STR_INI_SOUND_EFFECTS);
 		for k in 0..19 {
 			text(es, &mut file, &mut value, kind_name(es, k));
 			in_folder(&mut folder, &value);
 			if value.is_empty() {
-				es.unit_type_arts[art].sounds.push_dword(None);
+				es.unit_type_arts[art].sounds.push(None);
 				continue;
 			}
 			if value.view().windows(STR_AMB.len()).any(|w| w == STR_AMB) {
@@ -383,20 +387,20 @@ impl UnitTypeArt {
 					a.sound_paths[k] = None;
 				}
 				a.sound_paths[k] = Some(sound_path);
-				a.sounds.push_dword(None);
+				a.sounds.push(None);
 				continue;
 			}
-			let sound = es.sounds.insert(Sound::Proxy(SoundWave::new()));
+			let sound = es.sounds.insert(Sound::Proxy(Wave::new()));
 			let sound_path = resolve(paths, es, folder.view());
-			if SoundWave::open_wave_file(es, sound, Some(&sound_path), 0) == 0 {
+			if Wave::open_wave_file(es, sound, Some(&sound_path), 0) == 0 {
 				SoundDevice::mixer_add(es, SoundDevicePlace::Wave, 1, Some(sound));
-				es.unit_type_arts[art].sounds.push_dword(Some(sound));
+				es.unit_type_arts[art].sounds.push(Some(sound));
 				continue;
 			}
 			SoundProxy::delete(es, sound);
-			es.unit_type_arts[art].sounds.push_dword(None);
+			es.unit_type_arts[art].sounds.push(None);
 		}
-		UnitTypeArt::finish(es, art);
+		UnitTypeArt::measure(es, art);
 		// The names' list's destructor, then the INI file's.
 		names.destruct();
 		file.destruct();
@@ -412,7 +416,7 @@ fn seconds_of(ms: u32) -> F32 {
 /// The art's loaded second FLC `k`, none where its list has none: nothing
 /// fills that list, whose null array the original reads where the version
 /// is 0.
-fn second_flc(art: &UnitTypeArt, k: u32) -> Option<FlcRef> {
+fn second_flc(art: &UnitTypeArt, k: u32) -> Option<FlicAnimRef> {
 	art.loaded2.items().get(k as usize).copied().flatten()
 }
 
@@ -524,7 +528,7 @@ fn let_go(es: &mut EngineState, a: &mut Animation) {
 		es.unit_art.released_count = size;
 		es.unit_type_arts[art].release_countdown = 10;
 	}
-	a.sounds_release(es);
+	a.unload_sounds(es);
 	a.holds_art = 0;
 }
 
@@ -549,7 +553,7 @@ impl UnitArt {
 	}
 
 	/// Its destructor (0x00405df0): the arts it loaded deleted and both
-	/// lists emptied, its palettes ended, the palettes' and sheets' lists
+	/// lists emptied, its palettes ended, the palette and info display lists
 	/// released and the dimmed colour tables freed, then each list's head
 	/// freed.
 	pub fn destruct(es: &mut EngineState) {
@@ -607,9 +611,8 @@ pub fn unit_art_destroy(es: &mut EngineState) {
 	UnitArt::destruct(es);
 }
 
-/// The palettes' and the sheets' lists released (0x004039b0): each palette
-/// ended and freed, each sheet deleted (its slot 0), then each list deleted
-/// (its slot 0) and none. 0.
+/// `CGameObj::close_class` (0x004039b0) deletes the palettes and info
+/// displays before releasing their arrays.
 pub fn unit_art_release_lists(es: &mut EngineState) {
 	if let Some(mut palettes) = es.unit_art_palettes.take() {
 		for k in 0..palettes.count as usize {
@@ -619,13 +622,13 @@ pub fn unit_art_release_lists(es: &mut EngineState) {
 		}
 		palettes.delete_with();
 	}
-	if let Some(mut sheets) = es.unit_art_sheets.take() {
-		for k in 0..sheets.count as usize {
-			if let Some(sheet) = sheets.items()[k] {
-				match sheet {}
+	if let Some(mut displays) = es.unit_art_info_displays.take() {
+		for k in 0..displays.count as usize {
+			if let Some(display) = displays.items()[k] {
+				match display {}
 			}
 		}
-		sheets.delete_with();
+		displays.delete_with();
 	}
 }
 
@@ -644,7 +647,10 @@ mod tests {
 	fn constructed() {
 		let art = UnitTypeArt::new();
 		assert_eq!(art.vtable, civ3_base::vtable!(UNIT_TYPE_ART_VTABLE));
-		assert_eq!((art.unknown_0c, art.show_launch, art.show_drop), (-1, 1, 1));
+		assert_eq!(
+			(art.unused_graph_word, art.show_launch, art.show_drop),
+			(-1, 1, 1)
+		);
 		assert_eq!(
 			art.sounds.vtable,
 			civ3_base::vtable!(UNIT_ART_SOUNDS_VTABLE)

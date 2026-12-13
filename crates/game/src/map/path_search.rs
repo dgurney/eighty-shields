@@ -1,4 +1,4 @@
-//! The path search (`trade_net`), the search of a unit's path, and the
+//! The path search (`path_manager`), the search of a unit's path, and the
 //! cost of a step between two neighbouring tiles, which it asks of every
 //! tile it explores.
 //!
@@ -10,11 +10,12 @@
 //! else the originals keep in their frames and argument slots, which their
 //! `ret`s pop, nothing reads.
 
+use crate::biq::tech::Tech;
 use civ3_base::x86::divide_error;
 use civ3_core::log::fatal;
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::city_queries::building_defence_bonus_at;
 use crate::combat::enemy_scan::scan_memo_mode;
 use crate::enemy_scan::{MemoMode, Scope};
@@ -22,21 +23,16 @@ use crate::map::map::{city_at, neighbor_offset};
 use crate::map::occupancy::{
 	building_owner_at, city_owner_at, combat_occupier_at, count_units_at, holder_at,
 };
-use crate::map::{Map, Tile, TileRef, wrap_coord};
-use crate::player::Player;
+use crate::map::{Civ3World, Tile, TileRef, wrap_coord};
+use crate::path_manager::{PathFlag, PathManager, PathStep};
+use crate::player::Leader;
 use crate::state::{Cx, GameState, map, scenario};
-use crate::trade_net::{PathFlag, PathStep, TradeNet};
 use crate::unit::{Unit, UnitRef};
 
 /// The AI strategies of the workers and the settlers (PRTO ai_strategies).
 const TERRAFORM: u32 = 1 << 12;
 const SETTLE: u32 = 1 << 13;
-/// The techs' flags it asks for (TECH flags): bridges, and trade over the
-/// sea and over the ocean.
-const BRIDGES: u32 = 4;
-const SEA_TRADE_TECH: u32 = 0x2000;
-const OCEAN_TRADE_TECH: u32 = 0x4000;
-/// The treaty bit of a right of passage (Player::treaties).
+/// The treaty bit of a right of passage (Leader::treaties).
 const PASSAGE: u32 = 2;
 /// count_units_at's filter of the defenders (a defence above 0) of a class
 /// that a player (-1 for any) sees: the cost asks for those of the land on
@@ -55,7 +51,7 @@ const MOST_MOVES: i32 = 9999;
 // many steps of the unit's path it walks back at most.
 const PATH_EXPLORE_ORDER: [i32; 9] = [0, 1, 3, 5, 7, 2, 4, 6, 8];
 const OPPOSITE: [i32; 9] = [0, 5, 6, 7, 8, 1, 2, 3, 4];
-/// Ring-1 offsets of neighbor_offset(1..8), clockwise from NE.
+/// TechQueue-1 offsets of neighbor_offset(1..8), clockwise from NE.
 const DIR_DX: [i8; 9] = [0, 1, 2, 1, 0, -1, -2, -1, 0];
 const DIR_DY: [i8; 9] = [0, -1, 0, 1, 2, 1, 0, -1, -2];
 const MOST_STEPS: i32 = 0x100;
@@ -76,8 +72,8 @@ fn at_war(gs: &GameState, player: i32, other: i32) -> bool {
 fn has_passage(gs: &GameState, player: i32, other: i32) -> bool {
 	gs.players[player as usize].treaties[other as usize] & PASSAGE != 0
 }
-fn relation_18(gs: &GameState, player: i32, other: i32) -> i32 {
-	gs.players[player as usize].relations[other as usize][18]
+fn border_threats_from(gs: &GameState, player: i32, other: i32) -> i32 {
+	gs.players[player as usize].relations[other as usize][Leader::BORDER_THREATS as usize]
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
@@ -98,15 +94,15 @@ fn ability(gs: &GameState, u: UnitRef, which: u32) -> bool {
 	Unit::has_ability(gs, u, which as i32)
 }
 fn knows(gs: &GameState, player: i32, flags: u32) -> bool {
-	Player::knows_tech_with_flags(gs, player, flags)
+	Leader::has_tech_flag(gs, player, flags)
 }
 fn safe_at_sea(gs: &GameState, player: i32) -> bool {
-	Player::count_wonders_with_flag(gs, player, Building::SAFE_SEA_TRAVEL, None) != 0
+	Leader::count_wonders_with_flag(gs, player, Building::SAFE_SEA_TRAVEL, None) != 0
 }
 /// Whether the unit may enter the territory of a player it meets there (the
-/// unit's virtual is_enemy_of_player).
+/// unit's virtual ai_attack_whom).
 fn enemy_of(gs: &mut GameState, u: UnitRef, other: i32, entering: bool) -> bool {
-	Unit::is_enemy_of_player(gs, u, other, entering)
+	Unit::ai_attack_whom(gs, u, other, entering)
 }
 
 /// Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
@@ -153,7 +149,7 @@ fn ring(n: i32) -> i32 {
 
 /// Whether an enemy the unit would fear is near (x, y), and its index among
 /// the tiles around it in `found`: through the memo of the scans that
-/// set_unit_path installs, where it does (`enemy_scan`). From below the
+/// compute_path installs, where it does (`enemy_scan`). From below the
 /// found slots, which movement_cost reads after both searches.
 fn enemy_near(
 	gs: &mut GameState,
@@ -164,9 +160,9 @@ fn enemy_near(
 	reach: i32,
 	found: &mut i32,
 ) -> bool {
-	let at_war_only = !Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+	let at_war_only = !Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
 		&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & SETTLE == 0;
-	Player::find_enemy_near_memo(
+	Leader::find_enemy_near_memo(
 		gs,
 		player,
 		x as u32,
@@ -185,10 +181,10 @@ fn enemy_near(
 /// The moves left of a search's step, of its kept arrays' or its scratch
 /// ones'.
 fn moves_left_at(gs: &GameState, steps_kept: bool, i: i32) -> i32 {
-	i32::from(steps_of(&gs.trade_net, steps_kept)[i as usize].moves_left())
+	i32::from(steps_of(&gs.path_manager, steps_kept)[i as usize].moves_left())
 }
 
-fn steps_of(net: &TradeNet, kept: bool) -> &[PathStep] {
+fn steps_of(net: &PathManager, kept: bool) -> &[PathStep] {
 	let steps = if kept { &net.kept_steps } else { &net.steps };
 	steps
 		.as_deref()
@@ -203,7 +199,7 @@ struct Arrays<'a> {
 	free: &'a mut i32,
 }
 
-fn arrays(net: &mut TradeNet, kept: bool) -> Arrays<'_> {
+fn arrays(net: &mut PathManager, kept: bool) -> Arrays<'_> {
 	let (steps, frontier, free) = if kept {
 		(
 			&mut net.kept_steps,
@@ -225,11 +221,11 @@ fn arrays(net: &mut TradeNet, kept: bool) -> Arrays<'_> {
 }
 
 /// Search-invariant properties of the map, player, unit, and flags for one
-/// TradeNet::set_unit_path search. Between the loop's start and end nothing
+/// PathManager::compute_path search. Between the loop's start and end nothing
 /// writes the map's dimensions/wrap flags, the road movement rate, the
 /// scenario's unit types or terrains, any player's humanity/techs/wonders/
 /// diplomacy/treaties/relations, or any unit's owner/type/automated/state/
-/// moves_used/unknown_1ed/container/position. Checked against the full
+/// moves_used/charmed/container/position. Checked against the full
 /// movement_cost in deterministic mode (CIV3R_SCAN_MEMO=check).
 struct SearchContext {
 	map_width: i32,
@@ -291,8 +287,8 @@ impl SearchContext {
 		let mut ctx = SearchContext {
 			map_width: map.width,
 			map_height: map.height,
-			wraps_x: map.wrap_flags & Map::WRAPS_X != 0,
-			wraps_y: map.wrap_flags & Map::WRAPS_Y != 0,
+			wraps_x: map.wrap_flags & Civ3World::WRAPS_X != 0,
+			wraps_y: map.wrap_flags & Civ3World::WRAPS_Y != 0,
 			rate: gs.scenario.rules.road_movement_rate,
 			player: p,
 			player_bit,
@@ -349,16 +345,16 @@ impl SearchContext {
 		ctx.u_max_moves = Unit::max_move_points(gs, u);
 		let v = (ctx.u_max_moves as u32).wrapping_sub(gs.units[u].moves_used as u32) as i32;
 		ctx.u_moves_left = v.clamp(0, MOST_MOVES);
-		ctx.u_all_terrain_as_roads = has_ab(gs, UnitType::ALL_TERRAIN_AS_ROADS);
-		ctx.u_wheeled = has_ab(gs, UnitType::WHEELED);
-		ctx.u_hidden_nationality = has_ab(gs, UnitType::HIDDEN_NATIONALITY);
-		ctx.u_sinks_at_sea = has_ab(gs, UnitType::SINKS_AT_SEA);
-		ctx.u_sinks_in_ocean = has_ab(gs, UnitType::SINKS_IN_OCEAN);
+		ctx.u_all_terrain_as_roads = has_ab(gs, UnitPrototype::ALL_TERRAIN_AS_ROADS);
+		ctx.u_wheeled = has_ab(gs, UnitPrototype::WHEELED);
+		ctx.u_hidden_nationality = has_ab(gs, UnitPrototype::HIDDEN_NATIONALITY);
+		ctx.u_sinks_at_sea = has_ab(gs, UnitPrototype::SINKS_AT_SEA);
+		ctx.u_sinks_in_ocean = has_ab(gs, UnitPrototype::SINKS_IN_OCEAN);
 		let unit = &gs.units[u];
 		ctx.u_checks_enemies = rules
 			&& f & PathFlag::NEAR_ENEMIES == 0
 			&& ctx.u_defence == 0
-			&& (!ctx.u_owner_is_human || unit.automated != 0 || unit.state == Unit::EXPLORE);
+			&& (!ctx.u_owner_is_human || unit.automated != 0 || unit.orders == Unit::EXPLORE);
 		let strategies = scenario::unit_type(gs, ctx.u_type).ai_strategies;
 		ctx.u_enemy_reach = if strategies & TERRAFORM != 0 {
 			WORKER_NEIGHBOURS
@@ -386,18 +382,18 @@ impl SearchContext {
 	fn player_knows_bridges(&mut self, gs: &GameState) -> bool {
 		*self
 			.knows_bridges
-			.get_or_insert_with(|| knows(gs, self.player, BRIDGES))
+			.get_or_insert_with(|| knows(gs, self.player, Tech::BRIDGES))
 	}
 	fn player_can_sea_trade(&mut self, gs: &GameState) -> bool {
 		let player = self.player;
 		*self
 			.player_sea_trade
-			.get_or_insert_with(|| knows(gs, player, SEA_TRADE_TECH) || safe_at_sea(gs, player))
+			.get_or_insert_with(|| knows(gs, player, Tech::SEA_TRADE) || safe_at_sea(gs, player))
 	}
 	fn player_can_ocean_trade(&mut self, gs: &GameState) -> bool {
 		*self
 			.player_ocean_trade
-			.get_or_insert_with(|| knows(gs, self.player, OCEAN_TRADE_TECH))
+			.get_or_insert_with(|| knows(gs, self.player, Tech::OCEAN_TRADE))
 	}
 	fn unit_safe_at_sea(&mut self, gs: &GameState) -> bool {
 		if !self.u_sinks_at_sea {
@@ -406,7 +402,7 @@ impl SearchContext {
 		let owner = self.u_owner;
 		*self
 			.u_safe_at_sea
-			.get_or_insert_with(|| knows(gs, owner, SEA_TRADE_TECH) || safe_at_sea(gs, owner))
+			.get_or_insert_with(|| knows(gs, owner, Tech::SEA_TRADE) || safe_at_sea(gs, owner))
 	}
 	fn unit_safe_in_ocean(&mut self, gs: &GameState) -> bool {
 		if !self.u_sinks_in_ocean {
@@ -414,7 +410,7 @@ impl SearchContext {
 		}
 		*self
 			.u_safe_in_ocean
-			.get_or_insert_with(|| knows(gs, self.u_owner, OCEAN_TRADE_TECH))
+			.get_or_insert_with(|| knows(gs, self.u_owner, Tech::OCEAN_TRADE))
 	}
 	fn unit_enemy_of(&mut self, gs: &mut GameState, other: i32, entering: bool) -> bool {
 		let u = self.u.expect("a unit's search");
@@ -627,27 +623,27 @@ struct Entry {
 
 const MAX_TILES: u32 = 0x10000;
 
-/// Per-tile memo for one TradeNet::set_unit_path search: host state, never
+/// Per-tile memo for one PathManager::compute_path search: host state, never
 /// part of the game, hashed or saved. Each entry is valid only under the
 /// generation and on-map (x, y) place it was written for, so a new search
 /// starts in O(1).
 ///
 /// Proof that nothing remembered changes during the search:
 /// - The memo remembers only what movement_cost (0x0057f360),
-/// can_pass_between (with transport == false), and set_unit_path
+/// cannot_get_to (with transport == false), and compute_path
 /// (0x00580540) read of one tile: is_water, terrain_type, territory,
 /// rivers, has_city, has_road(0), has_railroad(0), has_barricade(0),
-/// has_camp(player), has_road_for(player), irrigation_bonus, movement_cost,
+/// has_barbarian_camp(player), is_trade_road(player), irrigation_bonus, movement_cost,
 /// defence_bonus, city_owner_at, building_owner_at,
 /// building_defence_bonus_at, holder_at, combat_occupier_at,
 /// count_units_at, and find_enemy_near_memo. All Tile queries go through
 /// Tile's virtual methods on first touch.
-/// - Between the memo's start and end, set_unit_path writes only its steps
+/// - Between the memo's start and end, compute_path writes only its steps
 /// and frontier arrays, its free count, and with roads_only the tiles'
 /// connected_city (which none of the remembered queries read). The unit's
 /// path is written after the loop ends. Nothing draws a random number.
 /// - In deterministic mode (CIV3R_SCAN_MEMO=check), every step's cost,
-/// per-tile set_unit_path values, and frontier insertion point are also
+/// per-tile compute_path values, and frontier insertion point are also
 /// computed in full and compared, trapping on any difference.
 pub struct PathTileMemo {
 	generation: u32,
@@ -765,7 +761,7 @@ impl PathTileMemo {
 	}
 	fn tile_has_camp(&mut self, gs: &GameState, e: usize, t: TileRef, player: i32) -> bool {
 		if self.learn(e, K_HAS_CAMP) {
-			self.set_flag(e, F_HAS_CAMP, gs.tiles[t].has_camp(player as u32));
+			self.set_flag(e, F_HAS_CAMP, gs.tiles[t].has_barbarian_camp(player as u32));
 		}
 		self.flag(e, F_HAS_CAMP)
 	}
@@ -774,7 +770,7 @@ impl PathTileMemo {
 			self.set_flag(
 				e,
 				F_HAS_ROAD_FOR,
-				gs.tiles[t].has_road_for(gs, player as u8),
+				gs.tiles[t].is_trade_road(gs, player as u8),
 			);
 		}
 		self.flag(e, F_HAS_ROAD_FOR)
@@ -845,7 +841,7 @@ impl PathTileMemo {
 	) -> bool {
 		if self.learn(e, K_ENEMY_NEAR) {
 			let mut f = 0;
-			let hit = Player::find_enemy_near_memo(
+			let hit = Leader::find_enemy_near_memo(
 				gs,
 				ctx.player,
 				x as u32,
@@ -863,7 +859,7 @@ impl PathTileMemo {
 			self.entries[e].enemy_found = f;
 		} else if ctx.check_mode {
 			let mut full_found = 0;
-			let full_hit = Player::find_enemy_near(
+			let full_hit = Leader::ai_check_for_enemy(
 				gs,
 				ctx.player,
 				x as u32,
@@ -983,9 +979,9 @@ impl PathTileMemoScope {
 	}
 }
 
-/// Unit::can_pass_between with transport == false, using search-invariant
+/// Unit::cannot_get_to with transport == false, using search-invariant
 /// unit properties and the per-tile memo. When transport is false, a land
-/// unit on a water tile always fails without needing select_transport
+/// unit on a water tile always fails without needing transport_available
 /// (which is read-only when ask == false).
 fn can_pass_step(
 	gs: &GameState,
@@ -1003,11 +999,11 @@ fn can_pass_step(
 	if memo.tile_city_owner(gs, te, to_x, to_y) == ctx.u_owner {
 		return true;
 	}
-	if ctx.u_class == UnitType::AIR {
+	if ctx.u_class == UnitPrototype::AIR {
 		return true;
 	}
 	let map = &gs.scenario.map;
-	if ctx.u_class == UnitType::SEA {
+	if ctx.u_class == UnitPrototype::SEA {
 		let here_water = memo.tile_is_water(gs, fe, here);
 		let there_water = memo.tile_is_water(gs, te, there);
 		if here_water && there_water {
@@ -1128,7 +1124,7 @@ fn movement_cost_in_search(
 				return -1;
 			}
 
-			if flags & PathFlag::UNKNOWN_CAPPED != 0 {
+			if flags & PathFlag::CAP_UNEXPLORED_COST != 0 {
 				let safe = ctx.unit_safe_at_sea(gs) && ctx.unit_safe_in_ocean(gs);
 				if safe && !explored_tile(gs, there) {
 					let mut most = moves_left_at(gs, steps_kept, from);
@@ -1268,9 +1264,11 @@ fn movement_cost_in_search(
 				return -1;
 			}
 		}
-		if flags & PathFlag::LIKED_GROUND != 0 {
-			let liked = |o: i32| o > 0 && o != player && relation_18(gs, player, o) > 0;
-			if !liked(held_here) && liked(held_there) {
+		if flags & PathFlag::AVOID_BORDER_THREATS != 0 {
+			let threatened = |owner: i32| {
+				owner > 0 && owner != player && border_threats_from(gs, player, owner) > 0
+			};
+			if !threatened(held_here) && threatened(held_there) {
 				return -1;
 			}
 		}
@@ -1289,7 +1287,7 @@ fn movement_cost_in_search(
 	// A unit's cost of the terrain: a whole move for an air unit or onto a
 	// terrain it ignores.
 	let unit_terrain_cost = |gs: &mut GameState, ctx: &SearchContext, memo: &mut PathTileMemo| {
-		if ctx.u_class == UnitType::AIR {
+		if ctx.u_class == UnitPrototype::AIR {
 			return rate;
 		}
 		let terrain = memo.tile_terrain(gs, te, there);
@@ -1308,7 +1306,7 @@ fn movement_cost_in_search(
 			memo.tile_move_cost(gs, te, there) * rate
 		} else if ctx.u_all_terrain_as_roads {
 			1
-		} else if ctx.u_class == UnitType::SEA && !there_water {
+		} else if ctx.u_class == UnitPrototype::SEA && !there_water {
 			rate
 		} else {
 			unit_terrain_cost(gs, ctx, memo)
@@ -1355,7 +1353,7 @@ fn movement_cost_in_search(
 	if cost < left { cost } else { left }
 }
 
-/// Cold deterministic-mode cross-check of set_unit_path's per-tile step
+/// Cold deterministic-mode cross-check of compute_path's per-tile step
 /// values, kept out of the hot loop.
 fn check_step_total(
 	gs: &mut GameState,
@@ -1463,10 +1461,10 @@ impl Unit {
 	}
 }
 
-impl TradeNet {
+impl PathManager {
 	/// 0x00581330: of the kept searches' steps or the others', the tile's
 	/// direction back where the search reached it, else 0.
-	pub fn back_direction(&self, x: i32, y: i32, kept: u8) -> i32 {
+	pub fn next_direction(&self, x: i32, y: i32, kept: u8) -> i32 {
 		let table = steps_of(self, kept != 0);
 		let index = (self.map_width / 2) * y + x / 2;
 		let flags = table[index as usize].flags;
@@ -1478,7 +1476,7 @@ impl TradeNet {
 
 	/// The game's trade net's cost of a step, the search's steps its kept
 	/// arrays' (Some(true)) or its scratch ones' (Some(false)), or none.
-	pub fn movement_cost(
+	pub fn step_cost(
 		cx: &mut Cx<'_>,
 		x: i32,
 		y: i32,
@@ -1491,7 +1489,7 @@ impl TradeNet {
 		steps_kept: Option<bool>,
 	) -> i32 {
 		let rules = flags & PathFlag::TERRAIN_ONLY == 0;
-		let half = (cx.gs.trade_net.map_width / 2) as u32;
+		let half = (cx.gs.path_manager.map_width / 2) as u32;
 		let from = half.wrapping_mul(y as u32).wrapping_add((x / 2) as u32) as i32;
 		let to = half
 			.wrapping_mul(to_y as u32)
@@ -1561,7 +1559,7 @@ impl TradeNet {
 					if building >= 0 && building != player {
 						return -1;
 					}
-					if gs.tiles[here].has_camp(player as u32) {
+					if gs.tiles[here].has_barbarian_camp(player as u32) {
 						return -1;
 					}
 				}
@@ -1570,13 +1568,13 @@ impl TradeNet {
 				// left at the start, if fewer), or onto a barricade there of a
 				// player it has no right of passage from for its moves left
 				// this turn, if more.
-				if flags & PathFlag::UNKNOWN_CAPPED != 0 {
+				if flags & PathFlag::CAP_UNEXPLORED_COST != 0 {
 					let owner = gs.units[u].owner;
-					let safe = (!ability(gs, u, UnitType::SINKS_AT_SEA)
-						|| knows(gs, owner, SEA_TRADE_TECH)
+					let safe = (!ability(gs, u, UnitPrototype::SINKS_AT_SEA)
+						|| knows(gs, owner, Tech::SEA_TRADE)
 						|| safe_at_sea(gs, owner))
-						&& (!ability(gs, u, UnitType::SINKS_IN_OCEAN)
-							|| knows(gs, owner, OCEAN_TRADE_TECH));
+						&& (!ability(gs, u, UnitPrototype::SINKS_IN_OCEAN)
+							|| knows(gs, owner, Tech::OCEAN_TRADE));
 					if safe && !explored(gs, player, to_x, to_y) {
 						let mut most = step_of(gs);
 						if rate < most {
@@ -1596,7 +1594,7 @@ impl TradeNet {
 			}
 			let gs = &mut *cx.gs;
 			if flags & PathFlag::ROADS_ONLY != 0 {
-				return if gs.tiles[there].has_road_for(gs, player as u8) {
+				return if gs.tiles[there].is_trade_road(gs, player as u8) {
 					0
 				} else {
 					-1
@@ -1626,7 +1624,7 @@ impl TradeNet {
 				&& Unit::defence_strength(gs, u) == 0
 				&& (!is_human(gs, gs.units[u].owner)
 					|| gs.units[u].automated != 0
-					|| gs.units[u].state == Unit::EXPLORE)
+					|| gs.units[u].orders == Unit::EXPLORE)
 			{
 				let water = i32::from(gs.tiles[there].is_water());
 				if count_units_at(gs, to_x, to_y, DEFENDERS, -1, water, -1) == 0 {
@@ -1665,7 +1663,7 @@ impl TradeNet {
 					if h == -1 {
 						h = building_owner_at(gs, to_x, to_y);
 					}
-					if h == -1 && gs.tiles[there].has_camp(player as u32) {
+					if h == -1 && gs.tiles[there].has_barbarian_camp(player as u32) {
 						h = 0;
 					}
 				}
@@ -1687,7 +1685,7 @@ impl TradeNet {
 					return -1;
 				}
 			}
-			if Unit::can_pass_between(cx, u, x, y, to_x, to_y, false) != 0 {
+			if Unit::cannot_get_to(cx, u, x, y, to_x, to_y, false) != 0 {
 				return -1;
 			}
 		}
@@ -1731,20 +1729,22 @@ impl TradeNet {
 				}
 				let terrain = |t: TileRef| gs.tiles[t].terrain_type();
 				if (terrain(here) == Tile::SEA || terrain(there) == Tile::SEA)
-					&& !knows(gs, player, SEA_TRADE_TECH)
+					&& !knows(gs, player, Tech::SEA_TRADE)
 					&& !safe_at_sea(gs, player)
 				{
 					return -1;
 				}
 				if (terrain(here) == Tile::OCEAN || terrain(there) == Tile::OCEAN)
-					&& !knows(gs, player, OCEAN_TRADE_TECH)
+					&& !knows(gs, player, Tech::OCEAN_TRADE)
 				{
 					return -1;
 				}
 			}
-			if flags & PathFlag::LIKED_GROUND != 0 {
-				let liked = |o: i32| o > 0 && o != player && relation_18(gs, player, o) > 0;
-				if !liked(held_here) && liked(held_there) {
+			if flags & PathFlag::AVOID_BORDER_THREATS != 0 {
+				let threatened = |owner: i32| {
+					owner > 0 && owner != player && border_threats_from(gs, player, owner) > 0
+				};
+				if !threatened(held_here) && threatened(held_there) {
 					return -1;
 				}
 			}
@@ -1760,7 +1760,7 @@ impl TradeNet {
 				return false;
 			}
 			if (1u32 << direction) & u32::from(gs.tiles[here].rivers()) & 0xff != 0
-				&& !knows(gs, player, BRIDGES)
+				&& !knows(gs, player, Tech::BRIDGES)
 			{
 				return false;
 			}
@@ -1771,15 +1771,17 @@ impl TradeNet {
 			let Some(u) = unit else {
 				return terrain_cost(gs);
 			};
-			if ability(gs, u, UnitType::ALL_TERRAIN_AS_ROADS) {
+			if ability(gs, u, UnitPrototype::ALL_TERRAIN_AS_ROADS) {
 				return 1;
 			}
 			let cls = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-			if by_sea && cls == UnitType::SEA && !gs.tiles[map::tile_at(gs, to_x, to_y)].is_water()
+			if by_sea
+				&& cls == UnitPrototype::SEA
+				&& !gs.tiles[map::tile_at(gs, to_x, to_y)].is_water()
 			{
 				return rate;
 			}
-			if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::AIR {
+			if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::AIR {
 				return rate;
 			}
 			let terrain = gs.tiles[there].terrain_type();
@@ -1826,16 +1828,16 @@ impl TradeNet {
 		let left = step_of(gs);
 		let owner = gs.units[u].owner;
 		if gs.tiles[there].terrain_type() == Tile::SEA
-			&& ability(gs, u, UnitType::SINKS_AT_SEA)
-			&& !knows(gs, owner, SEA_TRADE_TECH)
+			&& ability(gs, u, UnitPrototype::SINKS_AT_SEA)
+			&& !knows(gs, owner, Tech::SEA_TRADE)
 			&& !safe_at_sea(gs, owner)
 			&& left <= cost
 		{
 			return -1;
 		}
 		if gs.tiles[there].terrain_type() == Tile::OCEAN
-			&& ability(gs, u, UnitType::SINKS_IN_OCEAN)
-			&& !knows(gs, owner, OCEAN_TRADE_TECH)
+			&& ability(gs, u, UnitPrototype::SINKS_IN_OCEAN)
+			&& !knows(gs, owner, Tech::OCEAN_TRADE)
 			&& left <= cost
 		{
 			return -1;
@@ -1852,7 +1854,7 @@ impl TradeNet {
 	/// frontier[0].next whose free records start at the count (and run on to
 	/// unused ones). A tile's link is its frontier item's previous, so that
 	/// an item can be taken out when a cheaper way to the tile turns up.
-	pub fn set_unit_path(
+	pub fn compute_path(
 		cx: &mut Cx<'_>,
 		x: i32,
 		y: i32,
@@ -1863,7 +1865,7 @@ impl TradeNet {
 		flags: u32,
 		mut length: Option<&mut i32>,
 	) -> i32 {
-		let half = (cx.gs.trade_net.map_width / 2) as u32;
+		let half = (cx.gs.path_manager.map_width / 2) as u32;
 		let index =
 			|px: i32, py: i32| half.wrapping_mul(py as u32).wrapping_add((px / 2) as u32) as i32;
 		let from = index(x, y);
@@ -1893,16 +1895,16 @@ impl TradeNet {
 				let owner = gs.units[u].owner;
 				let terrain = gs.tiles[tile(gs, to)].terrain_type();
 				if terrain == Tile::SEA
-					&& Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
-					&& !Player::knows_tech_with_flags(gs, owner, SEA_TRADE_TECH)
-					&& Player::count_wonders_with_flag(gs, owner, Building::SAFE_SEA_TRAVEL, None)
+					&& Unit::has_ability(gs, u, UnitPrototype::SINKS_AT_SEA as i32)
+					&& !Leader::has_tech_flag(gs, owner, Tech::SEA_TRADE)
+					&& Leader::count_wonders_with_flag(gs, owner, Building::SAFE_SEA_TRAVEL, None)
 						== 0
 				{
 					return 0;
 				}
 				if gs.tiles[tile(gs, to)].terrain_type() == Tile::OCEAN
-					&& Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
-					&& !Player::knows_tech_with_flags(gs, owner, OCEAN_TRADE_TECH)
+					&& Unit::has_ability(gs, u, UnitPrototype::SINKS_IN_OCEAN as i32)
+					&& !Leader::has_tech_flag(gs, owner, Tech::OCEAN_TRADE)
 				{
 					return 0;
 				}
@@ -1912,7 +1914,7 @@ impl TradeNet {
 		let mut city: i16 = 0;
 		if roads {
 			let gs = &*cx.gs;
-			if !gs.tiles[tile(gs, from)].has_road_for(gs, player as u8) {
+			if !gs.tiles[tile(gs, from)].is_trade_road(gs, player as u8) {
 				return 0;
 			}
 			let at = city_at(gs, x, y).expect("the city a road search starts from");
@@ -1923,12 +1925,12 @@ impl TradeNet {
 		// move points.
 		let at_sea = unit.is_some_and(|u| {
 			let gs = &*cx.gs;
-			scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::SEA
-				&& !Unit::has_ability(gs, u, UnitType::ALL_TERRAIN_AS_ROADS as i32)
+			scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::SEA
+				&& !Unit::has_ability(gs, u, UnitPrototype::ALL_TERRAIN_AS_ROADS as i32)
 		});
 
 		let kept = flags & PathFlag::KEEP_ARRAYS != 0;
-		let net = &cx.gs.trade_net;
+		let net = &cx.gs.path_manager;
 		if !kept
 			|| net.key_x != x
 			|| net.key_y != y
@@ -1946,7 +1948,7 @@ impl TradeNet {
 				}
 			});
 			let tile_count = usize::from(cx.gs.scenario.map.tile_count);
-			let net = &mut cx.gs.trade_net;
+			let net = &mut cx.gs.path_manager;
 			if kept {
 				net.key_x = x;
 				net.key_unit = unit;
@@ -1980,12 +1982,12 @@ impl TradeNet {
 		// (-1, -1) gives, is never reached; the original reads out-of-bounds
 		// heap memory there.
 		let goal_in = (to as u32) < u32::from(cx.gs.scenario.map.tile_count);
-		let needs_expansion = |net: &TradeNet| {
+		let needs_expansion = |net: &PathManager| {
 			let a = (steps_of(net, kept), frontier_of(net, kept));
 			(roads || !goal_in || a.0[to as usize].flags & PathStep::REACHED == 0)
 				&& a.1[0].next != 0
 		};
-		if needs_expansion(&cx.gs.trade_net) {
+		if needs_expansion(&cx.gs.path_manager) {
 			// The search's enemy scans and per-tile queries remembered while it
 			// explores, which changes nothing they read; they end before the
 			// unit's path is written. Deferred until the first expansion so
@@ -2002,21 +2004,21 @@ impl TradeNet {
 			};
 			let use_index = !roads && tile_memo_scope.memo.is_some();
 			if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
-				frontier_index.rebuild(frontier_of(&cx.gs.trade_net, kept));
+				frontier_index.rebuild(frontier_of(&cx.gs.path_manager, kept));
 			}
 			let map = &cx.gs.scenario.map;
 			let (map_width, map_height) = (map.width, map.height);
-			let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
-			let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
-			let half = cx.gs.trade_net.map_width / 2;
+			let wraps_x = map.wrap_flags & Civ3World::WRAPS_X != 0;
+			let wraps_y = map.wrap_flags & Civ3World::WRAPS_Y != 0;
+			let half = cx.gs.path_manager.map_width / 2;
 			loop {
 				// The frontier's first item, the cheapest, reached.
-				let a = arrays(&mut cx.gs.trade_net, kept);
+				let a = arrays(&mut cx.gs.path_manager, kept);
 				let k = u32::from(a.frontier[0].next);
 				let current = a.frontier[k as usize];
 				let here = u32::from(current.link);
 				if half == 0 {
-					divide_error("TradeNet::set_unit_path");
+					divide_error("PathManager::compute_path");
 				}
 				let cy = here as i32 / half;
 				let cx_ = (cy & 1) + here as i32 % half * 2;
@@ -2068,7 +2070,7 @@ impl TradeNet {
 						continue;
 					}
 					let there = index(nx, ny);
-					let next = steps_of(&cx.gs.trade_net, kept)[there as usize];
+					let next = steps_of(&cx.gs.path_manager, kept)[there as usize];
 					if next.flags & PathStep::REACHED != 0 {
 						continue;
 					}
@@ -2104,7 +2106,7 @@ impl TradeNet {
 							kept,
 						);
 						if memo_mode == MemoMode::Check {
-							let full = TradeNet::movement_cost(
+							let full = PathManager::step_cost(
 								cx,
 								cx_,
 								cy,
@@ -2123,7 +2125,7 @@ impl TradeNet {
 							}
 						}
 					} else {
-						cost = TradeNet::movement_cost(
+						cost = PathManager::step_cost(
 							cx,
 							cx_,
 							cy,
@@ -2139,7 +2141,7 @@ impl TradeNet {
 					if cost < 0 {
 						continue;
 					}
-					let at = steps_of(&cx.gs.trade_net, kept)[here as usize];
+					let at = steps_of(&cx.gs.path_manager, kept)[here as usize];
 					let mut moves = 0;
 					if let Some(u) = unit {
 						moves = i32::from(at.moves_left()) - cost;
@@ -2273,7 +2275,7 @@ impl TradeNet {
 					let back =
 						((OPPOSITE[direction as usize] - 1) as u32 & 7) << PathStep::BACK_SHIFT;
 
-					let a = arrays(&mut cx.gs.trade_net, kept);
+					let a = arrays(&mut cx.gs.path_manager, kept);
 					let next = &mut a.steps[there as usize];
 					if unit.is_some() {
 						next.flags = (next.flags & 0xff00_ffff)
@@ -2346,7 +2348,7 @@ impl TradeNet {
 					a.frontier[i as usize].next = a.frontier[before as usize].next;
 					a.frontier[before as usize].next = i as u16;
 				}
-				if !needs_expansion(&cx.gs.trade_net) {
+				if !needs_expansion(&cx.gs.path_manager) {
 					break;
 				}
 			}
@@ -2356,7 +2358,7 @@ impl TradeNet {
 		if roads || !goal_in {
 			return 0;
 		}
-		let steps = steps_of(&cx.gs.trade_net, kept);
+		let steps = steps_of(&cx.gs.path_manager, kept);
 		let last = steps[index(to_x, to_y) as usize];
 		if last.flags & PathStep::REACHED == 0 {
 			return 0;
@@ -2384,11 +2386,15 @@ impl TradeNet {
 		let mut py = to_y;
 		let mut n = 1;
 		loop {
-			let d = back(&steps_of(&cx.gs.trade_net, kept)[index(px, py) as usize]);
+			let d = back(&steps_of(&cx.gs.path_manager, kept)[index(px, py) as usize]);
 			let (dx, dy) = neighbor_offset(d);
 			let map = &cx.gs.scenario.map;
-			px = wrap_coord(px + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
-			py = wrap_coord(py + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+			px = wrap_coord(px + dx, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0);
+			py = wrap_coord(
+				py + dy,
+				map.height,
+				map.wrap_flags & Civ3World::WRAPS_Y != 0,
+			);
 			if px == x && py == y {
 				return OPPOSITE[d as usize];
 			}
@@ -2403,7 +2409,7 @@ impl TradeNet {
 	}
 }
 
-fn frontier_of(net: &TradeNet, kept: bool) -> &[PathStep] {
+fn frontier_of(net: &PathManager, kept: bool) -> &[PathStep] {
 	let frontier = if kept {
 		&net.kept_frontier
 	} else {
@@ -2544,16 +2550,16 @@ mod tests {
 
 	#[test]
 	fn back_direction_of_a_reached_step() {
-		let mut net = TradeNet::default();
+		let mut net = PathManager::default();
 		net.map_width = 10;
 		let mut steps = vec![PathStep::default(); 50];
 		steps[5 * 3 + 2].flags = PathStep::REACHED | 6 << PathStep::BACK_SHIFT;
 		steps[5 * 3 + 3].flags = 6 << PathStep::BACK_SHIFT;
 		net.kept_steps = Some(steps);
 		net.steps = Some(vec![PathStep::default(); 50]);
-		assert_eq!(net.back_direction(4, 3, 1), 7);
-		assert_eq!(net.back_direction(5, 3, 1), 7);
-		assert_eq!(net.back_direction(6, 3, 1), 0);
-		assert_eq!(net.back_direction(4, 3, 0), 0);
+		assert_eq!(net.next_direction(4, 3, 1), 7);
+		assert_eq!(net.next_direction(5, 3, 1), 7);
+		assert_eq!(net.next_direction(6, 3, 1), 0);
+		assert_eq!(net.next_direction(4, 3, 0), 0);
 	}
 }

@@ -21,26 +21,26 @@ use civ3_base::fourcc;
 use civ3_base::literals::source::STR_WB;
 
 use crate::biq::building::Building;
-use crate::biq::citizen::Citizen;
-use crate::biq::civilization::Civilization;
-use crate::biq::culture::Culture;
-use crate::biq::difficulty::Difficulty;
+use crate::biq::citizen::CitizenType;
+use crate::biq::civilization::GameRace;
+use crate::biq::culture::CulturalOpinion;
+use crate::biq::difficulty::DifficultyLevel;
 use crate::biq::era::Era;
-use crate::biq::espionage::Espionage;
+use crate::biq::espionage::EspionageMission;
 use crate::biq::expanded;
-use crate::biq::experience::Experience;
-use crate::biq::game_rules::{GameSetup, Rules};
-use crate::biq::government::Government;
-use crate::biq::leader::Leader;
-use crate::biq::map_objects::{City, Colony, StartLocation, Unit};
+use crate::biq::experience::ExperienceLevel;
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
+use crate::biq::government::GovernmentType;
+use crate::biq::leader::LeaderInfo;
+use crate::biq::map_objects::{CityInfo, ColonyInfo, StartLocationInfo, UnitInfo};
 use crate::biq::resource::Resource;
 use crate::biq::tech::Tech;
-use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::UnitType;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::unit_type::UnitPrototype;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::biq::world_size::WorldSize;
 use crate::biq::writer::RecordWriter;
-use crate::map::Map;
+use crate::map::Civ3World;
 use crate::scenario::{BiqVersion, Scenario};
 use crate::state::GameState;
 
@@ -85,8 +85,8 @@ impl BiqVersion {
 	/// (writer.rs).
 	pub fn write(&self, file: &mut CrtFile) {
 		let mut w = RecordWriter::new(file);
-		w.one_field(&self.unknown_4);
-		w.one_field(&self.unknown_8);
+		w.one_field(&self.unused_word);
+		w.one_field(&self.reserved);
 		w.one_field(&self.major);
 		w.one_field(&self.minor);
 		w.one_field(&self.description);
@@ -101,50 +101,50 @@ impl Scenario {
 	pub fn write_cities(&self, file: &mut CrtFile) {
 		section(
 			file,
-			City::TAG,
+			CityInfo::TAG,
 			self.city_count,
 			self.cities.as_deref(),
-			City::write,
+			CityInfo::write,
 		);
 	}
 
 	pub fn write_colonies(&self, file: &mut CrtFile) {
 		section(
 			file,
-			Colony::TAG,
+			ColonyInfo::TAG,
 			self.colony_count,
 			self.colonies.as_deref(),
-			Colony::write,
+			ColonyInfo::write,
 		);
 	}
 
 	pub fn write_leaders(&self, file: &mut CrtFile) {
 		section(
 			file,
-			Leader::TAG,
+			LeaderInfo::TAG,
 			self.leader_count,
 			self.leaders.as_deref(),
-			Leader::write,
+			LeaderInfo::write,
 		);
 	}
 
 	pub fn write_civilizations(&self, file: &mut CrtFile) {
 		section(
 			file,
-			Civilization::TAG,
+			GameRace::TAG,
 			self.civilization_count,
 			self.civilizations.as_deref(),
-			Civilization::write,
+			GameRace::write,
 		);
 	}
 
 	pub fn write_start_locations(&self, file: &mut CrtFile) {
 		section(
 			file,
-			StartLocation::TAG,
+			StartLocationInfo::TAG,
 			self.start_location_count,
 			self.start_locations.as_deref(),
-			StartLocation::write,
+			StartLocationInfo::write,
 		);
 	}
 
@@ -160,7 +160,7 @@ impl Scenario {
 
 	/// TERR's records, which their write changes.
 	pub fn write_terrains(&mut self, file: &mut CrtFile) {
-		put(file, Terrain::TAG);
+		put(file, TerrainInfo::TAG);
 		put(file, self.terrain_count as u32);
 		let count = self.terrain_count.max(0) as usize;
 		for terrain in self.terrains.iter_mut().flatten().take(count) {
@@ -171,20 +171,20 @@ impl Scenario {
 	pub fn write_worker_jobs(&self, file: &mut CrtFile) {
 		section(
 			file,
-			WorkerJob::TAG,
+			TerraformImprovement::TAG,
 			self.worker_job_count,
 			self.worker_jobs.as_deref(),
-			WorkerJob::write,
+			TerraformImprovement::write,
 		);
 	}
 
 	pub fn write_units(&self, file: &mut CrtFile) {
 		section(
 			file,
-			Unit::TAG,
+			UnitInfo::TAG,
 			self.unit_count,
 			self.units.as_deref(),
-			Unit::write,
+			UnitInfo::write,
 		);
 	}
 
@@ -199,7 +199,7 @@ impl Scenario {
 	}
 
 	pub fn write_game_setup(&self, file: &mut CrtFile) {
-		put(file, GameSetup::TAG);
+		put(file, ScenarioGameInfo::TAG);
 		put(file, 1);
 		self.game_setup.write(file);
 	}
@@ -213,7 +213,7 @@ impl Scenario {
 	pub fn write_world_map(gs: &GameState, file: &mut CrtFile) {
 		put(file, WORLD_MAP_TAG);
 		put(file, 1);
-		Map::write_biq(gs, file);
+		Civ3World::write_biq(gs, file);
 	}
 
 	/// The tiles by their index, as the map gives them (map::tile), as many
@@ -276,28 +276,28 @@ impl Scenario {
 		if wanted(0, 2) {
 			section(
 				f,
-				Citizen::TAG,
+				CitizenType::TAG,
 				s.citizen_count,
 				s.citizens.as_deref(),
-				Citizen::write,
+				CitizenType::write,
 			);
 		}
 		if wanted(0, 4) {
 			section(
 				f,
-				Culture::TAG,
+				CulturalOpinion::TAG,
 				s.culture_count,
 				s.cultures.as_deref(),
-				Culture::write,
+				CulturalOpinion::write,
 			);
 		}
 		if wanted(0, 8) {
 			section(
 				f,
-				Difficulty::TAG,
+				DifficultyLevel::TAG,
 				s.difficulty_count,
 				s.difficulties.as_deref(),
-				Difficulty::write,
+				DifficultyLevel::write,
 			);
 		}
 		if wanted(0, 0x10) {
@@ -306,19 +306,19 @@ impl Scenario {
 		if wanted(0, 0x20) {
 			section(
 				f,
-				Espionage::TAG,
+				EspionageMission::TAG,
 				s.espionage_count,
 				s.espionage.as_deref(),
-				Espionage::write,
+				EspionageMission::write,
 			);
 		}
 		if wanted(0, 0x40) {
 			section(
 				f,
-				Experience::TAG,
+				ExperienceLevel::TAG,
 				s.experience_count,
 				s.experience.as_deref(),
-				Experience::write,
+				ExperienceLevel::write,
 			);
 		}
 		if wanted(0, 0x10000) {
@@ -340,10 +340,10 @@ impl Scenario {
 		if wanted(0, 0x100) {
 			section(
 				f,
-				Government::TAG,
+				GovernmentType::TAG,
 				s.government_count,
 				s.governments.as_deref(),
-				Government::write,
+				GovernmentType::write,
 			);
 		}
 		if wanted(0, 0x200) {
@@ -354,10 +354,10 @@ impl Scenario {
 		if wanted(0, 0x400) {
 			section(
 				f,
-				UnitType::TAG,
+				UnitPrototype::TAG,
 				s.unit_type_count,
 				s.unit_types.as_deref(),
-				UnitType::write,
+				UnitPrototype::write,
 			);
 		}
 		// The others by their writers, in this order.

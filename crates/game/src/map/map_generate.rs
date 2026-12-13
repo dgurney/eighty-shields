@@ -11,11 +11,11 @@
 use civ3_window::input;
 
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, Tile, TileCoords, TileRef, WorldCharacteristics};
+use crate::map::{Civ3World, Tile, TileCoords, TileRef, WorldCharacteristics};
 use crate::net::multiplayer::is_multiplayer;
 use crate::state::{Cx, GameState};
 
-/// The features' bit of a chokepoint, which mark_chokepoints sets, and bit
+/// The features' bit of a chokepoint, which find_choke_points sets, and bit
 /// 22, of a tile that the terrain's fixes keep, which the generation clears
 /// after them.
 const CHOKEPOINT: u32 = 1 << 23;
@@ -31,11 +31,11 @@ const GENERATION_STEPS: u32 = 0x16;
 type Place = TileCoords;
 
 /// x + dx and y + dy, wrapped once where the map wraps that way.
-fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
+fn wrapped(map: &Civ3World, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 	let wraps = map.wrap_flags;
 	let mut nx = x + dx;
 	let mut ny = y + dy;
-	if wraps & Map::WRAPS_X != 0 {
+	if wraps & Civ3World::WRAPS_X != 0 {
 		let width = map.width;
 		if nx < 0 {
 			nx += width;
@@ -43,7 +43,7 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 			nx -= width;
 		}
 	}
-	if wraps & Map::WRAPS_Y != 0 {
+	if wraps & Civ3World::WRAPS_Y != 0 {
 		let height = map.height;
 		if ny < 0 {
 			ny += height;
@@ -68,7 +68,7 @@ fn at_index(gs: &GameState, index: u32) -> TileRef {
 }
 
 fn landmass_at(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].landmass())
+	i32::from(gs.tiles[t].continent())
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
@@ -106,7 +106,7 @@ impl Walk<'_> {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// The map's slot 0x74 (0x005eb580, C3X's Map_impl_generate): the
 	/// generation's steps in order, each followed by a step of the progress
 	/// dialog. `several_people`: a multiplayer or hotseat game, whose start
@@ -116,20 +116,21 @@ impl Map {
 	/// The arrays per landmass and per tile that the regions use are the
 	/// map's own, made here and freed after the climate's step; the seed is
 	/// stored after the reset, which clears it.
-	pub fn generate(cx: &mut Cx<'_>, seed: i32, several_people: bool, seafaring: i32) {
-		Map::reset_terrain(cx, Tile::OCEAN, false);
+	/// `WorldMap::buildWorld` runs before the Civ3World-specific placement pass.
+	pub fn build_base_world(cx: &mut Cx<'_>, seed: i32, several_people: bool, seafaring: i32) {
+		Civ3World::clear_all(cx, Tile::OCEAN, false);
 		cx.gs.scenario.map.seed = seed;
-		cx.gs.scenario.map.finalize_settings();
-		Map::progress(cx);
-		Map::make_land(cx);
+		cx.gs.scenario.map.pick_random_characteristics();
+		Civ3World::on_progress_change(cx);
+		Civ3World::build_continents(cx);
 		if cx.gs.scenario.map.world.final_landmass == WorldCharacteristics::CONTINENTS {
-			Map::separate_continents(cx);
+			Civ3World::build_continent_gap(cx);
 		}
-		Map::progress(cx);
-		Map::make_coasts(cx);
-		Map::progress(cx);
-		Map::make_hills(cx);
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::build_oceans(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::build_hills(cx);
+		Civ3World::on_progress_change(cx);
 		let map = &mut cx.gs.scenario.map;
 		if map.continent_count() != 0 {
 			map.landmass_regions = Some(vec![0; map.continent_count() as u32 as usize]);
@@ -137,39 +138,39 @@ impl Map {
 		if map.tile_count != 0 {
 			map.tile_regions = Some(vec![0xffff; usize::from(map.tile_count)]);
 		}
-		Map::progress(cx);
-		Map::make_regions(cx.gs);
-		Map::progress(cx);
-		Map::make_climate(cx);
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::build_regions(cx.gs);
+		Civ3World::on_progress_change(cx);
+		Civ3World::finalize_tiles(cx);
+		Civ3World::on_progress_change(cx);
 		cx.gs.scenario.map.landmass_regions = None;
 		cx.gs.scenario.map.tile_regions = None;
-		Map::progress(cx);
-		Map::make_lakes(cx);
-		Map::progress(cx);
-		Map::make_rivers(cx);
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::build_fresh_water(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::build_rivers(cx);
+		Civ3World::on_progress_change(cx);
 		// Deserts with a river become flood plains.
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
 			if cx.gs.tiles[t].has_river() && cx.gs.tiles[t].terrain_type() == Tile::DESERT {
-				Tile::set_terrain_at(cx, t, Tile::FLOOD_PLAIN, -1, -1);
+				Tile::change_terrain(cx, t, Tile::FLOOD_PLAIN, -1, -1);
 			}
 		}
-		Map::progress(cx);
-		Map::fix_terrain(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::fix_world(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
 			Tile::clear_flags(cx, t, Tile::FEATURES as i32, KEPT, -1, -1);
 		}
-		Map::progress(cx);
-		Map::place_resources(cx);
-		Map::progress(cx);
-		Map::place_huts(cx);
-		Map::progress(cx);
-		Map::add_bonus_grassland(cx);
-		Map::progress(cx);
-		Map::place_start_locations(
+		Civ3World::on_progress_change(cx);
+		Civ3World::place_resources(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::place_goody_huts(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::place_bonus_grassland(cx);
+		Civ3World::on_progress_change(cx);
+		Civ3World::find_starting_locations(
 			cx,
 			true,
 			0,
@@ -177,16 +178,16 @@ impl Map {
 			!several_people,
 			seafaring,
 		);
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 	}
 
 	/// A generated map (0x005d16f0): under the busy cursor, the map generated
 	/// from `seed` (timeGetTime() for 0), its chokepoints marked, the tiles
 	/// refreshed and the game's array per landmass sized. The progress dialog
 	/// of its steps starts where no busy cursor was up, as the scenario's map
-	/// (Map::set_up_scenario) has them. A game of several people is a
+	/// (Civ3World::config_loaded_world) has them. A game of several people is a
 	/// multiplayer game or a hotseat one.
-	pub fn generate_world(cx: &mut Cx<'_>, seed: i32, seafaring: i32) {
+	pub fn build_world(cx: &mut Cx<'_>, seed: i32, seafaring: i32) {
 		let saved = input::cursor();
 		input::set_cursor(input::cursor::WAIT);
 		let started = !cx.ui.busy();
@@ -199,18 +200,18 @@ impl Map {
 		} else {
 			seed
 		};
-		Map::generate(cx, seed, several_people, seafaring);
-		Map::mark_chokepoints(cx);
-		Map::progress(cx);
+		Civ3World::build_base_world(cx, seed, several_people, seafaring);
+		Civ3World::find_choke_points(cx);
+		Civ3World::on_progress_change(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let p = cx.gs.scenario.map.tile_coords(i, "map_generate_world");
-			Map::refresh_tile(cx.gs, p.x & 0xffff, p.y & 0xffff);
+			Civ3World::refresh_tile(cx.gs, p.x & 0xffff, p.y & 0xffff);
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		cx.ui.redraw_screen();
 		let landmasses = cx.gs.scenario.map.continent_count();
-		cx.gs.game.resize_continents(landmasses);
-		Map::progress(cx);
+		cx.gs.game.init_continents(landmasses);
+		Civ3World::on_progress_change(cx);
 		if started {
 			cx.ui.end_busy(cx.gs, cx.es);
 		}
@@ -229,7 +230,7 @@ impl Map {
 	/// the tiles reached from the neighbours before it have no part in. Where
 	/// that part has more than 25 tiles and fewer than the landmass's less 25,
 	/// the tile is a chokepoint.
-	pub fn mark_chokepoints(cx: &mut Cx<'_>) {
+	pub fn find_choke_points(cx: &mut Cx<'_>) {
 		let tile_count = u32::from(cx.gs.scenario.map.tile_count);
 		let mut seen = vec![false; tile_count as usize];
 		let mut queued = vec![0u16; tile_count as usize];

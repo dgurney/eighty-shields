@@ -2,23 +2,23 @@
 //! buffer (`temp_str`), surface styles, and the two parties.
 
 use civ3_base::x86::checked_div;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_game::player::TripleList;
+use civ3_game::player::OfferList;
 
 use crate::controls::ui_styles::font_get;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::engine::form::SurfaceAt;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::state::UiCx;
 
 /// The screen's data.
-pub(crate) fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a DiplomacyForm {
-	cx.ui.windows.part::<DiplomacyForm>(id)
+pub(crate) fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a DiplomacyWindow {
+	cx.ui.windows.part::<DiplomacyWindow>(id)
 }
 
-pub(crate) fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut DiplomacyForm {
-	cx.ui.windows.part_mut::<DiplomacyForm>(id)
+pub(crate) fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut DiplomacyWindow {
+	cx.ui.windows.part_mut::<DiplomacyWindow>(id)
 }
 
 /// The screen's own surface.
@@ -43,7 +43,7 @@ pub(crate) fn with_person(cx: &UiCx<'_>, id: WindowId) -> bool {
 }
 
 /// The offers on the table with the other party: ours or theirs.
-pub(crate) fn offers<'a>(cx: &'a UiCx<'_>, id: WindowId, ours: bool) -> &'a TripleList {
+pub(crate) fn offers<'a>(cx: &'a UiCx<'_>, id: WindowId, ours: bool) -> &'a OfferList {
 	let f = form(cx, id);
 	let other = f.other as usize;
 	if ours {
@@ -53,7 +53,7 @@ pub(crate) fn offers<'a>(cx: &'a UiCx<'_>, id: WindowId, ours: bool) -> &'a Trip
 	}
 }
 
-pub(crate) fn offers_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId, ours: bool) -> &'a mut TripleList {
+pub(crate) fn offers_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId, ours: bool) -> &'a mut OfferList {
 	let f = form_mut(cx, id);
 	let other = f.other as usize;
 	if ours {
@@ -64,7 +64,7 @@ pub(crate) fn offers_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId, ours: bool) -> 
 }
 
 /// A list's items in its order, from its head along the nodes' next.
-pub(crate) fn items_of(list: &TripleList) -> Vec<[i32; 3]> {
+pub(crate) fn items_of(list: &OfferList) -> Vec<civ3_game::player::OfferRecord> {
 	let mut items = Vec::new();
 	let mut node = list.head;
 	while let Some(at) = node {
@@ -76,14 +76,14 @@ pub(crate) fn items_of(list: &TripleList) -> Vec<[i32; 3]> {
 
 /// The deals in force that `p` keeps with `other`: its list's items, from
 /// the first node.
-pub(crate) fn deals(cx: &UiCx<'_>, p: i32, other: i32) -> Vec<[i32; 3]> {
-	items_of(&cx.gs.players[p as usize].lists[other as usize])
+pub(crate) fn deals(cx: &UiCx<'_>, p: i32, other: i32) -> Vec<civ3_game::player::OfferRecord> {
+	items_of(&cx.gs.players[p as usize].active_deals[other as usize])
 }
 
 /// Whether `p` keeps a deal in force with `other`: its list has a first
 /// node.
 pub(crate) fn has_deals(cx: &UiCx<'_>, p: i32, other: i32) -> bool {
-	cx.gs.players[p as usize].lists[other as usize]
+	cx.gs.players[p as usize].active_deals[other as usize]
 		.head
 		.is_some()
 }
@@ -114,9 +114,9 @@ pub(crate) fn append_number(to: &mut Vec<u8>, v: i32) {
 	to.extend_from_slice(v.to_string().as_bytes());
 }
 
-// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+// The colours are RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4)
 // for each, even for those of both formats, which answers 0
-// (`civ3_jgl::graphsy::is_rgb565`).
+// (`JglSystem::screen_mask`).
 
 /// An opaque pixel of three bytes' colour.
 pub(crate) fn pixel(r: u32, g: u32, b: u32) -> u32 {
@@ -124,7 +124,7 @@ pub(crate) fn pixel(r: u32, g: u32, b: u32) -> u32 {
 }
 
 pub(crate) fn style(cx: &mut UiCx<'_>, surface: SurfaceAt, color: u32) {
-	surface.get(cx).set_style0(color, !0u32, 2, 2);
+	surface.get(cx).set_text_color(color, !0u32, 2, 2);
 }
 
 pub(crate) fn style_black(cx: &mut UiCx<'_>, surface: SurfaceAt) {
@@ -143,15 +143,15 @@ pub(crate) fn style_grey(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	style(cx, surface, 0x8000_4210);
 }
 
-/// The surface's fonts set (Surface::set_font).
+/// The surface's fonts set (Buffer::set_font).
 pub(crate) fn set_surface_font(
 	cx: &mut UiCx<'_>,
 	surface: SurfaceAt,
-	font: Option<civ3_engine::drawing::DrawingFontRef>,
+	font: Option<civ3_engine::drawing::FontRef>,
 ) {
 	cx.with_surface(surface, |calls, s| {
 		s.set_font(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+			civ3_engine::pcx::BufferOwner::es(calls),
 			font,
 			None,
 			None,
@@ -167,14 +167,14 @@ pub(crate) fn set_font(cx: &mut UiCx<'_>, surface: SurfaceAt, font_style: i32) {
 }
 
 pub(crate) fn line_height(cx: &mut UiCx<'_>, surface: SurfaceAt) -> i32 {
-	Surface::line_height(cx, surface) as i32
+	Buffer::line_height(cx, surface) as i32
 }
 
 // temp_str drawn from x, centred in a width from x, or ending at x.
 
 pub(crate) fn draw_text(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32) {
 	let text = temp(cx);
-	Surface::draw_text(cx, surface, &text, x as u32, y as u32, text.len() as i32);
+	Buffer::draw_text(cx, surface, &text, x as u32, y as u32, text.len() as i32);
 }
 
 pub(crate) fn draw_text_centered(
@@ -185,7 +185,7 @@ pub(crate) fn draw_text_centered(
 	width: i32,
 ) {
 	let text = temp(cx);
-	Surface::draw_text_centered(
+	Buffer::draw_text_centered(
 		cx,
 		surface,
 		&text,
@@ -198,7 +198,7 @@ pub(crate) fn draw_text_centered(
 
 pub(crate) fn draw_text_right(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32) {
 	let text = temp(cx);
-	Surface::draw_text_right(cx, surface, &text, x as u32, y as u32, text.len() as i32);
+	Buffer::draw_text_right(cx, surface, &text, x as u32, y as u32, text.len() as i32);
 }
 
 /// The room of the screen's wrapped texts, 0x8a lower while it shows the

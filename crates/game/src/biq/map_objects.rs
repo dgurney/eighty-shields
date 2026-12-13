@@ -27,14 +27,14 @@ const MAX_CITY_SIZE: u32 = 0xff;
 /// A city of the scenario: its buildings are an array of the count's,
 /// allocated by the setter (or the reader's copy of it), -1 at first.
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct City {
+pub struct CityInfo {
 	/// 0x00
 	pub has_walls: u8,
 	/// 0x01
 	pub has_palace: u8,
 	/// 0x02
 	pub name: FixedString<24>,
-	/// 0x1c, 2 from reset [guess: a civilization's]
+	/// 0x1c, 2 identifies a civilization, 3 a player slot.
 	pub owner_type: i32,
 	/// 0x20, BLDG indices: new int[building_count]
 	#[hash(custom)]
@@ -60,7 +60,7 @@ pub struct City {
 }
 
 /// The buildings after the record's other fields, as many as their count.
-impl Visit for City {
+impl Visit for CityInfo {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -71,7 +71,7 @@ impl Visit for City {
 	}
 }
 
-impl City {
+impl CityInfo {
 	pub const TAG: u32 = fourcc(b"CITY");
 
 	/// The constructor: no buildings, then the reset.
@@ -129,7 +129,7 @@ impl City {
 		let _ = r.field_of(&mut self.culture)
 			&& r.field_of(&mut self.owner)
 			&& r.field_of(&mut self.size);
-		r.span(&mut *self, original_offset!(City, "x"), 8);
+		r.span(&mut *self, original_offset!(CityInfo, "x"), 8);
 		let _ = r.field_of(&mut self.city_level)
 			&& r.field_of(&mut self.border_level)
 			&& r.field_of(&mut self.use_auto_name);
@@ -156,7 +156,7 @@ impl City {
 		w.one_field(&self.culture);
 		w.one_field(&self.owner);
 		w.one_field(&self.size);
-		w.span(self, original_offset!(City, "x"), 8);
+		w.span(self, original_offset!(CityInfo, "x"), 8);
 		w.one_field(&self.city_level);
 		w.one_field(&self.border_level);
 		w.one_field(&self.use_auto_name);
@@ -174,8 +174,8 @@ impl City {
 
 /// A colony, airfield, radar tower or outpost of the scenario.
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
-pub struct Colony {
-	/// 0x00, 2 from reset [guess: a civilization's]
+pub struct ColonyInfo {
+	/// 0x00, 2 identifies a civilization, 3 a player slot.
 	pub owner_type: i32,
 	/// 0x04
 	pub owner: i32,
@@ -183,11 +183,11 @@ pub struct Colony {
 	pub x: i32,
 	/// 0x0c, -1 from reset
 	pub y: i32,
-	/// 0x10 [guess: colony, airfield, radar tower or outpost]
+	/// 0x10, `place_colony` maps 0–3 to a colony, airbase, radar tower, or outpost.
 	pub improvement: i32,
 }
 
-impl Colony {
+impl ColonyInfo {
 	pub const TAG: u32 = fourcc(b"CLNY");
 
 	/// The constructor is the reset.
@@ -210,7 +210,7 @@ impl Colony {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
 		let _ = r.field_of(&mut self.owner_type) && r.field_of(&mut self.owner);
-		r.span(&mut *self, original_offset!(Colony, "x"), 8);
+		r.span(&mut *self, original_offset!(ColonyInfo, "x"), 8);
 		if r.left() >= 4 {
 			r.field_of(&mut self.improvement);
 		}
@@ -221,7 +221,7 @@ impl Colony {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.owner_type);
 		w.one_field(&self.owner);
-		w.span(self, original_offset!(Colony, "x"), 8);
+		w.span(self, original_offset!(ColonyInfo, "x"), 8);
 		w.one_field(&self.improvement);
 		w.finish();
 	}
@@ -229,7 +229,7 @@ impl Colony {
 
 /// A player's starting location.
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
-pub struct StartLocation {
+pub struct StartLocationInfo {
 	/// 0x00, 0 from reset
 	pub owner_type: i32,
 	/// 0x04
@@ -240,7 +240,7 @@ pub struct StartLocation {
 	pub y: i32,
 }
 
-impl StartLocation {
+impl StartLocationInfo {
 	pub const TAG: u32 = fourcc(b"SLOC");
 
 	/// The constructor is the reset.
@@ -263,7 +263,7 @@ impl StartLocation {
 		r.read_length();
 		let _ = r.field_of(&mut self.owner_type) && r.field_of(&mut self.owner);
 		if r.left() >= 8 {
-			r.span(&mut *self, original_offset!(StartLocation, "x"), 8);
+			r.span(&mut *self, original_offset!(StartLocationInfo, "x"), 8);
 		}
 		r.finish();
 	}
@@ -272,14 +272,14 @@ impl StartLocation {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.owner_type);
 		w.one_field(&self.owner);
-		w.span(self, original_offset!(StartLocation, "x"), 8);
+		w.span(self, original_offset!(StartLocationInfo, "x"), 8);
 		w.finish();
 	}
 }
 
 /// A unit of the scenario.
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
-pub struct Unit {
+pub struct UnitInfo {
 	/// 0x00, the name of a file before 11.07, which its reader moves to custom_name
 	pub name: FixedString<32>,
 	/// 0x20, 1 from reset
@@ -302,7 +302,7 @@ pub struct Unit {
 	pub use_civ_king: i32,
 }
 
-impl Unit {
+impl UnitInfo {
 	pub const TAG: u32 = fourcc(b"UNIT");
 
 	/// Reset's owner [what it stands for: not known].
@@ -340,7 +340,7 @@ impl Unit {
 			&& r.field_of(&mut self.owner)
 			&& r.field_of(&mut self.unit_type)
 			&& r.field_of(&mut self.ai_strategy);
-		r.span(&mut *self, original_offset!(Unit, "x"), 8);
+		r.span(&mut *self, original_offset!(UnitInfo, "x"), 8);
 		r.field_of(&mut self.custom_name);
 		if r.left() >= 4 {
 			r.field_of(&mut self.use_civ_king);
@@ -356,7 +356,7 @@ impl Unit {
 		w.one_field(&self.owner);
 		w.one_field(&self.unit_type);
 		w.one_field(&self.ai_strategy);
-		w.span(self, original_offset!(Unit, "x"), 8);
+		w.span(self, original_offset!(UnitInfo, "x"), 8);
 		w.one_field(&self.custom_name);
 		w.one_field(&self.use_civ_king);
 		w.finish();
@@ -369,7 +369,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<City>(
+		crate::engine::check_layout::<CityInfo>(
 			0x48,
 			&[
 				("has_walls", 0x00),
@@ -388,7 +388,7 @@ mod tests {
 				("use_auto_name", 0x44),
 			],
 		);
-		crate::engine::check_layout::<Colony>(
+		crate::engine::check_layout::<ColonyInfo>(
 			0x14,
 			&[
 				("owner_type", 0x00),
@@ -398,7 +398,7 @@ mod tests {
 				("improvement", 0x10),
 			],
 		);
-		crate::engine::check_layout::<StartLocation>(
+		crate::engine::check_layout::<StartLocationInfo>(
 			0x10,
 			&[
 				("owner_type", 0x00),
@@ -407,7 +407,7 @@ mod tests {
 				("y", 0x0c),
 			],
 		);
-		crate::engine::check_layout::<Unit>(
+		crate::engine::check_layout::<UnitInfo>(
 			0x7c,
 			&[
 				("name", 0x00),

@@ -11,15 +11,15 @@
 use civ3_base::x86::wrapping_abs;
 
 use crate::biq::resource::Resource;
-use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::UnitType;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
 use crate::map::map::{direction_of_offset, neighbor_offset};
 use crate::map::occupancy::occupier_at;
-use crate::map::{Map, TileRef};
+use crate::map::{Civ3World, TileRef};
 use crate::map_queries::{LAKE_TILES, colony_block};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{GameState, find_unit, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
@@ -50,26 +50,26 @@ fn wrap_once(wraps: bool, size: i32, v: i32) -> i32 {
 }
 
 /// (x, y) plus the offset, wrapped.
-fn wrapped(map: &Map, x: i32, y: i32, d: Place) -> Place {
+fn wrapped(map: &Civ3World, x: i32, y: i32, d: Place) -> Place {
 	let wraps = map.wrap_flags;
 	Place {
-		x: wrap_once(wraps & Map::WRAPS_X != 0, map.width, x + d.x),
-		y: wrap_once(wraps & Map::WRAPS_Y != 0, map.height, y + d.y),
+		x: wrap_once(wraps & Civ3World::WRAPS_X != 0, map.width, x + d.x),
+		y: wrap_once(wraps & Civ3World::WRAPS_Y != 0, map.height, y + d.y),
 	}
 }
 
-fn on(map: &Map, q: Place) -> bool {
+fn on(map: &Civ3World, q: Place) -> bool {
 	q.x >= 0 && q.x < map.width && q.y >= 0 && q.y < map.height
 }
 
 /// The same, false off the map.
-fn neighbor(map: &Map, x: i32, y: i32, d: Place, out: &mut Place) -> bool {
+fn neighbor(map: &Civ3World, x: i32, y: i32, d: Place, out: &mut Place) -> bool {
 	*out = wrapped(map, x, y, d);
 	on(map, *out)
 }
 
 fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].landmass())
+	i32::from(gs.tiles[t].continent())
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
@@ -135,14 +135,14 @@ fn around(d: i32, size: i32) -> i32 {
 	d
 }
 
-impl Map {
+impl Civ3World {
 	/// What keeps a colony off the tile. The resource's GOOD record and the
 	/// terrain's TERR record are looked up through the map's lookup.
 	pub fn colony_block(gs: &GameState, tile: TileRef, colonies: bool) -> i32 {
 		let t = &gs.tiles[tile];
 		let resource = t.resource();
 		let mut good_at = None;
-		Map::scenario_record(gs, Resource::TAG, resource, Some(&mut good_at));
+		Civ3World::query_scenario_data(gs, Resource::TAG, resource, Some(&mut good_at));
 		let tradable = good_at.is_some_and(|good| scenario::resource(gs, good).is_tradable());
 		if !tradable {
 			return colony_block::COLONY_NO_RESOURCE;
@@ -153,12 +153,12 @@ impl Map {
 		if colonies && t.has_colony() {
 			return colony_block::COLONY_TAKEN;
 		}
-		if t.has_camp(0) {
+		if t.has_barbarian_camp(0) {
 			return colony_block::COLONY_TAKEN;
 		}
 		let r#type = t.terrain_type();
 		let mut terrain_at = None;
-		Map::scenario_record(gs, Terrain::TAG, r#type, Some(&mut terrain_at));
+		Civ3World::query_scenario_data(gs, TerrainInfo::TAG, r#type, Some(&mut terrain_at));
 		let terrain = terrain_at.expect("a TERR record of a tile's terrain");
 		if scenario::terrain(gs, terrain).allow_colonies != 0 {
 			return colony_block::COLONY_OK;
@@ -171,13 +171,13 @@ impl Map {
 	}
 
 	/// Fresh water at or near (x, y): a lake among the 9, or a river there.
-	pub fn has_fresh_water(gs: &GameState, x: i32, y: i32) -> bool {
-		Map::lake_within(gs, x, y, 9) || gs.tiles[tile_xy(gs, x, y)].has_river()
+	pub fn on_lake_or_river(gs: &GameState, x: i32, y: i32) -> bool {
+		Civ3World::is_lake_in_radius(gs, x, y, 9) || gs.tiles[tile_xy(gs, x, y)].has_river()
 	}
 
 	/// A lake among the first `count` tiles around (x, y): water of a
 	/// landmass of 20 tiles or fewer.
-	pub fn lake_within(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
+	pub fn is_lake_in_radius(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
 		let map = &gs.scenario.map;
 		for n in 0..count {
 			let mut q = Place::default();
@@ -194,14 +194,14 @@ impl Map {
 	/// The site check of the tile at (x, y) (slot 0x68).
 	pub fn colony_block_at(gs: &GameState, x: i32, y: i32, colonies: u32) -> i32 {
 		let t = tile_xy(gs, x, y);
-		Map::colony_block(gs, t, colonies != 0)
+		Civ3World::colony_block(gs, t, colonies != 0)
 	}
 
 	/// What colony_block_at says, but for a site it allows: none for a
 	/// resource the player cannot see or trade, and another player's
 	/// territory's at x of (x, y).
 	pub fn colony_blocked(gs: &GameState, x: i32, y: i32, player: i32) -> i32 {
-		let site = Map::colony_block_at(gs, x, y, 1);
+		let site = Civ3World::colony_block_at(gs, x, y, 1);
 		if site != 0 {
 			return site;
 		}
@@ -209,7 +209,7 @@ impl Map {
 		if t.resource == -1 {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
-		if !Player::has_tech(gs, player, scenario::resource(gs, t.resource).required_tech) {
+		if !Leader::has_tech(gs, player, scenario::resource(gs, t.resource).required_tech) {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if t.resource == -1 {
@@ -251,8 +251,8 @@ impl Map {
 
 	/// Fresh water there, or irrigation beside it, or with `through_cities` a
 	/// city beside it with fresh water near it (asked without cities).
-	pub fn near_fresh_water(gs: &GameState, x: i32, y: i32, through_cities: bool) -> bool {
-		if Map::has_fresh_water(gs, x, y) {
+	pub fn adjacent_to_fresh_water(gs: &GameState, x: i32, y: i32, through_cities: bool) -> bool {
+		if Civ3World::on_lake_or_river(gs, x, y) {
 			return true;
 		}
 		for n in 1..9 {
@@ -264,14 +264,17 @@ impl Map {
 			if t.has_irrigation(0) {
 				return true;
 			}
-			if through_cities && t.has_city() && Map::near_fresh_water(gs, q.x, q.y, false) {
+			if through_cities
+				&& t.has_city()
+				&& Civ3World::adjacent_to_fresh_water(gs, q.x, q.y, false)
+			{
 				return true;
 			}
 		}
 		false
 	}
 
-	pub fn river_within(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
+	pub fn is_river_in_radius(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
 		any_within(gs, x, y, count, |t| gs.tiles[t].has_river())
 	}
 
@@ -319,8 +322,8 @@ impl Map {
 					let d = offset_of(best);
 					let here = tile_count_of(gs, landmass_of(gs, game_tile(gs, q.x, q.y)));
 					let wraps = map.wrap_flags;
-					let by = wrap_once(wraps & Map::WRAPS_Y != 0, map.height, d.y + y);
-					let bx = wrap_once(wraps & Map::WRAPS_X != 0, map.width, d.x + x);
+					let by = wrap_once(wraps & Civ3World::WRAPS_Y != 0, map.height, d.y + y);
+					let bx = wrap_once(wraps & Civ3World::WRAPS_X != 0, map.width, d.x + x);
 					if here > tile_count_of(gs, landmass_of(gs, game_tile(gs, bx, by))) {
 						*direction = n;
 					}
@@ -343,7 +346,7 @@ impl Map {
 
 	/// The tile and its 8 neighbours, by the game's map's size and tiles (the
 	/// lookup inlined, which gives the dummy tile out of the tiles).
-	pub fn territory_near(gs: &GameState, x: i32, y: i32, player: i32) -> bool {
+	pub fn on_or_adjacent_to_territory(gs: &GameState, x: i32, y: i32, player: i32) -> bool {
 		let map = &gs.scenario.map;
 		let game_map = &gs.scenario.map;
 		for n in 0..9 {
@@ -360,7 +363,7 @@ impl Map {
 		false
 	}
 
-	pub fn water_within(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
+	pub fn is_water_in_radius(gs: &GameState, x: i32, y: i32, count: i32) -> bool {
 		any_within(gs, x, y, count, |t| gs.tiles[t].is_water())
 	}
 }
@@ -375,10 +378,10 @@ pub fn direction(gs: &GameState, dx: i32, dy: i32) -> i32 {
 	let wraps = map.wrap_flags;
 	let mut dx = dx;
 	let mut dy = dy;
-	if wraps & Map::WRAPS_X != 0 {
+	if wraps & Civ3World::WRAPS_X != 0 {
 		dx = around(dx, map.width);
 	}
-	if wraps & Map::WRAPS_Y != 0 {
+	if wraps & Civ3World::WRAPS_Y != 0 {
 		dy = around(dy, map.height);
 	}
 	let dy2 = dy + dy;
@@ -398,7 +401,7 @@ pub fn direction(gs: &GameState, dx: i32, dy: i32) -> i32 {
 /// The nearest city matching the filters (-1 for any); its distance and steps
 /// to the game's state.
 ///
-/// The city nearest (x, y) by Map::distance of those the filters leave
+/// The city nearest (x, y) by Civ3World::distance of those the filters leave
 /// (each for -1 none): of `owner`, on `landmass` or, for a sea (from the
 /// map's largest_sea on), beside it, not of `not_owner`, on a tile `seen_by`
 /// has explored (all in a network game whose debug bits show the map), and
@@ -485,9 +488,17 @@ pub fn nearest_city(
 		if wrapped && d > size / 2 { size - d } else { d }
 	};
 	let c = &gs.cities[best_city];
-	gs.nearest_city_steps = (span(wraps & Map::WRAPS_X != 0, map.width, x, i32::from(c.x))
-		+ span(wraps & Map::WRAPS_Y != 0, map.height, y, i32::from(c.y)))
-		/ 2;
+	gs.nearest_city_steps = (span(
+		wraps & Civ3World::WRAPS_X != 0,
+		map.width,
+		x,
+		i32::from(c.x),
+	) + span(
+		wraps & Civ3World::WRAPS_Y != 0,
+		map.height,
+		y,
+		i32::from(c.y),
+	)) / 2;
 	best
 }
 
@@ -502,7 +513,7 @@ fn walk_units(
 	mut visit: impl FnMut(&mut GameState, UnitRef) -> bool,
 ) {
 	let t = game_tile(gs, x, y);
-	let first = gs.tiles[t].unit();
+	let first = gs.tiles[t].stack_index();
 	let mut id = gs.tile_units.get(first, next_at);
 	while id != -1 {
 		if let Some(u) = find_unit(gs, id)
@@ -532,12 +543,12 @@ pub fn military_owner_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_sig
 		// weapon's ability, a cruise missile's or not.
 		let bombards = |gs: &GameState, missile: bool| {
 			scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0
-				&& Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32) == missile
+				&& Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32) == missile
 		};
 		let military = Unit::attack_strength(gs, u) > 0
 			|| Unit::defence_strength(gs, u) > 0
 			|| bombards(gs, false)
-			|| Unit::has_ability(gs, u, UnitType::NUCLEAR as i32)
+			|| Unit::has_ability(gs, u, UnitPrototype::NUCLEAR as i32)
 			|| bombards(gs, true);
 		if !military {
 			return false;
@@ -546,7 +557,7 @@ pub fn military_owner_at(gs: &mut GameState, x: i32, y: i32, player: i32, by_sig
 			return false;
 		}
 		let unit_owner = gs.units[u].owner;
-		if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+		if Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			&& player != -1
 			&& player != 0
 			&& player != unit_owner
@@ -585,7 +596,7 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 	// Of more than 1 hit point left (the original's test above 9999 too
 	// changes nothing).
 	let strong = |gs: &GameState, u: UnitRef| Unit::max_hit_points(gs, u) - gs.units[u].damage > 1;
-	let mut id = first(gs, gs.tiles[t].unit(), &mut next);
+	let mut id = first(gs, gs.tiles[t].stack_index(), &mut next);
 	while id != -1 {
 		let unit = find_unit(gs, id);
 		let after = next;
@@ -597,8 +608,8 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 			&& defends
 		{
 			let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-			let skip = (class == UnitType::LAND && !weak_land && !strong(gs, u))
-				|| (scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::SEA
+			let skip = (class == UnitPrototype::LAND && !weak_land && !strong(gs, u))
+				|| (scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::SEA
 					&& !weak_sea
 					&& !strong(gs, u));
 			if !skip {

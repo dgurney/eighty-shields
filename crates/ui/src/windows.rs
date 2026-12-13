@@ -3,7 +3,7 @@
 //! base classes see.
 //!
 //! The original's windows are objects of a class tree rooted at `Window`
-//! (with `Form`, `Window` + `Surface`, under nearly every class). Here a
+//! (with `GraphicWindow`, `Window` + `Buffer`, under nearly every class). Here a
 //! window is an entry of `InterfaceState::windows`: its `Window` base, and
 //! its `Class`, one variant per original class, whose struct holds the
 //! class's data past the base: its primary base's part as its first field
@@ -26,7 +26,7 @@ use std::marker::PhantomData;
 use std::ops::{Index, IndexMut};
 
 use crate::engine::form::Window;
-use crate::picker::{Picker, PickerClass, PickerEntry, PickerRef, Pickers};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxEntry, ComboBoxRef, ComboBoxes};
 
 pub use crate::classes::{Class, ClassId};
 
@@ -158,12 +158,12 @@ pub struct Windows {
 	/// The pickers (`crate::picker`), whose windows are this arena's: a
 	/// window class that holds pickers by value makes them in its `zeroed`
 	/// (`make_picker`), as it makes the windows it holds.
-	pub pickers: Pickers,
+	pub pickers: ComboBoxes,
 	/// The pickers that each window holds by value, made by its class's
 	/// `zeroed`, which are freed with it.
-	held_pickers: std::collections::HashMap<WindowId, Vec<PickerRef>>,
+	held_pickers: std::collections::HashMap<WindowId, Vec<ComboBoxRef>>,
 	/// The pickers made by the `zeroed`s now running, the innermost last.
-	making: Vec<Vec<PickerRef>>,
+	making: Vec<Vec<ComboBoxRef>>,
 }
 
 impl Windows {
@@ -205,9 +205,9 @@ impl Windows {
 	/// before the picker's constructor runs: its windows first, then the
 	/// picker. One made by a window class's `zeroed` is that window's, and
 	/// is freed with it; any other is its maker's to free (`free_picker`).
-	pub fn make_picker(&mut self, es: &mut EngineState, class: PickerClass) -> PickerRef {
-		let picker = Picker::zeroed(self, es);
-		let made = self.pickers.insert(PickerEntry { picker, class });
+	pub fn make_picker(&mut self, es: &mut EngineState, class: ComboBoxClass) -> ComboBoxRef {
+		let picker = ComboBox::zeroed(self, es);
+		let made = self.pickers.insert(ComboBoxEntry { picker, class });
 		if let Some(holder) = self.making.last_mut() {
 			holder.push(made);
 		}
@@ -216,7 +216,7 @@ impl Windows {
 
 	/// The picker's storage freed, with the windows it holds by value, after
 	/// its destructor ran.
-	pub fn free_picker(&mut self, es: &mut EngineState, picker: PickerRef) {
+	pub fn free_picker(&mut self, es: &mut EngineState, picker: ComboBoxRef) {
 		let entry = self.pickers.remove(picker);
 		let mut embedded = Vec::new();
 		entry.picker.embedded(&mut embedded);

@@ -2,26 +2,26 @@
 //! technology.
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_game::city::CityRef;
 
-use crate::advisor_base::Advisor;
-use crate::controls::Button;
+use crate::advisor_base::AdvisorChild;
+use crate::controls::FlatButton;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// A tech row's pointer to the rows it is one of: the tech tree's own
-/// (`TechTree::rows`), which `tech_row_queue` walks by the prerequisites.
+/// (`TechChooser::rows`), which `tech_display_select` walks by the prerequisites.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TreeRows;
 civ3_base::pointer_layout!(TreeRows);
 
-/// `civ3::ui::TechRow`, 0x18 bytes: a tech's row of the tree.
+/// `TechDisplay`, 0x18 bytes: a tech's row of the tree.
 #[derive(Fields, Clone, Copy, Debug, Default)]
 #[save(none)]
-pub struct TechRow {
+pub struct TechDisplay {
 	/// 0x00, not on the chart of the era shown
 	pub off_chart: u8,
 	/// 0x01
@@ -42,19 +42,19 @@ pub struct TechRow {
 	pub tech: u32,
 }
 
-/// A player's research goals (`Player::research_goals`), which the tree
+/// A player's research goals (`Leader::research_goals`), which the tree
 /// keeps a pointer to: the player's index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PlayerRing(pub i32);
-civ3_base::pointer_layout!(PlayerRing);
+pub struct PlayerTechQueue(pub i32);
+civ3_base::pointer_layout!(PlayerTechQueue);
 
-/// `civ3::ui::TechTree` (vtable tech_tree_vtable, 0x0066f420; its surface's
-/// tech_tree_part_vtable, 0x0066f408), 0x33ec bytes.
+/// `TechChooserWin` (vtable tech_chooser_vtable, 0x0066f420; its surface's
+/// tech_chooser_part_vtable, 0x0066f408), 0x33ec bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct TechTree {
+pub struct TechChooser {
 	#[hash(skip)]
-	pub advisor: Advisor,
+	pub advisor: AdvisorChild,
 	/// 0x05b8, set once the spy has stolen
 	pub stole: u8,
 	/// 0x05b9, #TECH_BUTTON_LABELS: each era button's text and tooltip
@@ -71,13 +71,13 @@ pub struct TechTree {
 	pub era: u32,
 	/// 0x12e8, the previous era's and the next's
 	#[hash(skip)]
-	pub era_buttons: [Embedded<Button>; 2],
+	pub era_buttons: [Embedded<FlatButton>; 2],
 	/// 0x2090
 	#[hash(skip)]
-	pub close: Embedded<Button>,
+	pub close: Embedded<FlatButton>,
 	/// 0x2764
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 7],
+	pub fonts: [Option<FontRef>; 7],
 	/// 0x2780, the player whose tree it shows, or none (technology_victim)
 	pub shown_player: u32,
 	/// 0x2784
@@ -105,26 +105,29 @@ pub struct TechTree {
 	pub boxes: [Held<Sprite>; 64],
 	/// 0x33e4, operator new's, a row per tech
 	#[hash(skip)]
-	pub rows: Option<Vec<TechRow>>,
+	pub rows: Option<Vec<TechDisplay>>,
 	/// 0x33e8, the shown player's research goals
 	#[hash(skip)]
-	pub ring: Option<PlayerRing>,
+	pub tech_queue: Option<PlayerTechQueue>,
 }
 
-impl TechTree {
+impl TechChooser {
 	pub const SIZE: u32 = 0x33ec;
 }
 
-impl WindowClass for TechTree {
-	const CLASS: ClassId = ClassId::TechTree;
+impl WindowClass for TechChooser {
+	const CLASS: ClassId = ClassId::TechChooser;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let era_buttons = [windows.make::<Button>(es), windows.make::<Button>(es)];
-		let close = windows.make::<Button>(es);
+		let era_buttons = [
+			windows.make::<FlatButton>(es),
+			windows.make::<FlatButton>(es),
+		];
+		let close = windows.make::<FlatButton>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let nav_sprites = std::array::from_fn(|_| sprite());
 		let boxes = std::array::from_fn(|_| sprite());
 		Self {
-			advisor: Advisor::zeroed(windows, es),
+			advisor: AdvisorChild::zeroed(windows, es),
 			stole: 0,
 			labels: [FixedString::new(); 4],
 			tip: FixedString::new(),
@@ -145,7 +148,7 @@ impl WindowClass for TechTree {
 			nav_sprites,
 			boxes,
 			rows: None,
-			ring: None,
+			tech_queue: None,
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {

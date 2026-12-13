@@ -14,7 +14,7 @@ use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::text::text_fields::text_close;
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::image_strings::{
 	STR_HOLIDAY_UNIT_FOLDERS_0, STR_HOLIDAY_UNIT_FOLDERS_1, STR_HOLIDAY_UNIT_FOLDERS_2,
 	STR_HOLIDAY_UNIT_FOLDERS_3,
@@ -73,7 +73,8 @@ fn ini_path(out: &mut [u8], folder: &[u8]) {
 /// with its path in `out`.
 fn holiday_for(cx: &mut Cx<'_>, t: i32, out: &mut [u8]) -> Option<&'static [u8]> {
 	let r#type = scenario::unit_type(cx.gs, t);
-	if !r#type.has_ability(UnitType::KING as i32) && !r#type.has_ability(UnitType::FLAG_UNIT as i32)
+	if !r#type.has_ability(UnitPrototype::KING as i32)
+		&& !r#type.has_ability(UnitPrototype::FLAG_UNIT as i32)
 	{
 		return None;
 	}
@@ -309,7 +310,7 @@ mod tests {
 			entries
 				.iter()
 				.map(|e| {
-					let mut t = UnitType::default();
+					let mut t = UnitPrototype::default();
 					t.civilopedia_entry.assign(e);
 					t
 				})

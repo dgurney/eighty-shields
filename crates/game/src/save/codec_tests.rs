@@ -15,17 +15,17 @@ use civ3_core::hash::{FNV_BASIS, fnv1a64};
 use civ3_engine::state::EngineState;
 
 use crate::city::{
-	BITMAP_BLOCK, BitmapAt, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK, City, CityBuildingsOf,
+	BITMAP_BLOCK, BitmapAt, BuildingInfoOf, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK, City,
 };
 use crate::engine::dataio::{self, BlockOwner, DataIO, DataIOBase};
-use crate::game::{Date, DateAt, Game};
+use crate::game::{DateAt, Game, GameDate};
 use crate::map::{CONTINENT_BLOCK, Continent};
-use crate::net::mp_object::{MpObject, TheMpObject};
+use crate::net::civ3_peer::{Civ3Peer, TheCiv3Peer};
 use crate::palace::{PALACE_BLOCK, Palace, PalaceAt};
-use crate::player::{CULTURE_BLOCK, CultureOf, ESPIONAGE_BLOCK, EspionageOf, Player};
-use crate::replay::Replay;
+use crate::player::{CULTURE_BLOCK, CultureOf, ESPIONAGE_BLOCK, EspionageOf, Leader};
+use crate::replay::ReplaySystem;
 use crate::save::TempFile;
-use crate::score::History;
+use crate::score::Histograph;
 use crate::state::{Cx, GameState};
 use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuilding};
 use crate::tutorial::{TUTORIAL_BLOCK, TheTutorial};
@@ -286,9 +286,9 @@ fn game_record(e: &Expected, data: &[u8]) {
 	gs.save_minor = load(data, 0xa);
 	gs.game.io = base(vtable!(GAME_VTABLE), b"GAME");
 	for date in [DateAt::Game, DateAt::PlagueStart, DateAt::PlagueChecked] {
-		*date.date(&mut gs) = Date::new(&gs, BlockOwner::Frame, 0);
+		*date.date(&mut gs) = GameDate::new(&gs, BlockOwner::Frame, 0);
 	}
-	gs.game.plague.io = base(vtable!(PLAGUE_VTABLE), b"PLGI");
+	gs.game.plague.io = base(vtable!(PLAGUE_INFO_VTABLE), b"PLGI");
 	let record = &data[e.game..e.console];
 	let header = 8 + 0x350;
 	let continents: i32 = load(
@@ -342,7 +342,7 @@ fn game_record(e: &Expected, data: &[u8]) {
 		at += cut(n);
 		v
 	};
-	g.per_tech_1 = Some(take(e.techs));
+	g.players_with_tech = Some(take(e.techs));
 	g.wonder_cities = Some(take(e.buildings));
 	let built = record[at..at + e.buildings as usize].to_vec();
 	at += e.buildings as usize;
@@ -352,11 +352,11 @@ fn game_record(e: &Expected, data: &[u8]) {
 		at += cut(n);
 		v
 	};
-	g.building_kinds = Some(take(e.buildings));
-	g.building_kinds_often = Some(take(e.buildings));
-	g.unit_type_kinds = Some(take(e.unit_types));
-	g.unit_type_kinds_often = Some(take(e.unit_types));
-	g.tech_kinds = Some(take(e.techs));
+	g.building_governor_flags = Some(take(e.buildings));
+	g.building_governor_flags_often = Some(take(e.buildings));
+	g.unit_governor_flags = Some(take(e.unit_types));
+	g.unit_governor_flags_often = Some(take(e.unit_types));
+	g.tech_governor_flags = Some(take(e.techs));
 	assert_eq!(at, arrays_at + arrays);
 	let mut out = vec![0u8; record.len()];
 	assert_eq!(Game::write(&mut cx, &mut out) as usize, record.len());
@@ -373,19 +373,19 @@ fn game_record(e: &Expected, data: &[u8]) {
 fn history_record(e: &Expected, data: &[u8]) {
 	let (_es, mut gs) = state();
 	gs.game.flags = load(data, e.game + 8 + 8);
-	gs.history.io = base(vtable!(HISTORY_VTABLE), b"HIST");
+	gs.history.io = base(vtable!(HISTOGRAPH_VTABLE), b"HIST");
 	let record = &data[e.history..e.tutorial];
 	assert_eq!(
-		History::read(&mut gs, record) as usize,
+		Histograph::read(&mut gs, record) as usize,
 		record.len(),
 		"{}: HIST read",
 		e.name
 	);
 	let mut out = vec![0u8; record.len()];
-	assert_eq!(History::write(&mut gs, &mut out) as usize, record.len());
+	assert_eq!(Histograph::write(&mut gs, &mut out) as usize, record.len());
 	assert!(out == record, "{}: HIST", e.name);
 	assert_eq!(
-		History::record_size(&mut gs) as usize,
+		Histograph::record_size(&mut gs) as usize,
 		record.len(),
 		"{}: HIST's size",
 		e.name
@@ -401,17 +401,20 @@ const EMPTY_RPLT: [u8; 17] = [
 /// turn, as a reloaded save has them.
 fn replay_record(e: &Expected, data: &[u8]) {
 	let (_es, mut gs) = state();
-	Replay::construct(&mut gs);
+	ReplaySystem::construct(&mut gs);
 	let record = &data[e.replay..e.netq];
 	assert_eq!(
-		Replay::read(&mut gs, record) as usize,
+		ReplaySystem::read_data(&mut gs, record) as usize,
 		record.len(),
 		"{}: RPLS read",
 		e.name
 	);
 	let mut out = vec![0u8; record.len() + EMPTY_RPLT.len()];
-	assert_eq!(Replay::write(&mut gs, &mut out) as usize, out.len());
-	assert_eq!(Replay::record_size(&mut gs) as usize, out.len());
+	assert_eq!(
+		ReplaySystem::write_data(&mut gs, &mut out) as usize,
+		out.len()
+	);
+	assert_eq!(ReplaySystem::total_data_size(&mut gs) as usize, out.len());
 	assert_eq!(&out[..4], &record[..4]);
 	assert_eq!(load::<i32>(&out, 4), load::<i32>(record, 4) + 1);
 	assert_eq!(&out[8..8 + EMPTY_RPLT.len()], &EMPTY_RPLT[..]);
@@ -461,7 +464,7 @@ fn base_records(e: &Expected, data: &[u8]) {
 		at += round_trip(&mut cx, &mut PalaceAt(i as i32), &data[at..], "PALV");
 	}
 	assert_eq!(at, e.history);
-	cx.gs.tutorial.io = base(vtable!(TUTORIAL_VTABLE), b"TUTR");
+	cx.gs.tutorial.io = base(vtable!(CIV3_TUTORIAL_VTABLE), b"TUTR");
 	cx.gs
 		.tutorial
 		.io
@@ -517,21 +520,21 @@ fn base_records(e: &Expected, data: &[u8]) {
 
 	// The network object's record: its read is the base's, which its slot
 	// hands the record's bytes.
-	const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
+	const CIV3_PEER_BLOCK: SavedRange = saved!(Civ3Peer, "turn_slice", "progress_to");
 	let tag: [u8; 4] = data[e.peer..e.peer + 4].try_into().unwrap();
-	cx.gs.mp_object.io = base(vtable!(MP_OBJECT_VTABLE), &tag);
+	cx.gs.mp_peer.io = base(vtable!(CIV3_PEER_VTABLE), &tag);
 	cx.gs
-		.mp_object
+		.mp_peer
 		.io
-		.set_block_of(BlockOwner::Global(globals::MP_OBJECT), &MP_OBJECT_BLOCK);
+		.set_block_of(BlockOwner::Global(globals::CIV3_PEER), &CIV3_PEER_BLOCK);
 	let record = &data[e.peer..e.buildings_at[0]];
 	assert_eq!(
-		dataio::read(&mut TheMpObject, &mut cx, record) as usize,
+		dataio::read(&mut TheCiv3Peer, &mut cx, record) as usize,
 		record.len()
 	);
 	let mut out = vec![0u8; record.len()];
 	assert_eq!(
-		DataIO::write(&mut TheMpObject, &mut cx, &mut out) as usize,
+		DataIO::write(&mut TheCiv3Peer, &mut cx, &mut out) as usize,
 		record.len()
 	);
 	assert!(out == record, "{}: the network object's record", e.name);
@@ -545,24 +548,24 @@ fn base_records(e: &Expected, data: &[u8]) {
 	cx.gs.players[0].culture.io = base(vtable!(CULTURE_VTABLE), b"CULT");
 	cx.gs.players[0].culture.io.set_block_in(
 		player,
-		original_offset!(Player, "culture"),
+		original_offset!(Leader, "culture"),
 		&CULTURE_BLOCK,
 	);
 	let found = records_of(data, nested.clone(), b"CULT", CULTURE_BLOCK.size());
-	assert!(found.len() >= Player::COUNT as usize, "{}: CULT", e.name);
+	assert!(found.len() >= Leader::COUNT as usize, "{}: CULT", e.name);
 	for at in found {
 		round_trip(&mut cx, &mut CultureOf(0), &data[at..], "CULT");
 	}
 	let espionage = &mut cx.gs.players[0].diplomat_espionage;
-	espionage.io = base(vtable!(ESPIONAGE_VTABLE_1), b"ESPN");
+	espionage.io = base(vtable!(DIPLOMAT_VTABLE), b"ESPN");
 	espionage.io.set_block_in(
 		player,
-		original_offset!(Player, "diplomat_espionage"),
+		original_offset!(Leader, "diplomat_espionage"),
 		&ESPIONAGE_BLOCK,
 	);
 	let found = records_of(data, nested.clone(), b"ESPN", ESPIONAGE_BLOCK.size());
 	assert!(
-		found.len() >= 2 * Player::COUNT as usize,
+		found.len() >= 2 * Leader::COUNT as usize,
 		"{}: ESPN",
 		e.name
 	);
@@ -576,7 +579,7 @@ fn base_records(e: &Expected, data: &[u8]) {
 	}
 
 	let city = cx.gs.cities.insert(City::default());
-	let founded = Date::new(cx.gs, BlockOwner::Frame, 0);
+	let founded = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 	let c = &mut cx.gs.cities[city];
 	c.founded = founded;
 	c.improvements.io = base(vtable!(BITMAP_VTABLE), b"BITM");
@@ -585,7 +588,7 @@ fn base_records(e: &Expected, data: &[u8]) {
 		original_offset!(City, "improvements"),
 		&BITMAP_BLOCK,
 	);
-	c.buildings.io = base(vtable!(CITY_BUILDINGS_VTABLE), b"BINF");
+	c.buildings.io = base(vtable!(BUILDING_INFO_VTABLE), b"BINF");
 	c.buildings.io.set_block_in(
 		BlockOwner::object(city),
 		original_offset!(City, "buildings"),
@@ -607,7 +610,7 @@ fn base_records(e: &Expected, data: &[u8]) {
 		// The count's record, which the city's own write follows with its
 		// entries.
 		let n = 8 + CITY_BUILDINGS_BLOCK.size() as usize;
-		let mut record = CityBuildingsOf(city);
+		let mut record = BuildingInfoOf(city);
 		assert_eq!(dataio::read(&mut record, &mut cx, &data[at..]) as usize, n);
 		let mut out = vec![0u8; n];
 		assert_eq!(dataio::write(&mut record, &mut cx, &mut out) as usize, n);
@@ -688,11 +691,11 @@ fn read_everything(e: &Expected, data: &[u8]) {
 	let _ = super::save::read_header(&mut gs, data);
 	gs.game.io = base(vtable!(GAME_VTABLE), b"GAME");
 	for date in [DateAt::Game, DateAt::PlagueStart, DateAt::PlagueChecked] {
-		*date.date(&mut gs) = Date::new(&gs, BlockOwner::Frame, 0);
+		*date.date(&mut gs) = GameDate::new(&gs, BlockOwner::Frame, 0);
 	}
-	gs.game.plague.io = base(vtable!(PLAGUE_VTABLE), b"PLGI");
-	gs.history.io = base(vtable!(HISTORY_VTABLE), b"HIST");
-	Replay::construct(&mut gs);
+	gs.game.plague.io = base(vtable!(PLAGUE_INFO_VTABLE), b"PLGI");
+	gs.history.io = base(vtable!(HISTOGRAPH_VTABLE), b"HIST");
+	ReplaySystem::construct(&mut gs);
 	let rest = dataio::rest;
 	let mut ui = Headless::default();
 	let mut cx = Cx {
@@ -715,21 +718,21 @@ fn read_everything(e: &Expected, data: &[u8]) {
 		}
 		at = at.wrapping_add(n);
 	}
-	History::read(cx.gs, rest(data, e.history as u32));
-	cx.gs.tutorial.io = base(vtable!(TUTORIAL_VTABLE), b"TUTR");
+	Histograph::read(cx.gs, rest(data, e.history as u32));
+	cx.gs.tutorial.io = base(vtable!(CIV3_TUTORIAL_VTABLE), b"TUTR");
 	cx.gs
 		.tutorial
 		.io
 		.set_block_of(BlockOwner::Global(globals::TUTORIAL), &TUTORIAL_BLOCK);
 	DataIO::read(&mut TheTutorial, &mut cx, rest(data, e.tutorial as u32));
-	Replay::read(cx.gs, rest(data, e.replay as u32));
-	const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
-	cx.gs.mp_object.io = base(vtable!(MP_OBJECT_VTABLE), b"PEER");
+	ReplaySystem::read_data(cx.gs, rest(data, e.replay as u32));
+	const CIV3_PEER_BLOCK: SavedRange = saved!(Civ3Peer, "turn_slice", "progress_to");
+	cx.gs.mp_peer.io = base(vtable!(CIV3_PEER_VTABLE), b"PEER");
 	cx.gs
-		.mp_object
+		.mp_peer
 		.io
-		.set_block_of(BlockOwner::Global(globals::MP_OBJECT), &MP_OBJECT_BLOCK);
-	dataio::read(&mut TheMpObject, &mut cx, rest(data, e.peer as u32));
+		.set_block_of(BlockOwner::Global(globals::CIV3_PEER), &CIV3_PEER_BLOCK);
+	dataio::read(&mut TheCiv3Peer, &mut cx, rest(data, e.peer as u32));
 	let lists = [
 		(vtable!(COLONY_VTABLE), b"CLNY", e.colonies, e.counts[2]),
 		(

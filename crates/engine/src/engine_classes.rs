@@ -7,9 +7,9 @@
 use civ3_base::Vtable;
 
 use crate::arena::Arena;
-use crate::drawing::{DrawingFont, DrawingFontTable, LineRenderer};
+use crate::drawing::{Font, FontFamily, GlSystem};
 use crate::files::{MappedFile, StringPool, TextIndex, TextReader};
-use crate::ini_file::IniFile;
+use crate::ini_file::IniReader;
 use crate::timer::EngineTimer;
 
 impl TextReader {
@@ -32,24 +32,24 @@ impl EngineTimer {
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(TIMER_VTABLE);
 }
 
-impl IniFile {
-	/// ini_file_vtable, 0x00666a9c
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(INI_FILE_VTABLE);
+impl IniReader {
+	/// ini_reader_vtable, 0x00666a9c
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(INI_READER_VTABLE);
 }
 
-impl LineRenderer {
-	/// line_renderer_vtable, 0x006724b4
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(LINE_RENDERER_VTABLE);
+impl GlSystem {
+	/// gl_system_vtable, 0x006724b4
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(GL_SYSTEM_VTABLE);
 }
 
-impl DrawingFont {
+impl Font {
 	/// font_vtable, 0x0066c3fc
 	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(FONT_VTABLE);
 }
 
-impl DrawingFontTable {
-	/// font_table_vtable, 0x0066d520
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(FONT_TABLE_VTABLE);
+impl FontFamily {
+	/// font_family_vtable, 0x0066d520
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(FONT_FAMILY_VTABLE);
 }
 
 impl Arena {

@@ -1,4 +1,4 @@
-//! The setup screen's drawing: the paint (slot 0x58 of mp_session_vtable,
+//! The setup screen's drawing: the paint (slot 0x58 of net_setup_window_vtable,
 //! 0x00486990): the frame, the settings as the host or the others see them,
 //! and the messages; the frame (0x00486a70): the background, the titles and
 //! headings, the game's name, the buttons' texts, the local row's mark and
@@ -9,16 +9,16 @@
 
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::literals::source::STR_ELLIPSIS;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::surface_clip;
@@ -26,9 +26,9 @@ use crate::mp::{
 	draw_sprite, has_local_slot, human_leader, label, leader, line_height, local_slot, offline,
 	session, set_font, set_style, text_width,
 };
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::layer_state::layer_local_id;
-use crate::picker::{Picker, PickerRef};
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::source_literals::MP_SETUP_RULES;
 use crate::state::UiCx;
 
@@ -65,7 +65,7 @@ fn spread(cx: &mut UiCx<'_>, id: WindowId) {
 
 fn text_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let t = text(cx, id);
-	Surface::draw_text(
+	Buffer::draw_text(
 		cx,
 		SurfaceAt::Form(id),
 		&t,
@@ -77,7 +77,7 @@ fn text_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 
 fn centred(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, width: i32) {
 	let t = text(cx, id);
-	Surface::draw_text_centered(
+	Buffer::draw_text_centered(
 		cx,
 		SurfaceAt::Form(id),
 		&t,
@@ -90,12 +90,12 @@ fn centred(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, width: i32) {
 
 fn in_rect(cx: &mut UiCx<'_>, id: WindowId, mut rect: UiRect) {
 	let t = text(cx, id);
-	Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &t, &mut rect, t.len() as i32);
+	Buffer::draw_text_in_rect(cx, SurfaceAt::Form(id), &t, &mut rect, t.len() as i32);
 }
 
 fn in_box(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32) {
 	let t = text(cx, id);
-	Surface::draw_text_in(
+	Buffer::draw_text_in(
 		cx,
 		SurfaceAt::Form(id),
 		&t,
@@ -108,7 +108,7 @@ fn in_box(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32) {
 }
 
 fn fill(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32, colour: u32) {
-	Form::fill_rect(cx, id, x as u32, y as u32, w as u32, h as u32, colour);
+	GraphicWindow::fill_rect(cx, id, x as u32, y as u32, w as u32, h as u32, colour);
 }
 
 /// The screen's text cut to `room` pixels with "..." after it where it is
@@ -138,7 +138,7 @@ fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 /// Whether this machine's record is found, by the screen player where the
 /// network object does not match machines (its screen player not 0).
 fn found_local_slot(cx: &UiCx<'_>) -> bool {
-	if cx.gs.mp_object.unknown_1c == 0 {
+	if cx.gs.mp_peer.use_network_player_id == 0 {
 		return cx.ui.screen_player() != 0;
 	}
 	let local = layer_local_id(cx);
@@ -152,7 +152,7 @@ fn hosts(cx: &UiCx<'_>) -> bool {
 /// Whether the player's id is among the game's players.
 fn in_game(cx: &UiCx<'_>, player: i32) -> bool {
 	let id = cx.gs.players[player as usize].id as u32;
-	(cx.gs.game.player_bits >> (id & 31)) & 1 != 0
+	(cx.gs.game.active_players >> (id & 31)) & 1 != 0
 }
 
 /// A civilization's name appended, after the AI's mark of each of the
@@ -186,42 +186,42 @@ fn waiting(cx: &UiCx<'_>) -> Vec<u8> {
 
 /// A player's leader's name.
 fn leader_name(cx: &mut UiCx<'_>, player: i32) -> Vec<u8> {
-	Player::leader_name(&mut cx.rules(), player)
+	Leader::leader_name(&mut cx.rules(), player)
 }
 
-fn close(cx: &mut UiCx<'_>, picker: PickerRef) {
-	Picker::close_field(cx, picker);
+fn close(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+	ComboBox::hide(cx, picker);
 }
 
-fn select(cx: &mut UiCx<'_>, picker: PickerRef, choice: i32) {
-	Picker::select(cx, picker, choice);
+fn select(cx: &mut UiCx<'_>, picker: ComboBoxRef, choice: i32) {
+	ComboBox::set_selected_id(cx, picker, choice);
 }
 
-fn reset(cx: &mut UiCx<'_>, picker: PickerRef) {
-	Picker::reset(cx, picker);
+fn reset(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+	ComboBox::show(cx, picker);
 }
 
 fn rect_empty(r: &UiRect) -> bool {
 	r.right <= r.left || r.bottom <= r.top
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// The screen drawn (slot 0x58).
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		set_style(cx, id, BLACK);
-		MpSession::draw_session_frame(cx, id);
+		NetSetupWindow::draw_standard(cx, id);
 		set_font(cx, id, 0xe);
 		let local = local_slot(cx);
 		if !hosts(cx) || cx.ui.net.record(local as u32).ready != 0 {
-			MpSession::draw_settings(cx, id);
+			NetSetupWindow::draw_settings(cx, id);
 		} else {
-			MpSession::draw_host_settings(cx, id);
+			NetSetupWindow::draw_host_settings(cx, id);
 		}
-		MpSession::draw_messages(cx, id);
+		NetSetupWindow::draw_chat(cx, id);
 	}
 
 	/// The frame (0x00486a70).
-	pub fn draw_session_frame(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_standard(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = session(cx, id).background;
 		draw_sprite(cx, background.0, id, 0, 0);
 		set_style(cx, id, BLACK);
@@ -261,7 +261,7 @@ impl MpSession {
 			set_font(cx, id, 0xa);
 			centred(cx, id, 0x3c9, 0x69, 0x18);
 		}
-		let name_lit = hosts(cx) && session(cx, id).unknown_6210f != 0;
+		let name_lit = hosts(cx) && session(cx, id).session_name_hovered != 0;
 		set_style(cx, id, if name_lit { LIT } else { PLAIN });
 		set_font(cx, id, 0x10);
 		let address = cx.ui.net.mp_setup.session_address;
@@ -270,29 +270,29 @@ impl MpSession {
 		centred(cx, id, 0x2e, 0x7b, 0x10a);
 		set_style(cx, id, PLAIN);
 		if hosts(cx) {
-			if session(cx, id).unknown_62101 != 0 {
+			if session(cx, id).launch_hovered != 0 {
 				set_style(cx, id, LIT);
 			}
 			let t = label(cx, 0x188);
 			set_text(cx, id, &t);
-			let r = session(cx, id).unknown_rects[1];
+			let r = session(cx, id).hit_boxes[Self::LAUNCH_BOX];
 			in_rect(cx, id, r);
 		}
 		if session(cx, id).from_save == 0 {
 			set_style(cx, id, PLAIN);
-			if session(cx, id).unknown_62102 != 0 {
+			if session(cx, id).leader_name_hovered != 0 {
 				set_style(cx, id, LIT);
 			}
 			let t = label(cx, 0x7f0);
 			set_text(cx, id, &t);
-			let r = session(cx, id).unknown_rects[0];
+			let r = session(cx, id).hit_boxes[Self::LEADER_NAME_BOX];
 			in_rect(cx, id, r);
 		}
 		set_style(cx, id, BLACK);
 		if !offline(cx) {
 			let own = session(cx, id).own_row;
-			let sprites = session(cx, id).unknown_sprites_25898;
-			if session(cx, id).unknown_62100 != 0 {
+			let sprites = session(cx, id).ready_mark_sprites;
+			if session(cx, id).ready_hovered != 0 {
 				if has_local_slot(cx) && !rect_empty(&own) {
 					fill(
 						cx,
@@ -311,7 +311,7 @@ impl MpSession {
 					let r = cx.ui.net.record(k as u32);
 					(r.kind, r.ready)
 				};
-				let hovered = session(cx, id).unknown_62100 != 0;
+				let hovered = session(cx, id).ready_hovered != 0;
 				if k == local_slot(cx) && hovered {
 					continue;
 				}
@@ -323,20 +323,20 @@ impl MpSession {
 						cx,
 						id,
 						0x3c7,
-						0x79 + MpSession::ROW_HEIGHT * (k - 1) - 2,
+						0x79 + NetSetupWindow::ROW_HEIGHT * (k - 1) - 2,
 						own.right - own.left + 4,
 						own.bottom - own.top + 4,
 						MARK,
 					);
 				}
 				let sprite = if ready != 0 { sprites[2] } else { sprites[0] };
-				let y = 0x79 + MpSession::ROW_HEIGHT * (k - 1);
+				let y = 0x79 + NetSetupWindow::ROW_HEIGHT * (k - 1);
 				draw_sprite(cx, sprite.0, id, 0x3c9, y as u32);
 			}
 		}
-		MpSession::draw_rules(cx, id);
+		NetSetupWindow::draw_rules(cx, id);
 		if human_leader(cx) || (!offline(cx) && session(cx, id).from_save != 0) {
-			MpSession::draw_numbers(cx, id);
+			NetSetupWindow::draw_player_numbers(cx, id);
 		}
 		set_style(cx, id, BLACK);
 	}
@@ -344,7 +344,7 @@ impl MpSession {
 	/// The players' numbers (0x0048a500). The original's loop goes to nine,
 	/// past the eight rows, the ninth's spot the screen's following fields
 	/// (`number_spot`).
-	pub fn draw_numbers(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_player_numbers(cx: &mut UiCx<'_>, id: WindowId) {
 		if has_local_slot(cx) {
 			let local = local_slot(cx);
 			let r = session(cx, id).number_spot(local - 1);
@@ -367,11 +367,15 @@ impl MpSession {
 			}
 			set_style(cx, id, BLACK);
 			let local = local_slot(cx);
-			let (number_lit, rule_row, sprites) = {
+			let (number_lit, number_row, sprites) = {
 				let s = session(cx, id);
-				(s.unknown_62103, s.unknown_73f50, s.unknown_sprites_2591c)
+				(
+					s.own_number_hovered,
+					s.hovered_number_row,
+					s.player_number_sprites,
+				)
 			};
-			let lit_row = (k == local - 1 && number_lit != 0) || k == rule_row;
+			let lit_row = (k == local - 1 && number_lit != 0) || k == number_row;
 			let sprite = if lit_row { sprites[1] } else { sprites[0] };
 			draw_sprite(cx, sprite.0, id, r.left as u32, r.top as u32);
 			let s = session(cx, id);
@@ -391,7 +395,7 @@ impl MpSession {
 			let setup = &cx.gs.scenario.game_setup;
 			(setup.default_victory_conditions, setup.use_default_rules)
 		};
-		let global = cx.ui.mp_session.id;
+		let global = cx.ui.net_setup_window.id;
 		for k in 0..18 {
 			let rule = MP_SETUP_RULES[k as usize] as u32;
 			let row = k % 9 - session(cx, id).rules_scroll;
@@ -418,7 +422,7 @@ impl MpSession {
 			let sprite = if cx.ui.net.mp_setup.rules & rule != 0 {
 				set_style(cx, id, CHECKED);
 				check[2]
-			} else if session(cx, id).unknown_73f44 == k {
+			} else if session(cx, id).hovered_rule == k {
 				set_style(cx, id, LIT);
 				check[1]
 			} else {
@@ -448,7 +452,7 @@ impl MpSession {
 				s.civs.map(|p| p.picker),
 			)
 		};
-		let reset_shown = |cx: &mut UiCx<'_>, p: PickerRef| {
+		let reset_shown = |cx: &mut UiCx<'_>, p: ComboBoxRef| {
 			if cx.ui.windows.pickers[p].picker.enabled != 0 {
 				reset(cx, p);
 			}
@@ -456,11 +460,11 @@ impl MpSession {
 		set_font(cx, id, 0xe);
 		let game = cx.ui.net.mp_setup.clone();
 		let map_loaded = cx.gs.scenario.sections_loaded[1] != 0;
-		let (unknown_ccd, from_save) = {
+		let (use_random_map, from_save) = {
 			let s = session(cx, id);
-			(s.unknown_ccd, s.from_save)
+			(s.use_random_map, s.from_save)
 		};
-		if (!map_loaded || unknown_ccd != 0) && from_save == 0 {
+		if (!map_loaded || use_random_map != 0) && from_save == 0 {
 			select(cx, settings[3], game.world_size);
 			select(cx, settings[4], game.barbarians + 1);
 			select(cx, settings[5], game.landmass);
@@ -746,8 +750,8 @@ impl MpSession {
 		setting(cx, &t, 0x10a);
 		let fixed = |cx: &mut UiCx<'_>| {
 			let s = session(cx, id);
-			let (ccd, from_save) = (s.unknown_ccd, s.from_save);
-			(cx.gs.scenario.sections_loaded[1] != 0 && ccd == 0) || from_save != 0
+			let (use_random_map, from_save) = (s.use_random_map, s.from_save);
+			(cx.gs.scenario.sections_loaded[1] != 0 && use_random_map == 0) || from_save != 0
 		};
 		let chosen = |cx: &UiCx<'_>, value: i32, names: u32| {
 			label(
@@ -1023,18 +1027,18 @@ impl MpSession {
 	/// The messages (0x00492df0), the newest at the foot: each in its
 	/// colour (the default's where it has none), the lines of a message not
 	/// yet measured counted as it is drawn on the last line.
-	pub fn draw_messages(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_chat(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let saved = surface_clip(cx, surface).unwrap_or_default();
 		let field = session(cx, id).chat_field.id;
-		dispatch::refresh(cx, field);
+		dispatch::redraw(cx, field);
 		let f2 = font_get(cx, 0x10, 2);
 		let f1 = font_get(cx, 0x10, 1);
 		let f0 = font_get(cx, 0x10, 0);
 		let es = &*cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_font(es, f0, f1, f2, None);
 		let ring = |v: i32| v % 256;
@@ -1063,7 +1067,7 @@ impl MpSession {
 		};
 		let draw = |cx: &mut UiCx<'_>, m: i32, y: i32| {
 			let t = session(cx, id).messages[m as usize].view().to_vec();
-			Surface::draw_wrapped_at(cx, surface, Some(&t), 0x17e, y, 0x244) as i32
+			Buffer::draw_wrapped_at(cx, surface, Some(&t), 0x17e, y, 0x244) as i32
 		};
 		let lines = session(cx, id).message_lines[k as usize];
 		if lines == -1 {
@@ -1108,6 +1112,6 @@ impl MpSession {
 fn set_clip(cx: &mut UiCx<'_>, id: WindowId, rect: &UiRect) {
 	let rect = *rect;
 	cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-		s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&rect))
+		s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&rect))
 	});
 }

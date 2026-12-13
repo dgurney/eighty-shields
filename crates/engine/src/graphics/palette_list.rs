@@ -3,11 +3,11 @@
 //! with their start-up and exit.
 
 use civ3_base::Handle;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 use civ3_jgl::palette::PaletteHolder;
 
 use crate::arena_list::ArenaList;
-use crate::flc::{Palette, PaletteList, PaletteListItem, PaletteRef, Sprite, SpriteRef};
+use crate::flc::{Civ3Palette, Civ3PaletteRef, PaletteList, PaletteListItem, Sprite, SpriteRef};
 use crate::graphics::drawing::HeldPalette;
 use crate::graphics::surface::delete_palette;
 use crate::list_template;
@@ -29,7 +29,7 @@ impl PaletteList {
 		}
 	}
 
-	/// The list's add, which `Flc::open` and the PCX reader inline: a node
+	/// The list's add, which `FlicAnim::load` and the PCX reader inline: a node
 	/// of `id` and an item, which `fill_item` fills.
 	pub fn add(es: &mut EngineState, id: u32) {
 		let mut list = std::mem::take(&mut es.palette_list.list);
@@ -47,7 +47,7 @@ impl PaletteList {
 	/// The list's slot 0: a new palette made for the item, and left in
 	/// `made`.
 	pub fn fill_item(es: &mut EngineState, item: Handle<PaletteListItem>) {
-		let palette = es.palettes.insert(Palette::new());
+		let palette = es.palettes.insert(Civ3Palette::new());
 		es.palette_items[item].palette = Some(palette);
 		es.palette_list.made = Some(palette);
 	}
@@ -80,7 +80,7 @@ impl PaletteList {
 pub fn palette_manager_shutdown(es: &mut EngineState) {
 	PaletteList::clear(es);
 	if es.jgl.is_some() {
-		Graphsy::release_global_palette(&mut es.jgl_state);
+		JglSystem::close_palette_system(&mut es.jgl_state);
 	}
 }
 
@@ -101,7 +101,7 @@ pub fn palette_manager_init(es: &mut EngineState) {
 		palette: secondary,
 		fields: second,
 	};
-	Graphsy::init_global_palette(
+	JglSystem::init_palette_system(
 		&mut es.jgl_state,
 		Some(primary.cast()),
 		Some(&mut first as &mut dyn PaletteHolder),
@@ -111,8 +111,8 @@ pub fn palette_manager_init(es: &mut EngineState) {
 }
 
 /// The static palette at `palette` constructed in its place.
-fn construct_palette(es: &mut EngineState, palette: PaletteRef) -> PaletteRef {
-	es.palettes[palette] = Palette::new();
+fn construct_palette(es: &mut EngineState, palette: Civ3PaletteRef) -> Civ3PaletteRef {
+	es.palettes[palette] = Civ3Palette::new();
 	palette
 }
 
@@ -123,7 +123,7 @@ pub fn palette_primary_initialize(es: &mut EngineState) {
 
 /// The primary palette (`EngineState::palette_primary`) constructed in its
 /// place.
-pub fn palette_primary_construct(es: &mut EngineState) -> PaletteRef {
+pub fn palette_primary_construct(es: &mut EngineState) -> Civ3PaletteRef {
 	construct_palette(es, es.palette_primary)
 }
 
@@ -132,7 +132,7 @@ pub fn palette_primary_register(es: &mut EngineState) {
 }
 
 pub fn palette_primary_destruct(es: &mut EngineState) {
-	Palette::destruct(es, es.palette_primary);
+	Civ3Palette::destruct(es, es.palette_primary);
 }
 
 pub fn palette_secondary_initialize(es: &mut EngineState) {
@@ -142,7 +142,7 @@ pub fn palette_secondary_initialize(es: &mut EngineState) {
 
 /// The secondary palette (`EngineState::palette_secondary`) constructed in
 /// its place.
-pub fn palette_secondary_construct(es: &mut EngineState) -> PaletteRef {
+pub fn palette_secondary_construct(es: &mut EngineState) -> Civ3PaletteRef {
 	construct_palette(es, es.palette_secondary)
 }
 
@@ -151,7 +151,7 @@ pub fn palette_secondary_register(es: &mut EngineState) {
 }
 
 pub fn palette_secondary_destruct(es: &mut EngineState) {
-	Palette::destruct(es, es.palette_secondary);
+	Civ3Palette::destruct(es, es.palette_secondary);
 }
 
 pub fn palette_list_global_initialize(es: &mut EngineState) {
@@ -211,6 +211,6 @@ pub(crate) fn destruct_sprite(es: &mut EngineState, sprite: SpriteRef) {
 /// The release of the engine state's sprite at `sprite`, likewise.
 pub(crate) fn release_sprite(es: &mut EngineState, sprite: SpriteRef) {
 	let mut s = std::mem::take(&mut es.sprites[sprite]);
-	s.release(es);
+	s.close(es);
 	es.sprites[sprite] = s;
 }

@@ -8,7 +8,7 @@ use civ3_base::{Fields, FixedString, Vtable, fourcc, vtable};
 
 use crate::biq::reader::RecordReader;
 use crate::biq::records::new_block;
-use crate::biq::version::Version;
+use crate::biq::version::ScenarioVersionInfo;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 
@@ -29,11 +29,11 @@ fn entry(array: Option<&[i32]>, i: i32) -> Option<i32> {
 /// The GAME section's object, the scenario's at 0xbc8: no vtable. Its
 /// fields are as in the file but for search_path, which the resolver fills,
 /// and the order: the reader reads gold_for_capture, the flags at 0x1a70 to
-/// 0x1a72, unknown_1b90 and eruption_period late, and a format before 11.19
-/// stops after search_folders. The playable civilizations' two arrays are
-/// the count's, through set_playable_civ_count.
+/// 0x1a72, the plague variation roll, and the eruption period late. Older
+/// formats stop after search_folders. The playable civilization count
+/// determines the length of both arrays.
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct GameSetup {
+pub struct ScenarioGameInfo {
 	/// 0x0000, 1 from reset
 	pub use_default_rules: i32,
 	/// 0x0004, 1 from reset
@@ -117,7 +117,7 @@ pub struct GameSetup {
 	/// 0x1a71, from a dword in the older format
 	pub map_visible: u8,
 	/// 0x1a72, 0 for the older format and where the record ends before it
-	pub unknown_1a72: u8,
+	pub is_scenario: u8,
 	/// 0x1a73, "Black Death" from reset
 	pub plague_name: FixedString<260>,
 	/// 0x1b77
@@ -134,10 +134,10 @@ pub struct GameSetup {
 	pub plague_grace_period: i32,
 	/// 0x1b8c, 1 from reset
 	pub plague_max_occurrences: i32,
-	/// 0x1b90, -1 from reset
-	pub unknown_1b90: i32,
-	/// 0x1b94
-	pub unknown_1b94: i32,
+	/// 0x1b90, -1 until the first plague check. The start date uses a separate draw.
+	pub plague_variation_roll: i32,
+	/// 0x1b94, 0 excludes the scenario from the campaign record
+	pub campaign: i32,
 	/// 0x1b98, its file's stem from the load sequence at 0x0059afa2
 	pub scenario_name: FixedString<260>,
 	/// 0x1c9c
@@ -157,7 +157,7 @@ pub struct GameSetup {
 
 /// The playable civilizations' and their alliances' arrays after the
 /// record's other fields, as many as the count.
-impl Visit for GameSetup {
+impl Visit for ScenarioGameInfo {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -173,12 +173,11 @@ impl Visit for GameSetup {
 	}
 }
 
-impl GameSetup {
+impl ScenarioGameInfo {
 	pub const TAG: u32 = fourcc(b"GAME");
 
-	/// The bit of `rules` that the loader sets for a scenario before 12.08
-	/// [what it enables: not known].
-	pub const ADDED_IN_12_08: u32 = 0x40000;
+	/// Scenarios from before 12.08 allow scientific leaders by default.
+	pub const SCIENTIFIC_LEADERS: u32 = 0x40000;
 
 	/// The constructor: no arrays, not in fantasy mode, then the reset.
 	pub fn new() -> Self {
@@ -241,7 +240,7 @@ impl GameSetup {
 		self.city_conquest_vp = 100;
 		self.victory_location_vp = 25;
 		self.capture_special_unit_vp = 1000;
-		self.unknown_1a72 = 0;
+		self.is_scenario = 0;
 		self.gold_for_capture = 0;
 		self.search_folders.assign_padded(b"");
 		self.alliance_names = Default::default();
@@ -258,8 +257,8 @@ impl GameSetup {
 		self.plague_name.assign_n(STR_BLACK_DEATH, 0x103);
 		self.plague_grace_period = 1;
 		self.plague_max_occurrences = 1;
-		self.unknown_1b90 = -1;
-		self.unknown_1b94 = 0;
+		self.plague_variation_roll = -1;
+		self.campaign = 0;
 		// An inlined strcpy: the string and its NUL, and nothing after them.
 		self.scenario_name.assign(STR_UNKNOWN);
 		self.retain_culture = 0;
@@ -273,10 +272,9 @@ impl GameSetup {
 	/// the playable civilizations reallocated by the setter from the count
 	/// in the file, the timescale and the folders, then for a version above
 	/// 11.19 the rest of Conquests' fields, mostly alone, in the file's
-	/// order, else one dword for map_visible. unknown_1a72 is cleared where
-	/// the record ends before it, eruption_period 5000 where it or
-	/// unknown_1b90 is missing. What is left of the length is kept in the
-	/// file's argument slot, which the length is read into.
+	/// order, else one dword for map_visible. A missing scenario flag defaults
+	/// to zero. A missing eruption period or plague variation roll makes the
+	/// eruption period default to 5000.
 	pub fn read(&mut self, file: &mut CrtFile, version_bits: u32) {
 		let mut r = RecordReader::new(file, 0);
 		r.read_length();
@@ -308,7 +306,7 @@ impl GameSetup {
 			&& r.field_of(&mut self.time_units_per_turn);
 		r.field_of(&mut self.search_folders);
 		// The newer format for a greater version, and for a NaN too.
-		if Version::from_float(f32::from_bits(version_bits)).at_most(11.19) {
+		if ScenarioVersionInfo::from_float(f32::from_bits(version_bits)).at_most(11.19) {
 			if r.left() >= 4 {
 				// The older format's dword is read into the version's
 				// argument slot: a file that ends inside it leaves the
@@ -317,7 +315,7 @@ impl GameSetup {
 				r.field_of(&mut visible);
 				self.map_visible = u8::from(visible != 0);
 			}
-			self.unknown_1a72 = 0;
+			self.is_scenario = 0;
 			self.eruption_period = 5000;
 			r.finish();
 			return;
@@ -340,8 +338,8 @@ impl GameSetup {
 			&& r.field_of(&mut self.victory_location_vp)
 			&& r.field_of(&mut self.capture_special_unit_vp)
 			&& r.field_of(&mut self.fantasy_mode);
-		if !r.field_of(&mut self.unknown_1a72) {
-			self.unknown_1a72 = 0;
+		if !r.field_of(&mut self.is_scenario) {
+			self.is_scenario = 0;
 		}
 		r.field_of(&mut self.alliance_names);
 		r.field_of(&mut self.alliance_wars);
@@ -354,13 +352,13 @@ impl GameSetup {
 			&& r.field_of(&mut self.plague_strength)
 			&& r.field_of(&mut self.plague_grace_period)
 			&& r.field_of(&mut self.plague_max_occurrences)
-			&& r.field_of(&mut self.unknown_1b94);
+			&& r.field_of(&mut self.campaign);
 		r.field_of(&mut self.scenario_name);
 		r.field_of(&mut self.respawn_flag_units);
 		r.field_of(&mut self.capture_any_flag);
 		r.field_of(&mut self.gold_for_capture);
 		let _ = r.field_of(&mut self.map_visible) && r.field_of(&mut self.retain_culture);
-		if !(r.field_of(&mut self.unknown_1b90) && r.field_of(&mut self.eruption_period)) {
+		if !(r.field_of(&mut self.plague_variation_roll) && r.field_of(&mut self.eruption_period)) {
 			self.eruption_period = 5000;
 		}
 		let _ = r.field_of(&mut self.mp_base_time)
@@ -451,7 +449,7 @@ impl GameSetup {
 		w.one_field(&self.victory_location_vp);
 		w.one_field(&self.capture_special_unit_vp);
 		w.one_field(&self.fantasy_mode);
-		w.one_field(&self.unknown_1a72);
+		w.one_field(&self.is_scenario);
 		w.one_field(&self.alliance_names);
 		w.one_field(&self.alliance_wars);
 		w.one_field(&self.alliance_victory_type);
@@ -463,14 +461,14 @@ impl GameSetup {
 		w.one_field(&self.plague_strength);
 		w.one_field(&self.plague_grace_period);
 		w.one_field(&self.plague_max_occurrences);
-		w.one_field(&self.unknown_1b94);
+		w.one_field(&self.campaign);
 		w.one_field(&self.scenario_name);
 		w.one_field(&self.respawn_flag_units);
 		w.one_field(&self.capture_any_flag);
 		w.one_field(&self.gold_for_capture);
 		w.one_field(&self.map_visible);
 		w.one_field(&self.retain_culture);
-		w.one_field(&self.unknown_1b90);
+		w.one_field(&self.plague_variation_roll);
 		w.one_field(&self.eruption_period);
 		w.one_field(&self.mp_base_time);
 		w.one_field(&self.mp_city_time);
@@ -520,10 +518,10 @@ pub struct Rules {
 	pub fortress_defence_bonus: i32,
 	/// 0x08c
 	pub citizens_per_happy_face: i32,
-	/// 0x090, nothing resets it
-	pub unknown_90: i32,
-	/// 0x094, nothing resets it
-	pub unknown_94: i32,
+	/// 0x090 and 0x094. The original BIC has 50 and 2. Rules::load
+	/// reads two separate words, so a short record can contain just one.
+	/// No game rule uses them and Rules::init leaves both intact.
+	pub legacy_after_happy_faces: [i32; 2],
 	/// 0x098
 	pub forest_shields: i32,
 	/// 0x09c
@@ -550,8 +548,9 @@ pub struct Rules {
 	pub spaceship_part_count: i32,
 	/// 0x0c8
 	pub starting_treasury: i32,
-	/// 0x0cc, nothing resets it
-	pub unknown_cc: i32,
+	/// 0x0cc, 16 in the original BIC. Like the two words at 0x090,
+	/// this survives a rules reset and is only passed through the file.
+	pub legacy_after_treasury: i32,
 	/// 0x0d0
 	pub food_per_citizen: i32,
 	/// 0x0d4
@@ -635,8 +634,7 @@ impl Rules {
 		r
 	}
 
-	/// reset(): the defaults of the rules, nothing allocated. Leaves
-	/// unknown_90, unknown_94 and unknown_cc.
+	/// Reset the active rules without overwriting the three legacy words.
 	pub fn reset(&mut self) {
 		self.unread = 0;
 		self.default_difficulty = 0;
@@ -738,8 +736,8 @@ impl Rules {
 			&& r.field_of(&mut self.shield_cost_in_gold)
 			&& r.field_of(&mut self.fortress_defence_bonus)
 			&& r.field_of(&mut self.citizens_per_happy_face)
-			&& r.field_of(&mut self.unknown_90)
-			&& r.field_of(&mut self.unknown_94)
+			&& r.field_of(&mut self.legacy_after_happy_faces[0])
+			&& r.field_of(&mut self.legacy_after_happy_faces[1])
 			&& r.field_of(&mut self.forest_shields)
 			&& r.field_of(&mut self.shield_value_in_gold)
 			&& r.field_of(&mut self.citizen_value_in_shields)
@@ -752,7 +750,7 @@ impl Rules {
 			&& r.field_of(&mut self.air_intercept_chance)
 			&& r.field_of(&mut self.stealth_intercept_chance)
 			&& r.field_of(&mut self.starting_treasury)
-			&& r.field_of(&mut self.unknown_cc)
+			&& r.field_of(&mut self.legacy_after_treasury)
 			&& r.field_of(&mut self.food_per_citizen)
 			&& r.field_of(&mut self.river_defence_bonus)
 			&& r.field_of(&mut self.hurry_turn_penalty)
@@ -811,8 +809,8 @@ impl Rules {
 		w.one_field(&self.shield_cost_in_gold);
 		w.one_field(&self.fortress_defence_bonus);
 		w.one_field(&self.citizens_per_happy_face);
-		w.one_field(&self.unknown_90);
-		w.one_field(&self.unknown_94);
+		w.one_field(&self.legacy_after_happy_faces[0]);
+		w.one_field(&self.legacy_after_happy_faces[1]);
 		w.one_field(&self.forest_shields);
 		w.one_field(&self.shield_value_in_gold);
 		w.one_field(&self.citizen_value_in_shields);
@@ -825,7 +823,7 @@ impl Rules {
 		w.one_field(&self.air_intercept_chance);
 		w.one_field(&self.stealth_intercept_chance);
 		w.one_field(&self.starting_treasury);
-		w.one_field(&self.unknown_cc);
+		w.one_field(&self.legacy_after_treasury);
 		w.one_field(&self.food_per_citizen);
 		w.one_field(&self.river_defence_bonus);
 		w.one_field(&self.hurry_turn_penalty);
@@ -889,7 +887,7 @@ mod tests {
 
 	#[test]
 	fn playable_civilizations() {
-		let mut g = GameSetup::new();
+		let mut g = ScenarioGameInfo::new();
 		assert!(g.is_playable(3) && !g.has_alliances());
 		assert_eq!(g.scenario_name.view(), b"Unknown");
 		g.set_playable_civ_count(2);

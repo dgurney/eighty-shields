@@ -4,7 +4,7 @@
 
 use civ3_engine::state::EngineState;
 
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{GameState, player_mut};
 
 const EXPECTED_GOLD: &str = include_str!("expected_gold.txt");
@@ -33,7 +33,15 @@ fn gold_makeweights_match_expected() {
 					q.gold_key = treasury / 3;
 					q.gold_rest = treasury - treasury / 3;
 					let (mut g, mut h, mut n) = (-1, have, need);
-					Player::ai_add_gold(&mut gs, 2, &mut g, &mut h, &mut n, round != 0, false);
+					Leader::ai_sweeten_deal_with_gold(
+						&mut gs,
+						2,
+						&mut g,
+						&mut h,
+						&mut n,
+						round != 0,
+						false,
+					);
 					put(
 						&mut s,
 						format_args!(
@@ -60,7 +68,7 @@ fn markups_match_expected() {
 		for value in values {
 			for haggle in 0..2 {
 				gs.game.difficulty = difficulty;
-				let v = Player::ai_adjust_value(&mut gs, 1, 2, value, haggle != 0, false);
+				let v = Leader::ai_diplo_factor(&mut gs, 1, 2, value, haggle != 0, false);
 				put(
 					&mut s,
 					format_args!(

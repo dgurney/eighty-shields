@@ -1,18 +1,18 @@
 //! The marks drawn beside a unit on the map: its strength bar, its moves'
 //! light and the lines of the units stacked with it.
 
-use civ3_engine::pcx::{Clip, SurfaceOwner};
-use civ3_game::biq::unit_type::UnitType;
+use civ3_engine::pcx::{BufferOwner, Clip};
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::game::{Game, clamp_int};
 use civ3_game::state::find_unit;
 use civ3_game::unit::{Unit, UnitRef};
 
 use crate::engine::form::SurfaceAt;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::map::map_renderer::with_engine_sprite;
 use crate::state::UiCx;
 
-/// The colours are RGB555's: the original asks jgl's IsRGB565, which
+/// The colours are RGB555's: the original asks `JGLSys::screen_mask`, which
 /// answers 0 (jgl's surface format). The top bit makes each a colour, not a
 /// palette index.
 const BLACK: u32 = 0x8000_0000;
@@ -35,7 +35,7 @@ pub fn unit_draw_moves_led(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, x:
 			== cx
 				.ui
 				.windows
-				.part::<MainScreen>(cx.ui.main_screen.id)
+				.part::<Console>(cx.ui.console.id)
 				.screen_player
 	};
 	let led = |cx: &mut UiCx<'_>, k: usize| {
@@ -79,14 +79,15 @@ pub fn unit_draw_health_bar(
 ) {
 	let army = |cx: &UiCx<'_>| {
 		let container = cx.gs.units[u].container;
-		find_unit(cx.gs, container).filter(|&a| Unit::has_ability(cx.gs, a, UnitType::ARMY as i32))
+		find_unit(cx.gs, container)
+			.filter(|&a| Unit::has_ability(cx.gs, a, UnitPrototype::ARMY as i32))
 	};
 	if army(cx).is_some() {
 		return;
 	}
 	let r#type = cx.gs.units[u].r#type;
 	let entry = civ3_game::state::scenario::unit_type(cx.gs, r#type).civilopedia_entry;
-	if !Game::has_setup_kind(cx.gs, 2) && entry.view() == SHIFTED_TYPE {
+	if !Game::is_mod(cx.gs, 2) && entry.view() == SHIFTED_TYPE {
 		x -= 4;
 	}
 	let most = Unit::max_hit_points(cx.gs, u);
@@ -137,12 +138,13 @@ pub fn unit_draw_health_bar(
 			let unit = &cx.gs.units[u];
 			let t = civ3_game::state::map::tile_at(cx.gs, unit.x, unit.y);
 			!cx.gs.tiles[t].is_water()
-				&& unit.state == Unit::FORTIFIED
+				&& unit.orders == Unit::FORTIFIED
 				&& Unit::moves_left(cx.gs, u) > 0
 		};
 		let bonus = if let Some(a) = army(cx) {
 			Unit::fortification_bonus(cx.gs, a)
-		} else if civ3_game::state::scenario::unit_type(cx.gs, r#type).unit_class == UnitType::LAND
+		} else if civ3_game::state::scenario::unit_type(cx.gs, r#type).unit_class
+			== UnitPrototype::LAND
 			&& fortified_land(cx)
 		{
 			cx.gs.scenario.rules.fortification_defence_bonus
@@ -152,7 +154,7 @@ pub fn unit_draw_health_bar(
 		if bonus > 0 {
 			let frame = WHITE;
 			cx.with_surface(surface, |calls, s| {
-				s.draw_frame_at(
+				s.draw_box(
 					calls.es(),
 					(bar.left - 1) as u32,
 					(bar.top - 1) as u32,
@@ -182,7 +184,7 @@ pub fn unit_draw_health_bar(
 	let map = &cx.gs.scenario.map;
 	let mut id = if map.in_bounds(ux, uy) {
 		let t = map.tile(cx.gs, map.tile_index(ux, uy));
-		let first = cx.gs.tiles[t].unit();
+		let first = cx.gs.tiles[t].stack_index();
 		cx.gs.tile_units.get(first, &mut next)
 	} else {
 		-1
@@ -192,11 +194,11 @@ pub fn unit_draw_health_bar(
 	}
 	let mut count = 1;
 	let mut slot = next;
-	let screen = cx.ui.main_screen.id;
+	let screen = cx.ui.console.id;
 	while id != -1 {
 		if let Some(other) = find_unit(cx.gs, id)
 			&& other != u
-			&& MainScreen::hides_unit(cx, screen, other) == 0
+			&& Console::hides_unit(cx, screen, other) == 0
 		{
 			count += 1;
 		}
@@ -219,7 +221,7 @@ pub fn unit_draw_health_bar(
 	for k in 0..count.min(8) {
 		let ly = y + 0x1a + 2 * k;
 		cx.with_surface(surface, |calls, s| {
-			s.draw_line(
+			s.line(
 				calls.es(),
 				(x + 5) as u32,
 				ly as u32,

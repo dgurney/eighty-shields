@@ -6,9 +6,10 @@ use civ3_engine::regions::WindowId;
 use civ3_game::net::mp_player;
 
 use crate::mp::{human_leader, offline, session};
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::layer_state::layer_local_id;
-use crate::popup::Popup;
+use crate::net::mp_setup;
+use crate::popup::BasePopup;
 use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
@@ -24,8 +25,8 @@ const STR_MP_TWO_PLAYERS_WITH_SAME_NUMBER: &[u8] = b"MP_TWO_PLAYERS_WITH_SAME_NU
 /// The script's popup of `key` shown on `popup`.
 fn refuse_on(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8]) {
 	let script = cx.ui.script_path.view().to_vec();
-	crate::dispatch::set_script_text(cx, popup, &script, key, -1, None, 0, None);
-	Popup::show(cx, popup, 0, None);
+	crate::dispatch::start_popup(cx, popup, &script, key, -1, None, 0, None);
+	BasePopup::exec(cx, popup, 0, None);
 }
 
 /// The same on the game's popup form.
@@ -39,7 +40,7 @@ fn plays(kind: i32) -> bool {
 }
 
 /// Whether Launch's countdown has run more than 7 s.
-fn launch_timed_out(s: &MpSession) -> bool {
+fn launch_timed_out(s: &NetSetupWindow) -> bool {
 	s.counting_down != 0
 		&& civ3_core::timer::milliseconds().wrapping_sub(s.countdown_began as u32) > 7000
 }
@@ -48,10 +49,10 @@ fn kind(cx: &UiCx<'_>, k: i32) -> i32 {
 	cx.ui.net.record(k as u32).kind
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x00496610) Every machine's setup received, not in a scenario or a
 	/// loaded game, nor within 7 s of Launch (MP_NO_EXIT where `tell`).
-	pub fn check_exit(cx: &mut UiCx<'_>, id: WindowId, tell: u8) -> u8 {
+	pub fn can_exit(cx: &mut UiCx<'_>, id: WindowId, tell: u8) -> u8 {
 		let s = session(cx, id);
 		let mut ok = true;
 		let mut k = 2;
@@ -73,7 +74,7 @@ impl MpSession {
 	}
 
 	/// (0x00493140) Every host ready (MP_NOT_EVERYONE_READY where `tell`).
-	pub fn check_ready(cx: &mut UiCx<'_>, tell: u8) -> bool {
+	pub fn check_all_ready(cx: &mut UiCx<'_>, tell: u8) -> bool {
 		if offline(cx) {
 			return true;
 		}
@@ -89,9 +90,9 @@ impl MpSession {
 		true
 	}
 
-	/// (0x00493c60) No AI in a game of type 2 (MP_NO_AI_IN_TURNLESS).
-	pub fn check_turnless_ai(cx: &mut UiCx<'_>) -> bool {
-		if cx.ui.net.mp_setup.game_type != 2 {
+	/// (0x00493c60) No AI in a turnless game (MP_NO_AI_IN_TURNLESS).
+	pub fn check_valid_ai(cx: &mut UiCx<'_>) -> bool {
+		if cx.ui.net.mp_setup.game_type != mp_setup::TURNLESS {
 			return true;
 		}
 		for k in 2..=8 {
@@ -104,7 +105,7 @@ impl MpSession {
 	}
 
 	/// (0x00493d80) No two players of the same number.
-	pub fn check_numbers(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+	pub fn check_valid_player_numbers(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		if !human_leader(cx) && session(cx, id).from_save == 0 {
 			return true;
 		}
@@ -127,7 +128,7 @@ impl MpSession {
 
 	/// (0x00493cc0) No two players of the same civilization
 	/// (MP_NO_SAME_RACES).
-	pub fn check_races(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+	pub fn check_valid_races(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		if session(cx, id).from_save != 0 {
 			return true;
 		}
@@ -151,7 +152,7 @@ impl MpSession {
 	/// (0x0048dc10) No person's slot in a network game
 	/// (MP_HOTSEAT_PLAYER_IN_NORMAL_GAME), and no other machine in a hotseat
 	/// or e-mail game (MP_OTHER_PLAYERS_CONNECTED).
-	pub fn check_people(cx: &mut UiCx<'_>) -> bool {
+	pub fn check_hotseat_players(cx: &mut UiCx<'_>) -> bool {
 		let popup = popup_form(cx);
 		if !offline(cx) {
 			for k in 1..=8 {
@@ -164,7 +165,7 @@ impl MpSession {
 		}
 		for k in 1..=8 {
 			let mut local = cx.ui.screen_player();
-			if cx.gs.mp_object.unknown_1c != 0 {
+			if cx.gs.mp_peer.use_network_player_id != 0 {
 				local = 0;
 				let mine = layer_local_id(cx);
 				let mut m = 1;
@@ -210,8 +211,8 @@ impl MpSession {
 
 	/// (0x004965a0) Every machine's setup received but by e-mail
 	/// (MP_NO_EXIT).
-	pub fn check_all_received(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		if cx.ui.net.mp_setup.game_type == 4 {
+	pub fn check_load_complete(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		if cx.ui.net.mp_setup.game_type == mp_setup::EMAIL {
 			return 1;
 		}
 		let s = session(cx, id);

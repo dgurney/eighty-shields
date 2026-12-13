@@ -28,7 +28,7 @@ use civ3_base::{original_offset, saved, vtable};
 
 use crate::engine::dataio::{BlockOwner, DataIO, rest};
 use crate::engine::saved_fields::{read_saved_record_in, write_saved_record_in};
-use crate::game::{DateAt, Game, Plague, ThePlague};
+use crate::game::{DateAt, Game, PlagueInfo, ThePlagueInfo};
 use crate::state::{Cx, GameState};
 
 // The save formats whose GAME record is shorter (the module's comment).
@@ -49,8 +49,8 @@ const VERSION_WITH_AGGRESSION: i32 = 5;
 
 // The block's fields: the whole block, and the block of the records before
 // major 21.
-const GAME_BLOCK: SavedRange = saved!(Game, "save_nonce", "unknown_340[10]");
-const SHORT_GAME_BLOCK: SavedRange = saved!(Game, "save_nonce", "is_offline_mp");
+const GAME_BLOCK: SavedRange = saved!(Game, "save_id", "victory_conditions[10]");
+const SHORT_GAME_BLOCK: SavedRange = saved!(Game, "save_id", "is_offline_mp");
 
 /// The game, the object at its global, which its records' bounds name.
 fn game_owner() -> BlockOwner {
@@ -138,7 +138,7 @@ fn or(array: &mut Option<Vec<i32>>, i: i32, bits: i32) {
 	}
 }
 
-impl Plague {
+impl PlagueInfo {
 	/// Its destructor is its dates' DataIOs', then its own; its deleting
 	/// destructor (slot 0). The game's plague is never freed.
 	pub fn delete_this(&mut self) {
@@ -147,7 +147,7 @@ impl Plague {
 		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 
-	// The plague's record (PLGI, vtable plague_vtable): its two blocks, of
+	// The plague's record (PLGI, vtable plague_info_vtable): its two blocks, of
 	// the dword at 0x1c and of the two from 0x20, then its two dates'
 	// records, which the write and the read reach through their vtables
 	// and the size directly. Each returns the record's bytes.
@@ -193,17 +193,17 @@ impl Plague {
 	}
 }
 
-const PLAGUE_VERSION: SavedRange = saved!(Plague, "unknown_1c", "unknown_1c");
-const PLAGUE_FIELDS: SavedRange = saved!(Plague, "occurrences", "unknown_24");
+const PLAGUE_VERSION: SavedRange = saved!(PlagueInfo, "record_version", "record_version");
+const PLAGUE_FIELDS: SavedRange = saved!(PlagueInfo, "occurrences", "reserved");
 
 impl Game {
 	/// The arrays of the builds' kinds freed.
-	pub fn free_kind_arrays(&mut self) {
-		self.building_kinds = None;
-		self.building_kinds_often = None;
-		self.unit_type_kinds = None;
-		self.unit_type_kinds_often = None;
-		self.tech_kinds = None;
+	pub fn free_governor_memory(&mut self) {
+		self.building_governor_flags = None;
+		self.building_governor_flags_often = None;
+		self.unit_governor_flags = None;
+		self.unit_governor_flags_often = None;
+		self.tech_governor_flags = None;
 	}
 
 	/// The GAME record: the game's DataIO slots (vtable 0x0066cb04), its write,
@@ -223,10 +223,10 @@ impl Game {
 		let mut io = g.io;
 		let mut at = write_saved_record_in(&mut io, game_owner(), 0, &*g, &GAME_BLOCK, bytes);
 		g.io = io;
-		if let Some(a) = &g.per_continent {
+		if let Some(a) = &g.cities_per_continent {
 			put_ints(bytes, &mut at, a, (g.continent_count as u32) << 2);
 		}
-		if let Some(a) = &g.per_tech_1 {
+		if let Some(a) = &g.players_with_tech {
 			put_ints(bytes, &mut at, a, techs);
 		}
 		if let Some(a) = &g.wonder_cities {
@@ -237,23 +237,23 @@ impl Game {
 			bytes[at as usize..at as usize + n].copy_from_slice(&a[..n]);
 			at += buildings;
 		}
-		if let Some(a) = &g.building_kinds {
+		if let Some(a) = &g.building_governor_flags {
 			put_ints(bytes, &mut at, a, buildings.wrapping_mul(4));
 		}
-		if let Some(a) = &g.building_kinds_often {
+		if let Some(a) = &g.building_governor_flags_often {
 			put_ints(bytes, &mut at, a, buildings.wrapping_mul(4));
 		}
-		if let Some(a) = &g.unit_type_kinds {
+		if let Some(a) = &g.unit_governor_flags {
 			put_ints(bytes, &mut at, a, units);
 		}
-		if let Some(a) = &g.unit_type_kinds_often {
+		if let Some(a) = &g.unit_governor_flags_often {
 			put_ints(bytes, &mut at, a, units);
 		}
-		if let Some(a) = &g.tech_kinds {
+		if let Some(a) = &g.tech_governor_flags {
 			put_ints(bytes, &mut at, a, techs);
 		}
 		at += DataIO::write(&mut DateAt::Game, cx, &mut bytes[at as usize..]);
-		at += DataIO::write(&mut ThePlague, cx, &mut bytes[at as usize..]);
+		at += DataIO::write(&mut ThePlagueInfo, cx, &mut bytes[at as usize..]);
 		store(bytes, at as usize, cx.gs.game.gold_for_capture);
 		at += 4;
 		store(bytes, at as usize, cx.gs.game.aggression);
@@ -276,7 +276,7 @@ impl Game {
 			let at = read_saved_record_in(&mut io, game_owner(), 0, g, &SHORT_GAME_BLOCK, bytes);
 			let block = io.size as u32;
 			if major < FIRST_MAJOR_WITH_CLEARED_BLOCK && at < block {
-				// The object's bytes from save_nonce on cleared, by their
+				// The object's bytes from save_id on cleared, by their
 				// offsets, which the block's save list keeps.
 				let first = SHORT_GAME_BLOCK.first + at;
 				let zeros = vec![0u8; (block - at) as usize];
@@ -289,29 +289,29 @@ impl Game {
 		g.io = io;
 
 		let continents = gs.game.continent_count;
-		gs.game.per_continent = None;
+		gs.game.cities_per_continent = None;
 		gs.game.allocate_continents(continents);
-		fill(&mut gs.game.per_continent, continents, 0);
+		fill(&mut gs.game.cities_per_continent, continents, 0);
 		if gs.game.continent_count != 0 {
 			let n = (gs.game.continent_count as u32).wrapping_mul(4);
-			if let Some(a) = &mut gs.game.per_continent {
+			if let Some(a) = &mut gs.game.cities_per_continent {
 				get_ints(a, bytes, &mut at, n);
 			}
 		}
 
-		gs.game.per_tech_1 = None;
-		Game::allocate_tech_array(gs);
+		gs.game.players_with_tech = None;
+		Game::allocate_tech_memory(gs);
 		let techs = gs.scenario.tech_count;
-		fill(&mut gs.game.per_tech_1, techs, 0);
+		fill(&mut gs.game.players_with_tech, techs, 0);
 		if techs != 0
-			&& let Some(a) = &mut gs.game.per_tech_1
+			&& let Some(a) = &mut gs.game.players_with_tech
 		{
 			get_ints(a, bytes, &mut at, (techs as u32).wrapping_mul(4));
 		}
 
 		gs.game.wonder_cities = None;
 		gs.game.wonders_built = None;
-		Game::allocate_wonder_arrays(gs);
+		Game::allocate_wonder_memory(gs);
 		let buildings = gs.scenario.building_count;
 		fill(&mut gs.game.wonder_cities, buildings, -1);
 		fill(&mut gs.game.wonders_built, buildings, 0);
@@ -326,14 +326,14 @@ impl Game {
 				at = at.wrapping_add(buildings as u32);
 			}
 		}
-		Game::reset_building_arrays(gs);
+		Game::init_governor_flags(gs);
 		let buildings = gs.scenario.building_count;
 		if buildings != 0 {
 			let n = (buildings as u32).wrapping_mul(4);
-			if let Some(a) = &mut gs.game.building_kinds {
+			if let Some(a) = &mut gs.game.building_governor_flags {
 				get_ints(a, bytes, &mut at, n);
 			}
-			if let Some(a) = &mut gs.game.building_kinds_often {
+			if let Some(a) = &mut gs.game.building_governor_flags_often {
 				get_ints(a, bytes, &mut at, n);
 			}
 		}
@@ -345,16 +345,16 @@ impl Game {
 		};
 		if units != 0 {
 			let n = (units as u32) << 2;
-			if let Some(a) = &mut gs.game.unit_type_kinds {
+			if let Some(a) = &mut gs.game.unit_governor_flags {
 				get_ints(a, bytes, &mut at, n);
 			}
-			if let Some(a) = &mut gs.game.unit_type_kinds_often {
+			if let Some(a) = &mut gs.game.unit_governor_flags_often {
 				get_ints(a, bytes, &mut at, n);
 			}
 		}
 		let techs = gs.scenario.tech_count;
 		if techs != 0
-			&& let Some(a) = &mut gs.game.tech_kinds
+			&& let Some(a) = &mut gs.game.tech_governor_flags
 		{
 			get_ints(a, bytes, &mut at, (techs as u32).wrapping_mul(4));
 		}
@@ -366,7 +366,7 @@ impl Game {
 			at = at.wrapping_add(DataIO::read(&mut DateAt::Game, cx, rest(bytes, at)));
 		}
 		if cx.gs.game.record_version >= VERSION_WITH_PLAGUE {
-			at = at.wrapping_add(DataIO::read(&mut ThePlague, cx, rest(bytes, at)));
+			at = at.wrapping_add(DataIO::read(&mut ThePlagueInfo, cx, rest(bytes, at)));
 		}
 		let last = cx.gs.game.record_version;
 		// A dword past the bytes the reader has is not read.
@@ -395,10 +395,10 @@ impl Game {
 		let buildings = gs.scenario.building_count as u32;
 		let units = unit_type_count(gs) as u32;
 		let g = &gs.game;
-		if g.continent_count != 0 && g.per_continent.is_some() {
+		if g.continent_count != 0 && g.cities_per_continent.is_some() {
 			n = n.wrapping_add((g.continent_count as u32).wrapping_mul(4));
 		}
-		if techs != 0 && g.per_tech_1.is_some() {
+		if techs != 0 && g.players_with_tech.is_some() {
 			n = n.wrapping_add(techs.wrapping_mul(4));
 		}
 		if buildings != 0 {
@@ -408,26 +408,26 @@ impl Game {
 			if g.wonders_built.is_some() {
 				n = n.wrapping_add(buildings);
 			}
-			if g.building_kinds.is_some() {
+			if g.building_governor_flags.is_some() {
 				n = n.wrapping_add(buildings.wrapping_mul(4));
 			}
-			if g.building_kinds_often.is_some() {
+			if g.building_governor_flags_often.is_some() {
 				n = n.wrapping_add(buildings.wrapping_mul(4));
 			}
 		}
 		if units != 0 {
-			if g.unit_type_kinds.is_some() {
+			if g.unit_governor_flags.is_some() {
 				n = n.wrapping_add(units.wrapping_mul(4));
 			}
-			if g.unit_type_kinds_often.is_some() {
+			if g.unit_governor_flags_often.is_some() {
 				n = n.wrapping_add(units.wrapping_mul(4));
 			}
 		}
-		if techs != 0 && g.tech_kinds.is_some() {
+		if techs != 0 && g.tech_governor_flags.is_some() {
 			n = n.wrapping_add(techs.wrapping_mul(4));
 		}
 		n = n.wrapping_add(g.date.io.block_record_size());
-		n = n.wrapping_add(Plague::record_size(gs));
+		n = n.wrapping_add(PlagueInfo::record_size(gs));
 		n.wrapping_add(8)
 	}
 
@@ -437,18 +437,18 @@ impl Game {
 	pub fn allocate_continents(&mut self, count: i32) {
 		self.continent_count = count;
 		if count != 0 {
-			self.per_continent = new_ints(count);
+			self.cities_per_continent = new_ints(count);
 		}
 	}
 
-	pub fn allocate_tech_array(gs: &mut GameState) {
+	pub fn allocate_tech_memory(gs: &mut GameState) {
 		let n = gs.scenario.tech_count;
 		if n != 0 {
-			gs.game.per_tech_1 = new_ints(n);
+			gs.game.players_with_tech = new_ints(n);
 		}
 	}
 
-	pub fn allocate_wonder_arrays(gs: &mut GameState) {
+	pub fn allocate_wonder_memory(gs: &mut GameState) {
 		let n = gs.scenario.building_count;
 		if n == 0 {
 			return;
@@ -460,16 +460,16 @@ impl Game {
 	/// Each array freed where set, then made for its count where that is
 	/// not 0, and cleared: the tech array to none, the wonders' to no city
 	/// and not built.
-	pub fn reset_tech_array(gs: &mut GameState) {
-		gs.game.per_tech_1 = None;
-		Game::allocate_tech_array(gs);
-		fill(&mut gs.game.per_tech_1, gs.scenario.tech_count, 0);
+	pub fn reset_techs(gs: &mut GameState) {
+		gs.game.players_with_tech = None;
+		Game::allocate_tech_memory(gs);
+		fill(&mut gs.game.players_with_tech, gs.scenario.tech_count, 0);
 	}
 
-	pub fn reset_wonder_arrays(gs: &mut GameState) {
+	pub fn init_wonders(gs: &mut GameState) {
 		gs.game.wonder_cities = None;
 		gs.game.wonders_built = None;
-		Game::allocate_wonder_arrays(gs);
+		Game::allocate_wonder_memory(gs);
 		let n = gs.scenario.building_count;
 		fill(&mut gs.game.wonder_cities, n, -1);
 		fill(&mut gs.game.wonders_built, n, 0);
@@ -477,48 +477,48 @@ impl Game {
 
 	/// The kinds made anew, each record's kinds and its often's or'ed into
 	/// its cleared element, as the game's kinds give them.
-	pub fn reset_building_arrays(gs: &mut GameState) {
-		gs.game.free_kind_arrays();
-		Game::allocate_kind_arrays(gs);
+	pub fn init_governor_flags(gs: &mut GameState) {
+		gs.game.free_governor_memory();
+		Game::allocate_governor_memory(gs);
 		for i in 0..gs.scenario.building_count {
-			set(&mut gs.game.building_kinds, i, 0);
-			set(&mut gs.game.building_kinds_often, i, 0);
-			let kinds = Game::kinds_of_building(gs, i, false);
-			or(&mut gs.game.building_kinds, i, kinds);
-			let often = Game::kinds_of_building(gs, i, true);
-			or(&mut gs.game.building_kinds_often, i, often);
+			set(&mut gs.game.building_governor_flags, i, 0);
+			set(&mut gs.game.building_governor_flags_often, i, 0);
+			let kinds = Game::building_governor_flags(gs, i, false);
+			or(&mut gs.game.building_governor_flags, i, kinds);
+			let often = Game::building_governor_flags(gs, i, true);
+			or(&mut gs.game.building_governor_flags_often, i, often);
 		}
 		for i in 0..unit_type_count(gs) {
-			set(&mut gs.game.unit_type_kinds, i, 0);
-			set(&mut gs.game.unit_type_kinds_often, i, 0);
-			let kinds = Game::kinds_of_unit_type(gs, i, false);
-			or(&mut gs.game.unit_type_kinds, i, kinds);
-			let often = Game::kinds_of_unit_type(gs, i, true);
-			or(&mut gs.game.unit_type_kinds_often, i, often);
+			set(&mut gs.game.unit_governor_flags, i, 0);
+			set(&mut gs.game.unit_governor_flags_often, i, 0);
+			let kinds = Game::unit_governor_flags(gs, i, false);
+			or(&mut gs.game.unit_governor_flags, i, kinds);
+			let often = Game::unit_governor_flags(gs, i, true);
+			or(&mut gs.game.unit_governor_flags_often, i, often);
 		}
 		for i in 0..gs.scenario.tech_count {
-			set(&mut gs.game.tech_kinds, i, 0);
-			let kinds = Game::kinds_of_tech(gs, i);
-			or(&mut gs.game.tech_kinds, i, kinds);
+			set(&mut gs.game.tech_governor_flags, i, 0);
+			let kinds = Game::tech_governor_flags(gs, i);
+			or(&mut gs.game.tech_governor_flags, i, kinds);
 		}
 	}
 
 	/// The arrays of the kinds of builds, allocated (two by building, two
 	/// by unit type, one by tech) where their counts are not 0.
-	pub fn allocate_kind_arrays(gs: &mut GameState) {
+	pub fn allocate_governor_memory(gs: &mut GameState) {
 		let buildings = gs.scenario.building_count;
 		if buildings != 0 {
-			gs.game.building_kinds = new_ints(buildings);
-			gs.game.building_kinds_often = new_ints(buildings);
+			gs.game.building_governor_flags = new_ints(buildings);
+			gs.game.building_governor_flags_often = new_ints(buildings);
 		}
 		let units = unit_type_count(gs);
 		if units != 0 {
-			gs.game.unit_type_kinds = new_ints(units);
-			gs.game.unit_type_kinds_often = new_ints(units);
+			gs.game.unit_governor_flags = new_ints(units);
+			gs.game.unit_governor_flags_often = new_ints(units);
 		}
 		let techs = gs.scenario.tech_count;
 		if techs != 0 {
-			gs.game.tech_kinds = new_ints(techs);
+			gs.game.tech_governor_flags = new_ints(techs);
 		}
 	}
 }

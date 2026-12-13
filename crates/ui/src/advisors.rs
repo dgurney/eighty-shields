@@ -15,7 +15,7 @@ pub mod advisor_military_input;
 pub mod advisor_military_lists;
 pub mod advisor_military_panels;
 pub mod advisor_military_rows;
-pub mod advisor_science;
+pub mod advisor_soren;
 pub mod advisor_spaceship;
 pub mod advisor_trade;
 pub mod advisor_tree;
@@ -28,62 +28,57 @@ mod save_tests;
 
 use civ3_base::{Fields, FixedString, Vtable};
 
-/// `civ3::AdvisorWords` (vtable advisor_words_vtable, 0x00666aa4; the
-/// global advisor_words, 0x0074a810), 0x720 bytes: what the advisors say,
-/// as far as their hand-written functions read it. A member of the
-/// interface's state, zero until its start-up constructs it.
+/// `AdvisorAI` at 0x0074a810 holds the diplomacy message and each advisor's
+/// current message. The interface constructs it at startup.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct AdvisorWords {
+pub struct AdvisorAi {
 	pub vtable: Vtable,
-	/// 0x004, the foreign advisor's word on trade with the diplomacy
-	/// screen's other party
-	pub trade_word: FixedString<0x100>,
-	/// 0x104, the foreign advisor's next word's kind on the diplomacy
-	/// screen, 0 to 10
-	pub kind: i32,
-	/// 0x108, each advisor's word
-	pub words: [FixedString<0x100>; 6],
-	/// 0x708, how many times each advisor has spoken [guess]
-	pub said: [i32; 6],
+	/// The foreign advisor's message for the other party on the diplomacy screen.
+	pub diplo_message: FixedString<0x100>,
+	/// The diplomacy screen cycles through message categories 0 to 10.
+	pub diplo_message_index: i32,
+	pub messages: [FixedString<0x100>; 6],
+	/// The message index wraps to zero after the advisor's last category.
+	pub message_index: [i32; 6],
 }
 
-impl Default for AdvisorWords {
+impl Default for AdvisorAi {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
-			trade_word: FixedString::new(),
-			kind: 0,
-			words: [FixedString::new(); 6],
-			said: [0; 6],
+			diplo_message: FixedString::new(),
+			diplo_message_index: 0,
+			messages: [FixedString::new(); 6],
+			message_index: [0; 6],
 		}
 	}
 }
 
-impl AdvisorWords {
+impl AdvisorAi {
 	pub const SIZE: u32 = 0x720;
 
 	/// The text a word is said into, by its place in the advisors' words.
-	pub fn text(&self, at: WordAt) -> &FixedString<0x100> {
+	pub fn text(&self, at: AdvisorMessageAt) -> &FixedString<0x100> {
 		match at {
-			WordAt::Word(k) => &self.words[k as usize],
-			WordAt::Trade => &self.trade_word,
+			AdvisorMessageAt::Advisor(k) => &self.messages[k as usize],
+			AdvisorMessageAt::Diplomacy => &self.diplo_message,
 		}
 	}
 
-	pub fn text_mut(&mut self, at: WordAt) -> &mut FixedString<0x100> {
+	pub fn text_mut(&mut self, at: AdvisorMessageAt) -> &mut FixedString<0x100> {
 		match at {
-			WordAt::Word(k) => &mut self.words[k as usize],
-			WordAt::Trade => &mut self.trade_word,
+			AdvisorMessageAt::Advisor(k) => &mut self.messages[k as usize],
+			AdvisorMessageAt::Diplomacy => &mut self.diplo_message,
 		}
 	}
 }
 
 /// The text an advisor's word is said into (the original's `char* text`): an
 /// advisor's word (`words[k]`, k of 0 to 5) or the foreign advisor's word
-/// on trade (`trade_word`).
+/// on trade (`diplo_message`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WordAt {
-	Word(i32),
-	Trade,
+pub enum AdvisorMessageAt {
+	Advisor(i32),
+	Diplomacy,
 }

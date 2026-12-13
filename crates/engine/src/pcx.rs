@@ -1,4 +1,4 @@
-//! The engine's PCX decoders and its surface: the file's header, and the
+//! The engine's PCX decoders and its drawing buffer: the file's header, and the
 //! engine's surface that the pixels are decoded into and the PCX reader
 //! reads files into, which holds one of jgl's surfaces.
 
@@ -6,24 +6,24 @@ use civ3_base::hash::{Hasher, Visit};
 use civ3_base::layout::{Layout, OriginalLayout, SaveBytes};
 use civ3_base::{Fields, Handle, Vtable};
 use civ3_jgl::state::JglState;
-use civ3_jgl::surface::{EngineSurfaceId, SurfaceRef as JglSurfaceRef};
+use civ3_jgl::surface::{EngineBufferId, JglBufferRef};
 
-use crate::drawing::DrawingFontRef;
-use crate::flc::{PaletteRef, SpriteRef};
-use crate::regions::{RegionMap, WindowId};
+use crate::drawing::FontRef;
+use crate::flc::{Civ3PaletteRef, SpriteRef};
+use crate::regions::{Spot, WindowId};
 use crate::state::EngineState;
 use crate::timer::TimerSink;
 
 /// jgl's objects as the engine calls them: the graphics system, its
 /// surfaces, palettes, sprites and fonts, and their rectangles and pixel
 /// formats.
-pub type JglObject = civ3_jgl::graphsy::Graphsy;
-pub type JglSurface = civ3_jgl::surface::Surface;
-pub type JglPalette = civ3_jgl::palette::Palette;
-pub type JglSprite = civ3_jgl::sprite::Sprite;
-pub type JglFont = civ3_jgl::font::Font;
+pub type JglObject = civ3_jgl::graphsy::JglSystem;
+pub use civ3_jgl::font::JglFont;
+pub use civ3_jgl::palette::JglPalette;
+pub use civ3_jgl::sprite::JglSprite;
+pub use civ3_jgl::surface::JglBuffer;
 pub type Clip = civ3_jgl::rect::Rect;
-pub type PixelFormat = civ3_jgl::surface::SurfaceFormat;
+pub type PixelFormat = civ3_jgl::surface::BufferFormat;
 
 /// ZSoft's PCX header, 128 bytes, as far as the decoders read it.
 #[derive(Fields, Clone, Copy, Debug)]
@@ -96,21 +96,21 @@ impl PcxHeader {
 /// A surface's class: its vtable (0x006711d0 for the standalone surface;
 /// the forms' and other windows' surfaces have their own), which a hash and
 /// a layout see as the vtable word, and the window that holds the surface
-/// as its member, which the vtable's slot 4 (delegate_window) answers in the
+/// as its member, which the vtable's slot 4 (is_graphicwin) answers in the
 /// original: the standalone surface (0x005f9930) none, a form's thunk
 /// (0x00416080) its form. The interface's window arena issues the window's
 /// handle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SurfaceClass {
+pub struct BufferClass {
 	pub vtable: Vtable,
 	pub owner_window: Option<WindowId>,
 }
 
-impl OriginalLayout for SurfaceClass {
+impl OriginalLayout for BufferClass {
 	const LAYOUT: Layout = <Vtable as OriginalLayout>::LAYOUT;
 }
 
-impl SaveBytes for SurfaceClass {
+impl SaveBytes for BufferClass {
 	fn save_bytes(&self, _: u32, _: u32, _: &mut [u8]) {
 		civ3_base::layout::not_saved()
 	}
@@ -119,7 +119,7 @@ impl SaveBytes for SurfaceClass {
 	}
 }
 
-impl Visit for SurfaceClass {
+impl Visit for BufferClass {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		self.vtable.visit(h);
 	}
@@ -146,7 +146,7 @@ civ3_base::pointer_layout!(ParagraphHook);
 /// its context. The engine's state is the context's, so the calls reach it
 /// through `es` between the ticks they pump; a surface that the context
 /// holds (in the engine's arenas, or a form's) is lent to the call.
-pub trait SurfaceOwner: TimerSink {
+pub trait BufferOwner: TimerSink {
 	/// The engine's state.
 	fn es(&mut self) -> &mut EngineState;
 	/// `Window::resize(width, height, client, bits)` of `window`, whose
@@ -154,7 +154,7 @@ pub trait SurfaceOwner: TimerSink {
 	fn resize(
 		&mut self,
 		window: WindowId,
-		surface: &mut Surface,
+		surface: &mut Buffer,
 		width: i32,
 		height: i32,
 		client: u32,
@@ -166,13 +166,13 @@ pub trait SurfaceOwner: TimerSink {
 /// of jgl's surfaces and is what the decoders and the dotted lines draw
 /// into, and what the PCX reader reads a file into; its methods are
 /// thiscall. jgl's surface keeps it as its owner, and jgl's destructor
-/// clears its `jgl_surface`.
+/// clears its `jgl_buffer`.
 #[derive(Fields, Clone, Debug)]
-pub struct Surface {
-	pub surface_vtable: SurfaceClass,
-	/// 0x04, or null; jgl_surface's slots below
+pub struct Buffer {
+	pub buffer_vtable: BufferClass,
+	/// 0x04, or null; jgl_buffer's slots below
 	#[hash(skip)]
-	pub jgl_surface: Option<JglSurfaceRef>,
+	pub jgl_buffer: Option<JglBufferRef>,
 	/// 0x08, which the jgl surface is made with; 1 once one is made
 	pub jgl_flags: u32,
 	/// 0x0c
@@ -189,9 +189,9 @@ pub struct Surface {
 	pub pending_indent: i32,
 	/// 0x1c: the count of lines that the last wrapped text took
 	pub lines: u32,
-	/// 0x20, Surface::init's fifth argument
+	/// 0x20, Buffer::init's fifth argument
 	pub kind: u32,
-	/// 0x24, cleared by the constructor and release; nothing in the engine
+	/// 0x24, cleared by the constructor and `close`; nothing in the engine
 	/// reads it
 	pub unused_24: u32,
 	/// 0x28: whether the OpenGL renderer (0x0062b1a0) has set the pixel
@@ -200,7 +200,7 @@ pub struct Surface {
 	pub pixel_format_set: u8,
 	/// 0x29
 	pub pad0: [u8; 3],
-	/// 0x2c, -1 from the constructor and release; nothing in the engine
+	/// 0x2c, -1 from the constructor and `close`; nothing in the engine
 	/// reads it
 	pub unused_2c: i32,
 	// The markup that text is read with if `markup` is set, by drawing,
@@ -209,7 +209,7 @@ pub struct Surface {
 	// (`$LINK<`, `$DROPLINK`), and doubled brackets for themselves. The tag
 	// being read, which they share: 1 in `$LINK<`, 2 in its target, up to
 	// `>`. The index of the drop-down being drawn, the digit after
-	// `$DROPDOWN` or `$DROPLINK` (-1 from the constructor and release), and
+	// `$DROPDOWN` or `$DROPLINK` (-1 from the constructor and `close`), and
 	// the state of one that each of the three is in: 1 in it, 2 at its
 	// closing `~`.
 	/// 0x30
@@ -220,7 +220,7 @@ pub struct Surface {
 	pub measure_style: u32,
 	/// 0x3c
 	pub tag: u32,
-	/// 0x40, surface_markup from the constructor and release
+	/// 0x40, surface_markup from the constructor and `close`
 	pub markup: u32,
 	/// 0x44
 	pub dropdown: i32,
@@ -237,13 +237,13 @@ pub struct Surface {
 	pub dropdown_arrow: Option<SpriteRef>,
 	/// 0x58
 	pub unused_58: u32,
-	/// 0x5c: a font for each style (Surface::set_font), the first the
-	/// default font, and for each style, which the constructor and release
+	/// 0x5c: a font for each style (Buffer::set_font), the first the
+	/// default font, and for each style, which the constructor and `close`
 	/// set: the text's colour (0, and -1 for the others, which use the first
 	/// style's), its shadow's (-1, none) and the shadow's offset (2, 2). A
 	/// colour is an index into the palette, or with bit 31 an RGB colour.
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 4],
+	pub fonts: [Option<FontRef>; 4],
 	/// 0x6c
 	pub text_colors: [i32; 4],
 	/// 0x7c
@@ -254,9 +254,9 @@ pub struct Surface {
 	pub shadow_dy: [i32; 4],
 	/// 0xac, that the reader made, or null
 	#[hash(skip)]
-	pub own_palette: Option<PaletteRef>,
+	pub own_palette: Option<Civ3PaletteRef>,
 	/// 0xb0: the hypertext links of the text drawn last, of at most 0x28,
-	/// which Surface::reset_links forgets: their count, the spots where
+	/// which Buffer::clear_links forgets: their count, the spots where
 	/// they were drawn (a table, table_construct, of entries of 0x20 bytes:
 	/// the link's index and its rectangle), and each one's target: a number,
 	/// or -1 for a name, which is copied into a block of the heap (-2 for
@@ -264,26 +264,26 @@ pub struct Surface {
 	pub link_count: u32,
 	/// 0xb4
 	#[hash(skip)]
-	pub link_spots: RegionMap,
+	pub link_spots: Spot,
 	/// 0x114
 	pub link_targets: [i32; 0x28],
-	/// 0x1b4, which release frees
+	/// 0x1b4, which `close` frees
 	#[hash(skip)]
 	pub link_names: [Option<Vec<u8>>; 0x28],
 	/// 0x254: the drop-downs' spots, of their text and of their arrows, of
-	/// at most 20 (Surface::reset_dropdowns), and their count.
+	/// at most 20 (Buffer::reset_dropdowns), and their count.
 	#[hash(skip)]
-	pub dropdown_spots: RegionMap,
+	pub dropdown_spots: Spot,
 	/// 0x2b4
 	pub dropdown_count: u32,
 }
-pub type SurfaceRef = Handle<Surface>;
+pub type BufferRef = Handle<Buffer>;
 
-impl Default for Surface {
+impl Default for Buffer {
 	fn default() -> Self {
 		Self {
-			surface_vtable: SurfaceClass::default(),
-			jgl_surface: None,
+			buffer_vtable: BufferClass::default(),
+			jgl_buffer: None,
 			jgl_flags: 0,
 			draw_text_hook: None,
 			paragraph_hook: None,
@@ -313,23 +313,21 @@ impl Default for Surface {
 			shadow_dy: [0; 4],
 			own_palette: None,
 			link_count: 0,
-			link_spots: RegionMap::default(),
+			link_spots: Spot::default(),
 			link_targets: [0; 0x28],
 			link_names: std::array::from_fn(|_| None),
-			dropdown_spots: RegionMap::default(),
+			dropdown_spots: Spot::default(),
 			dropdown_count: 0,
 		}
 	}
 }
 
-impl Surface {
+impl Buffer {
 	pub const SIZE: u32 = 0x2b8;
-	/// The vtable's slots: 0 (width, height, bits, flags), which is
-	/// Surface::init's with a kind of 0; 1 Surface::create (width, height,
-	/// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4
-	/// (): the window containing this surface, which Surface::create
-	/// delegates to (the owner window of its class).
-	pub const DELEGATE_SLOT: u32 = 0x10;
+	/// After init_buffer, resize_buffer, close_buffer, and the deleting
+	/// destructor, is_graphicwin returns the containing window or null.
+	/// Buffer::resize delegates to the window when one exists.
+	pub const IS_GRAPHIC_WINDOW_SLOT: u32 = 0x10;
 	/// The reader's flags: the palette is the surface's own (`own_palette`;
 	/// it must be given none), or a new one of the engine's palette list;
 	/// otherwise the palette it is given, or none. With either, the jgl
@@ -337,7 +335,7 @@ impl Surface {
 	pub const OWN_PALETTE_MODE: u32 = 1;
 	pub const FROM_LIST: u32 = 2;
 
-	// What Surface::init and the reader return, besides jgl's and the
+	// What Buffer::init and the reader return, besides jgl's and the
 	// decoders' errors.
 	pub const OK: u32 = 0;
 	/// no path, or a palette given with own_palette_mode
@@ -348,12 +346,12 @@ impl Surface {
 	pub const NOT_FOUND: u32 = 6;
 
 	/// Its class's vtable (`surface_class`).
-	pub fn surface_vtable(&self) -> Vtable {
-		self.surface_vtable.vtable
+	pub fn buffer_vtable(&self) -> Vtable {
+		self.buffer_vtable.vtable
 	}
 }
 
-/// Vtable slots of jgl's global object. IsRGB565 always returns 0 (all
+/// Vtable slots of jgl's global object. `JGLSys::screen_mask` always returns 0 (all
 /// surfaces are RGB555).
 pub mod jgl_object {
 	/// (): the game's window, none where it is not open
@@ -368,21 +366,21 @@ pub mod jgl_object {
 
 /// The vtable slots of jgl's surfaces that the decoders and the lines call,
 /// all thiscall.
-pub mod jgl_surface {
+pub mod jgl_buffer {
 	/// (width, height, bits, flags, which jgl ignores): 0, or an error
-	pub const CREATE: u32 = 0x04;
+	pub const INIT: u32 = 0x04;
 	/// (): the pixels, locked once more, or null for a surface without them
-	pub const LOCK: u32 = 0x10;
+	pub const GET_DATA: u32 = 0x10;
 	/// (x, y): the pixel's address
-	pub const PIXEL8: u32 = 0x14;
+	pub const GET_DATA_8_AT: u32 = 0x14;
 	/// (): the pixels, locked
-	pub const BITS8: u32 = 0x18;
+	pub const GET_DATA_8: u32 = 0x18;
 	/// (x, y), as pixel8
-	pub const PIXEL16: u32 = 0x1c;
+	pub const GET_DATA_16_AT: u32 = 0x1c;
 	/// (), as bits8
-	pub const BITS16: u32 = 0x20;
+	pub const GET_DATA_16: u32 = 0x20;
 	/// (1), after the caller has written them
-	pub const UNLOCK: u32 = 0x24;
+	pub const RELEASE_DATA: u32 = 0x24;
 	/// (RECT or null, colour, percent): the pixels mixed with the colour
 	pub const TINT: u32 = 0x48;
 	// The text's slots: the font that TextOutA draws with (a font's jgl
@@ -398,8 +396,8 @@ pub mod jgl_surface {
 	/// (red, green, blue)
 	pub const TEXT_RGB: u32 = 0xb4;
 	/// (x, y, text, length)
-	pub const TEXT_OUT: u32 = 0xb8;
-	/// (): the colour that Form::clear, Surface::clear and Form::fill_area
+	pub const WRITE_TEXT: u32 = 0xb8;
+	/// (): the colour that GraphicWindow::fill, Buffer::clear and GraphicWindow::fill_area
 	/// fill with
 	pub const CLEAR_COLOUR: u32 = 0xc0;
 	/// (): the clip its whole size
@@ -423,21 +421,21 @@ pub mod jgl_surface {
 	/// (): in pixels
 	pub const PITCH: u32 = 0xe0;
 	/// (): its pixel format, the bits at +0 and the colour format at +4
-	pub const FORMAT: u32 = 0xe4;
+	pub const PIXFORMAT: u32 = 0xe4;
 	/// (jgl palette)
-	pub const SET_PALETTE: u32 = 0xec;
+	pub const SET_CURRENT_PALETTE: u32 = 0xec;
 }
 
-pub fn drawing_surface(surface: &Surface) -> Option<JglSurfaceRef> {
-	surface.jgl_surface
+pub fn drawing_surface(surface: &Buffer) -> Option<JglBufferRef> {
+	surface.jgl_buffer
 }
 
 /// The holder that the engine's surfaces give jgl's (graphsy slot 0x7c's
-/// first argument, the surface as jgl's `EngineSurface`): jgl tests only
-/// whether a surface has one, and the engine clears its own `jgl_surface`
+/// first argument, the surface as jgl's `EngineBuffer`): jgl tests only
+/// whether a surface has one, and the engine clears its own `jgl_buffer`
 /// as it deletes the jgl surface, as jgl's destructor clears it through the
 /// holder, so every engine surface gives the same.
-pub const SURFACE_HOLDER: EngineSurfaceId = Handle::from_parts(0, 0);
+pub const SURFACE_HOLDER: EngineBufferId = Handle::from_parts(0, 0);
 
 /// The pixels of jgl's surface `graphics` lent to `f`: the bytes that its
 /// pixel addresses (`PixelAt`, from bits8, pixel8 and the rest) are offsets
@@ -445,7 +443,7 @@ pub const SURFACE_HOLDER: EngineSurfaceId = Handle::from_parts(0, 0);
 /// pixels.
 pub fn with_surface_pixels<T>(
 	jgl: &mut JglState,
-	graphics: JglSurfaceRef,
+	graphics: JglBufferRef,
 	f: impl FnOnce(&mut [u8]) -> T,
 ) -> Option<T> {
 	jgl.surfaces[graphics].with_pixels(|pixels, _| f(pixels))

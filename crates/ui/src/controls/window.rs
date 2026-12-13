@@ -7,10 +7,10 @@
 
 use civ3_engine::audio::{SoundProxy, SoundRef};
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::dispatch;
-use crate::engine::form::{ControlList, Form, Window};
+use crate::engine::form::{ControlList, GraphicWindow, Window};
 use crate::engine::window::{window_manager, window_tooltip};
 use crate::state::UiCx;
 
@@ -35,7 +35,7 @@ fn focused(cx: &UiCx<'_>, list: &ControlList) -> Option<WindowId> {
 /// and painted unless `how` says not, its refreshed window refreshed, its
 /// focused control given the focus, its rectangle invalidated, its sound of
 /// opening played, and the capture taken again where it holds it.
-pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
+pub fn window_show(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 	let w = &cx.ui.windows[id].window;
 	if w.style & Window::OPEN_STYLE != 0 {
 		return;
@@ -43,14 +43,14 @@ pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 	if w.style & Window::MADE == 0 {
 		return;
 	}
-	dispatch::opening(cx, id);
+	dispatch::on_show(cx, id);
 	let w = &mut cx.ui.windows[id].window;
 	w.state |= Window::OPENED;
 	let keeps_hover = w.flags & Window::KEEPS_HOVER != 0;
 	w.style |= Window::OPEN_STYLE;
 	if !keeps_hover {
-		cx.ui.ui_defaults.hovered_window = None;
-		cx.ui.ui_defaults.secondary_hovered_window = None;
+		cx.ui.window_system.internal_capture = None;
+		cx.ui.window_system.nc_internal_capture = None;
 	}
 	if how & Window::NO_REGISTER == 0 {
 		Window::register_window(cx, id);
@@ -65,16 +65,16 @@ pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 		Window::fit(cx, id, width, height);
 	}
 	if how & Window::NO_PAINT == 0 {
-		dispatch::paint(cx, id);
+		dispatch::on_redraw(cx, id);
 	}
 	if let Some(refreshed) = cx.ui.windows[id].window.refreshed_with {
-		dispatch::refresh(cx, refreshed);
+		dispatch::redraw(cx, refreshed);
 	}
 	let controls = cx.ui.windows[id].window.controls.clone();
 	if controls.count != 0
 		&& let Some(control) = focused(cx, &controls)
 	{
-		dispatch::set_focus(cx, control, 1);
+		dispatch::on_dialog_focus(cx, control, 1);
 	}
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
@@ -97,52 +97,52 @@ pub fn window_open(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 		Window::invalidate(cx, id, &mut rect);
 	}
 	if cx.es.window_graphics().is_some() {
-		Graphsy::invalidate_window(Some(&rect));
+		JglSystem::invalidate_rect(Some(&rect));
 	}
-	let opened = cx.ui.windows[id].window.opened_hook;
+	let opened = cx.ui.windows[id].window.show_hook;
 	tell(cx, opened);
-	if cx.ui.window_captured == Some(id) {
-		let mut bounds = cx.ui.window_capture_state;
-		Window::capture(cx, id, Some(&mut bounds));
-		cx.ui.window_capture_state = bounds;
+	if cx.ui.mouse_confines_window == Some(id) {
+		let mut bounds = cx.ui.mouse_confines_rect;
+		Window::set_mouse_confines(cx, id, Some(&mut bounds));
+		cx.ui.mouse_confines_rect = bounds;
 	}
 }
 
 /// (slot 0x114's) The window taken off the modal windows' stack: from its
 /// top, the one below it becoming the modal window, or from under it, the
 /// ones above moving down; nothing where it is not on it.
-pub fn window_end_modal(cx: &mut UiCx<'_>, id: WindowId) {
-	let count = cx.ui.ui_defaults.modal_count as u32;
+pub fn window_release_modal(cx: &mut UiCx<'_>, id: WindowId) {
+	let count = cx.ui.window_system.modal_count as u32;
 	if count == 0 {
 		return;
 	}
 	let top = count - 1;
-	cx.ui.ui_defaults.modal_count = top as i32;
+	cx.ui.window_system.modal_count = top as i32;
 	let ui = &mut *cx.ui;
-	if ui.modal_windows[top as usize] != Some(id) {
+	if ui.modal_stack[top as usize] != Some(id) {
 		// Taken out from under the top, where it is on the stack at all.
 		let mut k = 0;
-		while k < top && ui.modal_windows[k as usize] != Some(id) {
+		while k < top && ui.modal_stack[k as usize] != Some(id) {
 			k += 1;
 		}
 		if k == top {
-			ui.ui_defaults.modal_count = count as i32;
+			ui.window_system.modal_count = count as i32;
 			return;
 		}
 		while k < top {
-			ui.modal_windows[k as usize] = ui.modal_windows[k as usize + 1];
-			ui.modal_others[k as usize] = ui.modal_others[k as usize + 1];
+			ui.modal_stack[k as usize] = ui.modal_stack[k as usize + 1];
+			ui.co_modal_stack[k as usize] = ui.co_modal_stack[k as usize + 1];
 			k += 1;
 		}
 		return;
 	}
-	ui.modal_others[top as usize] = None;
-	ui.modal_windows[top as usize] = None;
+	ui.co_modal_stack[top as usize] = None;
+	ui.modal_stack[top as usize] = None;
 	if top != 0 {
-		ui.ui_defaults.modal_other = ui.modal_others[top as usize - 1];
-		ui.ui_defaults.modal_window = ui.modal_windows[top as usize - 1];
+		ui.window_system.co_modal = ui.co_modal_stack[top as usize - 1];
+		ui.window_system.modal_window = ui.modal_stack[top as usize - 1];
 	} else {
-		ui.ui_defaults.modal_window = None;
+		ui.window_system.modal_window = None;
 	}
 }
 
@@ -151,48 +151,48 @@ pub fn window_end_modal(cx: &mut UiCx<'_>, id: WindowId) {
 /// it is open, taken off the screen (and off the modal windows' stack where
 /// it is the modal window), the windows updated and its sound of closing
 /// played.
-pub fn window_close(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::closing(cx, id);
-	if cx.ui.window_captured == Some(id) {
-		Window::release_capture(cx, id);
+pub fn window_hide(cx: &mut UiCx<'_>, id: WindowId) {
+	dispatch::on_hide(cx, id);
+	if cx.ui.mouse_confines_window == Some(id) {
+		Window::clear_mouse_confines(cx, id);
 	}
-	if cx.ui.tooltip_owner == Some(id) {
+	if cx.ui.bubble_window == Some(id) {
 		window_tooltip::tooltip_hide(cx);
 	}
 	// The hover is forgotten where it is on this window or one it holds.
-	let state = &cx.ui.ui_defaults;
-	let hovered = state.hovered_window.or(state.secondary_hovered_window);
+	let state = &cx.ui.window_system;
+	let hovered = state.internal_capture.or(state.nc_internal_capture);
 	if hovered == Some(id) || Window::contains(cx, id, hovered) != 0 {
-		cx.ui.ui_defaults.hovered_window = None;
-		cx.ui.ui_defaults.secondary_hovered_window = None;
+		cx.ui.window_system.internal_capture = None;
+		cx.ui.window_system.nc_internal_capture = None;
 	}
-	if cx.ui.ui_defaults.input_holder == Some(id) {
-		cx.ui.ui_defaults.input_holder = None;
-		dispatch::released(cx, id);
+	if cx.ui.window_system.mouse_capture == Some(id) {
+		cx.ui.window_system.mouse_capture = None;
+		dispatch::on_lose_mouse_capture(cx, id);
 	}
-	if cx.ui.ui_defaults.secondary_input_holder == Some(id) {
-		cx.ui.ui_defaults.secondary_input_holder = None;
+	if cx.ui.window_system.nc_mouse_capture == Some(id) {
+		cx.ui.window_system.nc_mouse_capture = None;
 	}
 	let w = cx.ui.windows.window_mut(id);
 	if w.style & Window::OPEN_STYLE == 0 {
 		return;
 	}
 	w.style &= !Window::OPEN_STYLE;
-	if cx.ui.ui_defaults.modal_window == Some(id) {
-		dispatch::end_modal(cx, id);
+	if cx.ui.window_system.modal_window == Some(id) {
+		dispatch::release_modal(cx, id);
 	}
 	window_manager::windows_update(cx);
 	if cx.es.window_graphics().is_some() {
-		Graphsy::invalidate_window(None);
+		JglSystem::invalidate_rect(None);
 	}
-	let closed = cx.ui.windows.window(id).closed_hook;
+	let closed = cx.ui.windows.window(id).hide_hook;
 	tell(cx, closed);
 }
 
 /// (slot 0x124's) The form drawn again and shown: where it is shown and not
 /// painting already, the handling window, its draw hook, its paint, then
 /// its blit.
-pub fn window_refresh(cx: &mut UiCx<'_>, id: WindowId) {
+pub fn window_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 	if cx.ui.windows.window(id).state & Window::PAINTING != 0 {
 		return;
 	}
@@ -200,13 +200,13 @@ pub fn window_refresh(cx: &mut UiCx<'_>, id: WindowId) {
 		return;
 	}
 	cx.ui.windows.window_mut(id).state |= Window::PAINTING;
-	cx.ui.ui_defaults.handling = Some(id);
-	if let Some(hook) = cx.ui.windows.part::<Form>(id).draw_hook {
+	cx.ui.window_system.event_window = Some(id);
+	if let Some(hook) = cx.ui.windows.part::<GraphicWindow>(id).draw_hook {
 		match hook {}
 	}
-	dispatch::paint(cx, id);
+	dispatch::on_redraw(cx, id);
 	cx.ui.windows.window_mut(id).state &= !Window::PAINTING;
-	Form::blit(cx, id);
+	GraphicWindow::blit(cx, id);
 }
 
 /// The screen's width: the graphics object's, or 0 without one.
@@ -241,7 +241,7 @@ pub fn focus_lost_writes(cx: &UiCx<'_>) -> u64 {
 /// window's controls: the control that had it noted as having lost it and
 /// told so (where there is another), and the list's control, now
 /// `control`, told it has it.
-pub fn window_focus(cx: &mut UiCx<'_>, id: WindowId, control: Option<WindowId>) {
+pub fn window_set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, control: Option<WindowId>) {
 	let Some(control) = control else {
 		return;
 	};
@@ -261,10 +261,10 @@ pub fn window_focus(cx: &mut UiCx<'_>, id: WindowId, control: Option<WindowId>) 
 	if let Some(old) = old
 		&& count > 1
 	{
-		dispatch::set_focus(cx, old, 0);
+		dispatch::on_dialog_focus(cx, old, 0);
 	}
 	let controls = cx.ui.windows.window(id).controls.clone();
 	if let Some(now) = focused(cx, &controls) {
-		dispatch::set_focus(cx, now, 1);
+		dispatch::on_dialog_focus(cx, now, 1);
 	}
 }

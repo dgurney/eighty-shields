@@ -5,11 +5,12 @@
 use civ3_base::crt::streams::{fclose, fopen, fwrite};
 use civ3_base::literals::source::STR_WB;
 use civ3_game::animation_queue::Queues;
-use civ3_game::player::{TripleList, TripleNode};
+use civ3_game::player::{OfferList, OfferNode};
 
-use crate::main_screen::MainScreen;
-use crate::map_view::MapView;
+use crate::main_screen::Console;
+use crate::map_view::MiniMap;
 use crate::net::message::read_head;
+use crate::net::mp_setup;
 use crate::net::setup_messages::ResynchMessage;
 use crate::net::source_literals::STR_RESYNCH_SAVE;
 use crate::net::transfers::{file_bytes, scenario_load_temp, scenario_write_temp};
@@ -26,11 +27,11 @@ fn clear_queues(q: &mut Queues) {
 	q.kind.fill(0);
 	q.player.fill(-1);
 	q.played.fill(0);
-	q.flag_b.fill(0);
+	q.reset_or_interceptor_won.fill(0);
 	q.action.fill(-1);
 	q.by.fill(-1);
 	q.facing.fill(-1);
-	q.byte_38268.fill(0);
+	q.auto_bombard.fill(0);
 	q.time.fill(0);
 	q.move_started.fill(0);
 	q.move_unit.fill(-1);
@@ -46,11 +47,11 @@ fn clear_queues(q: &mut Queues) {
 /// A list of the pending deal's (mp_pending_deal's, at 0x1c and 0x2c: their
 /// heads, the words after and before), each node destroyed through its
 /// vtable's deleting destructor, and the list emptied.
-pub(crate) fn clear_list(list: &mut TripleList) {
+pub(crate) fn clear_list(list: &mut OfferList) {
 	let mut node = list.head;
 	while let Some(item) = node {
 		let next = list.nodes[item].next;
-		TripleNode::delete_with(&mut list.nodes, item, true);
+		OfferNode::delete_with(&mut list.nodes, item, true);
 		node = next;
 	}
 	list.head = None;
@@ -61,22 +62,22 @@ pub(crate) fn clear_list(list: &mut TripleList) {
 /// (0x00468690, mp_restart) The network object's steps, messages, turn and
 /// queues reset for a resynchronisation's saved game.
 pub fn mp_restart(cx: &mut UiCx<'_>) {
-	let m = &mut cx.gs.mp_object;
-	m.queue.clear();
+	let m = &mut cx.gs.mp_peer;
+	m.queue.clear_all();
 	m.online_rand_noise = 0;
-	m.step = 0;
-	m.latency = 50;
-	m.latency_step = 0;
-	m.steps_since_reset = 0;
+	m.turn_slice = 0;
+	m.turn_slice_ms = 50;
+	m.last_metering_slice = 0;
+	m.turn_slices_since_reset = 0;
 	m.deferred_popup = 0;
 	m.turn_player = 0;
 	m.most_idle_units = 0;
 	m.most_cities = 0;
 	m.weighed_step = 0;
 	m.clock = 0;
-	m.unknown_2128 = 0;
-	m.unknown_213f = 0;
-	m.game_type = 0;
+	m.deferred_popup_checked = 0;
+	m.un_vote_prompt_pending = 0;
+	m.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	m.turn_timer = 0;
 	m.game_end_running = 0;
 	// The pending deal and its lists.
@@ -96,12 +97,12 @@ pub fn mp_restart(cx: &mut UiCx<'_>) {
 	m.in_audience = 0;
 	m.draw_kept.fill(0);
 	for k in 0..900 {
-		m.go_replied[k] = 0;
+		m.checked_in[k] = 0;
 		m.draws[k] = -1;
-		m.go_replied_at[k] = 0;
+		m.checked_in_at[k] = 0;
 	}
 	cx.ui.net.mp_tech_flags = [0; 0x200];
-	let m = &mut cx.gs.mp_object;
+	let m = &mut cx.gs.mp_peer;
 	m.city_flags.fill(1);
 	m.animation_queues.moves_changed = 0;
 	clear_queues(&mut m.animation_queues);
@@ -132,8 +133,8 @@ pub fn mp_restart(cx: &mut UiCx<'_>) {
 pub fn apply_resynch(cx: &mut UiCx<'_>, message: &[u8]) {
 	// The compressor's temporary file, which nothing names, so that its
 	// destructor removes nothing: where the original's frame has it.
-	let main = cx.ui.main_screen.id;
-	let screen = cx.ui.windows.part::<MainScreen>(main).screen_player;
+	let main = cx.ui.console.id;
+	let screen = cx.ui.windows.part::<Console>(main).screen_player;
 	scenario_write_temp(cx, Some(STR_TEMP_RULES_RESYNCH));
 	let preferences = cx.gs.game.preferences;
 	let save = STR_RESYNCH_SAVE;
@@ -151,14 +152,14 @@ pub fn apply_resynch(cx: &mut UiCx<'_>, message: &[u8]) {
 	let mut path = save.to_vec();
 	path.push(0);
 	crate::game::save::save_dialogs::load_game_dialog(cx, Some(&mut path));
-	cx.gs.mp_object.resynching = 0;
+	cx.gs.mp_peer.resynching = 0;
 	let _ = civ3_io::file::remove(save);
-	let screen_state = cx.ui.windows.part_mut::<MainScreen>(main);
+	let screen_state = cx.ui.windows.part_mut::<Console>(main);
 	screen_state.turn_waiting = 1;
 	screen_state.screen_player = screen;
 	scenario_load_temp(cx, Some(STR_TEMP_RULES_RESYNCH));
 	cx.gs.game.preferences = preferences;
-	let gui = cx.ui.main_gui();
-	MapView::update(cx, gui);
+	let gui = cx.ui.game_interface();
+	MiniMap::map_update(cx, gui);
 	cx.gs.game.random.state = cx.ui.net.mp_setup.seed;
 }

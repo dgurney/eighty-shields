@@ -2,12 +2,12 @@
 
 use civ3_base::literals::source::{STR_MAP_ZOOM, STR_NO_SOUND};
 
-use crate::biq::flavor::Flavors;
-use crate::id_list::{IdList, IdSlot, ListItem};
+use crate::biq::flavor::GameFlavor;
 use crate::install;
 use crate::prefs;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
+use crate::trash_array::{ListItem, TrashArray, TrashSlot};
 use crate::unit::{TileUnitSlot, TileUnits};
 
 // The slots each list by id starts with.
@@ -21,13 +21,13 @@ const VK_SHIFT: u32 = 0x10;
 /// constructors leave each list without slots (0x00537c14 and the others),
 /// and nothing else runs before the start-up, which runs once, so the old
 /// ones are never there.
-fn make_anew<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut IdList<H>) {
+fn make_anew<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut TrashArray<H>) {
 	let mut l = std::mem::take(list(gs));
 	if l.slots.is_some() {
 		l.clear(&mut gs.deferred_deletions, true);
 	}
 	l.capacity = LIST_CAPACITY;
-	l.slots = Some(vec![IdSlot::EMPTY; LIST_CAPACITY as usize]);
+	l.slots = Some(vec![TrashSlot::EMPTY; LIST_CAPACITY as usize]);
 	l.free_head = -1;
 	l.free_count = 0;
 	l.last = -1;
@@ -96,11 +96,11 @@ impl Scenario {
 		} = &mut *cx.gs;
 		outpost_list.reset(deferred_deletions, LIST_CAPACITY);
 		victory_location_list.reset(deferred_deletions, LIST_CAPACITY);
-		cx.ui.start_up_advisor_words();
+		cx.ui.start_up_advisor_ai();
 		for (id, player) in (0..).zip(cx.gs.players.iter_mut()) {
 			player.id = id;
 		}
-		Flavors::reset(cx);
+		GameFlavor::reset(cx);
 		true
 	}
 }

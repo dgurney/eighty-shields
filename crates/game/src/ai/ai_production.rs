@@ -7,15 +7,15 @@
 use civ3_base::x86::{bit, checked_div, ftol};
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityOrder, CityRef};
 use crate::game::{Game, clamp_int};
 use crate::map::map::neighbor_offset;
 use crate::map::map_queries::nearest_city;
-use crate::map::occupancy::{count_at, count_units_at};
-use crate::map::{Map, TileRef, wrap_coord};
+use crate::map::occupancy::{count_units_at, count_units_in_stack};
+use crate::map::{Civ3World, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::game::player_is_human;
 use crate::state::{Cx, GameState, find_city, find_unit, scenario};
 use crate::unit::Unit;
@@ -61,7 +61,7 @@ fn tiles_of(gs: &GameState, l: i32) -> i32 {
 /// The enemy scan whose found unit no caller asks for.
 fn enemy_near(gs: &mut GameState, player: i32, x: i32, y: i32) -> bool {
 	let mut found = 0;
-	Player::find_enemy_near(
+	Leader::ai_check_for_enemy(
 		gs, player, x as u32, y as u32, true, true, false, false, false, 0x31, &mut found,
 	) as u8
 		!= 0
@@ -82,10 +82,10 @@ struct Choice {
 	dy: i32,
 	order_type: i32,
 	order_id: i32,
-	// What slot 0x68 gives.
-	slot_68_count: i32,
-	slot_68_a: u8,
-	slot_68_b: u8,
+	// A city with captured flags may need defenders or transports.
+	flag_count: i32,
+	needs_flag_defenders: u8,
+	needs_flag_transports: u8,
 
 	/// The landmass of the city's tile.
 	land: i16,
@@ -100,24 +100,21 @@ struct Choice {
 	income: i32,
 	spare_support: i32,
 	research_turns: i32,
-	/// Slot 0x40 for no unit.
+	/// The best worker tile when no worker has been selected.
 	worker_tile: i32,
-	/// Slot 0x20(0, 0): a unit type, or -1.
-	slot_20: i32,
-	/// players::raiders_in_range.
+	/// The best defender the city can build, or -1.
+	best_defender_type: i32,
+	/// players::ai_num_enemy_bombing_units.
 	raiders: i32,
-	/// players::units_of_strategy_on.
-	land_13: i32,
-	sea_10: i32,
-	sea_11: i32,
-	/// players::rivals_navy.
-	navy_0: i32,
-	navy_1: i32,
-	/// The owner's units in state 0x1a on the landmass.
-	state_1a: i32,
-	/// cities::defenders_short for slot_20.
+	/// These counts use the escort filter in ai_num_unprotected_units_with_plan_on_continent and exclude orders.
+	settlers_on_land: i32,
+	transports_at_sea: i32,
+	carriers_at_sea: i32,
+	/// Maximum among human rivals, including orders. Infinite range separates the two groups.
+	rival_tactical_nukes: i32,
+	rival_icbms: i32,
+	exploring_on_land: i32,
 	defenders_short: i32,
-	/// Slot 0x5c.
 	defenders_wanted: i32,
 	/// Twice players::optimal_city_count.
 	optimal_twice: i32,
@@ -126,12 +123,11 @@ struct Choice {
 	/// The owner's city for messages on the landmass is this.
 	message_city: bool,
 	enemy_near: bool,
-	/// A unit type of strategy 8 it can build.
-	builds_strategy_8: bool,
-	slot_68: bool,
-	/// 1 + the owner's units of ac 0x10004000, 0x10008000.
-	armies_1: i32,
-	armies_2: i32,
+	can_build_warship: bool,
+	needs_flag_units: bool,
+	/// The AI adds one to both counts before taking their ratio.
+	telepads_plus_one: i32,
+	teleporters_plus_one: i32,
 	best_production: i32,
 	best_maintenance: i32,
 	best_pollution: i32,
@@ -146,10 +142,10 @@ struct Choice {
 	colonies: i32,
 	airbases: i32,
 	radars: i32,
-	/// Units of strategies 1, 2, 7 out of cities, and orders.
-	strays_1: i32,
-	strays_2: i32,
-	strays_7: i32,
+	/// Units outside cities plus the surplus over each city's needs, including orders.
+	spare_defenders: i32,
+	spare_artillery: i32,
+	spare_air_defenders: i32,
 	capacity_spare: i32,
 	capacity_some: i32,
 	/// The distance of the owner's nearest other city.
@@ -163,15 +159,15 @@ struct Choice {
 	// The best attack, defence and bombard strength of the unit types it
 	// can build, of strategies 0 to 2, of 8, 10, 11 and 17, and of 6, 7 and
 	// 9.
-	attack_0: i32,
-	defence_0: i32,
-	bombard_0: i32,
-	attack_1: i32,
-	defence_1: i32,
-	bombard_1: i32,
-	attack_2: i32,
-	defence_2: i32,
-	bombard_2: i32,
+	best_land_attack: i32,
+	best_land_defence: i32,
+	best_land_bombard: i32,
+	best_sea_attack: i32,
+	best_sea_defence: i32,
+	best_sea_bombard: i32,
+	best_air_attack: i32,
+	best_air_defence: i32,
+	best_air_bombard: i32,
 }
 
 // The flavour bits of a trait: an improvement whose characteristics have
@@ -185,21 +181,18 @@ fn trait_flavours(r#trait: i32) -> u32 {
 	}
 }
 
-// The weights of a unit type's army actions (PRTO actions[1]) by strategy:
-// its bombard strength with 0x10020000, its attack with 0x10010000 (over
-// 2) and 0x10040000 (over 3), and the larger of its attack and movement
-// with 0x10004000 and 0x10008000.
-const BOMBARD_WEIGHTS: [i32; STRATEGIES] =
+// Each AI strategy values the unit's special actions differently.
+const CHARM_WEIGHTS: [i32; STRATEGIES] =
 	[4, 2, 8, 0, 4, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1];
-const ATTACK_WEIGHTS: [i32; STRATEGIES] =
+const STEALTH_ATTACK_WEIGHTS: [i32; STRATEGIES] =
 	[3, 4, 1, 2, 4, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1];
-const ATTACK_DIVISOR: i32 = 2;
-const STRIKE_WEIGHTS: [i32; STRATEGIES] =
+const STEALTH_ATTACK_DIVISOR: i32 = 2;
+const ENSLAVE_WEIGHTS: [i32; STRATEGIES] =
 	[3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1];
-const STRIKE_DIVISOR: i32 = 3;
-const ARMY_WEIGHTS: [i32; STRATEGIES] =
+const ENSLAVE_DIVISOR: i32 = 3;
+const TELEPAD_WEIGHTS: [i32; STRATEGIES] =
 	[8, 8, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1, 4, 8, 2, 1, 1, 1, 1, 1];
-const LEADER_WEIGHTS: [i32; STRATEGIES] =
+const TELEPORT_WEIGHTS: [i32; STRATEGIES] =
 	[4, 3, 2, 4, 4, 1, 1, 1, 1, 1, 1, 1, 4, 4, 2, 1, 1, 1, 1, 1];
 
 impl Choice {
@@ -213,9 +206,9 @@ impl Choice {
 			dy: 0,
 			order_type: 0,
 			order_id: 0,
-			slot_68_count: 0,
-			slot_68_a: 0,
-			slot_68_b: 0,
+			flag_count: 0,
+			needs_flag_defenders: 0,
+			needs_flag_transports: 0,
 			land: 0,
 			sea: 0,
 			government: 0,
@@ -226,24 +219,24 @@ impl Choice {
 			spare_support: 0,
 			research_turns: 0,
 			worker_tile: 0,
-			slot_20: 0,
+			best_defender_type: 0,
 			raiders: 0,
-			land_13: 0,
-			sea_10: 0,
-			sea_11: 0,
-			navy_0: 0,
-			navy_1: 0,
-			state_1a: 0,
+			settlers_on_land: 0,
+			transports_at_sea: 0,
+			carriers_at_sea: 0,
+			rival_tactical_nukes: 0,
+			rival_icbms: 0,
+			exploring_on_land: 0,
 			defenders_short: 0,
 			defenders_wanted: 0,
 			optimal_twice: 0,
 			site: false,
 			message_city: false,
 			enemy_near: false,
-			builds_strategy_8: false,
-			slot_68: false,
-			armies_1: 1,
-			armies_2: 1,
+			can_build_warship: false,
+			needs_flag_units: false,
+			telepads_plus_one: 1,
+			teleporters_plus_one: 1,
 			best_production: 0,
 			best_maintenance: 0,
 			best_pollution: 0,
@@ -255,9 +248,9 @@ impl Choice {
 			colonies: 0,
 			airbases: 0,
 			radars: 0,
-			strays_1: 0,
-			strays_2: 0,
-			strays_7: 0,
+			spare_defenders: 0,
+			spare_artillery: 0,
+			spare_air_defenders: 0,
 			capacity_spare: 0,
 			capacity_some: 0,
 			nearest: 9999,
@@ -267,19 +260,19 @@ impl Choice {
 			on_sea: [0; STRATEGIES],
 			all: [0; STRATEGIES],
 			wanted: [0; STRATEGIES],
-			attack_0: 1,
-			defence_0: 1,
-			bombard_0: 1,
-			attack_1: 1,
-			defence_1: 1,
-			bombard_1: 1,
-			attack_2: 1,
-			defence_2: 1,
-			bombard_2: 1,
+			best_land_attack: 1,
+			best_land_defence: 1,
+			best_land_bombard: 1,
+			best_sea_attack: 1,
+			best_sea_defence: 1,
+			best_sea_bombard: 1,
+			best_air_attack: 1,
+			best_air_defence: 1,
+			best_air_bombard: 1,
 		}
 	}
 
-	fn owner<'a>(&self, gs: &'a GameState) -> &'a Player {
+	fn owner<'a>(&self, gs: &'a GameState) -> &'a Leader {
 		&gs.players[self.owner]
 	}
 	fn count_flag(&self, gs: &GameState, flag: u32) -> i32 {
@@ -291,9 +284,12 @@ impl Choice {
 			l,
 		)
 	}
-	/// The owner's flags of the city's landmass (`unknown_1600`).
+	/// The owner's flags of the city's landmass (`landmass_flags`).
 	fn flags(&self, gs: &GameState) -> i32 {
-		landmass_count(self.owner(gs).unknown_1600.as_deref(), i32::from(self.land))
+		landmass_count(
+			self.owner(gs).landmass_flags.as_deref(),
+			i32::from(self.land),
+		)
 	}
 	/// The city's owner's cities on the landmass.
 	fn mine(&self, gs: &GameState) -> i32 {
@@ -324,55 +320,58 @@ impl Choice {
 		let owner = self.owner as i32;
 		let own = self.own as usize;
 		let (city_x, city_y) = city_xy(cx.gs, city);
-		self.land = cx.gs.tiles[tile_at(cx.gs, city_x, city_y)].landmass();
+		self.land = cx.gs.tiles[tile_at(cx.gs, city_x, city_y)].continent();
 		let land = i32::from(self.land);
 		self.sea = City::largest_adjacent_sea(cx.gs, city);
 		self.government = cx.gs.players[self.owner].government;
 		self.grow_needs = City::requires_improvement_to_grow(cx.gs, city);
-		self.contacts = Player::contact_count(cx.gs, owner);
-		self.wars = Player::war_count(cx.gs, owner, true);
-		self.income = Player::compute_income(cx.gs, owner);
-		self.spare_support =
-			Player::spare_unit_support(cx.gs, owner, cx.gs.players[own].government);
+		self.contacts = Leader::num_known_civs(cx.gs, owner);
+		self.wars = Leader::num_civs_at_war_with(cx.gs, owner, true);
+		self.income = Leader::net_gold_per_turn(cx.gs, owner);
+		self.spare_support = Leader::extra_free_units(cx.gs, owner, cx.gs.players[own].government);
 		self.research_turns =
-			Player::turns_to_research(cx.gs, owner, cx.gs.players[own].research, false);
+			Leader::tech_turns_left(cx.gs, owner, cx.gs.players[own].research, false);
 		{
 			let id = cx.gs.players[own].id;
 			let exact = (id as u32 & 0xffff_ff00) | u32::from(!player_is_human(cx.gs, id));
-			self.worker_tile = City::best_worker_tile(cx, city, None, exact);
+			self.worker_tile = City::ai_base_terraform(cx, city, None, exact);
 		}
 		let gs = &mut *cx.gs;
-		self.slot_20 = City::best_defender(gs, city, false, false);
-		self.raiders = Player::raiders_in_range(gs, owner);
-		self.land_13 = Player::units_of_strategy_on(gs, owner, 13, land);
-		self.sea_10 = Player::units_of_strategy_on(gs, owner, 10, self.sea);
-		self.sea_11 = Player::units_of_strategy_on(gs, owner, 11, self.sea);
-		self.navy_0 = Player::rivals_navy(gs, owner, 0);
-		self.navy_1 = Player::rivals_navy(gs, owner, 1);
-		self.state_1a = Player::units_in_state_on(gs, owner, 0x1a, land);
-		self.defenders_short = City::defenders_short(gs, city, self.slot_20);
-		self.defenders_wanted = City::defenders_wanted(gs, city);
-		self.optimal_twice = Player::optimal_city_count(gs, owner) * 2;
-		self.site = Player::landmass_has_site(gs, owner, land);
-		Player::capital_landmass(gs, owner);
+		self.best_defender_type = City::ai_best_defensive_land_unit(gs, city, false, false);
+		self.raiders = Leader::ai_num_enemy_bombing_units(gs, owner);
+		self.settlers_on_land =
+			Leader::ai_num_unprotected_units_with_plan_on_continent(gs, owner, 13, land);
+		self.transports_at_sea =
+			Leader::ai_num_unprotected_units_with_plan_on_continent(gs, owner, 10, self.sea);
+		self.carriers_at_sea =
+			Leader::ai_num_unprotected_units_with_plan_on_continent(gs, owner, 11, self.sea);
+		self.rival_tactical_nukes = Leader::ai_max_human_rival_nukes(gs, owner, 0);
+		self.rival_icbms = Leader::ai_max_human_rival_nukes(gs, owner, 1);
+		self.exploring_on_land =
+			Leader::ai_num_units_with_orders_on_continent(gs, owner, Unit::EXPLORE, land);
+		self.defenders_short = City::defenders_short(gs, city, self.best_defender_type);
+		self.defenders_wanted = City::ai_min_defenders(gs, city);
+		self.optimal_twice = Leader::optimal_city_count(gs, owner) * 2;
+		self.site = Leader::ai_is_city_site_on_continent(gs, owner, land);
+		Leader::capital_landmass(gs, owner);
 		self.message_city =
-			Player::city_for_message(gs, owner, land).is_some_and(|(found, _)| found == city);
+			Leader::city_for_message(gs, owner, land).is_some_and(|(found, _)| found == city);
 		self.enemy_near = enemy_near(gs, owner, city_x, city_y);
 		for t in 0..gs.scenario.unit_type_count {
 			if City::can_build_unit(gs, city, t, true, false) && strategy(gs, t, 8) {
-				self.builds_strategy_8 = true;
+				self.can_build_warship = true;
 				break;
 			}
 		}
-		self.slot_68_count = 0;
-		self.slot_68_a = 0;
-		self.slot_68_b = 0;
-		self.slot_68 = City::flag_needs(
+		self.flag_count = 0;
+		self.needs_flag_defenders = 0;
+		self.needs_flag_transports = 0;
+		self.needs_flag_units = City::ai_needs_treasure_guards(
 			gs,
 			city,
-			&mut self.slot_68_count,
-			&mut self.slot_68_a,
-			&mut self.slot_68_b,
+			&mut self.flag_count,
+			&mut self.needs_flag_defenders,
+			&mut self.needs_flag_transports,
 		);
 
 		let mut i = 0;
@@ -381,11 +380,11 @@ impl Choice {
 				&& gs.units[u].owner == self.own
 			{
 				let actions = scenario::unit_type(gs, gs.units[u].r#type).actions[1];
-				if actions & 0x1000_4000 != 0 {
-					self.armies_1 += 1;
+				if actions & UnitPrototype::TELEPAD_ACTION != 0 {
+					self.telepads_plus_one += 1;
 				}
-				if actions & 0x1000_8000 != 0 {
-					self.armies_2 += 1;
+				if actions & UnitPrototype::TELEPORT_ACTION != 0 {
+					self.teleporters_plus_one += 1;
 				}
 			}
 			i += 1;
@@ -426,7 +425,7 @@ impl Choice {
 		for n in 25..81 {
 			if let Some((x, y)) = self.around(gs, n) {
 				let t = &gs.tiles[tile_at(gs, x, y)];
-				if t.landmass() != self.land || t.is_water() {
+				if t.continent() != self.land || t.is_water() {
 					continue;
 				}
 				if t.features() & (1 << 17) == 0 {
@@ -441,11 +440,11 @@ impl Choice {
 				self.water_tiles += 1;
 			}
 		}
-		self.rivals_on_land = Player::rivals_on_landmass(gs, owner, land);
-		self.foreign_on_sea = Player::foreign_cities_on(gs, owner, self.sea);
-		self.colonies = Player::colonies_on_landmass(gs, owner, land);
-		self.airbases = Player::airbases_on_landmass(gs, owner, land);
-		self.radars = Player::radar_towers_on_landmass(gs, owner, land);
+		self.rivals_on_land = Leader::rivals_on_landmass(gs, owner, land);
+		self.foreign_on_sea = Leader::foreign_cities_on(gs, owner, self.sea);
+		self.colonies = Leader::colonies_on_landmass(gs, owner, land);
+		self.airbases = Leader::airbases_on_landmass(gs, owner, land);
+		self.radars = Leader::radar_towers_on_landmass(gs, owner, land);
 
 		let mut i = 0;
 		while i <= gs.unit_list.last {
@@ -458,7 +457,7 @@ impl Choice {
 				continue;
 			}
 			let (ux, uy, utype) = (gs.units[u].x, gs.units[u].y, gs.units[u].r#type);
-			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].landmass());
+			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].continent());
 			let s = scenario::unit_type(gs, utype).ai_strategies;
 			for k in 0..STRATEGIES {
 				if s & bit(k as i32) == 0 {
@@ -477,14 +476,14 @@ impl Choice {
 			let out_of_city = |gs: &GameState| !gs.tiles[tile_at(gs, ux, uy)].has_city();
 			if r#where == land {
 				if s & bit(1) != 0 && out_of_city(gs) {
-					self.strays_1 += 1;
+					self.spare_defenders += 1;
 				}
 				if strategy(gs, utype, 2) && out_of_city(gs) {
-					self.strays_2 += 1;
+					self.spare_artillery += 1;
 				}
 			}
 			if strategy(gs, utype, 7) && out_of_city(gs) {
-				self.strays_7 += 1;
+				self.spare_air_defenders += 1;
 			}
 			if r#where != land || !strategy(gs, utype, 4) {
 				continue;
@@ -495,7 +494,7 @@ impl Choice {
 			let capacity = |gs: &GameState| {
 				let base = scenario::unit_type(gs, utype).capacity;
 				if Unit::has_ability(gs, u, 0x12)
-					&& Player::count_wonders_with_small_flag(gs, gs.units[u].owner, 4, None) > 0
+					&& Leader::count_wonders_with_small_flag(gs, gs.units[u].owner, 4, None) > 0
 				{
 					return base + 1;
 				}
@@ -522,7 +521,7 @@ impl Choice {
 			if o != city && map.distance(city_x, city_y, ox, oy) <= self.nearest {
 				self.nearest = map.distance(city_x, city_y, ox, oy);
 			}
-			let r#where = i32::from(gs.tiles[tile_at(gs, ox, oy)].landmass());
+			let r#where = i32::from(gs.tiles[tile_at(gs, ox, oy)].continent());
 			(self.order_type, self.order_id) = (gs.cities[o].order.r#type, gs.cities[o].order.id);
 			let unit_order = self.order_type == 2;
 			let id = self.order_id;
@@ -553,24 +552,24 @@ impl Choice {
 					let v = ordered(gs, k) - wanted(gs, o);
 					v + count_units_at(gs, ox, oy, 2, k, -1, -1)
 				};
-			let defenders: fn(&mut GameState, CityRef) -> i32 = City::defenders_wanted;
+			let defenders: fn(&mut GameState, CityRef) -> i32 = City::ai_min_defenders;
 			let metropolis: fn(&mut GameState, CityRef) -> i32 =
-				|gs, c| City::is_metropolis(gs, c) as i32;
+				|gs, c| City::ai_min_artillery(gs, c) as i32;
 			let larger: fn(&mut GameState, CityRef) -> i32 =
-				|gs, c| City::is_city_or_larger(gs, c) as i32;
+				|gs, c| City::ai_min_air_defense(gs, c) as i32;
 			if r#where == land {
-				self.strays_1 += if lacking(gs, 1, defenders) < 0 {
+				self.spare_defenders += if lacking(gs, 1, defenders) < 0 {
 					0
 				} else {
 					lacking(gs, 1, defenders)
 				};
-				self.strays_2 += if lacking(gs, 2, metropolis) < 0 {
+				self.spare_artillery += if lacking(gs, 2, metropolis) < 0 {
 					0
 				} else {
 					lacking(gs, 2, metropolis)
 				};
 			}
-			self.strays_7 += if lacking(gs, 7, larger) < 0 {
+			self.spare_air_defenders += if lacking(gs, 7, larger) < 0 {
 				0
 			} else {
 				lacking(gs, 7, larger)
@@ -617,11 +616,23 @@ impl Choice {
 				};
 			};
 			if s & (bit(0) | bit(1) | bit(2)) != 0 {
-				most(&mut self.attack_0, &mut self.defence_0, &mut self.bombard_0);
+				most(
+					&mut self.best_land_attack,
+					&mut self.best_land_defence,
+					&mut self.best_land_bombard,
+				);
 			} else if s & (bit(8) | bit(10) | bit(11) | bit(17)) != 0 {
-				most(&mut self.attack_1, &mut self.defence_1, &mut self.bombard_1);
+				most(
+					&mut self.best_sea_attack,
+					&mut self.best_sea_defence,
+					&mut self.best_sea_bombard,
+				);
 			} else if s & (bit(6) | bit(7) | bit(9)) != 0 {
-				most(&mut self.attack_2, &mut self.defence_2, &mut self.bombard_2);
+				most(
+					&mut self.best_air_attack,
+					&mut self.best_air_defence,
+					&mut self.best_air_bombard,
+				);
 			}
 		}
 	}
@@ -634,21 +645,21 @@ impl Choice {
 		let gs = &mut *cx.gs;
 		let city = self.city;
 		let land = i32::from(self.land);
-		let here_10 = i32::from(self.here[10] > 0);
+		let has_transport = i32::from(self.here[10] > 0);
 		let enemy = i32::from(self.enemy_near);
 		{
 			let f = self.flags(gs) as u32;
-			let by_2 = if f & 2 != 0 {
+			let cities_with_target = if f & 2 != 0 {
 				self.on_landmass(gs, land)
 			} else {
 				0
 			};
-			let by_1 = if f & 1 != 0 {
+			let threatened_cities = if f & 1 != 0 {
 				self.on_landmass(gs, land)
 			} else {
 				0
 			};
-			let none = if self.slot_20 == -1 {
+			let none = if self.best_defender_type == -1 {
 				self.on_landmass(gs, land) + self.on_land[13] + 1
 			} else {
 				0
@@ -658,9 +669,15 @@ impl Choice {
 			v += cities / (i32::from(self.rivals_on_land <= 0) + 1);
 			v += i32::from(self.message_city);
 			v -= self.on_land[0];
-			self.wanted[0] = v + none + by_1 + by_2 + self.capacity_spare + enemy + here_10;
+			self.wanted[0] = v
+				+ none
+				+ threatened_cities
+				+ cities_with_target
+				+ self.capacity_spare
+				+ enemy
+				+ has_transport;
 		}
-		let short_2 = if self.defenders_short < 2 {
+		let capped_deficit = if self.defenders_short < 2 {
 			self.defenders_short
 		} else {
 			2
@@ -668,19 +685,19 @@ impl Choice {
 		let airbases_twice = self.airbases * 2;
 		let defence_want = |this: &Choice, gs: &GameState| {
 			let f = this.flags(gs) as u32;
-			let half_2 = if f & 2 != 0 {
+			let half_cities_with_target = if f & 2 != 0 {
 				this.on_landmass(gs, land) / 2
 			} else {
 				0
 			};
-			let half_1 = if f & 1 != 0 {
+			let half_threatened_cities = if f & 1 != 0 {
 				this.on_landmass(gs, land) / 2
 			} else {
 				0
 			};
 			let frontier = i32::from(
-				this.state_1a == 0
-					&& landmass_count(this.owner(gs).unknown_1604.as_deref(), land) == 0
+				this.exploring_on_land == 0
+					&& landmass_count(this.owner(gs).exploration_flags.as_deref(), land) == 0
 					&& tiles_of(gs, land) >= 0x4b
 					&& gs.players[this.own as usize].city_count > 1,
 			);
@@ -691,23 +708,23 @@ impl Choice {
 			if g & 0x1800 != 0 {
 				v += this.on_land[19];
 			}
-			v = v - this.strays_1 + this.on_land[4];
-			v = v + frontier + half_1 + half_2 + this.on_land[13];
-			v = v + this.capacity_some + this.strays_2 + this.radars + this.colonies;
-			v + airbases_twice + this.land_13 + enemy + here_10
+			v = v - this.spare_defenders + this.on_land[4];
+			v = v + frontier + half_threatened_cities + half_cities_with_target + this.on_land[13];
+			v = v + this.capacity_some + this.spare_artillery + this.radars + this.colonies;
+			v + airbases_twice + this.settlers_on_land + enemy + has_transport
 		};
 		{
 			let b = defence_want(self, gs);
-			let a = short_2 - self.here[1] + self.defenders_wanted;
+			let a = capped_deficit - self.here[1] + self.defenders_wanted;
 			self.wanted[1] = if a > b {
-				short_2 - self.here[1] + self.defenders_wanted
+				capped_deficit - self.here[1] + self.defenders_wanted
 			} else {
 				defence_want(self, gs)
 			};
 		}
-		let sea_10_count = self.on_sea[10];
+		let transports_and_orders = self.on_sea[10];
 		if self.here[1] > 1 {
-			let third_2 = |this: &Choice, gs: &GameState| {
+			let third_with_target = |this: &Choice, gs: &GameState| {
 				if this.flags(gs) & 2 != 0 {
 					this.on_landmass(gs, land) / 3
 				} else {
@@ -723,21 +740,21 @@ impl Choice {
 			};
 			{
 				let rivals = third_rivals(self, gs);
-				let mine = third_2(self, gs);
-				let a = City::is_metropolis(gs, city) as i32 - self.here[2];
-				if a > mine - self.strays_2 + rivals {
-					self.wanted[2] = City::is_metropolis(gs, city) as i32 - self.here[2];
+				let mine = third_with_target(self, gs);
+				let a = City::ai_min_artillery(gs, city) as i32 - self.here[2];
+				if a > mine - self.spare_artillery + rivals {
+					self.wanted[2] = City::ai_min_artillery(gs, city) as i32 - self.here[2];
 				} else {
 					let r = third_rivals(self, gs);
-					self.wanted[2] = third_2(self, gs) - self.strays_2 + r;
+					self.wanted[2] = third_with_target(self, gs) - self.spare_artillery + r;
 				}
 			}
 			let owner_id = gs.players[self.own as usize].id;
 			if !player_is_human(gs, owner_id)
-				&& self.state_1a == 0
+				&& self.exploring_on_land == 0
 				&& landmass_count(
 					gs.players[gs.cities[city].owner as usize]
-						.unknown_1604
+						.exploration_flags
 						.as_deref(),
 					land,
 				) == 0
@@ -764,20 +781,26 @@ impl Choice {
 				self.wanted[6] = half + i32::from(self.count_flag(gs, 0x4_0000) > 0) - self.all[6];
 			}
 			{
-				let b = i32::from(self.count_flag(gs, 0x4_0000) > 0) - self.strays_7 + self.raiders;
-				if City::is_city_or_larger(gs, city) as i32 - self.here[7] > b {
-					self.wanted[7] = City::is_city_or_larger(gs, city) as i32 - self.here[7];
+				let b = i32::from(self.count_flag(gs, 0x4_0000) > 0) - self.spare_air_defenders
+					+ self.raiders;
+				if City::ai_min_air_defense(gs, city) as i32 - self.here[7] > b {
+					self.wanted[7] = City::ai_min_air_defense(gs, city) as i32 - self.here[7];
 				} else {
-					self.wanted[7] =
-						i32::from(self.count_flag(gs, 0x4_0000) > 0) - self.strays_7 + self.raiders;
+					self.wanted[7] = i32::from(self.count_flag(gs, 0x4_0000) > 0)
+						- self.spare_air_defenders
+						+ self.raiders;
 				}
 			}
 			if self.sea != -1 && self.foreign_on_sea > 0 && self.count_flag(gs, 0x2_0000) > 0 {
 				let k = (if tiles_of(gs, self.sea) < 0x4b { 8 } else { 1 })
 					* (if self.wars != 0 { 1 } else { 2 });
 				let mut v = self.owner_cities(gs) / k;
-				if self.builds_strategy_8 {
-					v = v + self.on_sea[11] + self.on_sea[10] + self.sea_11 + self.sea_10;
+				if self.can_build_warship {
+					v = v
+						+ self.on_sea[11]
+						+ self.on_sea[10]
+						+ self.carriers_at_sea
+						+ self.transports_at_sea;
 				}
 				self.wanted[8] = v - self.on_sea[8] + 1;
 			}
@@ -788,7 +811,8 @@ impl Choice {
 			}
 		}
 		{
-			let needed = i32::from(self.wars != 0 || sea_10_count != 0 || self.land_ring >= 14);
+			let needed =
+				i32::from(self.wars != 0 || transports_and_orders != 0 || self.land_ring >= 14);
 			if self.here[1] > needed && self.sea != -1 && tiles_of(gs, self.sea) >= 0x4b {
 				if self.sea == gs.scenario.map.largest_sea {
 					let harbours = if self.count_flag(gs, 0x2_0000) > 0 {
@@ -804,18 +828,22 @@ impl Choice {
 					} else {
 						0
 					};
-					let base = if sea_10_count == 0 {
+					let base = if transports_and_orders == 0 {
 						self.owner_cities(gs)
 					} else {
 						0
 					};
-					self.wanted[10] = base - sea_10_count + more + harbours;
+					self.wanted[10] = base - transports_and_orders + more + harbours;
 				} else {
-					self.wanted[10] = i32::from(self.count_flag(gs, 0x2_0000) > 0) - sea_10_count;
+					self.wanted[10] =
+						i32::from(self.count_flag(gs, 0x2_0000) > 0) - transports_and_orders;
 				}
 			}
 		}
-		if self.slot_68 && self.slot_68_a == 0 && self.slot_68_b != 0 {
+		if self.needs_flag_units
+			&& self.needs_flag_defenders == 0
+			&& self.needs_flag_transports != 0
+		{
 			self.wanted[10] += 4;
 			if self.wanted[10] <= 4 {
 				self.wanted[10] = 4;
@@ -845,8 +873,16 @@ impl Choice {
 				let far = i32::from(!City::reaches_capital(gs, city) && self.mine(gs) > 1);
 				let (city_x, city_y) = city_xy(gs, city);
 				let m = &gs.scenario.map;
-				let y = wrap_coord(city_y + self.dy, m.height, m.wrap_flags & Map::WRAPS_Y != 0);
-				let x = wrap_coord(city_x + self.dx, m.width, m.wrap_flags & Map::WRAPS_X != 0);
+				let y = wrap_coord(
+					city_y + self.dy,
+					m.height,
+					m.wrap_flags & Civ3World::WRAPS_Y != 0,
+				);
+				let x = wrap_coord(
+					city_x + self.dx,
+					m.width,
+					m.wrap_flags & Civ3World::WRAPS_X != 0,
+				);
 				let in_area = i32::from(gs.tiles[tile_at(gs, x, y)].city_area != -1);
 				let many = (self.mine(gs) * 5) / 4;
 				self.wanted[12] = in_area + many + (if self.on_land[12] == 0 { 2 } else { 0 })
@@ -886,7 +922,7 @@ impl Choice {
 				if self.here[13] > i32::from(self.wars == 0 && self.site) {
 					break;
 				}
-				if self.wars != 0 && self.land_13 > 1 {
+				if self.wars != 0 && self.settlers_on_land > 1 {
 					break;
 				}
 				if self.enemy_near
@@ -905,13 +941,13 @@ impl Choice {
 				self.wanted[13] = i32::from(self.land_ring >= 28) + i32::from(self.land_ring >= 7)
 					- settlers
 					+ base
-					+ here_10;
+					+ has_transport;
 				break;
 			}
 		}
 		if self.here[1] > 1 {
 			self.wanted[14] = 1;
-			let sea_15 = self.on_sea[15];
+			let tactical_nukes_at_sea = self.on_sea[15];
 			if self.sea != -1
 				&& tiles_of(gs, self.sea) >= 0x4b
 				&& self.foreign_on_sea > 0
@@ -919,21 +955,21 @@ impl Choice {
 			{
 				let v = if self.sea == gs.scenario.map.largest_sea {
 					let n = self.owner_cities(gs);
-					let at_least = if self.navy_0 > n / 8 + 1 {
-						self.navy_0
+					let at_least = if self.rival_tactical_nukes > n / 8 + 1 {
+						self.rival_tactical_nukes
 					} else {
 						n / 8 + 1
 					};
 					if n < at_least { n } else { at_least }
 				} else {
-					i32::from(self.navy_0 > 1)
+					i32::from(self.rival_tactical_nukes > 1)
 				};
-				self.wanted[15] = v - sea_15;
+				self.wanted[15] = v - tactical_nukes_at_sea;
 			}
 			if self.all[16] * 2 >= self.owner_cities(gs) * self.here[16] {
 				let n = self.owner_cities(gs);
-				let at_least = if self.navy_1 > n / 8 + 1 {
-					self.navy_1
+				let at_least = if self.rival_icbms > n / 8 + 1 {
+					self.rival_icbms
 				} else {
 					n / 8 + 1
 				};
@@ -945,7 +981,7 @@ impl Choice {
 			self.wanted[18] = 1;
 			self.wanted[19] = 1;
 		}
-		if !self.builds_strategy_8 {
+		if !self.can_build_warship {
 			let low = |v: i32| if v > 0 { 0 } else { v };
 			let add = self.wanted[8] / 4
 				+ low(self.wanted[17])
@@ -984,7 +1020,7 @@ impl Choice {
 		research != gs.scenario.tech_count
 			&& science < tax
 			&& gs.scenario.rules.min_research_turns
-				< Player::turns_to_research(gs, self.owner as i32, research, false)
+				< Leader::tech_turns_left(gs, self.owner as i32, research, false)
 	}
 
 	/// What the improvement's happiness and unhappiness are worth, with a
@@ -995,7 +1031,7 @@ impl Choice {
 		let owner = self.owner as i32;
 		let land = i32::from(self.land);
 		let doubled = |gs: &GameState| {
-			if Player::has_wonder_doubling_happiness_of(gs, owner, effective) {
+			if Leader::has_wonder_doubling_happiness_of(gs, owner, effective) {
 				2
 			} else {
 				1
@@ -1011,8 +1047,8 @@ impl Choice {
 				gs.players[owner as usize].city_count
 			}
 		};
-		let entertainer = City::best_specialist(gs, city, 0);
-		if City::specialists_of(gs, city, entertainer) > 0 {
+		let entertainer = City::best_specialist_for(gs, city, 0);
+		if City::num_specialists_of_type(gs, city, entertainer) > 0 {
 			value += doubled(gs) * scenario::building(gs, effective).happy * 8;
 		}
 		{
@@ -1077,11 +1113,11 @@ impl Choice {
 			if needs != -1 && needs != self.owner(gs).government {
 				return None;
 			}
-			if r.obsolete_by != -1 && Player::has_tech(gs, owner, r.obsolete_by) {
+			if r.obsolete_by != -1 && Leader::has_tech(gs, owner, r.obsolete_by) {
 				return None;
 			}
 		}
-		if wonder && Player::can_research(gs, owner, r.obsolete_by) {
+		if wonder && Leader::tech_available(gs, owner, r.obsolete_by) {
 			return None;
 		}
 		let effective = if r.gain_in_every_city != -1 {
@@ -1130,13 +1166,13 @@ impl Choice {
 			};
 		}
 		if f & 0x20 != 0 {
-			let p = City::pollution_from_population(gs, city);
+			let p = City::population_pollution_probability(gs, city);
 			if p > 1 {
 				v += p;
 			}
 		}
 		if f & 0x40 != 0 {
-			let p = City::pollution_from_buildings(gs, city);
+			let p = City::building_pollution_probability(gs, city);
 			if p > 1 {
 				v += p;
 			}
@@ -1246,7 +1282,7 @@ impl Choice {
 		}
 		if w & 0x80 != 0 {
 			let gov = self.owner(gs).government;
-			v += Player::improvements_maintenance(gs, owner, gov) / 2;
+			v += Leader::city_maintenance_cost(gs, owner, gov) / 2;
 		}
 		if w & 0x100 != 0 {
 			v += 1;
@@ -1276,11 +1312,11 @@ impl Choice {
 			v += checked_div(
 				self.owner(gs).city_count,
 				gs.scenario.rules.cities_per_army,
-				"City::choose_production",
+				"City::ai_base_build",
 			) * 8;
 		}
 		if sw & 4 != 0 {
-			if Player::count_wonders_with_small_flag(gs, owner, 2, None) > 0 {
+			if Leader::count_wonders_with_small_flag(gs, owner, 2, None) > 0 {
 				v += 4;
 			}
 			v += i32::from(self.owner(gs).units_by_strategy[4]) * 4;
@@ -1310,7 +1346,8 @@ impl Choice {
 			}
 		}
 		if sw & 0x40 != 0 {
-			v += (self.owner(gs).city_count / 4 + self.navy_1 + self.navy_0 + 1) * 16;
+			v += (self.owner(gs).city_count / 4 + self.rival_icbms + self.rival_tactical_nukes + 1)
+				* 16;
 		}
 		if sw & 0x80 != 0 {
 			v += 2;
@@ -1371,7 +1408,7 @@ impl Choice {
 			v += checked_div(
 				type_count(self.owner(gs).improvement_weights.as_deref(), effective),
 				self.owner(gs).city_count * 2,
-				"City::choose_production",
+				"City::ai_base_build",
 			);
 		}
 
@@ -1386,7 +1423,7 @@ impl Choice {
 		if improvement
 			&& r.culture > 0
 			&& gs.cities[city].culture_income == 0
-			&& self.here[usize::from(self.slot_20 != -1)] > 0
+			&& self.here[usize::from(self.best_defender_type != -1)] > 0
 		{
 			v += if self.rivals_on_land != 0 && self.wars != 0 {
 				8
@@ -1408,11 +1445,11 @@ impl Choice {
 		}
 		if costed {
 			let left = |gs: &mut GameState| {
-				let l = Player::improvement_cost(gs, owner, b, false) - gs.cities[city].shields;
+				let l = Leader::improvement_cost(gs, owner, b, false) - gs.cities[city].shields;
 				if l < 0 {
 					0
 				} else {
-					Player::improvement_cost(gs, owner, b, false) - gs.cities[city].shields
+					Leader::improvement_cost(gs, owner, b, false) - gs.cities[city].shields
 				}
 			};
 			let net = |gs: &GameState| {
@@ -1446,7 +1483,7 @@ impl Choice {
 				{
 					for t in 0..8 {
 						let civ = scenario::civilization(gs, self.owner(gs).race);
-						if !civ.has_trait(t) {
+						if !civ.has_civ_bonus(t) {
 							continue;
 						}
 						let m = trait_flavours(t);
@@ -1504,7 +1541,8 @@ impl Choice {
 		}
 		let (build_often, build_never) = (gs.cities[city].build_often, gs.cities[city].build_never);
 		if build_often != 0
-			&& game_entry(gs.game.building_kinds_often.as_deref(), b) as u32 & build_often != 0
+			&& game_entry(gs.game.building_governor_flags_often.as_deref(), b) as u32 & build_often
+				!= 0
 		{
 			v = if self.owner(gs).city_count > 2 {
 				v + v
@@ -1513,7 +1551,7 @@ impl Choice {
 			};
 		}
 		if build_never != 0 {
-			let m = game_entry(gs.game.building_kinds.as_deref(), b) as u32;
+			let m = game_entry(gs.game.building_governor_flags.as_deref(), b) as u32;
 			if build_never & m == m {
 				v = i32::MIN;
 			}
@@ -1526,7 +1564,7 @@ impl Choice {
 				} else {
 					1
 				};
-				let worth = City::unit_value(gs, city, unit);
+				let worth = City::base_build_value_for_unit(gs, city, unit);
 				let mut has = true;
 				let mut k = 0;
 				while k < 2 && has {
@@ -1539,7 +1577,7 @@ impl Choice {
 				v += checked_div(
 					if has { worth * 8 } else { worth },
 					every,
-					"City::choose_production",
+					"City::ai_base_build",
 				);
 			}
 		}
@@ -1550,9 +1588,9 @@ impl Choice {
 	/// each strategy of the type of which it wants units, the type's
 	/// strengths against the best it can build of its kind, its moves,
 	/// abilities and actions, times the want; then two draws of 0 to 8, what
-	/// it lacks to build it, the defender it lacks, the settlers and armies it
+	/// it lacks to build it, the defender it lacks, the settlers and telepads it
 	/// has, the population it costs, the money, the governor's wishes and
-	/// slot 0x68's ask; i32::MIN for one the governor forbids.
+	/// the city's need for flag defenders or transports; i32::MIN for one the governor forbids.
 	fn unit_value(&self, gs: &mut GameState, t: i32) -> i32 {
 		let city = self.city;
 		let own = self.own;
@@ -1569,18 +1607,17 @@ impl Choice {
 			} else {
 				gs.scenario.rules.road_movement_rate
 			};
-			checked_div(r.max_move_points(gs, own), per, "City::choose_production")
+			checked_div(r.max_move_points(gs, own), per, "City::ai_base_build")
 		};
 		let road_moves = |gs: &GameState| {
 			let points = r.max_move_points(gs, own);
 			checked_div(
 				points,
 				gs.scenario.rules.road_movement_rate,
-				"City::choose_production",
+				"City::ai_base_build",
 			)
 		};
-		let per =
-			|num: i32, of: i32, best: i32| checked_div(num * of, best, "City::choose_production");
+		let per = |num: i32, of: i32, best: i32| checked_div(num * of, best, "City::ai_base_build");
 		let biggest = || {
 			if r.attack > r.movement {
 				r.attack
@@ -1588,22 +1625,22 @@ impl Choice {
 				r.movement
 			}
 		};
-		let army = |k: usize, w: i32| {
+		let special_action_score = |k: usize, w: i32| {
 			let mut v = 0;
-			if acts(0x1002_0000) {
-				v += r.bombard_strength * w * BOMBARD_WEIGHTS[k];
+			if acts(UnitPrototype::CHARM_ACTION) {
+				v += r.bombard_strength * w * CHARM_WEIGHTS[k];
 			}
-			if acts(0x1001_0000) {
-				v += (r.attack * ATTACK_WEIGHTS[k]) / ATTACK_DIVISOR * w;
+			if acts(UnitPrototype::STEALTH_ATTACK_ACTION) {
+				v += (r.attack * STEALTH_ATTACK_WEIGHTS[k]) / STEALTH_ATTACK_DIVISOR * w;
 			}
-			if acts(0x1004_0000) {
-				v += (r.attack * STRIKE_WEIGHTS[k]) / STRIKE_DIVISOR * w;
+			if acts(UnitPrototype::ENSLAVE_ACTION) {
+				v += (r.attack * ENSLAVE_WEIGHTS[k]) / ENSLAVE_DIVISOR * w;
 			}
-			if acts(0x1000_4000) {
-				v += biggest() * w * ARMY_WEIGHTS[k];
+			if acts(UnitPrototype::TELEPAD_ACTION) {
+				v += biggest() * w * TELEPAD_WEIGHTS[k];
 			}
-			if acts(0x1000_8000) {
-				v += biggest() * w * LEADER_WEIGHTS[k];
+			if acts(UnitPrototype::TELEPORT_ACTION) {
+				v += biggest() * w * TELEPORT_WEIGHTS[k];
 			}
 			v
 		};
@@ -1613,10 +1650,10 @@ impl Choice {
 		let mut add = |term: i32, w: i32| v += term * w;
 		let wanted = &self.wanted;
 
-		if (strat(0) || acts(0x1000_4000)) && wanted[0] > 0 {
+		if (strat(0) || acts(UnitPrototype::TELEPAD_ACTION)) && wanted[0] > 0 {
 			let w = wanted[0];
 			add(
-				per(r.defence, 3, self.defence_0) + per(r.attack, 7, self.attack_0),
+				per(r.defence, 3, self.best_land_defence) + per(r.attack, 7, self.best_land_attack),
 				w,
 			);
 			add(moves(gs), w);
@@ -1627,16 +1664,18 @@ impl Choice {
 			add((if has(7) { 9 } else { 0 }) + sp + 2, w);
 			add(if has(0x11) { 2 } else { 1 }, w);
 			add(if has(0x16) { 3 } else { 0 }, w);
-			let road = i32::from(
-				self.count_flag(gs, 0x4_0000) > 0 && (action(0x1000_0004) || action(0x1000_0020)),
+			let air_transport_bonus = i32::from(
+				self.count_flag(gs, 0x4_0000) > 0
+					&& (action(UnitPrototype::AIRLIFT_ACTION)
+						|| action(UnitPrototype::AIRDROP_ACTION)),
 			);
-			add(r.hit_point_bonus + road + 1, w);
-			add(army(0, w), 1);
+			add(r.hit_point_bonus + air_transport_bonus + 1, w);
+			add(special_action_score(0, w), 1);
 		}
-		if (strat(1) || acts(0x1000_4000)) && wanted[1] > 0 {
+		if (strat(1) || acts(UnitPrototype::TELEPAD_ACTION)) && wanted[1] > 0 {
 			let w = wanted[1];
 			add(
-				per(r.defence, 7, self.defence_0) + per(r.attack, 3, self.attack_0),
+				per(r.defence, 7, self.best_land_defence) + per(r.attack, 3, self.best_land_attack),
 				w,
 			);
 			add(moves(gs) + 2, w);
@@ -1646,14 +1685,17 @@ impl Choice {
 			add((if has(7) { 9 } else { 0 }) + sp + 2, w);
 			add(if has(0x11) { 2 } else { 1 }, w);
 			add(if has(0x16) { 3 } else { 0 }, w);
-			let road = i32::from(self.count_flag(gs, 0x4_0000) > 0 && action(0x1000_0004));
-			add(r.hit_point_bonus + road + 1, w);
-			add(army(1, w), 1);
+			let air_transport_bonus = i32::from(
+				self.count_flag(gs, 0x4_0000) > 0 && action(UnitPrototype::AIRLIFT_ACTION),
+			);
+			add(r.hit_point_bonus + air_transport_bonus + 1, w);
+			add(special_action_score(1, w), 1);
 		}
 		if strat(2) && wanted[2] > 0 {
 			let w = wanted[2];
 			add(
-				per(r.bombard_strength, 7, self.bombard_0) + per(r.defence, 3, self.defence_0),
+				per(r.bombard_strength, 7, self.best_land_bombard)
+					+ per(r.defence, 3, self.best_land_defence),
 				w,
 			);
 			add(moves(gs), w);
@@ -1666,12 +1708,12 @@ impl Choice {
 			add(if has(0x16) { 5 } else { 2 }, w);
 			let a = artillery();
 			add(r.hit_point_bonus + a, w);
-			add(army(2, w), 1);
+			add(special_action_score(2, w), 1);
 		}
 		if strat(3) && wanted[3] > 0 {
 			let w = wanted[3];
 			add(
-				per(r.defence, 7, self.defence_0) + per(r.attack, 3, self.attack_0),
+				per(r.defence, 7, self.best_land_defence) + per(r.attack, 3, self.best_land_attack),
 				w,
 			);
 			add(moves(gs) + 2, w);
@@ -1680,7 +1722,7 @@ impl Choice {
 			add(if has(7) { 13 } else { 4 }, w);
 			add(if has(0x16) { 5 } else { 2 }, w);
 			add(r.hit_point_bonus, w);
-			add(army(3, w), 1);
+			add(special_action_score(3, w), 1);
 		}
 		if strat(4) && wanted[4] > 0 {
 			let w = wanted[4];
@@ -1690,12 +1732,13 @@ impl Choice {
 			add(if has(7) { 11 } else { 2 }, w);
 			add(if has(0x11) { 2 } else { 1 }, w);
 			add(if has(0x16) { 5 } else { 2 }, w);
-			add(army(4, w), 1);
+			add(special_action_score(4, w), 1);
 		}
 		if strat(5) && wanted[5] > 0 {
 			let w = wanted[5];
 			add(
-				per(r.bombard_strength, 8, self.bombard_0) + per(r.defence, 2, self.defence_0),
+				per(r.bombard_strength, 8, self.best_land_bombard)
+					+ per(r.defence, 2, self.best_land_defence),
 				w,
 			);
 			add(moves(gs), w);
@@ -1710,7 +1753,8 @@ impl Choice {
 		if strat(6) && wanted[6] > 0 {
 			let w = wanted[6];
 			add(
-				per(r.bombard_strength, 7, self.bombard_2) + per(r.defence, 3, self.defence_2),
+				per(r.bombard_strength, 7, self.best_air_bombard)
+					+ per(r.defence, 3, self.best_air_defence),
 				w,
 			);
 			add(road_moves(gs), w);
@@ -1721,16 +1765,16 @@ impl Choice {
 			add(yes(has(0x11)), w);
 			add(yes(has(0x15)), w);
 			add(if has(0x16) { 4 } else { 1 }, w);
-			add(yes(action(0x3000_0010)), w);
+			add(yes(action(UnitPrototype::PRECISION_STRIKE_MISSION)), w);
 			let a = artillery();
 			add(r.hit_point_bonus + a, w);
 		}
 		if strat(7) && wanted[7] > 0 {
 			let w = wanted[7];
 			add(
-				per(r.defence, 2, self.defence_2)
-					+ per(r.attack, 7, self.attack_2)
-					+ per(r.bombard_strength, 1, self.bombard_2),
+				per(r.defence, 2, self.best_air_defence)
+					+ per(r.attack, 7, self.best_air_attack)
+					+ per(r.bombard_strength, 1, self.best_air_bombard),
 				w,
 			);
 			add(road_moves(gs), w);
@@ -1747,9 +1791,9 @@ impl Choice {
 		if strat(8) && wanted[8] > 0 {
 			let w = wanted[8];
 			add(
-				per(r.bombard_strength, 3, self.bombard_1)
-					+ per(r.defence, 3, self.defence_1)
-					+ per(r.attack, 4, self.attack_1),
+				per(r.bombard_strength, 3, self.best_sea_bombard)
+					+ per(r.defence, 3, self.best_sea_defence)
+					+ per(r.attack, 4, self.best_sea_attack),
 				w,
 			);
 			add(road_moves(gs), w);
@@ -1764,13 +1808,13 @@ impl Choice {
 			add(if has(0x16) { 5 } else { 2 }, w);
 			let a = artillery();
 			add(r.hit_point_bonus + a, w);
-			if acts(0x1004_0000) {
-				add((r.attack * STRIKE_WEIGHTS[0]) / STRIKE_DIVISOR, w);
+			if acts(UnitPrototype::ENSLAVE_ACTION) {
+				add((r.attack * ENSLAVE_WEIGHTS[0]) / ENSLAVE_DIVISOR, w);
 			}
 		}
 		if strat(9) && wanted[9] > 0 {
 			let w = wanted[9];
-			add(per(r.defence, 10, self.defence_2), w);
+			add(per(r.defence, 10, self.best_air_defence), w);
 			add(road_moves(gs), w);
 			add(r.operational_range + 2, w);
 			add(if has(5) { 2 } else { 1 }, w);
@@ -1779,14 +1823,13 @@ impl Choice {
 			add(if has(0x16) { 5 } else { 2 }, w);
 			add(r.hit_point_bonus, w);
 		}
-		// Strategies 10, 11 and 17 value a type alike, the first two with
-		// its strike too.
-		let ship = |add: &mut dyn FnMut(i32, i32), k: usize, strike: bool| {
+		// Transports and carriers also get credit for Enslave.
+		let ship = |add: &mut dyn FnMut(i32, i32), k: usize, include_enslave: bool| {
 			let w = wanted[k];
 			add(
-				per(r.defence, 7, self.defence_1)
-					+ per(r.attack, 2, self.attack_1)
-					+ per(r.bombard_strength, 1, self.bombard_1),
+				per(r.defence, 7, self.best_sea_defence)
+					+ per(r.attack, 2, self.best_sea_attack)
+					+ per(r.bombard_strength, 1, self.best_sea_bombard),
 				w,
 			);
 			add(road_moves(gs), w);
@@ -1800,8 +1843,8 @@ impl Choice {
 			add(if has(0x16) { 5 } else { 2 }, w);
 			let a = artillery();
 			add(r.hit_point_bonus + a, w);
-			if acts(0x1004_0000) && strike {
-				add((r.attack * STRIKE_WEIGHTS[0]) / STRIKE_DIVISOR, w);
+			if acts(UnitPrototype::ENSLAVE_ACTION) && include_enslave {
+				add((r.attack * ENSLAVE_WEIGHTS[0]) / ENSLAVE_DIVISOR, w);
 			}
 		};
 		if strat(10) && wanted[10] > 0 {
@@ -1810,23 +1853,22 @@ impl Choice {
 		if strat(11) && wanted[11] > 0 {
 			ship(&mut add, 11, true);
 		}
-		// Strategies 12 to 14, 18 and 19 value a type alike, 12 and 13 with
-		// its army actions too.
-		let support = |add: &mut dyn FnMut(i32, i32), k: usize, armies: bool| {
+		// Workers and settlers also get credit for teleportation.
+		let support = |add: &mut dyn FnMut(i32, i32), k: usize, include_teleportation: bool| {
 			let w = wanted[k];
 			add(10, w);
 			add(moves(gs) + 3, w);
 			add(if has(5) { 2 } else { 1 }, w);
 			add(if has(7) { 13 } else { 4 }, w);
 			add(if has(0x16) { 5 } else { 2 }, w);
-			if !armies {
+			if !include_teleportation {
 				return;
 			}
-			if acts(0x1000_4000) {
-				add(biggest() * ARMY_WEIGHTS[k], w);
+			if acts(UnitPrototype::TELEPAD_ACTION) {
+				add(biggest() * TELEPAD_WEIGHTS[k], w);
 			}
-			if acts(0x1000_8000) {
-				add(biggest() * LEADER_WEIGHTS[k], w);
+			if acts(UnitPrototype::TELEPORT_ACTION) {
+				add(biggest() * TELEPORT_WEIGHTS[k], w);
 			}
 		};
 		if strat(12) && wanted[12] > 0 {
@@ -1878,16 +1920,16 @@ impl Choice {
 			v += checked_div(
 				type_count(self.owner(gs).unit_weights.as_deref(), t),
 				self.owner(gs).city_count * 2,
-				"City::choose_production",
+				"City::ai_base_build",
 			);
 		}
 		{
 			let left = |gs: &mut GameState| {
-				let l = Player::unit_cost(gs, owner, t, false) - gs.cities[city].shields;
+				let l = Leader::unit_cost(gs, owner, t, false) - gs.cities[city].shields;
 				if l < 0 {
 					0
 				} else {
-					Player::unit_cost(gs, owner, t, false) - gs.cities[city].shields
+					Leader::unit_cost(gs, owner, t, false) - gs.cities[city].shields
 				}
 			};
 			let net = |gs: &GameState| {
@@ -1903,7 +1945,7 @@ impl Choice {
 		}
 		let city_count = self.owner(gs).city_count;
 		let rich = self.contacts > 0 && city_count > 2;
-		if t == self.slot_20 {
+		if t == self.best_defender_type {
 			if self.here[1] == 0 {
 				v = if rich { v * 4 } else { v + v };
 			} else if self.here[1] == 1 {
@@ -1927,8 +1969,9 @@ impl Choice {
 				v = v + v;
 			}
 		}
-		if acts(0x1000_4000) {
-			let ratio = f64::from(self.armies_2) / (f64::from(self.armies_1) * f64::from(FLOAT_16));
+		if acts(UnitPrototype::TELEPAD_ACTION) {
+			let ratio = f64::from(self.teleporters_plus_one)
+				/ (f64::from(self.telepads_plus_one) * f64::from(FLOAT_16));
 			let scale = ratio + f64::from(FLOAT_1_B) * f64::from(base_literals::FLOAT_HALF);
 			v = ftol(scale * f64::from(v));
 		}
@@ -1968,23 +2011,23 @@ impl Choice {
 		}
 		let (build_often, build_never) = (gs.cities[city].build_often, gs.cities[city].build_never);
 		if build_often != 0
-			&& game_entry(gs.game.unit_type_kinds_often.as_deref(), t) as u32 & build_often != 0
+			&& game_entry(gs.game.unit_governor_flags_often.as_deref(), t) as u32 & build_often != 0
 		{
 			v = if city_count > 2 { v + v } else { (v * 5) / 4 };
 		}
 		if build_never != 0 {
-			let m = game_entry(gs.game.unit_type_kinds.as_deref(), t) as u32;
+			let m = game_entry(gs.game.unit_governor_flags.as_deref(), t) as u32;
 			if build_never & m == m {
 				v = i32::MIN;
 			}
 		}
-		if self.slot_68 {
+		if self.needs_flag_units {
 			let asked = if r.unit_class != 0 {
-				self.slot_68_b
+				self.needs_flag_transports
 			} else {
-				self.slot_68_a
+				self.needs_flag_defenders
 			};
-			if asked != 0 && City::counts_unit(gs, None, t) {
+			if asked != 0 && City::ai_good_for_treasure_watch(gs, None, t) {
 				v = ftol(f64::from(v) * f64::from(FLOAT_4_B));
 			}
 		}
@@ -1993,11 +2036,11 @@ impl Choice {
 }
 
 impl City {
-	/// What an AI city should build next (C3X's City_ai_choose_production),
+	/// The city's next build (CityAI::AI_baseBuild),
 	/// into `out`: the improvement or unit type of the highest worth, the
 	/// last of equal ones, by Choice. `out`'s type is 0 where it can build
 	/// nothing.
-	pub fn choose_production(cx: &mut Cx<'_>, city: CityRef, out: &mut CityOrder) {
+	pub fn ai_base_build(cx: &mut Cx<'_>, city: CityRef, out: &mut CityOrder) {
 		let mut choice = Choice::new(cx.gs, city);
 		choice.count(cx);
 		choice.want(cx);
@@ -2030,14 +2073,14 @@ impl City {
 	/// choice asks, those it may upgrade too), of the defenders (strategy
 	/// bit 1) and, cheaper still, of the attackers (bit 0), into `out`,
 	/// which takes no order without one.
-	pub fn cheapest_defender_order(gs: &mut GameState, city: CityRef, out: &mut CityOrder) {
+	pub fn ai_base_build_cheapest_defender(gs: &mut GameState, city: CityRef, out: &mut CityOrder) {
 		out.r#type = City::NOTHING;
 		let mut cheapest = 99999;
 		for s in [1, 0] {
 			for t in 0..gs.scenario.unit_type_count {
 				if City::can_build_unit(gs, city, t, true, false) && strategy(gs, t, s) {
 					let owner = i32::from(gs.cities[city].owner);
-					let cost = Player::unit_cost(gs, owner, t, false);
+					let cost = Leader::unit_cost(gs, owner, t, false);
 					if cost < cheapest {
 						cheapest = cost;
 						out.r#type = City::UNIT;
@@ -2067,7 +2110,7 @@ impl City {
 				continue;
 			}
 			let tech = scenario::building(gs, b).obsolete_by;
-			if tech >= 0 && Player::has_tech(gs, i32::from(gs.cities[city].owner), tech) {
+			if tech >= 0 && Leader::has_tech(gs, i32::from(gs.cities[city].owner), tech) {
 				continue;
 			}
 			if scenario::building(gs, b).flags & Building::INCREASES_LUXURY_TRADE != 0 {
@@ -2107,15 +2150,15 @@ impl City {
 				id = walk.after(gs);
 			}
 		}
-		if City::defenders_wanted(gs, city) - n < 0 {
+		if City::ai_min_defenders(gs, city) - n < 0 {
 			return 0;
 		}
-		City::defenders_wanted(gs, city) - n
+		City::ai_min_defenders(gs, city) - n
 	}
 
 	/// What a unit type is worth to the city (0x0042c030): its strengths and
 	/// abilities, and its cost against the owner's treasury (on the x87).
-	pub fn unit_value(gs: &mut GameState, city: CityRef, r#type: i32) -> i32 {
+	pub fn base_build_value_for_unit(gs: &mut GameState, city: CityRef, r#type: i32) -> i32 {
 		let r = scenario::unit_type(gs, r#type);
 		let attack = r.attack;
 		let defence = r.defence;
@@ -2125,22 +2168,42 @@ impl City {
 		}
 		let range = r.operational_range;
 		let zone = r.zone_of_control;
-		let a5 = r.has_ability(5);
-		let a7 = r.has_ability(7);
-		let a11 = r.has_ability(0x11);
-		let a16 = r.has_ability(0x16);
+		let radar = r.has_ability(UnitPrototype::RADAR as i32);
+		let invisible = r.has_ability(UnitPrototype::INVISIBLE as i32);
+		let hidden_nationality = r.has_ability(UnitPrototype::HIDDEN_NATIONALITY as i32);
+		let detects_invisible = r.has_ability(UnitPrototype::DETECTS_INVISIBLE as i32);
 		let acts = r.actions[1];
 		let s = r.ai_strategies;
 		let mut v =
-			range / 3 + i32::from(a5) + i32::from(zone != 0) + (moves + attack + defence) * 5;
-		v = v + (if a7 { 9 } else { 0 }) + i32::from(a11) + (if a16 { 3 } else { 0 });
-		v += if acts & 0x1000_4000 != 0 { 2 } else { 0 };
-		v += (((s >> 13) & 1) as i32 + ((s >> 12) & 1) as i32) * 4;
+			range / 3 + i32::from(radar) + i32::from(zone != 0) + (moves + attack + defence) * 5;
 		v = v
-			+ (if acts & 0x1004_0000 != 0 { 4 } else { 0 })
-			+ (if acts & 0x1001_0000 != 0 { 4 } else { 0 })
-			+ (if acts & 0x1002_0000 != 0 { 2 } else { 0 })
-			+ (if acts & 0x1000_8000 != 0 { 2 } else { 0 });
+			+ (if invisible { 9 } else { 0 })
+			+ i32::from(hidden_nationality)
+			+ (if detects_invisible { 3 } else { 0 });
+		v += if acts & UnitPrototype::TELEPAD_ACTION != 0 {
+			2
+		} else {
+			0
+		};
+		v += (((s >> 13) & 1) as i32 + ((s >> 12) & 1) as i32) * 4;
+		v =
+			v + (if acts & UnitPrototype::ENSLAVE_ACTION != 0 {
+				4
+			} else {
+				0
+			}) + (if acts & UnitPrototype::STEALTH_ATTACK_ACTION != 0 {
+				4
+			} else {
+				0
+			}) + (if acts & UnitPrototype::CHARM_ACTION != 0 {
+				2
+			} else {
+				0
+			}) + (if acts & UnitPrototype::TELEPORT_ACTION != 0 {
+				2
+			} else {
+				0
+			});
 		v += r.hit_point_bonus;
 		let cost = r.shield_cost / 10;
 		let owner = &gs.players[gs.cities[city].owner as usize];
@@ -2165,8 +2228,8 @@ impl City {
 	/// preference) and the governor lets it, the cheapest defender where
 	/// `ask` and no unit of filter 6 defends it (or one does a young city of
 	/// a small peaceful empire) and the governor does not forbid it, else
-	/// choose_production's.
-	pub fn ai_set_production(cx: &mut Cx<'_>, city: CityRef, ask: bool) {
+	/// ai_base_build's.
+	pub fn ai_base_reset(cx: &mut Cx<'_>, city: CityRef, ask: bool) {
 		let mut chosen = CityOrder::default();
 		let CityOrder {
 			r#type: was_type,
@@ -2202,18 +2265,19 @@ impl City {
 					|| c.population.size != 1
 					|| c.food != 0
 					|| c.yields[City::SHIELDS_NET as usize] <= 1
-					|| Player::war_count(gs, owner, true) != 0
+					|| Leader::num_civs_at_war_with(gs, owner, true) != 0
 				{
 					return false;
 				}
 			}
-			City::cheapest_defender_order(gs, city, chosen);
+			City::ai_base_build_cheapest_defender(gs, city, chosen);
 			true
 		};
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let networked =
 			is_multiplayer(cx.gs) && player_is_human(cx.gs, cx.gs.players[owner as usize].id);
-		let governs = cx.gs.cities[city].governor & 0x10 == 0x10;
+		let governs =
+			cx.gs.cities[city].governor & City::MANAGE_PRODUCTION == City::MANAGE_PRODUCTION;
 		let done = if !networked {
 			(owner == cx.ui.screen_player()
 				&& !governs
@@ -2227,7 +2291,7 @@ impl City {
 				|| cheapest(cx.gs, &mut chosen)
 		};
 		if !done {
-			City::choose_production(cx, city, &mut chosen);
+			City::ai_base_build(cx, city, &mut chosen);
 		}
 		City::set_production(cx, city, chosen.r#type, chosen.id, 0);
 	}
@@ -2238,7 +2302,7 @@ impl City {
 	/// the foreign tiles of its area where it has culture_level above 1, and
 	/// by the game's rules (flags 0x400, 0x800, 0x1000, 0x2000, 0x24000) with
 	/// units of filters 0x12 and 0x13 there.
-	pub fn defenders_wanted(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn ai_min_defenders(gs: &mut GameState, city: CityRef) -> i32 {
 		let size = gs.cities[city].population.size;
 		let max_size = gs.scenario.rules.city_level_max_size;
 		let level = if size > max_size[1] {
@@ -2257,7 +2321,7 @@ impl City {
 			if r.required_government != -1 && r.required_government != p.government {
 				continue;
 			}
-			if r.obsolete_by != -1 && Player::has_tech(gs, own, r.obsolete_by) {
+			if r.obsolete_by != -1 && Leader::has_tech(gs, own, r.obsolete_by) {
 				continue;
 			}
 			n += 1;
@@ -2311,7 +2375,7 @@ impl City {
 	/// (of improvements, none of flag 1, small wonder flag 0x20 or, in the
 	/// capital, flag 0x100), the last of equal ones. With none, the order's
 	/// type and id are both 0 (the original leaves the id local unset).
-	pub fn build_costliest(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn ai_base_change_longest(cx: &mut Cx<'_>, city: CityRef) {
 		let gs = &mut *cx.gs;
 		let mut best = 0;
 		let mut r#type = 0;
@@ -2325,7 +2389,7 @@ impl City {
 					&& r.small_wonder_flags & 0x20 == 0
 					&& !(capital && r.flags & 0x100 != 0)
 				{
-					let cost = Player::improvement_cost(gs, p, b, false);
+					let cost = Leader::improvement_cost(gs, p, b, false);
 					if best <= cost {
 						best = cost;
 						r#type = City::IMPROVEMENT;
@@ -2336,7 +2400,7 @@ impl City {
 		}
 		for t in 0..gs.scenario.unit_type_count {
 			if City::can_build_unit(gs, city, t, true, false) {
-				let cost = Player::unit_cost(gs, p, t, false);
+				let cost = Leader::unit_cost(gs, p, t, false);
 				if best <= cost {
 					best = cost;
 					r#type = City::UNIT;
@@ -2349,7 +2413,7 @@ impl City {
 
 	/// The cheapest unit type of the best of a kind it can build (-1 for
 	/// none): its slot 0x1c, of strategy 0 by attack.
-	pub fn best_attacker(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn ai_best_offensive_land_unit(gs: &mut GameState, city: CityRef) -> i32 {
 		let count = gs.scenario.unit_type_count;
 		let mut most = 0;
 		for t in 0..count {
@@ -2369,7 +2433,7 @@ impl City {
 			{
 				continue;
 			}
-			let cost = Player::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
+			let cost = Leader::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
 			if cost < cheapest {
 				cheapest = cost;
 				best = t;
@@ -2381,9 +2445,15 @@ impl City {
 	/// Its slot 0x20: of draftable ones for `draftable` (of any strategy for
 	/// a person's), else of strategy 1 or, with `offence`, strategy 0 too,
 	/// by defence, a defender winning a tie of cost with `offence`.
-	pub fn best_defender(gs: &mut GameState, city: CityRef, draftable: bool, offence: bool) -> i32 {
+	pub fn ai_best_defensive_land_unit(
+		gs: &mut GameState,
+		city: CityRef,
+		draftable: bool,
+		offence: bool,
+	) -> i32 {
 		let fits = |gs: &mut GameState, t: i32| {
-			if draftable && !scenario::unit_type(gs, t).has_ability(UnitType::DRAFTABLE as i32) {
+			if draftable && !scenario::unit_type(gs, t).has_ability(UnitPrototype::DRAFTABLE as i32)
+			{
 				return false;
 			}
 			if !City::can_build_unit(gs, city, t, true, false) {
@@ -2408,7 +2478,7 @@ impl City {
 			if !fits(gs, t) || scenario::unit_type(gs, t).defence != most {
 				continue;
 			}
-			let cost = Player::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
+			let cost = Leader::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
 			if cost < cheapest || (offence && cost == cheapest && strategy(gs, t, 1)) {
 				cheapest = cost;
 				best = t;
@@ -2418,7 +2488,7 @@ impl City {
 	}
 
 	/// Its slot 0x24: of strategy 8 by attack and defence.
-	pub fn best_warship(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn ai_best_naval_power_unit(gs: &mut GameState, city: CityRef) -> i32 {
 		let count = gs.scenario.unit_type_count;
 		let power = |gs: &GameState, t: i32| {
 			scenario::unit_type(gs, t).defence + scenario::unit_type(gs, t).attack
@@ -2441,7 +2511,7 @@ impl City {
 			{
 				continue;
 			}
-			let cost = Player::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
+			let cost = Leader::unit_cost(gs, i32::from(gs.cities[city].owner), t, false);
 			if cost < cheapest {
 				cheapest = cost;
 				best = t;
@@ -2451,10 +2521,10 @@ impl City {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// The enemies' air units with a bombard strength that the player sees
 	/// and that its nearest city is within their range of (0x00449db0).
-	pub fn raiders_in_range(gs: &mut GameState, player: i32) -> i32 {
+	pub fn ai_num_enemy_bombing_units(gs: &mut GameState, player: i32) -> i32 {
 		let p = player as usize;
 		let mut n = 0;
 		let mut i = 0;
@@ -2464,7 +2534,7 @@ impl Player {
 			let Some(u) = found else {
 				continue;
 			};
-			if Player::is_enemy_unit(gs, player, u) == 0 {
+			if Leader::at_war_with_unit(gs, player, u) == 0 {
 				continue;
 			}
 			let r = scenario::unit_type(gs, gs.units[u].r#type);
@@ -2490,7 +2560,7 @@ impl Player {
 	/// that escort others; in a network game, a person's count those that
 	/// escort too, and not those on a tile with more units of filter 0 than
 	/// of 6.
-	pub fn units_of_strategy_on(
+	pub fn ai_num_unprotected_units_with_plan_on_continent(
 		gs: &mut GameState,
 		player: i32,
 		strategy: i32,
@@ -2512,32 +2582,31 @@ impl Player {
 				continue;
 			}
 			if person(gs) {
-				let six = count_at(gs, Some(u), 6, -1, -1, -1);
-				let any = count_at(gs, Some(u), 0, -1, -1, -1);
+				let six = count_units_in_stack(gs, Some(u), 6, -1, -1, -1);
+				let any = count_units_in_stack(gs, Some(u), 0, -1, -1, -1);
 				if any != six && any - six >= 0 {
 					continue;
 				}
 			}
-			if !person(gs) && gs.units[u].has_escorters() {
+			if !person(gs) && gs.units[u].has_protectors() {
 				continue;
 			}
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
-			if i32::from(gs.tiles[tile_at(gs, x, y)].landmass()) == landmass {
+			if i32::from(gs.tiles[tile_at(gs, x, y)].continent()) == landmass {
 				n += 1;
 			}
 		}
 		n
 	}
 
-	/// The most ships of ability 0x10 that a rival played by a person has and
-	/// orders, of those with ability 0x14 or of those without, by `armed`'s
-	/// low byte.
-	pub fn rivals_navy(gs: &mut GameState, player: i32, armed: u32) -> i32 {
+	/// The largest count of nuclear units owned or ordered by any one human rival.
+	/// The AI divides them by the Infinite Bombard Range flag.
+	pub fn ai_max_human_rival_nukes(gs: &mut GameState, player: i32, infinite_range: u32) -> i32 {
 		let mut most = 0;
 		for q in 1..32 {
 			let r = &gs.players[q];
 			let b = bit(r.id);
-			if gs.game.player_bits & b == 0
+			if gs.game.active_players & b == 0
 				|| q as i32 == gs.players[player as usize].id
 				|| gs.game.human_players & b == 0
 			{
@@ -2546,10 +2615,12 @@ impl Player {
 			let mut n = 0;
 			for t in 0..gs.scenario.unit_type_count {
 				let r#type = scenario::unit_type(gs, t);
-				if !r#type.has_ability(0x10) {
+				if !r#type.has_ability(UnitPrototype::NUCLEAR as i32) {
 					continue;
 				}
-				if i32::from(armed as u8) != i32::from(r#type.has_ability(0x14)) {
+				if i32::from(infinite_range as u8)
+					!= i32::from(r#type.has_ability(UnitPrototype::INFINITE_BOMBARD_RANGE as i32))
+				{
 					continue;
 				}
 				n = type_count(r.unit_type_counts.as_deref(), t)
@@ -2570,7 +2641,7 @@ mod tests {
 
 	use super::*;
 
-	/// Expected `City::unit_value` results across treasury cost-share branches
+	/// Expected `City::base_build_value_for_unit` results across treasury cost-share branches
 	/// for unit types sampled from the committed saves: each row gives movement,
 	/// attack, defence, operational range, zone of control, abilities,
 	/// actions[1], AI strategies, hit point bonus, shield cost, owner gold_rest
@@ -2627,7 +2698,7 @@ mod tests {
 		let city = gs.cities.insert(City::default());
 		gs.cities[city].owner = 1;
 		for row in UNIT_VALUES {
-			let mut t = UnitType::new();
+			let mut t = UnitPrototype::new();
 			t.movement = row[0] as i32;
 			t.attack = row[1] as i32;
 			t.defence = row[2] as i32;
@@ -2642,7 +2713,7 @@ mod tests {
 			gs.players[1].gold_rest = row[10] as i32;
 			gs.players[1].gold_key = row[11] as i32;
 			assert_eq!(
-				City::unit_value(&mut gs, city, 0),
+				City::base_build_value_for_unit(&mut gs, city, 0),
 				row[12] as i32,
 				"{row:?}"
 			);

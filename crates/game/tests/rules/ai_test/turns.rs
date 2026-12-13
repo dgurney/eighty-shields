@@ -6,9 +6,9 @@ use std::fmt::Write;
 
 use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::interface::Interface;
-use civ3_game::map::Map;
+use civ3_game::map::Civ3World;
 use civ3_game::map::map::city_at;
-use civ3_game::player::{Player, TripleList};
+use civ3_game::player::{Leader, OfferList};
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::unit::{Unit, UnitRef};
@@ -80,11 +80,11 @@ pub fn test_unit_turns(h: &mut Harness) {
 				Some(k)
 			};
 			let unit = &h.gs.units[u];
-			let (r#type, x, y, state) = (unit.r#type, unit.x, unit.y, unit.state);
-			Unit::start_turn(&mut h.cx(), u);
+			let (r#type, x, y, state) = (unit.r#type, unit.x, unit.y, unit.orders);
+			Unit::upkeep(&mut h.cx(), u);
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Unit::take_turn(&mut h.cx(), u);
+			Unit::ai_take_turn(&mut h.cx(), u);
 			let after = find_unit(&h.gs, this);
 			let name = match strategy {
 				None => format!("{fixture}_barbarian"),
@@ -104,9 +104,12 @@ pub fn test_unit_turns(h: &mut Harness) {
 				.add("alive", after.is_some())
 				.add("x_after", after_field(gs, after, |u| u.x))
 				.add("y_after", after_field(gs, after, |u| u.y))
-				.add("state_after", after_field(gs, after, |u| u.state))
+				.add("state_after", after_field(gs, after, |u| u.orders))
 				.add("container_after", after_field(gs, after, |u| u.container))
-				.add("escortee_after", after_field(gs, after, |u| u.escortee))
+				.add(
+					"protected_unit_id_after",
+					after_field(gs, after, |u| u.protected_unit_id),
+				)
 				.add("goto", goto)
 				.hex("world", world_digest(gs))
 				.hex("rng", h.game_rng())
@@ -137,14 +140,14 @@ pub fn test_player_unit_orders(h: &mut Harness) {
 			if let Some(u) = find_unit(&h.gs, id)
 				&& h.gs.units[u].owner == r
 			{
-				Unit::start_turn(&mut h.cx(), u);
+				Unit::upkeep(&mut h.cx(), u);
 			}
 		}
 		for jobs in [true, false] {
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let before = h.gs.players[r as usize].unit_count;
-			Player::run_unit_orders(&mut h.cx(), r, jobs);
+			Leader::ai_move_units(&mut h.cx(), r, jobs);
 			let rec = Record::new()
 				.add("ruler", ruler)
 				.add("units_before", before)
@@ -160,7 +163,7 @@ pub fn test_player_unit_orders(h: &mut Harness) {
 	}
 }
 
-/// The first turn between the players (perform_interturn, 0x004f5ef0) of a
+/// The first turn between the players (game_upkeep, 0x004f5ef0) of a
 /// new Quick Start game on a random world: each AI's start of turn and both
 /// unit-order passes (0x00449b20) take its Settler to 0x0045f630, which
 /// founds the first city where it starts unless the site is blocked; no
@@ -191,7 +194,7 @@ pub fn test_first_turn_capitals(h: &mut Harness) {
 		);
 	};
 	h.new_game(world);
-	let ais: Vec<i32> = (1..Player::COUNT as i32)
+	let ais: Vec<i32> = (1..Leader::COUNT as i32)
 		.filter(|&id| is_ai(&h.gs, id))
 		.collect();
 	for &id in &ais {
@@ -204,7 +207,7 @@ pub fn test_first_turn_capitals(h: &mut Harness) {
 	require(h, !ais.is_empty(), "The new game has AI players");
 	let turn = h.gs.game.turn;
 	h.set_game_rng(world);
-	civ3_game::turn_loop::interturn(&mut h.cx());
+	civ3_game::turn_loop::game_upkeep(&mut h.cx());
 	require(
 		h,
 		h.gs.game.turn == turn + 1,
@@ -252,11 +255,11 @@ pub fn test_city_turns(h: &mut Harness) {
 		("weary", "saves/iroquois_democracy_war_weary.SAV", 2000),
 	] {
 		h.load_save(save);
-		let mut taken = [0i32; Player::COUNT as usize];
+		let mut taken = [0i32; Leader::COUNT as usize];
 		let mut checked = 0;
 		if gold_set >= 0 {
 			// A lump-sum trade can leave the AI this much (0x004c2350).
-			for id in 1..Player::COUNT as i32 {
+			for id in 1..Leader::COUNT as i32 {
 				if is_ai(&h.gs, id) {
 					h.gs.players[id as usize].set_treasury(gold_set);
 				}
@@ -276,23 +279,25 @@ pub fn test_city_turns(h: &mut Harness) {
 			h.set_crt_rng(SEED);
 			if gold_set < 0 {
 				let (mut flags, mut holds, mut ships) = (0i32, 0u8, 0u8);
-				let flagged = City::flag_needs(&mut h.gs, city, &mut flags, &mut holds, &mut ships);
-				let defender = City::best_defender(&mut h.gs, city, false, false);
-				let draftable = City::best_defender(&mut h.gs, city, true, false);
-				let with_offence = City::best_defender(&mut h.gs, city, false, true);
+				let flagged = City::ai_needs_treasure_guards(
+					&mut h.gs, city, &mut flags, &mut holds, &mut ships,
+				);
+				let defender = City::ai_best_defensive_land_unit(&mut h.gs, city, false, false);
+				let draftable = City::ai_best_defensive_land_unit(&mut h.gs, city, true, false);
+				let with_offence = City::ai_best_defensive_land_unit(&mut h.gs, city, false, true);
 				let order = h.gs.cities[city].order;
-				let order_counts =
-					order.r#type == City::UNIT && City::counts_unit(&mut h.gs, None, order.id);
-				let wanted = City::defenders_wanted(&mut h.gs, city);
-				let supported = City::supported_units(&mut h.gs, city);
+				let order_counts = order.r#type == City::UNIT
+					&& City::ai_good_for_treasure_watch(&mut h.gs, None, order.id);
+				let wanted = City::ai_min_defenders(&mut h.gs, city);
+				let supported = City::ai_num_workers(&mut h.gs, city);
 				let faces = City::luxury_faces(&mut h.gs, city, false);
 				let faces_market = City::luxury_faces(&mut h.gs, city, true);
-				let polluted = City::has_polluted_tile(&mut h.gs, city);
-				let idle_tiles = City::tiles_without_jobs(&mut h.cx(), city, 0);
-				let idle_tiles_exact = City::tiles_without_jobs(&mut h.cx(), city, 1);
-				let worst_tile = City::worst_worked_tile(&mut h.gs, city);
-				let keeps = defender >= 0 && City::keeps_defender(&mut h.gs, city, defender);
-				let enough = City::enough_defenders(&mut h.gs, city);
+				let polluted = City::ai_is_polluted(&mut h.gs, city);
+				let idle_tiles = City::ai_terraformed_squares(&mut h.cx(), city, 0);
+				let idle_tiles_exact = City::ai_terraformed_squares(&mut h.cx(), city, 1);
+				let worst_tile = City::ai_worst_working_tile(&mut h.gs, city);
+				let keeps = defender >= 0 && City::ai_guard(&mut h.gs, city, defender);
+				let enough = City::ai_safe_for_aircraft(&mut h.gs, city);
 				let r = Record::new()
 					.add("owner", h.gs.cities[city].owner)
 					.add("wanted", wanted)
@@ -321,19 +326,19 @@ pub fn test_city_turns(h: &mut Harness) {
 			let mut choice = CityOrder::default();
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			City::choose_production(&mut h.cx(), city, &mut choice);
+			City::ai_base_build(&mut h.cx(), city, &mut choice);
 			let chosen = format!("{}:{}", choice.r#type, choice.id);
 			let g = gold(&h.gs, o);
 			let shields = h.gs.cities[city].shields;
 			let units = h.gs.players[o as usize].unit_count;
-			City::ai_manage(&mut h.cx(), city);
+			City::ai_base_manage(&mut h.cx(), city);
 			let managed = order_text(&h.gs, city);
 			let spent = g - gold(&h.gs, o);
 			let shields_after = h.gs.cities[city].shields;
 			let drafted = h.gs.players[o as usize].unit_count - units;
-			City::ai_set_production(&mut h.cx(), city, true);
+			City::ai_base_reset(&mut h.cx(), city, true);
 			let asked = order_text(&h.gs, city);
-			City::build_costliest(&mut h.cx(), city);
+			City::ai_base_change_longest(&mut h.cx(), city);
 			let r = Record::new()
 				.add("owner", h.gs.cities[city].owner)
 				.add("before", before)
@@ -358,7 +363,7 @@ pub fn test_city_turns(h: &mut Harness) {
 /// noise of it (0x00449530), the techs it would get from the human and the
 /// maps' values (0x0044a5b0, 0x00449590), its best unit (0x00448b00), its
 /// units by strategy where its capital stands (0x00449ea0, 0x00449f60), the
-/// raiders and rival navies it fears (0x00449db0, 0x0044a0c0), whether it
+/// raiders and rival nuclear units it counts (0x00449db0, 0x0044a0c0), whether it
 /// keeps each other player's city that would go over to it or razes it once
 /// captured (0x00443a60, 0x00443b60), the other players' units it sees as
 /// enemies (0x00558f70) and as military (0x0044a950), and whether its
@@ -373,7 +378,7 @@ pub fn test_player_choices(h: &mut Harness) {
 	] {
 		h.load_save(save);
 		let fixture = fixture_name(save);
-		for id in 2..Player::COUNT as i32 {
+		for id in 2..Leader::COUNT as i32 {
 			if !is_ai(&h.gs, id) {
 				continue;
 			}
@@ -381,20 +386,20 @@ pub fn test_player_choices(h: &mut Harness) {
 				continue;
 			};
 			let (cx, cy) = city_xy(&h.gs, capital);
-			let land = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass());
+			let land = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].continent());
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let gs = &mut *h.gs;
-			let research = Player::choose_research(gs, id, false);
-			let noisy = Player::choose_research(gs, id, true);
-			let from_human = Player::best_tech_from(gs, id, 1);
-			let map_all = Player::map_value(gs, id, 1, false);
-			let map_territory = Player::map_value(gs, id, 1, true);
-			let best = Player::best_unit(gs, id);
+			let research = Leader::ai_choose_new_tech(gs, id, false);
+			let noisy = Leader::ai_choose_new_tech(gs, id, true);
+			let from_human = Leader::ai_pick_tech_to_steal(gs, id, 1);
+			let map_all = Leader::ai_map_value(gs, id, 1, false);
+			let map_territory = Leader::ai_map_value(gs, id, 1, true);
+			let best = Leader::ai_best_military_land_unit(gs, id);
 			let mut strategies = Vec::new();
 			for s in [0, 1, 2, 8, 10, 12, 13] {
-				let on = Player::strategy_units_on(gs, id, s, land);
-				let of = Player::units_of_strategy_on(gs, id, s, land);
+				let on = Leader::ai_num_units_with_plan_on_continent(gs, id, s, land);
+				let of = Leader::ai_num_unprotected_units_with_plan_on_continent(gs, id, s, land);
 				strategies.push(format!("{on}/{of}"));
 			}
 			// Each other player's city as one that would go over to it, and
@@ -407,12 +412,12 @@ pub fn test_player_choices(h: &mut Harness) {
 				if owner(gs, city) == id {
 					continue;
 				}
-				keeps.push(if Player::accepts_converted_city(gs, id, city) {
+				keeps.push(if Leader::ai_convert_city(gs, id, city) {
 					'1'
 				} else {
 					'0'
 				});
-				razes.push(if Player::razes_captured_city(gs, id, city) {
+				razes.push(if Leader::ai_raze_city(gs, id, city) {
 					'1'
 				} else {
 					'0'
@@ -427,18 +432,18 @@ pub fn test_player_choices(h: &mut Harness) {
 				if gs.units[unit].owner == id {
 					continue;
 				}
-				if Player::is_enemy_unit(gs, id, unit) != 0 {
+				if Leader::at_war_with_unit(gs, id, unit) != 0 {
 					enemies += 1;
 				}
 				if Unit::has_military_ability(gs, unit) {
 					military += 1;
 				}
 			}
-			let reachable = research >= 0 && Player::tech_reachable(gs, id, research);
+			let reachable = research >= 0 && Leader::can_get_tech(gs, id, research);
 			let current = gs.players[id as usize].research;
-			let raiders = Player::raiders_in_range(gs, id);
-			let navy = Player::rivals_navy(gs, id, 0);
-			let armed_navy = Player::rivals_navy(gs, id, 1);
+			let raiders = Leader::ai_num_enemy_bombing_units(gs, id);
+			let rival_tactical_nukes = Leader::ai_max_human_rival_nukes(gs, id, 0);
+			let rival_icbms = Leader::ai_max_human_rival_nukes(gs, id, 1);
 			let r = Record::new()
 				.add("research", research)
 				.add("noisy", noisy)
@@ -451,8 +456,8 @@ pub fn test_player_choices(h: &mut Harness) {
 				.add("landmass", land)
 				.add("strategies", strategies.join(","))
 				.add("raiders", raiders)
-				.add("navy", navy)
-				.add("armed_navy", armed_navy)
+				.add("rival_tactical_nukes", rival_tactical_nukes)
+				.add("rival_icbms", rival_icbms)
 				.add("keeps_converted", keeps)
 				.add("razes_captured", razes)
 				.add("enemy_units", enemies)
@@ -478,7 +483,7 @@ pub fn test_player_turn_choices(h: &mut Harness) {
 	] {
 		h.load_save(save);
 		let fixture = fixture_name(save);
-		for id in 2..Player::COUNT as i32 {
+		for id in 2..Leader::COUNT as i32 {
 			if !is_ai(&h.gs, id) || h.gs.players[id as usize].city_count == 0 {
 				continue;
 			}
@@ -488,19 +493,19 @@ pub fn test_player_turn_choices(h: &mut Harness) {
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let landmasses = h.gs.players[id as usize].landmass_count;
-			Player::recompute_landmasses(&mut h.gs, id, true);
+			Leader::ai_update_strategy(&mut h.gs, id, true);
 			let government = h.gs.players[id as usize].government;
-			Player::update_government(&mut h.cx(), id);
+			Leader::ai_revolution(&mut h.cx(), id);
 			let government_after = h.gs.players[id as usize].government;
-			Player::plan_espionage(&mut h.cx(), id);
-			let suggestion = Player::choose_research(&mut h.gs, id, true);
+			Leader::ai_espionage_upkeep(&mut h.cx(), id);
+			let suggestion = Leader::ai_choose_new_tech(&mut h.gs, id, true);
 			let set = if suggestion >= 0 {
-				h.gs.players[id as usize].set_research(suggestion)
+				h.gs.players[id as usize].set_researching(suggestion)
 			} else {
 				-2
 			};
 			let g = gold(&h.gs, id);
-			Player::cities_rush_unit(&mut h.cx(), id);
+			Leader::ai_prepare_for_war(&mut h.cx(), id);
 			let p = &h.gs.players[id as usize];
 			let r = Record::new()
 				.add("landmasses", landmasses)
@@ -534,20 +539,20 @@ pub fn test_ai_trades(h: &mut Harness) {
 	] {
 		h.load_save(save);
 		let fixture = fixture_name(save);
-		for id in 2..Player::COUNT as i32 {
+		for id in 2..Leader::COUNT as i32 {
 			if !is_ai(&h.gs, id) {
 				continue;
 			}
-			for q in 2..Player::COUNT as i32 {
+			for q in 2..Leader::COUNT as i32 {
 				if q == id
 					|| !is_ai(&h.gs, q)
-					|| h.gs.players[id as usize].contact[q as usize] & Player::HAS_CONTACT == 0
+					|| h.gs.players[id as usize].contact[q as usize] & Leader::HAS_CONTACT == 0
 				{
 					continue;
 				}
 				h.set_game_rng(SEED);
 				h.set_crt_rng(SEED);
-				Player::propose_treaties(&mut h.cx(), id, q);
+				Leader::ai_make_diplomatic_deals_with_ai(&mut h.cx(), id, q);
 				let p = &h.gs.players[id as usize];
 				let r = Record::new()
 					.add("war", p.at_war[q as usize] != 0)
@@ -566,7 +571,7 @@ pub fn test_ai_trades(h: &mut Harness) {
 			}
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Player::negotiate_all(&mut h.cx(), id);
+			Leader::ai_make_trade_deals_with_ai(&mut h.cx(), id);
 			let r = Record::new()
 				.add("techs", h.gs.players[id as usize].tech_count)
 				.hex("world", world_digest(&h.gs))
@@ -575,7 +580,7 @@ pub fn test_ai_trades(h: &mut Harness) {
 			h.check(format!("{fixture}_{id}"), r);
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Player::expire_deals(&mut h.cx(), id);
+			Leader::ai_deal_upkeep(&mut h.cx(), id);
 			let r = Record::new()
 				.hex("world", world_digest(&h.gs))
 				.hex("rng", h.game_rng())
@@ -609,12 +614,12 @@ pub fn test_offers_to_human(h: &mut Harness) {
 	] {
 		h.load_save(save);
 		let fixture = fixture_name(save);
-		for id in 2..Player::COUNT as i32 {
+		for id in 2..Leader::COUNT as i32 {
 			if !is_ai(&h.gs, id) {
 				continue;
 			}
 			let ai = &h.gs.players[id as usize];
-			if ai.contact[1] & Player::HAS_CONTACT == 0 || ai.city_count == 0 {
+			if ai.contact[1] & Leader::HAS_CONTACT == 0 || ai.city_count == 0 {
 				continue;
 			}
 			let name = format!("{fixture}_{id}");
@@ -624,7 +629,7 @@ pub fn test_offers_to_human(h: &mut Harness) {
 			{
 				let (mut theirs, mut ours) = (offer(), offer());
 				let mut third = -1;
-				let made = Player::ai_offer_alliance(
+				let made = Leader::ai_create_military_alliance_offer(
 					&mut h.gs,
 					id,
 					&mut theirs,
@@ -645,7 +650,7 @@ pub fn test_offers_to_human(h: &mut Harness) {
 			{
 				let (mut theirs, mut ours) = (offer(), offer());
 				let mut third = -1;
-				let made = Player::ai_offer_embargo(
+				let made = Leader::ai_create_trade_embargo_offer(
 					&mut h.gs,
 					id,
 					&mut theirs,
@@ -665,23 +670,29 @@ pub fn test_offers_to_human(h: &mut Harness) {
 			}
 			{
 				let (mut first, mut second) = (offer(), offer());
-				let made = Player::peace_terms(&mut h.gs, id, &mut first, &mut second, 1);
+				let made =
+					Leader::ai_give_peace_treaty_offer(&mut h.gs, id, &mut first, &mut second, 1);
 				result = result
 					.add("peace_terms", made)
 					.add("peace_asks", terms(&first))
 					.add("peace_gives", terms(&second));
 			}
-			let crowded = Player::crowded_by(&mut h.gs, id, 1);
+			let crowded = Leader::ai_is_threatened_by(&mut h.gs, id, 1);
 			let r = result
 				.add("crowded", crowded)
 				.hex("rng", h.game_rng())
 				.hex("crt_rng", h.crt_rng());
-			h.check_in("player_ai_offer_alliance", "0x0043dbc0", &name, r);
+			h.check_in(
+				"leader_ai_create_military_alliance_offer",
+				"0x0043dbc0",
+				&name,
+				r,
+			);
 
 			// The first tech one of the two has that the other can learn.
 			let first_to_trade = |from: i32, to: i32| {
 				(0..h.gs.scenario.tech_count).find(|&t| {
-					Player::has_tech(&h.gs, from, t) && Player::can_research(&h.gs, to, t)
+					Leader::has_tech(&h.gs, from, t) && Leader::tech_available(&h.gs, to, t)
 				})
 			};
 			let (theirs_tech, ours_tech) = (first_to_trade(id, 1), first_to_trade(1, id));
@@ -695,23 +706,39 @@ pub fn test_offers_to_human(h: &mut Harness) {
 				// The human asks for the AI's tech and asks what it wants
 				// for it (`civ3_ui::diplomacy::diplomacy_click`,
 				// say_ask_for_counter).
-				let (mut offered, mut asked): (TripleList, TripleList) = (offer(), offer());
-				asked.append(ITEM_TECH, theirs_tech, 0);
-				let made =
-					Player::make_up_deal(&mut h.cx(), id, &mut offered, &mut asked, 1, 0, 1, true);
+				let (mut offered, mut asked): (OfferList, OfferList) = (offer(), offer());
+				asked.insert_at_end(ITEM_TECH, theirs_tech, 0);
+				let made = Leader::ai_create_counter_offer(
+					&mut h.cx(),
+					id,
+					&mut offered,
+					&mut asked,
+					1,
+					0,
+					1,
+					true,
+				);
 				counter = counter.add("wants", made).add("wanted", terms(&offered));
 			}
 			if let Some(ours_tech) = ours_tech {
 				// The human offers its tech and asks what the AI gives for it
 				// (say_ask_for_exchange).
-				let (mut given, mut offered): (TripleList, TripleList) = (offer(), offer());
-				offered.append(ITEM_TECH, ours_tech, 0);
-				let made =
-					Player::make_up_deal(&mut h.cx(), 1, &mut given, &mut offered, id, 0, 1, false);
+				let (mut given, mut offered): (OfferList, OfferList) = (offer(), offer());
+				offered.insert_at_end(ITEM_TECH, ours_tech, 0);
+				let made = Leader::ai_create_counter_offer(
+					&mut h.cx(),
+					1,
+					&mut given,
+					&mut offered,
+					id,
+					0,
+					1,
+					false,
+				);
 				counter = counter.add("gives", made).add("given", terms(&given));
 			}
 			let r = counter.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
-			h.check_in("player_ai_make_up_deal", "0x0043bcd0", &name, r);
+			h.check_in("leader_ai_create_counter_offer", "0x0043bcd0", &name, r);
 		}
 	}
 }
@@ -751,7 +778,7 @@ pub fn test_human_meetings(h: &mut Harness) {
 		h.load_save(save);
 		let p = &h.gs.players[a as usize];
 		let knows = is_ai(&h.gs, a)
-			&& p.contact[1] & Player::HAS_CONTACT != 0
+			&& p.contact[1] & Leader::HAS_CONTACT != 0
 			&& h.ui.screen_player() == 1
 			&& h.gs.game.is_offline_mp == 0;
 		h.require(knows, "The AI knows the single player");
@@ -761,14 +788,14 @@ pub fn test_human_meetings(h: &mut Harness) {
 		if intruders > 0 {
 			continue;
 		}
-		Player::warn_intruder(&mut h.cx(), a, 1);
+		Leader::ai_border_warning(&mut h.cx(), a, 1);
 		let (p, human) = (&h.gs.players[a as usize], &h.gs.players[1]);
 		let r = Record::new()
 			.add("contact", p.contact[1])
-			.add("wait", p.unknown_b30[1])
+			.add("wait", p.contact_cooldown[1])
 			.add(
 				"threats",
-				human.relations[ai as usize][Player::THREATS as usize],
+				human.relations[ai as usize][Leader::BORDER_THREATS as usize],
 			)
 			.add("war", p.at_war[1] != 0)
 			.add("treaties", p.treaties[1])
@@ -778,7 +805,7 @@ pub fn test_human_meetings(h: &mut Harness) {
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng())
 			.add("intruders", intruders);
-		h.check_in("player_ai_warn_intruder", "0x004380f0", &name, r);
+		h.check_in("leader_ai_border_warning", "0x004380f0", &name, r);
 	}
 }
 
@@ -802,22 +829,22 @@ pub fn test_hotseat_proposals(h: &mut Harness) {
 		// First contact (0x00501cd0), the debug treasury and Spain's
 		// Pottery give the two something to trade, as in
 		// test_hotseat_ai_offer.
-		Player::make_contact(&mut h.cx(), RIVAL_ID as i32, human_id, false);
+		Leader::meet_civ(&mut h.cx(), RIVAL_ID as i32, human_id, false);
 		let money = gold(&h.gs, human_id);
 		h.gs.players[hu].set_treasury(money + 1000);
 		let pottery = (0..h.gs.scenario.tech_count)
 			.find(|&t| scenario::tech(&h.gs, t).name.view() == b"Pottery");
 		h.require(
-			pottery.is_some_and(|pottery| Player::can_research(&h.gs, human_id, pottery)),
+			pottery.is_some_and(|pottery| Leader::tech_available(&h.gs, human_id, pottery)),
 			"India can learn Pottery",
 		);
 		let pottery = pottery.unwrap();
-		if !Player::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
-			Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, false, 1, true);
+		if !Leader::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
+			Leader::tech_achieved(&mut h.cx(), RIVAL_ID as i32, pottery, false, 1, true);
 		}
 		h.set_game_rng(SEED);
 		h.set_crt_rng(crt_seed);
-		let made = Player::propose(&mut h.cx(), RIVAL_ID as i32, human_id, 0);
+		let made = Leader::ai_make_deals_with_human(&mut h.cx(), RIVAL_ID as i32, human_id, 0);
 		let human = &h.gs.players[hu];
 		let waiting = human.deal_waiting[RIVAL_ID] != 0;
 		let name = format!("crt_seed_{crt_seed}");
@@ -826,9 +853,9 @@ pub fn test_hotseat_proposals(h: &mut Harness) {
 			.add("waiting", waiting)
 			.add("message", human.deal_message[RIVAL_ID])
 			.add("argument", human.deal_arg[RIVAL_ID])
-			.add("ours", terms(&human.lists_1ed0[RIVAL_ID]))
-			.add("theirs", terms(&human.hotseat_offers[RIVAL_ID]))
-			.add("wait", h.gs.players[RIVAL_ID].unknown_b30[hu])
+			.add("ours", terms(&human.hotseat_our_offers[RIVAL_ID]))
+			.add("theirs", terms(&human.hotseat_their_offers[RIVAL_ID]))
+			.add("wait", h.gs.players[RIVAL_ID].contact_cooldown[hu])
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(&name, r);
@@ -837,13 +864,13 @@ pub fn test_hotseat_proposals(h: &mut Harness) {
 		}
 		// The audience the receiver is asked for; the person declines.
 		h.queue_input("click 730 252");
-		Player::ai_propose(&mut h.cx(), human_id, RIVAL_ID as i32);
+		Leader::handle_queued_ai_diplomacy(&mut h.cx(), human_id, RIVAL_ID as i32);
 		let human = &h.gs.players[hu];
 		let r = Record::new()
 			.add("waiting", human.deal_waiting[RIVAL_ID])
 			.add("message", human.deal_message[RIVAL_ID])
-			.add("ours", terms(&human.lists_1ed0[RIVAL_ID]))
-			.add("theirs", terms(&human.hotseat_offers[RIVAL_ID]))
+			.add("ours", terms(&human.hotseat_our_offers[RIVAL_ID]))
+			.add("theirs", terms(&human.hotseat_their_offers[RIVAL_ID]))
 			.add("treaties", h.gs.players[RIVAL_ID].treaties[hu])
 			.add("human_gold", gold(&h.gs, human_id))
 			.hex("rng", h.game_rng())
@@ -879,7 +906,7 @@ pub fn test_spawned_unit_turns(h: &mut Harness) {
 					let (x, y) = city_xy(&h.gs, city);
 					let (mut direction, mut sea) = (0, 0);
 					owner(&h.gs, city) == a
-						&& Map::sea_direction(
+						&& Civ3World::sea_direction(
 							&h.gs,
 							x,
 							y,
@@ -905,14 +932,14 @@ pub fn test_spawned_unit_turns(h: &mut Harness) {
 			h.require(r#type.is_some(), "The stock rules have the unit");
 			let r#type = r#type.unwrap();
 			let (px, py) = city_xy(&h.gs, port);
-			let u = Player::spawn_unit(&mut h.cx(), a, r#type, px, py, -1, -1, 1, 0, -1);
+			let u = Leader::spawn_unit(&mut h.cx(), a, r#type, px, py, -1, -1, 1, 0, -1);
 			h.require(u.is_some(), "The debug creator places the unit in the port");
 			let u = u.unwrap();
 			let id = h.gs.units[u].id;
-			Unit::start_turn(&mut h.cx(), u);
+			Unit::upkeep(&mut h.cx(), u);
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Unit::take_turn(&mut h.cx(), u);
+			Unit::ai_take_turn(&mut h.cx(), u);
 			let after = find_unit(&h.gs, id);
 			let gs = &*h.gs;
 			let c = &gs.cities[port];
@@ -925,7 +952,7 @@ pub fn test_spawned_unit_turns(h: &mut Harness) {
 				.add("alive", after.is_some())
 				.add("x_after", after_field(gs, after, |u| u.x))
 				.add("y_after", after_field(gs, after, |u| u.y))
-				.add("state_after", after_field(gs, after, |u| u.state))
+				.add("state_after", after_field(gs, after, |u| u.orders))
 				.add("container_after", after_field(gs, after, |u| u.container))
 				.hex("world", world_digest(gs))
 				.hex("rng", h.game_rng())
@@ -936,8 +963,8 @@ pub fn test_spawned_unit_turns(h: &mut Harness) {
 }
 
 /// A settler's escort list in Madrid: riflemen join it by the defender's
-/// escort search (0x0044ec70, unit_set_escortee 0x005b2f10 and
-/// unit_add_escorter 0x005b2cd0), the settler's wants and checks (slots
+/// escort search (0x0044ec70, unit_set_protected_unit 0x005b2f10 and
+/// unit_add_protector 0x005b2cd0), the settler's wants and checks (slots
 /// 0x14, 0x20, 0x24), the list's walk (0x005b21e0) and membership
 /// (0x005b21b0, 0x005b2ed0), the escorts' release where the settler's tile
 /// is a city (0x0044e730), the escort's own turn (0x0044e8e0), and the
@@ -956,10 +983,10 @@ pub fn test_escort_lists(h: &mut Harness) {
 	let list = |gs: &mut GameState| {
 		let mut ids = Vec::new();
 		let mut cursor = 0;
-		let mut id = gs.units[settler].escorters.next(&mut cursor, true);
+		let mut id = gs.units[settler].protectors.next_id(&mut cursor, true);
 		while id != -1 {
 			ids.push(id.to_string());
-			id = gs.units[settler].escorters.next(&mut cursor, false);
+			id = gs.units[settler].protectors.next_id(&mut cursor, false);
 		}
 		if ids.is_empty() {
 			"none".to_owned()
@@ -969,16 +996,16 @@ pub fn test_escort_lists(h: &mut Harness) {
 	};
 	let state = |h: &mut Harness, name: &str| {
 		let (mut any, mut moving) = (0u8, 0u8);
-		Unit::escorts_with_it(&mut h.gs, settler, &mut any, &mut moving);
-		let escorters = list(&mut h.gs);
-		let has_any = h.gs.units[settler].escorters.any();
-		let has = h.gs.units[settler].has_escorters();
-		let needed = Unit::escorts_needed(&mut h.gs, settler);
-		let enough = Unit::has_enough_escorts(&mut h.gs, settler);
+		Unit::ai_check_protector_status(&mut h.gs, settler, &mut any, &mut moving);
+		let protectors = list(&mut h.gs);
+		let has_any = h.gs.units[settler].protectors.any_valid();
+		let has = h.gs.units[settler].has_protectors();
+		let needed = Unit::ai_max_num_protectors(&mut h.gs, settler);
+		let enough = Unit::ai_has_enough_protectors(&mut h.gs, settler);
 		let (sx, sy) = xy(&h.gs, settler);
-		let released = Unit::escort_released(&mut h.gs, settler, sx, sy);
+		let released = Unit::ai_stop_protecting(&mut h.gs, settler, sx, sy);
 		let r = Record::new()
-			.add("escorters", escorters)
+			.add("protectors", protectors)
 			.add("any", has_any)
 			.add("has", has)
 			.add("needed", needed)
@@ -988,7 +1015,7 @@ pub fn test_escort_lists(h: &mut Harness) {
 			.add("released_in_city", released)
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
-		h.check_in("unit_escorters_next", "0x005b21e0", name, r);
+		h.check_in("unit_next_protector", "0x005b21e0", name, r);
 	};
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
@@ -999,16 +1026,16 @@ pub fn test_escort_lists(h: &mut Harness) {
 		h.require(guard.is_some(), "A rifleman starts in Madrid");
 		let guard = guard.unwrap();
 		guards.push(guard);
-		let joined = Unit::seek_escortee(&mut h.cx(), guard, 13, false, false, false);
-		let escortee = h.gs.units[guard].escortee;
+		let joined = Unit::ai_protect_plan(&mut h.cx(), guard, 13, false, false, false);
+		let protected_unit_id = h.gs.units[guard].protected_unit_id;
 		let r = Record::new()
 			.add("joined", joined)
-			.add("escortee", escortee)
-			.add("escorters", list(&mut h.gs))
+			.add("protected_unit_id", protected_unit_id)
+			.add("protectors", list(&mut h.gs))
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check_in(
-			"unit_ai_seek_escortee",
+			"unit_ai_protect_plan",
 			"0x0044ec70",
 			format!("rifleman_{}", i + 1),
 			r,
@@ -1016,30 +1043,33 @@ pub fn test_escort_lists(h: &mut Harness) {
 	}
 	state(h, "escorted");
 	// The escort's turn in the city where its settler stands.
-	let escorted = Unit::ai_escort(&mut h.cx(), guards[0]);
+	let escorted = Unit::ai_protect(&mut h.cx(), guards[0]);
 	let g = &h.gs.units[guards[0]];
-	let (escortee, guard_state) = (g.escortee, g.state);
+	let (protected_unit_id, guard_state) = (g.protected_unit_id, g.orders);
 	let r = Record::new()
 		.add("had_turn", escorted)
-		.add("escortee", escortee)
+		.add("protected_unit_id", protected_unit_id)
 		.add("state", guard_state)
-		.add("escorters", list(&mut h.gs))
+		.add("protectors", list(&mut h.gs))
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
-	h.check_in("unit_ai_escort", "0x0044e8e0", "in_city", r);
-	Unit::set_escortee(&mut h.cx(), guards[1], -1);
+	h.check_in("unit_ai_protect", "0x0044e8e0", "in_city", r);
+	Unit::set_protected_unit(&mut h.cx(), guards[1], -1);
 	state(h, "one_left");
-	Unit::release_escorters(&mut h.cx(), settler);
+	Unit::clear_protection(&mut h.cx(), settler);
 	state(h, "released");
-	let e = |k: usize| h.gs.units[guards[k]].escortee;
-	let s = |k: usize| h.gs.units[guards[k]].state;
+	let e = |k: usize| h.gs.units[guards[k]].protected_unit_id;
+	let s = |k: usize| h.gs.units[guards[k]].orders;
 	let r = Record::new()
-		.add("escortees", format!("{},{},{},{}", e(0), e(1), e(2), e(3)))
+		.add(
+			"protected_unit_ids",
+			format!("{},{},{},{}", e(0), e(1), e(2), e(3)),
+		)
 		.add("states", format!("{},{}", s(0), s(2)))
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check_in(
-		"unit_release_escorters",
+		"unit_clear_protection",
 		"0x005b2bc0",
 		"guards_after_release",
 		r,
@@ -1060,7 +1090,7 @@ pub fn test_unit_searches(h: &mut Harness) {
 	] {
 		h.load_save(save);
 		let fixture = fixture_name(save);
-		let mut seen = [0u32; Player::COUNT as usize];
+		let mut seen = [0u32; Leader::COUNT as usize];
 		for id in 0..=h.gs.unit_list.last {
 			let Some(u) = find_unit(&h.gs, id) else {
 				continue;
@@ -1078,11 +1108,11 @@ pub fn test_unit_searches(h: &mut Harness) {
 			h.set_crt_rng(SEED);
 			let (ux, uy) = xy(&h.gs, u);
 			let r#type = h.gs.units[u].r#type;
-			let city = Unit::ai_seek_city(&mut h.cx(), u, false, 3);
-			let own_city = Unit::ai_seek_city(&mut h.cx(), u, true, 3);
-			let colony = Unit::seek_colony(&mut h.cx(), u, false, 3);
-			let airbase = Unit::ai_seek_airbase(&mut h.cx(), u, 3);
-			let radar = Unit::ai_seek_radar_tower(&mut h.cx(), u, 3);
+			let city = Unit::ai_react_to_empty_city(&mut h.cx(), u, false, 3);
+			let own_city = Unit::ai_react_to_empty_city(&mut h.cx(), u, true, 3);
+			let colony = Unit::ai_react_to_empty_colony(&mut h.cx(), u, false, 3);
+			let airbase = Unit::ai_react_to_empty_airbase(&mut h.cx(), u, 3);
+			let radar = Unit::ai_react_to_empty_radar_tower(&mut h.cx(), u, 3);
 			let transport = i32::from(Unit::find_transport(&mut h.gs, u, ux, uy).is_some());
 			let mut r = Record::new()
 				.add("owner", o)
@@ -1097,7 +1127,7 @@ pub fn test_unit_searches(h: &mut Harness) {
 			if let Some(nearest) = city_at(&h.gs, ux, uy) {
 				r = r.add(
 					"holds_near_city",
-					Unit::ai_holds_near_city(&mut h.gs, u, nearest),
+					Unit::ai_enemy_city_is_threatened(&mut h.gs, u, nearest),
 				);
 			}
 			let mut values = String::new();
@@ -1107,8 +1137,8 @@ pub fn test_unit_searches(h: &mut Harness) {
 					continue;
 				}
 				let pillage = Unit::ai_pillage_value(&mut h.gs, u, x, y);
-				let bombard = Unit::ai_bombard_value(&mut h.cx(), u, x, y);
-				let strike = Unit::ai_strike_value(&mut h.gs, u, x, y);
+				let bombard = Unit::ai_artillery_value(&mut h.cx(), u, x, y);
+				let strike = Unit::ai_cruise_value(&mut h.gs, u, x, y);
 				let airdrop = Unit::ai_airdrop_value(&mut h.gs, u, x, y);
 				write!(values, "{pillage}/{bombard}/{strike}/{airdrop};").unwrap();
 			}
@@ -1117,7 +1147,7 @@ pub fn test_unit_searches(h: &mut Harness) {
 				.hex("rng", h.game_rng())
 				.hex("crt_rng", h.crt_rng());
 			h.check_in(
-				"unit_ai_seek_city",
+				"unit_ai_react_to_empty_city",
 				"0x0044d610",
 				format!("{fixture}_unit_{id}"),
 				r,
@@ -1143,34 +1173,34 @@ pub fn test_deals_and_capital(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		let mut ends = String::new();
 		let mut deals = 0;
-		for id in 2..Player::COUNT as i32 {
+		for id in 2..Leader::COUNT as i32 {
 			if !is_ai(&h.gs, id) {
 				continue;
 			}
-			for k in 2..Player::COUNT as i32 {
+			for k in 2..Leader::COUNT as i32 {
 				if k == id || !is_ai(&h.gs, k) {
 					continue;
 				}
-				let mut theirs = h.gs.players[k as usize].lists[id as usize].head;
-				let mut mine = h.gs.players[id as usize].lists[k as usize].head;
+				let mut theirs = h.gs.players[k as usize].active_deals[id as usize].head;
+				let mut mine = h.gs.players[id as usize].active_deals[k as usize].head;
 				while let (Some(t), Some(m)) = (theirs, mine) {
-					let their_list = &h.gs.players[k as usize].lists[id as usize];
-					let my_list = &h.gs.players[id as usize].lists[k as usize];
+					let their_list = &h.gs.players[k as usize].active_deals[id as usize];
+					let my_list = &h.gs.players[id as usize].active_deals[k as usize];
 					let their_count = their_list.nodes[t].item[1];
 					let mine_count = my_list.nodes[m].item[1];
 					if my_list.nodes[m].item[2] <= h.gs.game.turn {
-						let ended = Player::deal_ends(&mut h.gs, id, t, m, k) != 0;
+						let ended = Leader::ai_cancel_deal_with_ai(&mut h.gs, id, t, m, k) != 0;
 						write!(ends, "{id}>{k}:{} ", u8::from(ended)).unwrap();
 						deals += 1;
 					}
-					let their_list = &h.gs.players[k as usize].lists[id as usize];
+					let their_list = &h.gs.players[k as usize].active_deals[id as usize];
 					for _ in 0..=their_count {
 						let Some(t) = theirs else {
 							break;
 						};
 						theirs = their_list.nodes[t].next;
 					}
-					let my_list = &h.gs.players[id as usize].lists[k as usize];
+					let my_list = &h.gs.players[id as usize].active_deals[k as usize];
 					for _ in 0..=mine_count {
 						let Some(m) = mine else {
 							break;
@@ -1195,14 +1225,14 @@ pub fn test_deals_and_capital(h: &mut Harness) {
 		h.check_in("player_deal_ends", "0x004398b0", &fixture, r);
 
 		// The first AI with a city besides its capital.
-		let moved = (2..Player::COUNT as i32)
+		let moved = (2..Leader::COUNT as i32)
 			.filter(|&id| is_ai(&h.gs, id))
 			.find_map(|id| Some((id, largest_other_city(&h.gs, id)?)));
 		if let Some((id, largest)) = moved {
 			let before = h.gs.players[id as usize].capital;
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Player::set_capital(&mut h.cx(), id, Some(largest));
+			Leader::move_capital_city(&mut h.cx(), id, Some(largest));
 			let r = Record::new()
 				.add("before", before)
 				.add("capital", h.gs.players[id as usize].capital)

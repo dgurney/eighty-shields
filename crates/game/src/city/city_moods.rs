@@ -6,12 +6,12 @@
 
 use crate::biq::building::Building;
 use crate::city::{Citizen, CitizenRef, City, CityRef, nation_of};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::game::player_in_game;
 use crate::state::{GameState, player, scenario};
 
 const PLAYER_COUNT: i32 = 32;
-// The war weariness toward a player (Player's unknown_cb0) past which its
+// The war weariness toward a player (Player's war_weariness_by_player) past which its
 // unhappiness is doubled, whole and halved.
 const DOUBLED_PAST: i32 = 120;
 const WHOLE_PAST: i32 = 60;
@@ -24,7 +24,7 @@ const WHOLE_WEARINESS: i32 = 2;
 const WONDER_REDUCES_WEARINESS: u32 = 1 << 11;
 
 fn weariness(gs: &GameState, p: i32, other: i32) -> i32 {
-	player(gs, p as u32).unknown_cb0[other as usize]
+	player(gs, p as u32).war_weariness_by_player[other as usize]
 }
 
 /// A citizen that neither resists nor is a specialist: one whose mood
@@ -35,7 +35,7 @@ fn has_mood(gs: &GameState, z: CitizenRef) -> bool {
 
 fn city_landmass(gs: &GameState, city: CityRef) -> i16 {
 	let c = &gs.cities[city];
-	gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].landmass()
+	gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].continent()
 }
 
 impl City {
@@ -125,7 +125,7 @@ impl City {
 					return false;
 				}
 				let tech = scenario::building(gs, b).obsolete_by;
-				!(tech >= 0 && Player::has_tech(gs, owner, tech))
+				!(tech >= 0 && Leader::has_tech(gs, owner, tech))
 					&& scenario::building(gs, b).flags & Building::REDUCES_WAR_WEARINESS != 0
 			})
 			.count();
@@ -134,7 +134,7 @@ impl City {
 		if reduced > 0 {
 			faces = (faces - reduced).max(0);
 		}
-		let wonders = Player::count_wonders_with_flag(gs, owner, WONDER_REDUCES_WEARINESS, None);
+		let wonders = Leader::count_wonders_with_flag(gs, owner, WONDER_REDUCES_WEARINESS, None);
 		if wonders > 0 {
 			faces = (faces - wonders).max(0);
 		}
@@ -172,7 +172,13 @@ impl City {
 	/// the moods 3 and 4: first, up to the city's count of aggression's
 	/// faces, citizens of another race where they become unhappy, its
 	/// owner's where they stop being unhappy; then any. The number changed.
-	pub fn change_moods(gs: &mut GameState, city: CityRef, mut n: i32, from: i32, to: i32) -> i32 {
+	pub fn alter_citizen_moods(
+		gs: &mut GameState,
+		city: CityRef,
+		mut n: i32,
+		from: i32,
+		to: i32,
+	) -> i32 {
 		if from == Citizen::SPECIALIST || to == Citizen::SPECIALIST {
 			return 0;
 		}

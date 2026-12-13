@@ -8,17 +8,17 @@ use civ3_core::version::APP_NAME;
 use civ3_engine::engine_statics::{
 	direct_draw_shutdown, file_window_title_free, file_window_title_load,
 };
-use civ3_engine::flc::{Palette, Sprite};
+use civ3_engine::flc::{Civ3Palette, Sprite};
 use civ3_engine::graphics::palette_list::{palette_manager_init, palette_manager_shutdown};
 use civ3_engine::graphics::radio_sprites::engine_radio_sprites_shutdown;
 use civ3_engine::startup::{
 	EngineHolders, engine_load_jgl, engine_release_jgl, engine_ui_init, engine_ui_shutdown,
 };
-use civ3_engine::text::fonts::{fonts_initialize, fonts_shutdown};
+use civ3_engine::text::fonts::{font_close_class, font_init_class};
 use civ3_engine::text::text_sprites_load::text_sprites_release;
 use civ3_engine::timer::{timer_system_init, timer_system_shutdown};
-use civ3_jgl::graphsy::Graphsy;
-use civ3_jgl::surface::EngineSurfaceId;
+use civ3_jgl::graphsy::JglSystem;
+use civ3_jgl::surface::EngineBufferId;
 
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::state::UiCx;
@@ -51,22 +51,22 @@ pub fn engine_start(cx: &mut UiCx<'_>, path: Option<&[u8]>, flags: u32) -> u32 {
 		return 0x19;
 	};
 	if flags & flag::JGL_WINDOW != 0 {
-		let screen: EngineSurfaceId = cx.ui.window_screen_surface.cast();
-		Graphsy::initialize(cx, jgl, APP_NAME.as_bytes(), Some(screen));
+		let screen: EngineBufferId = cx.ui.window_screen_surface.cast();
+		JglSystem::init_app(cx, jgl, APP_NAME.as_bytes(), Some(screen));
 	}
 	if flags & flag::INTERFACE != 0 {
-		engine_ui_init(cx, |cx| &mut cx.ui.modal_windows);
+		engine_ui_init(cx, |cx| &mut cx.ui.modal_stack);
 	}
 	if flags & flag::PALETTES != 0 {
 		palette_manager_init(cx.es);
 		let primary = cx.es.palette_primary;
 		cx.es.default_palette = Some(primary);
-		Palette::make_palette(cx.es, primary);
-		Palette::present(cx.es, primary);
+		Civ3Palette::init(cx.es, primary);
+		Civ3Palette::set(cx.es, primary);
 	}
 	if flags & flag::FONTS != 0 {
 		let global = cx.es.font_global;
-		let result = fonts_initialize(cx.es, Some(global));
+		let result = font_init_class(cx.es, Some(global));
 		if result != 0 {
 			return result;
 		}
@@ -94,7 +94,7 @@ pub fn engine_shutdown(cx: &mut UiCx<'_>) {
 	timer_system_shutdown(cx.es);
 	engine_radio_sprites_shutdown(cx.es);
 	text_sprites_release(cx.es);
-	fonts_shutdown(cx.es);
+	font_close_class(cx.es);
 	engine_cursor_sprite_release(cx);
 	file_window_title_free(cx.es);
 	crate::popup::popup_setters::popup_defaults_release(cx);
@@ -119,7 +119,7 @@ pub fn engine_cursor_sprite_release(cx: &mut UiCx<'_>) {
 	let sprite = cx.ui.engine_cursor_sprite;
 	cx.engine(|calls, _| {
 		calls.with_sprite(sprite, |calls, s| {
-			s.release(civ3_engine::pcx::SurfaceOwner::es(calls));
+			s.close(civ3_engine::pcx::BufferOwner::es(calls));
 		});
 	});
 }

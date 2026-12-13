@@ -1,7 +1,7 @@
 # Software line rendering (OpenGL replacement)
 
 The original game used Microsoft's software OpenGL 1.1 solely to draw
-antialiased 2D lines onto 16-bit RGB555 JGL surfaces (via `LineRenderer` in
+antialiased 2D lines onto 16-bit RGB555 JGL surfaces (via `GlSystem` in
 `crates/engine/src/graphics/lines.rs`). `civ3_render2d::lines`
 (`platform/render2d/src/lines.rs`) replaces those GL/WGL calls with software
 line pens rasterised via `zeno`.
@@ -40,7 +40,7 @@ Closing or drawing with an unknown nonzero pen or a destroyed surface is fatal.
   Liang-Barsky clipping in NDC (`-1 <= x, y <= 1`) mapped back to viewport
   coordinates so clipped endpoints and coverage match GL 1.1 arithmetic.
 - **Scanline order:** row `0` is at the top of the top-down DIB (matching
-  Windows 2000/XP behaviour; `LineRenderer` always sets `nt_dib_order = 1`).
+  Windows 2000/XP behaviour; `GlSystem` always sets `nt_dib_order = 1`).
   Integer `y` lies on the boundary between rows `y - 1` and `y`, so a width-1
   horizontal line covers both rows at 50%.
 - **Coverage & stippling:** each smooth line is an uncapped rectangle of width

@@ -1,4 +1,4 @@
-//! The Campaigns screen (`crate::hall_of_fame_screen::CampaignScreen`): its
+//! The Campaigns screen (`crate::hall_of_fame_screen::CampaignRecordWindow`): its
 //! constructor and destructor, its set-up, its show and run, its paint and
 //! its table of the campaigns' record, the search for the next campaign's
 //! file, and its buttons; and the key handler that the Hall of Fame shares.
@@ -9,7 +9,7 @@
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::text::cstr;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::hall_of_fame::CampaignRecord;
@@ -17,20 +17,20 @@ use civ3_game::save::hall_of_fame as records;
 use civ3_game::state::scenario;
 
 use crate::art_loader::{Art, copy_from, cut_from};
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
-use crate::engine::window::window_host::window_set_host;
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame};
+use crate::engine::window::window_host::set_main_window;
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame};
 use crate::popup::popup_reset::close_popups;
 use crate::scenario_list::ScenarioScreen;
 use crate::state::UiCx;
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::pcx::SurfaceClass;
+use civ3_engine::drawing::FontRef;
+use civ3_engine::pcx::BufferClass;
 
 mod source_literals {
 	pub const STR_CAMPAIGN_BACKGROUND: &[u8] = b"art\\Advisors\\CampRecBG.pcx";
@@ -71,12 +71,12 @@ fn label(cx: &UiCx<'_>, k: usize) -> Vec<u8> {
 	cx.gs.campaign_labels[k].view().to_vec()
 }
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a CampaignScreen {
-	cx.ui.windows.part::<CampaignScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a CampaignRecordWindow {
+	cx.ui.windows.part::<CampaignRecordWindow>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut CampaignScreen {
-	cx.ui.windows.part_mut::<CampaignScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut CampaignRecordWindow {
+	cx.ui.windows.part_mut::<CampaignRecordWindow>(id)
 }
 
 fn to_temp(cx: &mut UiCx<'_>, src: &[u8]) {
@@ -88,17 +88,10 @@ fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 }
 
 /// The text of `src` drawn by way of temp_str.
-fn draw_text(
-	cx: &mut UiCx<'_>,
-	id: WindowId,
-	font: Option<DrawingFontRef>,
-	src: &[u8],
-	x: i32,
-	y: i32,
-) {
+fn draw_text(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>, src: &[u8], x: i32, y: i32) {
 	to_temp(cx, src);
 	let text = temp(cx);
-	Surface::draw_text_at(
+	Buffer::draw_text_at(
 		cx,
 		SurfaceAt::Form(id),
 		font,
@@ -109,27 +102,27 @@ fn draw_text(
 	);
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>) {
 	let es: &civ3_engine::state::EngineState = cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
 
-/// The screen's colours are RGB555's: the originals ask jgl's IsRGB565
+/// The screen's colours are RGB555's: the originals ask `JGLSys::screen_mask`
 /// (slot 0xb4) for each, even black, which answers 0.
 fn table_text_style(cx: &mut UiCx<'_>, id: WindowId, color: u32) {
 	SurfaceAt::Form(id)
 		.get(cx)
-		.set_style0(color, 0xffffffff, 2, 2);
+		.set_text_color(color, 0xffffffff, 2, 2);
 }
 
 /// The renderer's line set up for the table's rules: half opaque, of 6.
 fn rule_style(cx: &mut UiCx<'_>) {
 	let line = &mut cx.es.opengl_renderer;
-	line.set_opacity(0x80);
+	line.set_line_alpha(0x80);
 	line.set_line_width(6);
 }
 
@@ -137,15 +130,15 @@ fn rule_style(cx: &mut UiCx<'_>) {
 fn lines_init(cx: &mut UiCx<'_>, id: WindowId) {
 	let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 	cx.with_surface(SurfaceAt::Form(id), |calls, surface| {
-		lines.init(civ3_engine::pcx::SurfaceOwner::es(calls), Some(surface));
+		lines.set_draw_surface(civ3_engine::pcx::BufferOwner::es(calls), Some(surface));
 	});
 	cx.es.opengl_renderer = lines;
 }
 
 /// The width and height of a frame's surface's image (its jgl surface's),
 /// 0 without one.
-fn image_size(cx: &UiCx<'_>, surface: &Surface) -> (i32, i32) {
-	match surface.jgl_surface {
+fn image_size(cx: &UiCx<'_>, surface: &Buffer) -> (i32, i32) {
+	match surface.jgl_buffer {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
 			(image.width() as i32, image.height() as i32)
@@ -161,12 +154,16 @@ fn screen_height(cx: &UiCx<'_>) -> i32 {
 	cx.gs.scenario.screen_height
 }
 
-impl CampaignScreen {
+impl CampaignRecordWindow {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CAMPAIGN_SCREEN_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(CAMPAIGN_SCREEN_PART_VTABLE),
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CAMPAIGN_RECORD_WINDOW_VTABLE);
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(CAMPAIGN_RECORD_WINDOW_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -188,31 +185,31 @@ impl CampaignScreen {
 	/// background, its exit and Hall of Fame buttons, Next's three images
 	/// and its button.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
-		CampaignScreen::set_class(cx, id);
-		let (sprites, [exit, hall, next]) = CampaignScreen::members(cx, id);
+		GraphicWindow::construct(cx, id);
+		CampaignRecordWindow::set_class(cx, id);
+		let (sprites, [exit, hall, next]) = CampaignRecordWindow::members(cx, id);
 		cx.es.sprites[sprites[0]] = Sprite::new();
-		Button::construct(cx, exit);
-		Button::construct(cx, hall);
+		FlatButton::construct(cx, exit);
+		FlatButton::construct(cx, hall);
 		for &sprite in &sprites[1..] {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
-		Button::construct(cx, next);
+		FlatButton::construct(cx, next);
 	}
 
 	/// Its destructor at the exit, its members' the last first, then its
 	/// form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		CampaignScreen::set_class(cx, id);
-		let (sprites, [exit, hall, next]) = CampaignScreen::members(cx, id);
-		Button::destruct(cx, next);
+		CampaignRecordWindow::set_class(cx, id);
+		let (sprites, [exit, hall, next]) = CampaignRecordWindow::members(cx, id);
+		FlatButton::destruct(cx, next);
 		for &sprite in sprites[1..].iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		Button::destruct(cx, hall);
-		Button::destruct(cx, exit);
+		FlatButton::destruct(cx, hall);
+		FlatButton::destruct(cx, exit);
 		destruct_sprite(cx, sprites[0]);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The screen set up (campaign_screen_init): its record read again (or
@@ -221,42 +218,42 @@ impl CampaignScreen {
 	/// where the original's frame has them; the record's read makes and
 	/// ends its mapped file, which the original keeps in this frame too.
 	pub fn init(cx: &mut UiCx<'_>, id: WindowId, show_next: u8) -> bool {
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		screen_mut(cx, id).show_next = show_next;
 		CampaignRecord::read_file(&mut cx.rules());
 		let (width, height) = (screen_width(cx), screen_height(cx));
 		surface.init(cx, width as u32, height as u32, 0, 1, 0);
 		let path = Art::resolve(cx, STR_CAMPAIGN_BACKGROUND);
-		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+		surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 		// The background's sprite of the whole picture, by its image's size
 		// (the surface's +4, an object of jgl's, whose vtable gives it).
 		let (w, h) = image_size(cx, &surface);
 		let background = screen(cx, id).background.0;
 		copy_from(cx, background, &mut surface, 0, 0, w, h, 1, 1);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		let mut rect = UiRect {
 			left: 0,
 			top: 0,
 			right: screen_width(cx),
 			bottom: screen_height(cx),
 		};
-		Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None);
+		GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None);
 		let half =
 			|dimension: i32, size: i32| (dimension as u32).wrapping_sub(size as u32) as i32 / 2;
-		let left = half(screen_width(cx), CampaignScreen::width(cx, id));
-		let top = half(screen_height(cx), CampaignScreen::height(cx, id));
+		let left = half(screen_width(cx), CampaignRecordWindow::width(cx, id));
+		let top = half(screen_height(cx), CampaignRecordWindow::height(cx, id));
 
 		// The four calls leave their arguments on the stack until the last.
-		window_set_host(cx, Some(id));
-		Window::show(cx, id);
-		let main_screen = cx.ui.main_screen.id;
-		window_set_host(cx, Some(main_screen));
-		Window::show(cx, main_screen);
+		set_main_window(cx, Some(id));
+		Window::set_default_focus(cx, id);
+		let main_screen = cx.ui.console.id;
+		set_main_window(cx, Some(main_screen));
+		Window::set_default_focus(cx, main_screen);
 		if show_next != 0 {
 			let hall = screen(cx, id).hall_of_fame_button.id;
 			let sprites = cx.ui.ok_button_sprites;
 			let (w, h) = sprite_size(cx, sprites[0]);
-			Button::create_button(
+			FlatButton::create_button(
 				cx,
 				hall,
 				None,
@@ -270,9 +267,9 @@ impl CampaignScreen {
 			);
 			images(cx, hall, sprites);
 			let tip = label(cx, 1);
-			Button::set_tooltip(cx, hall, Some(&tip));
+			FlatButton::set_bubble_text(cx, hall, Some(&tip));
 			let path = Art::resolve(cx, STR_CAMPAIGN_BUTTONS);
-			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 2);
 			let next_images = screen(cx, id).next_images.map(|sprite| sprite.0);
 			for (k, &sprite) in next_images.iter().enumerate() {
 				cut_from(
@@ -289,7 +286,7 @@ impl CampaignScreen {
 			}
 			let next = screen(cx, id).next_button.id;
 			let text = label(cx, 8);
-			Button::create_button(
+			FlatButton::create_button(
 				cx,
 				next,
 				Some(&text),
@@ -303,13 +300,13 @@ impl CampaignScreen {
 			);
 			images(cx, next, next_images);
 			let tip = label(cx, 9);
-			Button::set_tooltip(cx, next, Some(&tip));
-			dispatch::close(cx, next);
+			FlatButton::set_bubble_text(cx, next, Some(&tip));
+			dispatch::hide(cx, next);
 		}
 		let exit = screen(cx, id).exit_button.id;
 		let sprites = cx.ui.close_button_sprites;
 		let (w, h) = sprite_size(cx, sprites[0]);
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			exit,
 			None,
@@ -323,7 +320,7 @@ impl CampaignScreen {
 		);
 		images(cx, exit, sprites);
 		let tip = label(cx, 2);
-		Button::set_tooltip(cx, exit, Some(&tip));
+		FlatButton::set_bubble_text(cx, exit, Some(&tip));
 		surface.destruct(cx);
 		true
 	}
@@ -332,23 +329,23 @@ impl CampaignScreen {
 	/// and run), whose result is 1 where Next closed it.
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId, show_next: u8) -> i32 {
 		screen_mut(cx, id).result = 0;
-		if CampaignScreen::init(cx, id, show_next) {
-			window_open(cx, id, 0);
+		if CampaignRecordWindow::init(cx, id, show_next) {
+			window_show(cx, id, 0);
 			close_popups(cx, false);
-			dispatch::run(cx, id, 0, None, None);
+			dispatch::set_modal(cx, id, 0, None, None);
 		}
 		screen(cx, id).result
 	}
 
-	/// `void paint()`, slot 0x58: the background centred on the screen,
+	/// `void on_redraw()`, slot 0x58: the background centred on the screen,
 	/// the title in its box (spread as the labels' texts are), the table,
 	/// and the buttons redrawn: the Hall of Fame's where it shows, and
 	/// Exit.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
-		let x = (screen_width(cx) - CampaignScreen::width(cx, id)) / 2;
-		let y = (screen_height(cx) - CampaignScreen::height(cx, id)) / 2;
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		let x = (screen_width(cx) - CampaignRecordWindow::width(cx, id)) / 2;
+		let y = (screen_height(cx) - CampaignRecordWindow::height(cx, id)) / 2;
 		lines_init(cx, id);
-		Form::clear(cx, id, 0x80000000);
+		GraphicWindow::fill(cx, id, 0x80000000);
 		let background = screen(cx, id).background.0;
 		crate::art_loader::draw_sprite(
 			cx,
@@ -371,14 +368,14 @@ impl CampaignScreen {
 		};
 		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
-		CampaignScreen::draw_table(cx, id);
+		Buffer::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
+		CampaignRecordWindow::draw_table(cx, id);
 		let s = screen(cx, id);
 		let (show_next, hall, exit) = (s.show_next, s.hall_of_fame_button.id, s.exit_button.id);
 		if show_next != 0 {
-			dispatch::refresh(cx, hall);
+			dispatch::redraw(cx, hall);
 		}
-		dispatch::refresh(cx, exit);
+		dispatch::redraw(cx, exit);
 	}
 
 	/// The table: its heads in a font of 18 and two rules under them, then
@@ -393,8 +390,8 @@ impl CampaignScreen {
 		let heads = font_get(cx, 0x12, 0);
 		set_font(cx, id, heads);
 		table_text_style(cx, id, 0x80000000);
-		let left = (screen_width(cx) - CampaignScreen::width(cx, id)) / 2 + 0xc4;
-		let top = (screen_height(cx) - CampaignScreen::height(cx, id)) / 2 + 0x64;
+		let left = (screen_width(cx) - CampaignRecordWindow::width(cx, id)) / 2 + 0xc4;
+		let top = (screen_height(cx) - CampaignRecordWindow::height(cx, id)) / 2 + 0x64;
 		for (k, x) in [
 			(SCENARIO_LABEL, left),
 			(SCORE_LABEL, left + SCORE_COLUMN),
@@ -405,7 +402,7 @@ impl CampaignScreen {
 			draw_text(cx, id, heads, &text, x, top + 0x19);
 		}
 		rule_style(cx);
-		cx.es.opengl_renderer.set_color(0x80000000);
+		cx.es.opengl_renderer.set_line_color(0x80000000);
 		for below in [0x31, 0x34] {
 			let y = top + below;
 			cx.es
@@ -458,7 +455,7 @@ impl CampaignScreen {
 				draw_text(cx, id, rows, &difficulty_text, left + DIFFICULTY_COLUMN, y);
 			} else {
 				let entry_name = cx.gs.campaign_record.entry(k).name_text();
-				if !next_shown && CampaignScreen::find_next(cx, id, &entry_name) {
+				if !next_shown && CampaignRecordWindow::find_next(cx, id, &entry_name) {
 					let next = screen(cx, id).next_button.id;
 					Window::r#move(
 						cx,
@@ -466,7 +463,7 @@ impl CampaignScreen {
 						(left + DIFFICULTY_COLUMN) as u32,
 						(y - 0xb) as u32,
 					);
-					dispatch::open(cx, next, 0);
+					dispatch::show(cx, next, 0);
 					next_shown = true;
 				}
 				draw_text(cx, id, rows, &entry_name, left, y);
@@ -485,7 +482,7 @@ impl CampaignScreen {
 	pub fn find_next(cx: &mut UiCx<'_>, id: WindowId, name: &[u8]) -> bool {
 		let finder = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
 		ScenarioScreen::construct(cx, finder, 0);
-		let found = ScenarioScreen::find_scenario(cx, finder, name);
+		let found = ScenarioScreen::find_scenario_by_substring(cx, finder, name);
 		if found {
 			let path = cx.ui.windows.part::<ScenarioScreen>(finder).path;
 			screen_mut(cx, id).next_path.assign(path.view());
@@ -502,8 +499,8 @@ impl CampaignScreen {
 		if button != EXIT_ID && button != HALL_OF_FAME_ID && button != NEXT_ID {
 			return;
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 0);
-		dispatch::close(cx, id);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 0);
+		dispatch::hide(cx, id);
 		if button == HALL_OF_FAME_ID {
 			let hall = cx.ui.hall_of_fame.id;
 			HallOfFame::show(cx, hall);
@@ -516,7 +513,7 @@ impl CampaignScreen {
 	/// list_box_chosen calls, on the box's parent): Exit's button. The
 	/// screen has no list box, so nothing calls it.
 	pub fn list_chosen(cx: &mut UiCx<'_>, id: WindowId) {
-		dispatch::invoke_button(cx, id, EXIT_ID);
+		dispatch::on_button_clicked(cx, id, EXIT_ID);
 	}
 }
 
@@ -524,15 +521,15 @@ impl CampaignScreen {
 /// the same): Escape and Return close the screen, each with its sound. 1.
 pub fn screen_key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 	if key == KEY_ESCAPE {
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 1);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 1);
 	} else if key == KEY_RETURN {
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 0);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 0);
 	} else {
 		return 1;
 	}
-	dispatch::end_modal(cx, id);
-	dispatch::close(cx, id);
-	Form::reset_form(cx, id);
+	dispatch::release_modal(cx, id);
+	dispatch::hide(cx, id);
+	GraphicWindow::close(cx, id);
 	1
 }
 
@@ -546,7 +543,7 @@ fn in_table<T>(table: &Option<Vec<T>>, i: i32) -> bool {
 
 /// A button's three images.
 fn images(cx: &mut UiCx<'_>, button: WindowId, sprites: [civ3_engine::flc::SpriteRef; 3]) {
-	let b = cx.ui.windows.part_mut::<Button>(button);
+	let b = cx.ui.windows.part_mut::<FlatButton>(button);
 	for k in 0..3 {
 		b.images[k] = Some(sprites[k]);
 	}

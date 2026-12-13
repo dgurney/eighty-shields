@@ -1,6 +1,6 @@
 //! The game's preferences in conquests.ini, [Conquests], read and written a
 //! key at a time on the platform's INI files (`civ3_io::ini`). A value read
-//! goes into the buffer that `prefs_value` points to, which is the global
+//! goes into the buffer that `prefs_line_cursor` points to, which is the global
 //! text reader's line, whose `next` is reset to it; the readers return what
 //! the line then holds. With `flag` set, a reader takes the default without
 //! asking the file.
@@ -38,14 +38,14 @@ fn format_key() -> &'static [u8] {
 	PREFS_FORMAT_KEY
 }
 
-/// strcpy's into the value buffer (`prefs_value`, in the global reader's
+/// strcpy's into the value buffer (`prefs_line_cursor`, in the global reader's
 /// line): the bytes and the NUL. The buffer's place moves only by a byte
 /// or two (the advisors' script reads), and the line is 0x200 bytes, so a
 /// value of at most 0x100 bytes fits.
 fn put_value(es: &mut EngineState, s: &[u8]) {
 	let ByteAt(at) = es
-		.prefs_value
-		.expect("the start-up's statics point prefs_value into the reader's line");
+		.prefs_line_cursor
+		.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 	let line = es
 		.text_reader
 		.line
@@ -57,8 +57,8 @@ fn put_value(es: &mut EngineState, s: &[u8]) {
 /// What the value buffer holds.
 fn value_buffer(es: &EngineState) -> &[u8] {
 	let ByteAt(at) = es
-		.prefs_value
-		.expect("the start-up's statics point prefs_value into the reader's line");
+		.prefs_line_cursor
+		.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 	let line = es
 		.text_reader
 		.line

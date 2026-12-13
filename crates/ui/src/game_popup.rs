@@ -15,10 +15,10 @@ pub struct TutorialPopup {
 	pub game_popup: GamePopup,
 }
 
-/// `civ3::NoticePopup` (vtable notice_popup_vtable, 0x00668a40): a game
+/// `AdvisorMessagePopup` (vtable advisor_message_popup_vtable, 0x00668a40): a game
 /// popup with a timer, which the screens' statics make.
 #[derive(Clone, Debug)]
-pub struct NoticePopup {
+pub struct AdvisorMessagePopup {
 	pub game_popup: GamePopup,
 	/// 0x26b4
 	pub timer: EngineTimer,
@@ -26,15 +26,15 @@ pub struct NoticePopup {
 	pub flags: u8,
 }
 
-/// `civ3::MpWaitingPopup` (vtable mp_waiting_popup_vtable, 0x00667378): its
+/// `SessionBeginWaitPopup` (vtable session_begin_wait_popup_vtable, 0x00667378): its
 /// base, with no fields of its own.
 #[derive(Clone, Debug)]
-pub struct MpWaitingPopup {
+pub struct SessionBeginWaitPopup {
 	pub game_popup: GamePopup,
 }
 
-impl WindowClass for MpWaitingPopup {
-	const CLASS: ClassId = ClassId::MpWaitingPopup;
+impl WindowClass for SessionBeginWaitPopup {
+	const CLASS: ClassId = ClassId::SessionBeginWaitPopup;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
 			game_popup: GamePopup::zeroed(windows, es),
@@ -48,8 +48,8 @@ impl WindowClass for MpWaitingPopup {
 	}
 }
 
-impl WindowClass for NoticePopup {
-	const CLASS: ClassId = ClassId::NoticePopup;
+impl WindowClass for AdvisorMessagePopup {
+	const CLASS: ClassId = ClassId::AdvisorMessagePopup;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
 			game_popup: GamePopup::zeroed(windows, es),

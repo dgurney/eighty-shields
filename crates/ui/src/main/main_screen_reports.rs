@@ -6,19 +6,20 @@ use civ3_base::FixedString;
 use civ3_base::literals::source as literals;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::regions::WindowId;
-use civ3_game::city::{City, CityRef};
+use civ3_game::city::{Citizen, City, CityRef};
+use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::player::player_names::leader_title;
 use civ3_game::state::scenario;
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::dispatch;
 use crate::main::main_screen::frame_popup;
 use crate::main::main_screen_start::tile_seen;
-use crate::main_screen::MainScreen;
-use crate::popup::Popup;
+use crate::main_screen::Console;
+use crate::popup::BasePopup;
 use crate::popup::popup::popup_form;
 use crate::state::UiCx;
 
@@ -29,9 +30,6 @@ mod source_literals {
 }
 
 const NONE: u32 = 0xffff_ffff;
-/// The preference that keeps the screen's player from hearing that a city
-/// needs an improvement to grow, which its popup's fourth choice sets.
-const NO_GROWTH_REPORTS: u32 = 0x40_0000;
 /// The multiplayer request of that popup (mp_deferred_popup's kind).
 const MP_REQUEST_POPULATION_LIMIT: u32 = 0x100;
 /// The multiplayer request of a disorder's report.
@@ -47,10 +45,10 @@ fn set_script_text(
 	flags: u32,
 ) {
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(cx, popup, &script, key, choice, text, flags, None);
+	dispatch::start_popup(cx, popup, &script, key, choice, text, flags, None);
 }
 
-impl MainScreen {
+impl Console {
 	/// The screen player's city in disorder, its report's popup, whose
 	/// choices restore order or open the city (with `deferred` after the
 	/// turn's update); in a network game asked of the host. The script's
@@ -59,7 +57,7 @@ impl MainScreen {
 	/// least half the city's unhappy citizens.
 	pub fn disorder_report(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, deferred: bool) {
 		let form = popup_form(cx);
-		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let screen_player = cx.ui.windows.part::<Console>(id).screen_player;
 		if cx.gs.cities[city].status & 1 == 0
 			|| screen_player != i32::from(cx.gs.cities[city].owner)
 		{
@@ -68,7 +66,7 @@ impl MainScreen {
 		// A network game's report is the host's to ask for.
 		if is_multiplayer(cx.gs) {
 			let city_id = cx.gs.cities[city].id;
-			let network = &mut cx.gs.mp_object;
+			let network = &mut cx.gs.mp_peer;
 			network.deferred_popup = MP_REQUEST_DISORDER;
 			network.deferred_args[1] = city_id;
 			network.deferred_args[0] = i32::from(deferred);
@@ -77,12 +75,12 @@ impl MainScreen {
 			return;
 		}
 		let government = cx.gs.players[screen_player as usize].government;
-		let gender = Player::leader_gender(cx.gs, screen_player);
+		let gender = Leader::leader_gender(cx.gs, screen_player);
 		let title = leader_title(&mut cx.rules(), government, gender).to_vec();
 		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 		let name = cx.gs.cities[city].name.view().to_vec();
 		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
-		let entertainers = City::can_add_specialist(cx.gs, city, false);
+		let entertainers = City::can_make_specialists(cx.gs, city, false);
 		cx.es.temp_str.data_mut()[0] = 0;
 		cx.es.temp_str.append(if entertainers {
 			b"DISORDER_REPORT_ENTERTAINERS"
@@ -93,14 +91,14 @@ impl MainScreen {
 		let war = i32::from(c.unhappiness[City::UNHAPPY_AGGRESSION as usize])
 			+ i32::from(c.unhappiness[City::UNHAPPY_WAR_WEARINESS as usize]);
 		if war > 0 {
-			let unhappy = City::citizens_in_mood(cx.gs, city, 2) / 2;
+			let unhappy = City::citizens_in_mood(cx.gs, city, Citizen::UNHAPPY) / 2;
 			if war >= unhappy {
 				cx.es.temp_str.append(b"_WAR");
 			}
 		}
 		let key = cx.es.temp_str.view().to_vec();
 		set_script_text(cx, form, &key, NONE as i32, None, 0);
-		match Popup::show(cx, form, 0, None) {
+		match BasePopup::exec(cx, form, 0, None) {
 			1 => City::restore_order(cx.gs, city),
 			2 => {
 				if deferred {
@@ -118,7 +116,7 @@ impl MainScreen {
 	/// hides its owner] but to its own player; the popup that offers to
 	/// talk to its player (but with `no_ask`) and the talk.
 	pub fn other_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, no_ask: bool) {
-		let screen = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let screen = cx.ui.windows.part::<Console>(id).screen_player;
 		let owner = cx.gs.units[u].owner;
 		if Unit::has_ability(cx.gs, u, 0x11) && screen != -1 && screen != 0 && screen != owner {
 			return;
@@ -134,7 +132,7 @@ impl MainScreen {
 		// The popup that offers to talk to its player, but with `no_ask`.
 		if !no_ask {
 			let declined = frame_popup(cx, |cx, popup| {
-				let adjective = Player::civ_adjective(cx.gs, owner);
+				let adjective = Leader::civ_adjective(cx.gs, owner);
 				text_param_string(cx.es, 0, &adjective, -1, -1);
 				let r#type = scenario::unit_type(cx.gs, cx.gs.units[u].r#type)
 					.name
@@ -149,14 +147,14 @@ impl MainScreen {
 					None,
 					0,
 				);
-				Popup::show(cx, popup, 0, None) == 1
+				BasePopup::exec(cx, popup, 0, None) == 1
 			});
 			if declined {
 				return;
 			}
 		}
-		let form = cx.ui.diplomacy_form.id;
-		DiplomacyForm::do_diplomacy(cx, form, -1, 0, owner, 1, 0, 0, None, None);
+		let form = cx.ui.diplomacy_window.id;
+		DiplomacyWindow::start_diplomacy(cx, form, -1, 0, owner, 1, 0, 0, None, None);
 	}
 
 	/// The name of `u` the player gives, as a rename or a new great
@@ -182,11 +180,11 @@ impl MainScreen {
 				source_literals::STR_RENAME_UNIT
 			};
 			set_script_text(cx, popup, key, 0x38, Some(offered.view()), 0x44);
-			if Popup::show(cx, popup, 0, None) == 0 {
+			if BasePopup::exec(cx, popup, 0, None) == 0 {
 				if is_multiplayer(cx.gs) {
 					let unit_id = cx.gs.units[u].id;
 					let entered = cx.es.entered_text[0].view().to_vec();
-					crate::net::senders::send_unit_name(cx, unit_id, &entered);
+					crate::net::senders::send_rename_unit(cx, unit_id, &entered);
 				} else {
 					let entered = cx.es.entered_text[0].view().to_vec();
 					cx.gs.units[u].name.assign(&entered);
@@ -201,10 +199,10 @@ impl MainScreen {
 	/// and has it neither queued nor as its order: build it now, queue it
 	/// first, or (the fourth choice) no more such reports, which the
 	/// preferences keep. A network game's request instead.
-	pub fn needs_improvement(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, building: i32) {
+	pub fn warn_population_limit(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, building: i32) {
 		if is_multiplayer(cx.gs) {
 			let city_id = cx.gs.cities[city].id;
-			let mp = &mut cx.gs.mp_object;
+			let mp = &mut cx.gs.mp_peer;
 			mp.deferred_popup = MP_REQUEST_POPULATION_LIMIT;
 			mp.deferred_args[0] = building;
 			mp.deferred_args[1] = city_id;
@@ -226,9 +224,9 @@ impl MainScreen {
 		if order_type == City::IMPROVEMENT && order == building {
 			return;
 		}
-		let screen = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let screen = cx.ui.windows.part::<Console>(id).screen_player;
 		let government = cx.gs.players[screen as usize].government;
-		let gender = Player::leader_gender(cx.gs, screen);
+		let gender = Leader::leader_gender(cx.gs, screen);
 		let title = leader_title(&mut cx.rules(), government, gender).to_vec();
 		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 		let name = cx.gs.cities[city].name.view().to_vec();
@@ -243,13 +241,13 @@ impl MainScreen {
 			text_param_string(cx.es, 3, &built, NONE as i32, NONE as i32);
 		}
 		set_script_text(cx, popup, literals::STR_POPULATION_LIMIT, -1, None, 0);
-		match Popup::show(cx, popup, 0, None) {
+		match BasePopup::exec(cx, popup, 0, None) {
 			0 => City::set_production(&mut cx.rules(), city, City::IMPROVEMENT, building, 1),
 			1 => {
 				cx.gs.cities[city].queue_add(City::IMPROVEMENT, building, 0, true);
 			}
 			3 => {
-				cx.gs.game.preferences |= NO_GROWTH_REPORTS;
+				cx.gs.game.preferences |= Game::DISABLE_POPULATION_LIMIT_WARNINGS;
 				civ3_game::prefs::write_setup(&mut cx.rules());
 			}
 			_ => {}

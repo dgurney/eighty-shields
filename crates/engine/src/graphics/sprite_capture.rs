@@ -7,11 +7,11 @@
 //! locks the surface once more, and the capture unlocks it as the original
 //! does, leaving it locked on some returns.
 
-use civ3_jgl::graphsy::Graphsy;
-use civ3_jgl::surface::{PixelAt, SurfaceRef as JglSurfaceRef};
+use civ3_jgl::graphsy::JglSystem;
+use civ3_jgl::surface::{JglBufferRef, PixelAt};
 
 use crate::flc::{JglSprite, SPRITE_HOLDER, Sprite};
-use crate::pcx::{Surface, with_surface_pixels};
+use crate::pcx::{Buffer, with_surface_pixels};
 use crate::state::EngineState;
 
 const TRANSPARENT: u32 = 0xff;
@@ -20,7 +20,7 @@ const TRANSPARENT: u32 = 0xff;
 /// the sprite's flags and whether to trim; and whether the range's pixels
 /// are replaced in the copy.
 struct Capture<'a> {
-	source: Option<&'a Surface>,
+	source: Option<&'a Buffer>,
 	x: i32,
 	y: i32,
 	width: i32,
@@ -58,13 +58,13 @@ impl Scan<'_> {
 
 fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 	let (x, y, width, height) = (a.x, a.y, a.width, a.height);
-	let Some(graphics) = a.source.and_then(|s| s.jgl_surface) else {
+	let Some(graphics) = a.source.and_then(|s| s.jgl_buffer) else {
 		return 3;
 	};
-	if es.jgl_state.surfaces[graphics].lock_pixels().is_none() {
+	if es.jgl_state.surfaces[graphics].get_data().is_none() {
 		return 3;
 	}
-	sprite.release(es);
+	sprite.close(es);
 	if width == 0 || height == 0 {
 		return 3;
 	}
@@ -75,15 +75,17 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 	if y + height > es.jgl_state.surfaces[graphics].height() as i32 {
 		return 3;
 	}
-	sprite.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), a.flags);
+	sprite.jgl_sprite = JglSystem::get_sprite_data(&mut es.jgl_state, Some(SPRITE_HOLDER), a.flags);
 	let made = sprite.jgl_sprite.expect("graphsy makes the sprite");
 	sprite.flags = a.flags;
-	es.jgl_state.sprites[made].set_key(a.index);
+	es.jgl_state.sprites[made].set_seethru(a.index);
 	sprite.height = height;
 	sprite.width = width;
-	let at =
-		|es: &mut EngineState, px: i32, py: i32| es.jgl_state.surfaces[graphics].pixel8(px, py);
-	let unlock = |es: &mut EngineState, count: u32| es.jgl_state.surfaces[graphics].unlock(count);
+	let at = |es: &mut EngineState, px: i32, py: i32| {
+		es.jgl_state.surfaces[graphics].get_data_8_at(px, py)
+	};
+	let unlock =
+		|es: &mut EngineState, count: u32| es.jgl_state.surfaces[graphics].release_data(count);
 	let lend = |es: &mut EngineState, f: &mut dyn FnMut(&[u8])| {
 		with_surface_pixels(&mut es.jgl_state, graphics, |pixels| f(pixels))
 			.expect("a locked surface has its pixels");
@@ -199,7 +201,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 		}
 	});
 	let palette = es.jgl_state.surfaces[graphics].palette();
-	let loaded = JglSprite::create(
+	let loaded = JglSprite::init(
 		&mut es.jgl_state,
 		made,
 		Some(&buffer),
@@ -211,7 +213,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 	);
 	if loaded != 0 {
 		// The copy's block stays, as the original leaves it.
-		sprite.release(es);
+		sprite.close(es);
 		return loaded;
 	}
 	unlock(es, 1);
@@ -220,23 +222,23 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 
 /// The address of the pixel at (x, y), which the original reads through
 /// without testing it: the rectangle is inside the surface.
-fn row_at(es: &mut EngineState, graphics: JglSurfaceRef, x: i32, y: i32) -> PixelAt {
+fn row_at(es: &mut EngineState, graphics: JglBufferRef, x: i32, y: i32) -> PixelAt {
 	es.jgl_state.surfaces[graphics]
-		.pixel8(x, y)
+		.get_data_8_at(x, y)
 		.expect("a pixel inside the surface has its address")
 }
 
 impl Sprite {
-	/// capture8(surface, x, y, width, height, flags, trim): 0, or 3 without a
+	/// extract_8(surface, x, y, width, height, flags, trim): 0, or 3 without a
 	/// surface with pixels or a size, or for a rectangle past the surface's
 	/// size, 7 where its pixel address is none, 9 where it has no pixel left
 	/// after trimming, else what the sprite's load gives. The sprite keeps
 	/// the rectangle's size, and the trimmed one and where it starts in it
 	/// as its cut size and origin.
-	pub fn capture8(
+	pub fn extract_8(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&Surface>,
+		source: Option<&Buffer>,
 		x: i32,
 		y: i32,
 		width: i32,
@@ -261,10 +263,10 @@ impl Sprite {
 	}
 
 	/// The ranged capture replaces pixels from `low` to `high` with `index`.
-	pub fn capture_scaled8(
+	pub fn extract_8_range(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&Surface>,
+		source: Option<&Buffer>,
 		x: i32,
 		y: i32,
 		width: i32,

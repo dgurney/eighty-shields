@@ -14,8 +14,8 @@ use civ3_window::ValueHash;
 
 use crate::engine::form::Window;
 use crate::list_box::ListBoxBase;
-use crate::main_screen::MainGui;
-use crate::mp_filters::MpFilters;
+use crate::main_screen::GameInterface;
+use crate::mp_filters::FiltersWindow;
 use crate::replay_screen::ReplayScreen;
 use crate::state::InterfaceState;
 
@@ -41,7 +41,7 @@ pub fn value_hash(
 
 /// What the walk adds after the game: with CIV3R_HASH_CHAT, the text the
 /// chat log received (0x00554050) by sender, without its fonts or when it
-/// was drawn (`MainGui::messages` and `message_from` from `next_message`
+/// was drawn (`GameInterface::messages` and `message_from` from `next_message`
 /// round, each whose sender is a player, 1 to 31, in the group
 /// `received_chat`); while Summary Replay is open, its event list's count
 /// (`summary_replay_event_count`, the rows of `ReplayScreen::events`'s
@@ -53,7 +53,7 @@ pub fn interface_tail(h: &mut Hasher<'_>, ui: &InterfaceState) {
 	if std::env::var_os("CIV3R_HASH_CHAT").is_some_and(|chat| !chat.is_empty()) {
 		// Multiplayer replays can check the text delivered to the chat log
 		// (0x00554050) without hashing its fonts or when it was drawn.
-		let gui = ui.windows.part::<MainGui>(ui.main_gui());
+		let gui = ui.windows.part::<GameInterface>(ui.game_interface());
 		let count = gui.message_from.len() as u32;
 		let first = gui.next_message as u32;
 		h.group("received_chat", |h| {
@@ -78,9 +78,9 @@ pub fn interface_tail(h: &mut Hasher<'_>, ui: &InterfaceState) {
 	}
 	// Reopening the lobby's Filters screen loads the checked boxes and
 	// ping cap that Apply kept (0x0047d580, 0x0047b850).
-	let filters = ui.mp_filters.id;
+	let filters = ui.filters_window.id;
 	if ui.windows.window(filters).style & Window::OPEN_STYLE != 0 {
-		let f = ui.windows.part::<MpFilters>(filters);
+		let f = ui.windows.part::<FiltersWindow>(filters);
 		h.field("mp_filter_boxes", &f.checked);
 		h.field("mp_filter_ping", &f.ping);
 	}
@@ -182,8 +182,8 @@ mod tests {
 		}
 		let mut es = Box::new(EngineState::new());
 		let mut ui = Box::new(InterfaceState::new(&mut es));
-		let gui = ui.main_gui();
-		let g = ui.windows.part_mut::<MainGui>(gui);
+		let gui = ui.game_interface();
+		let g = ui.windows.part_mut::<GameInterface>(gui);
 		g.next_message = 10;
 		for k in 0..12 {
 			g.message_from[k] = (k as i32 * 7) % 35 - 1;
@@ -194,9 +194,9 @@ mod tests {
 		ui.windows.window_mut(replay).style |= Window::OPEN_STYLE;
 		let events = ui.windows.part::<ReplayScreen>(replay).events.id;
 		ui.windows.part_mut::<ListBoxBase>(events).rows.list.count = 5;
-		let filters = ui.mp_filters.id;
+		let filters = ui.filters_window.id;
 		ui.windows.window_mut(filters).style |= Window::OPEN_STYLE;
-		let f = ui.windows.part_mut::<MpFilters>(filters);
+		let f = ui.windows.part_mut::<FiltersWindow>(filters);
 		for k in 0..15 {
 			f.checked[k] = u8::from(k % 3 == 0);
 		}

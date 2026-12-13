@@ -1,6 +1,6 @@
 //! A pixel's colour bytes, its red's and its green's top five bits, as
 //! bytes. The minimap and the interface's styles read them. The originals
-//! ask jgl's IsRGB565 (slot 0xb4) for the screen's format, which answers
+//! ask `JGLSys::screen_mask` (slot 0xb4) for the screen's format, which answers
 //! 0: RGB555.
 
 /// Its red.

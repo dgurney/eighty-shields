@@ -10,7 +10,7 @@ use civ3_engine::timer::TimerSink;
 use civ3_engine::window::message_pump::timer_flush_messages;
 use civ3_game::game_statics::{self as statics, Destroyer};
 use civ3_game::state::GameState;
-use civ3_jgl::graphsy::GraphsyRef;
+use civ3_jgl::graphsy::JglSystemRef;
 use civ3_ui::engine::window::window_statics::ExitDestroyer;
 use civ3_ui::state::{InterfaceState, UiCx};
 
@@ -68,10 +68,10 @@ pub struct ExitOrder(pub Vec<Registered>);
 /// The flushes of the posted timer ticks that a destructor asks for, held
 /// back until it is done.
 #[derive(Default)]
-struct HeldFlushes(Vec<Option<GraphsyRef>>);
+struct HeldFlushes(Vec<Option<JglSystemRef>>);
 
 impl TimerSink for HeldFlushes {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
 		self.0.push(graphics);
 	}
 }
@@ -182,9 +182,9 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 		cx,
 		civ3_ui::city::city_form_methods::luxury_list_static_initialize,
 	);
-	s.made(cx, interface_statics::advisor_words_initialize);
+	s.made(cx, interface_statics::advisor_ai_initialize);
 	s.made(cx, |cx| statics::trivial_static_initialize(cx.gs));
-	s.made(cx, |cx| civ3_game::net::mp_object::init(cx.gs));
+	s.made(cx, |cx| civ3_game::net::civ3_peer::init(cx.gs));
 	s.made(cx, mp_joining::mp_joining_static_initialize);
 	s.made(cx, layer_state::layer_initialize);
 	s.made(cx, mp_filters::mp_filters_static_initialize);
@@ -255,10 +255,10 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 	s.made(cx, screens::domestic_advisor_initialize);
 	s.made(cx, screens::era_splash_initialize);
 	s.made(cx, screens::espionage_screen_initialize);
-	s.made(cx, screens::unused_form_initialize);
-	s.made(cx, |cx| statics::path_finder_initialize(cx.gs));
+	s.made(cx, screens::finances_advisor_initialize);
+	s.made(cx, |cx| statics::target_finder_initialize(cx.gs));
 	s.made(cx, screens::foreign_advisor_initialize);
-	s.made(cx, |cx| audio::unused_playlist_initialize(cx.gs, cx.es));
+	s.made(cx, |cx| audio::build_music_stream_initialize(cx.gs, cx.es));
 	s.made(cx, |cx| audio::menu_sound_initialize(cx.gs, cx.es));
 	s.made(cx, |cx| audio::credits_sound_initialize(cx.gs, cx.es));
 	s.made(cx, |cx| audio::unit_sounds_initialize(cx.gs, cx.es));
@@ -338,7 +338,7 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 	s.made(cx, art::check_box_sprites_initialize);
 	s.made(cx, art::destroyed_city_sprites_initialize);
 	s.made(cx, art::exit_x_sprites_initialize);
-	s.made(cx, art::city_icon_sprites_initialize);
+	s.made(cx, art::espionage_icons_initialize);
 	s.made(cx, art::advisor_close_sprites_initialize);
 	s.made(cx, art::plane_sprites_initialize);
 	s.made(cx, art::small_plane_sprites_initialize);
@@ -359,7 +359,7 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 	s.made(cx, screens::military_advisor_initialize);
 	s.made(cx, |cx| statics::palaces_initialize(cx.gs));
 	s.made(cx, screens::palace_view_initialize);
-	s.made(cx, |cx| statics::trade_net_initialize(cx.gs));
+	s.made(cx, |cx| statics::path_manager_initialize(cx.gs));
 	s.made(cx, interface_statics::preferences_initialize);
 	s.made(cx, |cx| statics::remark_groups_initialize(cx.gs));
 	s.made(cx, |cx| statics::replay_city_tiles_initialize(cx.gs));
@@ -381,7 +381,7 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 	s.made(cx, screens::scenario_list_bic_initialize);
 	s.made(cx, screens::scenario_list_bix_initialize);
 	s.made(cx, screens::scenario_list_biq_initialize);
-	s.made(cx, screens::science_advisor_initialize);
+	s.made(cx, screens::soren_advisor_initialize);
 	s.made(cx, interface_statics::spaceship_colors_initialize);
 	s.made(cx, interface_statics::spaceship_ready_colors_initialize);
 	s.made(cx, screens::spaceship_screen_initialize);
@@ -414,8 +414,8 @@ pub fn initialize_game_objects(cx: &mut UiCx<'_>, exits: &mut ExitOrder) {
 	s.made(cx, button_input::control_static_init);
 	s.made(cx, list_part::scroll_bar_width_init);
 	s.made(cx, |cx| text_fields::text_reader_global_init(cx.es));
-	s.made(cx, |cx| text_fields::prefs_value_init(cx.es));
-	s.made(cx, |cx| text_fields::prefs_value2_init(cx.es));
+	s.made(cx, |cx| text_fields::prefs_line_cursor_init(cx.es));
+	s.made(cx, |cx| text_fields::prefs_field_start_init(cx.es));
 	s.made(cx, |cx| text_fields::text_indexes_init(cx.es));
 	s.made(cx, |cx| text_fields::text_buffer_init(cx.es));
 	s.made(cx, |cx| {

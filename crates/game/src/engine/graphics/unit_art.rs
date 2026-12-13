@@ -143,7 +143,7 @@ pub trait UnitArtRules {
 	/// (0x004068e0, `this` the units' art, which it reads not) The
 	/// animation kind of a worker's job, which the unit's animation plays
 	/// from a random frame of the C runtime's rand where it plays another; a
-	/// unit whose kind is held (Unit::unknown_24d) has it queued instead.
+	/// unit whose kind is held (Unit::has_animation_focus) has it queued instead.
 	fn set_worker_animation(cx: &mut Cx<'_>, unit: UnitRef, job: u32);
 
 	/// (0x004069c0) The idle kind queued.
@@ -178,7 +178,7 @@ impl UnitArtRules for UnitArt {
 		let loaded = es.unit_art.loaded.expect("the units' art's lists");
 		let found = list_nodes(es, loaded)
 			.map(|node| es.unit_art_nodes[node].value.expect("a loaded art"))
-			.find(|&held| AnimationInfo::ini_path(es, held) == Some(&resolved[..]));
+			.find(|&held| AnimationInfo::file_name(es, held) == Some(&resolved[..]));
 		let art = if let Some(held) = found {
 			if es.unit_type_arts[held].release_countdown > 0 {
 				let released = es.unit_art.released.expect("the units' art's lists");
@@ -200,12 +200,12 @@ impl UnitArtRules for UnitArt {
 			held
 		} else {
 			let made = cx.es.unit_type_arts.insert(UnitTypeArt::new());
-			cx.es.unit_type_arts[made].reset();
+			cx.es.unit_type_arts[made].init();
 			let mut paths = ScenarioPaths {
 				gs: &mut *cx.gs,
 				ui: &mut *cx.ui,
 			};
-			UnitTypeArt::read_ini(cx.es, &mut paths, made, path, flags);
+			UnitTypeArt::load_data(cx.es, &mut paths, made, path, flags);
 			let es = &mut *cx.es;
 			let mut size = es.unit_art.loaded_count;
 			push_back(es, loaded, &mut size, made);
@@ -215,9 +215,9 @@ impl UnitArtRules for UnitArt {
 		};
 		let race = race_of(cx.gs, player);
 		with_animation(cx.gs, cx.es, animation, |a, es| {
-			a.base_unknown_34 = flags as i32;
-			a.set_race(race);
-			a.set_info(es, Some(art));
+			a.art_load_flags = flags as i32;
+			a.set_team_number(race);
+			a.link(es, Some(art));
 			a.holds_art = 1;
 			if sounds {
 				a.load_sounds(es);
@@ -229,24 +229,27 @@ impl UnitArtRules for UnitArt {
 		let kind = worker_kind(job);
 		let u = &mut cx.gs.units[unit];
 		let a = &mut u.animation;
-		if a.kind == kind {
+		if a.status.current_animation == kind {
 			return;
 		}
-		if u.unknown_24d != 0 {
-			a.queued_kind = kind;
+		if u.has_animation_focus != 0 {
+			a.status.set_required_animation(kind);
 			return;
 		}
-		a.kind = kind;
+		a.status.current_animation = kind;
 		let info = a.info.expect("a unit's animation has its art");
-		let frames = cx.es.unit_type_arts[info].frame_count(kind);
+		let frames = cx.es.unit_type_arts[info].anim_length(kind);
 		let r = cx.es.rand.rand() as i32;
 		let a = &mut cx.gs.units[unit].animation;
 		a.frame = civ3_base::x86::checked_rem(r, frames, "UnitArt::set_worker_animation");
-		a.queued_kind = 0;
+		a.status.set_required_animation(0);
 	}
 
 	fn clear_worker_animation(gs: &mut GameState, unit: UnitRef) {
-		gs.units[unit].animation.queued_kind = Animation::IDLE;
+		gs.units[unit]
+			.animation
+			.status
+			.set_required_animation(Animation::IDLE);
 	}
 
 	fn refresh(es: &mut EngineState) {
@@ -288,7 +291,7 @@ impl UnitArtRules for UnitArt {
 		}
 		let art = cx.gs.units[unit].animation.art();
 		let resolved = resolve(cx, path.view());
-		let name = art.and_then(|art| AnimationInfo::ini_path(cx.es, art));
+		let name = art.and_then(|art| AnimationInfo::file_name(cx.es, art));
 		if name == Some(&resolved[..]) {
 			return;
 		}
@@ -310,7 +313,7 @@ impl UnitArtRules for UnitArt {
 /// player's that are fortified and whose art has the fortify kind, those
 /// that play another play it from its last frame facing 3, or have it
 /// queued where their kind is held.
-pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
+pub fn update_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = find_unit(cx.gs, id) else {
 			continue;
@@ -319,28 +322,28 @@ pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
 		}
-		if cx.gs.units[u].state != Unit::FORTIFIED {
+		if cx.gs.units[u].orders != Unit::FORTIFIED {
 			continue;
 		}
 		let art = unit_art_of(cx.gs, u);
-		if cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) == 0 {
+		if cx.es.unit_type_arts[art].anim_exists(Animation::FORTIFY as u32) == 0 {
 			continue;
 		}
-		let held = cx.gs.units[u].unknown_24d != 0;
+		let held = cx.gs.units[u].has_animation_focus != 0;
 		let a = &mut cx.gs.units[u].animation;
-		if a.kind == Animation::FORTIFY {
+		if a.status.current_animation == Animation::FORTIFY {
 			continue;
 		}
 		if held {
-			a.direction = 3;
-			a.queued_kind = Animation::FORTIFY;
+			a.status.required_direction = 3;
+			a.status.set_required_animation(Animation::FORTIFY);
 			continue;
 		}
-		a.playing_direction = 3;
-		a.kind = Animation::FORTIFY;
+		a.status.current_direction = 3;
+		a.status.current_animation = Animation::FORTIFY;
 		let info = a.info.expect("a unit's animation has its art");
-		a.frame = cx.es.unit_type_arts[info].frame_count(Animation::FORTIFY) - 1;
-		a.queued_kind = 0;
+		a.frame = cx.es.unit_type_arts[info].anim_length(Animation::FORTIFY) - 1;
+		a.status.set_required_animation(0);
 	}
 }
 
@@ -349,7 +352,7 @@ pub fn player_fortify_unit_animations(cx: &mut Cx<'_>, player: i32) {
 /// from its frame 1, no longer held at its last frame, or have it queued
 /// where their kind is held, in which case the animator runs once
 /// afterwards, as if animating.
-pub fn player_reset_unit_animations(cx: &mut Cx<'_>, player: i32) {
+pub fn clear_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 	let mut queued = false;
 	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = find_unit(cx.gs, id) else {
@@ -359,20 +362,20 @@ pub fn player_reset_unit_animations(cx: &mut Cx<'_>, player: i32) {
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
 		}
-		let held = cx.gs.units[u].unknown_24d != 0;
+		let held = cx.gs.units[u].has_animation_focus != 0;
 		let a = &mut cx.gs.units[u].animation;
-		if a.kind != Animation::FORTIFY {
+		if a.status.current_animation != Animation::FORTIFY {
 			continue;
 		}
 		if held {
-			a.queued_kind = Animation::IDLE;
+			a.status.set_required_animation(Animation::IDLE);
 			queued = true;
 			continue;
 		}
-		a.kind = Animation::IDLE;
+		a.status.current_animation = Animation::IDLE;
 		a.holds_last_frame = 0;
 		a.frame = 1;
-		a.queued_kind = 0;
+		a.status.set_required_animation(0);
 	}
 	if !queued {
 		return;
@@ -386,21 +389,21 @@ pub fn player_reset_unit_animations(cx: &mut Cx<'_>, player: i32) {
 /// art has the fortify kind and that is in no army plays it from its last
 /// frame; another, with a job, of a type with the workers' AI strategy
 /// (bit 12), plays its job's (UnitArt::set_worker_animation).
-pub fn units_set_animations(cx: &mut Cx<'_>) {
+pub fn init_unit_animations(cx: &mut Cx<'_>) {
 	for id in 0..=cx.gs.unit_list.last {
 		let Some(u) = find_unit(cx.gs, id) else {
 			continue;
 		};
 		let art = unit_art_of(cx.gs, u);
-		if cx.gs.units[u].state == Unit::FORTIFIED
-			&& cx.es.unit_type_arts[art].has(Animation::FORTIFY as u32) != 0
+		if cx.gs.units[u].orders == Unit::FORTIFIED
+			&& cx.es.unit_type_arts[art].anim_exists(Animation::FORTIFY as u32) != 0
 			&& Unit::containing_army(cx.gs, u).is_none()
 		{
 			let a = &mut cx.gs.units[u].animation;
-			a.kind = Animation::FORTIFY;
+			a.status.current_animation = Animation::FORTIFY;
 			let info = a.info.expect("a unit's animation has its art");
-			a.frame = cx.es.unit_type_arts[info].frame_count(Animation::FORTIFY) - 1;
-			a.queued_kind = 0;
+			a.frame = cx.es.unit_type_arts[info].anim_length(Animation::FORTIFY) - 1;
+			a.status.set_required_animation(0);
 			continue;
 		}
 		let job = cx.gs.units[u].job;
@@ -424,7 +427,7 @@ mod tests {
 
 	use super::*;
 	use crate::biq::era::Era;
-	use crate::biq::unit_type::UnitType;
+	use crate::biq::unit_type::UnitPrototype;
 	use crate::testing::{Headless, files};
 
 	/// A scratch folder of the test's own, removed when it ends.
@@ -474,8 +477,8 @@ mod tests {
 		write!(
 			out,
 			"anim {} {} {} {}",
-			a.base_unknown_34,
-			a.race,
+			a.art_load_flags,
+			a.team_number,
 			a.holds_art,
 			u8::from(a.info.is_some())
 		)
@@ -511,9 +514,9 @@ mod tests {
 				out,
 				" {}:{}:{:08x}:{}{}{}:{}",
 				k,
-				t.frame_count(k),
+				t.anim_length(k),
 				t.frame_lengths.items()[k as usize].stored(),
-				t.has(k as u32),
+				t.anim_exists(k as u32),
 				t.flcs2
 					.items()
 					.get(k as usize)
@@ -527,8 +530,8 @@ mod tests {
 	}
 
 	fn assert_loaded(a: &Animation) {
-		assert_eq!(a.base_unknown_34, u32::MAX as i32);
-		assert_eq!(a.race, 0);
+		assert_eq!(a.art_load_flags, u32::MAX as i32);
+		assert_eq!(a.team_number, 0);
 		assert_eq!(a.holds_art, 1);
 		assert!(a.art().is_some());
 	}
@@ -562,7 +565,7 @@ mod tests {
 			entries
 				.iter()
 				.map(|e| {
-					let mut t = UnitType::default();
+					let mut t = UnitPrototype::default();
 					t.civilopedia_entry.assign(e);
 					t
 				})
@@ -614,7 +617,7 @@ mod tests {
 			let animation = &cx.es.animations[a];
 			assert_loaded(animation);
 			let art = animation.art().unwrap();
-			let ini = AnimationInfo::ini_path(cx.es, art)
+			let ini = AnimationInfo::file_name(cx.es, art)
 				.expect("a loaded art has its INI path")
 				.to_vec();
 			if let Some(previous) = arts_by_ini.insert(ini, art) {

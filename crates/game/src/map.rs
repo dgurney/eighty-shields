@@ -20,14 +20,14 @@ pub mod map_slots;
 pub mod map_terrain;
 pub mod map_yields;
 pub mod occupancy;
-pub mod path_finder;
+pub mod path_manager;
 pub mod path_search;
 pub mod paths;
 pub mod sight;
+pub mod target_finder;
 pub mod territory;
 pub mod tile;
 pub mod tile_methods;
-pub mod trade_net;
 
 use civ3_base::hash::Hasher;
 use civ3_base::layout::SavedRange;
@@ -35,10 +35,10 @@ use civ3_base::x86::divide_error;
 use civ3_base::{Arena, Fields, Handle, Vtable, pointer_layout, saved};
 
 use crate::engine::dataio::DataIOBase;
-use crate::engine::map_renderer::MapRenderer;
-use crate::id_list::LandmassList;
+use crate::engine::map_renderer::Civ3Painter;
 use crate::state::GameState;
 use crate::tile_effect::TileEffectRef;
+use crate::trash_array::LandmassList;
 
 /// The scenario's map, the one map of the game, where the original keeps a
 /// pointer to it (the renderer's, the tiles' methods' `tile_map`).
@@ -46,20 +46,15 @@ use crate::tile_effect::TileEffectRef;
 pub struct TheMap;
 pointer_layout!(TheMap);
 
-/// A tile: its base's fields (0x04 to 0x3b) are the tile's terrain and what
-/// is on it, its record's DataIO at 0x3c (`io`, tile_dataio_vtable) saves
-/// them with the tile's own (0x58 to 0xd7), which are the players' view of
-/// it: four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7. The
-/// base (TileBase) and the tile are one type, told apart by `vtable`; the
-/// base's versions of the methods the tile overrides are `base_` methods.
-/// The base's constructor writes the base's fields, and reset (the slot
-/// reset_slot) the tile's; the tile's constructor only its vtables, FOURCC
-/// and `effect`.
+/// `Tile` and its subclass `Civ3Tile` share this layout. Their vtables
+/// distinguish the two during construction and select the `base_` methods.
+/// The base holds the terrain and occupants. `Civ3Tile` adds the players'
+/// views, saved alongside the base in four records by `io` at 0x3c.
 #[derive(Fields, Clone, Default)]
 pub struct Tile {
 	/// Tile's, or TileBase's while the base's constructor runs
 	pub vtable: Vtable,
-	/// 0x04, a bit per river edge [guess]; 0 for none
+	/// 0x04, a bit for each river edge, zero for none
 	#[save(at = 0x4)]
 	pub rivers: u8,
 	/// 0x05, the player whose territory it is, 0 for none
@@ -68,51 +63,51 @@ pub struct Tile {
 	/// 0x06, nothing of the tile's writes it; saved
 	#[hash(skip)]
 	#[save(at = 0x6)]
-	pub unknown_06: i16,
+	pub territory_padding: i16,
 	/// 0x08, a GOOD record's index, or -1
 	#[save(at = 0x8)]
 	pub resource: i32,
-	/// 0x0c, the id of a unit on it, or -1
+	/// 0x0c, the slot of the first unit in the tile's stack, or -1
 	#[save(at = 0xc)]
-	pub unit: i32,
-	/// 0x10, 0 from reset [guess: the terrain art, sheet << 8 | sprite]
+	pub stack_index: i32,
+	/// 0x10, `Tile::getArtVert` packs the terrain sheet above the low sprite byte.
 	#[save(at = 0x10)]
-	pub art: i32,
+	pub art_vert: i32,
 	/// 0x14, the flags of a record before version 4, which upgrade splits
 	#[save(at = 0x14)]
 	pub old_flags: u32,
-	/// 0x18, -1, or 0x4b where a camp is added [guess: the camp's tribe]
+	/// 0x18, the barbarian camp ID, used to index the tribes in play.
 	#[save(at = 0x18)]
-	pub barbarian_tribe: i16,
+	pub barbarian_camp_id: i16,
 	/// 0x1a, the id of the city on it, or -1
 	#[save(at = 0x1a)]
-	pub city: i16,
+	pub city_index: i16,
 	/// 0x1c, the id of the colony, airbase, radar tower or outpost on it, or -1
 	#[save(at = 0x1c)]
-	pub building: i16,
+	pub satellite_index: i16,
 	/// 0x1e, its CONT record's index
 	#[save(at = 0x1e)]
-	pub landmass: i16,
+	pub continent: i16,
 	/// 0x20, the record's: Tile::current_version as written
 	#[save(at = 0x20)]
 	pub version: i8,
 	/// 0x21, nothing of the tile's writes it; saved
 	#[hash(skip)]
 	#[save(at = 0x21)]
-	pub unknown_21: u8,
+	pub version_padding: u8,
 	/// 0x22, the id of the victory location on it (map_buildings' placement),
 	/// -1 from reset
 	#[save(at = 0x22)]
 	pub victory_location: i16,
-	/// 0x24, 0 from reset and wherever a city, building, camp or hut is added
+	/// 0x24, a razed city's ruins disappear when the tile is built on
 	#[save(at = 0x24)]
-	pub unknown_24: i32,
+	pub ruins: i32,
 	/// 0x28, by Tile::Flags: Tile::overlays, terrain and features
 	#[save(at = 0x28)]
 	pub flags: [u32; 3],
-	/// 0x34, 0 from reset and from the upgrade of a record before version 5
+	/// 0x34, added in tile version 5. Zero means dormant.
 	#[save(at = 0x34)]
-	pub unknown_34: i32,
+	pub volcano_state: i32,
 	/// 0x38, an index of volcano_shake, the sideways shake of an erupting
 	/// volcano (volcano_offset); 0 from reset; not saved
 	pub shake: i32,
@@ -132,7 +127,7 @@ pub struct Tile {
 	/// 0x6c, the id of the city whose area it is in, or -1
 	#[save(at = 0x6c)]
 	pub city_area: i16,
-	/// 0x6e, per player, -1 from reset [guess: the city it is connected to]
+	/// 0x6e, city ID for each player's trade network, or -1 if disconnected.
 	#[save(at = 0x6e)]
 	pub connected_city: [i16; 32],
 	/// 0xae, per player, the low byte of the overlays they last saw
@@ -167,9 +162,13 @@ impl Tile {
 	pub const OVERLAYS: usize = 0;
 	/// The terrain: the type in bits 12 to 15, the base in 8 to 11.
 	pub const TERRAIN: usize = 1;
-	/// Bits 15 to 31: rivers (24 to 27, which reset clears), landmarks,
-	/// pine forests [guess].
+	/// Includes the scenario flags, bonus shields, rivers, and landmarks.
 	pub const FEATURES: usize = 2;
+
+	// Bits of the features word.
+	pub const INITIALLY_REVEALED: u32 = 1 << 15;
+	pub const BONUS_SHIELD: u32 = 1 << 16;
+	pub const START_LOCATION: u32 = 1 << 19;
 
 	// Bits of the overlays, as their methods name them (Tile::Overlay).
 	pub const ROAD: u32 = 1 << 0;
@@ -209,7 +208,7 @@ impl Tile {
 	// player who looks (0 for what is there), whose seen_overlays the
 	// tile's overlays() answers with where it is out of that player's sight.
 	/// () -> flags[terrain]
-	pub const TERRAIN_FLAGS_SLOT: u32 = 0x000;
+	pub const TERRAIN_BITS_SLOT: u32 = 0x000;
 	/// (type): the base, a land type below flood_plain, else grassland
 	pub const SET_LAND_BASE_SLOT: u32 = 0x004;
 	/// (type): the base, a water type, else coast below it, ocean above
@@ -219,21 +218,21 @@ impl Tile {
 	/// (flags)
 	pub const SCALAR_DELETING_DESTRUCTOR_SLOT: u32 = 0x010;
 	/// (old_format): after reading a record of an older version
-	pub const UPGRADE_SLOT: u32 = 0x014;
+	pub const CONVERT_OLD_BIT_DATA_SLOT: u32 = 0x014;
 	/// (player) -> bool
 	pub const HAS_AIRFIELD_SLOT: u32 = 0x018;
 	/// (player) -> bool
-	pub const HAS_CAMP_SLOT: u32 = 0x01c;
-	/// () -> bool, bit 23 of the features: map::mark_chokepoints
+	pub const HAS_BARBARIAN_CAMP_SLOT: u32 = 0x01c;
+	/// () -> bool, bit 23 of the features: Civ3World::find_choke_points
 	pub const IS_CHOKEPOINT_SLOT: u32 = 0x020;
-	/// () -> `version` where it is 2 to 4, else 0 [what for: not known]
-	pub const STAGE_SLOT: u32 = 0x024;
+	/// () -> `version` where it is 2 to 4, else 0
+	pub const VERSION_SLOT: u32 = 0x024;
 	/// () -> bool, `version` is 2 to 4
-	pub const IN_STAGE_SLOT: u32 = 0x028;
+	pub const HAS_VALID_VERSION_SLOT: u32 = 0x028;
 	/// (v): `version` = v where it is 2 to 4, else 0
-	pub const SET_STAGE_SLOT: u32 = 0x02c;
+	pub const SET_VERSION_SLOT: u32 = 0x02c;
 	/// () -> 0 or 1, forest with bit 21 of the features
-	pub const IS_PINE_FOREST_SLOT: u32 = 0x030;
+	pub const IS_EVERGREEN_FOREST_SLOT: u32 = 0x030;
 	/// (player) -> bool
 	pub const HAS_FORTRESS_SLOT: u32 = 0x034;
 	/// (player) -> bool
@@ -253,7 +252,7 @@ impl Tile {
 	/// (player) -> bool
 	pub const HAS_CRATERS_SLOT: u32 = 0x054;
 	/// (player) -> 0 or 1
-	pub const HAS_POLLUTION_OR_CRATERS_SLOT: u32 = 0x058;
+	pub const CAN_BE_CLEANED_UP_SLOT: u32 = 0x058;
 	/// (player) -> bool; a tile's own: none on a city's or colony's whose owner lacks the tech
 	pub const HAS_RAILROAD_SLOT: u32 = 0x05c;
 	/// () -> 0 or 1
@@ -261,49 +260,49 @@ impl Tile {
 	/// (player) -> bool; as has_railroad
 	pub const HAS_ROAD_SLOT: u32 = 0x064;
 	/// () -> bool
-	pub const HAS_BUILDING_SLOT: u32 = 0x068;
+	pub const HAS_SATELLITE_SLOT: u32 = 0x068;
 	/// () -> bool
-	pub const HAS_FEATURE_16_SLOT: u32 = 0x06c;
+	pub const HAS_BONUS_SHIELD_SLOT: u32 = 0x06c;
 	/// () -> bool
-	pub const HAS_FEATURE_15_SLOT: u32 = 0x070;
+	pub const IS_INITIALLY_REVEALED_SLOT: u32 = 0x070;
 	/// () -> 0 or 1, mountains with bit 20 of the features
-	pub const IS_SNOWCAPPED_SLOT: u32 = 0x074;
+	pub const IS_SNOWY_MOUNTAIN_SLOT: u32 = 0x074;
 	/// () -> 0 or 1, bit 29 of the features
 	pub const IS_LANDMARK_SLOT: u32 = 0x078;
 	/// (bool)
 	pub const SET_LANDMARK_SLOT: u32 = 0x07c;
 	/// () -> bool
-	pub const HAS_FEATURE_19_SLOT: u32 = 0x080;
+	pub const HAS_START_LOCATION_SLOT: u32 = 0x080;
 	/// (player) -> bool
 	pub const HAS_RADAR_SLOT: u32 = 0x084;
 	/// () -> bool, victory_location is not -1
 	pub const HAS_VICTORY_LOCATION_SLOT: u32 = 0x088;
 	/// () -> 0 or 1, coast, sea or ocean
 	pub const IS_WATER_SLOT: u32 = 0x08c;
-	/// () -> unknown_24
-	pub const GET_UNKNOWN_24_SLOT: u32 = 0x090;
+	/// () -> ruins
+	pub const GET_RUINS_SLOT: u32 = 0x090;
 	/// () -> rivers, in al
 	pub const GET_RIVERS_SLOT: u32 = 0x094;
 	/// () -> territory, in al
 	pub const GET_TERRITORY_SLOT: u32 = 0x098;
 	/// () -> resource
 	pub const GET_RESOURCE_SLOT: u32 = 0x09c;
-	/// () -> unit
-	pub const GET_UNIT_SLOT: u32 = 0x0a0;
-	/// () -> art
-	pub const GET_ART_SLOT: u32 = 0x0a4;
+	/// () -> stack_index
+	pub const GET_STACK_INDEX_SLOT: u32 = 0x0a0;
+	/// () -> art_vert
+	pub const GET_ART_VERT_SLOT: u32 = 0x0a4;
 	/// (player) -> the overlays as the player knows them (a byte if out of sight)
 	pub const GET_OVERLAYS_SLOT: u32 = 0x0a8;
 	/// () -> flags[features]
 	pub const GET_FEATURES_SLOT: u32 = 0x0ac;
-	/// () -> barbarian_tribe, in ax
-	pub const GET_BARBARIAN_TRIBE_SLOT: u32 = 0x0b0;
-	/// () -> city, in ax
-	pub const GET_CITY_SLOT: u32 = 0x0b4;
-	/// () -> landmass, in ax
-	pub const GET_LANDMASS_SLOT: u32 = 0x0b8;
-	/// () -> building, in ax
-	pub const GET_BUILDING_SLOT: u32 = 0x0bc;
+	/// () -> barbarian_camp_id, in ax
+	pub const GET_BARBARIAN_CAMP_ID_SLOT: u32 = 0x0b0;
+	/// () -> city_index, in ax
+	pub const GET_CITY_INDEX_SLOT: u32 = 0x0b4;
+	/// () -> continent, in ax
+	pub const GET_CONTINENT_SLOT: u32 = 0x0b8;
+	/// () -> satellite_index, in ax
+	pub const GET_SATELLITE_INDEX_SLOT: u32 = 0x0bc;
 	/// () -> victory_location, in ax
 	pub const GET_VICTORY_LOCATION_SLOT: u32 = 0x0c0;
 	/// () -> bits 8 to 11 of the terrain
@@ -312,61 +311,61 @@ impl Tile {
 	pub const TERRAIN_TYPE_SLOT: u32 = 0x0c8;
 	/// (kind, mask, x, y); a tile's own updates the map's display at (x, y)
 	pub const CLEAR_FLAGS_SLOT: u32 = 0x0cc;
-	/// (mask): remove_river once none is left
+	/// (mask): reset_river once none is left
 	pub const CLEAR_RIVERS_SLOT: u32 = 0x0d0;
 	/// (): rivers and their features, and a flood plain becomes desert
-	pub const REMOVE_RIVER_SLOT: u32 = 0x0d4;
+	pub const RESET_RIVER_SLOT: u32 = 0x0d4;
 	/// (v)
-	pub const SET_ART_SLOT: u32 = 0x0d8;
+	pub const SET_ART_VERT_SLOT: u32 = 0x0d8;
 	/// (v)
-	pub const SET_BARBARIAN_TRIBE_SLOT: u32 = 0x0dc;
+	pub const SET_BARBARIAN_CAMP_ID_SLOT: u32 = 0x0dc;
 	/// (kind, mask, x, y); as clear_flags
 	pub const SET_FLAGS_SLOT: u32 = 0x0e0;
-	/// (id): unknown_24 = 0 for one that is not -1
-	pub const SET_CITY_SLOT: u32 = 0x0e4;
+	/// (id): ruins = 0 for one that is not -1
+	pub const SET_CITY_INDEX_SLOT: u32 = 0x0e4;
 	/// (v)
-	pub const SET_LANDMASS_SLOT: u32 = 0x0e8;
+	pub const SET_CONTINENT_SLOT: u32 = 0x0e8;
 	/// (v); a tile's own updates the city whose area it is in
 	pub const SET_RESOURCE_SLOT: u32 = 0x0ec;
 	/// (v)
-	pub const SET_UNKNOWN_24_SLOT: u32 = 0x0f0;
+	pub const SET_RUINS_SLOT: u32 = 0x0f0;
 	/// (mask): a desert becomes a flood plain
 	pub const ADD_RIVERS_SLOT: u32 = 0x0f4;
-	/// (id): as set_city
-	pub const SET_BUILDING_SLOT: u32 = 0x0f8;
-	/// () -> unknown_34
-	pub const GET_UNKNOWN_34_SLOT: u32 = 0x0fc;
+	/// (id): as set_city_index_index
+	pub const SET_SATELLITE_INDEX_SLOT: u32 = 0x0f8;
+	/// () -> volcano_state
+	pub const GET_VOLCANO_STATE_SLOT: u32 = 0x0fc;
 	/// (v)
-	pub const SET_UNKNOWN_34_SLOT: u32 = 0x100;
+	pub const SET_VOLCANO_STATE_SLOT: u32 = 0x100;
 	/// (id)
-	pub const SET_UNIT_SLOT: u32 = 0x104;
+	pub const SET_STACK_INDEX_SLOT: u32 = 0x104;
 	/// (player)
 	pub const SET_TERRITORY_SLOT: u32 = 0x108;
 	/// (v)
 	pub const SET_VICTORY_LOCATION_SLOT: u32 = 0x10c;
 	/// (which, 0 to 0x11) -> bool, through the has_ methods for player 0
-	pub const HAS_IMPROVEMENT_SLOT: u32 = 0x110;
+	pub const HAS_OVERLAY_SLOT: u32 = 0x110;
 	/// () -> the owner of the city on it, or -1; the base's -1
 	pub const CITY_OWNER_SLOT: u32 = 0x114;
-	/// () -> the owner of the building on it, or -1; the base's -1
-	pub const BUILDING_OWNER_SLOT: u32 = 0x118;
-	/// () -> from the TERR record's 0x70 [what: not known]
-	pub const TERRAIN_RULE_70_SLOT: u32 = 0x11c;
-	/// () -> from the TERR record's 0x74 [what: not known]
-	pub const TERRAIN_RULE_74_SLOT: u32 = 0x120;
+	/// () -> the owner of the satellite on it, or -1; the base's -1
+	pub const SATELLITE_OWNER_SLOT: u32 = 0x118;
+	/// () -> the terrain produced by this tile's worker job, or -1
+	pub const TERRAIN_AFTER_WORKER_JOB_SLOT: u32 = 0x11c;
+	/// () -> the terrain produced by pollution, or -1
+	pub const TERRAIN_AFTER_POLLUTION_SLOT: u32 = 0x120;
 	/// (which, 1 to 0x11)
-	pub const ADD_IMPROVEMENT_SLOT: u32 = 0x124;
+	pub const ADD_OVERLAY_SLOT: u32 = 0x124;
 	/// (type, x, y): set_*_base and set_terrain, and the map told
-	pub const SET_TERRAIN_AT_SLOT: u32 = 0x128;
+	pub const CHANGE_TERRAIN_SLOT: u32 = 0x128;
 	/// (type): the tile's fields, then the base's (tile_base_reset)
 	pub const RESET_SLOT: u32 = 0x12c;
 	/// (which, 0 to 0x11)
-	pub const REMOVE_IMPROVEMENT_SLOT: u32 = 0x130;
+	pub const REMOVE_OVERLAY_SLOT: u32 = 0x130;
 	pub const SLOT_COUNT: u32 = 0x134 / 4;
 
 	/// Its landmass, as its slot gives it.
 	pub fn landmass_of(&self) -> i16 {
-		self.landmass()
+		self.continent()
 	}
 }
 
@@ -383,7 +382,7 @@ pub struct Continent {
 	/// water
 	#[save(at = 0x20)]
 	pub is_land: i32,
-	/// 0x24, its tiles; a sea of more than 20 is no lake [likely]
+	/// 0x24, water bodies with more than 20 tiles count as large seas
 	#[save(at = 0x24)]
 	pub tile_count: i32,
 }
@@ -394,7 +393,7 @@ pub const CONTINENT_BLOCK: SavedRange = saved!(Continent, "is_land", "tile_count
 
 /// The WCHR record, the world's settings at the map's 0x04, each as chosen
 /// on the World Setup screen and as the map was made
-/// (Map::finalize_settings), and the world's size. The names are
+/// (Civ3World::pick_random_characteristics), and the world's size. The names are
 /// conquests.ini's keys' (WorldAridity, ActualWorldAridity and so on). The
 /// WCHR section's reader sets each setting to 1 and the world size to 2
 /// before it reads the record.
@@ -441,12 +440,12 @@ impl WorldCharacteristics {
 }
 
 /// The map's record of a worker job, by the job's index
-/// (biq::WorkerJob's jobs): the overlay bits it adds and those it takes
+/// (biq::TerraformImprovement's jobs): the overlay bits it adds and those it takes
 /// off, the bits the tile must have for it, its TFRM record, and where not
 /// -1, that it changes the terrain (the tile's TERR record's worker_job
 /// names it).
 #[derive(Fields, Clone, Copy, Default, PartialEq)]
-pub struct MapJob {
+pub struct TerrainImp {
 	/// 0x00
 	pub adds: u32,
 	/// 0x04
@@ -455,11 +454,11 @@ pub struct MapJob {
 	pub needs: u32,
 	/// 0x0c, a TFRM index
 	pub worker_job: i32,
-	/// 0x10, -1 for none [guess: what the other values are]
-	pub changes_terrain: i32,
+	/// 0x10, `Tile::FOREST` to plant, `Tile::ANY` to expose the base terrain, or -1 for no change.
+	pub terrain_change_to: i32,
 }
 
-/// A place on the map, as Map::tile_coords gives a tile index back.
+/// A place on the map, as Civ3World::tile_coords gives a tile index back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TileCoords {
 	pub x: i32,
@@ -491,7 +490,7 @@ pub fn wrap_coord(v: i32, size: i32, wraps: bool) -> i32 {
 /// told apart by `vtable`; the base's versions of the methods the map
 /// overrides are `base_` methods.
 #[derive(Fields, Clone, Default)]
-pub struct Map {
+pub struct Civ3World {
 	/// The map's (0x00670120) but while its base is built or destroyed
 	pub vtable: Vtable,
 	/// 0x004, the WCHR record
@@ -507,7 +506,7 @@ pub struct Map {
 	/// 0x040, unsigned in every compare
 	pub tile_count: u16,
 	/// 0x044, one per worker job
-	pub jobs: [MapJob; 13],
+	pub jobs: [TerrainImp; 13],
 	/// 0x148, tile_count of them, or none; the tiles' constructors cannot
 	/// fail here, so the table names a tile at each place
 	#[hash(custom)]
@@ -516,7 +515,7 @@ pub struct Map {
 	#[hash(presence)]
 	pub resource_counts: Option<Vec<i32>>,
 	/// 0x150, WMAP's: the first sea of the landmasses in order, land first
-	/// and the largest first (Map::reorder_continents); the landmasses'
+	/// and the largest first (Civ3World::reorder_continents); the landmasses'
 	/// clear sets -1, which CONT's reader undoes
 	#[save(at = 0x150)]
 	pub largest_sea: i32,
@@ -529,12 +528,12 @@ pub struct Map {
 	/// 0x15c, as WSIZ's [community: C3X's name]
 	#[save(at = 0x15c)]
 	pub civ_count: i32,
-	/// 0x160 [community: a tile count, C3X's TileCount_Stat]
+	/// 0x160, integer square root of the stored 16-bit tile count
 	#[save(at = 0x160)]
-	pub unknown_160: i32,
-	/// 0x164
+	pub tile_count_sqrt: i32,
+	/// 0x164, preserved in WMAP and WRLD. Map generation clears it.
 	#[save(at = 0x164)]
-	pub unknown_164: i32,
+	pub reserved_map_word: i32,
 	/// 0x168
 	#[save(at = 0x168)]
 	pub width: i32,
@@ -544,14 +543,14 @@ pub struct Map {
 	/// 0x1ec [community: the map's random seed, C3X's Seed]
 	#[save(at = 0x1ec)]
 	pub seed: i32,
-	/// 0x1f0, Map::wraps_x and wraps_y
+	/// 0x1f0, Civ3World::wraps_x and wraps_y
 	#[save(at = 0x1f0)]
 	pub wrap_flags: u32,
 	/// 0x1f4, its WRLD record, with the tiles' after it; the save's after
 	/// the players' (before them from minor 9)
 	pub world_record: DataIOBase,
-	/// 0x210, a new city's replay entry is of kind 0 with it set, else 1
-	pub unknown_210: u8,
+	/// 0x210, suppresses resource notices and marks preplaced cities in the replay
+	pub placing_scenario: u8,
 	/// 0x214, one per landmass, by a tile's `landmass`
 	#[hash(presence)]
 	pub continents: Option<Vec<ContinentRef>>,
@@ -567,10 +566,10 @@ pub struct Map {
 	/// 0x234, its renderer, a member in place past the fields above, the
 	/// global map_renderer of the scenario's map; made last and ended first
 	/// of its members. The walk reads its surface's class.
-	pub renderer: MapRenderer,
+	pub renderer: Civ3Painter,
 }
 
-/// Which class's scenario_record a lookup captured (MapBase's
+/// Which class's query_scenario_data a lookup captured (MapBase's
 /// capture_scenario_record).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScenarioRecordLookup {
@@ -583,8 +582,8 @@ impl ScenarioRecordLookup {
 	/// for -1 the section's count, by the captured class's slot.
 	pub fn call(self, gs: &GameState, tag: u32, index: i32, out: Option<&mut Option<i32>>) -> u32 {
 		match self {
-			ScenarioRecordLookup::Map => Map::scenario_record(gs, tag, index, out),
-			ScenarioRecordLookup::Base => Map::base_scenario_record(),
+			ScenarioRecordLookup::Map => Civ3World::query_scenario_data(gs, tag, index, out),
+			ScenarioRecordLookup::Base => Civ3World::base_query_scenario_data(),
 		}
 	}
 
@@ -597,12 +596,13 @@ impl ScenarioRecordLookup {
 	}
 }
 
-impl Map {
-	/// wrap_flags: the map wraps around east to west, and north to south.
-	/// The constructor sets 5, so bit 2 is set too; what it means is not
-	/// known.
+impl Civ3World {
+	// Bits of wrap_flags in WMAP and WRLD.
 	pub const WRAPS_X: u32 = 1 << 0;
 	pub const WRAPS_Y: u32 = 1 << 1;
+	/// Drawn on the two outer rows at each pole unless the map wraps vertically.
+	pub const POLAR_ICECAPS: u32 = 1 << 2;
+	pub const DEFAULT_WRAP_FLAGS: u32 = Self::WRAPS_X | Self::POLAR_ICECAPS;
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	/// (count) -> bool in al: the map's tiles made for `count`
@@ -652,11 +652,11 @@ impl Map {
 	/// place (x2, y2) around (x, y), the shorter way round whether or not
 	/// the map wraps (map_neighbor_index).
 	pub const NEIGHBOR_INDEX_SLOT: u32 = 0x070;
-	/// (): the landmasses found again (map::find_landmasses).
+	/// (): the landmasses found again (Civ3World::find_continents).
 	pub const FIND_LANDMASSES_SLOT: u32 = 0x07c;
 	/// (): the terrain's fixes after a reset (0x005ebe80).
 	pub const FIX_TERRAIN_SLOT: u32 = 0x080;
-	/// (index) -> &continents[index], unchecked (Map::continent).
+	/// (index) -> &continents[index], unchecked (Civ3World::continent).
 	pub const CONTINENT_SLOT: u32 = 0x084;
 	/// () -> the count of the landmasses (continent_count).
 	pub const CONTINENT_COUNT_SLOT: u32 = 0x088;
@@ -724,7 +724,7 @@ impl Map {
 	/// The record lookup of the map's class now, called later (the original
 	/// loads the slot before its other calls).
 	pub fn capture_scenario_record(&self) -> ScenarioRecordLookup {
-		if self.vtable == civ3_base::vtable!(MAP_VTABLE) {
+		if self.vtable == civ3_base::vtable!(CIV3_WORLD_VTABLE) {
 			ScenarioRecordLookup::Map
 		} else {
 			ScenarioRecordLookup::Base
@@ -734,7 +734,7 @@ impl Map {
 	/// The walk of the map: its fields, with only the
 	/// presence of the arrays the generation, the resources and the
 	/// landmasses allocate apart, and its renderer by its surface's class;
-	/// then its tiles, by its table (free_tiles deletes them and clears it).
+	/// then its tiles, by its table (delete_tiles deletes them and clears it).
 	pub fn visit_in(&self, h: &mut Hasher<'_>, tiles: &Arena<Tile>) {
 		h.fields(self);
 		h.group("tiles", |h| {
@@ -767,21 +767,21 @@ mod tests {
 				("vtable", 0x0),
 				("rivers", 0x4),
 				("territory", 0x5),
-				("unknown_06", 0x6),
+				("territory_padding", 0x6),
 				("resource", 0x8),
-				("unit", 0xc),
-				("art", 0x10),
+				("stack_index", 0xc),
+				("art_vert", 0x10),
 				("old_flags", 0x14),
-				("barbarian_tribe", 0x18),
-				("city", 0x1a),
-				("building", 0x1c),
-				("landmass", 0x1e),
+				("barbarian_camp_id", 0x18),
+				("city_index", 0x1a),
+				("satellite_index", 0x1c),
+				("continent", 0x1e),
 				("version", 0x20),
-				("unknown_21", 0x21),
+				("version_padding", 0x21),
 				("victory_location", 0x22),
-				("unknown_24", 0x24),
+				("ruins", 0x24),
 				("flags", 0x28),
-				("unknown_34", 0x34),
+				("volcano_state", 0x34),
 				("shake", 0x38),
 				("io", 0x3c),
 				("explored", 0x58),
@@ -798,21 +798,21 @@ mod tests {
 		check_saves::<Tile>(&[
 			("rivers", 0x4, 0x1),
 			("territory", 0x5, 0x1),
-			("unknown_06", 0x6, 0x2),
+			("territory_padding", 0x6, 0x2),
 			("resource", 0x8, 0x4),
-			("unit", 0xc, 0x4),
-			("art", 0x10, 0x4),
+			("stack_index", 0xc, 0x4),
+			("art_vert", 0x10, 0x4),
 			("old_flags", 0x14, 0x4),
-			("barbarian_tribe", 0x18, 0x2),
-			("city", 0x1a, 0x2),
-			("building", 0x1c, 0x2),
-			("landmass", 0x1e, 0x2),
+			("barbarian_camp_id", 0x18, 0x2),
+			("city_index", 0x1a, 0x2),
+			("satellite_index", 0x1c, 0x2),
+			("continent", 0x1e, 0x2),
 			("version", 0x20, 0x1),
-			("unknown_21", 0x21, 0x1),
+			("version_padding", 0x21, 0x1),
 			("victory_location", 0x22, 0x2),
-			("unknown_24", 0x24, 0x4),
+			("ruins", 0x24, 0x4),
 			("flags", 0x28, 0xc),
-			("unknown_34", 0x34, 0x4),
+			("volcano_state", 0x34, 0x4),
 			("explored", 0x58, 0x4),
 			("visible", 0x5c, 0xc),
 			("sight_mask", 0x68, 0x4),
@@ -840,13 +840,13 @@ mod tests {
 			0x34,
 			&[("aridity", 0x0), ("final_age", 0x2c), ("world_size", 0x30)],
 		);
-		check_layout::<MapJob>(
+		check_layout::<TerrainImp>(
 			0x14,
-			&[("adds", 0x0), ("needs", 0x8), ("changes_terrain", 0x10)],
+			&[("adds", 0x0), ("needs", 0x8), ("terrain_change_to", 0x10)],
 		);
 		// Original layout of Map up to the renderer's first word; the map is
 		// 0x21124 bytes.
-		check_layout::<Map>(
+		check_layout::<Civ3World>(
 			0x21124,
 			&[
 				("vtable", 0x0),
@@ -861,28 +861,28 @@ mod tests {
 				("height", 0x154),
 				("civ_distance", 0x158),
 				("civ_count", 0x15c),
-				("unknown_160", 0x160),
-				("unknown_164", 0x164),
+				("tile_count_sqrt", 0x160),
+				("reserved_map_word", 0x164),
 				("width", 0x168),
 				("start_locations", 0x16c),
 				("seed", 0x1ec),
 				("wrap_flags", 0x1f0),
 				("world_record", 0x1f4),
-				("unknown_210", 0x210),
+				("placing_scenario", 0x210),
 				("continents", 0x214),
 				("landmasses", 0x218),
 				("stored_continent_count", 0x230),
 				("renderer", 0x234),
 			],
 		);
-		check_saves::<Map>(&[
+		check_saves::<Civ3World>(&[
 			("world", 0x4, 0x34),
 			("largest_sea", 0x150, 0x4),
 			("height", 0x154, 0x4),
 			("civ_distance", 0x158, 0x4),
 			("civ_count", 0x15c, 0x4),
-			("unknown_160", 0x160, 0x4),
-			("unknown_164", 0x164, 0x4),
+			("tile_count_sqrt", 0x160, 0x4),
+			("reserved_map_word", 0x164, 0x4),
 			("width", 0x168, 0x4),
 			("start_locations", 0x16c, 0x80),
 			("seed", 0x1ec, 0x4),
@@ -893,11 +893,11 @@ mod tests {
 
 	#[test]
 	fn coordinates() {
-		let map = Map {
+		let map = Civ3World {
 			width: 100,
 			height: 50,
 			wrap_flags: 5,
-			..Map::default()
+			..Civ3World::default()
 		};
 		assert_eq!(map.tile_index(3, 1), 51);
 		assert_eq!(map.tile_coords(51, "test"), TileCoords { x: 3, y: 1 });

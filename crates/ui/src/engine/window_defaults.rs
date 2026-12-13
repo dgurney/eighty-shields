@@ -1,7 +1,7 @@
 //! The drawing defaults copied when a window is constructed or reset.
 
 use civ3_base::Fields;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
 
 #[derive(Fields, Clone, Debug, Default)]
@@ -10,7 +10,7 @@ pub struct WindowResourceDefaults {
 	#[hash(skip)]
 	pub background_sprite: Option<SpriteRef>,
 	#[hash(skip)]
-	pub title_font: Option<DrawingFontRef>,
+	pub title_font: Option<FontRef>,
 	pub title_color: u32,
 	pub frame_dark: u32,
 }

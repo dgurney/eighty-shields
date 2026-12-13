@@ -16,16 +16,14 @@ use civ3_game::save::hall_of_fame::scores_write;
 use crate::advisor_demographics::Demographics;
 use crate::dispatch;
 use crate::end_screens::{RankView, VictoryScreen};
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame};
-use crate::main_screen::MainScreen;
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame};
+use crate::main_screen::Console;
 use crate::replay_screen::ReplayScreen;
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 /// Game::flags of a game of victory points, whose score is its points.
 const POINT_GAMES: u32 = 0x26000;
-/// The preferences' bit of the music's fade.
-const PREFS_FADE_MUSIC: u32 = 0x1;
 /// The set-up's kind of a scenario's own rules.
 const SETUP_OWN_RULES: u8 = 2;
 const FADE_MS: u32 = 2000;
@@ -49,7 +47,7 @@ fn add_campaign_win(cx: &mut UiCx<'_>) {
 	if screen != game.winner || game.end_kind == Game::END_RETIREMENT {
 		return;
 	}
-	let campaign = cx.gs.scenario.game_setup.unknown_1b94;
+	let campaign = cx.gs.scenario.game_setup.campaign;
 	if campaign == 0 {
 		return;
 	}
@@ -71,7 +69,7 @@ fn add_campaign_win(cx: &mut UiCx<'_>) {
 	};
 	let (race, difficulty) = (p.race, p.difficulty);
 	let end_kind = cx.gs.game.end_kind;
-	if !CampaignRecord::add(
+	if !CampaignRecord::add_better_record(
 		&mut cx.rules(),
 		campaign,
 		name.view(),
@@ -83,12 +81,12 @@ fn add_campaign_win(cx: &mut UiCx<'_>) {
 	) {
 		return;
 	}
-	if CampaignRecord::all_won(&mut cx.rules()) {
-		let main_screen = cx.ui.main_screen.id;
-		MainScreen::victory_movie(cx, main_screen, 0);
+	if CampaignRecord::all_done(&mut cx.rules()) {
+		let main_screen = cx.ui.console.id;
+		Console::play_end(cx, main_screen, 0);
 	}
-	let campaigns = cx.ui.campaign_screen.id;
-	CampaignScreen::show(cx, campaigns, 0);
+	let campaigns = cx.ui.campaign_record_window.id;
+	CampaignRecordWindow::show(cx, campaigns, 0);
 }
 
 /// Whether (x, y) is in the screen's close box, top right of its picture,
@@ -123,13 +121,13 @@ pub fn end_screens_show(cx: &mut UiCx<'_>, kind: i32, winner: i32) {
 	ReplayScreen::show(cx, replay);
 	let demographics = cx.ui.demographics.id;
 	Demographics::show(cx, demographics);
-	let status = cx.ui.victory_status.id;
-	VictoryStatus::show(cx, status);
-	if cx.gs.scenario.game_setup.unknown_1a72 == 0 {
+	let status = cx.ui.histograph_view.id;
+	HistographView::show(cx, status);
+	if cx.gs.scenario.game_setup.is_scenario == 0 {
 		show_rank_view(cx);
 	}
 
-	if !Game::has_setup_kind(cx.gs, SETUP_OWN_RULES) {
+	if !Game::is_mod(cx.gs, SETUP_OWN_RULES) {
 		let game = &cx.gs.game;
 		let won = game.winner == cx.ui.screen_player() && game.end_kind != Game::END_RETIREMENT;
 		let end_kind = game.end_kind;
@@ -138,7 +136,9 @@ pub fn end_screens_show(cx: &mut UiCx<'_>, kind: i32, winner: i32) {
 		HallOfFame::show(cx, hall);
 	}
 	add_campaign_win(cx);
-	if cx.gs.new_game.preferences & PREFS_FADE_MUSIC != 0 {
+	// Both endSequence and the Windows code at 0x004f181f check the wait-at-turn-end
+	// preference here. The music start earlier in the sequence checks MUSIC_ON.
+	if cx.gs.new_game.preferences & Game::WAIT_AT_TURN_END != 0 {
 		let (menu, credits) = (cx.gs.menu_music, cx.gs.credits_music);
 		SoundProxy::fade_out(cx.es, menu, FADE_MS);
 		SoundProxy::fade_out(cx.es, credits, FADE_MS);
@@ -163,7 +163,7 @@ impl VictoryScreen {
 			}
 			cx.ui.windows.part_mut::<VictoryScreen>(id).hovered = -1;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// A click (its slot 0x78): in the close box, its sound and the screen
@@ -173,7 +173,7 @@ impl VictoryScreen {
 		if !in_close_box(cx, id, &mut rect, x, y) {
 			return;
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 1);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 1);
 		cx.ui.windows.part_mut::<VictoryScreen>(id).done = 1;
 	}
 
@@ -184,7 +184,7 @@ impl VictoryScreen {
 			cx.ui.windows.part_mut::<VictoryScreen>(id).next_change =
 				civ3_core::timer::milliseconds();
 		} else if key == 0x1b {
-			civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 1);
+			civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 1);
 			cx.ui.windows.part_mut::<VictoryScreen>(id).done = 1;
 		}
 		0

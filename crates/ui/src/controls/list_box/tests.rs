@@ -34,11 +34,11 @@ fn part(cx: &UiCx<'_>, id: WindowId, o: &mut String) {
 		p.shadow_colors[0],
 		p.shadow_dx[0],
 		p.shadow_dy[0],
-		p.unknown_4c,
+		p.fixed_row_height,
 		p.selected,
 		p.hovered_row,
 		p.allocation_bytes,
-		p.unknown_b8,
+		p.frame_width,
 		p.focus_color,
 		p.margin,
 		p.text_indent
@@ -49,16 +49,16 @@ fn part(cx: &UiCx<'_>, id: WindowId, o: &mut String) {
 		"box mx {} my {} 0c {} 18 {} rc {} 20 {} top {} shown {} lines {} 38 {} 3c {} 40 {} layout {} look {}",
 		b.mouse_x,
 		b.mouse_y,
-		b.unknown_0c,
-		b.unknown_18,
+		b.multi_select,
+		b.selected_text,
 		b.row_color,
-		b.unknown_20,
+		b.selected_tint_percent,
 		b.top,
 		b.shown,
 		b.lines,
-		b.unknown_38,
-		b.unknown_3c,
-		b.unknown_40,
+		b.selected_frame_light,
+		b.selected_frame_dark,
+		b.selected_frame_width,
 		b.layout,
 		b.look
 	)
@@ -85,7 +85,7 @@ fn rows(cx: &mut UiCx<'_>, id: WindowId, o: &mut String) {
 			r.cursor_id(cx.es),
 			String::from_utf8_lossy(r.cursor_name(cx.es).unwrap()),
 			item.tag,
-			item.unknown_8
+			item.metadata
 		)
 		.unwrap();
 	}
@@ -107,16 +107,16 @@ fn list_box_layout_and_selection() {
 	let names: [&[u8]; 5] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo"];
 	for (k, name) in names.iter().enumerate() {
 		let single = u32::from(k != 2);
-		let added = ListBox::add(cx, id, Some(name), 10 + k as i32, single);
+		let added = ListBox::add_item(cx, id, Some(name), 10 + k as i32, single);
 		writeln!(o, "add {added}").unwrap();
 	}
 	rows(cx, id, o);
 	part(cx, id, o);
 	let finds = [
-		ListBox::find(cx, id, Some(b"ALPHA")),
-		ListBox::find(cx, id, Some(b"echo")),
-		ListBox::find(cx, id, Some(b"zulu")),
-		ListBox::find(cx, id, None),
+		ListBox::find_entry(cx, id, Some(b"ALPHA")),
+		ListBox::find_entry(cx, id, Some(b"echo")),
+		ListBox::find_entry(cx, id, Some(b"zulu")),
+		ListBox::find_entry(cx, id, None),
 	];
 	let index = cx.ui.windows.part::<ListBoxBase>(id).rows.list.index;
 	writeln!(
@@ -125,13 +125,13 @@ fn list_box_layout_and_selection() {
 		finds[0], finds[1], finds[2], finds[3]
 	)
 	.unwrap();
-	ListBox::select(cx, id, 13);
+	ListBox::set_selected_id(cx, id, 13);
 	writeln!(o, "select 13: {}", list_box_selected(cx, id)).unwrap();
-	ListBox::select(cx, id, 99);
+	ListBox::set_selected_id(cx, id, 99);
 	writeln!(o, "select 99: {}", list_box_selected(cx, id)).unwrap();
 	cx.ui.windows.part_mut::<ListBox>(id).shown = 2;
 	for (row, label) in [(4, "row 4"), (1, "row 1"), (1, "again")] {
-		ListBox::select_row(cx, id, row, 0);
+		ListBox::set_selected_pos(cx, id, row, 0);
 		let b = cx.ui.windows.part::<ListBox>(id);
 		writeln!(o, "{label}: sel {} top {}", b.part.selected, b.top).unwrap();
 	}
@@ -176,7 +176,7 @@ fn list_box_layout_and_selection() {
 		p.text_colors[1], p.shadow_colors[1], p.shadow_dx[1], p.shadow_dy[1]
 	)
 	.unwrap();
-	ListBox::clear(cx, id);
+	ListBox::close(cx, id);
 	part(cx, id, o);
 	rows(cx, id, o);
 	writeln!(o, "alloc {}", list_part_set_allocation(cx, id, 0x100)).unwrap();
@@ -226,7 +226,7 @@ fn list_box_input_handling() {
 	list_part_set_bounds(cx, id, 0, 0, 0, 0, 0);
 	let names: [&[u8]; 5] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo"];
 	for (k, name) in names.iter().enumerate() {
-		ListBox::add(cx, id, Some(name), 10 + k as i32, 1);
+		ListBox::add_item(cx, id, Some(name), 10 + k as i32, 1);
 	}
 	let b = cx.ui.windows.part_mut::<ListBox>(id);
 	b.part.columns = 1;

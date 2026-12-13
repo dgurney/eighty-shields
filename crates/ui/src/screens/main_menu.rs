@@ -6,19 +6,19 @@
 //! line, Escape the last item, Up and Down move the line, a click the item
 //! under the mouse) until a pick sets main_menu_choice.
 
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::files::TextReader;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::state::EngineState;
 use civ3_game::labels;
 use civ3_game::state::GameState;
 
 use crate::art_loader::draw_sprite;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
-use crate::engine::window::message_pump::pump_messages_idle;
-use crate::main_screen::MainScreen;
+use crate::engine::window::message_pump::do_all_tasks;
+use crate::main_screen::Console;
 use crate::screens::front_end::draw_version_line;
 use crate::screens::screen_fit::screen_fit_at_menu;
 use crate::state::{InterfaceState, UiCx};
@@ -76,8 +76,8 @@ pub fn shown_items(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> Vec
 		.map_or(0, |sprite| sprite.height);
 	let line = ui
 		.windows
-		.get(ui.main_screen.id)
-		.and_then(|object| MainScreen::of(&object.class))
+		.get(ui.console.id)
+		.and_then(|object| Console::of(&object.class))
 		.map_or(-1, |screen| screen.main_menu_line);
 	(0..ITEMS)
 		.filter(|&k| shown(gs, k))
@@ -93,13 +93,13 @@ pub fn shown_items(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> Vec
 }
 
 fn screen_surface(cx: &UiCx<'_>) -> SurfaceAt {
-	SurfaceAt::Form(cx.ui.main_screen.id)
+	SurfaceAt::Form(cx.ui.console.id)
 }
 
 /// Whether the mouse is on item `k`, whose text is `width` wide: its button
 /// and its text, as high as the title's button.
 fn under_mouse(cx: &UiCx<'_>, at: Place, k: i32, width: i32) -> bool {
-	let screen = cx.ui.windows.part::<MainScreen>(cx.ui.main_screen.id);
+	let screen = cx.ui.windows.part::<Console>(cx.ui.console.id);
 	let (x, y) = (screen.mouse_x, screen.mouse_y);
 	let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(SPACING as u32)) as i32;
 	let button = cx.es.sprites[cx.ui.title_button_sprites[0]].height;
@@ -111,7 +111,7 @@ fn under_mouse(cx: &UiCx<'_>, at: Place, k: i32, width: i32) -> bool {
 		&& y < (button as u32).wrapping_add(top as u32) as i32
 }
 
-// The menu's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
+// The menu's colours are RGB555's: the originals ask `JGLSys::screen_mask` (slot
 // 0xb4) for each, even black, which answers 0.
 
 /// The item under the mouse, or -1 for none: the first of the items shown.
@@ -122,7 +122,7 @@ fn item_under_mouse(cx: &mut UiCx<'_>, at: Place) -> i32 {
 		}
 		let text = item_text(cx.gs, cx.es, k);
 		let surface = screen_surface(cx);
-		let width = Surface::text_width(cx, surface, text.as_deref()) as i32;
+		let width = Buffer::text_width(cx, surface, text.as_deref()) as i32;
 		if under_mouse(cx, at, k, width) {
 			return k;
 		}
@@ -133,15 +133,15 @@ fn item_under_mouse(cx: &mut UiCx<'_>, at: Place) -> i32 {
 fn style(cx: &mut UiCx<'_>, colour: u32, shadow: u32, dx: u32, dy: u32) {
 	screen_surface(cx)
 		.get(cx)
-		.set_style0(colour, shadow, dx, dy);
+		.set_text_color(colour, shadow, dx, dy);
 }
 
-fn font(cx: &UiCx<'_>, size: u32, kind: u32) -> Option<DrawingFontRef> {
+fn font(cx: &UiCx<'_>, size: u32, kind: u32) -> Option<FontRef> {
 	cx.ui.font_table.get(size as i32, kind as i32)
 }
 
 fn sound(cx: &mut UiCx<'_>, effect: u32) -> u32 {
-	civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), effect)
+	civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), effect)
 }
 
 /// A click while the menu is shown, wherever the mouse is: the item under
@@ -153,12 +153,12 @@ pub fn main_menu_click(cx: &mut UiCx<'_>) {
 	if item == -1 {
 		return;
 	}
-	let screen = cx.ui.main_screen.id;
-	if item == cx.ui.windows.part::<MainScreen>(screen).main_menu_line {
+	let screen = cx.ui.console.id;
+	if item == cx.ui.windows.part::<Console>(screen).main_menu_line {
 		main_menu_pick(cx, item);
 		return;
 	}
-	cx.ui.windows.part_mut::<MainScreen>(screen).main_menu_line = item;
+	cx.ui.windows.part_mut::<Console>(screen).main_menu_line = item;
 	sound(cx, HIGHLIGHT_SOUND);
 	main_menu_draw(cx);
 }
@@ -172,8 +172,8 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 	main_menu_style(cx);
 	let at = place(cx.gs);
 	let mut hovered = item_under_mouse(cx, at);
-	let screen = cx.ui.main_screen.id;
-	cx.ui.windows.part_mut::<MainScreen>(screen).main_menu_line = cx.gs.new_game.top_menu;
+	let screen = cx.ui.console.id;
+	cx.ui.windows.part_mut::<Console>(screen).main_menu_line = cx.gs.new_game.top_menu;
 	main_menu_draw(cx);
 	loop {
 		// A new resolution taken while the menu waits; the original keeps
@@ -186,7 +186,7 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 			main_menu_draw(cx);
 			hovered = now;
 		}
-		pump_messages_idle(cx);
+		do_all_tasks(cx);
 		if cx.ui.main_menu_choice != -1 {
 			break;
 		}
@@ -201,7 +201,7 @@ pub fn main_menu_style(cx: &mut UiCx<'_>) {
 	let es: &civ3_engine::state::EngineState = cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(cx.ui.main_screen.id)
+		.part_mut::<GraphicWindow>(cx.ui.console.id)
 		.surface
 		.set_font(es, f, None, None, None);
 }
@@ -219,7 +219,7 @@ pub fn main_menu_pick(cx: &mut UiCx<'_>, item: i32) -> u32 {
 			if shown(cx.gs, k) {
 				let text = item_text(cx.gs, cx.es, k);
 				let surface = screen_surface(cx);
-				let width = Surface::text_width(cx, surface, text.as_deref()) as i32;
+				let width = Buffer::text_width(cx, surface, text.as_deref()) as i32;
 				if under_mouse(cx, at, k, width) {
 					hit = k;
 					cx.ui.main_menu_choice = k;
@@ -244,7 +244,7 @@ pub fn main_menu_pick(cx: &mut UiCx<'_>, item: i32) -> u32 {
 pub fn main_menu_draw(cx: &mut UiCx<'_>) {
 	let mut reader = TextReader::new();
 	reader.init(0x104);
-	let mut unused = Surface::new(cx);
+	let mut unused = Buffer::new(cx);
 	let at = place(cx.gs);
 	let surface = screen_surface(cx);
 
@@ -283,7 +283,7 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) {
 		let text = civ3_game::state::labels::get(cx.gs, cx.es, line)
 			.unwrap_or_default()
 			.to_vec();
-		y = Surface::draw_text_lines(cx, surface, f, &text, x, y, 0x400) as i32;
+		y = Buffer::draw_text_lines(cx, surface, f, &text, x, y, 0x400) as i32;
 	}
 	style(cx, 0x80000000, NONE, 2, 2);
 
@@ -292,14 +292,14 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) {
 	let line = cx
 		.ui
 		.windows
-		.part::<MainScreen>(cx.ui.main_screen.id)
+		.part::<Console>(cx.ui.console.id)
 		.main_menu_line;
 	for k in 0..ITEMS {
 		if !shown(cx.gs, k) {
 			continue;
 		}
 		let text = item_text(cx.gs, cx.es, k);
-		let w = Surface::text_width(cx, surface, text.as_deref()) as i32;
+		let w = Buffer::text_width(cx, surface, text.as_deref()) as i32;
 		let top = (at.top as u32).wrapping_add((k as u32).wrapping_mul(SPACING as u32)) as i32;
 		let state = if under_mouse(cx, at, k, w) {
 			1
@@ -319,7 +319,7 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) {
 		style(cx, colour, shadow, 1, 4);
 		let big = font(cx, 0x14, 1);
 		if let Some(text) = text {
-			Surface::draw_text_at(
+			Buffer::draw_text_at(
 				cx,
 				surface,
 				big,
@@ -330,8 +330,8 @@ pub fn main_menu_draw(cx: &mut UiCx<'_>) {
 			);
 		}
 	}
-	let screen = cx.ui.main_screen.id;
-	Form::present_window(cx, screen);
+	let screen = cx.ui.console.id;
+	GraphicWindow::present_window(cx, screen);
 	unused.destruct(cx);
 	// What the reader's release returns as its destructor ends it.
 	reader.destruct();

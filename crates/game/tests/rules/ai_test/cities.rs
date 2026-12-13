@@ -2,15 +2,15 @@
 //! rushes, wonders and power plants.
 
 use civ3_game::biq::building::Building;
-use civ3_game::biq::government::Government;
-use civ3_game::biq::worker_job::WorkerJob;
+use civ3_game::biq::government::GovernmentType;
+use civ3_game::biq::worker_job::TerraformImprovement;
 use civ3_game::city::{City, CityOrder};
 use civ3_game::map::map::city_at;
 use civ3_game::map::occupancy::count_units_at;
-use civ3_game::player::Player;
+use civ3_game::path_manager::PathManager;
+use civ3_game::player::Leader;
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
-use civ3_game::trade_net::TradeNet;
 use civ3_game::unit::Unit;
 
 use super::{SEED, building_named, city_name, city_xy, gold, named, owner, type_named};
@@ -40,7 +40,7 @@ pub fn test_garrison(h: &mut Harness) {
 		"The saved rules contain defensive Infantry",
 	);
 	let defender_type = defender_type.unwrap();
-	let wanted = City::defenders_wanted(&mut h.gs, washington);
+	let wanted = City::ai_min_defenders(&mut h.gs, washington);
 	let present = count(&mut h.gs);
 	h.require(
 		wanted > 2 && present < wanted - 1,
@@ -54,9 +54,9 @@ pub fn test_garrison(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		let any = City::defenders_short(&mut h.gs, washington, -1);
 		let strong = City::defenders_short(&mut h.gs, washington, defender_type);
-		let enough = City::enough_defenders(&mut h.gs, washington);
+		let enough = City::ai_safe_for_aircraft(&mut h.gs, washington);
 		let present = count(&mut h.gs);
-		let wanted = City::defenders_wanted(&mut h.gs, washington);
+		let wanted = City::ai_min_defenders(&mut h.gs, washington);
 		let r = Record::new()
 			.add("at_war", h.gs.players[america as usize].at_war[1])
 			.add("present", present)
@@ -69,7 +69,7 @@ pub fn test_garrison(h: &mut Harness) {
 		h.check(name, r);
 	};
 	let add = |h: &mut Harness, owner_id: i32, x: i32, y: i32| {
-		let unit = Player::spawn_unit(&mut h.cx(), owner_id, defender_type, x, y, -1, -1, 1, 0, -1);
+		let unit = Leader::spawn_unit(&mut h.cx(), owner_id, defender_type, x, y, -1, -1, 1, 0, -1);
 		h.require(
 			unit.is_some(),
 			"The debug creator at 0x004e6cb0 can add Infantry in the saved world",
@@ -85,10 +85,10 @@ pub fn test_garrison(h: &mut Harness) {
 		"The garrison has one less than the requested wartime number",
 	);
 	check(h, "peacetime_one_fewer");
-	Player::declare_war(&mut h.cx(), 1, 5, 0);
+	Leader::declare_war(&mut h.cx(), 1, 5, 0);
 	add(h, 1, 46, 54);
 	let mut found = 0;
-	let near = Player::find_enemy_near(
+	let near = Leader::ai_check_for_enemy(
 		&mut h.gs, america, wx as u32, wy as u32, true, true, false, false, false, 0x31, &mut found,
 	);
 	h.require(
@@ -126,7 +126,7 @@ pub fn test_worker_choices(h: &mut Harness) {
 			// `civ3_game::ai::ai_workers`).
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			let slot = City::best_worker_tile(&mut h.cx(), city, Some(worker), exact);
+			let slot = City::ai_base_terraform(&mut h.cx(), city, Some(worker), exact);
 			if slot > 0 {
 				choices += 1;
 			}
@@ -153,10 +153,10 @@ pub fn test_worker_pollution(h: &mut Harness) {
 	let city = city.unwrap();
 	// City upkeep assigns workers before its pollution roll (0x004b2f80).
 	// Washington's roll at seed zero picks the worked tile at (25,123).
-	City::assign_citizens(&mut h.gs, city, false);
+	City::ai_employ_citizens(&mut h.gs, city, false);
 	h.require(
 		i32::from(h.gs.tiles[target].city_area) == h.gs.cities[city].id
-			&& City::total_pollution(&h.gs, city) == 7,
+			&& City::total_pollution_probability(&h.gs, city) == 7,
 		"Washington works the pollution target and can pollute",
 	);
 	h.require(
@@ -164,7 +164,7 @@ pub fn test_worker_pollution(h: &mut Harness) {
 		"The target starts clean",
 	);
 	h.set_game_rng(0);
-	City::spawn_pollution(&mut h.cx(), city);
+	City::pollution_check(&mut h.cx(), city);
 	h.require(
 		h.gs.tiles[target].has_pollution(0),
 		"The normal pollution roll hits the worked tile",
@@ -176,7 +176,7 @@ pub fn test_worker_pollution(h: &mut Harness) {
 	let worker_type = worker_type.unwrap();
 	// The debug creator (0x004e6cb0) can stack workers in friendly territory.
 	let spawn = |h: &mut Harness, at_x: i32, at_y: i32| {
-		Player::spawn_unit(
+		Leader::spawn_unit(
 			&mut h.cx(),
 			ruler,
 			worker_type,
@@ -196,23 +196,23 @@ pub fn test_worker_pollution(h: &mut Harness) {
 		"The debug creator can place a worker in Washington",
 	);
 	let worker = worker.unwrap();
-	let none_there = Player::workers_at(&mut h.gs, ruler, X, Y) == 0;
+	let none_there = Leader::ai_num_workers_at_or_going_to(&mut h.gs, ruler, X, Y) == 0;
 	h.require(none_there, "No worker starts on the affected tile");
 	let pollution_slot = h.gs.scenario.map.neighbor_index(cx, cy, X, Y, 21);
-	let order = City::instruct_worker(&mut h.cx(), city, X, Y, 1, Some(worker));
+	let order = City::ai_terraform_mission(&mut h.cx(), city, X, Y, 1, Some(worker));
 	h.require(
-		order == WorkerJob::CLEAR_DAMAGE + 2,
+		order == TerraformImprovement::CLEAR_DAMAGE + 2,
 		"The tile's original worker order is Clean Up Pollution",
 	);
 	let check = |h: &mut Harness, name: &str, candidate, expected_here: i32| {
-		let present = Player::workers_at(&mut h.gs, ruler, X, Y);
+		let present = Leader::ai_num_workers_at_or_going_to(&mut h.gs, ruler, X, Y);
 		h.require(
 			present == expected_here,
 			"The original worker count includes those on the tile",
 		);
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		let selected = City::best_worker_tile(&mut h.cx(), city, Some(candidate), 1);
+		let selected = City::ai_base_terraform(&mut h.cx(), city, Some(candidate), 1);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
 			.add("city", city_name(&h.gs, city))
@@ -259,7 +259,7 @@ pub fn test_resource_roads(h: &mut Harness) {
 	let ok = resource >= 0
 		&& scenario::resource(&h.gs, resource).is_tradable()
 		&& !City::has_resource(&mut h.gs, city, resource)
-		&& !TradeNet::tile_connected(&mut h.gs, city, X, Y);
+		&& !PathManager::is_city_connected_to(&mut h.gs, city, X, Y);
 	h.require(
 		ok,
 		"The American resource is visible, tradable and unconnected",
@@ -272,7 +272,7 @@ pub fn test_resource_roads(h: &mut Harness) {
 	// (0x00454270) and the route picker excludes resources with an
 	// assigned worker (0x00454700).
 	let spawn = |h: &mut Harness, at_x: i32, at_y: i32| {
-		let worker = Player::spawn_unit(
+		let worker = Leader::spawn_unit(
 			&mut h.cx(),
 			owner_id,
 			worker_type,
@@ -295,7 +295,7 @@ pub fn test_resource_roads(h: &mut Harness) {
 	let mut work = Some(city);
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	let found = Unit::ai_work_resource_route(&mut h.cx(), worker, &mut work);
+	let found = Unit::ai_attempt_road_rail_build(&mut h.cx(), worker, &mut work);
 	h.require(found, "The city worker finds the road job");
 	let w = &h.gs.units[worker];
 	h.require(
@@ -311,7 +311,7 @@ pub fn test_resource_roads(h: &mut Harness) {
 		.add("resource", resource)
 		.add("x", w.goto_x)
 		.add("y", w.goto_y)
-		.add("state", w.state)
+		.add("state", w.orders)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check("roads_from_the_city", r);
@@ -319,13 +319,13 @@ pub fn test_resource_roads(h: &mut Harness) {
 	let at_resource = spawn(h, X, Y);
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	let duplicate = Unit::ai_work_resource_route(&mut h.cx(), at_resource, &mut work);
+	let duplicate = Unit::ai_attempt_road_rail_build(&mut h.cx(), at_resource, &mut work);
 	let u = &h.gs.units[at_resource];
 	let r = Record::new()
 		.add("ordered", duplicate)
 		.add("x", u.goto_x)
 		.add("y", u.goto_y)
-		.add("state", u.state)
+		.add("state", u.orders)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check("worker_already_assigned", r);
@@ -352,8 +352,8 @@ pub fn test_worker_terrain(h: &mut Harness) {
 		// The two passes of city_best_worker_tile use this comparison
 		// to choose between irrigation and mining (0x004362d0).
 		h.set_game_rng(SEED);
-		let fast = City::prefers_irrigation(&mut h.cx(), city, x, y, 0);
-		let exact = City::prefers_irrigation(&mut h.cx(), city, x, y, 1);
+		let fast = City::ai_good_for_irrigation(&mut h.cx(), city, x, y, 0);
+		let exact = City::ai_good_for_irrigation(&mut h.cx(), city, x, y, 1);
 		let r = Record::new()
 			.add("terrain", kind)
 			.add("fast", fast)
@@ -367,20 +367,20 @@ pub fn test_worker_terrain(h: &mut Harness) {
 		("grassland_to_forest", rome, 49, 37),
 	] {
 		let tile = &h.gs.tiles[tile_at(&h.gs, x, y)];
-		let (kind, to) = (tile.terrain_type(), tile.terrain_rule_70(&h.gs));
+		let (kind, to) = (tile.terrain_type(), tile.terrain_after_worker_job(&h.gs));
 		h.require(to >= 0, "The tile's TFRM rule supplies a terrain change");
 		// city_instruct_worker (0x00435ba0) tests this comparison
 		// before choosing a job that changes the terrain.
 		h.set_game_rng(SEED);
-		let fast = City::terraform_pays(&mut h.gs, x, y, kind, to, false);
-		let exact = City::terraform_pays(&mut h.gs, x, y, kind, to, true);
+		let fast = City::ai_change_terrain(&mut h.gs, x, y, kind, to, false);
+		let exact = City::ai_change_terrain(&mut h.gs, x, y, kind, to, true);
 		let r = Record::new()
 			.add("from", kind)
 			.add("to", to)
 			.add("fast", fast)
 			.add("exact", exact)
 			.hex("rng", h.game_rng());
-		h.check_in("city_ai_terraform_pays", "0x0042bbb0", name, r);
+		h.check_in("city_ai_change_terrain", "0x0042bbb0", name, r);
 	}
 }
 
@@ -396,11 +396,11 @@ pub fn test_production_choice(h: &mut Harness) {
 		}
 		// Each rival uses the city's actual improvements, strategic resources,
 		// and buildable types (`civ3_game::ai::ai_production`,
-		// city_ai_choose_production).
+		// city_ai_base_build).
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
 		let mut order = CityOrder::default();
-		City::choose_production(&mut h.cx(), city, &mut order);
+		City::ai_base_build(&mut h.cx(), city, &mut order);
 		let r#type = order.r#type;
 		let choice = if r#type == City::NOTHING {
 			-1
@@ -416,9 +416,9 @@ pub fn test_production_choice(h: &mut Harness) {
 		h.check(format!("rival_city_{id}"), r);
 
 		h.set_game_rng(SEED);
-		let attacker = City::best_attacker(&mut h.gs, city);
-		let defender = City::best_defender(&mut h.gs, city, false, false);
-		let ship = City::best_warship(&mut h.gs, city);
+		let attacker = City::ai_best_offensive_land_unit(&mut h.gs, city);
+		let defender = City::ai_best_defensive_land_unit(&mut h.gs, city, false, false);
+		let ship = City::ai_best_naval_power_unit(&mut h.gs, city);
 		let shortfall = City::defenders_short(&mut h.gs, city, -1);
 		let r = Record::new()
 			.add("attacker", attacker)
@@ -458,7 +458,7 @@ pub fn test_power_plant_replacement(h: &mut Harness) {
 			factory.is_some()
 				&& coal.is_some()
 				&& hydro.is_some()
-				&& hoover.is_some_and(|dam| h.gs.game.wonder_city(dam) == -1),
+				&& hoover.is_some_and(|dam| h.gs.game.wonder_location(dam) == -1),
 			"The game has the stock power plants and the dam is unbuilt",
 		);
 		let (factory, coal, hydro, hoover) = (
@@ -489,7 +489,7 @@ pub fn test_power_plant_replacement(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
 		// The AI's city upkeep calls the replacement-sale slot (0x00433d40).
-		City::sell_replaced(&mut h.cx(), city);
+		City::ai_base_scrap(&mut h.cx(), city);
 		let r = Record::new()
 			.add("paid", treasury(&h.gs) - before)
 			.add("owns_coal", City::has_improvement(&h.gs, city, coal, false))
@@ -518,7 +518,7 @@ pub fn test_unit_treasury_value(h: &mut Harness) {
 	let city = city.unwrap();
 	let owner_id = owner(&h.gs, city);
 	let mut order = CityOrder::default();
-	City::cheapest_defender_order(&mut h.gs, city, &mut order);
+	City::ai_base_build_cheapest_defender(&mut h.gs, city, &mut order);
 	h.require(
 		order.r#type == City::UNIT,
 		"Saved city can build a defender",
@@ -531,7 +531,7 @@ pub fn test_unit_treasury_value(h: &mut Harness) {
 		.add("unit", choice)
 		.add("cost", cost);
 	h.check_in(
-		"city_cheapest_defender_order",
+		"city_ai_base_build_cheapest_defender",
 		"0x0042bee0",
 		"rival_city",
 		r,
@@ -542,7 +542,7 @@ pub fn test_unit_treasury_value(h: &mut Harness) {
 	for g in [cost, 2 * cost, 4 * cost] {
 		h.gs.players[owner_id as usize].set_treasury(g);
 		h.set_game_rng(SEED);
-		let value = City::unit_value(&mut h.gs, city, choice);
+		let value = City::base_build_value_for_unit(&mut h.gs, city, choice);
 		let r = Record::new()
 			.add("unit", choice)
 			.add("gold", g)
@@ -568,7 +568,7 @@ pub fn test_ai_rush_unit(h: &mut Harness) {
 	let ruler = owner(&h.gs, city);
 	let government = h.gs.players[ruler as usize].government;
 	h.require(
-		scenario::government(&h.gs, government).hurrying == Government::PAID,
+		scenario::government(&h.gs, government).hurrying == GovernmentType::PAID,
 		"The government hurries with gold",
 	);
 	let before = h.gs.cities[city].shields;
@@ -583,7 +583,7 @@ pub fn test_ai_rush_unit(h: &mut Harness) {
 	h.gs.players[ruler as usize].set_treasury(STANDING_GOLD);
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	City::rush_unit(&mut h.cx(), city);
+	City::ai_prepare_for_war(&mut h.cx(), city);
 	let spent = STANDING_GOLD - gold(&h.gs, ruler);
 	let p = &h.gs.players[ruler as usize];
 	let c = &h.gs.cities[city];
@@ -619,7 +619,7 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		let government = h.gs.players[ruler as usize].government;
 		h.require(
 			capital.is_some()
-				&& scenario::government(&h.gs, government).hurrying == Government::PAID,
+				&& scenario::government(&h.gs, government).hurrying == GovernmentType::PAID,
 			"The ruler has a capital and pays gold to hurry",
 		);
 		let capital = capital.unwrap();
@@ -627,7 +627,7 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		h.require(building.is_some(), "The standard rules contain Wall Street");
 		let building = building.unwrap();
 		let interest_wonders = |gs: &GameState| {
-			Player::count_wonders_with_small_flag(gs, ruler, Building::TREASURY_INTEREST, None)
+			Leader::count_wonders_with_small_flag(gs, ruler, Building::TREASURY_INTEREST, None)
 		};
 		// The debug City Form's B command adds the improvement at 0x0041fd06.
 		if interest_wonders(&h.gs) == 0 {
@@ -644,7 +644,7 @@ pub fn test_rush_interest_reserve(h: &mut Harness) {
 		h.gs.players[ruler as usize].set_treasury(balance);
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		City::rush_unit(&mut h.cx(), city);
+		City::ai_prepare_for_war(&mut h.cx(), city);
 		let spent = balance - gold(&h.gs, ruler);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
@@ -723,7 +723,7 @@ pub fn test_production_wonder(h: &mut Harness) {
 		}
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		City::take_wonder(&mut h.cx(), city);
+		City::ai_base_switch_longest(&mut h.cx(), city);
 		let c = &h.gs.cities[city];
 		result = result
 			.add("after_type", c.order.r#type)

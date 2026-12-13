@@ -5,7 +5,7 @@
 use civ3_base::crt::strings::read_decimal;
 use civ3_base::raw::store;
 
-use crate::drawing::DrawingFontRef;
+use crate::drawing::FontRef;
 use crate::regions::UiRect;
 use crate::state::EngineState;
 
@@ -123,7 +123,7 @@ pub fn fill16(dest: &mut [u8], word: u16, count: u32) {
 }
 
 /// The legacy default font (`EngineState::legacy_font_default`) set.
-pub fn font_set_default(es: &mut EngineState, font: Option<DrawingFontRef>) {
+pub fn font_set_default(es: &mut EngineState, font: Option<FontRef>) {
 	es.legacy_font_default = font;
 }
 
@@ -137,7 +137,7 @@ pub fn rect_set(rect: &mut UiRect, x: u32, y: u32, width: u32, height: u32) {
 }
 
 /// 8-bit channels packed into a pixel of the screen's format with bit 31
-/// set (0x0048d180). The original asks jgl's IsRGB565 (slot 0xb4), which
+/// set (0x0048d180). The original asks `JGLSys::screen_mask` (slot 0xb4), which
 /// answers 0, and packs RGB565's otherwise: the pixel is RGB555's.
 pub fn color_from_rgb(red: u32, green: u32, blue: u32) -> u32 {
 	let b = (blue & 0xff) >> 3;

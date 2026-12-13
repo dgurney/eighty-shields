@@ -1,13 +1,13 @@
 //! jgl.dll's font object (vtable 0x100688ac, 0x24 bytes, ctor 0x1003c190):
 //! construction, TrueType installation, metrics written into its
-//! DrawingFont holder, and text measurement.
+//! Font holder, and text measurement.
 
 use civ3_base::{Fields, Handle, Vtable};
 
-use crate::object::{Object, ObjectRef};
+use crate::object::{GsObject, ObjectRef};
 use crate::state::JglState;
 
-/// The exe's font from its +0x04 (`civ3::DrawingFont`), which the font
+/// The exe's font from its +0x04 (`Font`), which the font
 /// writes its metrics into. The engine passes its font's fields from +4 as
 /// one, and takes them back.
 #[derive(Fields, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -15,7 +15,7 @@ use crate::state::JglState;
 pub struct FontHolder {
 	/// this font object, which its destructor clears
 	#[hash(skip)]
-	pub font: Option<FontRef>,
+	pub font: Option<JglFontRef>,
 	pub extra_height: i32,
 	/// tmHeight + tmExternalLeading
 	pub line_height: i32,
@@ -42,47 +42,49 @@ pub mod font_slot {
 	/// (flags): destroyed, and freed where `free`
 	pub const REMOVE: u32 = 0x00;
 	/// (path, face, size, style): its file installed, then create
-	pub const LOAD: u32 = 0x04;
+	pub const INIT_FROM_FILE: u32 = 0x04;
 	/// (face, size, style): 0, or an error
-	pub const CREATE: u32 = 0x08;
+	pub const INIT: u32 = 0x08;
 	/// (): its font deleted
-	pub const RELEASE: u32 = 0x0c;
+	pub const CLOSE: u32 = 0x0c;
 	/// (text, length): the text's width
 	pub const WIDTH: u32 = 0x10;
 }
 
-/// The font's base (font_base_vtable), whose slots are all the font's:
+/// The font's base (gs_font_vtable), whose slots are all the font's:
 /// the functions of its own vtable (`jgl_classes`).
-pub struct FontBase;
+pub struct GsFont;
 
-/// The font: its base (font_base_vtable), whose slots are all the font's,
-/// then the base every jgl object has (`Object`, 0x10001310), which
+/// The font: its base (gs_font_vtable), whose slots are all the font's,
+/// then the base every jgl object has (`GsObject`, 0x10001310), which
 /// registers it in jgl's list of objects: its vtable (0x100688c0), whose
 /// slot 0x00 deletes the font from the base's address (0x1003c710).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct Font {
+pub struct JglFont {
 	pub vtable: Vtable,
-	pub object: Vtable,
 	#[hash(skip)]
 	pub holder: Option<FontHolderId>,
-	/// nothing sets it
-	pub unknown_0c: u32,
-	pub unknown_10: u32,
+	/// 0x08, the secondary base used by the object list's deleting destructor.
+	pub gs_object_vtable: Vtable,
+	/// The word after the object vtable is left uninitialized on every JGL object.
+	pub object_reserved: u32,
+	// JGLFont only clears 0x10 and 0x1c in the constructor.
+	#[layout(offset = 0x14)]
 	pub flags: u32,
 	/// The platform's font, an HFONT in the original. Of its value, jgl's
 	/// code only tests whether it is 0 (release, create); the rest pass it
 	/// on to the platform.
 	pub font: u32,
-	pub unknown_1c: u32,
 	/// The original's name of the font resource file that names its
 	/// TrueType file (its path, its extension.fot), from jgl's heap. The
 	/// platform needs no font resource, so nothing sets it but the
 	/// constructor.
 	#[hash(skip)]
+	#[layout(offset = 0x20)]
 	pub resource: Option<Vec<u8>>,
 }
-pub type FontRef = Handle<Font>;
+pub type JglFontRef = Handle<JglFont>;
 
 /// The face's name as a LOGFONTA holds it, whose lfFaceName is 32 bytes:
 /// CreateFontIndirectA reads no more of the name the original copied there.
@@ -99,25 +101,25 @@ const UNDERLINED: u32 = 4;
 const NOT_MADE: u32 = 0xd;
 const NOT_A_FONT: u32 = 0x1c;
 
-fn live(jgl: &mut JglState, font: FontRef) -> &mut Font {
+fn live(jgl: &mut JglState, font: JglFontRef) -> &mut JglFont {
 	jgl.fonts.get_mut(font).expect("a font in use is live")
 }
 
-impl Font {
+impl JglFont {
 	/// The constructor (0x1003c190) of the font at `font`, which the arena
 	/// holds zeroed: the bases', then its own, of `holder`'s, with no font,
 	/// its base registered in jgl's list of objects.
-	pub fn construct(jgl: &mut JglState, font: FontRef, holder: Option<FontHolderId>) {
-		live(jgl, font).vtable = civ3_base::jgl_vtable!(FONT_BASE_VTABLE);
-		Object::construct(jgl, ObjectRef::Font(font));
+	pub fn construct(jgl: &mut JglState, font: JglFontRef, holder: Option<FontHolderId>) {
+		live(jgl, font).vtable = civ3_base::jgl_vtable!(GS_FONT_VTABLE);
+		GsObject::construct(jgl, ObjectRef::Font(font));
 		let f = live(jgl, font);
-		f.vtable = civ3_base::jgl_vtable!(FONT_VTABLE);
-		f.object = civ3_base::jgl_vtable!(FONT_OBJECT_VTABLE);
+		f.vtable = civ3_base::jgl_vtable!(JGL_FONT_VTABLE);
+		f.gs_object_vtable = civ3_base::jgl_vtable!(JGL_FONT_OBJECT_VTABLE);
 		f.holder = holder;
-		f.unknown_10 = 0;
+
 		f.flags = 0;
 		f.font = 0;
-		f.unknown_1c = 0;
+
 		f.resource = None;
 	}
 
@@ -125,21 +127,21 @@ impl Font {
 	/// (`holder` is that pointer, the exe's font's +4, resolved by the
 	/// caller), its font released (slot 0x0c's, called directly), then its
 	/// bases'.
-	pub fn destruct(jgl: &mut JglState, font: FontRef, holder: Option<&mut Option<FontRef>>) {
+	pub fn destruct(jgl: &mut JglState, font: JglFontRef, holder: Option<&mut Option<JglFontRef>>) {
 		let f = live(jgl, font);
 		if f.holder.is_some()
 			&& let Some(holder) = holder
 		{
 			*holder = None;
 		}
-		f.release_font();
-		Object::destruct(jgl, ObjectRef::Font(font));
-		live(jgl, font).vtable = civ3_base::jgl_vtable!(FONT_BASE_VTABLE);
+		f.close();
+		GsObject::destruct(jgl, ObjectRef::Font(font));
+		live(jgl, font).vtable = civ3_base::jgl_vtable!(GS_FONT_VTABLE);
 	}
 
 	/// Destroyed and freed (slot 0x00, 0x1003c6f0, which jgl's list of
 	/// objects reaches through the font's base, 0x1003c710).
-	pub fn delete(jgl: &mut JglState, font: FontRef, holder: Option<&mut Option<FontRef>>) {
+	pub fn delete(jgl: &mut JglState, font: JglFontRef, holder: Option<&mut Option<JglFontRef>>) {
 		Self::destruct(jgl, font, holder);
 		jgl.fonts.remove(font);
 	}
@@ -147,8 +149,8 @@ impl Font {
 	/// Slot 0x10 (0x1003c600): the width of `length` bytes of `text`; 0
 	/// where the fonts' measuring context is not open (graphsy slot 0xb8),
 	/// as the original's GetTextExtentPoint32A of no context fails.
-	pub fn do_text_width(jgl: &mut JglState, font: FontRef, text: &[u8], length: u32) -> i32 {
-		if !jgl.fonts_measuring {
+	pub fn do_width(jgl: &mut JglState, font: JglFontRef, text: &[u8], length: u32) -> i32 {
+		if !jgl.font_dc_open {
 			return 0;
 		}
 		// No more than `text` holds: the original reads on past a length
@@ -162,16 +164,16 @@ impl Font {
 	/// installs it as Windows' old font resource that names it, the file of
 	/// its name with the extension.fot, written where it is missing, which
 	/// the platform does without.
-	pub fn load_font(
+	pub fn init_from_file(
 		jgl: &mut JglState,
-		font: FontRef,
+		font: JglFontRef,
 		path: &[u8],
 		face: &[u8],
 		size: u32,
 		style: u32,
 		holder: Option<&mut FontHolder>,
 	) -> u32 {
-		live(jgl, font).release_font();
+		live(jgl, font).close();
 		let path = civ3_base::text::until_nul(path);
 		let mut full = civ3_io::vfs::current_directory();
 		full.push(b'\\');
@@ -182,32 +184,32 @@ impl Font {
 			return NOT_A_FONT;
 		}
 		live(jgl, font).flags |= font_flag::INSTALLED;
-		Self::make_font(jgl, font, face, size, style, holder)
+		Self::init(jgl, font, face, size, style, holder)
 	}
 
 	/// Slot 0x08 (0x1003c270): a font of `face`, `size` and `style` made,
 	/// and its metrics written into the holder (`holder`, resolved by the
 	/// caller): 0, or an error. A font of an installed file keeps the file
 	/// and only makes the font again.
-	pub fn make_font(
+	pub fn init(
 		jgl: &mut JglState,
-		font: FontRef,
+		font: JglFontRef,
 		face: &[u8],
 		size: u32,
 		style: u32,
 		mut holder: Option<&mut FontHolder>,
 	) -> u32 {
-		let measuring = jgl.fonts_measuring;
+		let measuring = jgl.font_dc_open;
 		let f = live(jgl, font);
 		if f.flags & font_flag::INSTALLED == 0 {
-			f.release_font();
+			f.close();
 		} else {
 			let h = holder.as_deref_mut().expect("a font made has its holder");
 			h.baseline_height = 0;
 			h.line_height = 0;
 			h.ascent = 0;
 			h.descent = 0;
-			f.release_font();
+			f.close();
 		}
 		// The original's LOGFONTA asks for TrueType faces only
 		// (OUT_TT_ONLY_PRECIS), of weight 700 for bold, and of the size as
@@ -249,10 +251,25 @@ impl Font {
 	/// whether it removed a resource: its callers are the destructor, load
 	/// and create here, which drop it, and the exe calls only slots 0x04,
 	/// 0x08 and 0x10 of a font.
-	pub fn release_font(&mut self) {
+	pub fn close(&mut self) {
 		if self.font != 0 {
 			civ3_render2d::text::destroy(self.font);
 			self.font = 0;
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::JglFont;
+	use civ3_base::{layout::OriginalLayout, original_offset};
+
+	#[test]
+	fn object_list_uses_the_secondary_font_base() {
+		assert_eq!(original_offset!(JglFont, "holder"), 0x04);
+		assert_eq!(original_offset!(JglFont, "gs_object_vtable"), 0x08);
+		assert_eq!(original_offset!(JglFont, "flags"), 0x14);
+		assert_eq!(original_offset!(JglFont, "resource"), 0x20);
+		assert_eq!(JglFont::LAYOUT.size, 0x24);
 	}
 }

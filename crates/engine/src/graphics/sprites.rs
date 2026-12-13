@@ -4,18 +4,20 @@
 //! making a surface does (`owner`). A sprite that the engine state's arena
 //! holds is taken out while it draws.
 
-use civ3_jgl::graphsy::Graphsy;
-use civ3_jgl::palette::PaletteRef as JglPaletteRef;
+use civ3_jgl::graphsy::JglSystem;
+use civ3_jgl::palette::JglPaletteRef;
 
 use crate::engine_statics::screen_pixel_format;
-use crate::flc::{Flc, FlcPlayer, FlcRef, JglSprite, PaletteRef, SPRITE_HOLDER, Sprite};
+use crate::flc::{
+	Civ3PaletteRef, FlicAnim, FlicAnimRef, FlicSprite, JglSprite, SPRITE_HOLDER, Sprite,
+};
 use crate::graphics::drawing::{as_holder, jgl_and_global};
 use crate::graphics::surface::delete_palette;
-use crate::pcx::{Surface, SurfaceOwner};
+use crate::pcx::{Buffer, BufferOwner};
 use crate::state::EngineState;
 
 /// The jgl palette of the engine's palette `p`, or none.
-fn palette(es: &EngineState, p: Option<PaletteRef>) -> Option<JglPaletteRef> {
+fn palette(es: &EngineState, p: Option<Civ3PaletteRef>) -> Option<JglPaletteRef> {
 	p.and_then(|p| es.palettes[p].jgl_palette)
 }
 
@@ -33,8 +35,8 @@ fn dimensions(s: &mut Sprite, w: u32, h: u32) {
 /// not), and the scratch surface released.
 fn deferred(
 	s: &Sprite,
-	owner: &mut dyn SurfaceOwner,
-	dest: Option<&Surface>,
+	owner: &mut dyn BufferOwner,
+	dest: Option<&Buffer>,
 	x: u32,
 	y: u32,
 	key: u32,
@@ -42,17 +44,17 @@ fn deferred(
 ) -> u32 {
 	let path = s.path.as_deref().expect("a deferred sprite has its file");
 	let mut temp = std::mem::take(&mut owner.es().sprite_temporary_surface);
-	let result = temp.read_pcx(owner, path, None, 10, 0xec, 0);
+	let result = temp.load_pcx(owner, path, None, 10, 0xec, 0);
 	let es = owner.es();
 	let r = if result != 0 {
 		result
 	} else {
 		let copied = if keyed {
-			temp.copy_keyed(es, dest, x, y, key)
+			temp.draw_mono(es, dest, x, y, key)
 		} else {
-			temp.copy_at(es, dest, x, y)
+			temp.draw(es, dest, x, y)
 		};
-		temp.release_surface(es);
+		temp.close(es);
 		copied
 	};
 	es.sprite_temporary_surface = temp;
@@ -60,14 +62,14 @@ fn deferred(
 }
 
 /// The unscaled destinations share the same checks and error order.
-fn direct_draw_error(s: &Sprite, dest: Option<&Surface>) -> u32 {
+fn direct_draw_error(s: &Sprite, dest: Option<&Buffer>) -> u32 {
 	if s.path.is_some() {
 		return 0x18;
 	}
 	let Some(dest) = dest else {
 		return 0x10;
 	};
-	if s.jgl_sprite.is_none() || dest.jgl_surface.is_none() {
+	if s.jgl_sprite.is_none() || dest.jgl_buffer.is_none() {
 		return 7;
 	}
 	0
@@ -88,15 +90,15 @@ fn scaled_draw(
 	draw: impl FnOnce(&mut Sprite, &mut EngineState) -> u32,
 ) -> u32 {
 	let (mut oldx, mut oldy, mut oldden) = (0, 0, 0);
-	Graphsy::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
-	Graphsy::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
+	JglSystem::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
+	JglSystem::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
 	let (ox, oy) = (s.origin_x, s.origin_y);
 	s.origin_x = scaled_origin(ox, sx, den) as i32;
 	s.origin_y = scaled_origin(oy, sy, den) as i32;
 	let result = draw(s, es);
 	s.origin_x = ox;
 	s.origin_y = oy;
-	Graphsy::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
+	JglSystem::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
 	result
 }
 
@@ -104,23 +106,23 @@ fn scaled_draw(
 /// which takes the game's context.
 fn scaled_draw_owned(
 	s: &mut Sprite,
-	owner: &mut dyn SurfaceOwner,
+	owner: &mut dyn BufferOwner,
 	sx: u32,
 	sy: u32,
 	den: u32,
-	draw: impl FnOnce(&mut Sprite, &mut dyn SurfaceOwner) -> u32,
+	draw: impl FnOnce(&mut Sprite, &mut dyn BufferOwner) -> u32,
 ) -> u32 {
 	let es = owner.es();
 	let (mut oldx, mut oldy, mut oldden) = (0, 0, 0);
-	Graphsy::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
-	Graphsy::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
+	JglSystem::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
+	JglSystem::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
 	let (ox, oy) = (s.origin_x, s.origin_y);
 	s.origin_x = scaled_origin(ox, sx, den) as i32;
 	s.origin_y = scaled_origin(oy, sy, den) as i32;
 	let result = draw(s, owner);
 	s.origin_x = ox;
 	s.origin_y = oy;
-	Graphsy::set_sprite_scale(&mut owner.es().jgl_state, oldx, oldy, oldden);
+	JglSystem::set_sprite_scale(&mut owner.es().jgl_state, oldx, oldy, oldden);
 	result
 }
 
@@ -138,15 +140,15 @@ impl Sprite {
 		s
 	}
 
-	/// The destructor: `release`.
+	/// The destructor calls `close`.
 	pub fn destruct(&mut self, es: &mut EngineState) {
-		self.release(es);
+		self.close(es);
 	}
 
 	/// Its jgl sprite destroyed (jgl's destructor clears `jgl_sprite`), its
 	/// deferred file and its own palette freed, and no size; nothing where
 	/// there is no graphics object.
-	pub fn release(&mut self, es: &mut EngineState) {
+	pub fn close(&mut self, es: &mut EngineState) {
 		if es.jgl.is_none() {
 			return;
 		}
@@ -171,8 +173,8 @@ impl Sprite {
 	}
 
 	/// `path` kept to be read at the first draw, `w` by `h`: 0.
-	pub fn defer_file(&mut self, es: &mut EngineState, path: &[u8], w: u32, h: u32) {
-		self.release(es);
+	pub fn init_from_file(&mut self, es: &mut EngineState, path: &[u8], w: u32, h: u32) {
+		self.close(es);
 		self.path = Some(civ3_base::text::until_nul(path).to_vec());
 		dimensions(self, w, h);
 	}
@@ -180,10 +182,10 @@ impl Sprite {
 	/// The rectangle of an 8-bit `source` at (x, y), `w` by `h` (an odd
 	/// width but 1 one less), captured into it: 0x10 without a source, 7
 	/// without its jgl surface, 0 for another bits, or the capture's result.
-	pub fn from_surface(
+	pub fn extract(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&Surface>,
+		source: Option<&Buffer>,
 		x: i32,
 		y: i32,
 		w: i32,
@@ -194,22 +196,22 @@ impl Sprite {
 		let Some(from) = source else {
 			return 0x10;
 		};
-		let Some(graphics) = from.jgl_surface else {
+		let Some(graphics) = from.jgl_buffer else {
 			return 7;
 		};
 		if es.jgl_state.surfaces[graphics].format().bits != 8 {
 			return 0;
 		}
 		let w = if w > 1 && w & 1 != 0 { w - 1 } else { w };
-		self.capture8(es, source, x, y, w, h, flags, trim)
+		self.extract_8(es, source, x, y, w, h, flags, trim)
 	}
 
-	/// As `from_surface`, the pixels of `low` to `high` made `index` and the
+	/// As `extract`, the pixels of `low` to `high` made `index` and the
 	/// capture's transparent ones.
-	pub fn from_surface_scaled(
+	pub fn extract_range(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&Surface>,
+		source: Option<&Buffer>,
 		x: i32,
 		y: i32,
 		w: i32,
@@ -223,21 +225,21 @@ impl Sprite {
 		let Some(from) = source else {
 			return 0x10;
 		};
-		let Some(graphics) = from.jgl_surface else {
+		let Some(graphics) = from.jgl_buffer else {
 			return 7;
 		};
 		if es.jgl_state.surfaces[graphics].format().bits != 8 {
 			return 0;
 		}
 		let w = if w > 1 && w & 1 != 0 { w - 1 } else { w };
-		self.capture_scaled8(es, source, x, y, w, h, index, low, high, flags, trim)
+		self.extract_8_range(es, source, x, y, w, h, index, low, high, flags, trim)
 	}
 
-	/// `from_surface`, then the source's own palette made the sprite's.
-	pub fn copy_surface(
+	/// `extract`, then the source's own palette made the sprite's.
+	pub fn extract_private_palette(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&mut Surface>,
+		source: Option<&mut Buffer>,
 		x: i32,
 		y: i32,
 		w: i32,
@@ -246,15 +248,15 @@ impl Sprite {
 		trim: u32,
 	) {
 		let source = source.expect("a surface is given");
-		self.from_surface(es, Some(&*source), x, y, w, h, flags, trim);
+		self.extract(es, Some(&*source), x, y, w, h, flags, trim);
 		self.palette = source.own_palette;
 		source.own_palette = None;
 	}
 
-	pub fn copy_surface_scaled(
+	pub fn extract_range_private_palette(
 		&mut self,
 		es: &mut EngineState,
-		source: Option<&mut Surface>,
+		source: Option<&mut Buffer>,
 		x: i32,
 		y: i32,
 		w: i32,
@@ -266,7 +268,7 @@ impl Sprite {
 		trim: u32,
 	) {
 		let source = source.expect("a surface is given");
-		self.from_surface_scaled(
+		self.extract_range(
 			es,
 			Some(&*source),
 			x,
@@ -283,23 +285,23 @@ impl Sprite {
 		source.own_palette = None;
 	}
 
-	pub fn draw_direct(
+	pub fn draw_254(
 		&mut self,
 		es: &mut EngineState,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let error = direct_draw_error(self, dest);
 		if error != 0 {
 			return error;
 		}
-		let target = dest.and_then(|d| d.jgl_surface);
+		let target = dest.and_then(|d| d.jgl_buffer);
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_direct(
+		JglSprite::draw_254(
 			jgl,
 			graphics,
 			target,
@@ -311,24 +313,24 @@ impl Sprite {
 	}
 
 	/// The shade table is of 16-bit entries.
-	pub fn draw_shaded(
+	pub fn draw_multi_table_dest(
 		&mut self,
 		es: &mut EngineState,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		shade: &[u16],
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let error = direct_draw_error(self, dest);
 		if error != 0 {
 			return error;
 		}
-		let target = dest.and_then(|d| d.jgl_surface);
+		let target = dest.and_then(|d| d.jgl_buffer);
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_shaded(
+		JglSprite::draw_multi_table_dest(
 			jgl,
 			graphics,
 			target,
@@ -342,24 +344,24 @@ impl Sprite {
 
 	/// The filter is a shade table, of 16-bit entries, which the original
 	/// takes as bytes.
-	pub fn draw_filtered(
+	pub fn draw_16_shadows(
 		&mut self,
 		es: &mut EngineState,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		filter: &[u16],
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let error = direct_draw_error(self, dest);
 		if error != 0 {
 			return error;
 		}
-		let target = dest.and_then(|d| d.jgl_surface);
+		let target = dest.and_then(|d| d.jgl_buffer);
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_filtered(
+		JglSprite::draw_16_shadows(
 			jgl,
 			graphics,
 			target,
@@ -372,14 +374,14 @@ impl Sprite {
 	}
 
 	/// Its pixels but those of `key` drawn; a deferred file copied keyed.
-	pub fn draw_keyed(
+	pub fn draw_mono(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
-		dest: Option<&Surface>,
+		owner: &mut dyn BufferOwner,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		key: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		if self.path.is_some() {
 			return deferred(self, owner, dest, x, y, key, true);
@@ -388,12 +390,12 @@ impl Sprite {
 		let Some(dest) = dest else {
 			return 0x10;
 		};
-		let (Some(graphics), Some(target)) = (self.jgl_sprite, dest.jgl_surface) else {
+		let (Some(graphics), Some(target)) = (self.jgl_sprite, dest.jgl_buffer) else {
 			return 7;
 		};
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_keyed(
+		JglSprite::draw_mono(
 			jgl,
 			graphics,
 			Some(target),
@@ -405,88 +407,88 @@ impl Sprite {
 		)
 	}
 
-	pub fn draw_keyed_scaled(
+	pub fn draw_mono_scaled(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
-		dest: Option<&Surface>,
+		owner: &mut dyn BufferOwner,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		key: u32,
 		sx: u32,
 		sy: u32,
 		den: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		scaled_draw_owned(self, owner, sx, sy, den, |s, owner| {
-			s.draw_keyed(owner, dest, x, y, key, pal)
+			s.draw_mono(owner, dest, x, y, key, pal)
 		})
 	}
 
-	pub fn draw_shaded_scaled(
+	pub fn draw_multi_table_dest_scaled(
 		&mut self,
 		es: &mut EngineState,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		shade: &[u16],
 		sx: u32,
 		sy: u32,
 		den: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		scaled_draw(self, es, sx, sy, den, |s, es| {
-			s.draw_shaded(es, dest, x, y, shade, pal)
+			s.draw_multi_table_dest(es, dest, x, y, shade, pal)
 		})
 	}
 
-	pub fn draw_filtered_scaled(
+	pub fn draw_16_shadows_scaled(
 		&mut self,
 		es: &mut EngineState,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		filter: &[u16],
 		sx: u32,
 		sy: u32,
 		den: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		scaled_draw(self, es, sx, sy, den, |s, es| {
-			s.draw_filtered(es, dest, x, y, filter, pal)
+			s.draw_16_shadows(es, dest, x, y, filter, pal)
 		})
 	}
 
 	/// The sprite onto `onto` through the 8-bit `alpha` sprite, lightened by
-	/// `under`'s pixels (jgl's draw_alpha, slot 0x50).
-	pub fn draw_for_hud(
+	/// `under`'s pixels (jgl's draw_antialiased, slot 0x50).
+	pub fn draw_antialiased(
 		&mut self,
 		es: &mut EngineState,
 		alpha: Option<&Sprite>,
-		under: Option<&Surface>,
-		onto: Option<&Surface>,
+		under: Option<&Buffer>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let (Some(under), Some(alpha)) = (under, alpha) else {
 			return 0x10;
 		};
 		if self.jgl_sprite.is_none()
-			|| under.jgl_surface.is_none()
+			|| under.jgl_buffer.is_none()
 			|| alpha.jgl_sprite.is_none()
-			|| onto.expect("a surface to draw onto").jgl_surface.is_none()
+			|| onto.expect("a surface to draw onto").jgl_buffer.is_none()
 		{
 			return 7;
 		}
-		let target = onto.and_then(|o| o.jgl_surface);
+		let target = onto.and_then(|o| o.jgl_buffer);
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_alpha(
+		JglSprite::draw_antialiased(
 			jgl,
 			graphics,
 			alpha.jgl_sprite,
-			under.jgl_surface,
+			under.jgl_buffer,
 			target,
 			x,
 			y,
@@ -495,30 +497,30 @@ impl Sprite {
 		)
 	}
 
-	/// Drawn through `mask` (jgl's draw_masked): the player list passes its
+	/// Drawn through `mask` (jgl's draw_with_alpha): the player list passes its
 	/// images 9 and 10 and the form's surface.
-	pub fn draw_masked(
+	pub fn draw_with_alpha(
 		&mut self,
 		es: &mut EngineState,
 		mask: Option<&Sprite>,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let (Some(mask), Some(dest)) = (mask, dest) else {
 			return 0x10;
 		};
-		if self.jgl_sprite.is_none() || dest.jgl_surface.is_none() || mask.jgl_sprite.is_none() {
+		if self.jgl_sprite.is_none() || dest.jgl_buffer.is_none() || mask.jgl_sprite.is_none() {
 			return 7;
 		}
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
-		JglSprite::draw_masked(
+		JglSprite::draw_with_alpha(
 			&mut es.jgl_state,
 			graphics,
 			mask.jgl_sprite,
-			dest.jgl_surface,
+			dest.jgl_buffer,
 			x,
 			y,
 			colours,
@@ -527,15 +529,15 @@ impl Sprite {
 
 	/// The mode is a table of 16-bit shades, which the original takes as
 	/// bytes.
-	pub fn draw_blended(
+	pub fn draw_civ3_units(
 		&mut self,
 		es: &mut EngineState,
-		under: Option<&Surface>,
-		onto: Option<&Surface>,
+		under: Option<&Buffer>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		mode: &[u16],
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		if self.path.is_some() {
 			return 0x18;
@@ -543,17 +545,17 @@ impl Sprite {
 		let (Some(under), Some(onto)) = (under, onto) else {
 			return 0x10;
 		};
-		if self.jgl_sprite.is_none() || onto.jgl_surface.is_none() || under.jgl_surface.is_none() {
+		if self.jgl_sprite.is_none() || onto.jgl_buffer.is_none() || under.jgl_buffer.is_none() {
 			return 7;
 		}
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_blended(
+		JglSprite::draw_civ3_units(
 			jgl,
 			graphics,
-			under.jgl_surface,
-			onto.jgl_surface,
+			under.jgl_buffer,
+			onto.jgl_buffer,
 			self.origin_x as u32 + x,
 			self.origin_y as u32 + y,
 			mode,
@@ -562,25 +564,25 @@ impl Sprite {
 		)
 	}
 
-	pub fn draw_tinted(
+	pub fn draw_translucent(
 		&mut self,
 		es: &mut EngineState,
-		dest: Option<&Surface>,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		amount: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 		tint: u32,
 	) -> u32 {
 		let error = direct_draw_error(self, dest);
 		if error != 0 {
 			return error;
 		}
-		let target = dest.and_then(|d| d.jgl_surface);
+		let target = dest.and_then(|d| d.jgl_buffer);
 		let graphics = self.jgl_sprite.expect("checked");
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSprite::draw_tinted(
+		JglSprite::draw_translucent(
 			jgl,
 			graphics,
 			target,
@@ -600,7 +602,7 @@ impl Sprite {
 		let Some(from) = source.jgl_sprite else {
 			return;
 		};
-		self.release(es);
+		self.close(es);
 		// The original shares the source's block of its deferred file,
 		// which both sprites' releases then free; the copy has its own.
 		self.path = source.path.clone();
@@ -611,21 +613,22 @@ impl Sprite {
 		self.origin_x = source.origin_x;
 		self.origin_y = source.origin_y;
 		self.flags = source.flags;
-		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), self.flags);
+		self.jgl_sprite =
+			JglSystem::get_sprite_data(&mut es.jgl_state, Some(SPRITE_HOLDER), self.flags);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
-		es.jgl_state.sprites[graphics].set_key(0xff);
+		es.jgl_state.sprites[graphics].set_seethru(0xff);
 		JglSprite::copy_from(&mut es.jgl_state, graphics, Some(from));
 	}
 
 	/// An 8-bit jgl sprite of `w` by `h`, with the primary palette: jgl's
 	/// result, the size kept where it is 0.
-	pub fn create8(&mut self, es: &mut EngineState, w: u32, h: u32) -> u32 {
-		self.release(es);
-		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
+	pub fn create_blank_8(&mut self, es: &mut EngineState, w: u32, h: u32) -> u32 {
+		self.close(es);
+		self.jgl_sprite = JglSystem::get_sprite_data(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
-		es.jgl_state.sprites[graphics].set_key(0xff);
+		es.jgl_state.sprites[graphics].set_seethru(0xff);
 		let colours = palette(es, Some(es.palette_primary));
-		let result = JglSprite::create(&mut es.jgl_state, graphics, None, w, h, 8, 1, colours);
+		let result = JglSprite::init(&mut es.jgl_state, graphics, None, w, h, 8, 1, colours);
 		if result == 0 {
 			dimensions(self, w, h);
 		}
@@ -633,15 +636,15 @@ impl Sprite {
 	}
 
 	/// A jgl sprite of the screen's bits, `w` by `h`: 0. The original keeps
-	/// the size where jgl's create fails, the reverse of create8's test.
-	pub fn create_screen(&mut self, es: &mut EngineState, w: u32, h: u32) {
-		self.release(es);
-		self.jgl_sprite = Graphsy::make_sprite(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
+	/// the size where jgl's create fails, the reverse of create_blank_8's test.
+	pub fn create_blank(&mut self, es: &mut EngineState, w: u32, h: u32) {
+		self.close(es);
+		self.jgl_sprite = JglSystem::get_sprite_data(&mut es.jgl_state, Some(SPRITE_HOLDER), 1);
 		let graphics = self.jgl_sprite.expect("graphsy makes the sprite");
-		es.jgl_state.sprites[graphics].set_key(0xff);
+		es.jgl_state.sprites[graphics].set_seethru(0xff);
 		let bits = *screen_pixel_format(es);
 		let colours = palette(es, Some(es.palette_primary));
-		let result = JglSprite::create(&mut es.jgl_state, graphics, None, w, h, bits, 1, colours);
+		let result = JglSprite::init(&mut es.jgl_state, graphics, None, w, h, bits, 1, colours);
 		if result != 0 {
 			dimensions(self, w, h);
 		}
@@ -652,11 +655,11 @@ impl Sprite {
 	/// instead.
 	pub fn draw(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
-		dest: Option<&Surface>,
+		owner: &mut dyn BufferOwner,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		if self.path.is_some() {
 			return deferred(self, owner, dest, x, y, 0, false);
@@ -665,11 +668,11 @@ impl Sprite {
 		let Some(dest) = dest else {
 			return 0x10;
 		};
-		let (Some(graphics), Some(target)) = (self.jgl_sprite, dest.jgl_surface) else {
+		let (Some(graphics), Some(target)) = (self.jgl_sprite, dest.jgl_buffer) else {
 			return 7;
 		};
 		let (mut sx, mut sy, mut den) = (0, 0, 0);
-		Graphsy::get_sprite_scale(&es.jgl_state, &mut sx, &mut sy, &mut den);
+		JglSystem::get_sprite_scale(&es.jgl_state, &mut sx, &mut sy, &mut den);
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
 		JglSprite::draw(
@@ -687,19 +690,19 @@ impl Sprite {
 	/// asks for the destination before the deferred file.
 	pub fn draw_scaled(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
-		dest: Option<&Surface>,
+		owner: &mut dyn BufferOwner,
+		dest: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		sx: u32,
 		sy: u32,
 		den: u32,
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let Some(target) = dest else {
 			return 0x10;
 		};
-		let (Some(graphics), Some(target)) = (self.jgl_sprite, target.jgl_surface) else {
+		let (Some(graphics), Some(target)) = (self.jgl_sprite, target.jgl_buffer) else {
 			return 7;
 		};
 		if self.path.is_some() {
@@ -707,8 +710,8 @@ impl Sprite {
 		}
 		let es = owner.es();
 		let (mut oldx, mut oldy, mut oldden) = (0, 0, 0);
-		Graphsy::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
-		Graphsy::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
+		JglSystem::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
+		JglSystem::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
 		JglSprite::draw(
@@ -720,39 +723,39 @@ impl Sprite {
 			colours,
 			as_holder(&mut global),
 		);
-		Graphsy::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
+		JglSystem::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
 		0
 	}
 
-	pub fn draw_blended_scaled(
+	pub fn draw_civ3_units_scaled(
 		&mut self,
 		es: &mut EngineState,
-		under: Option<&Surface>,
-		onto: Option<&Surface>,
+		under: Option<&Buffer>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		sx: u32,
 		sy: u32,
 		den: u32,
 		mode: &[u16],
-		pal: Option<PaletteRef>,
+		pal: Option<Civ3PaletteRef>,
 	) -> u32 {
 		let Some(under) = under else {
 			return 0x10;
 		};
-		let (Some(graphics), Some(from)) = (self.jgl_sprite, under.jgl_surface) else {
+		let (Some(graphics), Some(from)) = (self.jgl_sprite, under.jgl_buffer) else {
 			return 7;
 		};
 		let (mut oldx, mut oldy, mut oldden) = (0, 0, 0);
 		let (ox, oy) = (self.origin_x, self.origin_y);
-		Graphsy::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
-		Graphsy::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
+		JglSystem::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
+		JglSystem::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
 		self.origin_x = scaled_origin(ox, sx, den) as i32;
 		self.origin_y = scaled_origin(oy, sy, den) as i32;
-		let target = onto.expect("a surface to draw onto").jgl_surface;
+		let target = onto.expect("a surface to draw onto").jgl_buffer;
 		let colours = palette(es, pal);
 		let (jgl, mut global) = jgl_and_global(es);
-		let result = JglSprite::draw_blended_scaled(
+		let result = JglSprite::draw_civ3_units_scaled(
 			jgl,
 			graphics,
 			Some(from),
@@ -768,16 +771,16 @@ impl Sprite {
 		);
 		self.origin_x = ox;
 		self.origin_y = oy;
-		Graphsy::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
+		JglSystem::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
 		result
 	}
 }
 
-impl FlcPlayer {
+impl FlicSprite {
 	/// The constructor: its vtable, its sprite's, no FLC and direction -1.
 	pub fn new() -> Self {
 		Self {
-			vtable: civ3_base::vtable!(FLC_PLAYER_VTABLE),
+			vtable: civ3_base::vtable!(FLIC_SPRITE_VTABLE),
 			flc: None,
 			sprite: Sprite::new(),
 			cache: None,
@@ -789,7 +792,7 @@ impl FlcPlayer {
 
 	/// No FLC, its cache's sprites destroyed from the last, and its sprite
 	/// released.
-	pub fn release(&mut self, es: &mut EngineState) {
+	pub fn close(&mut self, es: &mut EngineState) {
 		self.flc = None;
 		self.chunk = None;
 		self.frame = 0;
@@ -799,11 +802,11 @@ impl FlcPlayer {
 				sprite.destruct(es);
 			}
 		}
-		self.sprite.release(es);
+		self.sprite.close(es);
 	}
 
 	/// Its sprite where it has an FLC (the original returns its address).
-	pub fn loaded_sprite(&mut self) -> Option<&mut Sprite> {
+	pub fn current_sprite(&mut self) -> Option<&mut Sprite> {
 		self.flc.is_some().then_some(&mut self.sprite)
 	}
 
@@ -811,7 +814,7 @@ impl FlcPlayer {
 	/// first of them into its cache's sprite `target`, if given): whether it
 	/// has an FLC and the FLC a header (the original returns its sprite's
 	/// address, or 0).
-	pub fn decode(
+	pub fn seek_anim(
 		&mut self,
 		es: &mut EngineState,
 		direction: u32,
@@ -819,7 +822,7 @@ impl FlcPlayer {
 		target: Option<u32>,
 	) -> bool {
 		match self.flc {
-			Some(flc) => Flc::decode_frame(es, flc, direction, frame, self, target),
+			Some(flc) => FlicAnim::seek_anim(es, flc, direction, frame, self, target),
 			None => false,
 		}
 	}
@@ -829,20 +832,20 @@ impl FlcPlayer {
 	/// direction (of the mask's) holding its first frame; then the first
 	/// frame of direction 0 decoded. 0x10 without an FLC, 7 without its
 	/// data, the sprites' errors, or whether a decode found no header.
-	pub fn attach(&mut self, es: &mut EngineState, flc: Option<FlcRef>, cache: u32) -> u32 {
+	pub fn init(&mut self, es: &mut EngineState, flc: Option<FlicAnimRef>, cache: u32) -> u32 {
 		let Some(flc) = flc else {
 			return 0x10;
 		};
 		if es.flcs[flc].data.is_none() {
 			return 7;
 		}
-		self.release(es);
+		self.close(es);
 		self.flc = Some(flc);
-		let header = Flc::header_of(es, flc);
+		let header = FlicAnim::header_of(es, flc);
 		let (width, height) = (u32::from(header.width), u32::from(header.height));
-		let result = self.sprite.create8(es, width, height);
+		let result = self.sprite.create_blank_8(es, width, height);
 		if result != 0 {
-			self.release(es);
+			self.close(es);
 			return result;
 		}
 		let main = &mut self.sprite;
@@ -865,21 +868,21 @@ impl FlcPlayer {
 					continue;
 				}
 				let frame = &mut self.cache.as_mut().expect("its cache")[i as usize];
-				let made = frame.create8(es, width, height);
+				let made = frame.create_blank_8(es, width, height);
 				if made != 0 {
-					self.release(es);
+					self.close(es);
 					return made;
 				}
 				frame.origin_x = i32::from(header.left);
 				frame.origin_y = i32::from(header.top);
 				frame.width = i32::from(header.sprite_width);
 				frame.height = i32::from(header.sprite_height);
-				if !self.decode(es, i, 0xffff_ffff, Some(i)) {
+				if !self.seek_anim(es, i, 0xffff_ffff, Some(i)) {
 					return 1;
 				}
 			}
 		}
-		u32::from(!self.decode(es, 0, 0xffff_ffff, None))
+		u32::from(!self.seek_anim(es, 0, 0xffff_ffff, None))
 	}
 }
 
@@ -891,7 +894,7 @@ mod tests {
 	fn constructed() {
 		let s = Sprite::new();
 		assert_eq!(s.vtable, civ3_base::vtable!(SPRITE_VTABLE));
-		let p = FlcPlayer::new();
+		let p = FlicSprite::new();
 		assert_eq!((p.direction, p.frame, p.sprite.vtable), (-1, 0, s.vtable));
 		assert_eq!(scaled_origin(-6, 3, 2), -9i32 as u32);
 	}

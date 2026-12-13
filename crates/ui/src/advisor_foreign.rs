@@ -2,15 +2,15 @@
 
 use civ3_base::layout::SavedRange;
 use civ3_base::{Fields, FixedString, saved};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_game::engine::dataio::DataIOBase;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::check_box::CheckBox;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
@@ -44,7 +44,7 @@ pub struct ForeignRecord {
 /// The record's block, from `mode` to `people`.
 pub const FOREIGN_BLOCK: SavedRange = saved!(ForeignRecord, "mode", "people");
 
-/// `civ3::ui::ForeignAdvisor` (vtable foreign_advisor_vtable, 0x0066c930;
+/// `ForeignWin` (vtable foreign_advisor_vtable, 0x0066c930;
 /// its surface's foreign_advisor_part_vtable, 0x0066c91c; its record's
 /// foreign_advisor_dataio_vtable, 0x0066c908), 0x9590 bytes: its advisor,
 /// its FAXX record as its second base, then its own fields.
@@ -52,7 +52,7 @@ pub const FOREIGN_BLOCK: SavedRange = saved!(ForeignRecord, "mode", "people");
 #[save(none)]
 pub struct ForeignAdvisor {
 	#[hash(skip)]
-	pub advisor: Advisor,
+	pub advisor: AdvisorChild,
 	/// 0x05b8
 	#[hash(skip)]
 	pub record: ForeignRecord,
@@ -63,7 +63,7 @@ pub struct ForeignAdvisor {
 	pub before_fonts: [u8; 0x35e8 - 0x34e5],
 	/// 0x35e8
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 3],
+	pub fonts: [Option<FontRef>; 3],
 	/// 0x35f4, of the heap
 	#[hash(skip)]
 	pub highlight: Option<SpriteRef>,
@@ -123,10 +123,10 @@ pub struct ForeignAdvisor {
 	pub more_civs_box: UiRect,
 	/// 0x38f0
 	#[hash(skip)]
-	pub more_civs_button: Embedded<Button>,
+	pub more_civs_button: Embedded<FlatButton>,
 	/// 0x3fc4
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x4698, the six relations' and the three trades'
 	#[hash(skip)]
 	pub check_boxes: [Embedded<CheckBox>; 9],
@@ -144,12 +144,12 @@ impl ForeignAdvisor {
 impl WindowClass for ForeignAdvisor {
 	const CLASS: ClassId = ClassId::ForeignAdvisor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let more_civs_button = windows.make::<Button>(es);
-		let close_button = windows.make::<Button>(es);
+		let more_civs_button = windows.make::<FlatButton>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let check_boxes = std::array::from_fn(|_| windows.make::<CheckBox>(es));
 		let deals_bar = windows.make::<ScrollBar>(es);
 		Self {
-			advisor: Advisor::zeroed(windows, es),
+			advisor: AdvisorChild::zeroed(windows, es),
 			record: ForeignRecord::default(),
 			labels: [FixedString::new(); 46],
 			first_input: 0,

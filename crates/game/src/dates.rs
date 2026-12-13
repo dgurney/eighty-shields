@@ -1,4 +1,4 @@
-//! The game's dates as texts (`game`'s Date): a date reset to the time
+//! The game's dates as texts (`game`'s GameDate): a date reset to the time
 //! scale's start, the time units a turn has come to, and a date's text, the
 //! year with its era and the month or week, or with the Mayan calendar the
 //! preferences' FDT asks for, its haab and tzolkin dates.
@@ -13,7 +13,7 @@ use civ3_base::{FixedString, original_offset, record_code};
 use crate::city::City;
 use crate::engine::dataio::{BlockOwner, DataIOBase, Error, copy_saved};
 use crate::engine::saved_fields::{read_saved_record_in, write_saved_record_in};
-use crate::game::{DATE_BLOCK, Date, DateAt, Game, clamp_int};
+use crate::game::{DATE_BLOCK, DateAt, Game, GameDate, clamp_int};
 use crate::image_strings::*;
 use crate::state::{Cx, GameState, labels};
 
@@ -124,7 +124,7 @@ impl DateAt {
 	}
 
 	/// The date itself.
-	pub fn date(self, gs: &mut GameState) -> &mut Date {
+	pub fn date(self, gs: &mut GameState) -> &mut GameDate {
 		match self {
 			DateAt::Game => &mut gs.game.date,
 			DateAt::PlagueStart => &mut gs.game.plague.start,
@@ -134,20 +134,20 @@ impl DateAt {
 	}
 }
 
-impl Date {
+impl GameDate {
 	/// A date at `place`, as `new` makes it for the place's owner and offset.
 	pub fn at(gs: &GameState, place: crate::engine::dataio::BlockBound) -> Self {
-		Date::new(gs, place.owner, place.offset)
+		GameDate::new(gs, place.owner, place.offset)
 	}
 
 	/// A date at the time scale's start (its constructor): its DataIO, then
 	/// `reset_to_start` for the object `owner` that holds it at `at`.
 	pub fn new(gs: &GameState, owner: BlockOwner, at: u32) -> Self {
-		let mut d = Date {
+		let mut d = GameDate {
 			io: DataIOBase::new(),
-			..Date::default()
+			..GameDate::default()
 		};
-		d.io.vtable = civ3_base::vtable!(DATE_VTABLE);
+		d.io.vtable = civ3_base::vtable!(GAME_DATE_VTABLE);
 		d.reset_to_start(gs, owner, at);
 		d
 	}
@@ -221,7 +221,7 @@ impl Date {
 		self.unit = setup.base_time_unit;
 		self.month = setup.start_month - 1;
 		self.week = setup.start_week - 1;
-		self.unknown_6c = 1;
+		self.date_marker = 1;
 		self.year = setup.start_year;
 	}
 
@@ -229,7 +229,7 @@ impl Date {
 	/// turn past its parts; `self` is unread. The units per turn
 	/// immediately follow the turn counts in the setup (0x009c4114 and
 	/// 0x009c4130).
-	pub fn units_at_turn(&mut self, gs: &GameState, mut turn: u32) -> i32 {
+	pub fn elapsed_time(&mut self, gs: &GameState, mut turn: u32) -> i32 {
 		let setup = &gs.scenario.game_setup;
 		let mut units: u32 = 0;
 		for (&n, &per_turn) in setup
@@ -250,11 +250,11 @@ impl Date {
 	/// The date at `turn` of a scale of weeks (0x005df080): the time scale's
 	/// weeks then, from the start's week, as weeks (from 0) of years of 52
 	/// from the start's year. Returns the week, from 1.
-	pub fn set_turn_weeks(&mut self, gs: &GameState, turn: u32) -> u32 {
+	pub fn week_at_turn(&mut self, gs: &GameState, turn: u32) -> u32 {
 		let setup = &gs.scenario.game_setup;
 		let (start_week, start_year) = (setup.start_week, setup.start_year);
 		let weeks = self
-			.units_at_turn(gs, turn)
+			.elapsed_time(gs, turn)
 			.wrapping_add(start_week)
 			.wrapping_sub(1);
 		self.year = start_year.wrapping_add(weeks / 52);
@@ -271,39 +271,39 @@ impl Date {
 /// original makes for any FDT but none). A label that the labels' table does not hold (check_ptr's
 /// null) leaves the text parameter, or the date's text, as it was, as the
 /// calls given null return 3.
-pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) {
+pub fn say_date(cx: &mut Cx<'_>, out: &mut [u8], d: &mut GameDate) {
 	let label = |cx: &Cx<'_>, offset: u32| labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec);
 	let year = if d.year == 0 { 1 } else { d.year };
 	civ3_engine::graphics::snippets::text_param_int(cx.es, 0, year.wrapping_abs());
 	if let Some(era) = label(cx, LABEL_BC + if year >= 0 { 4 } else { 0 }) {
 		civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &era, NONE, NONE);
 	}
-	let calendar = cx.gs.date_calendar;
+	let calendar = cx.gs.calendar_preference;
 	let mayan = calendar != 0;
 	// The haab and tzolkin dates in the original's buffer, empty for a date
 	// of another unit. The original formats the long count into the buffer
 	// first, which they overwrite.
 	let mut mayan_text = [0u8; 0x100];
-	if mayan && matches!(d.unit, Date::YEARS | Date::MONTHS) {
+	if mayan && matches!(d.unit, GameDate::YEARS | GameDate::MONTHS) {
 		let both: FixedString<0x108> = formatted(
 			source::STR_TWO_TEXTS,
 			&[
-				Arg::from(date_haab(year).view()),
-				Arg::from(date_tzolkin(year).view()),
+				Arg::from(mayan_haab(year).view()),
+				Arg::from(mayan_tzolkin(year).view()),
 			],
 		);
 		let n = both.view().len().min(mayan_text.len() - 1);
 		mayan_text[..n].copy_from_slice(&both.view()[..n]);
 	}
 	let text = match d.unit {
-		Date::YEARS => Some(LABEL_YEARS),
-		Date::MONTHS => {
+		GameDate::YEARS => Some(LABEL_YEARS),
+		GameDate::MONTHS => {
 			if let Some(month) = label(cx, LABEL_MONTH + 4 * d.month as u32) {
 				civ3_engine::graphics::snippets::text_param_string(cx.es, 1, &month, NONE, NONE);
 			}
 			Some(LABEL_MONTHS)
 		}
-		Date::WEEKS => {
+		GameDate::WEEKS => {
 			civ3_engine::graphics::snippets::text_param_int(cx.es, 1, d.week + 1);
 			Some(LABEL_WEEKS)
 		}
@@ -313,7 +313,7 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) {
 		cx.ui
 			.process_text_snippet(cx.gs, cx.es, &input, d.text.data_mut());
 	}
-	let from_mayan = mayan && d.unit != Date::WEEKS && (1..=4).contains(&calendar);
+	let from_mayan = mayan && d.unit != GameDate::WEEKS && (1..=4).contains(&calendar);
 	if from_mayan {
 		cstr::append(out, &mayan_text);
 	} else {
@@ -323,16 +323,16 @@ pub fn date_format(cx: &mut Cx<'_>, out: &mut [u8], d: &mut Date) {
 }
 
 /// The game's date appended to the engine's temporary string.
-pub fn date_append_text(cx: &mut Cx<'_>) {
+pub fn append_current_date(cx: &mut Cx<'_>) {
 	let mut out = *cx.es.temp_str;
-	date_format_current(cx, out.data_mut());
+	say_current_date(cx, out.data_mut());
 	*cx.es.temp_str = out;
 }
 
 /// The haab date of the year's first day: its day of the month and the
 /// month's name, its text (date_haab_text, which only the date's format
 /// reads).
-pub fn date_haab(year: i32) -> FixedString<0x104> {
+pub fn mayan_haab(year: i32) -> FixedString<0x104> {
 	let v = days_of(year);
 	let r = HAAB_DAY_OFFSET
 		.wrapping_add(v)
@@ -352,7 +352,7 @@ pub fn date_haab(year: i32) -> FixedString<0x104> {
 /// The tzolkin date of the year's first day: its number of 13 and its
 /// day's name of 20, its text (date_tzolkin_text, which only the date's
 /// format reads).
-pub fn date_tzolkin(year: i32) -> FixedString<0x108> {
+pub fn mayan_tzolkin(year: i32) -> FixedString<0x108> {
 	let d = days_of(year).wrapping_add(LONG_COUNT_START);
 	let number = TZOLKIN_NUMBER_OFFSET.wrapping_add(d).wrapping_sub(1) % TZOLKIN_NUMBERS + 1;
 	let name = clamp_int(
@@ -371,25 +371,25 @@ pub fn date_tzolkin(year: i32) -> FixedString<0x108> {
 
 /// The game's date at its turn: a date of the frame's, at the start,
 /// brought to the game's turn by its unit.
-pub fn current_date(gs: &GameState) -> Date {
-	let mut d = Date::new(gs, BlockOwner::Frame, 0);
+pub fn current_date(gs: &GameState) -> GameDate {
+	let mut d = GameDate::new(gs, BlockOwner::Frame, 0);
 	let turn = gs.game.turn;
 	let setup = &gs.scenario.game_setup;
 	let (month, year) = (setup.start_month, setup.start_year);
 	match d.unit {
-		Date::YEARS => {
-			d.year = d.units_at_turn(gs, turn as u32).wrapping_add(year);
+		GameDate::YEARS => {
+			d.year = d.elapsed_time(gs, turn as u32).wrapping_add(year);
 		}
-		Date::MONTHS => {
+		GameDate::MONTHS => {
 			let i = d
-				.units_at_turn(gs, turn as u32)
+				.elapsed_time(gs, turn as u32)
 				.wrapping_add(month)
 				.wrapping_sub(1);
 			d.month = i % 12;
 			d.year = (i / 12).wrapping_add(year);
 		}
-		Date::WEEKS => {
-			d.set_turn_weeks(gs, turn as u32);
+		GameDate::WEEKS => {
+			d.week_at_turn(gs, turn as u32);
 		}
 		_ => {}
 	}
@@ -398,7 +398,7 @@ pub fn current_date(gs: &GameState) -> Date {
 
 /// The text of the game's date into `out` (format_current(out)): the
 /// current date, formatted.
-pub fn date_format_current(cx: &mut Cx<'_>, out: &mut [u8]) {
+pub fn say_current_date(cx: &mut Cx<'_>, out: &mut [u8]) {
 	let mut d = current_date(cx.gs);
-	date_format(cx, out, &mut d);
+	say_date(cx, out, &mut d);
 }

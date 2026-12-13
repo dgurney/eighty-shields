@@ -5,60 +5,60 @@
 //! context of the states it is given and itself (`UiCx::new(gs, es, self)`),
 //! whose `rules()` lends them back to the rules. The window system's pumps
 //! and the engine's and rules' functions that the interface holds
-//! (`process_text_snippet`, `save_file_dialog`, `sound_set_up`) are their
+//! (`process_text_snippet`, `get_save_name`, `sound_set_up`) are their
 //! modules'.
 
 use civ3_base::arena::Arena;
 use civ3_engine::animation::AnimationRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::{TimerCallback, Word};
 use civ3_game::city::CityRef;
 use civ3_game::engine::dataio::DataIO;
-use civ3_game::new_game::CustomLeader;
-use civ3_game::player::TripleList;
+use civ3_game::new_game::CustomLeaderInfo;
+use civ3_game::player::OfferList;
 use civ3_game::state::GameState;
 use civ3_game::tile_effect::TileEffectRef;
 use civ3_game::unit::UnitRef;
 
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_domestic::DomesticAdvisor;
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_spaceship::Spaceship;
+use crate::advisor_spaceship::SpaceShipView;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::TechTree;
-use crate::advisors_form::AdvisorsForm;
-use crate::aerial_view::AerialView;
-use crate::animator_state::Animator;
+use crate::advisor_tree::TechChooser;
+use crate::advisors_form::AdvisorWindow;
+use crate::aerial_view::CityView;
+use crate::animator_state::ConsoleRender;
 
-use crate::city_form::CityForm;
+use crate::city_form::CityManagementWindow;
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
+use crate::context_menu::PullDown;
 use crate::controls::scroll_bar::{scroll_bar_defaults_large, scroll_bar_defaults_small};
-use crate::controls::window::{window_close, window_open, window_refresh};
-use crate::diplomacy_form::DiplomacyForm;
+use crate::controls::window::{window_hide, window_redraw, window_show};
+use crate::diplomacy_form::DiplomacyWindow;
+use crate::edit_group::EditGroupState;
 use crate::engine::dataio_classes::{TheConsoleRecord, TheForeignRecord};
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::window::window_helpers::jgl_surface_of;
 use crate::era_splash::EraSplash;
-use crate::file_browser::FileBrowser;
-use crate::file_window::FileWindow;
-use crate::history_book::HistoryBook;
+use crate::file_browser::FileWindow;
+use crate::file_window::AlphaSave;
+use crate::history_book::GreatBooksPopup;
 use crate::main::main_screen_revolution::show_picture;
-use crate::main_screen::{MainGui, MainScreen, NoticeAction};
-use crate::map_view::MapView;
-use crate::mp_setup_screen::MpSession;
+use crate::main_screen::{Console, GameInterface, NoticeAction};
+use crate::map_view::MiniMap;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::palace_view::PalaceView;
-use crate::picker::{Picker, PickerClass, PickerRef};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
 use crate::player_setup::PlayerSetup;
-use crate::popup::{GamePopup, Popup, PopupChoices};
+use crate::popup::{BasePopup, Dialogs, GamePopup};
 use crate::scenario_list::ScenarioScreen;
 use crate::state::{InterfaceState, UiCx};
-use crate::text_field_group::TextFieldGroupState;
 use crate::wonder_splash::WonderSplash;
 
 use civ3_game::interface::{
@@ -67,7 +67,7 @@ use civ3_game::interface::{
 };
 
 /// The main screen's and the turn window's state while a person of a
-/// hotseat game gives a password [guess]. The original asks jgl's IsRGB565
+/// hotseat game gives a password [guess]. The original asks `JGLSys::screen_mask`
 /// (slot 0xb4) before each window's state and doesn't use the answer,
 /// which is 0.
 const WINDOW_HIDDEN: u32 = 0x8000_0000;
@@ -104,38 +104,43 @@ impl InterfaceState {
 	/// The choices of a form's popup.
 	fn choices_of(&self, form: PopupForm) -> WindowId {
 		self.windows
-			.part::<Popup>(self.popup_of(form))
+			.part::<BasePopup>(self.popup_of(form))
 			.choices_storage
 			.id
 	}
 
-	fn screen(&self) -> &MainScreen {
-		self.windows.part::<MainScreen>(self.main_screen.id)
+	fn screen(&self) -> &Console {
+		self.windows.part::<Console>(self.console.id)
 	}
 
-	fn screen_mut(&mut self) -> &mut MainScreen {
-		self.windows.part_mut::<MainScreen>(self.main_screen.id)
+	fn screen_mut(&mut self) -> &mut Console {
+		self.windows.part_mut::<Console>(self.console.id)
 	}
 
 	/// Each screen's form, whose window is its first part.
 	fn form(&self, screen: Screen) -> WindowId {
 		match screen {
-			Screen::Main => self.main_screen.id,
-			Screen::MainGui => self.main_gui(),
-			Screen::City => self.city_form.id,
-			Screen::Diplomacy => self.diplomacy_form.id,
+			Screen::Console => self.console.id,
+			Screen::GameInterface => self.game_interface(),
+			Screen::City => self.city_management.id,
+			Screen::Diplomacy => self.diplomacy_window.id,
 			Screen::Advisors => self.advisors.id,
-			Screen::Aerial => self.aerial_view.id,
-			Screen::Spaceship => self.spaceship_screen.id,
+			Screen::CityView => self.city_view.id,
+			Screen::SpaceShipView => self.spaceship_screen.id,
 			// popup_form's, which gives the game's popup form.
 			Screen::Popup => self.popup_form.id,
-			Screen::BusyCursor => self.windows.part::<MainGui>(self.main_gui()).progress.id,
+			Screen::BusyCursor => {
+				self.windows
+					.part::<GameInterface>(self.game_interface())
+					.progress
+					.id
+			}
 		}
 	}
 }
 
 /// The research's list of techs.
-fn research_list(cx: &UiCx<'_>) -> PickerRef {
+fn research_list(cx: &UiCx<'_>) -> ComboBoxRef {
 	cx.ui
 		.research_list
 		.expect("the research's list is open while it chooses")
@@ -144,7 +149,7 @@ fn research_list(cx: &UiCx<'_>) -> PickerRef {
 /// The file window while a Save or Load dialog has it open.
 fn file_window(cx: &UiCx<'_>) -> WindowId {
 	cx.ui
-		.file_window
+		.alpha_save
 		.expect("the file window is open while a dialog runs")
 }
 
@@ -159,8 +164,8 @@ fn end_owned(cx: &mut UiCx<'_>, window: Option<WindowId>, destruct: fn(&mut UiCx
 
 /// The step of a long task's progress, each load followed by its step.
 fn step(cx: &mut UiCx<'_>) {
-	let gui = cx.ui.main_gui();
-	MainGui::log_progress(cx, gui, 1, None);
+	let gui = cx.ui.game_interface();
+	GameInterface::update_progress(cx, gui, 1, None);
 }
 
 impl Interface for InterfaceState {
@@ -205,7 +210,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn aerial_city(&self) -> Option<CityRef> {
-		self.windows.part::<AerialView>(self.aerial_view.id).city
+		self.windows.part::<CityView>(self.city_view.id).city
 	}
 
 	// ---------------------------------------------------- popups and screens
@@ -272,7 +277,7 @@ impl Interface for InterfaceState {
 	) -> i32 {
 		let popup = self.popup_of(form);
 		let cx = &mut UiCx::new(gs, es, self);
-		Popup::form_set_text(cx, popup, script, key, choice, field, flags, None)
+		BasePopup::form_set_text(cx, popup, script, key, choice, field, flags, None)
 	}
 
 	fn popup_base_text(
@@ -298,7 +303,7 @@ impl Interface for InterfaceState {
 	) -> i32 {
 		let popup = self.popup_of(form);
 		let cx = &mut UiCx::new(gs, es, self);
-		Popup::add_text(cx, popup, Some(text), first)
+		BasePopup::add_text(cx, popup, Some(text), first)
 	}
 
 	fn popup_add_choice(
@@ -311,7 +316,7 @@ impl Interface for InterfaceState {
 	) -> i32 {
 		let choices = self.choices_of(form);
 		let cx = &mut UiCx::new(gs, es, self);
-		PopupChoices::add_choice(cx, choices, Some(text), value)
+		Dialogs::add_choice(cx, choices, Some(text), value)
 	}
 
 	fn popup_add_field(
@@ -325,7 +330,7 @@ impl Interface for InterfaceState {
 	) {
 		let choices = self.choices_of(form);
 		let cx = &mut UiCx::new(gs, es, self);
-		TextFieldGroupState::add(cx, choices, Some(label), Some(text), size as u32);
+		EditGroupState::add_edit(cx, choices, Some(label), Some(text), size as u32);
 	}
 
 	fn popup_entered(
@@ -345,12 +350,12 @@ impl Interface for InterfaceState {
 		text: &[u8],
 	) {
 		let popup = self.popup_of(form);
-		Popup::set_title(&mut UiCx::new(gs, es, self), popup, Some(text));
+		BasePopup::set_title(&mut UiCx::new(gs, es, self), popup, Some(text));
 	}
 
 	fn popup_add_flags(&mut self, form: PopupForm, flags: u32) {
 		let popup = self.popup_of(form);
-		self.windows.part_mut::<Popup>(popup).flags |= flags;
+		self.windows.part_mut::<BasePopup>(popup).flags |= flags;
 	}
 
 	fn popup_sprite_picture(
@@ -373,7 +378,7 @@ impl Interface for InterfaceState {
 		picture: SpriteRef,
 	) {
 		let popup = self.popup_of(form);
-		Popup::drop_picture(&mut UiCx::new(gs, es, self), popup, picture);
+		BasePopup::drop_picture(&mut UiCx::new(gs, es, self), popup, picture);
 	}
 
 	fn tech_picture(
@@ -393,8 +398,8 @@ impl Interface for InterfaceState {
 
 	fn research_menu_open(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let menu = cx.ui.windows.make::<ContextMenu>(cx.es).id;
-		ContextMenu::construct(cx, menu);
+		let menu = cx.ui.windows.make::<PullDown>(cx.es).id;
+		PullDown::construct(cx, menu);
 		cx.ui.research_menu = Some(menu);
 	}
 
@@ -403,8 +408,8 @@ impl Interface for InterfaceState {
 		let list = cx
 			.ui
 			.windows
-			.make_picker(cx.es, PickerClass::CivilopediaPicker);
-		Picker::construct(cx, list);
+			.make_picker(cx.es, ComboBoxClass::LinkedComboBox);
+		ComboBox::construct(cx, list);
 		cx.ui.research_list = Some(list);
 	}
 
@@ -412,7 +417,7 @@ impl Interface for InterfaceState {
 		let menu = self
 			.research_menu
 			.expect("the research's menu is open while it chooses");
-		ContextMenu::create_menu(&mut UiCx::new(gs, es, self), menu, None);
+		PullDown::init(&mut UiCx::new(gs, es, self), menu, None);
 	}
 
 	fn research_list_first(
@@ -424,10 +429,10 @@ impl Interface for InterfaceState {
 	) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let list = research_list(cx);
-		let screen = cx.ui.main_screen.id;
-		Picker::set_parent(cx, list, Some(screen));
-		Picker::add(cx, list, Some(text), link);
-		Picker::select(cx, list, link);
+		let screen = cx.ui.console.id;
+		ComboBox::set_list_overlap(cx, list, Some(screen));
+		ComboBox::add_item(cx, list, Some(text), link);
+		ComboBox::set_selected_id(cx, list, link);
 		scroll_bar_defaults_small(cx);
 		civ3_engine::graphics::snippets::text_param_list(cx.es, 0, Some(list), link);
 	}
@@ -441,12 +446,12 @@ impl Interface for InterfaceState {
 	) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let list = research_list(cx);
-		Picker::add(cx, list, Some(text), link);
+		ComboBox::add_item(cx, list, Some(text), link);
 	}
 
 	fn research_list_chosen(&mut self, gs: &mut GameState, es: &mut EngineState) -> i32 {
 		let cx = &mut UiCx::new(gs, es, self);
-		let chosen = cx.ui.windows.pickers[research_list(cx)].picker.chosen;
+		let chosen = cx.ui.windows.pickers[research_list(cx)].picker.selected_id;
 		let civilopedia = cx.ui.civilopedia.id;
 		Civilopedia::link_record(cx, civilopedia, chosen)
 	}
@@ -454,7 +459,7 @@ impl Interface for InterfaceState {
 	fn research_list_close(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
 		if let Some(list) = cx.ui.research_list.take() {
-			Picker::destruct(cx, list);
+			ComboBox::destruct(cx, list);
 			cx.ui.windows.free_picker(cx.es, list);
 		}
 	}
@@ -462,7 +467,7 @@ impl Interface for InterfaceState {
 	fn research_menu_close(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let menu = cx.ui.research_menu.take();
-		end_owned(cx, menu, ContextMenu::destruct);
+		end_owned(cx, menu, PullDown::destruct);
 	}
 
 	fn popup_place(&mut self, gs: &mut GameState, es: &mut EngineState, form: PopupForm) {
@@ -499,7 +504,7 @@ impl Interface for InterfaceState {
 		kind: i32,
 	) {
 		let sprite = match picture {
-			PopupPicture::Embassy => self.city_icon_sprites[2],
+			PopupPicture::Embassy => self.espionage_icons[2],
 		};
 		let popup = self.popup_of(form);
 		show_picture(&mut UiCx::new(gs, es, self), popup, sprite, kind);
@@ -507,7 +512,7 @@ impl Interface for InterfaceState {
 
 	fn popup_show(&mut self, gs: &mut GameState, es: &mut EngineState, form: PopupForm) -> i32 {
 		let popup = self.popup_of(form);
-		Popup::show(&mut UiCx::new(gs, es, self), popup, 0, None)
+		BasePopup::exec(&mut UiCx::new(gs, es, self), popup, 0, None)
 	}
 
 	/// Either end is the popup's destructor, which the original calls or
@@ -554,7 +559,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn civilopedia_link(&self, record: i32, kind: i32) -> i32 {
-		Civilopedia::linked_entry(self, self.civilopedia.id, record, kind)
+		Civilopedia::entry_index(self, self.civilopedia.id, record, kind)
 	}
 
 	fn open_civilopedia(
@@ -565,22 +570,27 @@ impl Interface for InterfaceState {
 		remember: bool,
 	) {
 		let civilopedia = self.civilopedia.id;
-		Civilopedia::open_entry(&mut UiCx::new(gs, es, self), civilopedia, key, remember);
+		Civilopedia::view_entry_by_key(&mut UiCx::new(gs, es, self), civilopedia, key, remember);
 	}
 
 	fn open_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: CityRef, opener: i32) {
-		let form = self.city_form.id;
-		CityForm::show(&mut UiCx::new(gs, es, self), form, Some(city), opener);
+		let form = self.city_management.id;
+		CityManagementWindow::show_city_management(
+			&mut UiCx::new(gs, es, self),
+			form,
+			Some(city),
+			opener,
+		);
 	}
 
 	fn open_advisor(&mut self, gs: &mut GameState, es: &mut EngineState, advisor: i32) {
 		let advisors = self.advisors.id;
-		AdvisorsForm::open_advisor(&mut UiCx::new(gs, es, self), advisors, advisor);
+		AdvisorWindow::open_advisor(&mut UiCx::new(gs, es, self), advisors, advisor);
 	}
 
 	fn open_espionage(&mut self, gs: &mut GameState, es: &mut EngineState, row: i32) {
-		let screen = self.espionage_screen.id;
-		EspionageState::open_on(&mut UiCx::new(gs, es, self), screen, row);
+		let screen = self.espionage_window.id;
+		EspionageWindow::open_on(&mut UiCx::new(gs, es, self), screen, row);
 	}
 
 	fn diplomacy(
@@ -593,11 +603,11 @@ impl Interface for InterfaceState {
 		no_audience: u8,
 		meeting: u8,
 		their_proposal: u8,
-		our_offers: Option<&mut TripleList>,
-		their_offers: Option<&mut TripleList>,
+		our_offers: Option<&mut OfferList>,
+		their_offers: Option<&mut OfferList>,
 	) {
-		let form = self.diplomacy_form.id;
-		DiplomacyForm::do_diplomacy(
+		let form = self.diplomacy_window.id;
+		DiplomacyWindow::start_diplomacy(
 			&mut UiCx::new(gs, es, self),
 			form,
 			message,
@@ -612,7 +622,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, u: UnitRef, leader: bool) {
-		MainScreen::name_unit(&mut UiCx::new(gs, es, self), u, leader);
+		Console::name_unit(&mut UiCx::new(gs, es, self), u, leader);
 	}
 
 	fn confirm_population_unit(
@@ -622,7 +632,7 @@ impl Interface for InterfaceState {
 		r#type: i32,
 		city: CityRef,
 	) -> i32 {
-		MainScreen::confirm_population_unit(&mut UiCx::new(gs, es, self), r#type, city)
+		Console::ask_abandon_city(&mut UiCx::new(gs, es, self), r#type, city)
 	}
 
 	fn choose_build(
@@ -663,25 +673,25 @@ impl Interface for InterfaceState {
 		city: CityRef,
 		building: i32,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::needs_improvement(&mut UiCx::new(gs, es, self), screen, city, building);
+		let screen = self.console.id;
+		Console::warn_population_limit(&mut UiCx::new(gs, es, self), screen, city, building);
 	}
 
 	fn in_diplomacy(&self) -> bool {
 		self.windows
-			.part::<DiplomacyForm>(self.diplomacy_form.id)
+			.part::<DiplomacyWindow>(self.diplomacy_window.id)
 			.is_open
 			!= 0
 	}
 
 	fn era_splash(&mut self, gs: &mut GameState, es: &mut EngineState, era: i32) {
 		let splash = self.era_splash.id;
-		EraSplash::show(&mut UiCx::new(gs, es, self), splash, era);
+		EraSplash::show_splash(&mut UiCx::new(gs, es, self), splash, era);
 	}
 
 	fn new_government_available(&mut self, gs: &mut GameState, es: &mut EngineState, tech: i32) {
-		let screen = self.main_screen.id;
-		MainScreen::new_government_available(&mut UiCx::new(gs, es, self), screen, tech);
+		let screen = self.console.id;
+		Console::new_government_available(&mut UiCx::new(gs, es, self), screen, tech);
 	}
 
 	fn palace_view(&mut self, gs: &mut GameState, es: &mut EngineState, palace: i32) {
@@ -711,13 +721,13 @@ impl Interface for InterfaceState {
 		gs: &mut GameState,
 		es: &mut EngineState,
 		civs: &mut [i32],
-		leader: &mut CustomLeader,
+		leader: &mut CustomLeaderInfo,
 		new_game: bool,
 	) -> (i32, bool) {
 		let setup = self
 			.player_setup_screen
 			.expect("the player setup is open while it runs");
-		PlayerSetup::run_setup(
+		PlayerSetup::show(
 			&mut UiCx::new(gs, es, self),
 			setup,
 			civs,
@@ -734,21 +744,21 @@ impl Interface for InterfaceState {
 
 	fn file_window_open(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let window = cx.ui.windows.make::<FileWindow>(cx.es).id;
-		FileWindow::construct(cx, window);
-		cx.ui.file_window = Some(window);
+		let window = cx.ui.windows.make::<AlphaSave>(cx.es).id;
+		AlphaSave::construct(cx, window);
+		cx.ui.alpha_save = Some(window);
 	}
 
 	fn file_window_create(&mut self, gs: &mut GameState, es: &mut EngineState, caption: u32) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let window = file_window(cx);
-		FileWindow::create_titled(cx, window, caption);
+		AlphaSave::create_titled(cx, window, caption);
 	}
 
 	fn file_window_set_file(&mut self, gs: &mut GameState, es: &mut EngineState, path: &[u8]) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let window = file_window(cx);
-		FileBrowser::set_file(cx, window, Some(path));
+		FileWindow::set_file(cx, window, Some(path));
 	}
 
 	fn file_window_add_extension(
@@ -759,7 +769,7 @@ impl Interface for InterfaceState {
 	) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let window = file_window(cx);
-		FileBrowser::add_extension(cx, window, Some(extension));
+		FileWindow::add_extension(cx, window, Some(extension));
 	}
 
 	fn file_window_choose(
@@ -771,24 +781,24 @@ impl Interface for InterfaceState {
 		let cx = &mut UiCx::new(gs, es, self);
 		let window = file_window(cx);
 		if save {
-			FileWindow::save(cx, window)
+			AlphaSave::save(cx, window)
 		} else {
-			FileWindow::load(cx, window)
+			AlphaSave::load(cx, window)
 		}
 	}
 
 	fn file_window_reset(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let window = file_window(cx);
-		Form::reset_form(cx, window);
+		GraphicWindow::close(cx, window);
 	}
 
 	/// Each end is the window's destructor, which the load's cancel, the
 	/// save and the load inline as far as differing parts of it.
 	fn file_window_close(&mut self, gs: &mut GameState, es: &mut EngineState, _how: FileWindowEnd) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let window = cx.ui.file_window.take();
-		end_owned(cx, window, FileWindow::destruct);
+		let window = cx.ui.alpha_save.take();
+		end_owned(cx, window, AlphaSave::destruct);
 	}
 
 	fn in_game(&self, gs: &GameState) -> bool {
@@ -797,21 +807,21 @@ impl Interface for InterfaceState {
 
 	fn lay_out_loaded_views(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let gui = cx.ui.main_gui();
+		let gui = cx.ui.game_interface();
 		let advisors = cx.ui.advisors.id;
-		MapView::lay_out(cx, gui, -1, -1, 1);
-		MainGui::log_progress(cx, gui, 1, None);
-		MapView::update(cx, gui);
-		MainGui::log_progress(cx, gui, 1, None);
-		MapView::lay_out(cx, advisors, 0x12c, 0x91, 1);
-		MainGui::log_progress(cx, gui, 1, None);
-		MapView::update(cx, advisors);
-		MainGui::log_progress(cx, gui, 1, None);
+		MiniMap::init(cx, gui, -1, -1, 1);
+		GameInterface::update_progress(cx, gui, 1, None);
+		MiniMap::map_update(cx, gui);
+		GameInterface::update_progress(cx, gui, 1, None);
+		MiniMap::init(cx, advisors, 0x12c, 0x91, 1);
+		GameInterface::update_progress(cx, gui, 1, None);
+		MiniMap::map_update(cx, advisors);
+		GameInterface::update_progress(cx, gui, 1, None);
 	}
 
-	fn victory_movie(&mut self, gs: &mut GameState, es: &mut EngineState, race: bool) {
-		let screen = self.main_screen.id;
-		MainScreen::victory_movie(&mut UiCx::new(gs, es, self), screen, u8::from(race));
+	fn play_end(&mut self, gs: &mut GameState, es: &mut EngineState, space_race: bool) {
+		let screen = self.console.id;
+		Console::play_end(&mut UiCx::new(gs, es, self), screen, u8::from(space_race));
 	}
 
 	fn popup_player_list(&mut self, list: i32) {
@@ -829,8 +839,8 @@ impl Interface for InterfaceState {
 		key: &[u8],
 		pause: i32,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::map_message(&mut UiCx::new(gs, es, self), screen, x, y, key, pause);
+		let screen = self.console.id;
+		Console::set_message(&mut UiCx::new(gs, es, self), screen, x, y, key, pause);
 	}
 
 	/// A notice's click: the advisor that the summary opens, or nothing.
@@ -843,27 +853,27 @@ impl Interface for InterfaceState {
 	) {
 		let call = match action {
 			RulesNoticeAction::None => None,
-			RulesNoticeAction::CultureAdvisor => Some(NoticeAction::SummaryOpenCultureAdvisor),
-			RulesNoticeAction::ForeignAdvisor => Some(NoticeAction::SummaryOpenForeignAdvisor),
+			RulesNoticeAction::CultureAdvisor => Some(NoticeAction::TravelersReport),
+			RulesNoticeAction::ForeignAdvisor => Some(NoticeAction::CivDestroyed),
 		};
-		let gui = self.main_gui();
-		MainGui::show_notice(&mut UiCx::new(gs, es, self), gui, key, call);
+		let gui = self.game_interface();
+		GameInterface::show_advisor_message(&mut UiCx::new(gs, es, self), gui, key, call);
 	}
 
-	fn wonder_started(
+	fn show_traveler_report(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		player: i32,
 		building: i32,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::wonder_started(&mut UiCx::new(gs, es, self), screen, player, building);
+		let screen = self.console.id;
+		Console::show_traveler_report(&mut UiCx::new(gs, es, self), screen, player, building);
 	}
 
 	fn log(&mut self, gs: &mut GameState, es: &mut EngineState, text: &[u8], x: i32, y: i32) {
-		let gui = self.main_gui();
-		MainGui::log_add(&mut UiCx::new(gs, es, self), gui, text, x, y);
+		let gui = self.game_interface();
+		GameInterface::add_message(&mut UiCx::new(gs, es, self), gui, text, x, y);
 	}
 
 	fn hut_message(
@@ -878,8 +888,8 @@ impl Interface for InterfaceState {
 		value: HutValue<'_>,
 		extra: i32,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::hut_message(
+		let screen = self.console.id;
+		Console::hut_message(
 			&mut UiCx::new(gs, es, self),
 			screen,
 			player,
@@ -899,44 +909,47 @@ impl Interface for InterfaceState {
 		city: CityRef,
 		deferred: bool,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::disorder_report(&mut UiCx::new(gs, es, self), screen, city, deferred);
+		let screen = self.console.id;
+		Console::disorder_report(&mut UiCx::new(gs, es, self), screen, city, deferred);
 	}
 
 	fn civ_destroyed(&mut self, gs: &mut GameState, es: &mut EngineState, dead: i32, killer: i32) {
-		let screen = self.main_screen.id;
-		MainScreen::civ_destroyed(&mut UiCx::new(gs, es, self), screen, dead, killer);
+		let screen = self.console.id;
+		Console::report_player_elimination(&mut UiCx::new(gs, es, self), screen, dead, killer);
 	}
 
 	fn busy(&self) -> bool {
-		self.windows.part::<MainGui>(self.main_gui()).progress_open != 0
+		self.windows
+			.part::<GameInterface>(self.game_interface())
+			.progress_open
+			!= 0
 	}
 
 	fn progress_begin(&mut self, gs: &mut GameState, es: &mut EngineState, steps: u32) {
-		let gui = self.main_gui();
-		MainGui::log_begin_progress(&mut UiCx::new(gs, es, self), gui, steps, 1, None);
+		let gui = self.game_interface();
+		GameInterface::begin_progress(&mut UiCx::new(gs, es, self), gui, steps, 1, None);
 	}
 
 	/// The rules give the original's null text as an empty one.
 	fn progress(&mut self, gs: &mut GameState, es: &mut EngineState, step: u32, text: &[u8]) {
-		let gui = self.main_gui();
+		let gui = self.game_interface();
 		let text = (!text.is_empty()).then_some(text);
-		MainGui::log_progress(&mut UiCx::new(gs, es, self), gui, step, text);
+		GameInterface::update_progress(&mut UiCx::new(gs, es, self), gui, step, text);
 	}
 
 	/// As the original inlines it: the cursor of the busy cursor's form put
 	/// back where it is up or shown, then the form reset.
 	fn end_busy(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let gui = cx.ui.main_gui();
-		let progress = cx.ui.windows.part::<MainGui>(gui).progress.id;
-		let busy = cx.ui.windows.part::<MainGui>(gui).progress_open;
+		let gui = cx.ui.game_interface();
+		let progress = cx.ui.windows.part::<GameInterface>(gui).progress.id;
+		let busy = cx.ui.windows.part::<GameInterface>(gui).progress_open;
 		if busy != 0 || Window::shown(cx, progress) != 0 {
-			let cursor = cx.ui.windows.part::<MainGui>(gui).saved_cursor;
+			let cursor = cx.ui.windows.part::<GameInterface>(gui).saved_cursor;
 			civ3_window::input::set_cursor(cursor);
-			cx.ui.windows.part_mut::<MainGui>(gui).progress_open = 0;
+			cx.ui.windows.part_mut::<GameInterface>(gui).progress_open = 0;
 		}
-		Form::reset_form(cx, progress);
+		GraphicWindow::close(cx, progress);
 	}
 
 	// -------------------------------------------------------------- redraws
@@ -961,18 +974,21 @@ impl Interface for InterfaceState {
 		y: i32,
 		level: i32,
 	) {
-		let gui = self.main_gui();
-		MapView::refresh_at(&mut UiCx::new(gs, es, self), gui, x, y, level);
+		let gui = self.game_interface();
+		MiniMap::update_territory(&mut UiCx::new(gs, es, self), gui, x, y, level);
 	}
 
 	fn redraw_all_tiles(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let gui = self.main_gui();
-		MapView::redraw_tiles(&mut UiCx::new(gs, es, self), gui, 1);
+		let gui = self.game_interface();
+		MiniMap::update_all_fog(&mut UiCx::new(gs, es, self), gui, 1);
 	}
 
-	fn refresh_map_view(&mut self, bits: u32) {
-		let gui = self.main_gui();
-		self.windows.part_mut::<MainGui>(gui).navigator.laid_out |= bits;
+	fn refresh_minimap(&mut self, bits: u32) {
+		let gui = self.game_interface();
+		self.windows
+			.part_mut::<GameInterface>(gui)
+			.navigator
+			.laid_out |= bits;
 	}
 
 	fn remove_tile_effect(
@@ -981,7 +997,7 @@ impl Interface for InterfaceState {
 		es: &mut EngineState,
 		effect: TileEffectRef,
 	) {
-		Animator::remove_animation(&mut UiCx::new(gs, es, self), effect, true);
+		ConsoleRender::remove_animation(&mut UiCx::new(gs, es, self), effect, true);
 	}
 
 	fn redraw_tile(&mut self, x: i32, y: i32) {
@@ -989,13 +1005,13 @@ impl Interface for InterfaceState {
 	}
 
 	fn redraw_explored_tile(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32) {
-		let screen = self.main_screen.id;
-		MainScreen::redraw_explored_tile(&mut UiCx::new(gs, es, self), screen, x, y);
+		let screen = self.console.id;
+		Console::redraw_explored_tile(&mut UiCx::new(gs, es, self), screen, x, y);
 	}
 
 	fn draw_tile(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32) {
-		let screen = self.main_screen.id;
-		MainScreen::draw_tile(&mut UiCx::new(gs, es, self), screen, x, y);
+		let screen = self.console.id;
+		Console::draw_tile(&mut UiCx::new(gs, es, self), screen, x, y);
 	}
 
 	fn extend_dirty(&mut self, x: i32, y: i32) {
@@ -1004,33 +1020,39 @@ impl Interface for InterfaceState {
 
 	fn refresh(&mut self, gs: &mut GameState, es: &mut EngineState, screen: Screen) {
 		let form = self.form(screen);
-		window_refresh(&mut UiCx::new(gs, es, self), form);
+		window_redraw(&mut UiCx::new(gs, es, self), form);
 	}
 
 	fn city_changed(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		if cx.ui.windows.part::<CityForm>(cx.ui.city_form.id).is_open != 0 {
-			let form = cx.ui.city_form.id;
-			CityForm::redraw(cx, form);
+		if cx
+			.ui
+			.windows
+			.part::<CityManagementWindow>(cx.ui.city_management.id)
+			.is_open
+			!= 0
+		{
+			let form = cx.ui.city_management.id;
+			CityManagementWindow::redraw(cx, form);
 		}
 	}
 
 	fn city_drafted(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let form = cx.ui.city_form.id;
+		let form = cx.ui.city_management.id;
 		if Window::shown(cx, form) != 0 {
-			CityForm::after_draft(cx, form);
+			CityManagementWindow::update_draft(cx, form);
 		}
 	}
 
 	fn spaceship_changed(&mut self, gs: &mut GameState, es: &mut EngineState, locked: bool) {
 		let screen = self.spaceship_screen.id;
-		Spaceship::update(&mut UiCx::new(gs, es, self), screen, u8::from(locked));
+		SpaceShipView::update(&mut UiCx::new(gs, es, self), screen, u8::from(locked));
 	}
 
 	fn show_tile(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32) -> bool {
-		let screen = self.main_screen.id;
-		MainScreen::show_tile(&mut UiCx::new(gs, es, self), screen, x, y)
+		let screen = self.console.id;
+		Console::show_tile(&mut UiCx::new(gs, es, self), screen, x, y)
 	}
 
 	fn center_on(
@@ -1042,8 +1064,8 @@ impl Interface for InterfaceState {
 		force: i32,
 		always: bool,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::center_on(
+		let screen = self.console.id;
+		Console::center_on(
 			&mut UiCx::new(gs, es, self),
 			screen,
 			x,
@@ -1054,9 +1076,9 @@ impl Interface for InterfaceState {
 	}
 
 	fn scroll_back(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let screen = self.main_screen.id;
+		let screen = self.console.id;
 		let (x, y) = (self.screen().scroll_x, self.screen().scroll_y);
-		MainScreen::scroll_to(&mut UiCx::new(gs, es, self), screen, x, y, 1);
+		Console::set_scroll_position(&mut UiCx::new(gs, es, self), screen, x, y, 1);
 	}
 
 	fn select_unit(
@@ -1066,8 +1088,8 @@ impl Interface for InterfaceState {
 		unit: Option<UnitRef>,
 		regroup: u32,
 	) {
-		let screen = self.main_screen.id;
-		MainScreen::select_unit(&mut UiCx::new(gs, es, self), screen, unit, regroup);
+		let screen = self.console.id;
+		Console::set_active_unit(&mut UiCx::new(gs, es, self), screen, unit, regroup);
 	}
 
 	fn new_selectable_unit(
@@ -1094,27 +1116,27 @@ impl Interface for InterfaceState {
 		kind: i32,
 		pump: bool,
 	) {
-		Animator::play_unit(&mut UiCx::new(gs, es, self), u, kind, u8::from(pump));
+		ConsoleRender::wait_draw_unit(&mut UiCx::new(gs, es, self), u, kind, u8::from(pump));
 	}
 
 	fn run_animations(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		Animator::run(&mut UiCx::new(gs, es, self));
+		ConsoleRender::update_states(&mut UiCx::new(gs, es, self));
 	}
 
 	fn wait(&mut self, gs: &mut GameState, es: &mut EngineState, ms: i32, pump: bool) {
-		Animator::wait(&mut UiCx::new(gs, es, self), ms, u8::from(pump));
+		ConsoleRender::wait_draw(&mut UiCx::new(gs, es, self), ms, u8::from(pump));
 	}
 
 	fn collect_units(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		Animator::collect_units(&mut UiCx::new(gs, es, self));
+		ConsoleRender::update_visible_units(&mut UiCx::new(gs, es, self));
 	}
 
 	fn add_moving(&mut self, u: UnitRef) -> i32 {
-		self.animator_mut().add_moving(u)
+		self.animator_mut().add_moving_unit(u)
 	}
 
 	fn drop_moving(&mut self, u: UnitRef) {
-		self.animator_mut().drop_unit(u);
+		self.animator_mut().remove_moving_unit(u);
 	}
 
 	fn forget_unit(&mut self, gs: &mut GameState, u: UnitRef) {
@@ -1139,7 +1161,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn end_shown_battle(&mut self) {
-		self.screen_mut().unknown_4e94 = 1;
+		self.screen_mut().battle_just_ended = 1;
 		self.show_battle(false);
 	}
 
@@ -1165,11 +1187,11 @@ impl Interface for InterfaceState {
 	}
 
 	fn update_animations(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		Animator::update(&mut UiCx::new(gs, es, self));
+		ConsoleRender::update_frame(&mut UiCx::new(gs, es, self));
 	}
 
 	fn end_moves(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		Animator::end_moves(&mut UiCx::new(gs, es, self));
+		ConsoleRender::update_moving_units(&mut UiCx::new(gs, es, self));
 	}
 
 	fn toggle_shaking(&mut self) {
@@ -1183,16 +1205,11 @@ impl Interface for InterfaceState {
 
 	/// The battle's frame surface, made with the window system's event sink
 	/// (`UiCx`), which its tables' timers pump.
-	fn frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState) -> Surface {
-		Surface::new(&mut UiCx::new(gs, es, self))
+	fn frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState) -> Buffer {
+		Buffer::new(&mut UiCx::new(gs, es, self))
 	}
 
-	fn end_frame_surface(
-		&mut self,
-		gs: &mut GameState,
-		es: &mut EngineState,
-		mut surface: Surface,
-	) {
+	fn end_frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState, mut surface: Buffer) {
 		surface.destruct(&mut UiCx::new(gs, es, self));
 	}
 
@@ -1200,7 +1217,7 @@ impl Interface for InterfaceState {
 
 	fn front_end(&mut self, gs: &mut GameState, es: &mut EngineState, loaded: bool) -> i32 {
 		gs.no_game_running = 1;
-		crate::screens::front_end::game_start(&mut UiCx::new(gs, es, self), u8::from(loaded))
+		crate::screens::front_end::top_menu(&mut UiCx::new(gs, es, self), u8::from(loaded))
 	}
 
 	fn game_running(&mut self, gs: &mut GameState, _es: &mut EngineState) {
@@ -1208,52 +1225,49 @@ impl Interface for InterfaceState {
 	}
 
 	fn start_turns(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let screen = self.main_screen.id;
-		MainScreen::start_turns(&mut UiCx::new(gs, es, self), screen);
+		let screen = self.console.id;
+		Console::start_turns(&mut UiCx::new(gs, es, self), screen);
 	}
 
 	fn lay_out_advisor_map(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let advisors = self.advisors.id;
-		MapView::lay_out(&mut UiCx::new(gs, es, self), advisors, 0x12c, 0x91, 1);
+		MiniMap::init(&mut UiCx::new(gs, es, self), advisors, 0x12c, 0x91, 1);
 	}
 
 	fn history_book_start(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let book = self.history_book.id;
-		HistoryBook::start(&mut UiCx::new(gs, es, self), book);
+		let book = self.great_books_popup.id;
+		GreatBooksPopup::start(&mut UiCx::new(gs, es, self), book);
 	}
 
 	fn show_main_screen(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
+		let screen = cx.ui.console.id;
 		let turn_window = cx.ui.turn_window();
-		let gui = cx.ui.main_gui();
-		window_open(cx, turn_window, 0);
-		Form::clear(cx, screen, WINDOW_HIDDEN);
-		MainGui::start(cx, gui);
+		let gui = cx.ui.game_interface();
+		window_show(cx, turn_window, 0);
+		GraphicWindow::fill(cx, screen, WINDOW_HIDDEN);
+		GameInterface::init(cx, gui);
 		let selected = cx.ui.screen().current_unit_holder.current_unit;
 		if let Some(selected) = selected {
 			let (ux, uy) = (cx.gs.units[selected].x, cx.gs.units[selected].y);
-			MainScreen::center_on(cx, screen, ux, uy, 0, 0);
+			Console::center_on(cx, screen, ux, uy, 0, 0);
 		} else {
-			MainScreen::center_on(cx, screen, x, y, 0, 0);
+			Console::center_on(cx, screen, x, y, 0, 0);
 		}
 	}
 
 	fn debug_start(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let screen = self.main_screen.id;
-		MainScreen::debug_start(&mut UiCx::new(gs, es, self), screen);
+		let screen = self.console.id;
+		Console::debug_start(&mut UiCx::new(gs, es, self), screen);
 	}
 
 	fn start_turn_timer(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
+		let screen = cx.ui.console.id;
 		crate::engine::window::event_sink::set_timer(
 			cx,
-			crate::engine::window::event_sink::TimerAt::Window(
-				screen,
-				MainScreen::TURN_TIMER_OFFSET,
-			),
-			TimerCallback::MainScreenTimerTick,
+			crate::engine::window::event_sink::TimerAt::Window(screen, Console::TURN_TIMER_OFFSET),
+			TimerCallback::ConsoleTimerTick,
 			Word::Window(screen),
 			30000,
 			5,
@@ -1262,11 +1276,11 @@ impl Interface for InterfaceState {
 
 	fn stop_turn_timer(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
+		let screen = cx.ui.console.id;
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 			ui.windows
-				.part_mut::<MainScreen>(screen)
+				.part_mut::<Console>(screen)
 				.turn_timer
 				.stop(graphics, calls);
 		});
@@ -1281,34 +1295,34 @@ impl Interface for InterfaceState {
 	}
 
 	fn history_book(&mut self, gs: &mut GameState, es: &mut EngineState, era: i32) {
-		let book = self.history_book.id;
-		HistoryBook::turn(&mut UiCx::new(gs, es, self), book, era);
+		let book = self.great_books_popup.id;
+		GreatBooksPopup::turn(&mut UiCx::new(gs, es, self), book, era);
 	}
 
 	fn hide_main(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
+		let screen = cx.ui.console.id;
 		let turn_window = cx.ui.turn_window();
-		let gui = cx.ui.main_gui();
-		Form::clear(cx, screen, WINDOW_HIDDEN);
-		Form::clear(cx, turn_window, WINDOW_HIDDEN);
-		MainGui::close_gui(cx, gui, 0);
+		let gui = cx.ui.game_interface();
+		GraphicWindow::fill(cx, screen, WINDOW_HIDDEN);
+		GraphicWindow::fill(cx, turn_window, WINDOW_HIDDEN);
+		GameInterface::hide_interface(cx, gui, 0);
 	}
 
 	fn end_messages(&mut self) {
-		Animator::end_messages(self.screen_mut());
+		ConsoleRender::remove_all_console_messages(self.screen_mut());
 	}
 
 	/// The person's screens: the map's view, the main screen, the turn's
 	/// panels, and the log, opened or (the first time) refreshed.
 	fn show_turn_screens(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
-		let gui = cx.ui.main_gui();
-		MapView::update(cx, gui);
-		window_refresh(cx, screen);
+		let screen = cx.ui.console.id;
+		let gui = cx.ui.game_interface();
+		MiniMap::map_update(cx, gui);
+		window_redraw(cx, screen);
 		let panels = {
-			let g = cx.ui.windows.part::<MainGui>(gui);
+			let g = cx.ui.windows.part::<GameInterface>(gui);
 			[
 				g.civilopedia_button.id,
 				g.menu_button.id,
@@ -1316,25 +1330,25 @@ impl Interface for InterfaceState {
 			]
 		};
 		for panel in panels {
-			crate::dispatch::open(cx, panel, 0);
+			crate::dispatch::show(cx, panel, 0);
 		}
-		if cx.ui.windows.part::<MainGui>(gui).open == 0 {
-			cx.ui.windows.part_mut::<MainGui>(gui).open = 1;
-			crate::dispatch::refresh(cx, gui);
+		if cx.ui.windows.part::<GameInterface>(gui).open == 0 {
+			cx.ui.windows.part_mut::<GameInterface>(gui).open = 1;
+			crate::dispatch::redraw(cx, gui);
 		} else {
-			window_open(cx, gui, 0);
+			window_show(cx, gui, 0);
 		}
 	}
 
 	fn end_human_turn(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let screen = self.main_screen.id;
-		MainScreen::end_human_turn(&mut UiCx::new(gs, es, self), screen);
+		let screen = self.console.id;
+		Console::end_human_turn(&mut UiCx::new(gs, es, self), screen);
 	}
 
 	fn skip_if_sitting_out(&mut self, gs: &mut GameState, es: &mut EngineState, player: i32) {
 		let cx = &mut UiCx::new(gs, es, self);
-		if MainScreen::player_sits_out(cx, player) != 0 {
-			MainScreen::skip_units(cx, player);
+		if Console::player_sits_out(cx, player) != 0 {
+			Console::skip_units(cx, player);
 		}
 	}
 
@@ -1350,15 +1364,15 @@ impl Interface for InterfaceState {
 	/// surface's colour (0xff without one) and closed.
 	fn leave_main(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let gui = cx.ui.main_gui();
-		MainGui::close_gui(cx, gui, 1);
+		let gui = cx.ui.game_interface();
+		GameInterface::hide_interface(cx, gui, 1);
 		let turn_window = cx.ui.turn_window();
 		let state = match jgl_surface_of(cx, crate::engine::form::SurfaceAt::Form(turn_window)) {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 			None => 0xff,
 		};
-		Form::clear(cx, turn_window, state);
-		window_close(cx, turn_window);
+		GraphicWindow::fill(cx, turn_window, state);
+		window_hide(cx, turn_window);
 	}
 
 	fn console_record(&mut self) -> Box<dyn DataIO> {
@@ -1386,7 +1400,7 @@ impl Interface for InterfaceState {
 	}
 
 	fn set_tech_tree_theft(&mut self, thief: i32, victim: i32) {
-		let tree = self.windows.part_mut::<TechTree>(self.tech_tree.id);
+		let tree = self.windows.part_mut::<TechChooser>(self.tech_chooser.id);
 		tree.thief = thief;
 		tree.shown_player = victim as u32;
 	}
@@ -1398,7 +1412,7 @@ impl Interface for InterfaceState {
 	// ------------------------------------------------- the game's lifecycle
 
 	fn send_session_setup(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		MpSession::send_game_setup(&mut UiCx::new(gs, es, self));
+		NetSetupWindow::send_game_setup(&mut UiCx::new(gs, es, self));
 	}
 
 	fn start_fonts(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -1409,8 +1423,8 @@ impl Interface for InterfaceState {
 		crate::screens::screens_start_up::screens_start_up(&mut UiCx::new(gs, es, self));
 	}
 
-	fn start_up_advisor_words(&mut self) {
-		crate::screens::screens_start_up::advisor_words_start_up(self);
+	fn start_up_advisor_ai(&mut self) {
+		crate::screens::screens_start_up::advisor_ai_start_up(self);
 	}
 
 	/// Each load followed by its step of the load's progress.
@@ -1418,24 +1432,24 @@ impl Interface for InterfaceState {
 		let cx = &mut UiCx::new(gs, es, self);
 		crate::art::scenario_art::unit_art_load_palettes(cx);
 		step(cx);
-		crate::art::interface_art::interface_load_art(cx);
+		crate::art::interface_art::load_misc_sprites(cx);
 		step(cx);
-		crate::art::scenario_art::CitizenArts::load(cx);
+		crate::art::scenario_art::CitizenArts::load_resources(cx);
 		step(cx);
-		let _screen = cx.ui.main_screen.id;
-		MainScreen::load_leaders(cx);
+		let _screen = cx.ui.console.id;
+		Console::load_leaders(cx);
 		step(cx);
-		let city_form = cx.ui.city_form.id;
-		CityForm::load_art(cx, city_form);
+		let city_form = cx.ui.city_management.id;
+		CityManagementWindow::load_resources(cx, city_form);
 		step(cx);
 		let advisors = cx.ui.advisors.id;
-		AdvisorsForm::load_all(cx, advisors);
+		AdvisorWindow::load_all(cx, advisors);
 		step(cx);
-		let diplomacy = cx.ui.diplomacy_form.id;
-		DiplomacyForm::load_tables(cx, diplomacy);
+		let diplomacy = cx.ui.diplomacy_window.id;
+		DiplomacyWindow::load_tables(cx, diplomacy);
 		step(cx);
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::read(
+		Civilopedia::init(
 			cx,
 			civilopedia,
 			civ3_base::literals::source::STR_CIVILOPEDIA_FILE,
@@ -1443,11 +1457,11 @@ impl Interface for InterfaceState {
 			keep,
 		);
 		step(cx);
-		let book = cx.ui.history_book.id;
-		HistoryBook::load_art(cx, book);
+		let book = cx.ui.great_books_popup.id;
+		GreatBooksPopup::load_art(cx, book);
 		step(cx);
-		let gui = cx.ui.main_gui();
-		MainGui::load_art(cx, gui);
+		let gui = cx.ui.game_interface();
+		GameInterface::load_resources(cx, gui);
 		step(cx);
 	}
 
@@ -1456,20 +1470,20 @@ impl Interface for InterfaceState {
 	fn free_scenario_art(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
 		let advisors = cx.ui.advisors.id;
-		AdvisorsForm::free_art(cx, advisors);
+		AdvisorWindow::free_art(cx, advisors);
 		let palace = cx.ui.palace_view.id;
-		Form::reset_form(cx, palace);
+		GraphicWindow::close(cx, palace);
 		let civilopedia = cx.ui.civilopedia.id;
 		Civilopedia::clear(cx, civilopedia);
 		civ3_game::engine::text::text_fields::text_labels_free(cx.gs);
 		cx.es.text_buffer.clear();
-		let aerial = cx.ui.aerial_view.id;
-		AerialView::free_art(cx, aerial);
+		let aerial = cx.ui.city_view.id;
+		CityView::free_art(cx, aerial);
 		crate::art::scenario_art_free::interface_art_free(cx);
-		crate::art::interface_art::improvement_art_free(cx);
+		crate::art::interface_art::unload_building_icons(cx);
 		crate::art::scenario_art_free::combo_art_free(cx);
-		let screen = cx.ui.main_screen.id;
-		MainScreen::save_scroll_speed(cx, screen);
+		let screen = cx.ui.console.id;
+		Console::save_scroll_speed(cx, screen);
 	}
 
 	fn map_renderer_end(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -1479,7 +1493,7 @@ impl Interface for InterfaceState {
 	fn construct_map_renderer(
 		&mut self,
 		es: &mut EngineState,
-		renderer: &mut civ3_game::engine::map_renderer::MapRenderer,
+		renderer: &mut civ3_game::engine::map_renderer::Civ3Painter,
 	) {
 		crate::map::map_renderer::construct(es, renderer);
 	}
@@ -1491,8 +1505,8 @@ impl Interface for InterfaceState {
 
 	fn reset_screens(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let diplomacy = cx.ui.diplomacy_form.id;
-		DiplomacyForm::reset_form(cx, diplomacy);
+		let diplomacy = cx.ui.diplomacy_window.id;
+		DiplomacyWindow::reset_form(cx, diplomacy);
 		let domestic = cx.ui.domestic_advisor.id;
 		DomesticAdvisor::reset_for_game(cx, domestic);
 		let trade = cx.ui.trade_advisor.id;
@@ -1522,7 +1536,7 @@ impl Interface for InterfaceState {
 			.ui
 			.scenario_screen
 			.expect("the scenario screen is open while a load runs it");
-		ScenarioScreen::run_screen(cx, screen);
+		ScenarioScreen::show(cx, screen);
 		cx.ui
 			.windows
 			.part::<ScenarioScreen>(screen)
@@ -1546,15 +1560,15 @@ impl Interface for InterfaceState {
 	}
 
 	fn new_game(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		let screen = self.main_screen.id;
-		MainScreen::new_game(&mut UiCx::new(gs, es, self), screen);
+		let screen = self.console.id;
+		Console::new_game(&mut UiCx::new(gs, es, self), screen);
 	}
 
 	fn reset_main_screen(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		let cx = &mut UiCx::new(gs, es, self);
-		let screen = cx.ui.main_screen.id;
+		let screen = cx.ui.console.id;
 		cx.ui.screen_mut().site_unit = -1;
-		MainScreen::reset_units(cx, screen);
+		Console::reset_units(cx, screen);
 		cx.ui.screen_mut().dirty_area = [-1; 4];
 	}
 
@@ -1568,8 +1582,8 @@ impl Interface for InterfaceState {
 		crate::engine::window::message_pump::pump_messages(&mut UiCx::new(gs, es, self));
 	}
 
-	fn pump_messages_idle(&mut self, gs: &mut GameState, es: &mut EngineState) {
-		crate::engine::window::message_pump::pump_messages_idle(&mut UiCx::new(gs, es, self));
+	fn do_all_tasks(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::engine::window::message_pump::do_all_tasks(&mut UiCx::new(gs, es, self));
 	}
 
 	fn pump_keyboard(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -1606,14 +1620,14 @@ impl Interface for InterfaceState {
 		)
 	}
 
-	fn save_file_dialog(
+	fn get_save_name(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		out: &mut [u8],
 		_unread: u32,
 	) -> i32 {
-		i32::from(crate::game::save::save_dialogs::save_file_dialog(
+		i32::from(crate::game::save::save_dialogs::get_save_name(
 			&mut UiCx::new(gs, es, self),
 			out,
 		))

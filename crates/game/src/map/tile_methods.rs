@@ -12,13 +12,13 @@
 
 use civ3_base::vtable;
 
-use crate::biq::terrain::Terrain;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::city::City;
-use crate::map::{Map, Tile, TileRef, map};
+use crate::map::{Civ3World, Tile, TileRef, map};
+use crate::path_manager::PathManager;
 use crate::state::{Cx, GameState, find_city};
 use crate::tile::{MapBuildingRef, improvement as tile};
-use crate::trade_net::TradeNet;
 
 /// No coordinates, for the flag methods: nothing on the map's display to
 /// update.
@@ -31,9 +31,8 @@ const BASE_SHIFT: u32 = 8;
 // The features of the rivers, of a landmark, a pine forest and a snowcap.
 const RIVER_FEATURES: u32 = 0x0F00_0000;
 const LANDMARK_FEATURE: u32 = 1 << 29;
-const PINE_FEATURE: u32 = 1 << 21;
+const EVERGREEN_FEATURE: u32 = 1 << 21;
 const SNOW_FEATURE: u32 = 1 << 20;
-const FEATURE_19_BIT: u32 = 1 << 19;
 // The overlays that a fortress or a barricade, an airfield, a radar tower
 // and an outpost keep; each excludes the others, and the last three the
 // first two.
@@ -43,7 +42,7 @@ const KEEPS_WITH_RADAR: u32 = 0x4FFF_FFEF;
 const KEEPS_WITH_OUTPOST: u32 = 0x8FFF_FFEF;
 /// The barbarian tribe that a camp gets [guess: the barbarians'].
 const CAMP_TRIBE: i16 = 0x4b;
-/// The tiles around (x, y) that the tile's set_terrain_at redraws: the tile
+/// The tiles around (x, y) that the tile's change_terrain redraws: the tile
 /// and its first two rings.
 const REDRAWN_TILES: i32 = 25;
 // The tiles of a city's area, and the overlays a city's yields count:
@@ -106,7 +105,7 @@ fn drop_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u
 /// The trade network told of a road's change at (x, y) [guess: it updates
 /// the routes there].
 fn road_changed(cx: &mut Cx<'_>, x: i32, y: i32) {
-	TradeNet::road_changed(cx, x, y);
+	PathManager::modify_road_net(cx, x, y);
 }
 
 /// The city whose area the tile is in, recomputed, and its method 0x38.
@@ -114,29 +113,29 @@ fn recompute_area(gs: &mut GameState, t: TileRef) {
 	let Some(city) = find_city(gs, i32::from(gs.tiles[t].city_area)) else {
 		return;
 	};
-	City::recompute_yields_and_happiness(gs, city);
-	City::assign_citizens(gs, city, false);
+	City::city_yield(gs, city);
+	City::ai_employ_citizens(gs, city, false);
 }
 
 /// The owner of the object with the id in a list of the colonies, airbases,
 /// radar towers or outposts, or -1.
-fn building_owner_in(
+fn satellite_owner_in(
 	gs: &GameState,
-	list: &crate::id_list::IdList<MapBuildingRef>,
+	list: &crate::trash_array::TrashArray<MapBuildingRef>,
 	id: i16,
 ) -> i32 {
 	list.object(i32::from(id))
 		.map_or(-1, |b| i32::from(gs.map_buildings[b].owner()))
 }
 
-/// The TERR record of the terrain (terrain_rule_70 and 74), by the map's
+/// The TERR record used for worker jobs and pollution, by the map's
 /// record lookup, whose class the original reads before it asks for the
 /// terrain. A tile's terrain is one of the scenario's records: the BIQ's
 /// and the save's tile readers refuse others, and the setters take the
 /// game's own types.
-fn terrain_record<'a>(gs: &'a GameState, t: &Tile) -> &'a Terrain {
+fn terrain_record<'a>(gs: &'a GameState, t: &Tile) -> &'a TerrainInfo {
 	let lookup = gs.scenario.map.capture_scenario_record();
-	let record = lookup.index(gs, Terrain::TAG, t.terrain_type());
+	let record = lookup.index(gs, TerrainInfo::TAG, t.terrain_type());
 	crate::state::scenario::terrain(gs, record.expect("the map's record lookup's terrain"))
 }
 
@@ -155,8 +154,8 @@ fn or_base(t: &Tile, r#type: i32) -> i32 {
 fn terrain_value(
 	gs: &GameState,
 	t: &Tile,
-	plain: fn(&Terrain) -> i32,
-	landmark: fn(&Terrain) -> i32,
+	plain: fn(&TerrainInfo) -> i32,
+	landmark: fn(&TerrainInfo) -> i32,
 ) -> i32 {
 	let is_landmark = t.is_landmark() != 0;
 	let rec = crate::state::scenario::terrain(gs, t.terrain_type());
@@ -197,7 +196,7 @@ pub(crate) fn set_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#typ
 	put_flags(c, t, Tile::TERRAIN, (r#type as u32) << TYPE_SHIFT);
 }
 
-fn remove_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
+fn reset_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
 	c.gs().tiles[t].rivers = 0;
 	drop_flags(c, t, Tile::FEATURES, RIVER_FEATURES);
 	if c.gs().tiles[t].terrain_type() == Tile::FLOOD_PLAIN {
@@ -210,7 +209,7 @@ fn remove_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
 /// a land base other than desert and the others are on grassland; water is
 /// on its own base. The base map's call to tell its display of the change
 /// does nothing.
-pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
+pub(crate) fn base_change_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 	if r#type == Tile::DESERT && c.gs().tiles[t].has_river() {
 		set_terrain_in(c, t, Tile::FLOOD_PLAIN);
 		set_land_base_in(c, t, r#type);
@@ -240,10 +239,14 @@ pub(crate) fn base_set_terrain_at_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRe
 
 /// The old format's terrain types are mapped in the order coast, volcano and
 /// marsh, each test of the type it has after the one before.
-pub(crate) fn upgrade_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, old_format: bool) {
+pub(crate) fn convert_old_bit_data_in<C: TileCalls + ?Sized>(
+	c: &mut C,
+	t: TileRef,
+	old_format: bool,
+) {
 	let version = c.gs().tiles[t].version;
 	if version < 5 {
-		c.gs().tiles[t].unknown_34 = 0;
+		c.gs().tiles[t].volcano_state = 0;
 	}
 	if old_format || version < 4 {
 		let old = c.gs().tiles[t].old_flags;
@@ -272,21 +275,21 @@ pub(crate) fn upgrade_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, old_forma
 
 impl Tile {
 	/// Whether the vtable is the tile's, whose slots override the base's.
-	fn is_tile(&self) -> bool {
+	fn is_civ3_tile(&self) -> bool {
 		self.vtable == vtable!(TILE_VTABLE)
 	}
 
-	/// The rivers' bits of `mask` cleared, and remove_river once none is left.
+	/// The rivers' bits of `mask` cleared, and reset_river once none is left.
 	pub fn clear_rivers(cx: &mut Cx<'_>, tile: TileRef, mask: u8) {
 		let t = &mut cx.gs.tiles[tile];
 		t.rivers &= !mask;
 		if t.rivers == 0 {
-			Tile::remove_river(cx, tile);
+			Tile::reset_river(cx, tile);
 		}
 	}
 
-	pub fn set_art(&mut self, v: i32) {
-		self.art = v;
+	pub fn set_art_vert(&mut self, v: i32) {
+		self.art_vert = v;
 	}
 
 	/// Rivers added, and a desert made a flood plain.
@@ -300,7 +303,7 @@ impl Tile {
 
 	/// Bits 8 to 11 of the terrain.
 	pub fn base_terrain(&self) -> i32 {
-		(self.terrain_flags() >> BASE_SHIFT & 0xF) as i32
+		(self.terrain_bits() >> BASE_SHIFT & 0xF) as i32
 	}
 
 	/// Clearing a road clears the railroad too. `kind` is one of the three
@@ -314,31 +317,31 @@ impl Tile {
 		}
 	}
 
-	pub fn art(&self) -> i32 {
-		self.art
+	pub fn art_vert(&self) -> i32 {
+		self.art_vert
 	}
 
 	/// The renderer forwards the whole result to the camp slot
-	/// (MapRenderer::draw_buildings).
-	pub fn barbarian_tribe(&self) -> u32 {
-		i32::from(self.barbarian_tribe) as u32
+	/// (Civ3Painter::draw_buildings).
+	pub fn barbarian_camp_id(&self) -> u32 {
+		i32::from(self.barbarian_camp_id) as u32
 	}
 
-	pub fn building(&self) -> i16 {
-		self.building
+	pub fn satellite_index(&self) -> i16 {
+		self.satellite_index
 	}
 
 	/// city_dword forwards the upper bytes with its answer in al (ai_units).
-	pub fn city(&self) -> u32 {
-		i32::from(self.city) as u32
+	pub fn city_index(&self) -> u32 {
+		i32::from(self.city_index) as u32
 	}
 
 	pub fn features(&self) -> u32 {
 		self.flags[Tile::FEATURES]
 	}
 
-	pub fn landmass(&self) -> i16 {
-		self.landmass
+	pub fn continent(&self) -> i16 {
+		self.continent
 	}
 
 	pub fn base_get_overlays(&self) -> u32 {
@@ -353,12 +356,12 @@ impl Tile {
 		self.territory
 	}
 
-	pub fn unknown_24(&self) -> i32 {
-		self.unknown_24
+	pub fn ruins(&self) -> i32 {
+		self.ruins
 	}
 
-	pub fn unknown_34(&self) -> i32 {
-		self.unknown_34
+	pub fn volcano_state(&self) -> i32 {
+		self.volcano_state
 	}
 
 	pub fn victory_location(&self) -> i16 {
@@ -370,24 +373,24 @@ impl Tile {
 	}
 
 	/// building is not -1.
-	pub fn has_building(&self) -> bool {
-		self.building() != -1
+	pub fn has_satellite(&self) -> bool {
+		self.satellite_index() != -1
 	}
 
-	pub fn has_camp(&self, player: u32) -> bool {
+	pub fn has_barbarian_camp(&self, player: u32) -> bool {
 		overlay_bit(self, player, Tile::CAMP)
 	}
 
-	pub fn has_feature_15(&self) -> bool {
-		feature_bit(self, 1 << 15)
+	pub fn is_initially_revealed(&self) -> bool {
+		feature_bit(self, Tile::INITIALLY_REVEALED)
 	}
 
-	pub fn has_feature_16(&self) -> bool {
-		feature_bit(self, 1 << 16)
+	pub fn has_bonus_shield(&self) -> bool {
+		feature_bit(self, Tile::BONUS_SHIELD)
 	}
 
-	pub fn has_feature_19(&self) -> bool {
-		feature_bit(self, FEATURE_19_BIT)
+	pub fn has_start_location(&self) -> bool {
+		feature_bit(self, Tile::START_LOCATION)
 	}
 
 	pub fn has_fortress(&self, player: u32) -> bool {
@@ -406,7 +409,7 @@ impl Tile {
 		overlay_bit(self, player, Tile::MINE)
 	}
 
-	pub fn has_pollution_or_craters(&self, player: u32) -> bool {
+	pub fn can_be_cleaned_up(&self, player: u32) -> bool {
 		self.has_pollution(player) || self.has_craters(player)
 	}
 
@@ -447,7 +450,7 @@ impl Tile {
 	}
 
 	/// Bit 23 of the features: a tile without which its landmass would fall
-	/// apart (Map::mark_chokepoints), which the AI asks of city sites and its
+	/// apart (Civ3World::find_choke_points), which the AI asks of city sites and its
 	/// ships and units.
 	pub fn is_chokepoint(&self) -> bool {
 		feature_bit(self, 1 << 23)
@@ -462,11 +465,11 @@ impl Tile {
 		u32::from(feature_bit(self, LANDMARK_FEATURE))
 	}
 
-	pub fn is_pine_forest(&self) -> bool {
-		self.terrain_type() == Tile::FOREST && feature_bit(self, PINE_FEATURE)
+	pub fn is_evergreen_forest(&self) -> bool {
+		self.terrain_type() == Tile::FOREST && feature_bit(self, EVERGREEN_FEATURE)
 	}
 
-	pub fn is_snowcapped(&self) -> bool {
+	pub fn is_snowy_mountain(&self) -> bool {
 		self.terrain_type() == Tile::MOUNTAINS && feature_bit(self, SNOW_FEATURE)
 	}
 
@@ -476,8 +479,8 @@ impl Tile {
 	}
 
 	/// No rivers nor their features, and a flood plain made desert.
-	pub fn remove_river(cx: &mut Cx<'_>, tile: TileRef) {
-		remove_river_in(cx, tile);
+	pub fn reset_river(cx: &mut Cx<'_>, tile: TileRef) {
+		reset_river_in(cx, tile);
 	}
 
 	/// The base's scalar deleting destructor, whose destructor is the
@@ -489,24 +492,24 @@ impl Tile {
 		}
 	}
 
-	pub fn set_barbarian_tribe(&mut self, v: i16) {
-		self.barbarian_tribe = v;
+	pub fn set_barbarian_camp_id(&mut self, v: i16) {
+		self.barbarian_camp_id = v;
 	}
 
-	/// A building that is not -1 sets unknown_24 to 0 too.
-	pub fn set_building(&mut self, v: i16) {
+	/// A building that is not -1 sets ruins to 0 too.
+	pub fn set_satellite_index(&mut self, v: i16) {
 		if v != -1 {
-			self.unknown_24 = 0;
+			self.ruins = 0;
 		}
-		self.building = v;
+		self.satellite_index = v;
 	}
 
-	/// A city that is not -1 sets unknown_24 to 0 too.
-	pub fn set_city(&mut self, v: i16) {
+	/// A city that is not -1 sets ruins to 0 too.
+	pub fn set_city_index(&mut self, v: i16) {
 		if v != -1 {
-			self.unknown_24 = 0;
+			self.ruins = 0;
 		}
-		self.city = v;
+		self.city_index = v;
 	}
 
 	/// Setting an overlay sets or clears those it goes with or excludes.
@@ -540,10 +543,10 @@ impl Tile {
 			*f &= KEEPS_WITH_OUTPOST;
 		}
 		if mask & Tile::CAMP != 0 {
-			t.unknown_24 = 0;
+			t.ruins = 0;
 		}
 		if mask & Tile::GOODY_HUT != 0 {
-			t.unknown_24 = 0;
+			t.ruins = 0;
 		}
 	}
 
@@ -562,16 +565,16 @@ impl Tile {
 		};
 	}
 
-	pub fn set_landmass(&mut self, v: i16) {
-		self.landmass = v;
+	pub fn set_continent(&mut self, v: i16) {
+		self.continent = v;
 	}
 
 	pub fn base_set_resource(gs: &mut GameState, tile: TileRef, v: i32) {
 		gs.tiles[tile].resource = v;
 	}
 
-	/// set_stage stores 0 for any value outside 2..4.
-	pub fn set_stage(&mut self, v: i32) {
+	/// set_version stores 0 for any value outside 2..4.
+	pub fn set_version(&mut self, v: i32) {
 		self.version = if (2..=4).contains(&v) { v as i8 } else { 0 };
 	}
 
@@ -584,16 +587,16 @@ impl Tile {
 		self.territory = player;
 	}
 
-	pub fn set_unit(&mut self, v: i32) {
-		self.unit = v;
+	pub fn set_stack_index(&mut self, v: i32) {
+		self.stack_index = v;
 	}
 
-	pub fn set_unknown_24(&mut self, v: i32) {
-		self.unknown_24 = v;
+	pub fn set_ruins(&mut self, v: i32) {
+		self.ruins = v;
 	}
 
-	pub fn set_unknown_34(&mut self, v: i32) {
-		self.unknown_34 = v;
+	pub fn set_volcano_state(&mut self, v: i32) {
+		self.volcano_state = v;
 	}
 
 	pub fn set_victory_location(&mut self, v: i16) {
@@ -605,17 +608,16 @@ impl Tile {
 		set_water_base_in(cx, tile, r#type);
 	}
 
-	pub fn terrain_flags(&self) -> u32 {
+	pub fn terrain_bits(&self) -> u32 {
 		self.flags[Tile::TERRAIN]
 	}
 
-	/// The terrain that its terrain's worker job (TERR worker_job) makes of it,
-	/// the map's of that job [likely]; the base terrain for Tile::any. -1
-	/// without a job.
+	/// Resolve the TERR worker job through the map's job table. A job that
+	/// restores the base terrain depends on the tile beneath the overlay.
 	///
 	/// A job past the map's 13, which an edited TERR record gives, is none
 	/// as -1 is, where the original reads past the map's jobs.
-	pub fn terrain_rule_70(&self, gs: &GameState) -> i32 {
+	pub fn terrain_after_worker_job(&self, gs: &GameState) -> i32 {
 		let job = terrain_record(gs, self).worker_job;
 		if job == -1 {
 			return -1;
@@ -623,24 +625,24 @@ impl Tile {
 		let Some(job) = gs.scenario.map.jobs.get(job as u32 as usize) else {
 			return -1;
 		};
-		or_base(self, job.changes_terrain)
+		or_base(self, job.terrain_change_to)
 	}
 
 	/// Its pollution's terrain (TERR pollution_effect), as the record has it.
-	pub fn terrain_rule_74(&self, gs: &GameState) -> i32 {
+	pub fn terrain_after_pollution(&self, gs: &GameState) -> i32 {
 		or_base(self, terrain_record(gs, self).pollution_effect)
 	}
 
 	/// Bits 12 to 15 of the terrain.
 	pub fn terrain_type(&self) -> i32 {
-		(self.terrain_flags() >> TYPE_SHIFT & 0xF) as i32
+		(self.terrain_bits() >> TYPE_SHIFT & 0xF) as i32
 	}
 
 	/// After reading a record of an older version (a scenario's old format with
 	/// `old_format`): flags split from old_flags, the terrain types of the old
 	/// format mapped to today's, and the version today's.
-	pub fn upgrade(cx: &mut Cx<'_>, tile: TileRef, old_format: bool) {
-		upgrade_in(cx, tile, old_format);
+	pub fn convert_old_bit_data(cx: &mut Cx<'_>, tile: TileRef, old_format: bool) {
+		convert_old_bit_data_in(cx, tile, old_format);
 	}
 
 	pub fn has_valid_terrain(&self, terrain_count: i32) -> bool {
@@ -651,23 +653,23 @@ impl Tile {
 	/// The owner of the building on it, or -1: the list of the building's
 	/// kind, by the first of its has_ methods that is true; has_colony asks
 	/// them again.
-	pub fn building_owner(&self, gs: &GameState) -> i32 {
+	pub fn satellite_owner(&self, gs: &GameState) -> i32 {
 		// The base's own answers -1.
-		if !self.is_tile() || !self.has_building() {
+		if !self.is_civ3_tile() || !self.has_satellite() {
 			return -1;
 		}
-		let id = self.building();
+		let id = self.satellite_index();
 		if self.has_airfield(0) {
-			return building_owner_in(gs, &gs.airbase_list, id);
+			return satellite_owner_in(gs, &gs.airbase_list, id);
 		}
 		if self.has_radar(0) {
-			return building_owner_in(gs, &gs.radar_tower_list, id);
+			return satellite_owner_in(gs, &gs.radar_tower_list, id);
 		}
 		if self.has_outpost(0) {
-			return building_owner_in(gs, &gs.outpost_list, id);
+			return satellite_owner_in(gs, &gs.outpost_list, id);
 		}
 		if self.has_colony() {
-			building_owner_in(gs, &gs.colony_list, id)
+			satellite_owner_in(gs, &gs.colony_list, id)
 		} else {
 			-1
 		}
@@ -675,8 +677,8 @@ impl Tile {
 
 	/// The owner of the city on it, or -1; the base's own answers -1.
 	pub fn city_owner(&self, gs: &GameState) -> i32 {
-		let id = i32::from(self.city() as i16);
-		if !self.is_tile() || id == -1 {
+		let id = i32::from(self.city_index() as i16);
+		if !self.is_civ3_tile() || id == -1 {
 			return -1;
 		}
 		find_city(gs, id).map_or(-1, |city| i32::from(gs.cities[city].owner))
@@ -687,7 +689,7 @@ impl Tile {
 	/// recomputed, and for pollution, at (x, y) on the map, the cities of the
 	/// tiles around recomputed.
 	pub fn clear_flags(cx: &mut Cx<'_>, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
-		if !cx.gs.tiles[tile].is_tile() {
+		if !cx.gs.tiles[tile].is_civ3_tile() {
 			return Tile::base_clear_flags(cx.gs, tile, kind, mask);
 		}
 		let road_removed = kind == Tile::OVERLAYS as i32
@@ -714,8 +716,8 @@ impl Tile {
 			let Some(city) = map::city_at(cx.gs, nx, ny) else {
 				continue;
 			};
-			City::recompute_yields_and_happiness(cx.gs, city);
-			City::assign_citizens(cx.gs, city, false);
+			City::city_yield(cx.gs, city);
+			City::ai_employ_citizens(cx.gs, city, false);
 		}
 	}
 
@@ -726,7 +728,7 @@ impl Tile {
 	/// of 32 or more (a player's id from a save's LEAD record,
 	/// `crate::ai::player_ai`'s overlays(p->id)).
 	pub fn overlays(&self, player: u32) -> u32 {
-		if !self.is_tile() {
+		if !self.is_civ3_tile() {
 			return self.base_get_overlays();
 		}
 		let p = player as u8;
@@ -740,7 +742,7 @@ impl Tile {
 	/// None on a city's or a colony's tile whose owner lacks the tech of the
 	/// railroad's worker job; otherwise the base's.
 	pub fn has_railroad(&self, gs: &GameState, player: u32) -> bool {
-		if self.is_tile() && !self.owner_has_job_tech(gs, WorkerJob::RAILROAD) {
+		if self.is_civ3_tile() && !self.owner_has_job_tech(gs, TerraformImprovement::RAILROAD) {
 			return false;
 		}
 		self.base_has_railroad(player)
@@ -749,7 +751,7 @@ impl Tile {
 	/// None on a city's or a colony's tile whose owner lacks the tech of the
 	/// road's worker job; otherwise the base's.
 	pub fn has_road(&self, gs: &GameState, player: u32) -> bool {
-		if self.is_tile() && !self.owner_has_job_tech(gs, WorkerJob::ROAD) {
+		if self.is_civ3_tile() && !self.owner_has_job_tech(gs, TerraformImprovement::ROAD) {
 			return false;
 		}
 		self.base_has_road(player)
@@ -761,7 +763,7 @@ impl Tile {
 		let owner = if self.has_city() {
 			self.city_owner(gs)
 		} else if self.has_colony() {
-			self.building_owner(gs)
+			self.satellite_owner(gs)
 		} else {
 			-1
 		};
@@ -779,7 +781,7 @@ impl Tile {
 		else {
 			return true;
 		};
-		crate::player::Player::has_tech(gs, owner, job.required_tech)
+		crate::player::Leader::has_tech(gs, owner, job.required_tech)
 	}
 
 	/// The tile's scalar deleting destructor: its destructor, and where
@@ -796,7 +798,7 @@ impl Tile {
 	/// yields count recomputes the city whose area the tile is in, and of
 	/// pollution the city there stops working the tile once it is polluted.
 	pub fn set_flags(cx: &mut Cx<'_>, tile: TileRef, kind: i32, mask: u32, x: i32, y: i32) {
-		if !cx.gs.tiles[tile].is_tile() {
+		if !cx.gs.tiles[tile].is_civ3_tile() {
 			return Tile::base_set_flags(cx.gs, tile, kind, mask);
 		}
 		let road_added = kind == Tile::OVERLAYS as i32
@@ -816,19 +818,19 @@ impl Tile {
 		let Some(city) = find_city(gs, i32::from(gs.tiles[tile].city_area)) else {
 			return;
 		};
-		City::recompute_yields_and_happiness(gs, city);
+		City::city_yield(gs, city);
 		let (cx_, cy) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		let n = gs
 			.scenario
 			.map
 			.neighbor_index(cx_, cy, x, y, CITY_AREA_TILES);
-		City::stop_working_tile(gs, city, n);
-		City::assign_citizens(gs, city, false);
+		City::remove_working_tile(gs, city, n);
+		City::ai_employ_citizens(gs, city, false);
 	}
 
 	/// The base's, then the city whose area it is in recomputed.
 	pub fn set_resource(gs: &mut GameState, tile: TileRef, v: i32) {
-		if !gs.tiles[tile].is_tile() {
+		if !gs.tiles[tile].is_civ3_tile() {
 			return Tile::base_set_resource(gs, tile, v);
 		}
 		Tile::base_set_resource(gs, tile, v);
@@ -838,16 +840,16 @@ impl Tile {
 	/// The base's, then the city whose area it is in recomputed and the map's
 	/// tiles around (x, y) redrawn: those of neighbor_offset, wrapped once
 	/// where the map wraps.
-	pub fn set_terrain_at(cx: &mut Cx<'_>, tile: TileRef, r#type: i32, x: i32, y: i32) {
-		let is_tile = cx.gs.tiles[tile].is_tile();
-		base_set_terrain_at_in(cx, tile, r#type);
-		if !is_tile {
+	pub fn change_terrain(cx: &mut Cx<'_>, tile: TileRef, r#type: i32, x: i32, y: i32) {
+		let is_civ3_tile = cx.gs.tiles[tile].is_civ3_tile();
+		base_change_terrain_in(cx, tile, r#type);
+		if !is_civ3_tile {
 			return;
 		}
 		let gs = &mut *cx.gs;
 		if let Some(city) = find_city(gs, i32::from(gs.tiles[tile].city_area)) {
-			City::recompute_yields_and_happiness(gs, city);
-			City::assign_citizens(gs, city, false);
+			City::city_yield(gs, city);
+			City::ai_employ_citizens(gs, city, false);
 		}
 		if !gs.scenario.map.in_bounds(x, y) {
 			return;
@@ -857,14 +859,13 @@ impl Tile {
 			let m = &gs.scenario.map;
 			let (nx, ny) = (m.wrap_x(dx + x), m.wrap_y(dy + y));
 			if m.in_bounds(nx, ny) {
-				Map::refresh_tile(gs, nx, ny);
+				Civ3World::refresh_tile(gs, nx, ny);
 			}
 		}
 	}
 
-	/// The version where it is 2 to 4 (set_stage's), else 0 [what for: not
-	/// known].
-	pub fn stage(&self) -> i32 {
+	/// Tile record versions 2 through 4 are valid. Other versions read as 0.
+	pub fn version(&self) -> i32 {
 		let v = self.version;
 		if (2..=4).contains(&v) {
 			i32::from(v)
@@ -873,46 +874,49 @@ impl Tile {
 		}
 	}
 
-	pub fn in_stage(&self) -> bool {
+	pub fn has_valid_version(&self) -> bool {
 		(2..=4).contains(&self.version)
 	}
 
 	/// Whether it has the improvement (unsigned: none above craters), for
 	/// player 0. The original inlines has_colony for the colony.
-	pub fn has_improvement(&self, gs: &GameState, which: u32) -> bool {
+	pub fn has_overlay(&self, gs: &GameState, which: u32) -> bool {
 		let t = self;
 		match which as i32 {
 			tile::RIVER => t.has_river() || t.features() & RIVER_FEATURES != 0,
 			tile::GOODY_HUT => t.has_goody_hut(0),
-			tile::CAMP => t.has_camp(0),
+			tile::CAMP => t.has_barbarian_camp(0),
 			tile::FORTRESS => t.has_fortress(0),
 			tile::IRRIGATION => t.has_irrigation(0),
 			tile::MINE => t.has_mine(0),
 			tile::RAILROAD => t.has_railroad(gs, 0),
 			tile::ROAD => t.has_road(gs, 0),
 			tile::POLLUTION => t.has_pollution(0),
-			tile::FEATURE_19 => t.has_feature_19(),
+			tile::START_LOCATION => t.has_start_location(),
 			tile::COLONY => {
-				t.building() != -1 && !t.has_airfield(0) && !t.has_radar(0) && !t.has_outpost(0)
+				t.satellite_index() != -1
+					&& !t.has_airfield(0)
+					&& !t.has_radar(0)
+					&& !t.has_outpost(0)
 			}
 			tile::AIRFIELD => t.has_airfield(0),
 			tile::RADAR => t.has_radar(0),
 			tile::OUTPOST => t.has_outpost(0),
 			tile::BARRICADE => t.has_barricade(0),
 			tile::VICTORY_LOCATION => t.has_victory_location(),
-			tile::UNKNOWN_24 => t.unknown_24() != 0,
+			tile::RUINS => t.ruins() != 0,
 			tile::CRATERS => t.has_craters(0),
 			_ => false,
 		}
 	}
 
 	/// An improvement added through the flag methods.
-	pub fn add_improvement(c: &mut Cx<'_>, tile: TileRef, which: u32) {
+	pub fn add_overlay(c: &mut Cx<'_>, tile: TileRef, which: u32) {
 		match which as i32 {
 			tile::GOODY_HUT => put_flags(c, tile, Tile::OVERLAYS, Tile::GOODY_HUT),
 			tile::CAMP => {
 				put_flags(c, tile, Tile::OVERLAYS, Tile::CAMP);
-				c.gs.tiles[tile].set_barbarian_tribe(CAMP_TRIBE);
+				c.gs.tiles[tile].set_barbarian_camp_id(CAMP_TRIBE);
 			}
 			tile::FORTRESS => put_flags(c, tile, Tile::OVERLAYS, Tile::FORTRESS),
 			tile::IRRIGATION => put_flags(c, tile, Tile::OVERLAYS, Tile::IRRIGATION),
@@ -920,22 +924,22 @@ impl Tile {
 			tile::RAILROAD => put_flags(c, tile, Tile::OVERLAYS, Tile::RAILROAD),
 			tile::ROAD => put_flags(c, tile, Tile::OVERLAYS, Tile::ROAD),
 			tile::POLLUTION => put_flags(c, tile, Tile::OVERLAYS, Tile::POLLUTION),
-			tile::FEATURE_19 => put_flags(c, tile, Tile::FEATURES, FEATURE_19_BIT),
+			tile::START_LOCATION => put_flags(c, tile, Tile::FEATURES, Tile::START_LOCATION),
 			tile::BARRICADE => put_flags(c, tile, Tile::OVERLAYS, Tile::BARRICADE),
-			tile::UNKNOWN_24 => c.gs.tiles[tile].set_unknown_24(1),
+			tile::RUINS => c.gs.tiles[tile].set_ruins(1),
 			tile::CRATERS => put_flags(c, tile, Tile::OVERLAYS, Tile::CRATERS),
 			_ => {}
 		}
 	}
 
 	/// An improvement removed through the flag methods.
-	pub fn remove_improvement(c: &mut Cx<'_>, tile: TileRef, which: u32) {
+	pub fn remove_overlay(c: &mut Cx<'_>, tile: TileRef, which: u32) {
 		match which as i32 {
-			tile::RIVER => Tile::remove_river(c, tile),
+			tile::RIVER => Tile::reset_river(c, tile),
 			tile::GOODY_HUT => drop_flags(c, tile, Tile::OVERLAYS, Tile::GOODY_HUT),
 			tile::CAMP => {
 				drop_flags(c, tile, Tile::OVERLAYS, Tile::CAMP);
-				c.gs.tiles[tile].set_barbarian_tribe(-1);
+				c.gs.tiles[tile].set_barbarian_camp_id(-1);
 			}
 			tile::FORTRESS => drop_flags(c, tile, Tile::OVERLAYS, Tile::FORTRESS),
 			tile::IRRIGATION => drop_flags(c, tile, Tile::OVERLAYS, Tile::IRRIGATION),
@@ -943,23 +947,23 @@ impl Tile {
 			tile::RAILROAD => drop_flags(c, tile, Tile::OVERLAYS, Tile::RAILROAD),
 			tile::ROAD => drop_flags(c, tile, Tile::OVERLAYS, Tile::ROAD),
 			tile::POLLUTION => drop_flags(c, tile, Tile::OVERLAYS, Tile::POLLUTION),
-			tile::FEATURE_19 => drop_flags(c, tile, Tile::FEATURES, FEATURE_19_BIT),
-			tile::COLONY => c.gs.tiles[tile].set_building(-1),
+			tile::START_LOCATION => drop_flags(c, tile, Tile::FEATURES, Tile::START_LOCATION),
+			tile::COLONY => c.gs.tiles[tile].set_satellite_index(-1),
 			tile::AIRFIELD => {
-				c.gs.tiles[tile].set_building(-1);
+				c.gs.tiles[tile].set_satellite_index(-1);
 				drop_flags(c, tile, Tile::OVERLAYS, Tile::AIRFIELD);
 			}
 			tile::RADAR => {
-				c.gs.tiles[tile].set_building(-1);
+				c.gs.tiles[tile].set_satellite_index(-1);
 				drop_flags(c, tile, Tile::OVERLAYS, Tile::RADAR);
 			}
 			tile::OUTPOST => {
-				c.gs.tiles[tile].set_building(-1);
+				c.gs.tiles[tile].set_satellite_index(-1);
 				drop_flags(c, tile, Tile::OVERLAYS, Tile::OUTPOST);
 			}
 			tile::BARRICADE => drop_flags(c, tile, Tile::OVERLAYS, Tile::BARRICADE),
 			tile::VICTORY_LOCATION => c.gs.tiles[tile].set_victory_location(-1),
-			tile::UNKNOWN_24 => c.gs.tiles[tile].set_unknown_24(0),
+			tile::RUINS => c.gs.tiles[tile].set_ruins(0),
 			tile::CRATERS => drop_flags(c, tile, Tile::OVERLAYS, Tile::CRATERS),
 			_ => {}
 		}
@@ -967,17 +971,20 @@ impl Tile {
 
 	/// city is not -1.
 	pub fn has_city(&self) -> bool {
-		self.city() as i16 != -1
+		self.city_index() as i16 != -1
 	}
 
 	/// unit is not -1.
 	pub fn has_units(&self) -> bool {
-		self.unit() != -1
+		self.stack_index() != -1
 	}
 
 	/// A building that is not an airfield, a radar tower or an outpost.
 	pub fn has_colony(&self) -> bool {
-		self.building() != -1 && !self.has_airfield(0) && !self.has_radar(0) && !self.has_outpost(0)
+		self.satellite_index() != -1
+			&& !self.has_airfield(0)
+			&& !self.has_radar(0)
+			&& !self.has_outpost(0)
 	}
 
 	/// Of its terrain's TERR record, or of the record's landmark for a
@@ -1045,34 +1052,34 @@ impl Tile {
 		terrain_value(gs, self, |r| r.commerce, |r| r.landmark_commerce)
 	}
 
-	/// Whether its city is the one the player's unknown_1608 holds for its
-	/// landmass. The original indexes the players' unknown_1608 from the first
+	/// Whether its city is the one the player's target_city_by_landmass holds for its
+	/// landmass. The original indexes the players' target_city_by_landmass from the first
 	/// player's, unchecked, and asks for the landmass before the city.
 	///
 	/// A player past the 32 (a unit's owner from an edited save) or a
 	/// landmass past the player's array (a tile's from an edited save, or a
 	/// player without the array) holds no city, where the original reads
 	/// past the players or the array.
-	pub fn is_landmass_city(&self, gs: &GameState, player: i32) -> bool {
+	pub fn is_offensive_target(&self, gs: &GameState, player: i32) -> bool {
 		if !self.has_city() {
 			return false;
 		}
-		let land = i32::from(self.landmass());
+		let land = i32::from(self.continent());
 		let Some(held) = gs
 			.players
 			.get(player as u32 as usize)
-			.and_then(|p| p.unknown_1608.as_ref())
+			.and_then(|p| p.target_city_by_landmass.as_ref())
 			.and_then(|cities| cities.get(land as u32 as usize))
 		else {
 			return false;
 		};
-		i32::from(self.city() as i16) == *held
+		i32::from(self.city_index() as i16) == *held
 	}
 
 	/// Whether it has a road that the player may use: one outside the territory
 	/// of a player at war with them. The original indexes the players' at_war
 	/// from the first player's.
-	pub fn has_road_for(&self, gs: &GameState, player: u8) -> bool {
+	pub fn is_trade_road(&self, gs: &GameState, player: u8) -> bool {
 		if !self.has_road(gs, 0) {
 			return false;
 		}
@@ -1087,7 +1094,7 @@ impl Tile {
 		// players with before they ask. A territory past the 32 players, an
 		// edited save's tile's, is of no player at war, where the original
 		// reads past at_war into the player's next fields.
-		if u32::from(owner) >= crate::player::Player::COUNT {
+		if u32::from(owner) >= crate::player::Leader::COUNT {
 			return true;
 		}
 		!gs.players[player as usize].is_at_war_with(u32::from(owner))
@@ -1096,7 +1103,7 @@ impl Tile {
 	/// The scalar deleting destructor of the tile whose record it is (the
 	/// record's vtable's slot 0): the tile's or its base's, by its vtable.
 	pub fn io_delete_this(cx: &mut Cx<'_>, tile: TileRef, free: bool) {
-		if cx.gs.tiles[tile].is_tile() {
+		if cx.gs.tiles[tile].is_civ3_tile() {
 			Tile::delete(cx, tile, free);
 		} else {
 			Tile::delete_base(cx.gs, tile, free);

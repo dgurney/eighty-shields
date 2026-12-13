@@ -9,9 +9,9 @@
 use civ3_base::x86::checked_div;
 
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, Tile, TileCoords, TileRef};
+use crate::map::{Civ3World, Tile, TileCoords, TileRef};
 use crate::map_generation::NoiseMap;
-use crate::random::Random;
+use crate::random::Civ3Random;
 use crate::save::TempFile;
 use crate::state::{Cx, GameState};
 
@@ -22,11 +22,11 @@ const STR_FIXED_3RD_TRY: &[u8] = b"* * * * * * * * * * * * * * * * Fixed on 3rd 
 const STR_JAIMO_ZIP: &[u8] = b"Extras\\Jaimo.zip";
 
 /// A draw of `limit`, as the callers compare it: its low word.
-fn draw(rng: &mut Random, limit: u32) -> u16 {
+fn draw(rng: &mut Civ3Random, limit: u32) -> u16 {
 	rng.draw(limit) as u16
 }
 
-fn step(rng: &mut Random, times: i32) {
+fn step(rng: &mut Civ3Random, times: i32) {
 	for _ in 0..times {
 		rng.step();
 	}
@@ -38,11 +38,11 @@ fn step(rng: &mut Random, times: i32) {
 type Place = TileCoords;
 
 /// x + dx and y + dy, wrapped once where the map wraps that way.
-fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
+fn wrapped(map: &Civ3World, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 	let wraps = map.wrap_flags;
 	let mut nx = x + dx;
 	let mut ny = y + dy;
-	if wraps & Map::WRAPS_X != 0 {
+	if wraps & Civ3World::WRAPS_X != 0 {
 		let width = map.width;
 		if nx < 0 {
 			nx += width;
@@ -50,7 +50,7 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 			nx -= width;
 		}
 	}
-	if wraps & Map::WRAPS_Y != 0 {
+	if wraps & Civ3World::WRAPS_Y != 0 {
 		let height = map.height;
 		if ny < 0 {
 			ny += height;
@@ -63,11 +63,11 @@ fn wrapped(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 
 /// Whether a place is on the map; some of the steps ask it of the low words
 /// of its coordinates.
-fn on_map(map: &Map, p: Place) -> bool {
+fn on_map(map: &Civ3World, p: Place) -> bool {
 	p.x >= 0 && p.x < map.width && p.y >= 0 && p.y < map.height
 }
 
-fn on_map16(map: &Map, p: Place) -> bool {
+fn on_map16(map: &Civ3World, p: Place) -> bool {
 	((p.x as u32 & 0xffff) as i32) < map.width && ((p.y as u32 & 0xffff) as i32) < map.height
 }
 
@@ -91,7 +91,7 @@ fn at_index(gs: &GameState, index: u32) -> TileRef {
 }
 
 fn landmass_of(gs: &GameState, t: TileRef) -> u16 {
-	gs.tiles[t].landmass() as u16
+	gs.tiles[t].continent() as u16
 }
 
 fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
@@ -109,7 +109,7 @@ fn is_water(gs: &GameState, t: TileRef) -> bool {
 /// The terrain set at the tile, the map's display told at (x, y), or nothing
 /// for -1.
 fn set_terrain(cx: &mut Cx<'_>, t: TileRef, terrain: i32, x: i32, y: i32) {
-	Tile::set_terrain_at(cx, t, terrain, x, y);
+	Tile::change_terrain(cx, t, terrain, x, y);
 }
 
 fn set_feature(cx: &mut Cx<'_>, t: TileRef, bits: u32) {
@@ -120,20 +120,18 @@ fn hilly(terrain: i32) -> bool {
 	terrain == Tile::HILLS || terrain == Tile::MOUNTAINS || terrain == Tile::VOLCANO
 }
 
-// The features' bits that these steps set and read: the bonus shield of a
-// grassland (map_shield_yield_at adds one to grassland with it); the
-// snow-capped mountains and the pine forests; and a tile that the fixes keep
-// as it is, changing its neighbour instead (change_tile_terrain marks a
+// The features these steps set and read are snow-capped mountains, pine
+// forests, and a tile that the fixes keep
+// as it is, changing its neighbour instead (safe_change_terrain marks a
 // changed tile's neighbours with it around its call of slot 0x80, and
 // Map_impl_generate clears it after its own).
-const BONUS_SHIELD: u32 = 1 << 16;
 const SNOWCAP: u32 = 1 << 20;
 const PINE: u32 = 1 << 21;
 const KEPT: u32 = 1 << 22;
 
 /// The tiles' indices at `order`, words, shuffled: each in turn swapped with
 /// one at or after it, drawn from `rng`.
-fn shuffle_words(map: &Map, rng: &mut Random, order: &mut [u16]) {
+fn shuffle_words(map: &Civ3World, rng: &mut Civ3Random, order: &mut [u16]) {
 	if map.tile_count == 0 {
 		return;
 	}
@@ -208,10 +206,10 @@ fn jaimo_only_unpacks_into_an_existing_folder_once() {
 	assert!(!archive.exists());
 }
 
-impl Map {
+impl Civ3World {
 	/// The order is of dwords, swapped as the shuffles of words are.
-	pub fn add_bonus_grassland(cx: &mut Cx<'_>) {
-		let mut rng = Random {
+	pub fn place_bonus_grassland(cx: &mut Cx<'_>) {
+		let mut rng = Civ3Random {
 			state: (cx.gs.scenario.map.seed as u32).wrapping_add(0x8cf78),
 		};
 		let count = i32::from(cx.gs.scenario.map.tile_count);
@@ -240,15 +238,15 @@ impl Map {
 			if draw(&mut rng, 3) != 0 {
 				continue;
 			}
-			set_feature(cx, at_index(cx.gs, index), BONUS_SHIELD);
+			set_feature(cx, at_index(cx.gs, index), Tile::BONUS_SHIELD);
 		}
 	}
 
 	/// The terrain's fixes after a reset (0x005ebe80): the tundra and the
 	/// coasts, the terrain's art, then the Extras chore.
-	pub fn fix_terrain(cx: &mut Cx<'_>) {
-		Map::fix_tundra_and_coasts(cx);
-		Map::choose_terrain_art(cx);
+	pub fn fix_world(cx: &mut Cx<'_>) {
+		Civ3World::fix_tundra_and_coasts(cx);
+		Civ3World::choose_terrain_art(cx);
 		unpack_jaimo();
 	}
 
@@ -264,8 +262,8 @@ impl Map {
 	/// of the tile two rows up, then making the tile two rows down coast where
 	/// that is water; and where four still meet, set 6, picture 80.
 	pub fn choose_terrain_art(cx: &mut Cx<'_>) {
-		let mut rng2 = Random::default();
-		let mut rng = Random::default();
+		let mut rng2 = Civ3Random::default();
+		let mut rng = Civ3Random::default();
 		const FUNCTION: &str = "map_choose_terrain_art";
 		let mut found_again = false;
 		let mut i = 0u32;
@@ -281,7 +279,7 @@ impl Map {
 			let x16 = (p.x as u32 & 0xffff) as i32;
 			let y16 = (p.y as u32 & 0xffff) as i32;
 			let corner =
-				|map: &Map, k: i32| wrapped(map, x16, y16, k / 2 - (k & 1), (k + 1) / 2 - 2);
+				|map: &Civ3World, k: i32| wrapped(map, x16, y16, k / 2 - (k & 1), (k + 1) / 2 - 2);
 			let tile = |gs: &GameState| at_index(gs, index);
 
 			// The counts of the 14 base terrains, then the four tiles'
@@ -380,7 +378,7 @@ impl Map {
 				v
 			};
 			let water = count(Tile::COAST) + count(Tile::SEA) + count(Tile::OCEAN);
-			let pick = |rng: &mut Random, limit: u32| i32::from(draw(rng, limit));
+			let pick = |rng: &mut Civ3Random, limit: u32| i32::from(draw(rng, limit));
 			if kinds >= 4 {
 				set = 6;
 				picture = 0x50;
@@ -528,10 +526,10 @@ impl Map {
 				}
 			}
 			let t = tile(cx.gs);
-			cx.gs.tiles[t].set_art(((set as u32) << 8 | (picture & 0xffff)) as i32);
+			cx.gs.tiles[t].set_art_vert(((set as u32) << 8 | (picture & 0xffff)) as i32);
 		}
 		if found_again {
-			Map::find_landmasses(cx.gs);
+			Civ3World::find_continents(cx.gs);
 		}
 	}
 
@@ -605,9 +603,9 @@ impl Map {
 	/// (below): the four words at the end of the frame hold the regions of the
 	/// tiles around one, set only for those on the map, so that one off the
 	/// map keeps the last value there, of an earlier look or call, as in the
-	/// original: `around_carried`, make_regions' words, which it starts at no
+	/// original: `around_carried`, build_regions' words, which it starts at no
 	/// region before the first look instead of leaving stack garbage; none
-	/// outside make_regions, where the words are the frame's own, zeros.
+	/// outside build_regions, where the words are the frame's own, zeros.
 	pub fn grow_region(
 		gs: &mut GameState,
 		x: i32,
@@ -615,9 +613,9 @@ impl Map {
 		region: u16,
 		around_carried: Option<&mut [u16; 4]>,
 	) {
-		let mut rng = Random::default();
+		let mut rng = Civ3Random::default();
 		let mut around = [0u16; 4];
-		fn region_index(map: &Map, p: Place) -> usize {
+		fn region_index(map: &Civ3World, p: Place) -> usize {
 			map.tile_index(p.x, p.y) as usize
 		}
 		let region_at = |gs: &GameState, p: Place| -> u16 {
@@ -781,14 +779,14 @@ impl Map {
 	/// mountain gets snow where a draw of 100 is under a chance of 50 that
 	/// halves at each ring, for each tile within three of it that is tundra
 	/// or (within two) snow-capped.
-	pub fn make_climate(cx: &mut Cx<'_>) {
+	pub fn finalize_tiles(cx: &mut Cx<'_>) {
 		let mut noise = Box::<NoiseMap>::default();
-		let mut rng = Random::default();
+		let mut rng = Civ3Random::default();
 		const FUNCTION: &str = "map_make_climate";
 		let w = cx.gs.scenario.map.world;
 
 		// The bands, by the final temperature and climate: a value outside 0
-		// to 2, which finalize_settings never leaves, would leave the
+		// to 2, which pick_random_characteristics never leaves, would leave the
 		// original's locals unset.
 		let (mut jungle, cold, tundra, marsh, marsh_near) = match w.final_temperature {
 			0 => (3, 0x23, 0x2d, 10, 3),
@@ -822,7 +820,7 @@ impl Map {
 			visited[(i & 0xffff) as usize] = 0;
 			i += 1;
 		}
-		let flags = if cx.gs.scenario.map.wrap_flags & Map::WRAPS_Y != 0 {
+		let flags = if cx.gs.scenario.map.wrap_flags & Civ3World::WRAPS_Y != 0 {
 			NoiseMap::WRAPS_X | NoiseMap::WRAPS_Y
 		} else {
 			NoiseMap::WRAPS_X | NoiseMap::LOW_POLES
@@ -911,7 +909,7 @@ impl Map {
 					terrain = Tile::MARSH;
 				}
 			}
-			Map::spread_terrain(cx, x16, y16, terrain, &mut visited);
+			Civ3World::spread_terrain(cx, x16, y16, terrain, &mut visited);
 		}
 
 		noise.fill(
@@ -977,7 +975,7 @@ impl Map {
 					if ring >= 0x19 {
 						continue;
 					}
-					if !cx.gs.tiles[at_xy(cx.gs, q.x, q.y)].is_snowcapped() {
+					if !cx.gs.tiles[at_xy(cx.gs, q.x, q.y)].is_snowy_mountain() {
 						continue;
 					}
 				}
@@ -994,9 +992,9 @@ impl Map {
 	/// `mountains` become hills, those from `mountains` to `top` mountains,
 	/// or volcanoes for a draw of 100 at or above `chance`. The draws before
 	/// them, one per tile, are of a shuffle whose order nothing reads.
-	pub fn make_hills(cx: &mut Cx<'_>) {
+	pub fn build_hills(cx: &mut Cx<'_>) {
 		let mut noise = Box::<NoiseMap>::default();
-		let mut rng = Random::default();
+		let mut rng = Civ3Random::default();
 		let map = &cx.gs.scenario.map;
 		noise.fill(
 			map.width,
@@ -1077,8 +1075,8 @@ impl Map {
 	/// original calls it, and the words it leaves at its frame's end, which
 	/// its next call reads again as the original's does, are carried from
 	/// one call to the next.
-	pub fn make_regions(gs: &mut GameState) {
-		let mut rng = Random::default();
+	pub fn build_regions(gs: &mut GameState) {
+		let mut rng = Civ3Random::default();
 		const FUNCTION: &str = "map_make_regions";
 
 		let mut order = vec![0u16; (u32::from(gs.scenario.map.tile_count) & 0xffff) as usize];
@@ -1121,7 +1119,7 @@ impl Map {
 		// Tile j joins the region of a neighbour of its landmass that has
 		// one: of the four that share an edge with it (`edges`), or of the
 		// eight.
-		let join = |gs: &mut GameState, rng: &mut Random, i: u32, j: u32, edges: bool| {
+		let join = |gs: &mut GameState, rng: &mut Civ3Random, i: u32, j: u32, edges: bool| {
 			if landmass_at(gs, at(j)) != landmass_at(gs, at(i)) {
 				return false;
 			}
@@ -1187,7 +1185,7 @@ impl Map {
 				let index = at(i);
 				let p = gs.scenario.map.tile_coords(index as i32, FUNCTION);
 				let region = regions[landmass_at(gs, index & 0xffff) as i16 as usize];
-				Map::grow_region(
+				Civ3World::grow_region(
 					gs,
 					(p.x as u32 & 0xffff) as i32,
 					(p.y as u32 & 0xffff) as i32,
@@ -1258,7 +1256,7 @@ impl Map {
 			if visited[there as usize] != 0 {
 				continue;
 			}
-			Map::spread_terrain(cx, q.x, q.y, terrain, visited);
+			Civ3World::spread_terrain(cx, q.x, q.y, terrain, visited);
 		}
 	}
 }

@@ -1,4 +1,4 @@
-//! Tests `Surface` text measurement, wrapping, markup (styles, escapes, links,
+//! Tests `Buffer` text measurement, wrapping, markup (styles, escapes, links,
 //! drop-downs), alignment/fitting, and incremental text flow using the
 //! embedded Ahem (13px/11px/10px) and Tinos (16px bold) test fonts.
 
@@ -11,12 +11,12 @@ use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::state::{InterfaceState, UiCx};
 use civ3_base::text::cstr;
-use civ3_engine::drawing::{DrawingFont, DrawingFontRef};
-use civ3_engine::pcx::{Surface, SurfaceRef, with_surface_pixels};
+use civ3_engine::drawing::{Font, FontRef};
+use civ3_engine::pcx::{Buffer, BufferRef, with_surface_pixels};
 use civ3_engine::regions::UiRect;
 use civ3_engine::state::EngineState;
 use civ3_game::state::GameState;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 const WIDTH: u32 = 200;
 const HEIGHT: u32 = 120;
@@ -47,8 +47,8 @@ struct Fixture {
 	es: Box<EngineState>,
 	gs: Box<GameState>,
 	ui: Box<InterfaceState>,
-	surface: SurfaceRef,
-	fonts: [DrawingFontRef; 4],
+	surface: BufferRef,
+	fonts: [FontRef; 4],
 }
 
 impl Fixture {
@@ -61,9 +61,9 @@ impl Fixture {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Box::new(InterfaceState::new(&mut es));
-		Graphsy::initialize_fonts(&mut es.jgl_state);
+		JglSystem::init_font_system(&mut es.jgl_state);
 
-		let fonts: [_; 4] = std::array::from_fn(|_| es.fonts.insert(DrawingFont::default()));
+		let fonts: [_; 4] = std::array::from_fn(|_| es.fonts.insert(Font::default()));
 		for (k, (file, face, size, style)) in [
 			(&b"ahem.ttf"[..], &b"Ahem"[..], 13, 0),
 			(b"tinos.ttf", b"Tinos", 16, 1),
@@ -74,7 +74,7 @@ impl Fixture {
 		.enumerate()
 		{
 			assert_eq!(
-				DrawingFont::create_file(&mut es, fonts[k], file, face, size, style),
+				Font::init_from_file(&mut es, fonts[k], file, face, size, style),
 				0
 			);
 		}
@@ -82,7 +82,7 @@ impl Fixture {
 
 		let surface = {
 			let mut cx = UiCx::new(&mut gs, &mut es, &mut ui);
-			let made = Surface::new(&mut cx);
+			let made = Buffer::new(&mut cx);
 			cx.es.surfaces.insert(made)
 		};
 
@@ -125,20 +125,20 @@ impl Fixture {
 		});
 	}
 
-	fn surface(&self) -> &Surface {
+	fn surface(&self) -> &Buffer {
 		&self.es.surfaces[self.surface]
 	}
 
 	/// Non-zero pixel count and `(min_x, max_x, min_y, max_y)` bounds of drawn
 	/// pixels on the 16-bit surface, or `None` if nothing was drawn.
 	fn drawn_bounds(&mut self) -> (usize, Option<(u32, u32, u32, u32)>) {
-		let graphics = self.surface().jgl_surface.unwrap();
+		let graphics = self.surface().jgl_buffer.unwrap();
 		let j = &mut self.es.jgl_state.surfaces[graphics];
-		let at = j.bits8().unwrap().0 as usize;
+		let at = j.get_data_8().unwrap().0 as usize;
 		let pitch = j.pitch() as usize;
 		let width = j.width() as usize;
 		let height = j.height() as usize;
-		j.unlock(1);
+		j.release_data(1);
 		with_surface_pixels(&mut self.es.jgl_state, graphics, |p| {
 			let mut count = 0usize;
 			let mut bounds: Option<(u32, u32, u32, u32)> = None;
@@ -196,13 +196,13 @@ fn font_metrics_and_widths() {
 	let at = f.at();
 	let plain = cbytes(b"Plain text without marks");
 	// Ahem 13px advances 13px per glyph: 24 * 13 = 312, 7 * 13 = 91.
-	assert_eq!(Surface::text_width(&mut f.cx(), at, Some(&plain)), 312);
-	assert_eq!(Surface::text_width_n(&mut f.cx(), at, &plain, 7), 91);
-	assert_eq!(Surface::text_width_n(&mut f.cx(), at, &plain, 1000), 312);
+	assert_eq!(Buffer::text_width(&mut f.cx(), at, Some(&plain)), 312);
+	assert_eq!(Buffer::text_width_n(&mut f.cx(), at, &plain, 7), 91);
+	assert_eq!(Buffer::text_width_n(&mut f.cx(), at, &plain, 1000), 312);
 
 	let empty = cbytes(b"");
-	assert_eq!(Surface::text_width(&mut f.cx(), at, Some(&empty)), 0);
-	assert_eq!(Surface::text_width_n(&mut f.cx(), at, &empty, 7), 0);
+	assert_eq!(Buffer::text_width(&mut f.cx(), at, Some(&empty)), 0);
+	assert_eq!(Buffer::text_width_n(&mut f.cx(), at, &empty, 7), 0);
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn wrapping_line_breaks_and_long_words() {
 	let plain = cbytes(b"Plain text without marks");
 	let mut lines = Vec::new();
 	let mut count = 0;
-	let height = Surface::wrap(
+	let height = Buffer::wrap(
 		&mut f.cx(),
 		at,
 		Some(&plain),
@@ -226,7 +226,7 @@ fn wrapping_line_breaks_and_long_words() {
 	assert_eq!(&lines[..count as usize], &[0, 6, 11, 19]);
 
 	let mut available = 100;
-	let next = Surface::wrap_text(
+	let next = Buffer::wrap_text(
 		&mut f.cx(),
 		at,
 		&plain,
@@ -236,11 +236,11 @@ fn wrapping_line_breaks_and_long_words() {
 	assert_eq!(next, Some(6));
 	assert_eq!(available, 0);
 
-	// `Surface::wrap` breaks on spaces/width only; embedded `\n` does not force a line break.
+	// `Buffer::wrap` breaks on spaces/width only; embedded `\n` does not force a line break.
 	let newlines = cbytes(b"One\nTwo\nThree");
 	let mut lines = Vec::new();
 	let mut count = 0;
-	let height = Surface::wrap(
+	let height = Buffer::wrap(
 		&mut f.cx(),
 		at,
 		Some(&newlines),
@@ -256,7 +256,7 @@ fn wrapping_line_breaks_and_long_words() {
 	let long_word = cbytes(b"Averyveryverylongwordthatcannotwrapanywhereatall and more");
 	let mut lines = Vec::new();
 	let mut count = 0;
-	let height = Surface::wrap(
+	let height = Buffer::wrap(
 		&mut f.cx(),
 		at,
 		Some(&long_word),
@@ -273,7 +273,7 @@ fn wrapping_line_breaks_and_long_words() {
 	let mut lines = Vec::new();
 	let mut count = 0;
 	assert_eq!(
-		Surface::wrap(
+		Buffer::wrap(
 			&mut f.cx(),
 			at,
 			Some(&empty),
@@ -287,7 +287,7 @@ fn wrapping_line_breaks_and_long_words() {
 	assert_eq!(&lines[..1], &[0]);
 	let mut available = 100;
 	assert_eq!(
-		Surface::wrap_text(&mut f.cx(), at, &empty, &mut available, 0),
+		Buffer::wrap_text(&mut f.cx(), at, &empty, &mut available, 0),
 		None
 	);
 	assert_eq!(available, 100);
@@ -301,21 +301,21 @@ fn markup_styles_escapes_links_and_dropdowns() {
 	let rich = cbytes(
 		b"The {bold} part and [the italic] part, $LINK<Rome=12> and $LINK<Athens=Greece> end.",
 	);
-	let raw_width = Surface::text_width(&mut f.cx(), at, Some(&rich));
+	let raw_width = Buffer::text_width(&mut f.cx(), at, Some(&rich));
 	assert_eq!(raw_width, 1079);
 
 	// With markup off, links and formatting codes are literal text.
-	Surface::draw_text(&mut f.cx(), at, &rich, 2, 3, 1000);
+	Buffer::draw_text(&mut f.cx(), at, &rich, 2, 3, 1000);
 	assert_eq!(f.surface().link_count, 0);
 	assert_eq!(f.surface().link_spots.count, 0);
 
 	// With markup on, style/link tags are hidden and links are recorded.
 	f.reset(1);
-	let styled_width = Surface::text_width(&mut f.cx(), at, Some(&rich));
+	let styled_width = Buffer::text_width(&mut f.cx(), at, Some(&rich));
 	assert_eq!(styled_width, 661);
 	assert!(styled_width < raw_width);
 
-	Surface::draw_text(&mut f.cx(), at, &rich, 2, 3, 1000);
+	Buffer::draw_text(&mut f.cx(), at, &rich, 2, 3, 1000);
 	assert_eq!(f.surface().link_count, 2);
 	assert_eq!(f.surface().link_targets[0], 12);
 	assert!(f.surface().link_names[0].is_none());
@@ -336,7 +336,7 @@ fn markup_styles_escapes_links_and_dropdowns() {
 	};
 	let mut lines = Vec::new();
 	let mut count = 0;
-	Surface::draw_wrapped_text(
+	Buffer::draw_wrapped_text(
 		&mut f.cx(),
 		at,
 		Some(&rich),
@@ -351,21 +351,21 @@ fn markup_styles_escapes_links_and_dropdowns() {
 	// Doubled markers ({{, [[, $$) collapse to single literal characters.
 	let escaped = cbytes(b"{{Doubled}} [[brackets]] and $$ dollars, }} and ]] too");
 	f.reset(0);
-	let escaped_raw = Surface::text_width(&mut f.cx(), at, Some(&escaped));
+	let escaped_raw = Buffer::text_width(&mut f.cx(), at, Some(&escaped));
 	f.reset(1);
-	let escaped_markup = Surface::text_width(&mut f.cx(), at, Some(&escaped));
+	let escaped_markup = Buffer::text_width(&mut f.cx(), at, Some(&escaped));
 	assert_eq!(escaped_markup, 611);
 	assert!(escaped_markup < escaped_raw);
 
 	// $DROPDOWN tags record dropdown entries only when markup is enabled.
 	let dropdown = cbytes(b"Choose $DROPDOWN0Spears~ now, then {more} text after it");
 	f.reset(0);
-	Surface::draw_text(&mut f.cx(), at, &dropdown, 2, 3, 1000);
+	Buffer::draw_text(&mut f.cx(), at, &dropdown, 2, 3, 1000);
 	assert_eq!(f.surface().dropdown_count, 0);
 	assert_eq!(f.surface().dropdown_spots.count, 0);
 
 	f.reset(1);
-	Surface::draw_text(&mut f.cx(), at, &dropdown, 2, 3, 1000);
+	Buffer::draw_text(&mut f.cx(), at, &dropdown, 2, 3, 1000);
 	assert_eq!(f.surface().dropdown_count, 2);
 	assert_eq!(f.surface().dropdown_spots.count, 2);
 	assert!(f.drawn_bounds().0 > 0);
@@ -380,15 +380,15 @@ fn alignment_fit_and_drawing_positions() {
 
 	// Empty string draws nothing.
 	let empty = cbytes(b"");
-	Surface::draw_text(&mut f.cx(), at, &empty, 2, 3, 1000);
+	Buffer::draw_text(&mut f.cx(), at, &empty, 2, 3, 1000);
 	assert_eq!(f.drawn_bounds(), (0, None));
 
 	// Bounded draw_text renders fewer pixels and stops further left than full draw.
 	f.reset(0);
-	Surface::draw_text(&mut f.cx(), at, &long, 2, 3, 1000);
+	Buffer::draw_text(&mut f.cx(), at, &long, 2, 3, 1000);
 	let (full_pixels, full_bounds) = f.drawn_bounds();
 	f.reset(0);
-	Surface::draw_text(&mut f.cx(), at, &long, 2, 3, 12);
+	Buffer::draw_text(&mut f.cx(), at, &long, 2, 3, 12);
 	let (short_pixels, short_bounds) = f.drawn_bounds();
 	assert!(short_pixels > 0 && short_pixels < full_pixels);
 	assert!(short_bounds.unwrap().1 < full_bounds.unwrap().1);
@@ -396,7 +396,7 @@ fn alignment_fit_and_drawing_positions() {
 	// Right-aligned text ends at or before x=190.
 	f.reset(0);
 	assert_eq!(
-		Surface::draw_text_right(&mut f.cx(), at, &short, 190, 30, 1000),
+		Buffer::draw_text_right(&mut f.cx(), at, &short, 190, 30, 1000),
 		190
 	);
 	let (count, bounds) = f.drawn_bounds();
@@ -405,7 +405,7 @@ fn alignment_fit_and_drawing_positions() {
 
 	// Centered text sits symmetrically around x=100.
 	f.reset(0);
-	Surface::draw_text_centered_at(&mut f.cx(), at, &short, 100, 30, 1000);
+	Buffer::draw_text_centered_at(&mut f.cx(), at, &short, 100, 30, 1000);
 	let (count, bounds) = f.drawn_bounds();
 	let (x0, x1, _, _) = bounds.unwrap();
 	assert!(count > 0 && x0 < 100 && x1 > 100);
@@ -420,9 +420,9 @@ fn alignment_fit_and_drawing_positions() {
 		right: 190,
 		bottom: 50,
 	};
-	assert!(Surface::draw_text_left_in_rect(&mut f.cx(), at, &short, &mut rect, 1000) > 10);
+	assert!(Buffer::draw_text_left_in_rect(&mut f.cx(), at, &short, &mut rect, 1000) > 10);
 	assert_eq!(
-		Surface::draw_text_right_in_rect(&mut f.cx(), at, &short, &mut rect, 1000),
+		Buffer::draw_text_right_in_rect(&mut f.cx(), at, &short, &mut rect, 1000),
 		190
 	);
 	let (count, bounds) = f.drawn_bounds();
@@ -432,19 +432,19 @@ fn alignment_fit_and_drawing_positions() {
 	// Fit/wrapped/explicit-font helpers all render visible pixels.
 	let font3 = Some(f.fonts[3]);
 	f.reset(0);
-	Surface::draw_text_at(&mut f.cx(), at, font3, &short, 4, 40, 1000);
+	Buffer::draw_text_at(&mut f.cx(), at, font3, &short, 4, 40, 1000);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
-	Surface::draw_text_centered(&mut f.cx(), at, &short, 0, 10, 200, 1000);
+	Buffer::draw_text_centered(&mut f.cx(), at, &short, 0, 10, 200, 1000);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
-	Surface::draw_text_right_in_width(&mut f.cx(), at, &short, 0, 10, 150, 1000);
+	Buffer::draw_text_right_in_width(&mut f.cx(), at, &short, 0, 10, 150, 1000);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
-	Surface::draw_text_fit(&mut f.cx(), at, Some(&long), 5, 5, 60);
+	Buffer::draw_text_fit(&mut f.cx(), at, Some(&long), 5, 5, 60);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
@@ -455,24 +455,24 @@ fn alignment_fit_and_drawing_positions() {
 		bottom: 40,
 	};
 	let font2 = Some(f.fonts[2]);
-	Surface::draw_text_fit_rect_with_font(&mut f.cx(), at, font2, &long, &mut fit_rect);
+	Buffer::draw_text_fit_rect_with_font(&mut f.cx(), at, font2, &long, &mut fit_rect);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
-	Surface::draw_text_in_rect(&mut f.cx(), at, &short, &mut rect, 1000);
+	Buffer::draw_text_in_rect(&mut f.cx(), at, &short, &mut rect, 1000);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
 	let font1 = Some(f.fonts[1]);
-	Surface::draw_text_lines(&mut f.cx(), at, font1, &long, 3, 3, 110);
+	Buffer::draw_text_lines(&mut f.cx(), at, font1, &long, 3, 3, 110);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
-	Surface::draw_wrapped_at(&mut f.cx(), at, Some(&long), 7, 9, 80);
+	Buffer::draw_wrapped_at(&mut f.cx(), at, Some(&long), 7, 9, 80);
 	assert!(f.drawn_bounds().0 > 0);
 
 	f.reset(0);
-	Surface::draw_wrapped_right(&mut f.cx(), at, Some(&long), 5, 5, 100);
+	Buffer::draw_wrapped_right(&mut f.cx(), at, Some(&long), 5, 5, 100);
 	assert!(f.drawn_bounds().0 > 0);
 }
 
@@ -490,10 +490,10 @@ fn incremental_text_flow_matches_measure_and_records_links() {
 
 	for markup in [0, 1] {
 		f.reset(markup);
-		let fa = Surface::begin_text_flow(&mut f.cx(), at, Some(&t0), 2, 2, 120);
-		let fb = Surface::append_text_flow(&mut f.cx(), at, Some(&t1));
-		let fc = Surface::append_text_flow(&mut f.cx(), at, Some(&t2));
-		let fd = Surface::end_text_flow(&mut f.cx(), at);
+		let fa = Buffer::begin_text_flow(&mut f.cx(), at, Some(&t0), 2, 2, 120);
+		let fb = Buffer::append_text_flow(&mut f.cx(), at, Some(&t1));
+		let fc = Buffer::append_text_flow(&mut f.cx(), at, Some(&t2));
+		let fd = Buffer::end_text_flow(&mut f.cx(), at);
 		let (pixels, _) = f.drawn_bounds();
 		assert!(pixels > 0);
 		if markup == 0 {
@@ -506,10 +506,10 @@ fn incremental_text_flow_matches_measure_and_records_links() {
 
 		// Measure starts at y=0 while flow starts at y=2, so each flow y is
 		// exactly 2 pixels greater than the matching measure height.
-		let ma = Surface::begin_text_measure(&mut f.cx(), at, Some(&t0), 120);
-		let mb = Surface::append_text_measure(&mut f.cx(), at, Some(&t1));
-		let mc = Surface::append_text_measure(&mut f.cx(), at, Some(&t2));
-		let md = Surface::end_text_measure(&mut f.cx(), at);
+		let ma = Buffer::begin_text_measure(&mut f.cx(), at, Some(&t0), 120);
+		let mb = Buffer::append_text_measure(&mut f.cx(), at, Some(&t1));
+		let mc = Buffer::append_text_measure(&mut f.cx(), at, Some(&t2));
+		let md = Buffer::end_text_measure(&mut f.cx(), at);
 		assert_eq!((fa, fb, fc, fd), (ma + 2, mb + 2, mc + 2, md + 2));
 		assert!(ma < mb && mb < mc && mc < md);
 	}

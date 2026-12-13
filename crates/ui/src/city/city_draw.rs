@@ -5,14 +5,14 @@
 //! advisor draw; its HUD icons and its framed picture, which the map draws.
 
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::UiRect;
 use civ3_game::biq::building::Building;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{Citizen, CitizenRef, City, CityRef};
 use civ3_game::game::clamp_int;
 use civ3_game::player::Espionage;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::units::Stack;
 use civ3_game::state::{GameState, player, scenario};
 use civ3_game::unit::Unit;
@@ -20,8 +20,8 @@ use civ3_game::unit::unit_screens::icon_index;
 
 use crate::city::city_form_methods::{player_palette, recolour_icon};
 use crate::controls::ui_styles::font_get;
-use crate::engine::form::{Form, SurfaceAt};
-use crate::main_screen::MainScreen;
+use crate::engine::form::{GraphicWindow, SurfaceAt};
+use crate::main_screen::Console;
 use crate::map::unit_strength::unit_draw_health_bar;
 use crate::state::{EngineCalls, InterfaceState, UiCx};
 
@@ -52,7 +52,7 @@ mod domestic_icon {
 /// domestic_icons()[k]: the city screen's icon k + 1.
 fn domestic_icon(ui: &InterfaceState, k: usize) -> SpriteRef {
 	ui.windows
-		.part::<crate::city_form::CityForm>(ui.city_form.id)
+		.part::<crate::city_form::CityManagementWindow>(ui.city_management.id)
 		.icons[1 + k]
 		.0
 }
@@ -68,7 +68,7 @@ fn squeezed(count: i32, width: i32, room: i32) -> i32 {
 }
 
 /// The scenario's civilization `race`, none past its records.
-fn civilization(gs: &GameState, race: i32) -> Option<&civ3_game::biq::civilization::Civilization> {
+fn civilization(gs: &GameState, race: i32) -> Option<&civ3_game::biq::civilization::GameRace> {
 	gs.scenario
 		.civilizations
 		.as_ref()?
@@ -76,7 +76,7 @@ fn civilization(gs: &GameState, race: i32) -> Option<&civ3_game::biq::civilizati
 }
 
 /// The citizen in slot `i` of the city's list, as the original inlines the
-/// lookup (`IdList::object`).
+/// lookup (`TrashArray::object`).
 fn citizen_in(gs: &GameState, city: CityRef, i: i32) -> Option<CitizenRef> {
 	gs.cities[city].citizens.object(i)
 }
@@ -85,14 +85,16 @@ fn citizen_in(gs: &GameState, city: CityRef, i: i32) -> Option<CitizenRef> {
 fn with_dest<T>(
 	cx: &mut UiCx<'_>,
 	at: Option<SurfaceAt>,
-	f: impl FnOnce(&mut EngineCalls<'_>, Option<&Surface>) -> T,
+	f: impl FnOnce(&mut EngineCalls<'_>, Option<&Buffer>) -> T,
 ) -> T {
 	cx.engine(|calls, ui| match at {
 		None => f(calls, None),
 		Some(SurfaceAt::Engine(surface)) => {
 			calls.with_surface(surface, |calls, d| f(calls, Some(d)))
 		}
-		Some(SurfaceAt::Form(form)) => f(calls, Some(&ui.windows.part::<Form>(form).surface)),
+		Some(SurfaceAt::Form(form)) => {
+			f(calls, Some(&ui.windows.part::<GraphicWindow>(form).surface))
+		}
 	})
 }
 
@@ -112,7 +114,7 @@ fn draw(cx: &mut UiCx<'_>, sprite: SpriteRef, at: Option<SurfaceAt>, x: i32, y: 
 /// race's player. With `compact` 0, a citizen that does not resist has its
 /// worker type's luxury, science and tax icons below it, its construction
 /// icons where the city builds an improvement, and its corruption icons.
-pub fn city_draw_citizens(
+pub fn city_draw_population(
 	cx: &mut UiCx<'_>,
 	city: CityRef,
 	surface: Option<SurfaceAt>,
@@ -138,7 +140,7 @@ pub fn city_draw_citizens(
 			}
 			any = true;
 			let (race, worker_type, z_mood, variant, status) =
-				(z.race, z.worker_type, z.mood, z.unknown_12c, z.status);
+				(z.race, z.worker_type, z.mood, z.head_variant, z.status);
 			// A race past the scenario's civilizations is of no culture (the
 			// heads' first) and no player's.
 			let (culture_group, race_owner) = match civilization(cx.gs, race) {
@@ -154,7 +156,7 @@ pub fn city_draw_citizens(
 				variant as u32,
 				culture_group,
 			);
-			// A nation that no player plays (`Civilization::player` -1)
+			// A nation that no player plays (`GameRace::player` -1)
 			// keeps the head's own colours, where the original takes a
 			// colour scheme from the memory before the players.
 			if let Some(race_player) = cx.gs.players.get(race_owner as u32 as usize) {
@@ -209,10 +211,10 @@ pub fn city_draw_citizens(
 	}
 }
 
-/// The index of the citizen whose head `city_draw_citizens` draws at
+/// The index of the citizen whose head `city_draw_population` draws at
 /// (x, y) in `rect` (0x004bec50), or -1 for none: outside `rect`, past the
 /// heads, or in a gap between the moods' groups.
-pub fn city_citizen_at(cx: &mut UiCx<'_>, city: CityRef, x: i32, y: i32, rect: &mut UiRect) -> i32 {
+pub fn city_citizen_id(cx: &mut UiCx<'_>, city: CityRef, x: i32, y: i32, rect: &mut UiRect) -> i32 {
 	if x < rect.left || rect.right < x || rect.bottom < y || y < rect.top {
 		return -1;
 	}
@@ -294,7 +296,7 @@ pub fn city_draw_production_income_icons(
 /// each has its health bar beside it. `*drawn_at` (where given) is where
 /// the next icon would go.
 #[allow(clippy::too_many_arguments)]
-pub fn city_draw_units(
+pub fn city_draw_garrisoned_units(
 	cx: &mut UiCx<'_>,
 	city: CityRef,
 	surface: Option<SurfaceAt>,
@@ -313,7 +315,7 @@ pub fn city_draw_units(
 	// inlines them.
 	font_get(cx, 8, 0);
 	if let Some(at) = surface {
-		with_surface_mut(cx, at, |s| s.set_style0(0x800014d2, !0, 2, 2));
+		with_surface_mut(cx, at, |s| s.set_text_color(0x800014d2, !0, 2, 2));
 	}
 	let mut any_more = false;
 	let (mut police, mut count, mut at) = (0, 0, 0);
@@ -346,7 +348,7 @@ pub fn city_draw_units(
 					.as_ref()
 					.expect("the units' icons, which the art loads")[index as u32 as usize];
 				let class = scenario::unit_type(cx.gs, r#type).unit_class;
-				let polices = class == UnitType::LAND
+				let polices = class == UnitPrototype::LAND
 					&& (Unit::attack_strength(cx.gs, unit) > 0
 						|| Unit::defence_strength(cx.gs, unit) > 0)
 					&& police < limit;
@@ -397,17 +399,17 @@ pub fn city_draw_units(
 }
 
 /// `f` on the surface at `at`.
-fn with_surface_mut<T>(cx: &mut UiCx<'_>, at: SurfaceAt, f: impl FnOnce(&mut Surface) -> T) -> T {
+fn with_surface_mut<T>(cx: &mut UiCx<'_>, at: SurfaceAt, f: impl FnOnce(&mut Buffer) -> T) -> T {
 	cx.with_surface(at, |_, s| f(s))
 }
 
 /// The city's HUD icons, drawn on `surface` at (x, y), each kept with where
 /// it is: for the screen's player's city its intelligence agency's (as
-/// has_hud_icon's), and for its capital the capital's and, where its
+/// shows_espionage_icons's), and for its capital the capital's and, where its
 /// espionage of kind 1 can act, the embassy's; for another's capital, the
 /// spy's where the screen's player has one there, the capital's, and the
 /// embassy's where it has one and is at peace with the owner.
-pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i32, y: i32) {
+pub fn draw_espionage_icons(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i32, y: i32) {
 	const SPY_ICON: i32 = 0;
 	const CAPITAL_ICON: i32 = 1;
 	const EMBASSY_ICON: i32 = 2;
@@ -421,23 +423,23 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 	let screen = cx
 		.ui
 		.windows
-		.part::<MainScreen>(cx.ui.main_screen.id)
+		.part::<Console>(cx.ui.console.id)
 		.screen_player;
 	let capital = |gs: &GameState| gs.cities[city].id == player(gs, owner as u32).capital;
 	if owner == screen {
-		if Player::count_wonders_with_small_flag(
+		if Leader::count_wonders_with_small_flag(
 			cx.gs,
 			owner,
 			Building::ALLOWS_SPY_MISSIONS,
 			Some(city),
 		) > 0
-			&& Espionage::can_run_mission(cx.gs, owner, 1) != 0
+			&& Espionage::is_available(cx.gs, owner, 1) != 0
 		{
 			icons.push(SPY_ICON);
 		}
 		if capital(cx.gs) {
 			icons.push(CAPITAL_ICON);
-			if Espionage::can_run_mission(cx.gs, owner, 0) != 0 {
+			if Espionage::is_available(cx.gs, owner, 0) != 0 {
 				icons.push(EMBASSY_ICON);
 			}
 		}
@@ -457,7 +459,7 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 		}
 	}
 	for (i, icon) in icons.into_iter().enumerate() {
-		let sprite = cx.ui.city_icon_sprites[icon as usize];
+		let sprite = cx.ui.espionage_icons[icon as usize];
 		draw(cx, sprite, Some(surface), x, y);
 		let c = &mut cx.gs.cities[city];
 		c.hud_icons[3 * i] = icon;
@@ -467,10 +469,10 @@ pub fn draw_hud_icon(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i3
 	}
 }
 
-/// The kind of the first icon `draw_hud_icon` drew whose square holds (x,
+/// The kind of the first icon `draw_espionage_icons` drew whose square holds (x,
 /// y), the spy's or the embassy's (not the capital's), or -1. The squares
 /// are 25 pixels and edges, a constant of .rdata (0x0066d518).
-pub fn hud_icon_at(gs: &GameState, city: CityRef, x: i32, y: i32) -> i32 {
+pub fn clicked_on_espionage_icon(gs: &GameState, city: CityRef, x: i32, y: i32) -> i32 {
 	const SIZE: i32 = 25;
 	const CAPITAL_ICON: i32 = 1;
 	gs.cities[city]

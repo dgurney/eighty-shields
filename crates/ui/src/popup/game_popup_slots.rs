@@ -10,18 +10,18 @@ use civ3_base::crt::strings::starts_ignoring_case;
 use civ3_base::text::cstr;
 use civ3_engine::files::string_trim;
 use civ3_engine::regions::WindowId;
-use civ3_engine::ui::map::regions::region_map_at;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_engine::ui::map::regions::spot_check;
+use civ3_game::audio_policy::play_civ_sound;
 
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::civilopedia::Civilopedia;
 use crate::controls::context_menu_items::window_dismiss;
-use crate::engine::form::{BackgroundHook, Form, SurfaceAt, Window};
+use crate::engine::form::{BackgroundHook, GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
-use crate::game_popup::NoticePopup;
-use crate::main_screen::MainScreen;
+use crate::game_popup::AdvisorMessagePopup;
+use crate::main_screen::Console;
 use crate::popup::popup_setters::popup;
-use crate::popup::{GamePopup, Popup, PopupChoices};
+use crate::popup::{BasePopup, Dialogs, GamePopup};
 use crate::state::UiCx;
 
 mod source_literals {
@@ -35,9 +35,6 @@ mod source_literals {
 	pub const STR_DIRECTIVE_TIMER: &[u8] = b"timer ";
 }
 
-const HAND_CURSOR: i32 = 0x7f89;
-const ARROW_CURSOR: i32 = 0x7f00;
-
 /// The game popup's part of the window `id`.
 fn game<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GamePopup {
 	cx.ui.windows.part_mut::<GamePopup>(id)
@@ -47,8 +44,8 @@ fn game<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GamePopup {
 /// reset, the popup's companion and its advisor gone, the cursor kept.
 fn hide_head(cx: &mut UiCx<'_>, id: WindowId) {
 	let head = game(cx, id).head.id;
-	crate::dispatch::close(cx, head);
-	Form::reset_form(cx, head);
+	crate::dispatch::hide(cx, head);
+	GraphicWindow::close(cx, head);
 	cx.ui.windows.window_mut(id).companion = None;
 	game(cx, id).with_advisor = 0;
 	*crate::animator::keep_cursor(cx) = 1;
@@ -99,7 +96,7 @@ fn directive(text: &mut Vec<u8>) -> i32 {
 
 impl GamePopup {
 	/// The script read, with the right-click menu put away first unless the
-	/// flags have Popup::not_now.
+	/// flags have BasePopup::NONBLOCKING.
 	#[allow(clippy::too_many_arguments)]
 	pub fn load_game_script(
 		cx: &mut UiCx<'_>,
@@ -112,10 +109,10 @@ impl GamePopup {
 		frame: Option<WindowId>,
 	) -> u32 {
 		let menu = cx.ui.right_click_menu.id;
-		if flags & Popup::NOT_NOW == 0 && Window::shown(cx, menu) != 0 {
+		if flags & BasePopup::NONBLOCKING == 0 && Window::shown(cx, menu) != 0 {
 			window_dismiss(cx, menu);
 		}
-		Popup::load_script(cx, id, path, key, choice, text, flags, frame)
+		BasePopup::load_script(cx, id, path, key, choice, text, flags, frame)
 	}
 
 	/// A link of the popup's text to the Civilopedia's entry of `key`: the
@@ -126,7 +123,7 @@ impl GamePopup {
 		}
 		cx.ui.popup_running = None;
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::open_entry(cx, civilopedia, key, true);
+		Civilopedia::view_entry_by_key(cx, civilopedia, key, true);
 		cx.ui.popup_running = Some(id);
 	}
 
@@ -137,7 +134,7 @@ impl GamePopup {
 		}
 		cx.ui.popup_running = None;
 		let civilopedia = cx.ui.civilopedia.id;
-		Civilopedia::show_entry(cx, civilopedia, entry, true);
+		Civilopedia::view_entry(cx, civilopedia, entry, true);
 		cx.ui.popup_running = Some(id);
 	}
 
@@ -146,28 +143,28 @@ impl GamePopup {
 	/// button whose answer was taken.
 	pub fn game_answer(cx: &mut UiCx<'_>, id: WindowId, answer: i32) {
 		if answer == -2 {
-			play_sound_effect(&mut cx.rules(), 1);
+			play_civ_sound(&mut cx.rules(), 1);
 		} else if answer == -1 {
-			play_sound_effect(&mut cx.rules(), 0);
+			play_civ_sound(&mut cx.rules(), 0);
 		}
-		Popup::answer(cx, id, answer);
+		BasePopup::answer(cx, id, answer);
 		let choices = popup(cx, id).choices_id();
-		let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
+		let kind = cx.ui.windows.part::<Dialogs>(choices).kind;
 		if game(cx, id).with_advisor != 0
-			&& (answer != -2 || popup(cx, id).flags & Popup::CANCEL != 0 || kind as i32 == -1)
+			&& (answer != -2 || popup(cx, id).flags & BasePopup::CANCEL != 0 || kind as i32 == -1)
 		{
 			hide_head(cx, id);
 		}
 	}
 
-	/// The popup closed with its head, where its flags have both not_now
+	/// The popup closed with its head, where its flags have both NONBLOCKING
 	/// and no_ok.
 	pub fn close_with_head(cx: &mut UiCx<'_>, id: WindowId, unused_arg_0: u32, unused_arg_1: u32) {
 		let _ = (unused_arg_0, unused_arg_1);
-		let both = Popup::NOT_NOW | Popup::NO_OK;
+		let both = BasePopup::NONBLOCKING | BasePopup::NO_OK;
 		if game(cx, id).with_advisor != 0 && popup(cx, id).flags & both == both {
 			hide_head(cx, id);
-			crate::dispatch::close(cx, id);
+			crate::dispatch::hide(cx, id);
 		}
 	}
 
@@ -176,20 +173,20 @@ impl GamePopup {
 	/// argument's slot), with its sound where it was not already shown; the
 	/// arrow back elsewhere.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let surface = &cx.ui.windows.part::<Form>(id).surface;
-		let over = region_map_at(&surface.link_spots, x, y).is_some()
-			|| region_map_at(&surface.dropdown_spots, x, y).is_some_and(|hit| hit.detail == 1);
+		let surface = &cx.ui.windows.part::<GraphicWindow>(id).surface;
+		let over = spot_check(&surface.link_spots, x, y).is_some()
+			|| spot_check(&surface.dropdown_spots, x, y).is_some_and(|hit| hit.detail == 1);
 		let w = cx.ui.windows.window(id);
-		let hand = w.cursor_214.is_none()
+		let hand = w.cursor_handle.is_none()
 			&& w.cursor_image.is_none()
-			&& w.system_cursor == HAND_CURSOR as u32;
+			&& w.system_cursor == Window::HAND_CURSOR as u32;
 		if over {
 			if hand {
 				return;
 			}
-			Window::set_cursor(cx, id, HAND_CURSOR);
+			Window::set_cursor(cx, id, Window::HAND_CURSOR);
 		} else if hand {
-			Window::set_cursor(cx, id, ARROW_CURSOR);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		}
 	}
 
@@ -200,24 +197,24 @@ impl GamePopup {
 		popup(cx, id).style = 1;
 		let sprites = cx.ui.round_button_sprites;
 		// radio_button_sprites: the round buttons' last three.
-		Popup::set_choices_radio_sprites(
+		BasePopup::set_choices_radio_sprites(
 			cx,
 			id,
 			Some(sprites[6]),
 			Some(sprites[8]),
 			Some(sprites[7]),
 		);
-		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
+		// The colours are RGB555's: the original asks `JGLSys::screen_mask` (slot
 		// 0xb4) for each, even black, which answers 0.
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.set_style0(0x8000_0000, 0xffff_ffff, 2, 2);
-		Popup::set_choices_word_14e0(cx, id, 0x8000_5960);
-		let result = Popup::set_choices_word_14e4(cx, id, 0x8000_01d7);
+			.set_text_color(0x8000_0000, 0xffff_ffff, 2, 2);
+		BasePopup::set_choice_hover_color(cx, id, 0x8000_5960);
+		let result = BasePopup::set_choice_chosen_color(cx, id, 0x8000_01d7);
 		game(cx, id).centred = 0;
-		cx.ui.windows.part_mut::<Form>(id).background_hook =
+		cx.ui.windows.part_mut::<GraphicWindow>(id).background_hook =
 			Some(BackgroundHook::GamePopupDrawTitle);
 		result
 	}
@@ -227,25 +224,25 @@ impl GamePopup {
 	/// of the session's, GameSpy's and the lobby's screens polled; then
 	/// whether no popup is shown.
 	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		if let Some(modal) = cx.ui.ui_defaults.modal_window
+		if let Some(modal) = cx.ui.window_system.modal_window
 			&& modal == id
 			&& Window::shown(cx, modal) != 0
 		{
 			Window::register_window(cx, modal);
 		}
-		if cx.gs.mp_object.running != 0 {
+		if cx.gs.mp_peer.running != 0 {
 			crate::net::poll::poll(cx);
 		} else {
-			let session = cx.ui.mp_session.id;
-			let lobby = cx.ui.mp_lobby.id;
-			let staging = cx.ui.gamespy_staging.id;
+			let session = cx.ui.net_setup_window.id;
+			let lobby = cx.ui.net_lobby.id;
+			let staging = cx.ui.net_staging_window.id;
 			if Window::shown(cx, session) != 0 {
-				crate::mp_setup_screen::MpSession::poll(cx, session);
+				crate::mp_setup_screen::NetSetupWindow::poll(cx, session);
 			} else if Window::shown(cx, staging) == 0 && Window::shown(cx, lobby) != 0 {
-				crate::mp_lobby::MpLobby::poll(cx, lobby);
+				crate::mp_lobby::NetLobbyWindow::poll(cx, lobby);
 			}
 		}
-		Popup::none_shown(cx)
+		BasePopup::none_shown(cx)
 	}
 
 	/// The head's window closed (its slot 8), where it has one.
@@ -254,7 +251,7 @@ impl GamePopup {
 			return 0;
 		}
 		let head = game(cx, id).head.id;
-		crate::dispatch::close(cx, head)
+		crate::dispatch::hide(cx, head)
 	}
 
 	pub fn hide_head(cx: &mut UiCx<'_>, id: WindowId) {
@@ -276,7 +273,7 @@ impl GamePopup {
 		let p = popup(cx, id);
 		let (image, flags) = (p.ok_pictures[0], p.flags);
 		if let Some(image) = image
-			&& flags & Popup::NO_OK == 0
+			&& flags & BasePopup::NO_OK == 0
 		{
 			let width = crate::popup::popup::form_width(cx, id);
 			*out = width - cx.es.sprites[image].width * 3;
@@ -289,7 +286,7 @@ impl GamePopup {
 			return 0;
 		}
 		let head = game(cx, id).head.id;
-		crate::dispatch::open(cx, head, 0)
+		crate::dispatch::show(cx, head, 0)
 	}
 
 	/// The popup placed beside its head, where the head is shown: right of
@@ -304,7 +301,7 @@ impl GamePopup {
 		let (left, bottom) = (window.area_left, window.area_bottom);
 		let width = crate::popup::popup::form_width(cx, head);
 		let popup_width = popup(cx, id).width;
-		Popup::set_position(cx, id, width - popup_width + left, bottom)
+		BasePopup::set_position(cx, id, width - popup_width + left, bottom)
 	}
 
 	/// A directive at the start of the script's line: "advisor", its
@@ -328,12 +325,12 @@ impl GamePopup {
 			_ => return 1,
 		}
 		let advisors = cx.ui.advisors.id;
-		let (who, mood) = AdvisorsForm::evaluate(cx, advisors, &text);
+		let (who, mood) = AdvisorWindow::evaluate(cx, advisors, &text);
 		let g = game(cx, id);
 		g.advisor = who;
 		g.mood = mood;
 		let name = |cx: &UiCx<'_>, k: i32| {
-			cx.ui.windows.part::<AdvisorsForm>(advisors).tab_names[k as u32 as usize]
+			cx.ui.windows.part::<AdvisorWindow>(advisors).tab_names[k as u32 as usize]
 				.view()
 				.to_vec()
 		};
@@ -356,17 +353,17 @@ impl GamePopup {
 		// names of the labels' 0x104 each can be longer, which overflows the
 		// original's return address; cut to fit.
 		title.truncate(0x103);
-		Popup::set_title(cx, id, Some(&title));
+		BasePopup::set_title(cx, id, Some(&title));
 		if who != GamePopup::NO_ADVISOR {
-			let screen = cx.ui.main_screen.id;
-			let screen_player = cx.ui.windows.part::<MainScreen>(screen).screen_player;
+			let screen = cx.ui.console.id;
+			let screen_player = cx.ui.windows.part::<Console>(screen).screen_player;
 			let era = cx.gs.players[screen_player as u32 as usize].era;
 			let mood = game(cx, id).mood;
 			let at = ((era + who * 4) * 4 + mood) as u32 as usize;
 			let sprite = cx
 				.ui
 				.windows
-				.part::<AdvisorsForm>(advisors)
+				.part::<AdvisorWindow>(advisors)
 				.advisor_pictures[at]
 				.0;
 			let head = game(cx, id).head.id;
@@ -381,7 +378,7 @@ impl GamePopup {
 				right: w + HEAD_LEFT,
 				bottom: h,
 			};
-			Form::set_rect(
+			GraphicWindow::set_rect(
 				cx,
 				head,
 				Some(&mut rect),
@@ -393,12 +390,12 @@ impl GamePopup {
 			);
 			cx.ui.windows.window_mut(id).companion = Some(head);
 			// The head uses the main interface's transparent colour.
-			let gui = cx.ui.windows.part::<MainScreen>(screen).main_gui.id;
-			let clear = match cx.ui.windows.part::<Form>(gui).surface.jgl_surface {
+			let gui = cx.ui.windows.part::<Console>(screen).game_interface.id;
+			let clear = match cx.ui.windows.part::<GraphicWindow>(gui).surface.jgl_buffer {
 				Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 				None => 0xff,
 			};
-			Form::clear(cx, head, clear);
+			GraphicWindow::fill(cx, head, clear);
 		}
 		game(cx, id).with_advisor = 1;
 		1
@@ -406,21 +403,21 @@ impl GamePopup {
 }
 
 /// (0x0049f360) The title's drawer (the form's hook at 0x56c,
-/// background_hook, which the style sets and Form::draw_frame_parts calls
+/// background_hook, which the style sets and GraphicWindow::draw_frame_parts calls
 /// with the window's title and its frame's top surface for a titled
 /// window): the title, as long as it is, at the surface's bottom less 12.
 /// Nothing calls it: the original installs this hook only after
-/// Popup::reset_popup's Window::reset_window has cleared the child bit and
-/// freed the frame surfaces, and Form::create's Form::reset_form overwrites
+/// BasePopup::reset_popup's Window::reset_window has cleared the child bit and
+/// freed the frame surfaces, and GraphicWindow::init's GraphicWindow::close overwrites
 /// the hook before the child bit is set again.
 pub fn game_popup_draw_title(cx: &mut UiCx<'_>, text: &[u8], surface: SurfaceAt) {
-	let jgl = surface.get(cx).jgl_surface;
+	let jgl = surface.get(cx).jgl_buffer;
 	let height = match jgl {
 		Some(jgl) => cx.es.jgl_state.surfaces[jgl].height() as i32,
 		None => 0,
 	};
 	let text = cstr::view(text);
-	civ3_engine::pcx::Surface::draw_text_at(
+	civ3_engine::pcx::Buffer::draw_text_at(
 		cx,
 		surface,
 		None,
@@ -451,16 +448,16 @@ pub fn script_line_skip(cx: &mut UiCx<'_>, text: &[u8]) -> u32 {
 		return 1;
 	}
 	let advisors = cx.ui.advisors.id;
-	let (_, mood) = AdvisorsForm::evaluate(cx, advisors, &line);
-	cx.ui.windows.part_mut::<AdvisorsForm>(advisors).mood = mood;
+	let (_, mood) = AdvisorWindow::evaluate(cx, advisors, &line);
+	cx.ui.windows.part_mut::<AdvisorWindow>(advisors).mood = mood;
 	1
 }
 
-impl NoticePopup {
+impl AdvisorMessagePopup {
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor (its
 	/// timer's, then the game popup's), and its storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		NoticePopup::destruct(cx, id);
+		AdvisorMessagePopup::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -469,17 +466,17 @@ impl NoticePopup {
 	/// The destructor: its class's vtables, its timer's destructor, then the
 	/// game popup's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(NOTICE_POPUP_VTABLE);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(ADVISOR_MESSAGE_POPUP_VTABLE);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.surface_vtable
-			.vtable = civ3_base::vtable!(NOTICE_POPUP_PART_VTABLE);
+			.buffer_vtable
+			.vtable = civ3_base::vtable!(ADVISOR_MESSAGE_POPUP_PART_VTABLE);
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
 			ui.windows
-				.part_mut::<NoticePopup>(id)
+				.part_mut::<AdvisorMessagePopup>(id)
 				.timer
 				.destruct(graphics, calls)
 		});
@@ -488,7 +485,7 @@ impl NoticePopup {
 
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		NoticePopup::delete_instance(cx, id, free);
+		AdvisorMessagePopup::delete_instance(cx, id, free);
 	}
 
 	/// Its contents reset: its timer's reset, its flag 1 cleared, its head
@@ -497,11 +494,11 @@ impl NoticePopup {
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
 			ui.windows
-				.part_mut::<NoticePopup>(id)
+				.part_mut::<AdvisorMessagePopup>(id)
 				.timer
 				.reset(graphics, calls)
 		});
-		cx.ui.windows.part_mut::<NoticePopup>(id).flags &= 0xfe;
+		cx.ui.windows.part_mut::<AdvisorMessagePopup>(id).flags &= 0xfe;
 		if game(cx, id).with_advisor != 0 {
 			hide_head(cx, id);
 		}
@@ -513,13 +510,13 @@ impl NoticePopup {
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
 			ui.windows
-				.part_mut::<NoticePopup>(id)
+				.part_mut::<AdvisorMessagePopup>(id)
 				.timer
 				.stop(graphics, calls);
 		});
 		if game(cx, id).with_advisor != 0 {
 			let head = game(cx, id).head.id;
-			return crate::dispatch::close(cx, head);
+			return crate::dispatch::hide(cx, head);
 		}
 		0
 	}

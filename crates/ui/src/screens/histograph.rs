@@ -1,5 +1,5 @@
 //! The victory status screen's histograph
-//! (`crate::victory_status::VictoryStatus`): the graph of the
+//! (`crate::victory_status::HistographView`): the graph of the
 //! civilizations' shares of a value over the history's turns, a row of
 //! pixels at a time, and the side of each page.
 
@@ -7,26 +7,26 @@ use civ3_base::F32;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::crt::qsort::qsort;
 use civ3_base::x86::{bit, ftol};
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::drawing::FontRef;
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::WindowId;
-use civ3_game::dates::date_format;
+use civ3_game::dates::say_date;
 use civ3_game::engine::dataio::BlockOwner;
-use civ3_game::game::Date;
-use civ3_game::player::Player;
-use civ3_game::player::score::turn_score;
-use civ3_game::score::{HistoryTurn, HistoryTurnRef};
+use civ3_game::game::GameDate;
+use civ3_game::player::Leader;
+use civ3_game::player::score::compute_score;
+use civ3_game::score::{HistographItem, HistographItemRef};
 use civ3_game::state::game::player_in_game;
 use civ3_window::input::{is_key_down, key};
 
 use crate::controls::ui_styles::font_get;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::source_literals::{STR_COLON_SHORT, STR_NUMBER};
 use crate::state::UiCx;
-use crate::victory_status::{HistographRank, VictoryStatus};
+use crate::victory_status::{HistographRank, HistographView};
 use crate::victory_status_text::{
 	CAPTURE_POINTS, LOCATION_POINTS, alliance_name, alliance_of, alliances_win, label, label_text,
 	shown,
@@ -49,8 +49,8 @@ fn centred(screen: i32, art: i32) -> i32 {
 	screen / 2 - art / 2
 }
 
-fn status<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a VictoryStatus {
-	cx.ui.windows.part::<VictoryStatus>(id)
+fn status<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a HistographView {
+	cx.ui.windows.part::<HistographView>(id)
 }
 
 fn temp_clear(cx: &mut UiCx<'_>) {
@@ -69,25 +69,22 @@ fn shift_down(cx: &mut UiCx<'_>) -> bool {
 /// The score page's real scores (the T key's, with Shift): Shift is asked
 /// first, every time, as the original's condition asks it.
 fn real_scores(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-	shift_down(cx) && status(cx, id).turn_scores != 0 && status(cx, id).page == VictoryStatus::SCORE
+	shift_down(cx)
+		&& status(cx, id).turn_scores != 0
+		&& status(cx, id).page == HistographView::SCORE
 }
 
-fn set_font(cx: &mut UiCx<'_>, at: SurfaceAt, font: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, at: SurfaceAt, font: Option<FontRef>) {
 	set_fonts(cx, at, font, None);
 }
 
-fn set_fonts(
-	cx: &mut UiCx<'_>,
-	at: SurfaceAt,
-	font: Option<DrawingFontRef>,
-	braces: Option<DrawingFontRef>,
-) {
+fn set_fonts(cx: &mut UiCx<'_>, at: SurfaceAt, font: Option<FontRef>, braces: Option<FontRef>) {
 	let es: &civ3_engine::state::EngineState = cx.es;
 	match at {
 		SurfaceAt::Form(form) => {
 			cx.ui
 				.windows
-				.part_mut::<Form>(form)
+				.part_mut::<GraphicWindow>(form)
 				.surface
 				.set_font(es, font, braces, None, None);
 		}
@@ -99,7 +96,7 @@ fn set_fonts(
 	}
 }
 
-fn font(cx: &UiCx<'_>, size: u32, style: u32) -> Option<DrawingFontRef> {
+fn font(cx: &UiCx<'_>, size: u32, style: u32) -> Option<FontRef> {
 	font_get(cx, size as i32, style as i32)
 }
 
@@ -113,15 +110,15 @@ fn wrapped(
 	y: i32,
 	width: i32,
 ) -> i32 {
-	Surface::draw_wrapped_at(cx, at, text, x, y, width) as i32
+	Buffer::draw_wrapped_at(cx, at, text, x, y, width) as i32
 }
 fn fitted(cx: &mut UiCx<'_>, at: SurfaceAt, x: i32, y: i32, width: i32) -> i32 {
 	let text = temp(cx);
-	Surface::draw_text_fit(cx, at, Some(&text), x, y, width) as i32
+	Buffer::draw_text_fit(cx, at, Some(&text), x, y, width) as i32
 }
 fn wrapped_right(cx: &mut UiCx<'_>, at: SurfaceAt, x: i32, y: i32, width: i32) -> i32 {
 	let text = temp(cx);
-	Surface::draw_wrapped_right(cx, at, Some(&text), x, y, width) as i32
+	Buffer::draw_wrapped_right(cx, at, Some(&text), x, y, width) as i32
 }
 
 /// temp_str formatted as the original's own sprintf (0x005cdcb0) formats
@@ -158,7 +155,7 @@ fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 	cx.es.temp_append(STR_COLON_SHORT);
 	let wide = |cx: &mut UiCx<'_>| {
 		let text = temp(cx);
-		Surface::text_width(cx, at, Some(&text)) as i32 > NAME_WIDTH
+		Buffer::text_width(cx, at, Some(&text)) as i32 > NAME_WIDTH
 	};
 	if !wide(cx) {
 		return;
@@ -178,12 +175,12 @@ fn ranked_name(cx: &mut UiCx<'_>, at: SurfaceAt, name: &[u8]) {
 
 /// The value of a turn's entry that the page draws, as a double from the
 /// int (fild): the turn's power, score, culture or victory points.
-fn page_value(page: i32, turn: &HistoryTurn, k: usize) -> Option<f64> {
+fn page_value(page: i32, turn: &HistographItem, k: usize) -> Option<f64> {
 	let values = match page {
-		VictoryStatus::POWER => &turn.power,
-		VictoryStatus::SCORE => &turn.scores,
-		VictoryStatus::CULTURE => &turn.cultures,
-		VictoryStatus::VICTORY_POINTS => &turn.victory_points,
+		HistographView::POWER => &turn.power,
+		HistographView::SCORE => &turn.scores,
+		HistographView::CULTURE => &turn.cultures,
+		HistographView::VICTORY_POINTS => &turn.victory_points,
 		_ => return None,
 	};
 	Some(f64::from(values.as_ref().expect("a turn's values")[k]))
@@ -192,7 +189,7 @@ fn page_value(page: i32, turn: &HistoryTurn, k: usize) -> Option<f64> {
 /// A turn's entry's player. One outside the 32 players, as an edited
 /// save's history can give, counts nowhere, where the original writes and
 /// reads its column past the row's.
-fn entry_player(turn: &HistoryTurn, k: usize) -> Option<usize> {
+fn entry_player(turn: &HistographItem, k: usize) -> Option<usize> {
 	let p = turn.players.as_ref().expect("a turn's players")[k];
 	(0..32).contains(&p).then_some(p as usize)
 }
@@ -207,7 +204,7 @@ pub fn histograph_compare(a: &HistographRank, b: &HistographRank) -> i32 {
 	i32::from(x < y)
 }
 
-impl VictoryStatus {
+impl HistographView {
 	/// (0x00547fb0) A row of the graph: the shares of `turn`'s values by
 	/// `weight`, and of the next turn's by `next_weight` where `next_key`
 	/// is not `turn`'s own (the weights are floats, passed as their bits).
@@ -218,7 +215,7 @@ impl VictoryStatus {
 		x: i32,
 		y: i32,
 		width: i32,
-		turn: HistoryTurnRef,
+		turn: HistographItemRef,
 		next_key: i32,
 		weight_bits: u32,
 		next_weight_bits: u32,
@@ -235,7 +232,7 @@ impl VictoryStatus {
 		let mut total = 0f32;
 		let mut shares = 0f32;
 		let page = status(cx, id).page;
-		let mut add = |cx: &mut UiCx<'_>, t: HistoryTurnRef, w: f64| {
+		let mut add = |cx: &mut UiCx<'_>, t: HistographItemRef, w: f64| {
 			let count = cx.gs.history.turns[t].count;
 			for k in 0..count as usize {
 				let Some(p) = entry_player(&cx.gs.history.turns[t], k) else {
@@ -264,7 +261,7 @@ impl VictoryStatus {
 				let s = share as f32;
 				columns[p] = (f64::from(s) + f64::from(columns[p])) as f32;
 				if colours[p] == 0xffffffff {
-					colours[p] = Player::civ_color(&mut cx.rules(), p as i32);
+					colours[p] = Leader::color(&mut cx.rules(), p as i32);
 				}
 				shares = (f64::from(s) + f64::from(shares)) as f32;
 			}
@@ -274,8 +271,8 @@ impl VictoryStatus {
 		// goes on from the first's).
 		let axis = status(cx, id).axis;
 		let t = &cx.gs.history.turns[turn];
-		if (axis == VictoryStatus::TURNS && t.turn != next_key)
-			|| (axis == VictoryStatus::YEARS && t.year != next_key)
+		if (axis == HistographView::TURNS && t.turn != next_key)
+			|| (axis == HistographView::YEARS && t.year != next_key)
 		{
 			let next = t.next.expect("a row between two turns has the next");
 			add(cx, next, next_weight);
@@ -295,7 +292,7 @@ impl VictoryStatus {
 			let colour = colours[p];
 			cx.with_surface(surface, |calls, s| {
 				s.fill(
-					SurfaceOwner::es(calls),
+					BufferOwner::es(calls),
 					(from + x) as u32,
 					y as u32,
 					(to - from) as u32,
@@ -346,11 +343,11 @@ impl VictoryStatus {
 		let axis = status(cx, id).axis;
 		loop {
 			let turn = &cx.gs.history.turns[t];
-			if axis == VictoryStatus::TURNS {
+			if axis == HistographView::TURNS {
 				if turn.turn >= from {
 					break;
 				}
-			} else if axis == VictoryStatus::YEARS {
+			} else if axis == HistographView::YEARS {
 				if turn.year >= from {
 					break;
 				}
@@ -365,19 +362,19 @@ impl VictoryStatus {
 		// A date of the span's frame at `turn`, as text in temp_str. The
 		// first date is made here and the last after the rows, as the
 		// original makes them.
-		let date_of = |cx: &mut UiCx<'_>, d: &mut Date, turn: i32| {
+		let date_of = |cx: &mut UiCx<'_>, d: &mut GameDate, turn: i32| {
 			temp_clear(cx);
 			d.set_turn(cx.gs, turn);
 			let mut out = *cx.es.temp_str.data();
-			date_format(&mut cx.rules(), &mut out, d);
+			say_date(&mut cx.rules(), &mut out, d);
 			*cx.es.temp_str.data_mut() = out;
 		};
-		let mut first_date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut first_date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		let first_turn = cx.gs.history.turns[t].turn;
 		date_of(cx, &mut first_date, first_turn);
 		if !plain {
 			let text = temp(cx);
-			Surface::draw_text_right(
+			Buffer::draw_text_right(
 				cx,
 				surface,
 				&text,
@@ -402,7 +399,7 @@ impl VictoryStatus {
 			let mut next_share = 0.0f32;
 			let key;
 			let next = cx.gs.history.turns[t].next;
-			if axis == VictoryStatus::TURNS {
+			if axis == HistographView::TURNS {
 				match next {
 					None => key = cx.gs.history.turns[t].turn,
 					Some(next) => {
@@ -451,11 +448,19 @@ impl VictoryStatus {
 			// The axis's mark every 64 rows: a line across, and the row's
 			// year (BC or AD), where the scenario counts its time in years.
 			if cx.gs.scenario.game_setup.base_time_unit == 0 && !plain && (k & 0x3f) == 0x3f {
-				// Black: the original asks jgl's IsRGB565 (slot 0xb4) first
+				// Black: the original asks `JGLSys::screen_mask` (slot 0xb4) first
 				// and takes the same colour whatever it answers.
-				Form::fill_rect(cx, id, row_x as u32, row_y as u32, width as u32, 1, BLACK);
+				GraphicWindow::fill_rect(
+					cx,
+					id,
+					row_x as u32,
+					row_y as u32,
+					width as u32,
+					1,
+					BLACK,
+				);
 				temp_clear(cx);
-				let year = if axis == VictoryStatus::YEARS {
+				let year = if axis == HistographView::YEARS {
 					ftol(f64::from(at))
 				} else {
 					// The row's turn's year and its fraction's share of the
@@ -484,7 +489,7 @@ impl VictoryStatus {
 				cx.es.temp_append(&era);
 				let mid = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height) / 2;
 				let text = temp(cx);
-				Surface::draw_text_right(
+				Buffer::draw_text_right(
 					cx,
 					own,
 					&text,
@@ -493,7 +498,7 @@ impl VictoryStatus {
 					text.len() as i32,
 				);
 			}
-			VictoryStatus::draw_row(
+			HistographView::draw_row(
 				cx,
 				id,
 				row_x,
@@ -508,13 +513,13 @@ impl VictoryStatus {
 			);
 			row_y += 1;
 		}
-		let mut last_date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut last_date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		let last_turn = cx.gs.history.turns[row_turn].turn;
 		date_of(cx, &mut last_date, last_turn);
 		if !plain {
 			let h = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height);
 			let text = temp(cx);
-			Surface::draw_text_right(
+			Buffer::draw_text_right(
 				cx,
 				own,
 				&text,
@@ -528,7 +533,7 @@ impl VictoryStatus {
 	/// (0x00546cb0) The histograph's side for the power, score and culture
 	/// pages: the screen's player's parts of the score, then the ranking of
 	/// the civilizations shown.
-	pub fn draw_side(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_score_summary(cx: &mut UiCx<'_>, id: WindowId) {
 		// The score's parts that game_turn_score fills, and the ranking,
 		// above the calls in the original's aligned frame.
 		let s = SurfaceAt::Form(id);
@@ -544,15 +549,15 @@ impl VictoryStatus {
 		let top = centred(cx.gs.scenario.screen_height, art_height);
 		let left = centred(cx.gs.scenario.screen_width, art_width);
 		let x = left + 0x32a;
-		let (score_now, [happy, content, territory, future]) = turn_score(cx.gs, sp);
+		let (score_now, [happy, content, territory, future]) = compute_score(cx.gs, sp);
 		// A value of the screen player's, or the sum of its alliance's
 		// members'.
-		let own = |cx: &UiCx<'_>, of: &dyn Fn(&Player) -> f32| -> f32 {
+		let own = |cx: &UiCx<'_>, of: &dyn Fn(&Leader) -> f32| -> f32 {
 			if !(alliances && own_alliance != 0) {
 				return of(&cx.gs.players[sp as usize]);
 			}
 			let mut sum = 0f32;
-			for p in 1..Player::COUNT as i32 {
+			for p in 1..Leader::COUNT as i32 {
 				let pl = &cx.gs.players[p as usize];
 				if player_in_game(cx.gs, pl.id) && alliance_of(cx, pl.race) == own_alliance {
 					sum = (f64::from(of(pl)) + f64::from(sum)) as f32;
@@ -636,9 +641,9 @@ impl VictoryStatus {
 			if !real_scores(cx, id) {
 				return f64::from(cx.gs.players[p as usize].score.get());
 			}
-			f64::from(turn_score(cx.gs, p).0)
+			f64::from(compute_score(cx.gs, p).0)
 		};
-		for p in 1..Player::COUNT as i32 {
+		for p in 1..Leader::COUNT as i32 {
 			let a = alliance_index(cx, alliances, p);
 			if a != 0 {
 				let slot = slots[a as usize];
@@ -676,11 +681,11 @@ impl VictoryStatus {
 			let name = if a != 0 {
 				alliance_name(cx, a)
 			} else {
-				Player::civ_formal_name(&mut cx.rules(), r.player)
+				Leader::civ_formal_name(&mut cx.rules(), r.player)
 			};
 			ranked_name(cx, s, &name);
 			let text = temp(cx);
-			Surface::draw_text(
+			Buffer::draw_text(
 				cx,
 				s,
 				&text,
@@ -697,13 +702,13 @@ impl VictoryStatus {
 		// What the page's value is.
 		temp_clear(cx);
 		let page = status(cx, id).page;
-		let help = if page == VictoryStatus::SCORE {
+		let help = if page == HistographView::SCORE {
 			if shift_down(cx) && status(cx, id).turn_scores != 0 {
 				label::ABOUT_TURN_SCORE
 			} else {
 				label::ABOUT_SCORE
 			}
-		} else if page == VictoryStatus::POWER {
+		} else if page == HistographView::POWER {
 			label::ABOUT_POWER
 		} else {
 			label::ABOUT_CULTURE
@@ -717,7 +722,7 @@ impl VictoryStatus {
 	/// (0x00546000) The histograph's side for the victory points' page:
 	/// the ranking of those in the game the screen player has met, then the
 	/// screen player's points and those of each source the game gives them.
-	pub fn draw_points_side(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_victory_points_summary(cx: &mut UiCx<'_>, id: WindowId) {
 		let s = SurfaceAt::Form(id);
 		let alliances = alliances_win(cx);
 		let art = status(cx, id).histograph_art.0;
@@ -738,7 +743,7 @@ impl VictoryStatus {
 		let mut ranks = clear_ranks();
 		let mut slots = [-1i32; ALLIANCE_SLOTS];
 		let mut count = 0i32;
-		for p in 1..Player::COUNT as i32 {
+		for p in 1..Leader::COUNT as i32 {
 			let pl = &cx.gs.players[p as usize];
 			let sp = cx.ui.screen_player();
 			if !player_in_game(cx.gs, pl.id)
@@ -776,11 +781,11 @@ impl VictoryStatus {
 			let name = if a != 0 {
 				alliance_name(cx, a)
 			} else {
-				Player::civ_formal_name(&mut cx.rules(), r.player)
+				Leader::civ_formal_name(&mut cx.rules(), r.player)
 			};
 			ranked_name(cx, s, &name);
 			let text = temp(cx);
-			Surface::draw_text(
+			Buffer::draw_text(
 				cx,
 				s,
 				&text,
@@ -806,7 +811,7 @@ impl VictoryStatus {
 		append_decimal(cx, cx.gs.players[sp as usize].victory_points[0]);
 		at_y = fitted(cx, s, x, at_y, 0x96);
 		temp_clear(cx);
-		let mut source = |cx: &mut UiCx<'_>, what: u32, of: fn(&Player) -> i32| {
+		let mut source = |cx: &mut UiCx<'_>, what: u32, of: fn(&Leader) -> i32| {
 			let f = font(cx, 0xe, 0);
 			set_font(cx, s, f);
 			let text = label_text(cx, what);
@@ -819,7 +824,7 @@ impl VictoryStatus {
 			};
 			let mut v = 0i32;
 			if a != 0 {
-				for p in 1..Player::COUNT as i32 {
+				for p in 1..Leader::COUNT as i32 {
 					let pl = &cx.gs.players[p as usize];
 					if player_in_game(cx.gs, pl.id) && alliance_of(cx, pl.race) == a {
 						v = (v as u32).wrapping_add(of(pl) as u32) as i32;
@@ -833,10 +838,10 @@ impl VictoryStatus {
 			temp_clear(cx);
 		};
 		// The sources: the victory locations (Game::flags 0x2000) and the
-		// captured units' (0x24000), Player::victory_points' [2] and [3],
+		// captured units' (0x24000), Leader::victory_points' [2] and [3],
 		// and those that the setup's conditions 5 to 8 give points for, the
 		// wonders, the kills, the advances and the conquests, of
-		// unknown_15b8.
+		// victory_points_by_source.
 		let flags = cx.gs.game.flags;
 		if flags & LOCATION_POINTS != 0 {
 			source(cx, label::BY_LOCATION, |pl| pl.victory_points[2]);
@@ -844,18 +849,18 @@ impl VictoryStatus {
 		if flags & CAPTURE_POINTS != 0 {
 			source(cx, label::BY_CAPTURE, |pl| pl.victory_points[3]);
 		}
-		let conditions = cx.gs.game.unknown_340;
+		let conditions = cx.gs.game.victory_conditions;
 		if conditions[5] > 0 {
-			source(cx, label::BY_WONDER, |pl| pl.unknown_15b8[0]);
+			source(cx, label::BY_WONDER, |pl| pl.victory_points_by_source[0]);
 		}
 		if conditions[6] > 0 {
-			source(cx, label::BY_KILL, |pl| pl.unknown_15b8[1]);
+			source(cx, label::BY_KILL, |pl| pl.victory_points_by_source[1]);
 		}
 		if conditions[7] > 0 {
-			source(cx, label::BY_ADVANCE, |pl| pl.unknown_15b8[2]);
+			source(cx, label::BY_ADVANCE, |pl| pl.victory_points_by_source[2]);
 		}
 		if conditions[8] > 0 {
-			source(cx, label::BY_CONQUEST, |pl| pl.unknown_15b8[3]);
+			source(cx, label::BY_CONQUEST, |pl| pl.victory_points_by_source[3]);
 		}
 		let f = font(cx, 0xc, 0);
 		set_font(cx, s, f);

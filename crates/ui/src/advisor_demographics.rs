@@ -5,8 +5,8 @@ use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
 /// `civ3::Demographics` (vtable demographics_vtable, 0x0066bf10; its
@@ -15,7 +15,7 @@ use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 #[save(none)]
 pub struct Demographics {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, of the heap
 	#[hash(skip)]
 	pub background: Option<SpriteRef>,
@@ -31,7 +31,7 @@ pub struct Demographics {
 	pub key_after: i32,
 	/// 0x1f5c
 	#[hash(skip)]
-	pub exit: Embedded<Button>,
+	pub exit: Embedded<FlatButton>,
 }
 
 impl Demographics {
@@ -58,9 +58,9 @@ impl Demographics {
 impl WindowClass for Demographics {
 	const CLASS: ClassId = ClassId::Demographics;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let exit = windows.make::<Button>(es);
+		let exit = windows.make::<FlatButton>(es);
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background: None,
 			labels: [FixedString::new(); 25],
 			best_cities: [0; 5],

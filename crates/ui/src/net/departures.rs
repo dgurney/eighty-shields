@@ -1,12 +1,12 @@
 //! What the game does when a player has gone (`net::layer`,
-//! mp_departures_handle): the setup's slots that the layer's handler fills
+//! mp_check_for_link_loss): the setup's slots that the layer's handler fills
 //! with each departed player's name and id (mp_slot_add), matched with the
 //! players' records, in the setup or in a game.
 
 use civ3_base::literals::source as literals;
 
-use crate::main_screen::MainGui;
-use crate::mp_setup_screen::MpSession;
+use crate::main_screen::GameInterface;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::mp_setup;
 use crate::state::UiCx;
 
@@ -19,7 +19,7 @@ const GAME_RECORDS: i32 = 31;
 /// game." [guess: its text], the labels' 0x70.
 const LABEL_LEFT_OFFSET: u32 = 0x70;
 /// The steps whose replies the network object keeps
-/// (`MpObject::go_replied`).
+/// (`Civ3Peer::checked_in`).
 const REPLY_STEPS: u32 = 100;
 const REPLY_PLAYERS: u32 = 9;
 
@@ -49,10 +49,10 @@ fn clear_first(cx: &mut UiCx<'_>, id: u32) {
 /// so does this: the step's draw kept (draw_kept's first), the time of
 /// the host's go (go_at, after the draws) and the first draw (after the
 /// times).
-fn clear_reply(mp: &mut civ3_game::net::mp_object::MpObject, at: usize) {
-	if at < mp.go_replied.len() {
-		mp.go_replied[at] = 0;
-	} else if at == mp.go_replied.len() {
+fn clear_reply(mp: &mut civ3_game::net::civ3_peer::Civ3Peer, at: usize) {
+	if at < mp.checked_in.len() {
+		mp.checked_in[at] = 0;
+	} else if at == mp.checked_in.len() {
 		mp.draw_kept[0] = 0;
 	}
 	if at < mp.draws.len() {
@@ -60,9 +60,9 @@ fn clear_reply(mp: &mut civ3_game::net::mp_object::MpObject, at: usize) {
 	} else if at == mp.draws.len() {
 		mp.go_at = -1i32 as u32;
 	}
-	if at < mp.go_replied_at.len() {
-		mp.go_replied_at[at] = 0;
-	} else if at == mp.go_replied_at.len() {
+	if at < mp.checked_in_at.len() {
+		mp.checked_in_at[at] = 0;
+	} else if at == mp.checked_in_at.len() {
 		mp.draws[0] = 0;
 	}
 }
@@ -73,10 +73,10 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 	let setup = &mut cx.ui.net.mp_setup;
 	setup.machine_count -= 1;
 	if crate::net::layer_state::layer_is_host(cx.gs)
-		&& cx.ui.net.mp_setup.game_type == 1
-		&& cx.gs.mp_object.turn_player == r
+		&& cx.ui.net.mp_setup.game_type == mp_setup::TURN_BASED
+		&& cx.gs.mp_peer.turn_player == r
 	{
-		crate::net::poll::turn_end_received(cx, None);
+		crate::net::poll::on_player_done(cx, None);
 	}
 	let record_player = cx.ui.net.record(r as u32).player;
 	// A record's player past the players, which a crafted record of another
@@ -85,9 +85,9 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 		.gs
 		.players
 		.get(record_player as u32 as usize)
-		.is_some_and(|p| cx.gs.game.player_bits & (1u32 << (p.id & 0x1f)) != 0);
+		.is_some_and(|p| cx.gs.game.active_players & (1u32 << (p.id & 0x1f)) != 0);
 	if in_game {
-		crate::net::senders::send_check_elimination(cx, record_player);
+		crate::net::senders::send_eliminate_player(cx, record_player);
 	}
 	if record_player == cx.ui.screen_player() {
 		cx.gs.quit_game = 1;
@@ -102,8 +102,8 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 	temp.append(literals::STR_SPACE.get());
 	temp.append(label.as_deref().unwrap_or_default());
 	let line = temp.view().to_vec();
-	let gui = cx.ui.main_gui();
-	MainGui::log_add(cx, gui, &line, 0, 0);
+	let gui = cx.ui.game_interface();
+	GameInterface::add_message(cx, gui, &line, 0, 0);
 	cx.ui.net.record_mut(r as u32).reset();
 	// The record was just reset, so no machine has the player and its slot
 	// is the one past the last (9): the last step's replies are then one
@@ -111,7 +111,7 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 	// time and the first of the draws, and its dropped flag the padding
 	// after.
 	let p = crate::net::mp_queries::slot_of_player(cx, r) as u32;
-	let mp = &mut cx.gs.mp_object;
+	let mp = &mut cx.gs.mp_peer;
 	for step in 0..REPLY_STEPS {
 		clear_reply(mp, (step * REPLY_PLAYERS).wrapping_add(p) as usize);
 	}
@@ -121,7 +121,7 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 	true
 }
 
-/// (0x00495b00, mp_departures_handle) The first of the setup's slots that
+/// (0x00495b00, mp_check_for_link_loss) The first of the setup's slots that
 /// names a player gone whose record is found handled: in the setup, the
 /// record's slot emptied (mp_session_remove_player); in a game, the
 /// player's machine counted out, the turn's wait ended where it was the
@@ -130,21 +130,21 @@ fn left_game(cx: &mut UiCx<'_>, r: i32) -> bool {
 /// in the log and the record and the network object's replies of the
 /// player emptied; then the slot emptied. Where no slot's player is found,
 /// every slot emptied. Whether one was handled.
-pub fn departures_handle(cx: &mut UiCx<'_>) -> u8 {
+pub fn check_for_link_loss(cx: &mut UiCx<'_>) -> u8 {
 	for k in 0..SLOTS {
 		let id = slot_id(cx, k);
 		if id == 0 {
 			continue;
 		}
-		if cx.gs.mp_object.running == 0 {
+		if cx.gs.mp_peer.running == 0 {
 			// The setup's: the record with the id, or record 1 where it has
 			// none (the host's, whose machine left first).
 			for r in 1..=civ3_game::net::mp_player::MACHINES as i32 {
 				if cx.ui.net.id_of(r) != id && !(r == 1 && cx.ui.net.id_of(1) == 0) {
 					continue;
 				}
-				let session = cx.ui.mp_session.id;
-				MpSession::remove_player(cx, session, r);
+				let session = cx.ui.net_setup_window.id;
+				NetSetupWindow::remove_player(cx, session, r);
 				let id = slot_id(cx, k);
 				clear_first(cx, id);
 				return 1;

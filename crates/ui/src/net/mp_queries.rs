@@ -1,19 +1,21 @@
 //! The network object's queries and changes that use the layer or the main
 //! screen; the rest are the rules' (`civ3_game::net::mp_queries`).
 
+use civ3_engine::animation::Animation;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::net::message::MessageKind;
 use civ3_game::object_lifetimes::save_load;
 use civ3_game::unit::animation_queue as mp;
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 /// The main screen's selected unit.
 pub fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
 	cx.ui
 		.windows
-		.part::<MainScreen>(cx.ui.main_screen.id)
+		.part::<Console>(cx.ui.console.id)
 		.current_unit_holder
 		.current_unit
 }
@@ -23,12 +25,9 @@ pub fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
 /// game is not paused and is past its first steps, the unit has no
 /// animation queued and may found a city.
 pub fn queue_build_city(cx: &mut UiCx<'_>) {
-	// The animation's kind, a city's founding [guess], and the command.
-	const BUILD_CITY_ANIMATION: i32 = 0xc;
-	const BUILD_CITY_COMMAND: u32 = 0x2000_0002;
 	if !crate::net::mp_screens::may_act(cx)
-		|| cx.gs.mp_object.paused != 0
-		|| cx.gs.mp_object.steps_since_reset <= 3
+		|| cx.gs.mp_peer.paused != 0
+		|| cx.gs.mp_peer.turn_slices_since_reset <= 3
 	{
 		return;
 	}
@@ -40,40 +39,28 @@ pub fn queue_build_city(cx: &mut UiCx<'_>) {
 	if mp::animation_queued(cx.gs, cx.gs.units[unit].id) {
 		return;
 	}
-	if !Unit::can_perform_command(&mut cx.rules(), unit, BUILD_CITY_COMMAND) {
+	if !Unit::can_perform_action(&mut cx.rules(), unit, UnitPrototype::BUILD_CITY_ACTION) {
 		return;
 	}
 	let now = civ3_core::timer::milliseconds();
 	let id = cx.gs.units[unit].id;
-	mp::queue_entry(
-		cx.gs,
-		id,
-		BUILD_CITY_ANIMATION,
-		-1,
-		0,
-		0,
-		!0,
-		!0,
-		0,
-		now,
-		!0,
-	);
+	mp::queue_entry(cx.gs, id, Animation::BUILD, -1, 0, 0, !0, !0, 0, now, !0);
 }
 
-/// (0x0046b9f0, mp_queue_animation) The unit's animation queued with every
+/// (0x0046b9f0, mp_add_animation) The unit's animation queued with every
 /// field of the entry; none for no unit.
-pub fn queue_animation(
+pub fn add_animation(
 	cx: &mut UiCx<'_>,
 	unit: Option<UnitRef>,
 	kind: i32,
 	player: i32,
-	flag_b: u8,
-	apart: i32,
+	reset_or_interceptor_won: u8,
+	action: i32,
 	by: i32,
 	facing: i32,
-	flag_c: u8,
+	auto_bombard: u8,
 	time: u32,
-	last: i32,
+	bomber: i32,
 ) {
 	let Some(unit) = unit else {
 		return;
@@ -84,13 +71,13 @@ pub fn queue_animation(
 		id,
 		kind,
 		player,
-		flag_b,
-		apart as u32,
+		reset_or_interceptor_won,
+		action as u32,
 		by as u32,
 		facing as u32,
-		flag_c,
+		auto_bombard,
 		time,
-		last as u32,
+		bomber as u32,
 	);
 }
 
@@ -114,17 +101,17 @@ pub fn forget_city(cx: &mut UiCx<'_>, city: i32) {
 	let interval = if cx.ui.net.mp_setup.turn_timer == -1 {
 		-1
 	} else {
-		cx.gs.mp_object.interval
+		cx.gs.mp_peer.turn_slices_between_faction_upkeep
 	};
-	let step = cx.gs.mp_object.step;
-	let queue = &mut cx.gs.mp_object.queue;
+	let step = cx.gs.mp_peer.turn_slice;
+	let queue = &mut cx.gs.mp_peer.queue;
 	queue.cursor = queue.head;
 	// The walk starts past the first message: net_queue_next_of_kind
 	// before each test.
-	if queue.current().is_some() {
+	if queue.peek().is_some() {
 		loop {
-			queue.next_of_kind(MessageKind::City);
-			let Some(message) = queue.current() else {
+			queue.search(MessageKind::CityUpkeep);
+			let Some(message) = queue.peek() else {
 				break;
 			};
 			let (kind, at, due): (u32, i32, u32) = (
@@ -132,7 +119,7 @@ pub fn forget_city(cx: &mut UiCx<'_>, city: i32) {
 				save_load(message, 0x30),
 				save_load(message, 0x28),
 			);
-			if kind != MessageKind::City as u32 || at != city {
+			if kind != MessageKind::CityUpkeep as u32 || at != city {
 				continue;
 			}
 			// The interval as the global's (0x0046f82f), the same object,
@@ -140,11 +127,11 @@ pub fn forget_city(cx: &mut UiCx<'_>, city: i32) {
 			if (step as u32).wrapping_add(interval as u32) <= due {
 				continue;
 			}
-			queue.remove();
+			queue.remove_current();
 		}
 	}
 	let abandons = &mut cx.ui.net.mp_abandons;
-	for k in 0..civ3_game::net::mp_object::MpAbandons::COUNT as usize {
+	for k in 0..civ3_game::net::civ3_peer::MpAbandons::COUNT as usize {
 		if abandons.city[k] != city {
 			continue;
 		}

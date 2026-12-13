@@ -1,5 +1,5 @@
 //! The game's records of its players' best games (`save::hall_of_fame`):
-//! the campaigns' record,.\CampaignRecord.hof, the best win of each of
+//! the campaigns' record, `.\CampaignRecord.hof`, the best win of each of
 //! Conquests!' nine campaigns, which the Campaigns screen shows; and the
 //! high scores, HighScores.cv3, a line per game ended, which the Hall of
 //! Fame shows.
@@ -18,26 +18,26 @@ use crate::engine::dataio::DataIOBase;
 /// A campaign's entry, a DataIO of three blocks, "GMRC" each: +0x1c, +0x20
 /// to +0x13f and +0x140 to +0x347.
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct CampaignEntry {
-	/// 0x000, the DataIO base, "GMRC", campaign_entry_vtable
+pub struct GameRecord {
+	/// 0x000, the DataIO base, "GMRC", game_record_vtable
 	pub io: DataIOBase,
 	/// 0x01c, its format: 1 or more where its record holds the names; 1
-	/// from clear
+	/// from init
 	#[save(at = 0x1c)]
 	pub version: i32,
 	/// 0x020, the scenario's file name without its folder and extension
 	#[save(at = 0x20)]
 	pub name: FixedString<0x104>,
-	/// 0x124, the scenario's GAME unknown_1b94 when it was won; 1 as create
+	/// 0x124, the scenario's GAME campaign when it was won; 1 as check_for_other_campaigns
 	/// makes it
 	#[save(at = 0x124)]
 	pub campaign: i32,
-	/// 0x128, the score won with; -1 as create makes it, for none
+	/// 0x128, the score won with; -1 as check_for_other_campaigns makes it, for none
 	#[save(at = 0x128)]
 	pub score: i32,
-	/// 0x12c, 0 from clear; nothing else writes it
+	/// 0x12c, 0 from init; nothing else writes it
 	#[save(at = 0x12c)]
-	pub unknown_12c: i32,
+	pub reserved: i32,
 	/// 0x130, a RACE record's index
 	#[save(at = 0x130)]
 	pub civilization: i32,
@@ -58,7 +58,7 @@ pub struct CampaignEntry {
 	pub difficulty_name: FixedString<0x104>,
 }
 
-impl CampaignEntry {
+impl GameRecord {
 	pub const SIZE: u32 = 0x348;
 	/// The score of an entry not won yet.
 	pub const NO_SCORE: i32 = -1;
@@ -66,31 +66,31 @@ impl CampaignEntry {
 
 /// An entry's three blocks: its version, its fields from its name to its
 /// race, and its two names.
-pub const CAMPAIGN_ENTRY_VERSION: SavedRange = saved!(CampaignEntry, "version", "version");
-pub const CAMPAIGN_ENTRY_FIELDS: SavedRange = saved!(CampaignEntry, "name", "race");
-pub const CAMPAIGN_ENTRY_NAMES: SavedRange =
-	saved!(CampaignEntry, "civilization_name", "difficulty_name");
+pub const GAME_RECORD_VERSION: SavedRange = saved!(GameRecord, "version", "version");
+pub const GAME_RECORD_FIELDS: SavedRange = saved!(GameRecord, "name", "race");
+pub const GAME_RECORD_NAMES: SavedRange =
+	saved!(GameRecord, "civilization_name", "difficulty_name");
 
-/// The record's std::vector<CampaignEntry>: its allocator, an empty class's
+/// The record's std::vector<GameRecord>: its allocator, an empty class's
 /// byte, and the block of entries: those built, whose length is the
 /// original's `last`, and the entries its block has room for, the
 /// original's `end` (0 without a block), which decides whether an insert
 /// builds its entries in place or in a new block.
 #[derive(Fields, Clone, Default, PartialEq)]
 #[layout(size = 0x10)]
-pub struct CampaignEntries {
+pub struct GameRecords {
 	/// 0x00
 	pub allocator: u8,
 	/// 0x04 and 0x08
 	#[hash(skip)]
-	pub first: Vec<CampaignEntry>,
+	pub first: Vec<GameRecord>,
 	/// 0x0c
 	#[layout(offset = 0xc)]
 	#[hash(skip)]
 	pub end: u32,
 }
 
-impl CampaignEntries {
+impl GameRecords {
 	/// The entries a record keeps at least.
 	pub const LEAST: u32 = 10;
 }
@@ -101,14 +101,14 @@ impl CampaignEntries {
 pub struct CampaignRecord {
 	/// 0x00, the DataIO base, "CMRC", campaign_record_vtable
 	pub io: DataIOBase,
-	/// 0x1c, 0 from clear
+	/// 0x1c, 0 from init
 	#[save(at = 0x1c)]
-	pub unknown_1c: i32,
+	pub record_version: i32,
 	/// 0x20, the entries in use
 	#[save(at = 0x20)]
 	pub count: i32,
 	/// 0x24
-	pub entries: CampaignEntries,
+	pub entries: GameRecords,
 }
 
 impl CampaignRecord {
@@ -118,13 +118,14 @@ impl CampaignRecord {
 		self.entries.first.len() as i32
 	}
 
-	pub fn entry(&self, i: i32) -> &CampaignEntry {
+	pub fn entry(&self, i: i32) -> &GameRecord {
 		&self.entries.first[i as usize]
 	}
 }
 
 /// The record's two blocks, of a dword each.
-pub const CAMPAIGN_RECORD_FIRST: SavedRange = saved!(CampaignRecord, "unknown_1c", "unknown_1c");
+pub const CAMPAIGN_RECORD_VERSION: SavedRange =
+	saved!(CampaignRecord, "record_version", "record_version");
 pub const CAMPAIGN_RECORD_COUNT: SavedRange = saved!(CampaignRecord, "count", "count");
 
 /// The game's campaign record as a record (its CMRC records' DataIO), at
@@ -135,7 +136,7 @@ pub struct TheCampaignRecord;
 /// An entry of the game's campaign record as a record (its GMRC records'
 /// DataIO), by its place in the record's entries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CampaignEntryAt(pub usize);
+pub struct GameRecordAt(pub usize);
 
 #[cfg(test)]
 mod tests {
@@ -143,7 +144,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<CampaignEntry>(
+		crate::engine::check_layout::<GameRecord>(
 			0x348,
 			&[
 				("io", 0x000),
@@ -151,7 +152,7 @@ mod tests {
 				("name", 0x020),
 				("campaign", 0x124),
 				("score", 0x128),
-				("unknown_12c", 0x12c),
+				("reserved", 0x12c),
 				("civilization", 0x130),
 				("difficulty", 0x134),
 				("victory", 0x138),
@@ -160,12 +161,12 @@ mod tests {
 				("difficulty_name", 0x244),
 			],
 		);
-		crate::engine::check_saves::<CampaignEntry>(&[
+		crate::engine::check_saves::<GameRecord>(&[
 			("version", 0x1c, 0x4),
 			("name", 0x20, 0x104),
 			("campaign", 0x124, 0x4),
 			("score", 0x128, 0x4),
-			("unknown_12c", 0x12c, 0x4),
+			("reserved", 0x12c, 0x4),
 			("civilization", 0x130, 0x4),
 			("difficulty", 0x134, 0x4),
 			("victory", 0x138, 0x4),
@@ -174,27 +175,24 @@ mod tests {
 			("difficulty_name", 0x244, 0x104),
 		]);
 		assert_eq!(
-			(
-				CAMPAIGN_ENTRY_FIELDS.file_first,
-				CAMPAIGN_ENTRY_FIELDS.size()
-			),
+			(GAME_RECORD_FIELDS.file_first, GAME_RECORD_FIELDS.size()),
 			(0x20, 0x120)
 		);
 		assert_eq!(
-			(CAMPAIGN_ENTRY_NAMES.file_first, CAMPAIGN_ENTRY_NAMES.size()),
+			(GAME_RECORD_NAMES.file_first, GAME_RECORD_NAMES.size()),
 			(0x140, 0x208)
 		);
 		crate::engine::check_layout::<CampaignRecord>(
 			0x34,
 			&[
 				("io", 0x00),
-				("unknown_1c", 0x1c),
+				("record_version", 0x1c),
 				("count", 0x20),
 				("entries", 0x24),
 			],
 		);
 		crate::engine::check_saves::<CampaignRecord>(&[
-			("unknown_1c", 0x1c, 0x4),
+			("record_version", 0x1c, 0x4),
 			("count", 0x20, 0x4),
 		]);
 	}

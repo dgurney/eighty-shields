@@ -4,12 +4,12 @@ use civ3_engine::state::EngineState;
 use civ3_game::net::message::{MessageHead, MessageKind, TO_ALL, TO_HOST, TO_SELF};
 use civ3_game::state::GameState;
 
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::net::layer_state::{
 	layer_initialize, message_next, message_send, push_received, remark_group_add, slot_add,
 };
 use crate::net::messages::Message;
-use crate::net::session_messages::GoReplyMessage;
+use crate::net::session_messages::TurnDoneMessage;
 use crate::state::{InterfaceState, UiCx};
 
 fn with_cx(f: impl FnOnce(&mut UiCx<'_>)) {
@@ -37,45 +37,45 @@ fn hex(bytes: &[u8]) -> String {
 
 /// Checks loopback wire bytes produced by multiplayer senders against
 /// `wire_expected.txt` (hosted on `rome_multiplayer.SAV` with screen player 1,
-/// step 10, `steps_since_reset` 5, latency 100, and local go reply step 15).
+/// step 10, `turn_slices_since_reset` 5, latency 100, and local go reply step 15).
 #[test]
 fn senders_emit_expected_bytes() {
 	with_cx(|cx| {
-		let screen = cx.ui.main_screen.id;
-		cx.ui.windows.part_mut::<MainScreen>(screen).screen_player = 1;
+		let screen = cx.ui.console.id;
+		cx.ui.windows.part_mut::<Console>(screen).screen_player = 1;
 		layer_initialize(cx);
-		let mp = &mut cx.gs.mp_object;
-		mp.unknown_1c = 0;
-		mp.steps_since_reset = 5;
-		mp.step = 10;
-		mp.latency = 100;
-		mp.latency_step = 0;
-		mp.go_replied[15 * 9 + 1] = 1;
-		crate::net::diplomacy_senders::mp_send_offer(cx, 2, 3, 4, 5, 1, 6);
-		crate::net::diplomacy_senders::mp_send_accept_deal(cx, 3);
-		crate::net::diplomacy_senders::mp_send_bounce_trespassers(cx, 1, 2);
-		let mut reply = GoReplyMessage {
+		let mp = &mut cx.gs.mp_peer;
+		mp.use_network_player_id = 0;
+		mp.turn_slices_since_reset = 5;
+		mp.turn_slice = 10;
+		mp.turn_slice_ms = 100;
+		mp.last_metering_slice = 0;
+		mp.checked_in[15 * 9 + 1] = 1;
+		crate::net::diplomacy_senders::mp_send_trade_update(cx, 2, 3, 4, 5, 1, 6);
+		crate::net::diplomacy_senders::mp_send_accept_trade(cx, 3);
+		crate::net::diplomacy_senders::mp_send_return_units(cx, 1, 2);
+		let mut reply = TurnDoneMessage {
 			player: 2,
 			step: 20,
-			..GoReplyMessage::default()
+			..TurnDoneMessage::default()
 		};
-		crate::net::poll::send_latency(cx, &reply);
+		crate::net::poll::send_metering(cx, &reply);
 		reply.step = 3;
-		crate::net::poll::send_latency(cx, &reply);
-		cx.gs.mp_object.latency_step = 0;
+		crate::net::poll::send_metering(cx, &reply);
+		cx.gs.mp_peer.last_metering_slice = 0;
 		reply.player = 1;
-		crate::net::poll::send_latency(cx, &reply);
+		crate::net::poll::send_metering(cx, &reply);
 		for to in [TO_HOST, TO_SELF, 3] {
 			let mut head = MessageHead::default();
-			crate::net::message::make(cx, &mut head, MessageKind::Step, 0, 0, TO_ALL);
+			crate::net::message::make(cx, &mut head, MessageKind::FactionUpkeep, 0, 0, TO_ALL);
 			message_send(cx, to, &mut head, &[], 8);
 		}
-		let mut g = GoReplyMessage::default();
+		let mut g = TurnDoneMessage::default();
 		crate::net::message::make(
 			cx,
 			g.head(),
-			MessageKind::GoReply,
-			GoReplyMessage::size(),
+			MessageKind::TurnDone,
+			TurnDoneMessage::size(),
 			0,
 			TO_ALL,
 		);
@@ -148,13 +148,13 @@ fn received_heads_take_the_sender() {
 		assert_eq!(cx.ui.net.session.next_buffer, 2);
 		// Not started, the layer gives nothing back.
 		assert_eq!(
-			crate::net::layer::give_back(cx, &m),
+			crate::net::layer::free_message(cx, &m),
 			crate::net::layer::hr::UNINITIALIZED
 		);
 		cx.ui.net.session.started = true;
-		assert_eq!(crate::net::layer::give_back(cx, &m), 0);
+		assert_eq!(crate::net::layer::free_message(cx, &m), 0);
 		assert_eq!(
-			crate::net::layer::give_back(cx, &m),
+			crate::net::layer::free_message(cx, &m),
 			crate::net::layer::hr::INVALID_HANDLE
 		);
 	});

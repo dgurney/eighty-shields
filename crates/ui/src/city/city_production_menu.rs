@@ -2,7 +2,7 @@
 
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::building::civilopedia_kind;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::labels;
 use civ3_game::state::scenario;
@@ -11,10 +11,10 @@ use civ3_game::unit::unit_screens::icon_index;
 use crate::city::city_form_methods::{
 	city_form, each_improvement, labels_text, player_palette, recolour_icon, screen_player,
 };
-use crate::city_form::CityForm;
+use crate::city_form::CityManagementWindow;
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
-use crate::picker::{Picker, PickerRef};
+use crate::context_menu::PullDown;
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::state::UiCx;
 
 /// The Civilopedia's link kind of a unit's entry.
@@ -58,7 +58,7 @@ fn item_turns(cx: &mut UiCx<'_>, turns: i32, spaced: bool) {
 /// first), land, sea and air in each, each offered to `offer`.
 fn each_unit_type(cx: &mut UiCx<'_>, mut offer: impl FnMut(&mut UiCx<'_>, i32)) {
 	for era in 0..4 {
-		for kind in [UnitType::LAND, UnitType::SEA, UnitType::AIR] {
+		for kind in [UnitPrototype::LAND, UnitPrototype::SEA, UnitPrototype::AIR] {
 			for t in 0..cx.gs.scenario.unit_type_count as u32 as i32 {
 				let (class, tech) = {
 					let u = scenario::unit_type(cx.gs, t);
@@ -92,7 +92,7 @@ struct Menu {
 impl Menu {
 	fn add(&self, cx: &mut UiCx<'_>, link: i32, icon: Option<civ3_engine::flc::SpriteRef>) {
 		let text = cx.es.temp_str.view().to_vec();
-		ContextMenu::add_item(cx, self.menu, link, Some(&text), false, icon);
+		PullDown::add_item(cx, self.menu, link, Some(&text), false, icon);
 	}
 
 	/// A unit's item: its icon of the city's owner's kind in the screen
@@ -101,7 +101,7 @@ impl Menu {
 		let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
 		item_text(cx, &name);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, t, UNIT_LINK);
+		let link = Civilopedia::entry_index(cx.ui, pedia, t, UNIT_LINK);
 		let turns = City::turns_to_build(cx.gs, self.city, City::UNIT, t, true);
 		item_turns(cx, turns, false);
 		let owner = i32::from(cx.gs.cities[self.city].owner);
@@ -119,11 +119,11 @@ impl Menu {
 		item_text(cx, &name);
 		let kind = civilopedia_kind(cx.gs, b as u32);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
+		let link = Civilopedia::entry_index(cx.ui, pedia, b, kind as i32);
 		let turns = City::turns_to_build(cx.gs, self.city, City::IMPROVEMENT, b, true);
 		item_turns(cx, turns, false);
 		let screen = city_form(cx);
-		let icon = CityForm::building_icon(cx, screen, b, false);
+		let icon = CityManagementWindow::sprite_for_improvement(cx, screen, b, false);
 		self.add(cx, link, Some(icon));
 	}
 
@@ -142,7 +142,7 @@ impl Menu {
 /// production (none where it makes no shields), its id the Civilopedia's
 /// link of its entry and its icon: a unit's, in the screen player's
 /// colours, or an improvement's of the city screen. The rows are those of
-/// the city screen's production list (`CityForm::production_open`), but for
+/// the city screen's production list (`CityManagementWindow::open_production_picker`), but for
 /// the order, which comes first here.
 pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 	let mut m = Menu {
@@ -151,7 +151,7 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 		order_type: 0,
 		order_id: 0,
 	};
-	ContextMenu::create_menu(cx, m.menu, None);
+	PullDown::init(cx, m.menu, None);
 	(m.order_type, m.order_id) = (cx.gs.cities[city].order.r#type, cx.gs.cities[city].order.id);
 	if m.order_type == City::UNIT {
 		m.unit(cx, m.order_id);
@@ -181,19 +181,19 @@ pub fn city_production_menu(cx: &mut UiCx<'_>, city: CityRef, menu: WindowId) {
 /// The same items without icons in `picker` (0x004b74d0), the order chosen:
 /// the choices of the production-done popup (`production_done_popup`). A
 /// city with no order (the AI's choice for one that can build none of what
-/// it looks at: ai_set_production) chooses none, where the original passes
-/// Picker::select an unset stack local.
-pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRef) {
+/// it looks at: ai_base_reset) chooses none, where the original passes
+/// ComboBox::set_selected_id an unset stack local.
+pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: ComboBoxRef) {
 	let CityOrder { r#type, id } = cx.gs.cities[city].order;
 	let pedia = cx.ui.civilopedia.id;
 	let add = |cx: &mut UiCx<'_>, link: i32| {
 		let text = cx.es.temp_str.view().to_vec();
-		Picker::add(cx, picker, Some(&text), link);
+		ComboBox::add_item(cx, picker, Some(&text), link);
 	};
 	let unit = |cx: &mut UiCx<'_>, t: i32, spaced: bool| {
 		let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
 		item_text(cx, &name);
-		let link = Civilopedia::linked_entry(cx.ui, pedia, t, UNIT_LINK);
+		let link = Civilopedia::entry_index(cx.ui, pedia, t, UNIT_LINK);
 		let turns = City::turns_to_build(cx.gs, city, City::UNIT, t, true);
 		item_turns(cx, turns, spaced);
 		add(cx, link);
@@ -203,7 +203,7 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 		let name = scenario::building(cx.gs, b).name.view().to_vec();
 		item_text(cx, &name);
 		let kind = civilopedia_kind(cx.gs, b as u32);
-		let link = Civilopedia::linked_entry(cx.ui, pedia, b, kind as i32);
+		let link = Civilopedia::entry_index(cx.ui, pedia, b, kind as i32);
 		let turns = City::turns_to_build(cx.gs, city, City::IMPROVEMENT, b, true);
 		item_turns(cx, turns, spaced);
 		add(cx, link);
@@ -216,7 +216,7 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: PickerRe
 	} else if r#type == City::IMPROVEMENT {
 		chosen = building(cx, id, false);
 	}
-	Picker::select(cx, picker, chosen);
+	ComboBox::set_selected_id(cx, picker, chosen);
 	each_unit_type(cx, |cx, t| {
 		if r#type == City::UNIT && t == id {
 			return;

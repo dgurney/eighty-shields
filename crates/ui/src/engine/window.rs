@@ -36,35 +36,35 @@ pub mod window_tooltip;
 mod system_tests;
 
 use civ3_base::{F64, Fields, FixedString};
-use civ3_engine::drawing::DrawingFont;
+use civ3_engine::drawing::Font;
 use civ3_engine::frame::SurfaceFrameRef;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::EngineTimer;
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, WindowClass, Windows};
 
-/// The debug window (vtables debug_window_vtable, 0x00672780, and its
-/// surface's debug_window_surface_vtable, 0x0067276c), which the game makes
+/// The debug window (vtables multi_debug_vtable, 0x00672780, and its
+/// surface's multi_debug_surface_vtable, 0x0067276c), which the game makes
 /// and ends but never shows.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct DebugWindow {
+pub struct MultiDebug {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
-	pub font: DrawingFont,
+	pub font: Font,
 	pub pending: u32,
 	#[hash(skip)]
 	pub timer: EngineTimer,
 }
 
-impl WindowClass for DebugWindow {
-	const CLASS: ClassId = ClassId::DebugWindow;
+impl WindowClass for MultiDebug {
+	const CLASS: ClassId = ClassId::MultiDebug;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			..Self::default()
 		}
 	}
@@ -76,16 +76,16 @@ impl WindowClass for DebugWindow {
 	}
 }
 
-/// The progress window (vtables progress_window_vtable, 0x006724f8, and its
-/// surface's progress_window_surface_vtable, 0x006724e0), which the main
+/// The progress window (vtables progress_bar_vtable, 0x006724f8, and its
+/// surface's progress_bar_surface_vtable, 0x006724e0), which the main
 /// GUI holds at its 0x138f0; packed to 4 bytes, which puts `scale` at
 /// 0x5f8.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 #[layout(pack = 4)]
-pub struct ProgressWindow {
+pub struct ProgressBar {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	#[hash(skip)]
 	pub frame: Option<SurfaceFrameRef>,
@@ -103,11 +103,11 @@ pub struct ProgressWindow {
 	pub area: UiRect,
 }
 
-impl WindowClass for ProgressWindow {
-	const CLASS: ClassId = ClassId::ProgressWindow;
+impl WindowClass for ProgressBar {
+	const CLASS: ClassId = ClassId::ProgressBar;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			..Self::default()
 		}
 	}

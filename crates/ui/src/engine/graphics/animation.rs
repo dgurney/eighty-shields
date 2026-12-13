@@ -3,7 +3,7 @@
 //! drawing calls.
 
 use civ3_engine::animation::Animation;
-use civ3_engine::flc::{Palette, PaletteRef};
+use civ3_engine::flc::{Civ3Palette, Civ3PaletteRef};
 use civ3_engine::state::EngineState;
 use civ3_game::state::GameState;
 
@@ -21,7 +21,7 @@ pub trait AnimationPalette {
 		es: &mut EngineState,
 		animation: &Animation,
 		player: i32,
-	) -> PaletteRef;
+	) -> Civ3PaletteRef;
 }
 
 impl AnimationPalette for Animation {
@@ -30,7 +30,7 @@ impl AnimationPalette for Animation {
 		es: &mut EngineState,
 		animation: &Animation,
 		player: i32,
-	) -> PaletteRef {
+	) -> Civ3PaletteRef {
 		let mut buffer = [0u8; 0x300];
 		let scheme = civ3_game::state::player(gs, player as u32).colour;
 		// A scheme past the 32, an edited save's, has no palette: its
@@ -46,13 +46,14 @@ impl AnimationPalette for Animation {
 			es.jgl_state.palettes[jgl].get_entries(&mut buffer, 0, 0x40);
 		}
 		let art = animation.art().expect("a drawn animation has its art");
-		let flc = es.unit_type_arts[art].flcs.items()[animation.kind as u32 as usize]
+		let flc = es.unit_type_arts[art].flcs.items()
+			[animation.status.current_animation as u32 as usize]
 			.expect("the art's FLC of the animation's kind");
 		let palette = es.flcs[flc]
 			.own_palette
 			.expect("an FLC that is drawn has its own palette");
 		if es.palettes[palette].jgl_palette.is_none() {
-			Palette::make_palette(es, palette);
+			Civ3Palette::init(es, palette);
 		}
 		let jgl = es.palettes[palette]
 			.jgl_palette

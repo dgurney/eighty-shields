@@ -4,13 +4,14 @@
 //! No menu bar is ever made (`crate::menu_bar`), so nothing reaches these;
 //! they are the original's for the context menus that call them.
 
+use crate::engine::auto_sound::event;
 use civ3_base::literals::source::STR_SPACE;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_engine::ui::map::regions::region_map_at;
+use civ3_engine::ui::map::regions::spot_check;
 
-use crate::context_menu::ContextMenu;
+use crate::context_menu::PullDown;
 use crate::dispatch;
 use crate::engine::form::SurfaceAt;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -18,10 +19,6 @@ use crate::engine::window::message_pump::game_prepare_screens;
 use crate::engine::window::window_helpers::surface_height;
 use crate::menu_bar::{MenuBar, MenuBarChosen, MenuBarRef};
 use crate::state::UiCx;
-
-/// The sound hook that a choice plays: the event object at 0x8c in the
-/// parent (0x0062c7c0), the hooks starting at 0x14.
-const MENU_SOUND_HOOK: usize = (0x8c - 0x14) / 4;
 
 impl MenuBarChosen {
 	/// The callback called with the chosen id.
@@ -47,12 +44,12 @@ impl MenuBar {
 			return open as u32;
 		}
 		if let Some(menu) = menu_window(cx, bar, open) {
-			dispatch::close(cx, menu);
+			dispatch::hide(cx, menu);
 		}
 		cx.ui.menu_bars[bar].open_menu = -1;
 		cx.ui.menu_bar_open = -1;
 		let form = cx.ui.menu_bars[bar].form.id;
-		dispatch::refresh(cx, form);
+		dispatch::redraw(cx, form);
 		game_prepare_screens(cx);
 		0
 	}
@@ -63,7 +60,7 @@ impl MenuBar {
 		let window = cx.ui.menu_bars[bar].form.id;
 		MenuBar::close(cx, bar);
 		if cx.ui.menu_bars[bar].flags & MenuBar::STAYS_OPEN == 0 {
-			dispatch::close(cx, window);
+			dispatch::hide(cx, window);
 		}
 		let Some(callback) = cx.ui.menu_bars[bar].chosen else {
 			return 0;
@@ -72,7 +69,7 @@ impl MenuBar {
 		let Some(parent) = cx.ui.windows.window(window).parent else {
 			return result;
 		};
-		let Some(hook) = cx.ui.windows.window(parent).event_hooks[MENU_SOUND_HOOK] else {
+		let Some(hook) = cx.ui.windows.window(parent).event_hooks[event::MENU] else {
 			return result;
 		};
 		SoundProxy::play(cx.es, hook);
@@ -90,7 +87,7 @@ impl MenuBar {
 		}
 		cx.ui.menu_bar_hover_y = y;
 		cx.ui.menu_bar_hover_x = x;
-		let Some(hit) = region_map_at(&cx.ui.menu_bars[bar].titles, x, y) else {
+		let Some(hit) = spot_check(&cx.ui.menu_bars[bar].titles, x, y) else {
 			return;
 		};
 		let (open, title) = (cx.ui.menu_bars[bar].open_menu, hit.id as i32);
@@ -98,12 +95,12 @@ impl MenuBar {
 			return;
 		}
 		if let Some(menu) = menu_window(cx, bar, open) {
-			dispatch::close(cx, menu);
+			dispatch::hide(cx, menu);
 		}
 		cx.ui.menu_bars[bar].open_menu = title;
 		let form = cx.ui.menu_bars[bar].form.id;
 		let surface = SurfaceAt::Form(form);
-		let space = Surface::text_width(cx, surface, Some(STR_SPACE.get()));
+		let space = Buffer::text_width(cx, surface, Some(STR_SPACE.get()));
 		let title_left = cx.ui.menu_bars[bar]
 			.titles
 			.entries
@@ -112,13 +109,13 @@ impl MenuBar {
 			.map_or(0, |entry| entry.rect.left);
 		let left = title_left as u32 - space;
 		let height = surface_height(cx, surface);
-		dispatch::refresh(cx, form);
+		dispatch::redraw(cx, form);
 		// The original reuses the x and y argument slots to convert the
 		// coordinates.
 		let (mut px, mut py) = (left as i32, height as i32);
 		dispatch::menu_to_screen(cx, form, &mut px, &mut py);
 		if let Some(menu) = menu_window(cx, bar, title) {
-			ContextMenu::run_at(cx, menu, px, py, None);
+			PullDown::show(cx, menu, px, py, None);
 		}
 	}
 }

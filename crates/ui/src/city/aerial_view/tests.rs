@@ -1,6 +1,6 @@
 //! Checks City View layout, art selection, and rendering on committed saves
 //! against `expected.txt`. For each save's first cities, opens the view as
-//! `AerialView::open_on` does and paints onto a screen-sized form surface
+//! `CityView::goto_city` does and paints onto a screen-sized form surface
 //! (skipping window creation, close button, and modal loop), comparing the
 //! layout metadata (layout, terrain, water, culture, and era), labeled road
 //! grid and building-art arrays, and FNV-1a 64 digests of the rendered pixels
@@ -8,15 +8,15 @@
 
 use std::path::Path;
 
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::WindowId;
-use civ3_engine::sprites::shade_tables_make;
+use civ3_engine::sprites::load_civ3_color_tables;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::player;
 
-use crate::aerial_view::AerialView;
+use crate::aerial_view::CityView;
 use crate::city::saved_games::{children, load, pixels_digest, report};
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::state::UiCx;
 
 /// The saves, and how many of each one's first cities to draw.
@@ -45,15 +45,15 @@ fn append_words(lines: &mut Vec<String>, prefix: &str, name: &str, words: &[i32]
 /// but for the window's own steps: its lines of results.
 fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<Vec<String>> {
 	let city = cx.gs.city_list.object(slot)?;
-	// AerialView::open_on, from the era to the tables.
+	// CityView::goto_city, from the era to the tables.
 	let era = player(cx.gs, u32::from(cx.gs.cities[city].owner)).era;
-	let v = cx.ui.windows.part_mut::<AerialView>(id);
+	let v = cx.ui.windows.part_mut::<CityView>(id);
 	v.cursor_set = 0;
 	v.era = era;
 	v.river_mouth = 0;
-	AerialView::set_city(cx, id, Some(city));
-	AerialView::load_terrain(cx, id);
-	let hit_map = cx.ui.windows.part::<AerialView>(id).hit_map.0;
+	CityView::set_city(cx, id, Some(city));
+	CityView::load_water_art(cx, id);
+	let hit_map = cx.ui.windows.part::<CityView>(id).hit_map.0;
 	cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
 		s.init(calls, 0x400, 0x300, 8, 1, 0)
 	});
@@ -61,39 +61,39 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<Vec<St
 	cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
 		s.fill(calls.es(), 0, 0, width as u32, height as u32, 0xff)
 	});
-	let v = cx.ui.windows.part_mut::<AerialView>(id);
+	let v = cx.ui.windows.part_mut::<CityView>(id);
 	v.hovered = -1;
 	v.last_hovered = -1;
-	v.lot_override = [AerialView::EMPTY; 13 * 17];
+	v.lot_override = [CityView::EMPTY; 13 * 17];
 	v.landmark_twice = [-1; 0xff];
 	// The form's surface, of the screen's size and bits, in the window's
 	// making's place.
 	cx.with_surface(SurfaceAt::Form(id), |calls, s| {
 		s.init(calls, 0x400, 0x300, 16, 1, 0)
 	});
-	// AerialView::paint, but for its close button.
-	AerialView::choose_layout(cx, id);
-	Form::clear(cx, id, 0x80000000);
-	AerialView::load_background(cx, id, false);
-	let background = cx.ui.windows.part::<AerialView>(id).background.0;
+	// CityView::on_redraw, but for its close button.
+	CityView::determine_city_size(cx, id);
+	GraphicWindow::fill(cx, id, 0x80000000);
+	CityView::set_background_art(cx, id, false);
+	let background = cx.ui.windows.part::<CityView>(id).background.0;
 	cx.engine(|calls, ui| {
 		calls.with_sprite(background, |calls, s| {
-			let dest = &ui.windows.part::<Form>(id).surface;
-			s.draw_direct(calls.es(), Some(dest), 0, 0, None);
+			let dest = &ui.windows.part::<GraphicWindow>(id).surface;
+			s.draw_254(calls.es(), Some(dest), 0, 0, None);
 		});
 	});
 	let (terrain, water) = {
-		let v = cx.ui.windows.part::<AerialView>(id);
+		let v = cx.ui.windows.part::<CityView>(id);
 		(v.terrain, v.water)
 	};
-	AerialView::draw_terrain(cx, id, terrain, water);
-	AerialView::plan_roads(cx, id);
-	AerialView::draw_roads(cx, id);
-	AerialView::draw_water(cx, id);
-	AerialView::draw_city(cx, id);
+	CityView::draw_water_art(cx, id, terrain, water);
+	CityView::plan_roads(cx, id);
+	CityView::draw_roads(cx, id);
+	CityView::draw_main_road(cx, id);
+	CityView::draw_city(cx, id);
 	let form = pixels_digest(cx, SurfaceAt::Form(id));
 	let hit = pixels_digest(cx, SurfaceAt::Engine(hit_map));
-	let v = cx.ui.windows.part::<AerialView>(id);
+	let v = cx.ui.windows.part::<CityView>(id);
 	let prefix = format!("{save} {}", cx.gs.cities[city].id);
 	let mut lines = vec![format!(
 		"{prefix} layout={} terrain={} water={} culture={} era={} river={} mouth={} form={form:016x} hit={hit:016x}",
@@ -101,7 +101,7 @@ fn draw(cx: &mut UiCx<'_>, id: WindowId, save: &str, slot: i32) -> Option<Vec<St
 	)];
 	append_words(&mut lines, &prefix, "roads", &v.roads);
 	append_words(&mut lines, &prefix, "arts", &v.art_of);
-	AerialView::release_art(cx, id);
+	CityView::clean_memory(cx, id);
 	Some(lines)
 }
 
@@ -116,21 +116,21 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 		// The global view's static constructor runs before the engine's
 		// start, its screens' start-up after it.
 		|cx| {
-			let id = cx.ui.aerial_view.id;
-			AerialView::construct(cx, id);
+			let id = cx.ui.city_view.id;
+			CityView::construct(cx, id);
 		},
 		|cx| {
-			let id = cx.ui.aerial_view.id;
-			AerialView::init(cx, id);
+			let id = cx.ui.city_view.id;
+			CityView::init(cx, id);
 		},
 	);
 	let mut cx = loaded.cx();
 	// The explosions' shade tables, as the interface's start-up makes them.
 	let path = Scenario::resolve(&mut cx.rules(), b"Art\\ExplosionPalette.pcx", true).to_vec();
 	let mut tables = cx.gs.scenario.explosion_palette.take();
-	shade_tables_make(&mut cx, &mut tables, &path);
+	load_civ3_color_tables(&mut cx, &mut tables, &path);
 	cx.gs.scenario.explosion_palette = tables;
-	let id = cx.ui.aerial_view.id;
+	let id = cx.ui.city_view.id;
 	(0..count)
 		.filter_map(|slot| draw(&mut cx, id, save, slot))
 		.flatten()

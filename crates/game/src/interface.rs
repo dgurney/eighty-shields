@@ -17,14 +17,14 @@ use std::any::Any;
 use civ3_base::Handle;
 use civ3_engine::animation::AnimationRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::state::EngineState;
 
 use crate::city::CityRef;
 use crate::engine::dataio::DataIO;
-use crate::net::mp_player::Record;
-use crate::new_game::CustomLeader;
-use crate::player::TripleList;
+use crate::net::mp_player::PlayerData;
+use crate::new_game::CustomLeaderInfo;
+use crate::player::OfferList;
 use crate::state::{Cx, GameState};
 use crate::tile_effect::TileEffectRef;
 use crate::unit::UnitRef;
@@ -34,10 +34,10 @@ use crate::unit::UnitRef;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Screen {
-	/// The map and its controls (main_screen).
-	Main,
-	/// The main screen's buttons, log and notices (main_gui).
-	MainGui,
+	/// The map and its controls.
+	Console,
+	/// The console's buttons, log, and notices.
+	GameInterface,
 	/// The city screen (city_form).
 	City,
 	/// The diplomacy screen (diplomacy_form).
@@ -45,9 +45,9 @@ pub enum Screen {
 	/// The advisors' screens (advisors_form).
 	Advisors,
 	/// The city view (aerial_view).
-	Aerial,
+	CityView,
 	/// The spaceship advisor's screen.
-	Spaceship,
+	SpaceShipView,
 	/// The game's popup (popup_form).
 	Popup,
 	/// The long tasks' busy cursor's form.
@@ -62,7 +62,7 @@ pub enum HutValue<'a> {
 	Text(&'a [u8]),
 }
 
-/// What a notice's click opens (MainGui::show_notice's action).
+/// What a notice's click opens (GameInterface::show_advisor_message's action).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum NoticeAction {
@@ -152,30 +152,31 @@ impl Popup {
 	// What a popup's flags ask of it.
 	/// A Cancel button.
 	pub const CANCEL: u32 = 0x40;
-	/// Laid out but not shown nor run [guess].
+	/// Lay out the dialog without entering the modal loop.
 	pub const HIDDEN: u32 = 0x100;
-	/// Not closed after its modal loop [guess].
+	/// Leave the popup open when its modal loop ends.
 	pub const STAYS_OPEN: u32 = 0x200;
 	/// Its line heights not scaled up on a large screen.
 	pub const BIG: u32 = 0x400;
-	/// Not shown in a network game's AI turn [guess].
-	pub const NOT_NOW: u32 = 0x4000;
+	/// Skip the blocking modal loop. Multiplayer can send the text to the
+	/// message log when the screen is busy.
+	pub const NONBLOCKING: u32 = 0x4000;
 	/// Not shown at all: the show returns 0.
 	pub const QUIET: u32 = 0x8000;
 	/// No OK button.
 	pub const NO_OK: u32 = 0x10000;
-	/// [guess]
+	/// Use the same unframed window style as an owned popup.
 	pub const NO_FRAME: u32 = 0x20000;
 	/// Its buttons neither made nor drawn.
 	pub const BUTTONS_HIDDEN: u32 = 0x80000;
 	/// Shown in its owner, while it has one.
 	pub const IN_OWNER: u32 = 0x100000;
-	/// Run with the modal loop's flag 1 [guess].
+	/// Pass the low bit to the window's modal loop, which ignores it.
 	pub const MODAL_FLAGS: u32 = 0x200000;
 	/// The choices' hook not called.
 	pub const NO_HOOK: u32 = 0x400000;
-	/// Its text drawn with the flag 0x1000 [guess].
-	pub const TEXT_FRAMED: u32 = 0x800000;
+	/// Display each character in the popup's edit boxes as an asterisk.
+	pub const MASK_INPUT: u32 = 0x800000;
 	/// No text on its OK and Cancel buttons.
 	pub const NO_TEXTS: u32 = 0x1000000;
 
@@ -436,9 +437,9 @@ pub trait Interface: Network + Any {
 	/// The tutorial's lesson taken down where it shows.
 	fn take_down_lesson(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// The tutorial's lessons' popup's destructor (TutorialPopup's, the
-	/// interface's), which the tutorial's destructor (Tutorial::~Tutorial)
+	/// interface's), which the tutorial's destructor (Civ3Tutorial::~Civ3Tutorial)
 	/// runs on the popup that the original keeps in the tutorial
-	/// (Tutorial+0xd0).
+	/// (Civ3Tutorial+0xd0).
 	fn lesson_popup_end(&mut self, gs: &mut GameState, es: &mut EngineState);
 	fn popup_picture(
 		&mut self,
@@ -490,8 +491,8 @@ pub trait Interface: Network + Any {
 		no_audience: u8,
 		meeting: u8,
 		their_proposal: u8,
-		our_offers: Option<&mut TripleList>,
-		their_offers: Option<&mut TripleList>,
+		our_offers: Option<&mut OfferList>,
+		their_offers: Option<&mut OfferList>,
 	);
 	/// Asks a name of a leader or unit.
 	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, u: UnitRef, leader: bool);
@@ -555,7 +556,7 @@ pub trait Interface: Network + Any {
 		gs: &mut GameState,
 		es: &mut EngineState,
 		civs: &mut [i32],
-		leader: &mut CustomLeader,
+		leader: &mut CustomLeaderInfo,
 		new_game: bool,
 	) -> (i32, bool);
 	fn player_setup_close(&mut self, gs: &mut GameState, es: &mut EngineState);
@@ -586,7 +587,7 @@ pub trait Interface: Network + Any {
 	/// laid out anew and updated, each a step of the progress.
 	fn lay_out_loaded_views(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// The victory movie, or with `race` the space race's.
-	fn victory_movie(&mut self, gs: &mut GameState, es: &mut EngineState, race: bool);
+	fn play_end(&mut self, gs: &mut GameState, es: &mut EngineState, space_race: bool);
 	/// The popups' list of the players a ballot shows (6), or none (0),
 	/// while a vote's popup shows.
 	fn popup_player_list(&mut self, list: i32);
@@ -612,7 +613,7 @@ pub trait Interface: Network + Any {
 		action: NoticeAction,
 	);
 	/// Another player's wonder begun, as the travelers report it.
-	fn wonder_started(
+	fn show_traveler_report(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -661,7 +662,7 @@ pub trait Interface: Network + Any {
 	fn refresh_map(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32, level: i32);
 	fn redraw_all_tiles(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// The map view's refresh flags or'ed with `bits` (1 its next draw).
-	fn refresh_map_view(&mut self, bits: u32);
+	fn refresh_minimap(&mut self, bits: u32);
 	/// A tile's animated effect taken off the animator as the tile goes.
 	fn remove_tile_effect(
 		&mut self,
@@ -750,8 +751,8 @@ pub trait Interface: Network + Any {
 	/// A surface of a rule's frame that it never draws on (the battle's), made
 	/// and ended as the original's are: its tables' timers' resets pump the
 	/// posted timer ticks through the window system's event sink.
-	fn frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState) -> Surface;
-	fn end_frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState, surface: Surface);
+	fn frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState) -> Buffer;
+	fn end_frame_surface(&mut self, gs: &mut GameState, es: &mut EngineState, surface: Buffer);
 
 	// ------------------------------------------------------------ the turns
 
@@ -767,7 +768,7 @@ pub trait Interface: Network + Any {
 	fn history_book_start(&mut self, gs: &mut GameState, es: &mut EngineState);
 	fn show_main_screen(&mut self, gs: &mut GameState, es: &mut EngineState, x: i32, y: i32);
 	fn debug_start(&mut self, gs: &mut GameState, es: &mut EngineState);
-	/// The turn's timer (main_screen_timer_tick every 30 seconds).
+	/// The turn's timer (console_timer_tick every 30 seconds).
 	fn start_turn_timer(&mut self, gs: &mut GameState, es: &mut EngineState);
 	fn stop_turn_timer(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// Whether the screen player's turn waits for the person's orders (the
@@ -829,24 +830,24 @@ pub trait Interface: Network + Any {
 	/// The screens made at the scenario's start-up (of the game's
 	/// scenario), and later the advisors' words.
 	fn start_up_screens(&mut self, gs: &mut GameState, es: &mut EngineState);
-	fn start_up_advisor_words(&mut self);
+	fn start_up_advisor_ai(&mut self);
 	/// A scenario's art and texts read, each with its step of the load's
 	/// progress; `keep` keeps the civilopedia's entries.
 	fn load_scenario_art(&mut self, gs: &mut GameState, es: &mut EngineState, keep: bool);
 	/// The art and texts let go of as the scenario's run ends.
 	fn free_scenario_art(&mut self, gs: &mut GameState, es: &mut EngineState);
-	/// The scenario's map's renderer's destructor (MapRenderer::~MapRenderer,
+	/// The scenario's map's renderer's destructor (Civ3Painter::~Civ3Painter,
 	/// the interface's), as the map's destructor ends its members: its
 	/// resource sprites freed, then its sprites and its surface.
 	fn map_renderer_end(&mut self, gs: &mut GameState, es: &mut EngineState);
 
-	/// civ3::MapRenderer::MapRenderer (`civ3_ui::map::map_renderer`): the
+	/// civ3::Civ3Painter::Civ3Painter (`civ3_ui::map::map_renderer`): the
 	/// constructor of the renderer that the scenario's map holds, which the
 	/// map's constructor runs on it; its surface's is the engine's.
 	fn construct_map_renderer(
 		&mut self,
 		es: &mut EngineState,
-		renderer: &mut crate::engine::map_renderer::MapRenderer,
+		renderer: &mut crate::engine::map_renderer::Civ3Painter,
 	);
 	/// On a load: the palace view reset, and later the diplomacy screen and
 	/// the advisors.
@@ -865,7 +866,7 @@ pub trait Interface: Network + Any {
 	/// Whether the main screen's turns have started: its cities' font,
 	/// which start_turns makes.
 	fn turns_started(&self) -> bool;
-	/// MainScreen::new_game
+	/// Console::new_game
 	fn new_game(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// A new game's reset of the main screen, after its selection's: no
 	/// site unit, its units reset, no dirty area.
@@ -877,8 +878,8 @@ pub trait Interface: Network + Any {
 
 	/// civ3::engine::pump_messages: every pending message dispatched.
 	fn pump_messages(&mut self, gs: &mut GameState, es: &mut EngineState);
-	/// civ3::engine::pump_messages_idle (0x00626860).
-	fn pump_messages_idle(&mut self, gs: &mut GameState, es: &mut EngineState);
+	/// civ3::engine::do_all_tasks (0x00626860).
+	fn do_all_tasks(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::pump_keyboard.
 	fn pump_keyboard(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::engine::pump_mouse.
@@ -899,10 +900,10 @@ pub trait Interface: Network + Any {
 		input: &[u8],
 		output: &mut [u8],
 	) -> u32;
-	/// civ3::save::save_file_dialog (0x00592380): 0 with the file's path in
+	/// civ3::save::get_save_name (0x00592380): 0 with the file's path in
 	/// `out`, or 1 where the player cancels; the second argument, the
 	/// buffer's size, nothing reads.
-	fn save_file_dialog(
+	fn get_save_name(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -921,35 +922,35 @@ pub trait Interface: Network + Any {
 /// The multiplayer layer's senders and queries the rules call: the network
 /// game in the interface's crate implements them. A supertrait of
 /// `Interface`, so that a rule calls them on the one object it already has
-/// (`cx.ui.send_city(gs, es, …)`).
+/// (`cx.ui.send_city_upkeep(gs, es, …)`).
 pub trait Network {
 	/// civ3::mp_player::record: a player's record, which the network layer's
 	/// state keeps (`mp_player_records`).
-	fn mp_player_record(&mut self, k: u32) -> &mut Record;
+	fn mp_player_record(&mut self, k: u32) -> &mut PlayerData;
 	/// civ3::net::close (0x00499940).
 	fn close(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
 	/// civ3::net::host_end (0x0047b520).
 	fn host_end(&mut self, gs: &mut GameState, es: &mut EngineState) -> u32;
 	/// civ3::net::poll (0x00495a70).
 	fn poll(&mut self, gs: &mut GameState, es: &mut EngineState);
-	/// MpObject::fight_attacks (0x00469b70).
+	/// Civ3Peer::fight_attacks (0x00469b70).
 	fn fight_attacks(&mut self, gs: &mut GameState, es: &mut EngineState, again: bool) -> bool;
-	/// MpObject::forget_city (0x0046f7e0).
+	/// Civ3Peer::forget_city (0x0046f7e0).
 	fn forget_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32);
-	/// MpObject::drop_player (0x0047b300).
+	/// Civ3Peer::drop_player (0x0047b300).
 	fn drop_player(&mut self, gs: &mut GameState, es: &mut EngineState, record: i32);
-	/// MpObject::check_current_combat (0x004697b0).
-	fn check_current_combat(
+	/// Civ3Peer::check_for_battles_in_tile (0x004697b0).
+	fn check_for_battles_in_tile(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		x: i32,
 		y: i32,
 	) -> bool;
-	/// MpObject::run_game (0x004695f0).
-	fn run_game(&mut self, gs: &mut GameState, es: &mut EngineState);
-	/// MpObject::despawn (0x00474140).
-	fn despawn(
+	/// Civ3Peer::control_turn (0x004695f0).
+	fn control_turn(&mut self, gs: &mut GameState, es: &mut EngineState);
+	/// Civ3Peer::send_kill_unit (0x00474140).
+	fn send_kill_unit(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -960,8 +961,8 @@ pub trait Network {
 		keep_landmass: u8,
 		keep_landmass_too: u8,
 	);
-	/// MpObject::send_diplomacy (0x00475670).
-	fn send_diplomacy(
+	/// Civ3Peer::send_set_history (0x00475670).
+	fn send_set_history(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -970,50 +971,62 @@ pub trait Network {
 		bits: i32,
 		clear: u8,
 	);
-	/// MpObject::unlock_technology (0x00475460).
-	fn unlock_technology(
+	/// Civ3Peer::send_tech_achieved (0x00475460).
+	fn send_tech_achieved(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		player: i32,
 		tech: i32,
-		researched: u8,
-		silent: u8,
-		era_check: u8,
+		from_research: u8,
+		quiet: u8,
+		check_advancement: u8,
 	);
-	/// MpObject::send_city (0x00470bd0).
-	fn send_city(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, unused: i32);
-	/// MpObject::send_unit_action (0x00473f80).
-	fn send_unit_action(
+	/// Civ3Peer::send_city_upkeep (0x00470bd0).
+	fn send_city_upkeep(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		city: i32,
+		unused: i32,
+	);
+	/// Civ3Peer::send_animation (0x00473f80).
+	fn send_animation(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		unit: i32,
-		unknown_34: i32,
-		other: i32,
-		flag: u8,
+		animation_kind: i32,
+		despawn_player: i32,
+		interceptor_won: u8,
 		action: i32,
 		x: i32,
 		y: i32,
-		flag_b: u8,
-		target: i32,
+		auto_bombard: u8,
+		bomber: i32,
 	);
-	/// MpObject::send_city_owner (0x00475240).
-	fn send_city_owner(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, player: i32);
-	/// MpObject::unit_wake (0x00471a20).
-	fn unit_wake(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef);
-	/// MpObject::send_research (0x00475390).
-	fn send_research(&mut self, gs: &mut GameState, es: &mut EngineState, bulbs: i32);
-	/// MpObject::send_unit_moved (0x00470700).
-	fn send_unit_moved(
+	/// Civ3Peer::send_governor_settings (0x00475240).
+	fn send_governor_settings(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		city: i32,
+		player: i32,
+	);
+	/// Civ3Peer::send_unit_activate (0x00471a20).
+	fn send_unit_activate(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef);
+	/// Civ3Peer::send_set_researching (0x00475390).
+	fn send_set_researching(&mut self, gs: &mut GameState, es: &mut EngineState, bulbs: i32);
+	/// Civ3Peer::send_unit_upkeep (0x00470700).
+	fn send_unit_upkeep(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		unit: UnitRef,
 		mark: i32,
 	);
-	/// MpObject::send_relation (0x00473b50).
-	fn send_relation(
+	/// Civ3Peer::send_set_memory (0x00473b50).
+	fn send_set_memory(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1022,8 +1035,8 @@ pub trait Network {
 		which: i32,
 		value: i32,
 	);
-	/// MpObject::send_end_deal_item (0x00475d00).
-	fn send_end_deal_item(
+	/// Civ3Peer::send_stop_deal (0x00475d00).
+	fn send_stop_deal(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1033,28 +1046,40 @@ pub trait Network {
 		id: i32,
 		amount: i32,
 	);
-	/// MpObject::send_unit (0x004708b0).
-	fn send_unit(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef, mark: i32);
-	/// MpObject::send_hurry (0x00472270).
-	fn send_hurry(&mut self, gs: &mut GameState, es: &mut EngineState, city: i32, reason: i32);
-	/// MpObject::send_battle (0x00471180).
-	fn send_battle(
+	/// Civ3Peer::send_ai_action (0x004708b0).
+	fn send_ai_action(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: UnitRef,
+		mark: i32,
+	);
+	/// Civ3Peer::send_hurry_production (0x00472270).
+	fn send_hurry_production(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		city: i32,
+		reason: i32,
+	);
+	/// Civ3Peer::send_move_unit (0x00471180).
+	fn send_move_unit(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		unit: UnitRef,
 		direction: i32,
 	);
-	/// MpObject::send_defensive_bombard (0x004748c0).
-	fn send_defensive_bombard(
+	/// Civ3Peer::send_bombard_defend (0x004748c0).
+	fn send_bombard_defend(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		bombarder: i32,
 		attacker: i32,
 	);
-	/// MpObject::send_nuke (0x00474990).
-	fn send_nuke(
+	/// Civ3Peer::send_nuke_detonate (0x00474990).
+	fn send_nuke_detonate(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1065,33 +1090,45 @@ pub trait Network {
 		victims: &[i32],
 		roll: i32,
 	);
-	/// MpObject::send_unit_status (0x00475a60).
-	fn send_unit_status(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, flag: i32);
-	/// MpObject::send_unit_experience (0x00475940).
-	fn send_unit_experience(
+	/// Civ3Peer::send_set_flags (0x00475a60).
+	fn send_set_flags(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, flag: i32);
+	/// Civ3Peer::send_promote (0x00475940).
+	fn send_promote(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		unit: i32,
 		experience: i32,
 	);
-	/// MpObject::send_espionage (0x00472c90).
-	fn send_espionage(
+	/// Civ3Peer::send_espionage_mission (0x00472c90).
+	fn send_espionage_mission(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		chance: i32,
 		city: i32,
-		unknown_3c: i32,
+		reserved_mission_arg: i32,
 		cost: i32,
 		mission: i32,
 		spy_kind: i32,
 	);
-	/// MpObject::unit_set_state (0x00472190).
-	fn unit_set_state(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, state: i32);
-	/// MpObject::send_rebase (0x00476110).
-	fn send_rebase(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32, carrier: i32);
-	/// MpObject::send_interception (0x00474c30).
+	/// Civ3Peer::send_change_order (0x00472190).
+	fn send_change_order(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		orders: i32,
+	);
+	/// Civ3Peer::send_load_transport (0x00476110).
+	fn send_load_transport(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		unit: i32,
+		carrier: i32,
+	);
+	/// Civ3Peer::send_interception (0x00474c30).
 	fn send_interception(
 		&mut self,
 		gs: &mut GameState,
@@ -1101,16 +1138,16 @@ pub trait Network {
 		x: i32,
 		y: i32,
 	);
-	/// MpObject::send_city_name (0x004720b0).
-	fn send_city_name(
+	/// Civ3Peer::send_city_rename (0x004720b0).
+	fn send_city_rename(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		city: CityRef,
 		name: &[u8],
 	);
-	/// MpObject::send_pillage (0x00475750).
-	fn send_pillage(
+	/// Civ3Peer::send_complete_bombard (0x00475750).
+	fn send_complete_bombard(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1120,20 +1157,26 @@ pub trait Network {
 		y: i32,
 		territory: i32,
 	);
-	/// MpObject::send_capture (0x00471370).
-	fn send_capture(
+	/// Civ3Peer::send_move_ignore_blitz (0x00471370).
+	fn send_move_ignore_blitz(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		unit: UnitRef,
 		direction: i32,
 	);
-	/// MpObject::send_leave_group (0x004736b0).
-	fn send_leave_group(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32);
-	/// MpObject::send_war (0x00473d00).
-	fn send_war(&mut self, gs: &mut GameState, es: &mut EngineState, player: i32, other: i32);
-	/// MpObject::send_attack (0x00475c20).
-	fn send_attack(
+	/// Civ3Peer::send_stack_remove (0x004736b0).
+	fn send_stack_remove(&mut self, gs: &mut GameState, es: &mut EngineState, unit: i32);
+	/// Civ3Peer::send_declare_war (0x00473d00).
+	fn send_declare_war(
+		&mut self,
+		gs: &mut GameState,
+		es: &mut EngineState,
+		player: i32,
+		other: i32,
+	);
+	/// Civ3Peer::send_add_unit_battle (0x00475c20).
+	fn send_add_unit_battle(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1142,8 +1185,8 @@ pub trait Network {
 		y: i32,
 		attack_direction: i32,
 	);
-	/// MpObject::send_air_bombard (0x00474d10).
-	fn send_air_bombard(
+	/// Civ3Peer::send_bombing_run (0x00474d10).
+	fn send_bombing_run(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1152,8 +1195,8 @@ pub trait Network {
 		y: i32,
 		direction: i32,
 	);
-	/// MpObject::send_missile_tile (0x00474a90).
-	fn send_missile_tile(
+	/// Civ3Peer::send_cruise_cleanup (0x00474a90).
+	fn send_cruise_cleanup(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
@@ -1161,18 +1204,18 @@ pub trait Network {
 		x: i32,
 		y: i32,
 	);
-	/// MpObject::send_missile_bombard (0x00474b60).
-	fn send_missile_bombard(
+	/// Civ3Peer::send_cruise_detonate (0x00474b60).
+	fn send_cruise_detonate(
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
 		unit: i32,
 		direction: i32,
 	);
-	/// MpObject::un_election (0x0046e3c0).
-	fn un_election(&mut self, gs: &mut GameState, es: &mut EngineState);
-	/// MpObject::request_end (0x00475ec0).
-	fn request_end(&mut self, gs: &mut GameState, es: &mut EngineState);
+	/// Civ3Peer::send_call_diplo_vote (0x0046e3c0).
+	fn send_call_diplo_vote(&mut self, gs: &mut GameState, es: &mut EngineState);
+	/// Civ3Peer::send_end_of_game (0x00475ec0).
+	fn send_end_of_game(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// civ3::net::game_type: the setup's game type (`mp_game_type`,
 	/// 0x00990390), which the network layer's state keeps.
 	fn game_type(&self) -> i32;

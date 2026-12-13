@@ -8,7 +8,7 @@ use crate::state::UiCx;
 
 /// (0x0049aff0 and 0x0046f640, MessageHead::make) A message's head made:
 /// its size (the head's alone for 0), kind, flags and destination, and the
-/// step it is due at and the time into the step.
+/// turn slice it is due on and the elapsed time in the current slice.
 pub fn make(
 	cx: &mut UiCx<'_>,
 	head: &mut MessageHead,
@@ -25,13 +25,14 @@ pub fn make(
 	head.send_flags = flags;
 	head.to = to;
 	head.from = 0;
-	head.to_id = 0;
-	head.buffer = 0;
-	head.label = 0;
-	// The network object's (0x0046f640, 0x0046f650, on mp_object).
-	let mp = &cx.gs.mp_object;
-	head.due_step = (mp.step as u32).wrapping_add(2);
-	head.time = civ3_core::timer::milliseconds().wrapping_sub(mp.step_began);
+	head.peer_id = 0;
+	head.receive_buffer_handle = 0;
+	head.sender_context = 0;
+	// The network object's (0x0046f640, 0x0046f650, on Civ3Peer).
+	let mp = &cx.gs.mp_peer;
+	head.due_turn_slice = (mp.turn_slice as u32).wrapping_add(2);
+	head.turn_slice_elapsed_ms =
+		civ3_core::timer::milliseconds().wrapping_sub(mp.turn_slice_started_at);
 }
 
 /// A message's head in the original's layout: its twelve dwords.
@@ -44,11 +45,11 @@ pub fn head_bytes(head: &MessageHead) -> [u8; HEAD_SIZE as usize] {
 		head.from as u32,
 		head.sequence,
 		head.sent_at,
-		head.to_id,
-		head.buffer,
-		head.label,
-		head.due_step,
-		head.time,
+		head.peer_id,
+		head.receive_buffer_handle,
+		head.sender_context,
+		head.due_turn_slice,
+		head.turn_slice_elapsed_ms,
 	];
 	let mut bytes = [0u8; HEAD_SIZE as usize];
 	for (k, word) in words.iter().enumerate() {
@@ -68,11 +69,11 @@ pub fn read_head(m: &[u8]) -> MessageHead {
 		from: save_load(m, 0x10),
 		sequence: save_load(m, 0x14),
 		sent_at: save_load(m, 0x18),
-		to_id: save_load(m, 0x1c),
-		buffer: save_load(m, 0x20),
-		label: save_load(m, 0x24),
-		due_step: save_load(m, 0x28),
-		time: save_load(m, 0x2c),
+		peer_id: save_load(m, 0x1c),
+		receive_buffer_handle: save_load(m, 0x20),
+		sender_context: save_load(m, 0x24),
+		due_turn_slice: save_load(m, 0x28),
+		turn_slice_elapsed_ms: save_load(m, 0x2c),
 	}
 }
 
@@ -90,11 +91,11 @@ mod tests {
 			from: 2,
 			sequence: 7,
 			sent_at: 0x1234,
-			to_id: 0xdead,
-			buffer: 3,
-			label: u32::from_le_bytes(*b"Bob\0"),
-			due_step: 12,
-			time: 99,
+			peer_id: 0xdead,
+			receive_buffer_handle: 3,
+			sender_context: u32::from_le_bytes(*b"Bob\0"),
+			due_turn_slice: 12,
+			turn_slice_elapsed_ms: 99,
 		};
 		let bytes = head_bytes(&head);
 		assert_eq!(&bytes[0x0c..0x10], &(-1i32).to_le_bytes());

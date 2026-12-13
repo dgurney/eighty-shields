@@ -2,16 +2,16 @@
 
 use civ3_base::layout::{Layout, OriginalLayout, Shape};
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_game::city::CityRef;
 use civ3_game::unit::UnitRef;
 
-use crate::advisor_base::Advisor;
-use crate::controls::Button;
-use crate::map_view::MapViewHolder;
+use crate::advisor_base::AdvisorChild;
+use crate::controls::FlatButton;
+use crate::map_view::MiniMapHolder;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
@@ -57,7 +57,7 @@ impl OriginalLayout for UnitRows {
 	};
 }
 
-/// `civ3::ui::MilitaryAdvisor` (vtable military_advisor_vtable, 0x0066df50;
+/// `MilitaryWin` (vtable military_advisor_vtable, 0x0066df50;
 /// its surface's military_advisor_part_vtable, 0x0066df38), 0x28d3c bytes:
 /// the screen's two type lists and the state shared by input and drawing.
 ///
@@ -69,7 +69,7 @@ impl OriginalLayout for UnitRows {
 #[save(none)]
 pub struct MilitaryAdvisor {
 	#[hash(skip)]
-	pub advisor: Advisor,
+	pub advisor: AdvisorChild,
 	/// 0x05b8
 	#[hash(skip)]
 	pub our_rows: UnitRows,
@@ -85,10 +85,8 @@ pub struct MilitaryAdvisor {
 	pub section_labels: [FixedString<0x104>; 38],
 	/// 0x2c90, #MILITARY_ADVISOR_BUTTONS
 	pub button_text: [FixedString<0x104>; 8],
-	/// 0x34b0
-	pub unknown_34b0: u8,
-	#[hash(skip)]
-	pub before_hovered_unit: [u8; 0x35b4 - 0x34b1],
+	/// 0x34b0, the same buffer as TradeAdvisor::tip_text, only cleared here
+	pub unused_tip_text: FixedString<0x104>,
 	/// 0x35b4
 	#[hash(skip)]
 	pub hovered_unit: Option<UnitRef>,
@@ -129,45 +127,45 @@ pub struct MilitaryAdvisor {
 	pub highlighted_tab: i32,
 	/// 0x35fc
 	#[hash(skip)]
-	pub caption_font: Option<DrawingFontRef>,
+	pub caption_font: Option<FontRef>,
 	/// 0x3600, the advisors' map, by its holder
 	#[hash(skip)]
-	pub map_view: Option<MapViewHolder>,
+	pub minimap: Option<MiniMapHolder>,
 	/// 0x3604
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x3cd8, scroll position for each of the four six-row lists
 	pub row_columns: [[i32; 6]; 4],
 	/// 0x3d38, ours taken/lost, then shown taken/lost
 	pub panel_columns: [i32; 4],
 	/// 0x3d48
 	#[hash(skip)]
-	pub our_city_buttons: [Embedded<Button>; 6],
+	pub our_city_buttons: [Embedded<FlatButton>; 6],
 	/// 0x6640, each row's x and y
 	pub our_city_scrolls: [[i32; 2]; 6],
 	/// 0x6670
 	#[hash(skip)]
-	pub shown_city_buttons: [Embedded<Button>; 6],
+	pub shown_city_buttons: [Embedded<FlatButton>; 6],
 	/// 0x8f68
 	pub shown_city_scrolls: [[i32; 2]; 6],
 	/// 0x8f98
 	#[hash(skip)]
-	pub our_type_buttons: [Embedded<Button>; 6],
+	pub our_type_buttons: [Embedded<FlatButton>; 6],
 	/// 0xb890
 	pub our_type_scrolls: [[i32; 2]; 6],
 	/// 0xb8c0
 	#[hash(skip)]
-	pub shown_type_buttons: [Embedded<Button>; 6],
+	pub shown_type_buttons: [Embedded<FlatButton>; 6],
 	/// 0xe1b8
 	pub shown_type_scrolls: [[i32; 2]; 6],
 	/// 0xe1e8
 	#[hash(skip)]
-	pub our_list_buttons: [Embedded<Button>; 2],
+	pub our_list_buttons: [Embedded<FlatButton>; 2],
 	/// 0xef90
 	pub left_list_edge: UiRect,
 	/// 0xefa0
 	#[hash(skip)]
-	pub shown_list_buttons: [Embedded<Button>; 2],
+	pub shown_list_buttons: [Embedded<FlatButton>; 2],
 	/// 0xfd48
 	pub right_list_edge: UiRect,
 	/// 0xfd58
@@ -191,7 +189,7 @@ pub struct MilitaryAdvisor {
 	/// 0xfff8
 	pub chooser_box: UiRect,
 	/// 0x10008
-	pub unknown_10008: UiRect,
+	pub unused_header_box: UiRect,
 	/// 0x10018
 	pub leaders_panel: UiRect,
 	/// 0x10028, in panel_columns order
@@ -200,7 +198,7 @@ pub struct MilitaryAdvisor {
 	pub leader_controls: [UiRect; 4],
 	/// 0x100a8
 	#[hash(skip)]
-	pub hit_regions: RegionMap,
+	pub hit_regions: Spot,
 	/// 0x10108, constructed with navigation
 	#[hash(skip)]
 	pub sprites_before_navigation: [Sprite; 2],
@@ -229,7 +227,7 @@ pub struct MilitaryAdvisor {
 	#[hash(skip)]
 	pub pad4: [u8; 2],
 	/// 0x28d38, set to 4 while the player menu is open
-	pub unknown_28d38: i32,
+	pub menu_state: i32,
 }
 
 impl MilitaryAdvisor {
@@ -275,28 +273,27 @@ impl MilitaryAdvisor {
 impl WindowClass for MilitaryAdvisor {
 	const CLASS: ClassId = ClassId::MilitaryAdvisor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let close_button = windows.make::<Button>(es);
-		let our_city_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let shown_city_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let our_type_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let shown_type_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let our_list_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let shown_list_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let close_button = windows.make::<FlatButton>(es);
+		let our_city_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let shown_city_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let our_type_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let shown_type_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let our_list_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let shown_list_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
 		let page_bars = std::array::from_fn(|_| windows.make::<ScrollBar>(es));
 		let row_bars =
 			std::array::from_fn(|_| std::array::from_fn(|_| windows.make::<ScrollBar>(es)));
 		let capture_bars = std::array::from_fn(|_| windows.make::<ScrollBar>(es));
 		let navigation = std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default())));
 		Self {
-			advisor: Advisor::zeroed(windows, es),
+			advisor: AdvisorChild::zeroed(windows, es),
 			our_rows: UnitRows::default(),
 			shown_rows: UnitRows::default(),
 			first_leader: None,
 			leader_count: 0,
 			section_labels: [FixedString::new(); 38],
 			button_text: [FixedString::new(); 8],
-			unknown_34b0: 0,
-			before_hovered_unit: [0; 0x35b4 - 0x34b1],
+			unused_tip_text: FixedString::new(),
 			hovered_unit: None,
 			sounded_unit: None,
 			hovered_city: None,
@@ -315,7 +312,7 @@ impl WindowClass for MilitaryAdvisor {
 			pointed_tab: 0,
 			highlighted_tab: 0,
 			caption_font: None,
-			map_view: None,
+			minimap: None,
 			close_button,
 			row_columns: [[0; 6]; 4],
 			panel_columns: [0; 4],
@@ -341,11 +338,11 @@ impl WindowClass for MilitaryAdvisor {
 			our_heading: UiRect::default(),
 			shown_heading: UiRect::default(),
 			chooser_box: UiRect::default(),
-			unknown_10008: UiRect::default(),
+			unused_header_box: UiRect::default(),
 			leaders_panel: UiRect::default(),
 			capture_panels: [UiRect::default(); 4],
 			leader_controls: [UiRect::default(); 4],
-			hit_regions: RegionMap::default(),
+			hit_regions: Spot::default(),
 			sprites_before_navigation: [Sprite::default(), Sprite::default()],
 			navigation,
 			page_bars,
@@ -357,7 +354,7 @@ impl WindowClass for MilitaryAdvisor {
 			map_cursor: 0,
 			closing: 0,
 			pad4: [0; 2],
-			unknown_28d38: 0,
+			menu_state: 0,
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {

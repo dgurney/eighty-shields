@@ -3,11 +3,11 @@
 
 use civ3_engine::regions::{UiRect, WindowId};
 
-use crate::city_form::CityForm;
-use crate::controls::window::window_refresh;
+use crate::city_form::CityManagementWindow;
+use crate::controls::window::window_redraw;
 use crate::engine::form::{SurfaceAt, Window};
-use crate::engine::window::window_host::window_set_host;
-use crate::popup::{GamePopup, Popup};
+use crate::engine::window::window_host::set_main_window;
+use crate::popup::{BasePopup, GamePopup};
 use crate::state::UiCx;
 
 /// The pointers of the city screen's lessons that show, each from the
@@ -17,7 +17,7 @@ use crate::state::UiCx;
 /// at 0x005b1ba0, which tutorial_popup_paint jumps to.
 fn draw_pointers(cx: &mut UiCx<'_>) {
 	let popup = cx.ui.tutorial_screen.lesson_popup.id;
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	let showing = cx.ui.tutorial_screen.showing;
 	let middle = |cx: &UiCx<'_>| {
 		let w = cx.ui.windows.window(popup);
@@ -25,8 +25,8 @@ fn draw_pointers(cx: &mut UiCx<'_>) {
 	};
 	let bottom = |cx: &UiCx<'_>| cx.ui.windows.window(popup).bottom;
 	if showing[0] != 0 {
-		let c = cx.ui.windows.part::<CityForm>(form);
-		let (b, limit) = (c.production_box, c.unknown_687c[1]);
+		let c = cx.ui.windows.part::<CityManagementWindow>(form);
+		let (b, limit) = (c.production_box, c.bottom_fade_bar_box[1]);
 		let (x1, y1) = (middle(cx), bottom(cx));
 		let (x2, y2) = ((b[2] - b[0]) / 2 + b[0], (b[3] - b[1]) / 2 + b[1]);
 		let mut r = UiRect {
@@ -38,8 +38,8 @@ fn draw_pointers(cx: &mut UiCx<'_>) {
 		tutorial_draw_pointer(cx, x1, y1, x2, y2, Some(form), Some(&mut r));
 	}
 	if showing[1] != 0 {
-		let c = cx.ui.windows.part::<CityForm>(form);
-		let (b, limit) = (c.shields_stock_box, c.unknown_687c[1]);
+		let c = cx.ui.windows.part::<CityManagementWindow>(form);
+		let (b, limit) = (c.shields_stock_box, c.bottom_fade_bar_box[1]);
 		let (x1, y1) = (middle(cx) + 0xf, bottom(cx));
 		let mut r = UiRect {
 			left: x1 - 5,
@@ -50,7 +50,11 @@ fn draw_pointers(cx: &mut UiCx<'_>) {
 		tutorial_draw_pointer(cx, x1, y1, b[0], b[1], Some(form), Some(&mut r));
 	}
 	if showing[2] != 0 {
-		let b = cx.ui.windows.part::<CityForm>(form).citizens_box;
+		let b = cx
+			.ui
+			.windows
+			.part::<CityManagementWindow>(form)
+			.citizens_box;
 		let (x1, y1) = (middle(cx), bottom(cx));
 		let (x2, y2) = ((b[2] - b[0]) / 2 + b[0], b[1]);
 		let mut r = UiRect {
@@ -68,7 +72,7 @@ fn draw_pointers(cx: &mut UiCx<'_>) {
 pub fn tutorial_key_check(cx: &mut UiCx<'_>) {
 	let popup = cx.ui.tutorial_screen.lesson_popup.id;
 	if Window::shown(cx, popup) != 0 {
-		Popup::reset_popup(cx, popup);
+		BasePopup::reset_popup(cx, popup);
 	}
 }
 
@@ -88,7 +92,7 @@ pub fn tutorial_draw_pointer(
 	if cx.gs.tutorial.city_lessons_given == 0 {
 		return;
 	}
-	let screen = cx.ui.main_screen.id;
+	let screen = cx.ui.console.id;
 	if let Some(r) = box_ {
 		let r = *r;
 		match window {
@@ -97,21 +101,21 @@ pub fn tutorial_draw_pointer(
 					SurfaceAt::Form(screen),
 					SurfaceAt::Form(target),
 					|calls, from, onto| {
-						let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+						let es = civ3_engine::pcx::BufferOwner::es(calls);
 						from.copy_rects(es, Some(onto), Some(&r), Some(&r))
 					},
 				);
 			}
 			Some(_) => {
 				cx.with_surface(SurfaceAt::Form(screen), |calls, from| {
-					let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+					let es = civ3_engine::pcx::BufferOwner::es(calls);
 					let copy = from.clone();
 					from.copy_rects(es, Some(&copy), Some(&r), Some(&r))
 				});
 			}
 			None => {
 				cx.with_surface(SurfaceAt::Form(screen), |calls, from| {
-					let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+					let es = civ3_engine::pcx::BufferOwner::es(calls);
 					from.copy_rects(es, None, Some(&r), Some(&r))
 				});
 			}
@@ -120,30 +124,30 @@ pub fn tutorial_draw_pointer(
 	let Some(window) = window else {
 		return;
 	};
-	window_set_host(cx, Some(window));
-	Window::show(cx, window);
+	set_main_window(cx, Some(window));
+	Window::set_default_focus(cx, window);
 	let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 	cx.with_surface(SurfaceAt::Form(window), |calls, surface| {
-		lines.init(civ3_engine::pcx::SurfaceOwner::es(calls), Some(surface));
+		lines.set_draw_surface(civ3_engine::pcx::BufferOwner::es(calls), Some(surface));
 	});
 	lines.set_line_width(4);
-	// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
+	// Red, RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4), which
 	// answers 0.
-	lines.set_color(0x8000_7c00);
-	lines.set_opacity(0xff);
+	lines.set_line_color(0x8000_7c00);
+	lines.set_line_alpha(0xff);
 	lines.draw_line(x1, y1, x2, y2);
 	cx.es.opengl_renderer = lines;
-	window_set_host(cx, Some(screen));
-	Window::show(cx, screen);
+	set_main_window(cx, Some(screen));
+	Window::set_default_focus(cx, screen);
 }
 
 /// (0x005b2110, the popup's slot 0x1a4) The city screen refreshed where it
 /// shows while the popup does, then the game popup's own
 /// (GamePopup::hide_head).
 pub fn tutorial_popup_close(cx: &mut UiCx<'_>, popup: WindowId) {
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	if Window::shown(cx, popup) != 0 && Window::shown(cx, form) != 0 {
-		window_refresh(cx, form);
+		window_redraw(cx, form);
 	}
 	GamePopup::hide_head(cx, popup);
 }
@@ -151,7 +155,7 @@ pub fn tutorial_popup_close(cx: &mut UiCx<'_>, popup: WindowId) {
 /// (0x005b2140, the popup's slot 0x58) Its text drawn, then the lessons'
 /// pointers.
 pub fn tutorial_popup_paint(cx: &mut UiCx<'_>, popup: WindowId) {
-	Popup::draw_text(cx, popup);
+	BasePopup::draw_text(cx, popup);
 	draw_pointers(cx);
 }
 

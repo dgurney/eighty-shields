@@ -21,12 +21,12 @@ use civ3_engine::files::{MappedFile, TextReader};
 use crate::engine::dataio::{BlockOwner, rest};
 use crate::engine::saved_fields::read_saved_record;
 use crate::hall_of_fame::{
-	CAMPAIGN_ENTRY_FIELDS, CAMPAIGN_ENTRY_NAMES, CAMPAIGN_ENTRY_VERSION, CampaignEntries,
-	CampaignEntry, CampaignRecord,
+	CampaignRecord, GAME_RECORD_FIELDS, GAME_RECORD_NAMES, GAME_RECORD_VERSION, GameRecord,
+	GameRecords,
 };
 use crate::image_strings::{STR_CAMPAIGN_RECORD_FILE_TEXT, STR_SCENARIO_EXTENSIONS_2};
 use crate::map::paths::resolve_before_scenario;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::save::campaign_entries::campaign_entries_copy;
 use crate::source_literals::{
 	FLOAT_1_1, FLOAT_1_4, STR_ANY_EXTENSION, STR_CONQUESTS_FOLDER, STR_GMRC,
@@ -54,7 +54,7 @@ fn record_file() -> &'static [u8] {
 
 /// The vector made `target` entries long: copies of `fill` added at its
 /// end, or the entries past `target` erased (vector::resize, inlined).
-fn resize(record: &mut CampaignRecord, target: i32, fill: &CampaignEntry) {
+fn resize(record: &mut CampaignRecord, target: i32, fill: &GameRecord) {
 	let entries = &mut record.entries;
 	if record_size_of(entries) < target {
 		let last = entries.first.len();
@@ -66,14 +66,14 @@ fn resize(record: &mut CampaignRecord, target: i32, fill: &CampaignEntry) {
 	}
 }
 
-fn record_size_of(entries: &CampaignEntries) -> i32 {
+fn record_size_of(entries: &GameRecords) -> i32 {
 	entries.first.len() as i32
 }
 
 /// The record's size in bytes, through its vtable, as the file's: 1.1
 /// times it, truncated.
 fn file_size(record: &mut CampaignRecord) -> u32 {
-	let size = record.record_size() as i32;
+	let size = record.total_data_size() as i32;
 	ftol(f64::from(size) * f64::from(FLOAT_1_1)) as u32
 }
 
@@ -82,10 +82,10 @@ fn file_size(record: &mut CampaignRecord) -> u32 {
 fn read_or_create(cx: &mut Cx<'_>, mapped: &mut MappedFile) {
 	match mapped.open(&mut cx.es.search_paths, record_file()) {
 		None => {
-			CampaignRecord::create(cx);
+			CampaignRecord::check_for_other_campaigns(cx);
 		}
 		Some(view) => {
-			cx.gs.campaign_record.read(view);
+			cx.gs.campaign_record.read_data(view);
 			mapped.close();
 		}
 	}
@@ -98,7 +98,7 @@ fn write_file(gs: &mut GameState) {
 	let mut mapped = MappedFile::new();
 	let size = file_size(&mut gs.campaign_record);
 	if let Some(view) = mapped.create(record_file(), size) {
-		gs.campaign_record.write(view);
+		gs.campaign_record.write_data(view);
 	}
 	mapped.close();
 	mapped.destruct();
@@ -115,7 +115,7 @@ const CAMPAIGNS: u32 = 9;
 /// The score weighed by the difficulty, as the original's switch: twice it,
 /// 1.8, 1.6, 1.4, 1.2, as it is and 0.8 times it from the hardest down, 0.6
 /// times it for the first and any other, truncated.
-fn weighed(score: i32, difficulty: i32) -> i32 {
+fn adjust_score_from_difficulty(score: i32, difficulty: i32) -> i32 {
 	let factors = [
 		source_literals::FLOAT_0_8,
 		1.0f32,
@@ -152,7 +152,7 @@ fn civilization_noun(cx: &mut Cx<'_>, i: i32) -> Vec<u8> {
 // victory point scoring's].
 const VICTORY_POINT_FLAGS: u32 = 0x26000;
 
-impl CampaignEntry {
+impl GameRecord {
 	/// An entry's scalar deleting destructor, slot 0 of its vtable: its
 	/// DataIO's destructor. The vector's entries are freed with its block.
 	pub fn delete_this(&mut self) {
@@ -162,20 +162,20 @@ impl CampaignEntry {
 	/// An entry's read (DataIO::read_slot, slot 0xc) from `bytes`: its
 	/// version's record, then the one of its fields from its name to its
 	/// race, then, from version 1, its names'. The bytes read.
-	pub fn read(&mut self, bytes: &[u8]) -> u32 {
+	pub fn read_data(&mut self, bytes: &[u8]) -> u32 {
 		let mut io = self.io;
 		let mut n = read_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			self,
-			&CAMPAIGN_ENTRY_VERSION,
+			&GAME_RECORD_VERSION,
 			bytes,
 		);
 		n = n.wrapping_add(read_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			self,
-			&CAMPAIGN_ENTRY_FIELDS,
+			&GAME_RECORD_FIELDS,
 			rest(bytes, n),
 		));
 		if self.version >= 1 {
@@ -183,7 +183,7 @@ impl CampaignEntry {
 				&mut io,
 				BlockOwner::Frame,
 				self,
-				&CAMPAIGN_ENTRY_NAMES,
+				&GAME_RECORD_NAMES,
 				rest(bytes, n),
 			));
 		}
@@ -201,11 +201,11 @@ impl CampaignRecord {
 		let record = &mut cx.gs.campaign_record;
 		record.io = crate::engine::dataio::DataIOBase::new();
 		record.io.vtable = vtable!(CAMPAIGN_RECORD_VTABLE);
-		record.entries = CampaignEntries::new();
+		record.entries = GameRecords::new();
 		{
-			let mut fill = CampaignEntry::new();
+			let mut fill = GameRecord::new();
 			fill.set_fourcc(STR_GMRC);
-			record.entries.resize(CampaignEntries::LEAST, &fill);
+			record.entries.resize(GameRecords::LEAST, &fill);
 		}
 		let mut mapped = MappedFile::new();
 		if cx.gs.campaign_labels_loaded == 0 {
@@ -239,8 +239,8 @@ impl CampaignRecord {
 		record.io.fourcc = record_code(source_literals::STR_CMRC, true);
 		let last = record.entries.first.len();
 		record.entries.erase(0, last);
-		resize(record, CampaignEntries::LEAST as i32, &CampaignEntry::new());
-		record.unknown_1c = 0;
+		resize(record, GameRecords::LEAST as i32, &GameRecord::new());
+		record.record_version = 0;
 		record.count = 0;
 		if mapped
 			.open(&mut cx.es.search_paths, record_file())
@@ -248,7 +248,7 @@ impl CampaignRecord {
 		{
 			mapped.close();
 		} else {
-			CampaignRecord::create(cx);
+			CampaignRecord::check_for_other_campaigns(cx);
 		}
 		mapped.destruct();
 	}
@@ -257,7 +257,7 @@ impl CampaignRecord {
 	/// scenarios holds: an entry for each BIQ file whose name starts with a
 	/// campaign's, not won yet, and the file written after each. Whether it
 	/// added any. The pattern is built in the game's temporary string.
-	pub fn create(cx: &mut Cx<'_>) -> bool {
+	pub fn check_for_other_campaigns(cx: &mut Cx<'_>) -> bool {
 		let mut pattern = cstr::view(&STR_CONQUESTS_FOLDER).to_vec();
 		pattern.extend_from_slice(STR_ANY_EXTENSION);
 		pattern.extend_from_slice(STR_SCENARIO_EXTENSIONS_2);
@@ -273,7 +273,7 @@ impl CampaignRecord {
 			if known {
 				continue;
 			}
-			let mut e = CampaignEntry::new();
+			let mut e = GameRecord::new();
 			// The name without its folder and extension, where its last '.'
 			// comes after the folder; else the whole name.
 			let base = name
@@ -289,12 +289,12 @@ impl CampaignRecord {
 			let campaign = (FIRST_CAMPAIGN..FIRST_CAMPAIGN + CAMPAIGNS)
 				.any(|i| entry_name.starts_with(cx.gs.campaign_labels[i as usize].view()));
 			if campaign {
-				e.score = CampaignEntry::NO_SCORE;
+				e.score = GameRecord::NO_SCORE;
 				e.campaign = 1;
 				let record = &mut cx.gs.campaign_record;
 				if record.size() <= record.count {
 					let target = record.count + 10;
-					resize(record, target, &CampaignEntry::new());
+					resize(record, target, &GameRecord::new());
 				}
 				let k = record.count;
 				record.count = k + 1;
@@ -307,7 +307,7 @@ impl CampaignRecord {
 	}
 
 	/// The entries cleared and read again from the file, or the file made. 1.
-	pub fn reload(cx: &mut Cx<'_>) -> bool {
+	pub fn load(cx: &mut Cx<'_>) -> bool {
 		let mut mapped = MappedFile::new();
 		// The entries erased (erase(first, last), inlined): the copy of none
 		// of them to the first, and what is left destroyed.
@@ -315,8 +315,8 @@ impl CampaignRecord {
 		let last = record.entries.first.len();
 		let kept = campaign_entries_copy(&[], &mut record.entries.first);
 		record.entries.destroy(kept, last);
-		resize(record, CampaignEntries::LEAST as i32, &CampaignEntry::new());
-		record.unknown_1c = 0;
+		resize(record, GameRecords::LEAST as i32, &GameRecord::new());
+		record.record_version = 0;
 		record.count = 0;
 		read_or_create(cx, &mut mapped);
 		mapped.destruct();
@@ -328,7 +328,7 @@ impl CampaignRecord {
 	/// campaign's entry, if it has one, takes the win where its score
 	/// weighed by its difficulty is not above the new one's; the file is
 	/// then written. Whether the entry took it.
-	pub fn add(
+	pub fn add_better_record(
 		cx: &mut Cx<'_>,
 		campaign: i32,
 		name: &[u8],
@@ -338,7 +338,7 @@ impl CampaignRecord {
 		victory: i32,
 		race: i32,
 	) -> bool {
-		let mut won = CampaignEntry::new();
+		let mut won = GameRecord::new();
 		won.set_fourcc(STR_GMRC);
 		won.campaign = campaign;
 		won.name.assign(name);
@@ -348,7 +348,7 @@ impl CampaignRecord {
 			.assign(&difficulty_name(cx.gs, difficulty));
 		won.civilization_name
 			.assign(&civilization_noun(cx, civilization));
-		let weight = weighed(score, difficulty);
+		let weight = adjust_score_from_difficulty(score, difficulty);
 		{
 			let mut mapped = MappedFile::new();
 			cx.gs.campaign_record.clear();
@@ -403,7 +403,7 @@ impl CampaignRecord {
 		let mut mapped = MappedFile::new();
 		let record = &mut cx.gs.campaign_record;
 		record.entries.reset();
-		record.unknown_1c = 0;
+		record.record_version = 0;
 		record.count = 0;
 		read_or_create(cx, &mut mapped);
 		mapped.destruct();
@@ -411,23 +411,25 @@ impl CampaignRecord {
 
 	/// Whether every campaign of the record, read again, is won: its score
 	/// weighed by its difficulty at least 1. None where the read fails.
-	pub fn all_won(cx: &mut Cx<'_>) -> bool {
-		if !CampaignRecord::reload(cx) {
+	pub fn all_done(cx: &mut Cx<'_>) -> bool {
+		if !CampaignRecord::load(cx) {
 			return false;
 		}
 		let record = &cx.gs.campaign_record;
 		let n = record.count;
-		(0..n).all(|i| weighed(record.entry(i).score, record.entry(i).difficulty) >= 1)
+		(0..n).all(|i| {
+			adjust_score_from_difficulty(record.entry(i).score, record.entry(i).difficulty) >= 1
+		})
 	}
 }
 
 fn score_weighed(score: i32, difficulty: i32) -> i32 {
-	weighed(score, difficulty)
+	adjust_score_from_difficulty(score, difficulty)
 }
 
 /// A campaign's score weighed by its difficulty (cdecl).
 pub fn score(score: i32, difficulty: i32) -> i32 {
-	weighed(score, difficulty)
+	adjust_score_from_difficulty(score, difficulty)
 }
 
 /// The game's end appends a line to HighScores.cv3: the screen player's
@@ -442,7 +444,7 @@ pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
 		source_literals::STR_APPEND,
 	);
 	let id = cx.ui.screen_player();
-	let mut name = Player::leader_name(cx, id);
+	let mut name = Leader::leader_name(cx, id);
 	for ch in name.iter_mut() {
 		if *ch == b' ' {
 			*ch = b'_';

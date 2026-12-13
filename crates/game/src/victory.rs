@@ -10,16 +10,16 @@ use civ3_core::timer::milliseconds;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::biq::building::Building;
-use crate::dates::date_format;
+use crate::dates::say_date;
 use crate::engine::dataio::BlockOwner;
-use crate::game::{Date, Game};
+use crate::game::{Game, GameDate};
 use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::labels;
 use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{Cx, GameState, find_city, scenario};
-use crate::victory_end::end;
+use crate::victory_end::end_sequence;
 
 mod source_literals {
 	pub const STR_RETIRE_WARNING: &[u8] = b"RETIREWARNING";
@@ -27,7 +27,7 @@ mod source_literals {
 use source_literals::STR_RETIRE_WARNING;
 
 const NONE: u32 = 0xFFFF_FFFF;
-const PLAYER_COUNT: i32 = Player::COUNT as i32;
+const PLAYER_COUNT: i32 = Leader::COUNT as i32;
 
 const ALLOWS_DOMINATION: u32 = 0x1;
 const ALLOWS_SPACE_RACE: u32 = 0x2;
@@ -41,7 +41,6 @@ const LAKE: i32 = 0xb;
 const CITY_CULTURE_TO_WIN: usize = 1;
 const DOMINATION_LAND: usize = 3;
 const DOMINATION_POPULATION: usize = 4;
-const UNITED_NATIONS_FLAG: u32 = 0x2000;
 const ELECTION_TURNS: i32 = 10;
 const WARNING_TURNS: i32 = 20;
 const PENDING_UN_VOTE: u32 = 0x200;
@@ -123,7 +122,7 @@ fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
 		}
 		cx.es.temp_str[0] = 0;
 		cx.es.temp_append(STR_CARET);
-		let name = Player::leader_name(cx, p);
+		let name = Leader::leader_name(cx, p);
 		cx.es.temp_append(&name);
 		cx.es.temp_append(STR_SPACE.get());
 		let choice = votes[p as usize];
@@ -134,7 +133,7 @@ fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
 			let votes_for = label(cx, labels::VOTES_FOR);
 			cx.es.temp_append(&votes_for);
 			cx.es.temp_append(STR_SPACE.get());
-			let name = Player::leader_name(cx, choice);
+			let name = Leader::leader_name(cx, choice);
 			cx.es.temp_append(&name);
 		}
 		cx.es.temp_append(STR_PERIOD_SPACES);
@@ -155,7 +154,7 @@ fn count_votes(gs: &mut GameState, candidates: &[u8], votes: &[i32]) {
 				n += 1;
 			}
 		}
-		if n > majority(gs.game.player_bits) {
+		if n > majority(gs.game.active_players) {
 			gs.game.end_kind = Game::END_DIPLOMATIC;
 			gs.game.winner = p;
 			return;
@@ -165,7 +164,7 @@ fn count_votes(gs: &mut GameState, candidates: &[u8], votes: &[i32]) {
 
 fn tell_no_winner(cx: &mut Cx<'_>, popup: &mut Popup) {
 	let flags = if is_multiplayer(cx.gs) {
-		Popup::NOT_NOW
+		Popup::NONBLOCKING
 	} else {
 		0
 	};
@@ -178,7 +177,7 @@ fn add_ballot(cx: &mut Cx<'_>, popup: &mut Popup, candidates: &[u8]) {
 	popup.add_choice(cx, &abstain, 0);
 	for q in 1..PLAYER_COUNT {
 		if in_game(cx.gs, q) && candidates[q as usize] != 0 {
-			let name = Player::leader_name(cx, q);
+			let name = Leader::leader_name(cx, q);
 			popup.add_choice(cx, &name, q);
 		}
 	}
@@ -251,7 +250,7 @@ impl Check {
 	}
 
 	fn conquest(&self, cx: &mut Cx<'_>) {
-		let bits = cx.gs.game.player_bits;
+		let bits = cx.gs.game.active_players;
 		if bits.count_ones() == 2 {
 			for p in 1..PLAYER_COUNT {
 				if in_game(cx.gs, p) {
@@ -326,7 +325,7 @@ impl Check {
 		let mut all: u8 = 1;
 		for b in 0..cx.gs.scenario.building_count {
 			if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0 {
-				all &= cx.gs.game.wonder_built(b);
+				all &= cx.gs.game.has_wonder_been_built(b);
 			}
 		}
 		if all == 0 {
@@ -382,11 +381,12 @@ impl Check {
 	}
 
 	fn domination(&self, cx: &mut Cx<'_>) {
-		let land_limit =
-			|gs: &GameState| percent_of(gs.game.unknown_340[DOMINATION_LAND], self.total_land);
+		let land_limit = |gs: &GameState| {
+			percent_of(gs.game.victory_conditions[DOMINATION_LAND], self.total_land)
+		};
 		let people_limit = |gs: &GameState| {
 			percent_of(
-				gs.game.unknown_340[DOMINATION_POPULATION],
+				gs.game.victory_conditions[DOMINATION_POPULATION],
 				self.total_people,
 			)
 		};
@@ -435,7 +435,7 @@ impl Check {
 	}
 
 	fn culture(&self, cx: &mut Cx<'_>) {
-		let needed = cx.gs.game.unknown_340[CITY_CULTURE_TO_WIN];
+		let needed = cx.gs.game.victory_conditions[CITY_CULTURE_TO_WIN];
 		let mut id = 0;
 		while id <= cx.gs.city_list.last {
 			if let Some(city) = find_city(cx.gs, id) {
@@ -451,7 +451,7 @@ impl Check {
 		if !Check::open(cx.gs) {
 			return;
 		}
-		let to_win = |gs: &mut GameState| Game::culture_to_win(gs);
+		let to_win = |gs: &mut GameState| Game::civ_culture_limit_for_map(gs);
 		if self.alliances {
 			let mut s = AllianceSums::default();
 			for p in 1..PLAYER_COUNT {
@@ -505,15 +505,15 @@ impl Check {
 	}
 
 	fn united_nations(&self, cx: &mut Cx<'_>) {
-		let mut candidates = [0u8; Player::COUNT as usize];
-		let mut votes = [0i32; Player::COUNT as usize];
+		let mut candidates = [0u8; Leader::COUNT as usize];
+		let mut votes = [0i32; Leader::COUNT as usize];
 		let mut owner = -1;
 		let mut count = 0;
 		for p in 1..PLAYER_COUNT {
 			if !in_game(cx.gs, p) {
 				continue;
 			}
-			if Player::count_wonders_with_flag(cx.gs, p, UNITED_NATIONS_FLAG, None) != 0 {
+			if Leader::count_wonders_with_flag(cx.gs, p, Building::UNITED_NATIONS, None) != 0 {
 				owner = p;
 			} else if self.counts.land(p) <= self.total_land / 4
 				&& self.counts.people(p) <= self.total_people / 4
@@ -551,19 +551,19 @@ impl Check {
 		popup: &mut Popup,
 		owner: i32,
 		count: i32,
-		candidates: &mut [u8; Player::COUNT as usize],
-		votes: &mut [i32; Player::COUNT as usize],
+		candidates: &mut [u8; Leader::COUNT as usize],
+		votes: &mut [i32; Leader::COUNT as usize],
 	) {
 		let mut accepted;
 		if player_is_human(cx.gs, cx.gs.players[owner as usize].id) {
 			if owner == cx.ui.screen_player() {
 				if is_multiplayer(cx.gs) {
-					let deferred_owner = &mut cx.gs.mp_object;
+					let deferred_owner = &mut cx.gs.mp_peer;
 					deferred_owner.deferred_popup = PENDING_UN_VOTE;
 					for k in 1..5 {
 						deferred_owner.deferred_args[k - 1] = NONE as i32;
 					}
-					cx.gs.mp_object.unknown_213f = 1;
+					cx.gs.mp_peer.un_vote_prompt_pending = 1;
 					accepted = false;
 				} else {
 					popup.open(cx);
@@ -575,7 +575,7 @@ impl Check {
 				accepted = !is_multiplayer(cx.gs) && cx.gs.game.is_offline_mp == 0;
 			}
 		} else {
-			accepted = Player::accepts_election(cx.gs, owner);
+			accepted = Leader::ai_hold_diplo_vote(cx.gs, owner);
 		}
 		cx.gs.game.un_accepted = u8::from(accepted);
 		cx.gs.game.un_owner = owner;
@@ -589,7 +589,7 @@ impl Check {
 				&& !player_is_human(cx.gs, cx.gs.players[owner as usize].id)
 				&& is_multiplayer_host(cx.gs)
 			{
-				cx.ui.un_election(cx.gs, cx.es);
+				cx.ui.send_call_diplo_vote(cx.gs, cx.es);
 			}
 			return;
 		}
@@ -617,7 +617,7 @@ impl Check {
 				continue;
 			}
 			if p != cx.ui.screen_player() {
-				Player::vote(cx.gs, p, candidates, votes);
+				Leader::ai_diplo_vote(cx.gs, p, candidates, votes);
 				continue;
 			}
 			cx.ui.popup_player_list(6);
@@ -644,15 +644,15 @@ impl Check {
 			return;
 		}
 		cx.es.temp_str[0] = 0;
-		let mut date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		date.set_turn(cx.gs, limit);
 		let mut out = *cx.es.temp_str;
-		date_format(cx, out.data_mut(), &mut date);
+		say_date(cx, out.data_mut(), &mut date);
 		*cx.es.temp_str = out;
 		let text = cx.es.temp_str.view().to_vec();
 		text_param_string(cx.es, 0, &text, NONE as i32, NONE as i32);
 		let flags = if is_multiplayer(cx.gs) {
-			Popup::NOT_NOW
+			Popup::NONBLOCKING
 		} else {
 			0
 		};
@@ -667,7 +667,7 @@ impl Check {
 			if !is_multiplayer(gs) || gs.game.time_limit == 0 {
 				return false;
 			}
-			let mp = &mut gs.mp_object;
+			let mp = &mut gs.mp_peer;
 			if mp.clock_started != 0 {
 				if mp.paused == 0 {
 					let now = milliseconds();
@@ -679,9 +679,9 @@ impl Check {
 				return false;
 			}
 		}
-		if is_multiplayer(cx.gs) && cx.gs.mp_object.end_requested == 0 {
+		if is_multiplayer(cx.gs) && cx.gs.mp_peer.end_requested == 0 {
 			if is_multiplayer(cx.gs) {
-				cx.ui.request_end(cx.gs, cx.es);
+				cx.ui.send_end_of_game(cx.gs, cx.es);
 			}
 			return false;
 		}
@@ -769,7 +769,7 @@ impl Check {
 /// Checks victory conditions after each turn; returns true if the game ends without continuing.
 pub fn check(cx: &mut Cx<'_>, from_network: bool) -> bool {
 	let network_game = is_multiplayer(cx.gs);
-	if is_multiplayer(cx.gs) && cx.gs.mp_object.unknown_213f != 0 && !from_network {
+	if is_multiplayer(cx.gs) && cx.gs.mp_peer.un_vote_prompt_pending != 0 && !from_network {
 		return false;
 	}
 	let mut form = Popup::new(cx, PopupKind::Shared);
@@ -838,7 +838,7 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 		k.culture(cx);
 	}
 	if flags(cx.gs) & ALLOWS_DIPLOMATIC != 0
-		&& !(is_multiplayer(cx.gs) && cx.gs.mp_object.unknown_213f != 0)
+		&& !(is_multiplayer(cx.gs) && cx.gs.mp_peer.un_vote_prompt_pending != 0)
 		&& Check::open(cx.gs)
 	{
 		k.united_nations(cx);
@@ -859,13 +859,13 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 		&& !is_multiplayer(cx.gs)
 	{
 		cx.ui.spaceship_changed(cx.gs, cx.es, true);
-		cx.ui.victory_movie(cx.gs, cx.es, true);
+		cx.ui.play_end(cx.gs, cx.es, true);
 	}
 	if is_multiplayer(cx.gs) {
 		cx.ui.close(cx.gs, cx.es);
 	}
 	let (kind, winner) = (cx.gs.game.end_kind, cx.gs.game.winner);
-	end(cx, kind, winner);
+	end_sequence(cx, kind, winner);
 	cx.gs.turn_limit_warned = 0;
 	if is_multiplayer(cx.gs) || network_game {
 		cx.gs.back_to_menu = 1;
@@ -912,7 +912,7 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 	let mut votes = cx.gs.game.un_votes;
 	let mut voted = 0;
 	let mut people = 0;
-	for k in 0..Player::COUNT as usize {
+	for k in 0..Leader::COUNT as usize {
 		if cx.gs.game.un_voted[k] != 0 {
 			voted += 1;
 		}
@@ -925,7 +925,7 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		for q in 1..PLAYER_COUNT {
 			let id = cx.gs.players[q as usize].id;
 			if player_in_game(cx.gs, id) && !player_is_human(cx.gs, id) {
-				Player::vote(cx.gs, q, &mut candidates, &mut votes);
+				Leader::ai_diplo_vote(cx.gs, q, &mut candidates, &mut votes);
 			}
 		}
 		show_results(cx, popup, &votes);
@@ -935,29 +935,34 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		}
 		if cx.gs.game.end_kind != Game::END_NONE {
 			let (kind, winner) = (cx.gs.game.end_kind, cx.gs.game.winner);
-			end(cx, kind, winner);
+			end_sequence(cx, kind, winner);
 			ask_game_over(cx);
 		}
 	}
 	popup.end(cx, PopupEnd::Destruct);
 }
 
-impl Player {
-	pub fn accepts_election(gs: &mut GameState, player: i32) -> bool {
+impl Leader {
+	pub fn ai_hold_diplo_vote(gs: &mut GameState, player: i32) -> bool {
 		let id = gs.players[player as usize].id;
 		let mut friends = 1;
 		for q in 1..PLAYER_COUNT {
 			if !in_game(gs, q) || q == id {
 				continue;
 			}
-			if Player::mood_toward(gs, q, id, true) == 0 {
+			if Leader::ai_anger_at_level(gs, q, id, true) == 0 {
 				friends += 1;
 			}
 		}
-		friends > majority(gs.game.player_bits)
+		friends > majority(gs.game.active_players)
 	}
 
-	pub fn vote(gs: &mut GameState, player: i32, candidates: &mut [u8], votes: &mut [i32]) {
+	pub fn ai_diplo_vote(
+		gs: &mut GameState,
+		player: i32,
+		candidates: &mut [u8],
+		votes: &mut [i32],
+	) {
 		let id = gs.players[player as usize].id;
 		let mut lowest = 0;
 		let mut choice = 0;
@@ -969,7 +974,7 @@ impl Player {
 				votes[id as usize] = q;
 				return;
 			}
-			let attitude = Player::attitude_toward(gs, player, q, true);
+			let attitude = Leader::ai_anger_at(gs, player, q, true);
 			if attitude < lowest {
 				lowest = attitude;
 				choice = q;

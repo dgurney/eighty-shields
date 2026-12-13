@@ -4,17 +4,17 @@
 use civ3_base::x86::divide_error;
 use civ3_engine::animation::Animation;
 
-use crate::audio_policy::play_sound_effect;
-use crate::biq::unit_type::UnitType;
+use crate::audio_policy::play_civ_sound;
+use crate::battle_manager::BattleManager;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
 use crate::combat::combat::class_of;
 use crate::combat::fight_animations::art_has;
-use crate::fighter::Fighter;
 use crate::game::clamp_int;
 use crate::map::map::{city_at, neighbor_offset};
-use crate::net::mp_object::MpObject;
+use crate::net::civ3_peer::Civ3Peer;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::source_literals::PATH_OPPOSITE;
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
@@ -24,7 +24,7 @@ use crate::unit::{Unit, UnitRef, find_unit};
 
 /// The fortified state, whose unit does not play its fortify animation.
 const FORTIFIED: i32 = Unit::FORTIFIED;
-/// The sound of a city's defences hitting a ship (play_sound_effect's
+/// The sound of a city's defences hitting a ship (play_civ_sound's
 /// index).
 const COASTAL_FIRE_SOUND: u32 = 0x11;
 /// How long the screen waits after a battle it does not show (ms).
@@ -38,7 +38,7 @@ fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 /// Its bombard strength, but none for a cruise missile.
 fn bombard(gs: &GameState, u: UnitRef) -> i32 {
 	let b = scenario::unit_type(gs, gs.units[u].r#type).bombard_strength;
-	if b > 0 && !has(gs, u, UnitType::CRUISE_MISSILE) {
+	if b > 0 && !has(gs, u, UnitPrototype::CRUISE_MISSILE) {
 		b
 	} else {
 		0
@@ -58,7 +58,7 @@ fn exerts(gs: &mut GameState, u: UnitRef) -> bool {
 			return true;
 		}
 		if let Some(city) = city_at(gs, x, y)
-			&& class_of(gs, u) == UnitType::LAND
+			&& class_of(gs, u) == UnitPrototype::LAND
 			&& City::is_walled_town(gs, city)
 		{
 			return true;
@@ -76,7 +76,7 @@ fn strength(gs: &mut GameState, u: UnitRef) -> i32 {
 }
 
 fn is_enemy(gs: &GameState, player: i32, u: UnitRef) -> bool {
-	Player::is_enemy_unit(gs, player, u) != 0
+	Leader::at_war_with_unit(gs, player, u) != 0
 }
 
 fn sees(gs: &GameState, u: UnitRef, player: i32) -> bool {
@@ -91,15 +91,15 @@ fn animate(cx: &mut Cx<'_>, by: UnitRef, u: UnitRef, to_x: i32, to_y: i32, facin
 		cx.ui.show_tile(cx.gs, cx.es, to_x, to_y);
 	}
 	cx.ui.run_animations(cx.gs, cx.es);
-	cx.gs.units[by].animation.direction = facing;
-	if !Fighter::shows_battle(cx, by, u, true) {
+	cx.gs.units[by].animation.status.required_direction = facing;
+	if !BattleManager::shows_battle(cx, by, u, true) {
 		if !is_multiplayer(cx.gs) {
 			cx.ui.wait(cx.gs, cx.es, UNSEEN_WAIT, false);
 		}
 		return;
 	}
 	cx.ui.set_animating(true);
-	if cx.gs.units[by].state != FORTIFIED && art_has(cx, by, Animation::FORTIFY) {
+	if cx.gs.units[by].orders != FORTIFIED && art_has(cx, by, Animation::FORTIFY) {
 		if is_multiplayer(cx.gs) {
 			let tick = civ3_core::timer::milliseconds();
 			let id = cx.gs.units[by].id;
@@ -110,7 +110,7 @@ fn animate(cx: &mut Cx<'_>, by: UnitRef, u: UnitRef, to_x: i32, to_y: i32, facin
 	}
 	if is_multiplayer(cx.gs) {
 		let tick = civ3_core::timer::milliseconds();
-		MpObject::queue_animation(
+		Civ3Peer::add_animation(
 			cx.gs,
 			Some(by),
 			Animation::ATTACK,
@@ -126,12 +126,15 @@ fn animate(cx: &mut Cx<'_>, by: UnitRef, u: UnitRef, to_x: i32, to_y: i32, facin
 	} else {
 		cx.ui.play_unit(cx.gs, cx.es, by, Animation::ATTACK, false);
 		cx.ui.set_animating(false);
-		cx.gs.units[by].animation.queued_kind = Animation::IDLE;
+		cx.gs.units[by]
+			.animation
+			.status
+			.set_required_animation(Animation::IDLE);
 	}
 }
 
-impl Fighter {
-	pub fn apply_zone_of_control(
+impl BattleManager {
+	pub fn zone_of_control_fire(
 		cx: &mut Cx<'_>,
 		u: UnitRef,
 		from_x: i32,
@@ -147,10 +150,10 @@ impl Fighter {
 			let left = Unit::max_hit_points(gs, u) - gs.units[u].damage;
 			clamp_int(left, 0, 9999)
 		};
-		if unit_class == UnitType::LAND && hit_points(cx.gs) <= 1 {
+		if unit_class == UnitPrototype::LAND && hit_points(cx.gs) <= 1 {
 			return;
 		}
-		if unit_class == UnitType::SEA && hit_points(cx.gs) <= 1 {
+		if unit_class == UnitPrototype::SEA && hit_points(cx.gs) <= 1 {
 			return;
 		}
 
@@ -177,7 +180,7 @@ impl Fighter {
 			// A sea unit meets the ships of the water and the coastal cities
 			// around it, a land unit the land units of the land.
 			let mover = class_of(cx.gs, u);
-			if mover == UnitType::SEA {
+			if mover == UnitPrototype::SEA {
 				let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
 				if !t.is_water() && !t.has_city() {
 					continue;
@@ -194,7 +197,7 @@ impl Fighter {
 						}
 					}
 				}
-			} else if mover != UnitType::LAND || cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
+			} else if mover != UnitPrototype::LAND || cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
 				continue;
 			}
 			if !cx.gs.scenario.map.in_bounds(x, y) {
@@ -229,7 +232,7 @@ impl Fighter {
 		let total = (((defence as u32) << 4) as i32) + best;
 		let scaled = ((defence as u32) << 14) as i32;
 		if total == 0 || (scaled == i32::MIN && total == -1) {
-			divide_error("Fighter::apply_zone_of_control");
+			divide_error("BattleManager::zone_of_control_fire");
 		}
 		let chance = (scaled / total).clamp(1, 0x3ff);
 		if (cx.gs.game.random.draw(0x400) & 0xFFFF) < chance {
@@ -239,11 +242,11 @@ impl Fighter {
 		let screen = cx.ui.screen_player();
 		if let Some(city) = best_city {
 			if i32::from(cx.gs.cities[city].owner) == screen || cx.gs.units[u].owner == screen {
-				play_sound_effect(cx, COASTAL_FIRE_SOUND);
+				play_civ_sound(cx, COASTAL_FIRE_SOUND);
 			}
 		} else if let Some(by) = best_unit
 			&& cx.gs.units[by].animation.holds_art != 0
-			&& Fighter::shows_battle(cx, by, u, false)
+			&& BattleManager::shows_battle(cx, by, u, false)
 		{
 			animate(cx, by, u, to_x, to_y, facing);
 		}

@@ -9,7 +9,7 @@ use crate::biq::building::Building;
 use crate::city::{City, CityRef};
 use crate::map::Tile;
 use crate::map::map::neighbor_offset;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{Cx, GameState, scenario};
 
 const STR_POLLUTION: &[u8] = b"POLLUTION";
@@ -36,13 +36,13 @@ fn any_with(gs: &GameState, city: CityRef, flag: u32) -> bool {
 			return false;
 		}
 		let tech = scenario::building(gs, b).obsolete_by;
-		!(tech >= 0 && Player::has_tech(gs, owner, tech))
+		!(tech >= 0 && Leader::has_tech(gs, owner, tech))
 			&& scenario::building(gs, b).flags & flag != 0
 	})
 }
 
-/// Its citizens' over the city's largest size, 1 with mass transit
-/// [likely] (a building that removes the population's pollution).
+/// The population pollution removal flag leaves one point when the city
+/// exceeds the size limit.
 fn from_population(gs: &GameState, city: CityRef) -> i32 {
 	let size = gs.cities[city].population.size;
 	let largest = city_max_size(gs);
@@ -56,8 +56,7 @@ fn from_population(gs: &GameState, city: CityRef) -> i32 {
 	p.max(0)
 }
 
-/// Its improvements', 1 with a building that reduces it [likely: a
-/// recycling centre].
+/// The building pollution reduction flag likewise leaves one point.
 fn from_buildings(gs: &GameState, city: CityRef) -> i32 {
 	let mut p = gs.cities[city].pollution;
 	if p > 0 && any_with(gs, city, Building::REDUCES_BUILDINGS_POLLUTION) {
@@ -68,17 +67,17 @@ fn from_buildings(gs: &GameState, city: CityRef) -> i32 {
 
 impl City {
 	/// Its citizens' pollution, of those over the city's largest size.
-	pub fn pollution_from_population(gs: &GameState, city: CityRef) -> i32 {
+	pub fn population_pollution_probability(gs: &GameState, city: CityRef) -> i32 {
 		from_population(gs, city)
 	}
 
 	/// Its buildings', 1 with a building that reduces it.
-	pub fn pollution_from_buildings(gs: &GameState, city: CityRef) -> i32 {
+	pub fn building_pollution_probability(gs: &GameState, city: CityRef) -> i32 {
 		from_buildings(gs, city)
 	}
 
 	/// Their sum.
-	pub fn total_pollution(gs: &GameState, city: CityRef) -> i32 {
+	pub fn total_pollution_probability(gs: &GameState, city: CityRef) -> i32 {
 		let population = from_population(gs, city);
 		from_buildings(gs, city) + population
 	}
@@ -87,10 +86,10 @@ impl City {
 	/// numbers, pollution on the first tile in the city's area, from a random
 	/// one of the 20 round, that is on the map, the city's and not water;
 	/// and the message for the screen's player.
-	pub fn spawn_pollution(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn pollution_check(cx: &mut Cx<'_>, city: CityRef) {
 		let gs = &mut *cx.gs;
-		let buildings = City::pollution_from_buildings(gs, city);
-		let total = buildings + City::pollution_from_population(gs, city);
+		let buildings = City::building_pollution_probability(gs, city);
+		let total = buildings + City::population_pollution_probability(gs, city);
 		if total <= 0 {
 			return;
 		}

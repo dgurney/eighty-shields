@@ -4,15 +4,15 @@
 
 use civ3_base::literals::source::STR_JACKAL_PCX;
 
-use crate::pcx::{Surface, SurfaceOwner};
+use crate::pcx::{Buffer, BufferOwner};
 use crate::state::EngineState;
 
 /// The text sprites cut from jackal.pcx: 0, or pcx_read's error. `owner` is
 /// the game's context, which the frame's surface is made, read and ended
 /// with.
-pub fn text_sprites_load(owner: &mut dyn SurfaceOwner) -> u32 {
-	let mut surface = Surface::new(owner);
-	let error = surface.read_pcx(owner, STR_JACKAL_PCX, None, 0, 0x100, 2);
+pub fn text_sprites_load(owner: &mut dyn BufferOwner) -> u32 {
+	let mut surface = Buffer::new(owner);
+	let error = surface.load_pcx(owner, STR_JACKAL_PCX, None, 0, 0x100, 2);
 	if error != 0 {
 		surface.destruct(owner);
 		return error;
@@ -23,7 +23,7 @@ pub fn text_sprites_load(owner: &mut dyn SurfaceOwner) -> u32 {
 	for (k, x) in [(0, 1), (2, 1), (1, 0x22)] {
 		let sprite = es.text_sprites[k];
 		let mut taken = std::mem::take(&mut es.sprites[sprite]);
-		taken.from_surface(es, Some(&surface), x, 0x23, 0x20, 0x20, 1, 1);
+		taken.extract(es, Some(&surface), x, 0x23, 0x20, 0x20, 1, 1);
 		es.sprites[sprite] = taken;
 	}
 	surface.destruct(owner);
@@ -34,7 +34,7 @@ pub fn text_sprites_release(es: &mut EngineState) {
 	for k in [1, 2, 0] {
 		let sprite = es.text_sprites[k];
 		let mut taken = std::mem::take(&mut es.sprites[sprite]);
-		taken.release(es);
+		taken.close(es);
 		es.sprites[sprite] = taken;
 	}
 }

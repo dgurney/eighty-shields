@@ -4,16 +4,16 @@
 use civ3_base::layout::SavedRange;
 use civ3_base::{record_code, vtable};
 
-use crate::id_list::LandmassList;
 use crate::list_classes::{
 	AIRFIELD_ITEM_VTABLE, COLONY_ITEM_VTABLE, OUTPOST_ITEM_VTABLE, RADAR_TOWER_ITEM_VTABLE,
 	VICTORY_LOCATION_ITEM_VTABLE,
 };
-use crate::map::{Continent, Map};
+use crate::map::{Civ3World, Continent};
 use crate::object_lifetimes::{construct_dataio, destruct_dataio, place_of, set_block_at};
 use crate::source_literals::STR_VLOC;
 use crate::state::{Cx, GameState};
 use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuilding, MapBuildingRef};
+use crate::trash_array::LandmassList;
 
 const STR_AIBS: &[u8] = b"aibs";
 const STR_CLNY: &[u8] = b"Clny";
@@ -104,24 +104,24 @@ impl MapBuilding {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// The base's destructor: from here the map is its base, whose methods its
 	/// calls reach: its resource counts and its tiles freed.
 	pub fn destroy_base(cx: &mut Cx<'_>) {
 		let m = &mut cx.gs.scenario.map;
-		m.vtable = vtable!(MAP_BASE_VTABLE);
+		m.vtable = vtable!(WORLD_MAP_VTABLE);
 		m.resource_counts = None;
-		Map::free_tiles(cx);
+		Civ3World::delete_tiles(cx);
 	}
 
 	/// Its resource counts, tiles and landmasses freed.
-	pub fn free_all(cx: &mut Cx<'_>) {
+	pub fn delete_world(cx: &mut Cx<'_>) {
 		cx.gs.scenario.map.resource_counts = None;
-		Map::free_tiles(cx);
-		if cx.gs.scenario.map.vtable == vtable!(MAP_VTABLE) {
-			Map::clear_continents(cx.gs);
+		Civ3World::delete_tiles(cx);
+		if cx.gs.scenario.map.vtable == vtable!(CIV3_WORLD_VTABLE) {
+			Civ3World::init_continents(cx.gs);
 		} else {
-			Map::base_clear_continents();
+			Civ3World::base_init_continents();
 		}
 	}
 
@@ -134,13 +134,13 @@ impl Map {
 		cx.ui.map_renderer_end(cx.gs, cx.es);
 		LandmassList::destruct(cx);
 		destruct_dataio(&mut cx.gs.scenario.map.world_record);
-		Map::destroy_base(cx);
+		Civ3World::destroy_base(cx);
 	}
 
 	/// The scalar deleting destructor of the map whose WRLD record it is (the
 	/// record's vtable's slot 0).
 	pub fn world_delete_this(cx: &mut Cx<'_>) {
-		Map::delete(cx);
+		Civ3World::delete(cx);
 	}
 }
 

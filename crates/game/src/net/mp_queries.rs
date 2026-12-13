@@ -2,7 +2,7 @@
 //! (the others, which use the layer or the main screen, are the
 //! interface's).
 
-use crate::net::mp_object::MpObject;
+use crate::net::civ3_peer::Civ3Peer;
 use crate::net::net_queue::NetQueue;
 use crate::state::GameState;
 use crate::unit::UnitRef;
@@ -16,7 +16,7 @@ impl NetQueue {
 	/// the node before it the cursor. Its one caller's walk sets the cursor
 	/// in the queue and starts past the first node, so the cursor is a node
 	/// of the queue, and the first's case is not reached.
-	pub fn remove(&mut self) {
+	pub fn remove_current(&mut self) {
 		let Some(current) = self.cursor else {
 			return;
 		};
@@ -40,16 +40,15 @@ impl NetQueue {
 	}
 }
 
-impl MpObject {
-	/// (0x0046f640, mp_due_step) The step from which a message made now is
-	/// handled, two after this one (mp_message_make inlines it).
-	pub fn due_step(&mut self) -> i32 {
-		(self.step as u32).wrapping_add(2) as i32
+impl Civ3Peer {
+	/// The first eligible turn slice for a new message (0x0046f640).
+	pub fn due_turn_slice(&mut self) -> i32 {
+		(self.turn_slice as u32).wrapping_add(2) as i32
 	}
 
-	/// (0x0046f650, mp_step_time) The ms since the step began, timeGetTime's.
-	pub fn step_time(&mut self) -> u32 {
-		civ3_core::timer::milliseconds().wrapping_sub(self.step_began)
+	/// (0x0046f650, Civ3Peer::GetTimeStamp) The ms since the step began, timeGetTime's.
+	pub fn time_stamp(&mut self) -> u32 {
+		civ3_core::timer::milliseconds().wrapping_sub(self.turn_slice_started_at)
 	}
 
 	/// (0x0046f7d0, mp_moves_held) Whether a unit has its moves held back:
@@ -59,27 +58,27 @@ impl MpObject {
 		false
 	}
 
-	/// (0x0046be30, mp_holds_unit) Whether the queue of animations holds an
+	/// (0x0046be30, Civ3Peer::UnitInAnimationArray) Whether the queue of animations holds an
 	/// entry of the unit (mp::animation_queued, all 0x2000 entries).
-	pub fn holds_unit(gs: &mut GameState, unit: UnitRef) -> bool {
+	pub fn unit_in_animation_array(gs: &mut GameState, unit: UnitRef) -> bool {
 		mp::animation_queued(gs, gs.units[unit].id)
 	}
 
-	/// (0x0046b9f0, mp_queue_animation) An animation of the unit queued for the
+	/// (0x0046b9f0, Civ3Peer::AddAnimation) An animation of the unit queued for the
 	/// other players' screens (mp::queue_entry), of none where there is no unit;
 	/// its name was mp_send_unit_animation, but it sends nothing.
-	pub fn queue_animation(
+	pub fn add_animation(
 		gs: &mut GameState,
 		unit: Option<UnitRef>,
 		kind: i32,
 		player: i32,
-		flag_b: u8,
-		apart: i32,
+		reset_or_interceptor_won: u8,
+		action: i32,
 		by: i32,
 		facing: i32,
-		flag_c: u8,
+		auto_bombard: u8,
 		time: u32,
-		last: i32,
+		bomber: i32,
 	) {
 		let Some(unit) = unit else {
 			return;
@@ -90,26 +89,26 @@ impl MpObject {
 			id,
 			kind,
 			player,
-			flag_b,
-			apart as u32,
+			reset_or_interceptor_won,
+			action as u32,
 			by as u32,
 			facing as u32,
-			flag_c,
+			auto_bombard,
 			time,
-			last as u32,
+			bomber as u32,
 		);
 	}
 
-	/// (0x0046be70, mp_forget_unit) The unit with id `unit` out of both queues
+	/// (0x0046be70, Civ3Peer::CleanUnitForAnimationQueue) The unit with id `unit` out of both queues
 	/// (mp::forget_unit), which are the network object's own.
-	pub fn forget_unit(gs: &mut GameState, unit: i32) {
-		mp::forget_unit(gs, unit);
+	pub fn clean_unit_for_animation_queue(gs: &mut GameState, unit: i32) {
+		mp::clean_unit_for_animation_queue(gs, unit);
 	}
 
-	/// (0x00469590, mp_unit_busy) Whether the unit with id `unit` is busy with
+	/// (0x00469590, Civ3Peer::IsInCombat) Whether the unit with id `unit` is busy with
 	/// the network game's actions: where the unit list holds it and it is not
 	/// network_ready; 1 or 0 in eax.
-	pub fn unit_busy(gs: &mut GameState, unit: i32) -> i32 {
+	pub fn is_in_combat(gs: &mut GameState, unit: i32) -> i32 {
 		match gs.unit_list.object(unit) {
 			Some(u) if gs.units[u].network_ready == 0 => 1,
 			_ => 0,

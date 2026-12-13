@@ -13,7 +13,7 @@ use crate::net::messages::messages;
 /// generator below 0x400 (random_int's, its low word), which the receiver
 /// checks against the other replies of the step (0x0046f020).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct GoReplyMessage {
+pub struct TurnDoneMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -45,22 +45,22 @@ pub struct TurnBeginMessage {
 }
 
 /// The latency (the host's reply to a go reply, 0x0046ebf0): the ms that the
-/// receiver adds to its steps' delay (MpObject::latency), 10 or 20 to a
-/// machine behind or -10 to every machine; and -1 [what: nothing reads it].
+/// receiver adds to its steps' delay (Civ3Peer::turn_slice_ms), 10 or 20 to a
+/// machine behind or -10 to every machine; and a reserved word sent as -1.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct LatencyMessage {
+pub struct MeteringMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub ms: i32,
 	/// 0x34
-	pub unknown_34: i32,
+	pub reserved: i32,
 }
 
-/// A chat (0x00472410, DiplomacyForm::send_chat): the player, then the text
+/// A chat (0x00472410, DiplomacyWindow::send_dialog): the player, then the text
 /// to its NUL, which the poll gives the message log (0x00554050).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct ChatMessage {
+pub struct DialogMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -69,20 +69,20 @@ pub struct ChatMessage {
 	pub text: FixedString<0x100>,
 }
 
-/// A slot joined (0x00475de0): the record (1 to 8) whose name the poll
+/// A player dropped (0x00475de0): the record (1 to 8) whose name the poll
 /// copies into the setup's slots.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct SlotJoinedMessage {
+pub struct DropPlayerMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub slot: i32,
 }
 
-/// An audience asked for (mp_send_audience, 0x004726a0): the player who asks
+/// An audience asked for (mp_send_contact_civ, 0x004726a0): the player who asks
 /// and the one asked, on whose machine the poll answers it (0x00477740).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct AudienceMessage {
+pub struct ContactCivMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -94,7 +94,7 @@ pub struct AudienceMessage {
 /// An audience's answer (0x00477740), to the asker's machine: the audience's
 /// players, and the answer (AudienceAnswer).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct AudienceReplyMessage {
+pub struct DiplomacyResponseMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -120,14 +120,14 @@ pub enum AudienceAnswer {
 	Busy = 4,
 }
 
-/// An audience's end (mp_send_end_audience, 0x004728b0, to the player's
+/// An audience's end (mp_send_diplo_exit, 0x004728b0, to the player's
 /// machine and to its own): the player whose audience ends. An audience's
 /// reply that was accepted where the asker's machine cannot open the
 /// diplomacy screen sends one too (0x00477a30), with the index of a record
 /// there instead, the record whose slot is the asked player's (0x00477aef):
 /// the original's, kept.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct EndAudienceMessage {
+pub struct DiploExitMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -136,7 +136,7 @@ pub struct EndAudienceMessage {
 
 /// A pause or its end (0x00474f20): the player who paused or resumed the game
 /// (-1 for the pause of a resynchronisation by saved game), and the pauses it
-/// has left (mp_object+0x208c's by player), which the log shows.
+/// has left (Civ3Peer+0x208c's by player), which the log shows.
 #[derive(Clone, Debug, Default, Fields)]
 pub struct PauseMessage {
 	/// 0x00
@@ -148,14 +148,14 @@ pub struct PauseMessage {
 }
 
 messages! {
-	GoReplyMessage => GoReply,
+	TurnDoneMessage => TurnDone,
 	EndTurnMessage => EndTurn,
 	TurnBeginMessage => TurnBegin,
-	LatencyMessage => Latency,
-	ChatMessage => Chat,
-	SlotJoinedMessage => SlotJoined,
-	AudienceMessage => Audience,
-	AudienceReplyMessage => AudienceReply,
-	EndAudienceMessage => EndAudience,
+	MeteringMessage => Metering,
+	DialogMessage => Dialog,
+	DropPlayerMessage => DropPlayer,
+	ContactCivMessage => ContactCiv,
+	DiplomacyResponseMessage => DiplomacyResponse,
+	DiploExitMessage => DiploExit,
 	PauseMessage => Pause,
 }

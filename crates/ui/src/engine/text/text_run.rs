@@ -4,11 +4,11 @@
 
 use civ3_base::crt::strings::read_decimal;
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFont;
-use civ3_engine::pcx::Surface;
-use civ3_engine::snippets::SnippetPicker;
-use civ3_engine::ui::map::regions::region_map_add;
-use civ3_jgl::surface::Surface as JglSurface;
+use civ3_engine::drawing::Font;
+use civ3_engine::pcx::Buffer;
+use civ3_engine::snippets::SnippetComboBox;
+use civ3_engine::ui::map::regions::spot_add;
+use civ3_jgl::surface::JglBuffer;
 use civ3_window::dialog::{Buttons, Icon};
 
 use crate::engine::form::SurfaceAt;
@@ -18,7 +18,7 @@ use crate::engine::text::text_alignment::{
 };
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::{SurfaceTextMarkup, tail};
-use crate::picker::Picker;
+use crate::picker::ComboBox;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -29,9 +29,9 @@ mod source_literals {
 const TAB_STOP: i32 = 30;
 
 /// The colour set as the text's: with bit 31 an RGB555 colour, otherwise a
-/// palette index. The original asks jgl's IsRGB565 (slot 0xb4) for each
+/// palette index. The original asks `JGLSys::screen_mask` (slot 0xb4) for each
 /// component, which answers 0.
-fn set_colour(surface: &mut JglSurface, colour: i32) {
+fn set_colour(surface: &mut JglBuffer, colour: i32) {
 	if colour >= 0 {
 		surface.set_text_index(colour as u32);
 		return;
@@ -45,7 +45,7 @@ fn set_colour(surface: &mut JglSurface, colour: i32) {
 /// lists by its digit. A digit past the lists (a label's `$DROPDOWN` with
 /// no digit 0 to 9 after it) has none, where the original reads past the
 /// lists.
-fn dropdown_list(cx: &mut UiCx<'_>, surface: SurfaceAt) -> Option<SnippetPicker> {
+fn dropdown_list(cx: &mut UiCx<'_>, surface: SurfaceAt) -> Option<SnippetComboBox> {
 	let dropdown = surface.get(cx).dropdown;
 	usize::try_from(dropdown)
 		.ok()
@@ -68,7 +68,7 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: i32) -> i3
 		if let Some(font) = font {
 			let height = font_line_height(cx, font);
 			let dropdown = surface.get(cx).dropdown;
-			Surface::add_dropdown_spot(cx, surface, dropdown, 1, from, y, to - from, height);
+			Buffer::add_dropdown_spot(cx, surface, dropdown, 1, from, y, to - from, height);
 		}
 		if draw_dropdown != 2 {
 			return to;
@@ -90,7 +90,7 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: i32) -> i3
 				SurfaceAt::Form(form) => {
 					let s = &mut ui
 						.windows
-						.part_mut::<crate::engine::form::Form>(form)
+						.part_mut::<crate::engine::form::GraphicWindow>(form)
 						.surface;
 					sprite.draw(calls, Some(s), x, y as u32, None);
 				}
@@ -99,7 +99,7 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: i32) -> i3
 		let end = (to as u32).wrapping_add(cx.es.sprites[arrow].width as u32) as i32;
 		let height = font_line_height(cx, font);
 		let dropdown = surface.get(cx).dropdown;
-		Surface::add_dropdown_spot(cx, surface, dropdown, 0, to, y, end - to, height);
+		Buffer::add_dropdown_spot(cx, surface, dropdown, 0, to, y, end - to, height);
 		end
 	} else if draw_style == 3 && (surface.get(cx).link_count as i32) < 0x28 {
 		let font = {
@@ -116,19 +116,19 @@ fn mark(cx: &mut UiCx<'_>, surface: SurfaceAt, y: i32, from: i32, to: i32) -> i3
 			SurfaceAt::Form(form) => {
 				&mut ui
 					.windows
-					.part_mut::<crate::engine::form::Form>(form)
+					.part_mut::<crate::engine::form::GraphicWindow>(form)
 					.surface
 			}
 		};
 		let index = s.link_count.wrapping_sub(1) as i32;
 		let mut spots = std::mem::take(&mut s.link_spots);
-		region_map_add(es, &mut spots, index, 0, from, y, to - from, height, None);
+		spot_add(es, &mut spots, index, 0, from, y, to - from, height, None);
 		let s = match surface {
 			SurfaceAt::Engine(s) => &mut es.surfaces[s],
 			SurfaceAt::Form(form) => {
 				&mut ui
 					.windows
-					.part_mut::<crate::engine::form::Form>(form)
+					.part_mut::<crate::engine::form::GraphicWindow>(form)
 					.surface
 			}
 		};
@@ -177,7 +177,7 @@ pub trait SurfaceTextRun {
 	) -> u32;
 }
 
-impl SurfaceTextRun for Surface {
+impl SurfaceTextRun for Buffer {
 	// The surface's draw hook, which would draw instead, is never set. The
 	// style's font and colours stand in for those it lacks: a style
 	// without a font is drawn with the first's, one with a text colour of -1
@@ -201,7 +201,7 @@ impl SurfaceTextRun for Surface {
 		mut y: i32,
 		count: i32,
 	) -> u32 {
-		let Some(jgl) = surface.get(cx).jgl_surface else {
+		let Some(jgl) = surface.get(cx).jgl_buffer else {
 			return x as u32;
 		};
 		if count == 0 {
@@ -230,14 +230,14 @@ impl SurfaceTextRun for Surface {
 		}
 		let font = s.fonts[font_style].expect("plain text is drawn only with a first font");
 		let jgl_font = cx.es.fonts[font].jgl_font;
-		JglSurface::select_font(&mut cx.es.jgl_state, jgl, jgl_font);
+		JglBuffer::select_font(&mut cx.es.jgl_state, jgl, jgl_font);
 
 		let count_bytes = (count as u32 as usize).min(text.len());
 		let shadow = s.shadow_colors[colour_style];
 		if shadow != -1 && !(sixteen_bits && shadow == 0xff) {
 			let j = &mut cx.es.jgl_state.surfaces[jgl];
 			set_colour(j, shadow);
-			j.text_out(
+			j.write_text(
 				(x as u32).wrapping_add(s.shadow_dx[colour_style] as u32),
 				(y as u32).wrapping_add(s.shadow_dy[colour_style] as u32),
 				&text[..count_bytes],
@@ -255,16 +255,12 @@ impl SurfaceTextRun for Surface {
 				pen += TAB_STOP - pen % TAB_STOP;
 			}
 			let length = piece.len() as u32;
-			cx.es.jgl_state.surfaces[jgl].text_out(pen as u32, y as u32, piece, length);
-			pen = (pen as u32).wrapping_add(DrawingFont::text_width_n(
-				cx.es,
-				font,
-				piece,
-				length as i32,
-			)) as i32;
+			cx.es.jgl_state.surfaces[jgl].write_text(pen as u32, y as u32, piece, length);
+			pen =
+				(pen as u32).wrapping_add(Font::width_n(cx.es, font, piece, length as i32)) as i32;
 		}
 		cx.es.jgl_state.surfaces[jgl].deselect_font();
-		(x as u32).wrapping_add(DrawingFont::text_width_n(cx.es, font, text, count))
+		(x as u32).wrapping_add(Font::width_n(cx.es, font, text, count))
 	}
 
 	// The marks are those that measuring reads, and drawing keeps what they
@@ -295,7 +291,7 @@ impl SurfaceTextRun for Surface {
 		mut remaining: i32,
 	) -> u32 {
 		if surface.get(cx).markup == 0 {
-			return Surface::draw_plain_text(cx, surface, text, x, y, remaining);
+			return Buffer::draw_plain_text(cx, surface, text, x, y, remaining);
 		}
 		// Where the original reads past the text's end (below), the run
 		// ends there: what follows is not the game's.
@@ -330,7 +326,7 @@ impl SurfaceTextRun for Surface {
 				at
 			};
 			if remaining < 1 {
-				let to = Surface::draw_plain_text(
+				let to = Buffer::draw_plain_text(
 					cx,
 					surface,
 					tail(text, start),
@@ -407,24 +403,24 @@ impl SurfaceTextRun for Surface {
 			if surface.get(cx).draw_dropdown == 2 {
 				let owner = surface_owner(cx, surface);
 				if let (Some(picker), Some(owner)) = (dropdown_list(cx, surface), owner) {
-					let name = Picker::selected_text(cx, picker);
+					let name = ComboBox::current_string(cx, picker);
 					let width =
-						(Surface::text_width(cx, surface, name.as_deref()) as i32 + 30).max(200);
-					Picker::create(cx, picker, x, y, width, 0x138, Some(owner), 7);
+						(Buffer::text_width(cx, surface, name.as_deref()) as i32 + 30).max(200);
+					ComboBox::init(cx, picker, x, y, width, 0x138, Some(owner), 7);
 					let style = surface.get(cx).draw_style as usize;
 					let font = surface.get(cx).fonts[style];
-					let field = cx.ui.windows.pickers[picker].picker.field.id;
+					let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 					let es = &mut *cx.es;
 					cx.ui
 						.windows
-						.part_mut::<crate::engine::form::Form>(field)
+						.part_mut::<crate::engine::form::GraphicWindow>(field)
 						.surface
 						.set_font(es, font, None, None, None);
-					Picker::reset(cx, picker);
-					x = (x as u32).wrapping_add(Picker::field_width(cx, picker)) as i32;
+					ComboBox::show(cx, picker);
+					x = (x as u32).wrapping_add(ComboBox::width(cx, picker)) as i32;
 				}
 			} else {
-				x = Surface::draw_plain_text(
+				x = Buffer::draw_plain_text(
 					cx,
 					surface,
 					tail(text, start),
@@ -485,12 +481,12 @@ impl SurfaceTextRun for Surface {
 	}
 }
 
-/// The window the surface stands for (its slot 4, `delegate_window`): a
+/// The window the surface stands for (its slot 4, `is_graphicwin`): a
 /// form's surface its form, an engine surface its class's owner window.
 fn surface_owner(cx: &mut UiCx<'_>, surface: SurfaceAt) -> Option<civ3_engine::regions::WindowId> {
 	match surface {
 		SurfaceAt::Form(form) => Some(form),
-		SurfaceAt::Engine(s) => cx.es.surfaces[s].surface_vtable.owner_window,
+		SurfaceAt::Engine(s) => cx.es.surfaces[s].buffer_vtable.owner_window,
 	}
 }
 
@@ -499,7 +495,7 @@ fn surface_owner(cx: &mut UiCx<'_>, surface: SurfaceAt) -> Option<civ3_engine::r
 struct TextState {
 	markup: u32,
 	draw_style: u32,
-	fonts: [Option<civ3_engine::drawing::DrawingFontRef>; 4],
+	fonts: [Option<civ3_engine::drawing::FontRef>; 4],
 	text_colors: [i32; 4],
 	shadow_colors: [i32; 4],
 	shadow_dx: [i32; 4],
@@ -510,7 +506,7 @@ trait CloneTextState {
 	fn clone_text_state(&self) -> TextState;
 }
 
-impl CloneTextState for Surface {
+impl CloneTextState for Buffer {
 	fn clone_text_state(&self) -> TextState {
 		TextState {
 			markup: self.markup,

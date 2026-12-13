@@ -7,11 +7,11 @@
 use civ3_base::{Arena, Fields, Handle, Vtable};
 
 use crate::blit::Source;
-use crate::graphsy::Graphsy;
-use crate::object::{Object, ObjectRef};
-use crate::palette::PaletteRef;
+use crate::graphsy::JglSystem;
+use crate::object::{GsObject, ObjectRef};
+use crate::palette::JglPaletteRef;
 use crate::state::JglState;
-use crate::surface::{PixelAt, Surface, SurfaceRef};
+use crate::surface::{JglBuffer, JglBufferRef, PixelAt};
 
 pub mod sprite_flag {
 	/// Trimmed-row flag (0x10070d94 is always 0 in jgl.dll, so no sprite is
@@ -21,40 +21,40 @@ pub mod sprite_flag {
 
 pub mod sprite_slot {
 	/// (pixels, width, height, bits, flag, palette)
-	pub const CREATE: u32 = 0x04;
+	pub const INIT: u32 = 0x04;
 	/// (): its pixels freed
-	pub const FREE: u32 = 0x08;
+	pub const CLOSE: u32 = 0x08;
 	/// (sprite): copies its pixels and metadata
 	pub const COPY: u32 = 0x0c;
 	/// (palette or null)
 	pub const SET_PALETTE: u32 = 0x10;
 	/// (): its pixels
-	pub const PIXELS: u32 = 0x20;
+	pub const GET_DATA: u32 = 0x20;
 	/// (1): after its pixels were used, which does nothing
-	pub const WRITTEN: u32 = 0x24;
+	pub const RELEASE_DATA: u32 = 0x24;
 	/// (): its bits, 8 or 16
-	pub const BITS: u32 = 0x28;
+	pub const COLOR_DEPTH: u32 = 0x28;
 	/// (surface, x, y, palette or null)
 	pub const DRAW: u32 = 0x44;
 	/// (alpha sprite, under, onto, x, y, palette or null)
-	pub const DRAW_ALPHA: u32 = 0x50;
+	pub const DRAW_ANTIALIASED: u32 = 0x50;
 	/// (mask sprite, surface, x, y, palette or null)
-	pub const DRAW_MASKED: u32 = 0x58;
+	pub const DRAW_WITH_ALPHA: u32 = 0x58;
 	/// (surface, x, y, palette or null): index 0xfe drawn too
-	pub const DRAW_DIRECT: u32 = 0x5c;
+	pub const DRAW_254: u32 = 0x5c;
 	/// (surface, x, y, colour, palette or null): its shape in one colour
-	pub const DRAW_KEYED: u32 = 0x74;
+	pub const DRAW_MONO: u32 = 0x74;
 	/// (surface, x, y, table, palette or null)
-	pub const DRAW_SHADED: u32 = 0x7c;
+	pub const DRAW_MULTI_TABLE_DEST: u32 = 0x7c;
 	/// (surface, x, y, table, palette or null)
-	pub const DRAW_FILTERED: u32 = 0x84;
+	pub const DRAW_16_SHADOWS: u32 = 0x84;
 	/// (surface, x, y, level, palette or null, flag): blended with the
 	/// surface's pixels
-	pub const DRAW_TRANSLUCENT: u32 = 0x94;
+	pub const DO_DRAW_TRANSLUCENT: u32 = 0x94;
 	/// (under, onto, x, y, x and y scale, unit, shades, palette or null)
-	pub const DRAW_BLENDED_SCALED: u32 = 0x88;
+	pub const DRAW_CIV3_UNITS_SCALED: u32 = 0x88;
 	/// (under, onto, x, y, shades, palette or null)
-	pub const DRAW_BLENDED: u32 = 0x8c;
+	pub const DRAW_CIV3_UNITS: u32 = 0x8c;
 }
 
 /// Where a sprite's holder keeps it (`struct Sprite** holder`): the exe's
@@ -69,24 +69,26 @@ pub type SpriteHolderId = Handle<SpriteHolderObject>;
 #[derive(Clone, Debug)]
 pub enum SpritePixels {
 	Heap(Vec<u8>),
-	Surface(SurfaceRef),
+	Surface(JglBufferRef),
 }
 civ3_base::pointer_layout!(SpritePixels);
 
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct Sprite {
+pub struct JglSprite {
 	pub vtable: Vtable,
 	/// the constructor leaves it
-	pub unknown_04: u32,
-	pub unknown_08: u32,
+	pub object_reserved: u32,
+	// The derived constructor clears 0x08. No GSObject or drawing
+	// method uses it.
 	/// Where its holder keeps it, which the destructor clears.
 	#[hash(skip)]
+	#[layout(offset = 0xc)]
 	pub holder: Option<SpriteHolderId>,
 	/// The palette its 8-bit pixels index, or null for the global palette
 	/// holder's (`JglState::global_palette_holder`).
 	#[hash(skip)]
-	pub palette: Option<PaletteRef>,
+	pub palette: Option<JglPaletteRef>,
 	#[hash(skip)]
 	pub pixels: Option<SpritePixels>,
 	pub flags: u32,
@@ -101,7 +103,7 @@ pub struct Sprite {
 	/// pixels under (its low 16 bits): a palette index where it is 0 or
 	/// more, which each draw first turns into that index's pixel, a 16-bit
 	/// value that is again an index for the next. Its shaded draw
-	/// (`draw_shaded_16`) sets it to the index 0xff and reads it no more.
+	/// (`draw_multi_table_dest_16`) sets it to the index 0xff and reads it no more.
 	pub key: i32,
 	/// in pixels
 	pub pitch: i32,
@@ -110,11 +112,11 @@ pub struct Sprite {
 	/// a CRITICAL_SECTION
 	pub lock: [u8; 0x18],
 }
-pub type SpriteRef = Handle<Sprite>;
+pub type JglSpriteRef = Handle<JglSprite>;
 
 const OUT_OF_MEMORY: u32 = 4;
 
-pub(crate) fn live(jgl: &mut JglState, sprite: SpriteRef) -> &mut Sprite {
+pub(crate) fn live(jgl: &mut JglState, sprite: JglSpriteRef) -> &mut JglSprite {
 	jgl.sprites
 		.get_mut(sprite)
 		.expect("a sprite in use is live")
@@ -125,7 +127,7 @@ pub(crate) fn live(jgl: &mut JglState, sprite: SpriteRef) -> &mut Sprite {
 /// copied from `from` (`copied` bytes of them) where it is given.
 fn make(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
+	sprite: JglSpriteRef,
 	from: Option<&[u8]>,
 	width: u32,
 	height: u32,
@@ -134,7 +136,7 @@ fn make(
 	counted: u32,
 	copied: u32,
 ) -> u32 {
-	Sprite::release_pixels(jgl, sprite);
+	JglSprite::close(jgl, sprite);
 	let s = live(jgl, sprite);
 	s.width = width as i32;
 	s.height = height as i32;
@@ -153,7 +155,7 @@ fn make(
 		pixels[..copied].copy_from_slice(&from[..copied]);
 	}
 	s.pixels = Some(SpritePixels::Heap(pixels));
-	jgl.sprite_pixels += counted;
+	jgl.sprite_footprint += counted;
 	live(jgl, sprite).pitch = width as i32;
 	0
 }
@@ -163,7 +165,7 @@ fn make(
 /// which the original counts and copies only a byte each.
 pub fn make_8(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
+	sprite: JglSpriteRef,
 	pixels: Option<&[u8]>,
 	width: u32,
 	height: u32,
@@ -174,7 +176,7 @@ pub fn make_8(
 
 pub fn make_16(
 	jgl: &mut JglState,
-	sprite: SpriteRef,
+	sprite: JglSpriteRef,
 	pixels: Option<&[u8]>,
 	width: u32,
 	height: u32,
@@ -183,16 +185,16 @@ pub fn make_16(
 	make(jgl, sprite, pixels, width, height, 16, 2 * size, size, size)
 }
 
-impl Sprite {
+impl JglSprite {
 	/// The constructor (0x10007e80) of the sprite at `sprite`, which the
 	/// arena holds zeroed: the base's, then its own, of `holder`'s, with no
 	/// pixels and the key colour index 0xff.
-	pub fn construct(jgl: &mut JglState, sprite: SpriteRef, holder: Option<SpriteHolderId>) {
-		Object::construct(jgl, ObjectRef::Sprite(sprite));
+	pub fn construct(jgl: &mut JglState, sprite: JglSpriteRef, holder: Option<SpriteHolderId>) {
+		GsObject::construct(jgl, ObjectRef::Sprite(sprite));
 		let s = live(jgl, sprite);
-		s.vtable = civ3_base::jgl_vtable!(SPRITE_VTABLE);
+		s.vtable = civ3_base::jgl_vtable!(JGL_SPRITE_VTABLE);
 		s.holder = holder;
-		s.unknown_08 = 0;
+
 		s.palette = None;
 		s.pixels = None;
 		s.flags = 0;
@@ -213,29 +215,33 @@ impl Sprite {
 	/// The original stores its abstract base's vtable (0x100684e8) before
 	/// the base's destructor, which stores its own over it before anything
 	/// reads it.
-	pub fn destruct(jgl: &mut JglState, sprite: SpriteRef, holder: Option<&mut Option<SpriteRef>>) {
+	pub fn destruct(
+		jgl: &mut JglState,
+		sprite: JglSpriteRef,
+		holder: Option<&mut Option<JglSpriteRef>>,
+	) {
 		if live(jgl, sprite).holder.is_some()
 			&& let Some(holder) = holder
 		{
 			*holder = None;
 		}
-		Self::release_pixels(jgl, sprite);
-		Object::destruct(jgl, ObjectRef::Sprite(sprite));
+		Self::close(jgl, sprite);
+		GsObject::destruct(jgl, ObjectRef::Sprite(sprite));
 	}
 
 	/// Slot 0x04: the sprite made of 8 or 16 bits from `pixels` (or none to
 	/// copy), and given `palette` where that worked. For other bits, what
 	/// the original leaves in eax: the fifth argument, unless it is 0 and
 	/// the palette is set.
-	pub fn create(
+	pub fn init(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
+		sprite: JglSpriteRef,
 		pixels: Option<&[u8]>,
 		width: u32,
 		height: u32,
 		bits: u32,
 		flag: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<JglPaletteRef>,
 	) -> u32 {
 		let result = match bits {
 			8 => make_8(jgl, sprite, pixels, width, height),
@@ -252,7 +258,7 @@ impl Sprite {
 	/// Slot 0x08: its pixels and its rows' runs freed, and the counts taken
 	/// back. What the original leaves in eax: the runs' pointer, 0, or what
 	/// freeing them returned.
-	pub fn release_pixels(jgl: &mut JglState, sprite: SpriteRef) {
+	pub fn close(jgl: &mut JglState, sprite: JglSpriteRef) {
 		let s = live(jgl, sprite);
 		let freed = if s.pixels.take().is_some() {
 			(s.height as u32) * (s.width as u32)
@@ -265,17 +271,17 @@ impl Sprite {
 		s.height = 0;
 		s.flags = 0;
 		s.bytes = 0;
-		jgl.sprite_pixels -= freed;
+		jgl.sprite_footprint -= freed;
 	}
 
 	/// Slot 0x0c's body (0x10009eb0): `from`'s metadata and pixels copied
 	/// into it, without the count of the pixels; returns it.
 	pub fn copy(
 		jgl: &mut JglState,
-		sprite: SpriteRef,
-		from: Option<SpriteRef>,
-	) -> Option<SpriteRef> {
-		Self::release_pixels(jgl, sprite);
+		sprite: JglSpriteRef,
+		from: Option<JglSpriteRef>,
+	) -> Option<JglSpriteRef> {
+		Self::close(jgl, sprite);
 		let from = jgl
 			.sprites
 			.get(from.expect("a sprite copied from is given"))
@@ -312,7 +318,7 @@ impl Sprite {
 
 	/// Slot 0x20: its pixels: the address of the first, as the original
 	/// gives it, or none.
-	pub fn pixel_data(&self) -> Option<PixelAt> {
+	pub fn get_data(&self) -> Option<PixelAt> {
 		self.pixels.as_ref().map(|_| PixelAt(0))
 	}
 
@@ -332,17 +338,21 @@ impl Sprite {
 		}
 	}
 
-	pub fn do_bit_depth(&self) -> i32 {
+	pub fn do_color_depth(&self) -> i32 {
 		self.bits
 	}
 
 	/// Destroyed and freed (slot 0x00).
-	pub fn delete(jgl: &mut JglState, sprite: SpriteRef, holder: Option<&mut Option<SpriteRef>>) {
+	pub fn delete(
+		jgl: &mut JglState,
+		sprite: JglSpriteRef,
+		holder: Option<&mut Option<JglSpriteRef>>,
+	) {
 		Self::destruct(jgl, sprite, holder);
 		jgl.sprites.remove(sprite);
 	}
 
-	pub fn do_get_palette(&self) -> Option<PaletteRef> {
+	pub fn do_get_palette(&self) -> Option<JglPaletteRef> {
 		self.palette
 	}
 
@@ -354,12 +364,12 @@ impl Sprite {
 		self.pitch
 	}
 
-	pub fn do_set_key(&mut self, key: i32) -> i32 {
+	pub fn do_set_seethru(&mut self, key: i32) -> i32 {
 		self.key = key;
 		key
 	}
 
-	pub fn do_set_palette(&mut self, palette: Option<PaletteRef>) -> Option<PaletteRef> {
+	pub fn do_set_palette(&mut self, palette: Option<JglPaletteRef>) -> Option<JglPaletteRef> {
 		self.palette = palette;
 		palette
 	}
@@ -371,7 +381,7 @@ impl Sprite {
 
 /// Where a draw reads the sprite's pixels: its heap's, or the surface's it
 /// holds; none without pixels.
-pub(crate) fn source<'a>(sprite: &'a Sprite, surfaces: &Arena<Surface>) -> Option<Source<'a>> {
+pub(crate) fn source<'a>(sprite: &'a JglSprite, surfaces: &Arena<JglBuffer>) -> Option<Source<'a>> {
 	match sprite.pixels.as_ref()? {
 		SpritePixels::Heap(pixels) => Some(Source::Heap(pixels)),
 		SpritePixels::Surface(surface) => Some(Source::Surface(
@@ -383,22 +393,22 @@ pub(crate) fn source<'a>(sprite: &'a Sprite, surfaces: &Arena<Surface>) -> Optio
 	}
 }
 
-impl Graphsy {
-	/// Graphsy slot 0xa0's body: the sprites' scale
-	/// (`JglState::sprite_scale_x`, `_y` and `_unit`).
+impl JglSystem {
+	/// JglSystem slot 0xa0's body: the sprites' scale
+	/// (`JglState::sprite_scale_numerator_x`, `_y` and `_unit`).
 	pub fn scale(jgl: &JglState) -> (i32, i32, i32) {
 		(
-			jgl.sprite_scale_x,
-			jgl.sprite_scale_y,
-			jgl.sprite_scale_unit,
+			jgl.sprite_scale_numerator_x,
+			jgl.sprite_scale_numerator_y,
+			jgl.sprite_scale_denominator,
 		)
 	}
 
-	/// Graphsy slot 0x9c's body: the sprites' scale set.
+	/// JglSystem slot 0x9c's body: the sprites' scale set.
 	pub fn scale_set(jgl: &mut JglState, x: i32, y: i32, unit: i32) -> i32 {
-		jgl.sprite_scale_x = x;
-		jgl.sprite_scale_y = y;
-		jgl.sprite_scale_unit = unit;
+		jgl.sprite_scale_numerator_x = x;
+		jgl.sprite_scale_numerator_y = y;
+		jgl.sprite_scale_denominator = unit;
 		x
 	}
 }

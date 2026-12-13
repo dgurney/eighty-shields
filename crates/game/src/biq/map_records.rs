@@ -13,7 +13,7 @@ use crate::biq::reader::RecordReader;
 use crate::biq::records::new_block;
 use crate::biq::resource::Resource;
 use crate::biq::writer::RecordWriter;
-use crate::map::{Continent, Map, Tile, TileRef, WorldCharacteristics};
+use crate::map::{Civ3World, Continent, Tile, TileRef, WorldCharacteristics};
 use crate::state::{Cx, GameState};
 
 impl WorldCharacteristics {
@@ -71,25 +71,25 @@ impl Continent {
 impl Tile {
 	/// A tile's BIQ record, its version set to Tile::current_version first:
 	/// its city, building and territory too, which the TILE section's reader
-	/// clears after reading the record; not its unit (0x0c), unknown_06 or
-	/// unknown_21, which the record does not hold.
+	/// clears on load. The BIQ omits the unit ID and the padding after
+	/// the territory and version bytes.
 	pub fn write_biq(&mut self, file: &mut CrtFile) {
 		self.version = Tile::CURRENT_VERSION;
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.rivers);
 		w.one_field(&self.territory);
 		w.one_field(&self.resource);
-		w.one_field(&self.art);
+		w.one_field(&self.art_vert);
 		w.one_field(&self.old_flags);
-		w.one_field(&self.barbarian_tribe);
-		w.one_field(&self.city);
-		w.one_field(&self.building);
-		w.one_field(&self.landmass);
+		w.one_field(&self.barbarian_camp_id);
+		w.one_field(&self.city_index);
+		w.one_field(&self.satellite_index);
+		w.one_field(&self.continent);
 		w.one_field(&self.version);
 		w.one_field(&self.victory_location);
-		w.one_field(&self.unknown_24);
+		w.one_field(&self.ruins);
 		w.one_field(&self.flags);
-		w.one_field(&self.unknown_34);
+		w.one_field(&self.volcano_state);
 		w.finish();
 	}
 
@@ -117,20 +117,21 @@ impl Tile {
 		let t = &mut cx.gs.tiles[tile];
 		let reset_terrain = t.flags[Tile::TERRAIN];
 		let _ = r.field_of(&mut t.rivers) && r.field_of(&mut t.territory);
-		let _ =
-			r.field_of(&mut t.resource) && r.field_of(&mut t.art) && r.field_of(&mut t.old_flags);
-		let _ = r.field_of(&mut t.barbarian_tribe)
-			&& r.field_of(&mut t.city)
-			&& r.field_of(&mut t.building)
-			&& r.field_of(&mut t.landmass);
+		let _ = r.field_of(&mut t.resource)
+			&& r.field_of(&mut t.art_vert)
+			&& r.field_of(&mut t.old_flags);
+		let _ = r.field_of(&mut t.barbarian_camp_id)
+			&& r.field_of(&mut t.city_index)
+			&& r.field_of(&mut t.satellite_index)
+			&& r.field_of(&mut t.continent);
 		if !r.field_of(&mut t.version) || old_version {
 			t.version = 2;
 		}
 		r.field_of(&mut t.victory_location);
-		r.field_of(&mut t.unknown_24);
+		r.field_of(&mut t.ruins);
 		r.field_of(&mut t.flags);
-		r.field_of(&mut t.unknown_34);
-		Tile::upgrade(cx, tile, old_format);
+		r.field_of(&mut t.volcano_state);
+		Tile::convert_old_bit_data(cx, tile, old_format);
 		let terrain_count = cx.gs.scenario.terrain_count;
 		let t = &mut cx.gs.tiles[tile];
 		let bound = if terrain_count == 0 {
@@ -147,11 +148,11 @@ impl Tile {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// The map's resources' count, as the map's lookup gives the game's GOOD
 	/// count, its counts of each where it has both, and its fields from 0x150
 	/// to the wrap flags. The count comes from the map's virtual lookup
-	/// (Map::scenario_record_slot), as the original asks it: the map's method
+	/// (Civ3World::scenario_record_slot), as the original asks it: the map's method
 	/// hands it to the game's scenario's accessor, which for GOOD and an
 	/// index of -1 gives resource_count. The counts are written where the
 	/// count is not 0 and the map has them, count * 4 bytes whatever their
@@ -175,8 +176,8 @@ impl Map {
 		w.one_field(&map.height);
 		w.one_field(&map.civ_distance);
 		w.one_field(&map.civ_count);
-		w.one_field(&map.unknown_160);
-		w.one_field(&map.unknown_164);
+		w.one_field(&map.tile_count_sqrt);
+		w.one_field(&map.reserved_map_word);
 		w.one_field(&map.width);
 		w.one_field(&map.start_locations);
 		w.one_field(&map.seed);
@@ -184,16 +185,14 @@ impl Map {
 		w.finish();
 	}
 
-	/// Its fields as WMAP's reset leaves them: 100 by 100, the players'
-	/// distance 1 and count 8, wrapping both ways with flag 4 (5), no seed or
-	/// unknown_164, and no start locations.
+	/// WMAP defaults to a 100-by-100 world with horizontal wrapping and polar icecaps.
 	pub fn reset_biq(&mut self) {
 		self.width = 100;
 		self.height = 100;
 		self.civ_distance = 1;
 		self.civ_count = 8;
-		self.wrap_flags = 5;
-		self.unknown_164 = 0;
+		self.wrap_flags = Civ3World::DEFAULT_WRAP_FLAGS;
+		self.reserved_map_word = 0;
 		self.seed = 0;
 		self.start_locations.fill(-1);
 	}
@@ -227,8 +226,8 @@ impl Map {
 			&& r.field_of(&mut self.height)
 			&& r.field_of(&mut self.civ_distance)
 			&& r.field_of(&mut self.civ_count)
-			&& r.field_of(&mut self.unknown_160)
-			&& r.field_of(&mut self.unknown_164)
+			&& r.field_of(&mut self.tile_count_sqrt)
+			&& r.field_of(&mut self.reserved_map_word)
 			&& r.field_of(&mut self.width);
 		r.field_of(&mut self.start_locations);
 		let _ = r.field_of(&mut self.seed) && r.field_of(&mut self.wrap_flags);

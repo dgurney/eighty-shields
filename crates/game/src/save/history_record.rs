@@ -11,7 +11,7 @@
 use civ3_base::raw::{load, store};
 use civ3_base::vtable;
 
-use crate::score::{History, HistoryTurn, HistoryTurnRef};
+use crate::score::{Histograph, HistographItem, HistographItemRef};
 use crate::state::GameState;
 
 // Game::flags: a game of victory points, whose turns have them.
@@ -26,34 +26,34 @@ fn point_game(gs: &GameState) -> bool {
 }
 
 /// A turn's arrays' bytes, its count of dwords as the original shifts it.
-fn array_bytes(t: &HistoryTurn) -> u32 {
+fn array_bytes(t: &HistographItem) -> u32 {
 	(t.count as u32) << 2
 }
 
 /// The turn's arrays in the record's order, but the victory points'.
-fn arrays(t: &HistoryTurn) -> [&Option<Vec<i32>>; 4] {
+fn arrays(t: &HistographItem) -> [&Option<Vec<i32>>; 4] {
 	[&t.players, &t.power, &t.scores, &t.cultures]
 }
-fn arrays_mut(t: &mut HistoryTurn) -> [&mut Option<Vec<i32>>; 4] {
+fn arrays_mut(t: &mut HistographItem) -> [&mut Option<Vec<i32>>; 4] {
 	[&mut t.players, &mut t.power, &mut t.scores, &mut t.cultures]
 }
 
-fn new_turn() -> HistoryTurn {
-	HistoryTurn {
-		vtable: vtable!(HISTORY_TURN_VTABLE),
+fn new_turn() -> HistographItem {
+	HistographItem {
+		vtable: vtable!(HISTOGRAPH_ITEM_VTABLE),
 		next: None,
 		players: None,
 		power: None,
 		scores: None,
 		cultures: None,
 		victory_points: None,
-		..HistoryTurn::default()
+		..HistographItem::default()
 	}
 }
 
 /// A turn's array copied to the record at `at`; the original copies from
 /// its pointer, null or not.
-fn write_array(t: &HistoryTurn, array: &Option<Vec<i32>>, bytes: &mut [u8], at: &mut u32) {
+fn write_array(t: &HistographItem, array: &Option<Vec<i32>>, bytes: &mut [u8], at: &mut u32) {
 	let n = array_bytes(t);
 	if n != 0 {
 		let values = array
@@ -90,7 +90,7 @@ fn whole_turn(bytes: &[u8], at: u32, points: bool) -> bool {
 	at + u64::from(TURN_HEADER) + arrays * 4 * count <= bytes.len() as u64
 }
 
-impl History {
+impl Histograph {
 	pub fn write(gs: &mut GameState, bytes: &mut [u8]) -> u32 {
 		let h = &gs.history;
 		let mut t = h.first;
@@ -135,7 +135,7 @@ impl History {
 				h.turn_count = made;
 				return 0;
 			}
-			let t: HistoryTurnRef = h.turns.insert(new_turn());
+			let t: HistographItemRef = h.turns.insert(new_turn());
 			match h.last {
 				Some(last) => {
 					h.turns[last].next = Some(t);

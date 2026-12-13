@@ -16,17 +16,17 @@ use crate::engine::dataio::DataIOBase;
 pub struct TheTutorial;
 
 #[derive(Clone, Default, Fields)]
-pub struct Tutorial {
+pub struct Civ3Tutorial {
 	/// 0x0000, "TUTR"
 	pub io: DataIOBase,
 	/// 0x001c, it runs, its texts loaded (the global tutorial_on)
 	#[save(at = 0x1c)]
-	pub on: u8,
+	pub active: u8,
 	/// 0x001d, set by the city screen's lessons
 	#[save(at = 0x1d)]
 	pub city_lessons_given: u8,
 	/// 0x0020, the times each lesson was given, by its index in
-	/// tutorial_keys (Tutorial's lessons)
+	/// tutorial_keys (Civ3Tutorial's lessons)
 	#[save(at = 0x20)]
 	pub given: [i32; 22],
 	/// 0x2784, operator new's blocks of the four texts, or none
@@ -35,7 +35,7 @@ pub struct Tutorial {
 	pub texts: [Option<Vec<u8>>; 4],
 }
 
-impl Tutorial {
+impl Civ3Tutorial {
 	// The lessons, by their keys' order in tutorial_keys (text\tutorial.txt's
 	// TUT_ entries): the first message, the five of a good city site, the
 	// first move, irrigation, mines, roads, a strategic resource, a
@@ -61,4 +61,4 @@ impl Tutorial {
 	pub const CITIZENS: i32 = 21;
 }
 
-pub const TUTORIAL_BLOCK: SavedRange = saved!(Tutorial, "on", "given");
+pub const TUTORIAL_BLOCK: SavedRange = saved!(Civ3Tutorial, "active", "given");

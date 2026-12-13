@@ -4,8 +4,8 @@
 //! shows a frame by the leader's mood and sways around it.
 
 use civ3_base::{Fields, Vtable};
-use civ3_engine::flc::{Flc, FlcPlayer};
-use civ3_engine::pcx::Surface;
+use civ3_engine::flc::{FlicAnim, FlicSprite};
+use civ3_engine::pcx::Buffer;
 use civ3_engine::state::EngineState;
 
 use crate::windows::Held;
@@ -14,40 +14,40 @@ use crate::windows::Held;
 /// made with their holder, as their players point at them.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct LeaderArt {
+pub struct CivHead {
 	pub vtable: Vtable,
 	/// 0x004, which nothing draws to
 	#[hash(skip)]
-	pub surface: Surface,
+	pub surface: Buffer,
 	/// 0x2bc, the animation towards its last frame
 	#[hash(skip)]
-	pub forward: Held<Flc>,
+	pub forward: Held<FlicAnim>,
 	/// 0x340, which decodes its frames
 	#[hash(skip)]
-	pub forward_player: FlcPlayer,
+	pub forward_player: FlicSprite,
 	/// 0x384, the same frames in the other order
 	#[hash(skip)]
-	pub backward: Held<Flc>,
+	pub backward: Held<FlicAnim>,
 	/// 0x408
 	#[hash(skip)]
-	pub backward_player: FlcPlayer,
+	pub backward_player: FlicSprite,
 	/// 0x44c, the milliseconds since the last step
-	pub elapsed: u32,
+	pub elapsed_ms: u32,
 	// The frames the head sways between, around the mood's frame.
 	/// 0x450
-	pub low: i32,
+	pub low_frame: i32,
 	/// 0x454
-	pub high: i32,
+	pub high_frame: i32,
 	/// 0x458, the mood to go back to after a reaction, or -1
-	pub pending_mood: i32,
+	pub pending_happy_percent: i32,
 	/// 0x45c, a reaction asked for, until the head next rests
 	pub reacting: u8,
 	#[hash(skip)]
 	pub pad0: [u8; 3],
-	/// 0x460, the rests left before it goes back to `pending_mood`, or -1
-	pub hold: i32,
+	/// 0x460, the rests left before it goes back to `pending_happy_percent`, or -1
+	pub rests_remaining: i32,
 	/// 0x464, the frame it moves to
-	pub target: i32,
+	pub target_frame: i32,
 	/// 0x468, the frame shown
 	pub frame: i32,
 	/// 0x46c, the forward animation's sprite is the one to draw
@@ -58,28 +58,28 @@ pub struct LeaderArt {
 	pub frame_count: i32,
 }
 
-impl LeaderArt {
+impl CivHead {
 	pub const SIZE: u32 = 0x474;
-	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(LEADER_ART_VTABLE);
+	pub const CLASS_VTABLE: Vtable = civ3_base::vtable!(CIV_HEAD_VTABLE);
 
 	/// The head zero-filled, as its holder's storage is before its
 	/// constructor: its animations made in the engine's FLCs.
 	pub fn zeroed(es: &mut EngineState) -> Self {
 		Self {
 			vtable: Vtable::NONE,
-			surface: Surface::default(),
-			forward: Held(es.flcs.insert(Flc::default())),
-			forward_player: FlcPlayer::default(),
-			backward: Held(es.flcs.insert(Flc::default())),
-			backward_player: FlcPlayer::default(),
-			elapsed: 0,
-			low: 0,
-			high: 0,
-			pending_mood: 0,
+			surface: Buffer::default(),
+			forward: Held(es.flcs.insert(FlicAnim::default())),
+			forward_player: FlicSprite::default(),
+			backward: Held(es.flcs.insert(FlicAnim::default())),
+			backward_player: FlicSprite::default(),
+			elapsed_ms: 0,
+			low_frame: 0,
+			high_frame: 0,
+			pending_happy_percent: 0,
 			reacting: 0,
 			pad0: [0; 3],
-			hold: 0,
-			target: 0,
+			rests_remaining: 0,
+			target_frame: 0,
 			frame: 0,
 			forward_shown: 0,
 			pad1: [0; 3],

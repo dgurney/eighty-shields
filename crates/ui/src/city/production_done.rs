@@ -4,19 +4,19 @@ use civ3_engine::graphics::snippets::{text_param_link, text_param_list, text_par
 use civ3_game::biq::building::civilopedia_kind;
 use civ3_game::city::{City, CityRef};
 use civ3_game::interface::BuildChoice;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::player::player_names::leader_title;
 use civ3_game::state::scenario;
 use civ3_game::unit::unit_screens::icon_index;
 
-use crate::choice_grid::ChoiceGridState;
+use crate::choice_grid::SpriteBoxState;
 use crate::city::city_production_menu::city_production_picker;
 use crate::civilopedia::Civilopedia;
 use crate::controls::picker_classes::class_vtable;
 use crate::controls::scroll_bar::scroll_bar_defaults_large;
 use crate::dispatch;
-use crate::picker::{Picker, PickerClass, PickerRef};
-use crate::popup::{GamePopup, Popup};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
+use crate::popup::{BasePopup, GamePopup};
 use crate::state::UiCx;
 
 const STR_IMPROVEMENT_COMPLETE: &[u8] = b"IMPROVEMENT_COMPLETE";
@@ -25,21 +25,21 @@ const NONE: u32 = 0xFFFFFFFF;
 
 /// A Civilopedia's picker made (`make_owned_window`'s zero-filled storage
 /// and its constructor: the picker's, then its vtable).
-fn make_picker(cx: &mut UiCx<'_>) -> PickerRef {
+fn make_picker(cx: &mut UiCx<'_>) -> ComboBoxRef {
 	let picker = cx
 		.ui
 		.windows
-		.make_picker(cx.es, PickerClass::CivilopediaPicker);
-	Picker::construct(cx, picker);
-	cx.ui.windows.pickers[picker].picker.vtable = class_vtable(&PickerClass::CivilopediaPicker);
+		.make_picker(cx.es, ComboBoxClass::LinkedComboBox);
+	ComboBox::construct(cx, picker);
+	cx.ui.windows.pickers[picker].picker.vtable = class_vtable(&ComboBoxClass::LinkedComboBox);
 	picker
 }
 
 /// The picker deleted (its destructor: its vtable, then the picker's), and
 /// its storage freed.
-fn delete_picker(cx: &mut UiCx<'_>, picker: PickerRef) {
-	cx.ui.windows.pickers[picker].picker.vtable = class_vtable(&PickerClass::CivilopediaPicker);
-	Picker::destruct(cx, picker);
+fn delete_picker(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+	cx.ui.windows.pickers[picker].picker.vtable = class_vtable(&ComboBoxClass::LinkedComboBox);
+	ComboBox::destruct(cx, picker);
 	cx.ui.windows.free_picker(cx.es, picker);
 }
 
@@ -80,18 +80,18 @@ pub fn production_done_popup(
 	if let Some(old) = cx.ui.production_done_popup.replace(popup) {
 		delete_popup(cx, old);
 	}
-	let main = cx.ui.main_screen.id;
-	Picker::set_parent(cx, picker, Some(main));
+	let main = cx.ui.console.id;
+	ComboBox::set_list_overlap(cx, picker, Some(main));
 	city_production_picker(cx, city, picker);
 	let own = cx.gs.cities[city].owner;
 	let government = cx.gs.players[own as usize].government;
-	let gender = Player::leader_gender(cx.gs, i32::from(own));
+	let gender = Leader::leader_gender(cx.gs, i32::from(own));
 	let title = leader_title(&mut cx.rules(), government, gender).to_vec();
 	text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 	let name = cx.gs.cities[city].name.view().to_vec();
 	text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 	let pedia = cx.ui.civilopedia.id;
-	let link = |cx: &mut UiCx<'_>, t: i32, k: i32| Civilopedia::linked_entry(cx.ui, pedia, t, k);
+	let link = |cx: &mut UiCx<'_>, t: i32, k: i32| Civilopedia::entry_index(cx.ui, pedia, t, k);
 	let improvement_link = |cx: &mut UiCx<'_>, b: i32| {
 		let kind = civilopedia_kind(cx.gs, b as u32) as i32;
 		link(cx, b, kind)
@@ -119,7 +119,7 @@ pub fn production_done_popup(
 	}
 	scroll_bar_defaults_large(cx);
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(
+	dispatch::start_popup(
 		cx,
 		popup,
 		&script,
@@ -130,16 +130,14 @@ pub fn production_done_popup(
 		None,
 	);
 	let picture = |cx: &mut UiCx<'_>, icon: Option<civ3_engine::flc::SpriteRef>| {
-		let grid = Popup::choices(cx, popup);
-		let count = ChoiceGridState::of(&cx.ui.windows, grid)
-			.pictures
-			.list
-			.count;
-		cx.ui.windows.part_mut::<Popup>(popup).unknown_13d8 = if count == 0 { icon } else { None };
+		let grid = BasePopup::choices(cx, popup);
+		let count = SpriteBoxState::of(&cx.ui.windows, grid).pictures.list.count;
+		cx.ui.windows.part_mut::<BasePopup>(popup).inline_picture =
+			if count == 0 { icon } else { None };
 		crate::controls::choice_grid::popup_picture_set(cx, grid, icon, None, 0);
 	};
 	if r#type == City::IMPROVEMENT {
-		let icon = crate::interface_art::ImprovementArt::load_icon(cx, id, i32::from(own), false);
+		let icon = crate::interface_art::BuildingIcon::get_sprite(cx, id, i32::from(own), false);
 		picture(cx, Some(icon));
 	} else if r#type == City::UNIT {
 		let index = icon_index(&mut cx.rules(), id, i32::from(own), 0);
@@ -150,9 +148,9 @@ pub fn production_done_popup(
 		let c = &cx.gs.cities[city];
 		(i32::from(c.x), i32::from(c.y))
 	};
-	crate::main_screen::MainScreen::show_tile(cx, main, x, y);
-	let shown = Popup::show(cx, popup, 0, None) as u32;
-	let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+	crate::main_screen::Console::show_tile(cx, main, x, y);
+	let shown = BasePopup::exec(cx, popup, 0, None) as u32;
+	let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 	let record = Civilopedia::link_record(cx, pedia, chosen);
 	let kind = Civilopedia::link_kind(cx, pedia, chosen);
 	BuildChoice {

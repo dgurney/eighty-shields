@@ -3,7 +3,7 @@
 
 use civ3_base::{F64, Fields};
 
-use crate::random::Random;
+use crate::random::Civ3Random;
 
 /// A 129x65 midpoint-displacement noise grid sampled by bilinear
 /// interpolation.
@@ -17,7 +17,7 @@ pub struct NoiseMap {
 	/// 0x08, NoiseMap::Flags
 	pub flags: u32,
 	/// 0x0c
-	pub random: Random,
+	pub random: Civ3Random,
 	/// 0x10, 128 / width
 	pub scale_x: F64,
 	/// 0x18, 64 / height
@@ -32,7 +32,7 @@ impl Default for NoiseMap {
 			width: 0,
 			height: 0,
 			flags: 0,
-			random: Random::default(),
+			random: Civ3Random::default(),
 			scale_x: F64::default(),
 			scale_y: F64::default(),
 			cells: [[0; 65]; 129],

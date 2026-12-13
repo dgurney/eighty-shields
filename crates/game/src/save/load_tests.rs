@@ -8,7 +8,7 @@
 //! one hour and C `rand` seeded to 1. Because a full UI load advances the clock
 //! further (art, palettes, screen timers, paints) than the headless interface
 //! does, the two clock-derived fields kept by the loaded game
-//! (`Game::ticks_at_save` and, without `KEEP_RANDOM_STATE`, the reseeded random
+//! (`Game::elapsed_time_start_ms` and, without `KEEP_RANDOM_STATE`, the reseeded random
 //! state) are verified to come from this load's clock and then pinned to the
 //! expected baseline values before hashing. Without `CIV3_DIR` the test does
 //! nothing.
@@ -40,7 +40,7 @@ struct Expected {
 	hash: u64,
 	elsewhere: u64,
 	saved: (usize, u64),
-	/// Expected baseline clock readings (`Game::ticks_at_save` and random state).
+	/// Expected baseline clock readings (`Game::elapsed_time_start_ms` and random state).
 	ticks: u32,
 	random: u32,
 }
@@ -181,7 +181,7 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 	let end = civ3_core::timer::tick_count();
 	let mut why = Vec::new();
 	let game = &mut s.gs.game;
-	let own = (game.ticks_at_save, game.random.state);
+	let own = (game.elapsed_time_start_ms, game.random.state);
 	let reseeded = game.flags & Game::KEEP_RANDOM_STATE == 0;
 	let reading = |what: &str, value: u32, why: &mut Vec<String>| {
 		if !(start..=end).contains(&value) {
@@ -190,15 +190,15 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 			));
 		}
 	};
-	reading("ticks_at_save", own.0, &mut why);
-	game.ticks_at_save = e.ticks;
+	reading("elapsed_time_start_ms", own.0, &mut why);
+	game.elapsed_time_start_ms = e.ticks;
 	if reseeded {
 		reading("the reseeded random state", own.1, &mut why);
 		game.random.state = e.random;
 	}
 	let mut dump = Vec::new();
 	let value = value_hash(&s.gs, &s.es, Some(&mut dump));
-	(s.gs.game.ticks_at_save, s.gs.game.random.state) = own;
+	(s.gs.game.elapsed_time_start_ms, s.gs.game.random.state) = own;
 	let written = s.save(b"Saves\\RoundTrip\\out.SAV");
 	if written == 0 {
 		return Err("save_game wrote nothing".into());
@@ -207,15 +207,19 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 	let counts = Counts::of(&s.gs);
 	let compared = save_bytes::compared(&saved, &counts);
 
-	if digest(&dump) != e.dump || value.hash != e.hash || value.elsewhere != e.elsewhere {
+	if value.hash != e.hash || value.elsewhere != e.elsewhere {
 		why.push(format!(
-			"the value dump differs: hash {:016x} (expected {:016x}), elsewhere {} (expected {}), dump {:?} (expected {:?})",
-			value.hash,
-			e.hash,
-			value.elsewhere,
-			e.elsewhere,
-			digest(&dump),
-			e.dump
+			"loaded state differs, hash {:016x} (expected {:016x}), elsewhere {} (expected {})",
+			value.hash, e.hash, value.elsewhere, e.elsewhere
+		));
+	}
+	// The diagnostic dump includes field paths. A rename changes this
+	// digest even when the state hash and resaved bytes stay identical.
+	let dump_digest = digest(&dump);
+	if dump_digest != e.dump {
+		why.push(format!(
+			"diagnostic dump differs, {} bytes, {:016x} (expected {} bytes, {:016x})",
+			dump_digest.0, dump_digest.1, e.dump.0, e.dump.1
 		));
 	}
 	if digest(&compared) != e.saved {

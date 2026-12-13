@@ -5,13 +5,13 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use civ3_engine::regions::{RegionEntry, UiRect, WindowId};
+use civ3_engine::regions::{HotSpot, UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::{TimerMethod, Word};
 use civ3_game::state::GameState;
 use civ3_jgl::graphsy::EventSink;
 
-use crate::engine::file_dialog::FileDialog;
+use crate::engine::file_dialog::FileBox;
 use crate::engine::form::{SurfaceAt, Window};
 use crate::engine::window::event_sink::{self, TimerAt};
 use crate::engine::window::window_helpers::surface_bounds;
@@ -117,16 +117,16 @@ fn print_geometry(cx: &mut UiCx<'_>, names: &Names, id: WindowId, out: &mut Stri
 
 fn print_roots(cx: &UiCx<'_>, names: &Names, what: &str, out: &mut String) {
 	write!(out, "{what} roots").unwrap();
-	for i in 0..cx.ui.window_root_count {
-		write!(out, " {}", names.of(cx.ui.window_roots[i as usize])).unwrap();
+	for i in 0..cx.ui.num_parents {
+		write!(out, " {}", names.of(cx.ui.parents[i as usize])).unwrap();
 	}
 	writeln!(out).unwrap();
 }
 
 fn print_order(cx: &UiCx<'_>, names: &Names, what: &str, out: &mut String) {
 	write!(out, "{what} order").unwrap();
-	for i in 0..cx.ui.window_drawing_count {
-		write!(out, " {}", names.of(cx.ui.window_drawing_order[i as usize])).unwrap();
+	for i in 0..cx.ui.num_windows {
+		write!(out, " {}", names.of(cx.ui.z_order[i as usize])).unwrap();
 	}
 	writeln!(out).unwrap();
 }
@@ -245,7 +245,7 @@ fn window_system_matches_expected() {
 		(200, 15),
 		(200, 30),
 	] {
-		let hit = Window::hit_frame(cx, r, x, y);
+		let hit = Window::on_nc_hit_test(cx, r, x, y);
 		writeln!(out, "hit_frame R {x} {y} = {hit}").unwrap();
 	}
 
@@ -258,7 +258,7 @@ fn window_system_matches_expected() {
 	let pointer = |cx: &mut UiCx<'_>, out: &mut String, what: &str, x: i32, y: i32| {
 		let (mut px, mut py) = (x, y);
 		let w = window_at_pointer(cx, &mut px, &mut py);
-		let in_frame = cx.ui.ui_defaults.pointer_in_frame;
+		let in_frame = cx.ui.window_system.mouse_nonclient;
 		writeln!(
 			out,
 			"{what} pointer {x} {y} = {} {px} {py} in_frame {in_frame}",
@@ -279,22 +279,22 @@ fn window_system_matches_expected() {
 	] {
 		pointer(cx, out, "free", x, y);
 	}
-	cx.ui.ui_defaults.hovered_window = Some(c);
+	cx.ui.window_system.internal_capture = Some(c);
 	pointer(cx, out, "hovered", 650, 150);
-	cx.ui.ui_defaults.hovered_window = None;
-	cx.ui.ui_defaults.secondary_input_holder = Some(r);
+	cx.ui.window_system.internal_capture = None;
+	cx.ui.window_system.nc_mouse_capture = Some(r);
 	pointer(cx, out, "input2", 650, 150);
-	cx.ui.ui_defaults.secondary_input_holder = None;
-	cx.ui.ui_defaults.modal_window = Some(s);
-	cx.ui.ui_defaults.modal_other = Some(r);
+	cx.ui.window_system.nc_mouse_capture = None;
+	cx.ui.window_system.modal_window = Some(s);
+	cx.ui.window_system.co_modal = Some(r);
 	for (x, y) in [(650, 150), (150, 100), (50, 50)] {
 		pointer(cx, out, "modal", x, y);
 	}
-	cx.ui.ui_defaults.modal_window = None;
-	cx.ui.ui_defaults.modal_other = None;
+	cx.ui.window_system.modal_window = None;
+	cx.ui.window_system.co_modal = None;
 
 	// Roots and the drawing order.
-	cx.ui.window_root_count = 0;
+	cx.ui.num_parents = 0;
 	let a = make(cx, names, "A");
 	let b = make(cx, names, "B");
 	let cc = make(cx, names, "Cc");
@@ -361,7 +361,7 @@ fn window_system_matches_expected() {
 	writeln!(out, "focused K1 {}", Window::is_focused(cx, k1)).unwrap();
 
 	// The file dialog.
-	let mut dialog = FileDialog::new();
+	let mut dialog = FileBox::new();
 	writeln!(
 		out,
 		"add {}",
@@ -409,27 +409,27 @@ fn the_modal_stack_takes_four_windows() {
 	let names = &mut Names::default();
 	let windows: Vec<_> = (0..5).map(|_| make(cx, names, "M")).collect();
 	let other = make(cx, names, "O");
-	cx.ui.ui_defaults.hovered_window = Some(other);
-	cx.ui.ui_defaults.keyboard_focus = Some(other);
+	cx.ui.window_system.internal_capture = Some(other);
+	cx.ui.window_system.key_capture = Some(other);
 	// A window that is not made is not opened, and flag 2 runs no loop.
 	for (depth, &w) in windows[..4].iter().enumerate() {
 		assert_eq!(Window::run_modal(cx, w, 2, None, Some(other)), 0);
-		assert_eq!(cx.ui.ui_defaults.modal_count, depth as i32 + 1);
-		assert_eq!(cx.ui.ui_defaults.modal_window, Some(w));
-		assert_eq!(cx.ui.modal_windows[depth], Some(w));
-		assert_eq!(cx.ui.modal_others[depth], Some(other));
-		assert_eq!(cx.ui.ui_defaults.modal_other, Some(other));
-		assert_eq!(cx.ui.ui_defaults.hovered_window, None);
-		assert_eq!(cx.ui.ui_defaults.keyboard_focus, None);
+		assert_eq!(cx.ui.window_system.modal_count, depth as i32 + 1);
+		assert_eq!(cx.ui.window_system.modal_window, Some(w));
+		assert_eq!(cx.ui.modal_stack[depth], Some(w));
+		assert_eq!(cx.ui.co_modal_stack[depth], Some(other));
+		assert_eq!(cx.ui.window_system.co_modal, Some(other));
+		assert_eq!(cx.ui.window_system.internal_capture, None);
+		assert_eq!(cx.ui.window_system.key_capture, None);
 	}
 	assert_eq!(Window::run_modal(cx, windows[4], 2, None, None), 0);
-	assert_eq!(cx.ui.ui_defaults.modal_count, 4);
-	assert_eq!(cx.ui.ui_defaults.modal_window, Some(windows[3]));
+	assert_eq!(cx.ui.window_system.modal_count, 4);
+	assert_eq!(cx.ui.window_system.modal_window, Some(windows[3]));
 
 	// The input goes to the modal window's drawing owner where it is shown,
 	// to the running popup's while one runs.
 	assert_eq!(engine_input_target(cx), None);
-	assert_eq!(cx.ui.ui_defaults.current_input_target, Some(windows[3]));
+	assert_eq!(cx.ui.window_system.original_input, Some(windows[3]));
 	cx.ui.windows.window_mut(windows[3]).style = Window::OPEN_STYLE;
 	assert_eq!(engine_input_target(cx), Some(windows[3]));
 	cx.ui.windows.window_mut(other).style = Window::OPEN_STYLE;
@@ -437,14 +437,14 @@ fn the_modal_stack_takes_four_windows() {
 	assert_eq!(engine_input_target(cx), Some(other));
 	cx.ui.popup_running = Some(windows[0]);
 	assert_eq!(engine_input_target(cx), None);
-	assert_eq!(cx.ui.ui_defaults.current_input_target, Some(windows[0]));
+	assert_eq!(cx.ui.window_system.original_input, Some(windows[0]));
 	cx.ui.popup_running = None;
-	cx.ui.ui_defaults.modal_window = None;
-	cx.ui.ui_defaults.fallback_input = Some(other);
+	cx.ui.window_system.modal_window = None;
+	cx.ui.window_system.default_focus_window = Some(other);
 	assert_eq!(engine_input_target(cx), Some(other));
-	cx.ui.ui_defaults.keyboard_focus = Some(windows[3]);
+	cx.ui.window_system.key_capture = Some(windows[3]);
 	assert_eq!(engine_input_target(cx), Some(other));
-	assert_eq!(cx.ui.ui_defaults.current_input_target, Some(windows[3]));
+	assert_eq!(cx.ui.window_system.original_input, Some(windows[3]));
 }
 
 #[test]
@@ -459,29 +459,29 @@ fn a_press_holds_the_pointer_until_its_release() {
 		cx.ui.windows.window_mut(w).style = Window::OPEN_STYLE;
 		window_register_root(cx, Some(w));
 	}
-	assert_eq!(cx.ui.window_roots[0], Some(second));
+	assert_eq!(cx.ui.parents[0], Some(second));
 
 	// The press raises its window, holds the pointer and reaches the
 	// window's slot for a press (a plain window's, which does nothing).
 	Window::route_left_down(cx, first, 0, 10, 10, 0);
-	assert_eq!(cx.ui.window_roots[0], Some(first));
-	assert_eq!(cx.ui.ui_defaults.hovered_window, Some(first));
-	assert_eq!(cx.ui.ui_defaults.left_pressed, 1);
-	assert_eq!(cx.ui.ui_defaults.handling, Some(first));
+	assert_eq!(cx.ui.parents[0], Some(first));
+	assert_eq!(cx.ui.window_system.internal_capture, Some(first));
+	assert_eq!(cx.ui.window_system.internal_capture_which, 1);
+	assert_eq!(cx.ui.window_system.event_window, Some(first));
 
 	// The window that holds the pointer takes the release and lets it go.
 	Window::route_left_up(cx, first, 10, 10, 0);
-	assert_eq!(cx.ui.ui_defaults.hovered_window, None);
+	assert_eq!(cx.ui.window_system.internal_capture, None);
 
 	// A held window has the pointer's events wherever the pointer is.
-	cx.ui.ui_defaults.hovered_window = Some(second);
+	cx.ui.window_system.internal_capture = Some(second);
 	let (mut x, mut y) = (500, 500);
 	assert_eq!(window_at_pointer(cx, &mut x, &mut y), Some(second));
 	// One that has closed is forgotten.
 	cx.ui.windows.window_mut(second).style = 0;
 	let (mut x, mut y) = (50, 50);
 	assert_eq!(window_at_pointer(cx, &mut x, &mut y), Some(first));
-	assert_eq!(cx.ui.ui_defaults.hovered_window, None);
+	assert_eq!(cx.ui.window_system.internal_capture, None);
 }
 
 #[test]
@@ -501,10 +501,13 @@ fn a_caption_drag_moves_its_window() {
 
 	// A press on the caption starts the drag; no slot of the window runs.
 	assert_eq!(event_sink::left_down(cx, 0, 150, 60), 0);
-	assert_eq!(cx.ui.ui_defaults.drag_window, Some(w));
-	assert_eq!(cx.ui.ui_defaults.drag_hit, 2);
+	assert_eq!(cx.ui.window_system.tracking_window, Some(w));
+	assert_eq!(cx.ui.window_system.tracking_type, 2);
 	assert_eq!(
-		(cx.ui.ui_defaults.drag_x, cx.ui.ui_defaults.drag_y),
+		(
+			cx.ui.window_system.tracking_x,
+			cx.ui.window_system.tracking_y
+		),
 		(50, 10)
 	);
 
@@ -515,11 +518,11 @@ fn a_caption_drag_moves_its_window() {
 		[window.left, window.top, window.right, window.bottom],
 		[130, 70, 330, 270]
 	);
-	assert_eq!(cx.ui.ui_defaults.presenting, 0);
+	assert_eq!(cx.ui.window_system.animation_mode, 0);
 
 	// The release ends it and goes to the window.
 	assert_eq!(event_sink::left_up(cx, 180, 80), 0);
-	assert_eq!(cx.ui.ui_defaults.drag_window, None);
+	assert_eq!(cx.ui.window_system.tracking_window, None);
 }
 
 #[test]
@@ -537,14 +540,14 @@ fn a_tick_finds_its_timer() {
 	assert_ne!(tick, other_tick);
 	assert_eq!(TimerAt::of_tick(cx, tick), Some(TimerAt::Regions(w)));
 	assert_eq!(TimerAt::of_tick(cx, 0), None);
-	let debug = cx.ui.debug_window.id;
+	let debug = cx.ui.multi_debug.id;
 	assert!(TimerAt::Window(debug, 0x598).timer_mut(cx).is_some());
 
 	// The hover timer of a region with a tooltip shows it, where the window
 	// system has a tooltip font (none here).
 	{
 		let regions = &mut cx.ui.windows.window_mut(w).regions;
-		let mut entry = RegionEntry::new();
+		let mut entry = HotSpot::new();
 		entry.rect = rect(0, 0, 10, 10);
 		entry.tooltip = Some(b"Tip".to_vec());
 		regions.entries = Some(vec![entry]);
@@ -553,16 +556,16 @@ fn a_tick_finds_its_timer() {
 		regions.owner = Some(w);
 		regions.background = 0x1234;
 		let timer = &mut regions.timer;
-		timer.method = Some(TimerMethod::RegionMapTimer);
+		timer.method = Some(TimerMethod::SpotTimer);
 		timer.first_argument = Word::Integer(0);
 		timer.second_argument = Word::Window(w);
 		timer.posted.set(1);
 	}
 	assert_eq!(EventSink::timer(cx, tick), 0);
 	assert_eq!(cx.ui.windows.window(w).regions.timer.posted.get(), 0);
-	assert_eq!(cx.ui.ui_defaults.tooltip_background, 0xffffffff);
+	assert_eq!(cx.ui.window_system.tooltip_background, 0xffffffff);
 	assert_eq!(cx.es.text_back_color, 0x1234);
-	assert_eq!(cx.ui.window_tooltip_text, None);
+	assert_eq!(cx.ui.bubble_text, None);
 
 	// While the pump is masked no timer fires.
 	cx.ui.engine_pump_mask = 0x3f;
@@ -655,7 +658,7 @@ fn a_window_lives_through_its_base_slots() {
 	assert_eq!(roots(cx), "now roots A W\n");
 
 	// A window not yet made does not open.
-	assert_eq!(crate::dispatch::open(cx, w, 0), 0);
+	assert_eq!(crate::dispatch::show(cx, w, 0), 0);
 	assert_eq!(cx.ui.windows.window(w).style & Window::OPEN_STYLE, 0);
 	assert_eq!(roots(cx), "now roots A W\n");
 
@@ -663,26 +666,26 @@ fn a_window_lives_through_its_base_slots() {
 	// front of the roots, and painted by the base's paint, which draws
 	// nothing.
 	cx.ui.windows.window_mut(w).style |= Window::MADE;
-	assert_eq!(crate::dispatch::open(cx, w, 0), 0);
+	assert_eq!(crate::dispatch::show(cx, w, 0), 0);
 	let window = cx.ui.windows.window(w);
 	assert_ne!(window.style & Window::OPEN_STYLE, 0);
 	assert_ne!(window.state & Window::OPENED, 0);
 	assert_eq!(roots(cx), "now roots W A\n");
 	// Opening it again changes nothing.
-	assert_eq!(crate::dispatch::open(cx, w, 0), 0);
+	assert_eq!(crate::dispatch::show(cx, w, 0), 0);
 	assert_eq!(roots(cx), "now roots W A\n");
 
 	// The pointer's hold and the hover go as it closes through slot 0x8;
 	// it stays a root.
-	cx.ui.ui_defaults.input_holder = Some(w);
-	cx.ui.ui_defaults.hovered_window = Some(w);
-	assert_eq!(crate::dispatch::close(cx, w), 0);
+	cx.ui.window_system.mouse_capture = Some(w);
+	cx.ui.window_system.internal_capture = Some(w);
+	assert_eq!(crate::dispatch::hide(cx, w), 0);
 	assert_eq!(cx.ui.windows.window(w).style & Window::OPEN_STYLE, 0);
-	assert_eq!(cx.ui.ui_defaults.input_holder, None);
-	assert_eq!(cx.ui.ui_defaults.hovered_window, None);
+	assert_eq!(cx.ui.window_system.mouse_capture, None);
+	assert_eq!(cx.ui.window_system.internal_capture, None);
 	assert_eq!(roots(cx), "now roots W A\n");
 	// Closing it again changes nothing.
-	assert_eq!(crate::dispatch::close(cx, w), 0);
+	assert_eq!(crate::dispatch::hide(cx, w), 0);
 
 	// Slot 0x0 with flag 0 runs the destructors and keeps the storage, as
 	// a window held by value ends, with its last base's (the hooks')
@@ -692,7 +695,7 @@ fn a_window_lives_through_its_base_slots() {
 	assert!(cx.ui.windows.has_ended(w) && cx.ui.windows.contains(w));
 	assert_eq!(
 		cx.ui.windows.window(w).vtable,
-		civ3_base::vtable!(WINDOW_HOOKS_VTABLE)
+		civ3_base::vtable!(AUTO_SOUND_VTABLE)
 	);
 	crate::dispatch::delete_instance(cx, a, true);
 	assert!(!cx.ui.windows.contains(a));
@@ -715,7 +718,7 @@ fn file_dialog_handles_overlay_and_external_paths() {
 
 	let _files = crate::testing::files(install, civ3_io::vfs::GAME_FOLDER, Some(overlay));
 
-	let mut dialog = FileDialog::new();
+	let mut dialog = FileBox::new();
 	dialog.set_extension(Some(b"SAV"));
 	civ3_window::dialog::answer(Some(overlay_save));
 	let chosen = dialog.open(false).unwrap();

@@ -5,11 +5,11 @@
 //! territory's change redraws their marks over it and a city razed drops
 //! its; and its undoing, as the screen steps back.
 
-use civ3_game::player::Player;
-use civ3_game::replay::{Replay, ReplayEntryRef};
+use civ3_game::player::Leader;
+use civ3_game::replay::{ReplayEventRef, ReplaySystem};
 use civ3_game::state::TilePlace;
 
-use crate::map_view::{MapView, MapViewHolder};
+use crate::map_view::{MiniMap, MiniMapHolder};
 use crate::replay_screen::ReplayScreen;
 use crate::state::UiCx;
 
@@ -55,14 +55,14 @@ fn find(cx: &UiCx<'_>, x: i32, y: i32) -> Option<usize> {
 }
 
 fn colour_of(cx: &mut UiCx<'_>, player: u8) -> u32 {
-	Player::civ_color(&mut cx.rules(), i32::from(player))
+	Leader::color(&mut cx.rules(), i32::from(player))
 }
 
 /// The cursor's turn: its entries' list's head and its number.
 fn cursor_turn(
 	cx: &UiCx<'_>,
 ) -> (
-	civ3_game::replay::ListNodeRef<civ3_game::replay::ReplayEntry>,
+	civ3_game::replay::ListNodeRef<civ3_game::replay::ReplayEvent>,
 	i32,
 ) {
 	let node = cx
@@ -79,7 +79,7 @@ fn cursor_turn(
 
 /// An entry's kind, players and place (its words, as x and y are read
 /// unsigned).
-fn entry_of(cx: &UiCx<'_>, entry: ReplayEntryRef) -> (u8, u8, u8, i32, i32) {
+fn entry_of(cx: &UiCx<'_>, entry: ReplayEventRef) -> (u8, u8, u8, i32, i32) {
 	let e = &cx.gs.replay_entries[entry];
 	(
 		e.kind,
@@ -98,7 +98,7 @@ fn entry_of(cx: &UiCx<'_>, entry: ReplayEntryRef) -> (u8, u8, u8, i32, i32) {
 /// it; then the entry handed to the screen with the turn's number. The
 /// cursor's turn's entries are read anew for each, as the original reads
 /// them.
-pub fn replay_draw_turn(cx: &mut UiCx<'_>, view: MapViewHolder) {
+pub fn play_turn_forward(cx: &mut UiCx<'_>, view: MiniMapHolder) {
 	cx.gs.replay_city_tiles.clear();
 	cx.ui.replay_city_tile_count = 0;
 	let mut node = {
@@ -112,35 +112,35 @@ pub fn replay_draw_turn(cx: &mut UiCx<'_>, view: MapViewHolder) {
 			.expect("an entry's node holds it");
 		let (kind, player, _, x, y) = entry_of(cx, entry);
 		match kind {
-			Replay::CITY_FOUNDED_0 | Replay::CITY_FOUNDED => {
-				MapView::mark_city(cx, view, x, y);
+			ReplaySystem::SCENARIO_CITY | ReplaySystem::CITY_FOUNDED => {
+				MiniMap::mark_city(cx, view, x, y);
 				keep(cx, x, y);
 			}
-			Replay::CITY_RAZED | Replay::CITY_RAZED_OWN => {
-				MapView::mark_razed_city(cx, view, x, y);
+			ReplaySystem::CITY_RAZED | ReplaySystem::CITY_RAZED_OWN => {
+				MiniMap::clear_city(cx, view, x, y);
 				if let Some(tile) = find(cx, x, y) {
 					let t = &mut cx.gs.replay_city_tiles[tile];
 					t.y = FREE_SLOT;
 					t.x = FREE_SLOT;
 				}
 			}
-			Replay::CITY_TAKEN => MapView::mark_city(cx, view, x, y),
-			Replay::TERRITORY => {
+			ReplaySystem::CITY_TAKEN => MiniMap::mark_city(cx, view, x, y),
+			ReplaySystem::TERRITORY => {
 				if player != 0 {
 					let colour = colour_of(cx, player);
-					MapView::paint_tile_territory(cx, view, x, y, colour);
+					MiniMap::paint_tile_territory(cx, view, x, y, colour);
 				} else {
-					MapView::clear_tile_territory(cx, view, x, y);
+					MiniMap::clear_tile_territory(cx, view, x, y);
 				}
 				if find(cx, x, y).is_some() {
-					MapView::mark_city(cx, view, x, y);
+					MiniMap::mark_city(cx, view, x, y);
 				}
 			}
 			_ => {}
 		}
 		let turn = cursor_turn(cx).1;
 		let screen = cx.ui.replay_screen.id;
-		ReplayScreen::show_entry(cx, screen, entry, turn, 0);
+		ReplayScreen::event_occurred(cx, screen, entry, turn, 0);
 		node = cx.gs.replay_entry_nodes[at].next;
 	}
 }
@@ -151,7 +151,7 @@ pub fn replay_draw_turn(cx: &mut UiCx<'_>, view: MapViewHolder) {
 /// or cleared where it had none; the view's dirty tiles drawn, and unless
 /// `quiet` the entry handed to the screen to take its row off, with the
 /// turn's number.
-pub fn replay_undraw_turn(cx: &mut UiCx<'_>, view: MapViewHolder, quiet: u8) {
+pub fn play_turn_reverse(cx: &mut UiCx<'_>, view: MiniMapHolder, quiet: u8) {
 	let mut node = {
 		let (head, _) = cursor_turn(cx);
 		cx.gs.replay_entry_nodes[head].next
@@ -163,27 +163,27 @@ pub fn replay_undraw_turn(cx: &mut UiCx<'_>, view: MapViewHolder, quiet: u8) {
 			.expect("an entry's node holds it");
 		let (kind, _, other, x, y) = entry_of(cx, entry);
 		match kind {
-			Replay::CITY_FOUNDED_0 | Replay::CITY_FOUNDED => {
-				MapView::mark_razed_city(cx, view, x, y);
+			ReplaySystem::SCENARIO_CITY | ReplaySystem::CITY_FOUNDED => {
+				MiniMap::clear_city(cx, view, x, y);
 			}
-			Replay::CITY_RAZED | Replay::CITY_RAZED_OWN | Replay::CITY_TAKEN => {
-				MapView::mark_city(cx, view, x, y);
+			ReplaySystem::CITY_RAZED | ReplaySystem::CITY_RAZED_OWN | ReplaySystem::CITY_TAKEN => {
+				MiniMap::mark_city(cx, view, x, y);
 			}
-			Replay::TERRITORY => {
+			ReplaySystem::TERRITORY => {
 				if other != 0 {
 					let colour = colour_of(cx, other);
-					MapView::paint_tile_territory(cx, view, x, y, colour);
+					MiniMap::paint_tile_territory(cx, view, x, y, colour);
 				} else {
-					MapView::clear_tile_territory(cx, view, x, y);
+					MiniMap::clear_tile_territory(cx, view, x, y);
 				}
 			}
 			_ => {}
 		}
-		MapView::redraw_tiles(cx, view, 0);
+		MiniMap::update_all_fog(cx, view, 0);
 		if quiet == 0 {
 			let turn = cursor_turn(cx).1;
 			let screen = cx.ui.replay_screen.id;
-			ReplayScreen::show_entry(cx, screen, entry, turn, 1);
+			ReplayScreen::event_occurred(cx, screen, entry, turn, 1);
 		}
 		node = cx.gs.replay_entry_nodes[at].next;
 	}

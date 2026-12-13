@@ -6,39 +6,40 @@ use civ3_base::crt::strings::compare_ignoring_case;
 use civ3_base::x86::ftol;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
-use civ3_engine::ui::map::regions::{region_map_add, region_map_at};
+use civ3_engine::ui::map::regions::{spot_add, spot_check};
 use civ3_game::biq::building::{Building, civilopedia_kind};
 use civ3_game::city::{City, CityRef};
-use civ3_game::game::Date;
+use civ3_game::game::Game;
+use civ3_game::game::GameDate;
 use civ3_game::player::Culture;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{GameState, scenario};
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_text::{
 	city_at, draw_temp_at, draw_temp_centered, fit_by_font, fit_by_surface, font, font_text_width,
 	set_font, style, style_black, temp, temp_append, temp_append_int, temp_clear,
 };
 use crate::advisors::advisor_base::{advisors, screen_player, set_class, sound};
-use crate::advisors_form::AdvisorsForm;
-use crate::city_form::CityForm;
+use crate::advisors_form::AdvisorWindow;
+use crate::city_form::CityManagementWindow;
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::button_input::draw_sprite;
 use crate::controls::scroll_bar::scroll_bar_defaults_small;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::engine::window::window_tooltip::tooltip_hide;
-use crate::map_view::MapView;
+use crate::map_view::MiniMap;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 
 mod source_literals {
 	pub const STR_GCON_CULTURE: &[u8] = b"GCON_Culture";
@@ -73,7 +74,7 @@ fn slot(cx: &UiCx<'_>, id: WindowId, k: i32) -> i32 {
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 fn in_box(x: i32, y: i32, left: i32, right: i32, top: i32, bottom: i32) -> bool {
@@ -88,11 +89,13 @@ fn over_culture_help(x: i32, y: i32) -> bool {
 
 /// What the mouse is over: the region's id, none where it is over none.
 fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
-	region_map_at(&advisor(cx, id).regions, x, y).map(|hit| hit.id as i32)
+	spot_check(&advisor(cx, id).regions, x, y).map(|hit| hit.id as i32)
 }
 
 fn set_city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
-	if cx.gs.game.preferences & 0x80000 != 0 && advisor(cx, id).cursor_set == 0 {
+	if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR != 0
+		&& advisor(cx, id).cursor_set == 0
+	{
 		let image = cx.ui.cursor_sprites[CITY_CURSOR_INDEX];
 		let (hot_x, hot_y) = (
 			cx.ui.cursor_hot_x[CITY_CURSOR_INDEX],
@@ -130,7 +133,7 @@ fn game_label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 
 /// The jgl surface's clear colour of the surface, 0xff without one.
 fn clear_colour(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
-	match at.get(cx).jgl_surface {
+	match at.get(cx).jgl_buffer {
 		Some(surface) => cx.es.jgl_state.surfaces[surface].clear_colour(),
 		None => 0xff,
 	}
@@ -140,7 +143,7 @@ fn clear_colour(cx: &mut UiCx<'_>, at: SurfaceAt) -> u32 {
 fn lines_init(cx: &mut UiCx<'_>, at: SurfaceAt) {
 	let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 	cx.with_surface(at, |calls, surface| {
-		lines.init(civ3_engine::pcx::SurfaceOwner::es(calls), Some(surface));
+		lines.set_draw_surface(civ3_engine::pcx::BufferOwner::es(calls), Some(surface));
 	});
 	cx.es.opengl_renderer = lines;
 }
@@ -157,30 +160,30 @@ fn delete_sprites(cx: &mut UiCx<'_>, sprites: &[SpriteRef]) {
 /// Whether a founding date is after another's in the order the advisor
 /// sorts them: a part that is 0 stands for 1; in the same year of months or
 /// weeks the original takes equal parts as after.
-pub fn culture_date_after(a: &Date, b: &Date) -> bool {
+pub fn culture_date_after(a: &GameDate, b: &GameDate) -> bool {
 	let mine = if a.year == 0 { 1 } else { a.year };
 	let theirs = if b.year == 0 { 1 } else { b.year };
 	// In the same year the original accepts equality of the parts.
 	let same_part = match a.unit {
-		Date::YEARS => return mine > theirs,
-		Date::MONTHS => a.month == b.month,
-		Date::WEEKS => a.week == b.week,
+		GameDate::YEARS => return mine > theirs,
+		GameDate::MONTHS => a.month == b.month,
+		GameDate::WEEKS => a.week == b.week,
 		_ => return false,
 	};
 	mine > theirs || (mine == theirs && same_part)
 }
 
 /// (0x004fc4c0) Whether a founding date is before another's.
-pub fn date_before(a: &Date, b: &Date) -> bool {
+pub fn date_before(a: &GameDate, b: &GameDate) -> bool {
 	let mine = if a.year == 0 { 1 } else { a.year };
 	let theirs = if b.year == 0 { 1 } else { b.year };
 	match a.unit {
-		Date::YEARS => mine < theirs,
+		GameDate::YEARS => mine < theirs,
 		// The original adds one before comparing, including signed wrap.
-		Date::MONTHS => {
+		GameDate::MONTHS => {
 			mine < theirs || (mine == theirs && a.month.wrapping_add(1) < b.month.wrapping_add(1))
 		}
-		Date::WEEKS => mine == theirs,
+		GameDate::WEEKS => mine == theirs,
 		_ => false,
 	}
 }
@@ -207,7 +210,7 @@ pub fn culture_city_points(gs: &mut GameState, culture: i32, city: CityRef) -> C
 		if obsolete && !wonder {
 			continue;
 		}
-		let earned = Culture::building_points(gs, culture, i, city);
+		let earned = Culture::adjusted_building_culture_value(gs, culture, i, city);
 		if wonder {
 			points.wonders += earned;
 		} else {
@@ -222,7 +225,7 @@ impl CultureAdvisor {
 	/// Its constructor: its advisor's base, its vtables, then its members:
 	/// its buttons, its regions' table and its two scroll bars.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Advisor::construct(cx, id);
+		AdvisorChild::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -238,11 +241,11 @@ impl CultureAdvisor {
 			.collect();
 		let (rows_bar, buildings_bar) = (screen.rows_bar.id, screen.buildings_bar.id);
 		for button in buttons {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-			ui.windows.part_mut::<CultureAdvisor>(id).regions = RegionMap::new(graphics, calls);
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+			ui.windows.part_mut::<CultureAdvisor>(id).regions = Spot::new(graphics, calls);
 		});
 		ScrollBar::construct(cx, rows_bar);
 		ScrollBar::construct(cx, buildings_bar);
@@ -268,16 +271,16 @@ impl CultureAdvisor {
 		ScrollBar::destruct(cx, buildings_bar);
 		ScrollBar::destruct(cx, rows_bar);
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 			ui.windows
 				.part_mut::<CultureAdvisor>(id)
 				.regions
 				.destruct(graphics, calls);
 		});
 		for button in buttons.into_iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
-		Advisor::destruct(cx, id);
+		AdvisorChild::destruct(cx, id);
 	}
 
 	/// The screen made (its slot 0x184): no word said, its labels empty, no
@@ -286,7 +289,7 @@ impl CultureAdvisor {
 	/// closed.
 	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
 		let screen = advisor_mut(cx, id);
-		screen.unknown_2840 = 0;
+		screen.unused_tip_text.data_mut()[0] = 0;
 		screen.cursor_set = 0;
 		screen.keeps_art = 0;
 		let base = &mut screen.advisor;
@@ -326,7 +329,7 @@ impl CultureAdvisor {
 				right: 0x29e,
 				bottom: y + 0x2d,
 			};
-			region_map_add(
+			spot_add(
 				cx.es,
 				&mut screen.regions,
 				k as i32,
@@ -348,7 +351,7 @@ impl CultureAdvisor {
 				right: 0x3f1,
 				bottom: y + 0x37,
 			};
-			region_map_add(
+			spot_add(
 				cx.es,
 				&mut screen.regions,
 				(ROWS + k) as i32,
@@ -367,15 +370,15 @@ impl CultureAdvisor {
 		screen.row_font = f;
 		screen.first_city = 0;
 		screen.selected_row = -1;
-		Button::create_button(cx, close, None, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, close, None, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
-		cx.ui.windows.part_mut::<Button>(close).images = sprites.map(Some);
+		cx.ui.windows.part_mut::<FlatButton>(close).images = sprites.map(Some);
 		temp_clear(cx);
 		let exit = game_label(cx, civ3_game::labels::EXIT_WORD);
 		temp_append(cx, &exit);
 		let tip = temp(cx);
-		Button::set_tooltip(cx, close, Some(&tip));
-		dispatch::close(cx, close);
+		FlatButton::set_bubble_text(cx, close, Some(&tip));
+		dispatch::hide(cx, close);
 		// The advisors' map, which the advisors' form holds.
 		let map = advisors(cx);
 		let screen = advisor_mut(cx, id);
@@ -386,8 +389,8 @@ impl CultureAdvisor {
 		scroll_bar_defaults_small(cx);
 		ScrollBar::create(cx, rows_bar, 0x5e, 0x142, 0xa, 0x160, Some(id), 0, 0);
 		ScrollBar::create(cx, buildings_bar, 0x3c5, 0x131, 0xa, 0x18d, Some(id), 1, 0);
-		dispatch::close(cx, rows_bar);
-		dispatch::close(cx, buildings_bar);
+		dispatch::hide(cx, rows_bar);
+		dispatch::hide(cx, buildings_bar);
 	}
 
 	/// A button (slot 0xd4): its close button's passed on to the advisors'
@@ -396,7 +399,7 @@ impl CultureAdvisor {
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button == 0x17 {
 			if let Some(parent) = cx.ui.windows.window(id).parent {
-				dispatch::invoke_button(cx, parent, 0);
+				dispatch::on_button_clicked(cx, parent, 0);
 			}
 			return;
 		}
@@ -404,41 +407,41 @@ impl CultureAdvisor {
 			return;
 		}
 		let selected = advisor(cx, id).selected_row;
-		if selected < 0 || cx.gs.scenario.game_setup.unknown_1a72 != 0 {
+		if selected < 0 || cx.gs.scenario.game_setup.is_scenario != 0 {
 			return;
 		}
 		let city = city_at(cx, slot(cx, id, selected));
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 		sound(cx, 7);
-		let aerial_view = cx.ui.aerial_view.id;
-		crate::aerial_view::AerialView::open_on(cx, aerial_view, city);
+		let aerial_view = cx.ui.city_view.id;
+		crate::aerial_view::CityView::goto_city(cx, aerial_view, city);
 		let form = advisors(cx);
-		window_open(cx, form, 0);
-		window_open(cx, id, 0);
+		window_show(cx, form, 0);
+		window_show(cx, id, 0);
 	}
 
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		CultureAdvisor::list_cities(cx, id);
 		// The City View's button, where there is a city and the scenario
 		// lets it.
 		let view_button = advisor(cx, id).view_button.id;
-		if slot(cx, id, 0) != -1 && cx.gs.scenario.game_setup.unknown_1a72 == 0 {
-			dispatch::open(cx, view_button, 0);
+		if slot(cx, id, 0) != -1 && cx.gs.scenario.game_setup.is_scenario == 0 {
+			dispatch::show(cx, view_button, 0);
 		} else {
-			dispatch::close(cx, view_button);
+			dispatch::hide(cx, view_button);
 		}
 		lines_init(cx, surface);
 		let colour = clear_colour(cx, surface);
-		Form::clear(cx, id, colour);
+		GraphicWindow::fill(cx, id, colour);
 		// The advisors' common background, but its leftmost part.
 		let back = SurfaceAt::Form(advisors(cx));
 		let height = surface_height(cx, back);
 		let width = surface_width(cx, back);
 		cx.with_surfaces(back, surface, |calls, back, surface| {
 			back.copy_same_area(
-				SurfaceOwner::es(calls),
+				BufferOwner::es(calls),
 				Some(surface),
 				0x42,
 				0,
@@ -478,7 +481,7 @@ impl CultureAdvisor {
 		CultureAdvisor::draw_total(cx, id);
 		CultureAdvisor::draw_cities(cx, id);
 		CultureAdvisor::draw_buildings(cx, id);
-		Advisor::paint(cx, id);
+		AdvisorChild::on_redraw(cx, id);
 	}
 
 	pub fn draw_titles(cx: &mut UiCx<'_>, id: WindowId) {
@@ -521,7 +524,7 @@ impl CultureAdvisor {
 		let back = SurfaceAt::Form(advisors(cx));
 		let width = surface_width(cx, back);
 		cx.with_surfaces(back, surface, |calls, back, surface| {
-			back.copy_same_area(SurfaceOwner::es(calls), Some(surface), 0, 0x15, width, 0x1a)
+			back.copy_same_area(BufferOwner::es(calls), Some(surface), 0, 0x15, width, 0x1a)
 		});
 		// Its rectangle, which the text's drawing gets a pointer to.
 		let mut rect = UiRect {
@@ -531,13 +534,13 @@ impl CultureAdvisor {
 			bottom: 0x2f,
 		};
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
+		Buffer::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
 		// The date.
 		temp_clear(cx);
 		let text = label(cx, id, 27);
 		temp_append(cx, &text);
 		temp_append(cx, b" ");
-		civ3_game::dates::date_append_text(&mut cx.rules());
+		civ3_game::dates::append_current_date(&mut cx.rules());
 		let f = font(cx, 0x10);
 		draw_temp_at(cx, surface, f, 0x1ed, 0xc8);
 		temp_clear(cx);
@@ -589,7 +592,7 @@ impl CultureAdvisor {
 			if culture > 0 {
 				let rgb = 0x80006f0a;
 				let width = ftol(f64::from(fraction) * 69.0) as u32;
-				Form::fill_rect(cx, id, x as u32, (y + 0x1a) as u32, width, 0xb, rgb);
+				GraphicWindow::fill_rect(cx, id, x as u32, (y + 0x1a) as u32, width, 0xb, rgb);
 			}
 			CultureAdvisor::draw_row(cx, id, city, row as i32);
 			k += 1;
@@ -604,10 +607,10 @@ impl CultureAdvisor {
 			screen.previous_first_city = last;
 			ScrollBar::set_position(cx, bar, top);
 			if Window::shown(cx, bar) == 0 {
-				dispatch::open(cx, bar, 0);
+				dispatch::show(cx, bar, 0);
 			}
 		} else {
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		}
 	}
 
@@ -699,7 +702,7 @@ impl CultureAdvisor {
 			bottom: 0x113,
 		};
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
+		Buffer::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
 		advisor_mut(cx, id).shown_buildings = [-1; BUILDING_ROWS as usize];
 		let f = font(cx, 0xa);
 		set_font(cx, surface, f);
@@ -732,8 +735,8 @@ impl CultureAdvisor {
 				advisor_mut(cx, id).shown_buildings[row as usize] = b;
 				let place = advisor(cx, id).building_boxes[row as usize];
 				let (left, top) = (place.left + 0xa, place.top);
-				let city_form = cx.ui.city_form.id;
-				let icon = CityForm::building_icon(cx, city_form, b, false);
+				let city_form = cx.ui.city_management.id;
+				let icon = CityManagementWindow::sprite_for_improvement(cx, city_form, b, false);
 				draw_sprite(cx, icon, surface, left, top);
 				kind_colour(cx, b);
 				let mut x = left + 0x37;
@@ -793,10 +796,10 @@ impl CultureAdvisor {
 			screen.previous_first_building = last;
 			ScrollBar::set_position(cx, bar, top);
 			if Window::shown(cx, bar) == 0 {
-				dispatch::open(cx, bar, 0);
+				dispatch::show(cx, bar, 0);
 			}
 		} else {
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		}
 	}
 
@@ -811,7 +814,7 @@ impl CultureAdvisor {
 		};
 		let (mut left, mut top) = (0x50, 0x5a);
 		// The map centred in its box along its shorter side.
-		let view = MapView::of(cx.ui, map);
+		let view = MiniMap::of(cx.ui, map);
 		let fit = view.aspect;
 		if fit > 1 {
 			top += (view.box_height - view.height) / 2;
@@ -821,7 +824,7 @@ impl CultureAdvisor {
 		let (width, height) = (view.width, view.height);
 		let drawn = view.drawn.0;
 		let colour = clear_colour(cx, surface);
-		Form::fill_rect(
+		GraphicWindow::fill_rect(
 			cx,
 			id,
 			left as u32,
@@ -835,7 +838,7 @@ impl CultureAdvisor {
 			surface,
 			|calls, drawn, surface| {
 				drawn.copy_area(
-					SurfaceOwner::es(calls),
+					BufferOwner::es(calls),
 					Some(surface),
 					0,
 					0,
@@ -848,15 +851,15 @@ impl CultureAdvisor {
 		);
 		if let Some((x, y)) = cross {
 			// The city's place in the map's pixels.
-			let view = MapView::of(cx.ui, map);
+			let view = MiniMap::of(cx.ui, map);
 			let (view_width, view_height) = (view.width, view.height);
 			let (at_x, at_y) =
 				civ3_game::map::map::minimap_place(cx.gs, x, y, view_width, view_height)
 					.unwrap_or((0, 0));
 			let lines = &mut cx.es.opengl_renderer;
-			lines.set_opacity(0xc0);
+			lines.set_line_alpha(0xc0);
 			lines.set_line_width(1);
-			lines.set_color(0x800003ff);
+			lines.set_line_color(0x800003ff);
 			let line_y = at_y + top;
 			lines.draw_line(left, line_y, view_width + left, line_y);
 			let line_x = left + at_x;
@@ -870,14 +873,14 @@ impl CultureAdvisor {
 				right: left + width,
 				bottom: top + height,
 			};
-			Form::redraw_rect(cx, id, Some(&mut rect));
+			GraphicWindow::redraw_rect(cx, id, Some(&mut rect));
 		}
 	}
 
 	/// A left release (slot 0x74): the word box's, a header's sort, and a
 	/// row's city selected.
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_click(cx, id, x, y);
+		AdvisorChild::word_box_click(cx, id, x, y);
 		let shift = civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT);
 		CultureAdvisor::header_click(cx, id, x, y, shift);
 		if let Some(region) = region_id_at(cx, id, x, y)
@@ -904,15 +907,15 @@ impl CultureAdvisor {
 		refresh(cx, id);
 	}
 
-	/// `void right_up(uint32_t, uint32_t)`: the Civilopedia's page on
+	/// `void on_right_click(uint32_t, uint32_t)`: the Civilopedia's page on
 	/// culture over the meter's panel and the buildings' column; a city's
 	/// row to the domestic advisor, if the screen shown closes; a building's
 	/// row to its page.
-	pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
 		let pedia = cx.ui.civilopedia.id;
 		if over_culture_help(x, y) {
-			Civilopedia::open_entry(cx, pedia, STR_GCON_CULTURE, true);
+			Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_CULTURE, true);
 			return;
 		}
 		let Some(region) = region_id_at(cx, id, x, y) else {
@@ -921,18 +924,19 @@ impl CultureAdvisor {
 		if region < ROWS as i32 {
 			// A city: to the domestic advisor, if the one shown closes.
 			let form = advisors(cx);
-			if slot(cx, id, region) == -1 || cx.ui.windows.part::<AdvisorsForm>(form).current == 0 {
+			if slot(cx, id, region) == -1 || cx.ui.windows.part::<AdvisorWindow>(form).current == 0
+			{
 				return;
 			}
-			if !AdvisorsForm::can_close_shown(cx, form) {
+			if !AdvisorWindow::can_close_shown(cx, form) {
 				return;
 			}
-			cx.ui.windows.part_mut::<AdvisorsForm>(form).current = 0;
+			cx.ui.windows.part_mut::<AdvisorWindow>(form).current = 0;
 			if Window::shown(cx, form) == 0 {
 				return;
 			}
-			dispatch::refresh(cx, form);
-			AdvisorsForm::refresh_shown(cx, form);
+			dispatch::redraw(cx, form);
+			AdvisorWindow::refresh_shown(cx, form);
 			return;
 		}
 		let n = region - ROWS as i32;
@@ -944,12 +948,12 @@ impl CultureAdvisor {
 			return;
 		}
 		let kind = civilopedia_kind(cx.gs, building as u32);
-		let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32);
-		Civilopedia::show_entry(cx, pedia, link, true);
+		let link = Civilopedia::entry_index(cx.ui, pedia, building, kind as i32);
+		Civilopedia::view_entry(cx, pedia, link, true);
 	}
 
-	/// `uint8_t may_close()`: where it keeps no art, its pictures deleted.
-	pub fn may_close(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	/// `uint8_t on_advisor_hide()`: where it keeps no art, its pictures deleted.
+	pub fn on_advisor_hide(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		if advisor(cx, id).keeps_art == 0 {
 			if let Some(icons) = advisor_mut(cx, id).view_icons.take() {
 				delete_sprites(cx, &icons);
@@ -964,11 +968,11 @@ impl CultureAdvisor {
 		1
 	}
 
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
 		let before = advisor(cx, id).advisor.mouse_away;
-		Advisor::word_box_move(cx, x, y);
+		AdvisorChild::word_box_move(cx, x, y);
 		let hovered = if over_culture_help(x, y) {
 			set_city_cursor(cx, id);
 			if before != 8 {}
@@ -983,7 +987,7 @@ impl CultureAdvisor {
 				set_city_cursor(cx, id);
 				if region != advisor(cx, id).advisor.mouse_away {}
 			} else if advisor(cx, id).cursor_set != 0 {
-				Window::set_cursor(cx, id, 0x7f00);
+				Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 				advisor_mut(cx, id).cursor_set = 0;
 			}
 			region.unwrap_or(if away != 0 { -1 } else { 0 })
@@ -1055,7 +1059,7 @@ impl CultureAdvisor {
 		if city_at(cx, slot(cx, id, k)).is_none() {
 			return;
 		}
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 		let k = advisor(cx, id).first_city + region;
 		if let Some(city) = city_at(cx, slot(cx, id, k)) {
 			City::zoom_to(&mut cx.rules(), city, 0x74);
@@ -1229,14 +1233,14 @@ impl CultureAdvisor {
 		if p == 32 {
 			return true;
 		}
-		let name = Player::civ_formal_name(&mut cx.rules(), p as i32);
+		let name = Leader::civ_formal_name(&mut cx.rules(), p as i32);
 		param_text(cx, 0, &name);
 		let me = screen_player(cx);
 		let mine = cx.gs.players[me as usize].culture.total;
 		let theirs = cx.gs.players[p as usize].culture.total;
 		let text = culture_compare_text(cx, mine, theirs);
 		param_text(cx, 1, &text);
-		let adjective = Player::civ_adjective(cx.gs, p as i32);
+		let adjective = Leader::civ_adjective(cx.gs, p as i32);
 		param_text(cx, 2, &adjective);
 		true
 	}
@@ -1261,8 +1265,8 @@ impl CultureAdvisor {
 		})
 	}
 
-	/// `int32_t kind()`: the cultural advisor, 4.
-	pub fn kind() -> i32 {
+	/// `int32_t advisor_type()`: the cultural advisor, 4.
+	pub fn advisor_type() -> i32 {
 		4
 	}
 
@@ -1313,7 +1317,7 @@ fn building_entry(gs: &GameState, city: CityRef, b: i32) -> civ3_game::city::Bui
 /// three quarters of it (0x004f8dee), else left. Its `this` is unread.
 pub fn culture_compare_text(cx: &mut UiCx<'_>, mine: i32, theirs: i32) -> Vec<u8> {
 	let form = advisors(cx);
-	let value = &mut cx.ui.windows.part_mut::<AdvisorsForm>(form).mood;
+	let value = &mut cx.ui.windows.part_mut::<AdvisorWindow>(form).mood;
 	// The products wrap, as the original's lea and shl do.
 	if theirs * 4 < mine * 3 {
 		*value = 0;
@@ -1328,7 +1332,7 @@ pub fn culture_compare_text(cx: &mut UiCx<'_>, mine: i32, theirs: i32) -> Vec<u8
 		.to_vec()
 }
 
-// The cultural advisor's words' parameters (AdvisorWords::culture_advice);
+// The cultural advisor's words' parameters (AdvisorAi::parse_cultural_message);
 // each counts what it speaks of and names the one that rand picks (among
 // the count's low 16 bits). Their `this` is the advisor, which they do not
 // read.
@@ -1362,7 +1366,7 @@ fn met_in_game(cx: &UiCx<'_>, p: u32) -> bool {
 		let folder = cx.gs.saved_search_folder.data();
 		i32::from_le_bytes([folder[0x14], folder[0x15], folder[0x16], folder[0x17]])
 	};
-	if cx.gs.game.player_bits & civ3_base::x86::bit(id) == 0 {
+	if cx.gs.game.active_players & civ3_base::x86::bit(id) == 0 {
 		return false;
 	}
 	let mine = &cx.gs.players[me as usize];
@@ -1371,7 +1375,7 @@ fn met_in_game(cx: &UiCx<'_>, p: u32) -> bool {
 	} else {
 		mine.treaties[(p - 32) as usize]
 	};
-	contact & Player::HAS_CONTACT != 0
+	contact & Leader::HAS_CONTACT != 0
 }
 
 /// The buildings a city of the screen player's can build (its query with
@@ -1435,13 +1439,13 @@ fn building_advice(cx: &mut UiCx<'_>, want: impl Fn(&Building) -> bool) -> bool 
 mod tests {
 	use super::*;
 
-	fn date(unit: i32, year: i32, month: i32, week: i32) -> Date {
-		Date {
+	fn date(unit: i32, year: i32, month: i32, week: i32) -> GameDate {
+		GameDate {
 			unit,
 			year,
 			month,
 			week,
-			..Date::default()
+			..GameDate::default()
 		}
 	}
 
@@ -1449,47 +1453,47 @@ mod tests {
 	fn founding_dates_compare() {
 		// Years: a 0 stands for 1.
 		assert!(date_before(
-			&date(Date::YEARS, 0, 0, 0),
-			&date(Date::YEARS, 2, 0, 0)
+			&date(GameDate::YEARS, 0, 0, 0),
+			&date(GameDate::YEARS, 2, 0, 0)
 		));
 		assert!(!date_before(
-			&date(Date::YEARS, 1, 0, 0),
-			&date(Date::YEARS, 0, 0, 0)
+			&date(GameDate::YEARS, 1, 0, 0),
+			&date(GameDate::YEARS, 0, 0, 0)
 		));
 		assert!(culture_date_after(
-			&date(Date::YEARS, 3, 0, 0),
-			&date(Date::YEARS, 0, 0, 0)
+			&date(GameDate::YEARS, 3, 0, 0),
+			&date(GameDate::YEARS, 0, 0, 0)
 		));
 		// Months: the same year takes the month; after accepts equal months.
 		assert!(date_before(
-			&date(Date::MONTHS, 5, 1, 0),
-			&date(Date::MONTHS, 5, 2, 0)
+			&date(GameDate::MONTHS, 5, 1, 0),
+			&date(GameDate::MONTHS, 5, 2, 0)
 		));
 		assert!(!date_before(
-			&date(Date::MONTHS, 5, 2, 0),
-			&date(Date::MONTHS, 5, 2, 0)
+			&date(GameDate::MONTHS, 5, 2, 0),
+			&date(GameDate::MONTHS, 5, 2, 0)
 		));
 		assert!(culture_date_after(
-			&date(Date::MONTHS, 5, 2, 0),
-			&date(Date::MONTHS, 5, 2, 0)
+			&date(GameDate::MONTHS, 5, 2, 0),
+			&date(GameDate::MONTHS, 5, 2, 0)
 		));
 		assert!(!culture_date_after(
-			&date(Date::MONTHS, 5, 1, 0),
-			&date(Date::MONTHS, 5, 2, 0)
+			&date(GameDate::MONTHS, 5, 1, 0),
+			&date(GameDate::MONTHS, 5, 2, 0)
 		));
 		// The month's add of one wraps as the original's.
 		assert!(date_before(
-			&date(Date::MONTHS, 5, i32::MAX, 0),
-			&date(Date::MONTHS, 5, 0, 0)
+			&date(GameDate::MONTHS, 5, i32::MAX, 0),
+			&date(GameDate::MONTHS, 5, 0, 0)
 		));
 		// Weeks: only the year counts before, the week after.
 		assert!(date_before(
-			&date(Date::WEEKS, 5, 0, 9),
-			&date(Date::WEEKS, 5, 0, 1)
+			&date(GameDate::WEEKS, 5, 0, 9),
+			&date(GameDate::WEEKS, 5, 0, 1)
 		));
 		assert!(culture_date_after(
-			&date(Date::WEEKS, 5, 0, 1),
-			&date(Date::WEEKS, 5, 0, 1)
+			&date(GameDate::WEEKS, 5, 0, 1),
+			&date(GameDate::WEEKS, 5, 0, 1)
 		));
 		// Another unit: never.
 		assert!(!date_before(&date(3, 1, 0, 0), &date(3, 2, 0, 0)));

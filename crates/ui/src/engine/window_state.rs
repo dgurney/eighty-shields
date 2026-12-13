@@ -1,8 +1,8 @@
-//! The input and modal windows' fields of the engine's `ui_defaults`
+//! The input and modal windows' fields of the engine's `window_system`
 //! object.
 
 use civ3_base::Fields;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::regions::WindowId;
 
 use crate::state::UiCx;
@@ -55,57 +55,57 @@ civ3_base::pointer_layout!(PressCallback);
 #[save(none)]
 pub struct WindowSystemState {
 	#[hash(skip)]
-	pub tooltip_font: Option<DrawingFontRef>,
+	pub tooltip_font: Option<FontRef>,
 	pub pad0: [u8; 0x10 - 4],
 	/// 0x10
 	pub tooltip_background: u32,
 	pub pad0b: [u8; 0x28 - 0x14],
 	/// 0x28
 	#[hash(skip)]
-	pub moved_over: Option<WindowId>,
+	pub last_mouse_move: Option<WindowId>,
 	pub pad1: [u8; 0x34 - 0x2c],
 	/// 0x34
 	#[hash(skip)]
-	pub after_key: Option<SystemHook>,
+	pub global_input_hook: Option<SystemHook>,
 	#[hash(skip)]
-	pub key_hook: Option<KeyHook>,
+	pub global_key_hook: Option<KeyHook>,
 	#[hash(skip)]
-	pub left_press_callback: Option<PressCallback>,
+	pub global_left_down_hook: Option<PressCallback>,
 	#[hash(skip)]
-	pub right_press_callback: Option<PressCallback>,
+	pub global_right_down_hook: Option<PressCallback>,
 	#[hash(skip)]
-	pub ok_click: Option<SystemHook>,
+	pub global_ok_hook: Option<SystemHook>,
 	#[hash(skip)]
-	pub cancel_click: Option<SystemHook>,
+	pub global_cancel_hook: Option<SystemHook>,
 	#[hash(skip)]
-	pub button_hover: Option<SystemHook>,
+	pub global_passover_hook: Option<SystemHook>,
 	/// 0x50
-	pub pointer_in_frame: u32,
-	pub drag_hit: u32,
+	pub mouse_nonclient: u32,
+	pub tracking_type: u32,
 	#[hash(skip)]
-	pub drag_window: Option<WindowId>,
-	pub drag_x: i32,
-	pub drag_y: i32,
+	pub tracking_window: Option<WindowId>,
+	pub tracking_x: i32,
+	pub tracking_y: i32,
 	/// 0x64
 	#[hash(skip)]
-	pub handling: Option<WindowId>,
+	pub event_window: Option<WindowId>,
 	#[hash(skip)]
-	pub input_holder: Option<WindowId>,
+	pub mouse_capture: Option<WindowId>,
 	#[hash(skip)]
-	pub secondary_input_holder: Option<WindowId>,
+	pub nc_mouse_capture: Option<WindowId>,
 	#[hash(skip)]
-	pub keyboard_focus: Option<WindowId>,
+	pub key_capture: Option<WindowId>,
 	#[hash(skip)]
-	pub current_input_target: Option<WindowId>,
+	pub original_input: Option<WindowId>,
 	#[hash(skip)]
-	pub hovered_window: Option<WindowId>,
+	pub internal_capture: Option<WindowId>,
 	#[hash(skip)]
-	pub secondary_hovered_window: Option<WindowId>,
+	pub nc_internal_capture: Option<WindowId>,
 	/// 0x80
-	pub left_pressed: u32,
-	pub presenting: u32,
+	pub internal_capture_which: u32,
+	pub animation_mode: u32,
 	#[hash(skip)]
-	pub modal_other: Option<WindowId>,
+	pub co_modal: Option<WindowId>,
 	#[hash(skip)]
 	pub modal_window: Option<WindowId>,
 	/// 0x90
@@ -113,5 +113,5 @@ pub struct WindowSystemState {
 	pub pad3: [u8; 4],
 	/// 0x98
 	#[hash(skip)]
-	pub fallback_input: Option<WindowId>,
+	pub default_focus_window: Option<WindowId>,
 }

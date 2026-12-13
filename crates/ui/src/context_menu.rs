@@ -5,14 +5,14 @@ use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::engine::form::{Form, ModalPoll};
+use crate::engine::form::{GraphicWindow, ModalPoll};
 use crate::windows::{ClassId, WindowClass, Windows};
 
 /// The menus' colours (`the_context_menu_colors`, the interface's
 /// `menu_look`).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct ContextMenuColors {
+pub struct PullDownColors {
 	pub background: i32,
 	pub chosen_text: i32,
 	pub disabled_text: i32,
@@ -25,7 +25,7 @@ pub struct ContextMenuColors {
 	pub frame_dark: i32,
 }
 
-impl ContextMenuColors {
+impl PullDownColors {
 	/// Its initial value in the image.
 	pub const INITIAL: Self = Self {
 		background: 247,
@@ -44,7 +44,7 @@ impl ContextMenuColors {
 /// zero in the image.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct ContextMenuSelectionColors {
+pub struct PullDownSelectionColors {
 	pub background: i32,
 	/// 4
 	pub text: i32,
@@ -54,13 +54,13 @@ pub struct ContextMenuSelectionColors {
 /// interface's `menu_item_colors`).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct ContextMenuMarkedColors {
+pub struct PullDownMarkedColors {
 	pub text: i32,
 	/// 4
 	pub shadow: i32,
 }
 
-impl ContextMenuMarkedColors {
+impl PullDownMarkedColors {
 	/// Its initial value in the image.
 	pub const INITIAL: Self = Self {
 		text: 249,
@@ -131,35 +131,35 @@ impl Default for MenuItem {
 /// drawing hook ((menu), 0x21b0), which it copies from `menu_hooks`: nothing
 /// sets those, so no hook can be one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContextMenuItemDrawHook {}
-civ3_base::pointer_layout!(ContextMenuItemDrawHook);
+pub enum PullDownItemDrawHook {}
+civ3_base::pointer_layout!(PullDownItemDrawHook);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContextMenuDrawHook {}
-civ3_base::pointer_layout!(ContextMenuDrawHook);
+pub enum PullDownDrawHook {}
+civ3_base::pointer_layout!(PullDownDrawHook);
 
 /// The menus' drawing hooks (`context_menu_draw_hooks`, the interface's
 /// `menu_hooks`), which nothing sets.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct ContextMenuDrawHooks {
+pub struct PullDownDrawHooks {
 	#[hash(skip)]
-	pub item: Option<ContextMenuItemDrawHook>,
+	pub item: Option<PullDownItemDrawHook>,
 	#[hash(skip)]
-	pub menu: Option<ContextMenuDrawHook>,
+	pub menu: Option<PullDownDrawHook>,
 }
 
 /// A menu's hook of a chosen item (0x2180, cdecl (item, menu)), by its
 /// original function: the right-click menu's "More" item, which pages it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContextMenuHook {
-	ContextMenuMore,
+pub enum PullDownHook {
+	PullDownMore,
 }
-civ3_base::pointer_layout!(ContextMenuHook);
+civ3_base::pointer_layout!(PullDownHook);
 
-impl ContextMenuHook {
+impl PullDownHook {
 	pub const fn address(self) -> u32 {
 		match self {
-			ContextMenuHook::ContextMenuMore => civ3_base::symbols::functions::CONTEXT_MENU_MORE,
+			PullDownHook::PullDownMore => civ3_base::symbols::functions::PULLDOWN_SPECIAL_CALLBACK,
 		}
 	}
 }
@@ -167,31 +167,32 @@ impl ContextMenuHook {
 /// The menu bar whose title opens a menu (0x2198): no caller gives one, so
 /// no menu has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContextMenuOwner {}
-civ3_base::pointer_layout!(ContextMenuOwner);
+pub enum PullDownOwner {}
+civ3_base::pointer_layout!(PullDownOwner);
 
-/// `civ3::ContextMenu` (vtable context_menu_vtable, 0x00671ac0; its
-/// surface's context_menu_surface_vtable, 0x00671aac): the modal right-click
+/// `PullDown` (vtable pull_down_vtable, 0x00671ac0; its
+/// surface's pull_down_surface_vtable, 0x00671aac): the modal right-click
 /// or drop-down menu (constructor 0x00619c10).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct ContextMenu {
+pub struct PullDown {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, `FROM_RIGHT`
 	pub style: u32,
 	/// 0x0578, 0x100 of them
 	#[hash(skip)]
 	pub items: Vec<MenuItem>,
-	/// 0x2178
+	/// 0x2178, just past the 256 items. PullDown::delete_all and close
+	/// clear this word separately from the item and row counts.
 	#[layout(offset = 0x2178)]
-	pub unknown_2178: i32,
-	/// 0x217c, the modal loop's poll, which run_at passes on
+	pub reserved: i32,
+	/// 0x217c, the modal loop's poll, which show passes on
 	#[hash(skip)]
 	pub poll: Option<ModalPoll>,
 	/// 0x2180, cdecl (item, menu)
 	#[hash(skip)]
-	pub hook: Option<ContextMenuHook>,
+	pub hook: Option<PullDownHook>,
 	/// 0x2184, the slots in use (separators among them)
 	pub count: i32,
 	/// 0x2188
@@ -205,7 +206,7 @@ pub struct ContextMenu {
 	/// 0x2198, the menu bar whose title opened it, or null (no caller gives
 	/// one)
 	#[hash(skip)]
-	pub owner: Option<ContextMenuOwner>,
+	pub owner: Option<PullDownOwner>,
 	/// 0x219c, needs its layout
 	pub dirty: u8,
 	pub pad3: [u8; 3],
@@ -215,18 +216,18 @@ pub struct ContextMenu {
 	pub icon_scale: i32,
 	/// 0x21ac, cdecl, from menu_hooks
 	#[hash(skip)]
-	pub item_hook: Option<ContextMenuItemDrawHook>,
+	pub item_hook: Option<PullDownItemDrawHook>,
 	/// 0x21b0
 	#[hash(skip)]
-	pub draw_hook: Option<ContextMenuDrawHook>,
+	pub draw_hook: Option<PullDownDrawHook>,
 }
 
-impl ContextMenu {
+impl PullDown {
 	pub const SIZE: u32 = 0x21b4;
 	pub const CAPACITY: i32 = 0x100;
 	pub const FROM_RIGHT: u32 = 0x2;
 
-	// ContextMenu::Error
+	// PullDown::Error
 	pub const OK: i32 = 0;
 	pub const FULL: i32 = 1;
 	pub const BAD_ARGUMENT: i32 = 3;
@@ -236,13 +237,13 @@ impl ContextMenu {
 	pub const OUT_OF_RANGE: i32 = 0x1b;
 }
 
-impl WindowClass for ContextMenu {
-	const CLASS: ClassId = ClassId::ContextMenu;
+impl WindowClass for PullDown {
+	const CLASS: ClassId = ClassId::PullDown;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			// The zero-filled items, which the constructor clears.
-			items: (0..ContextMenu::CAPACITY)
+			items: (0..PullDown::CAPACITY)
 				.map(|_| MenuItem {
 					id: 0,
 					..MenuItem::default()

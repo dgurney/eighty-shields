@@ -1,16 +1,16 @@
 //! The city cases that drive the interface, which the game's rule tests
 //! leave to these: starvation, whose worked tiles the case toggles as the
-//! city screen does (ui::city_toggle_tile), and a colony's route, which the
-//! main screen orders (MainScreen::unit_target).
+//! city screen does (city_tile_in_radius_clicked), and a colony's route, which the
+//! main screen orders (Console::set_road_or_colony_to).
 
 use civ3_game::city::{City, CityRef, find_citizen};
-use civ3_game::map::Map;
-use civ3_game::player::Player;
+use civ3_game::map::Civ3World;
+use civ3_game::player::Leader;
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::unit::Unit;
-use civ3_ui::city::city_citizens::city_toggle_tile;
-use civ3_ui::main_screen::MainScreen;
+use civ3_ui::city::city_citizens::city_tile_in_radius_clicked;
+use civ3_ui::main_screen::Console;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
@@ -39,7 +39,7 @@ fn test_starvation(h: &mut Harness) {
 		);
 		let city = city.unwrap();
 		// Clicking a worked tile while the governor is disabled creates a
-		// specialist and recomputes food (city_toggle_tile, 0x004bb950).
+		// specialist and recomputes food (city_tile_in_radius_clicked, 0x004bb950).
 		let governor = h.gs.cities[city].governor & !1u32;
 		h.gs.cities[city].set_governor(governor);
 		let stored = h.gs.cities[city].food;
@@ -52,7 +52,7 @@ fn test_starvation(h: &mut Harness) {
 			let Some(tile) = tile else {
 				continue;
 			};
-			city_toggle_tile(&mut h.ui_cx(), city, i32::from(tile));
+			city_tile_in_radius_clicked(&mut h.ui_cx(), city, i32::from(tile));
 			let surplus = h.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 			if surplus < 0 && stored + surplus <= 0 {
 				break;
@@ -69,7 +69,7 @@ fn test_starvation(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		// Growth adds this turn's surplus before testing for starvation
 		// (city_grow, 0x004b2030).
-		City::grow(&mut h.cx(), city);
+		City::base_growth(&mut h.cx(), city);
 		let c = &h.gs.cities[city];
 		let r = Record::new()
 			.add("city", city_name(&h.gs, city))
@@ -110,24 +110,24 @@ fn test_colony_orders(h: &mut Harness) {
 					&& scenario::unit_type(&h.gs, u.r#type).name.view() == b"Worker"
 			});
 		h.require(
-			builder.is_some() && Map::colony_blocked(&h.gs, to_x, to_y, rome) == 0,
+			builder.is_some() && Civ3World::colony_blocked(&h.gs, to_x, to_y, rome) == 0,
 			"Rome has a worker on a legal colony site",
 		);
 		let builder = builder.unwrap();
 		// The debug unit creator uses this spawn (0x004e6cb0).
 		let r#type = h.gs.units[builder].r#type;
 		let worker =
-			Player::spawn_unit(&mut h.cx(), rome, r#type, from_x, from_y, -1, -1, 0, 0, -1);
+			Leader::spawn_unit(&mut h.cx(), rome, r#type, from_x, from_y, -1, -1, 0, 0, -1);
 		h.require(
 			worker.is_some(),
 			"Another worker starts next to the resource",
 		);
 		let worker = worker.unwrap();
 		// The main screen sets a colony route to another tile (0x004e3100).
-		let _main = h.ui.main_screen.id;
-		MainScreen::unit_target(&mut h.ui_cx(), worker, to_x, to_y, Unit::COLONY);
+		let _main = h.ui.console.id;
+		Console::set_road_or_colony_to(&mut h.ui_cx(), worker, to_x, to_y, Unit::COLONY);
 		h.require(
-			h.gs.units[worker].state == Unit::COLONY,
+			h.gs.units[worker].orders == Unit::COLONY,
 			"The second worker has the colony route order",
 		);
 		if blocked {
@@ -135,7 +135,7 @@ fn test_colony_orders(h: &mut Harness) {
 		}
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		Unit::colony_turn(&mut h.cx(), worker);
+		Unit::ai_do_colony_to(&mut h.cx(), worker);
 		let w = &h.gs.units[worker];
 		let r = Record::new()
 			.add("from_x", from_x)
@@ -144,7 +144,7 @@ fn test_colony_orders(h: &mut Harness) {
 			.add("to_y", to_y)
 			.add("x", w.x)
 			.add("y", w.y)
-			.add("state", w.state)
+			.add("state", w.orders)
 			.add("job", w.job)
 			.add("colony", h.gs.tiles[target].has_colony())
 			.hex("rng", h.game_rng())
@@ -161,6 +161,11 @@ fn test_colony_orders(h: &mut Harness) {
 }
 
 pub const TESTS: &[TestEntry] = &[
-	rule_test!("city", "unit_colony_turn", "0x004620d0", test_colony_orders),
+	rule_test!(
+		"city",
+		"unit_ai_do_colony_to",
+		"0x004620d0",
+		test_colony_orders
+	),
 	rule_test!("city", "city_grow", "0x004b2030", test_starvation),
 ];

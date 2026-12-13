@@ -6,7 +6,7 @@ use crate::hash::{Class, Hasher, Overrides, Visit};
 use crate::{Arena, Fields, FixedString, Handle, Vtable};
 
 struct Block;
-struct IdItem;
+struct TrashItem;
 
 #[derive(Fields)]
 struct DataIO {
@@ -23,10 +23,10 @@ struct DataIO {
 }
 
 #[derive(Fields)]
-struct IdSlot {
+struct TrashSlot {
 	next_free: i32,
 	#[hash(reference)]
-	item: Option<Handle<IdItem>>,
+	item: Option<Handle<TrashItem>>,
 }
 
 #[derive(Fields)]
@@ -56,30 +56,30 @@ struct IntVector {
 
 #[derive(Fields)]
 #[save(none)]
-struct UnitEscorters {
+struct IdList {
 	io: DataIO,
-	unknown_1c: i32,
+	list_header: i32,
 	count: i32,
 	ids: IntVector,
 }
 
 #[derive(Fields)]
 struct GovernmentRelation {
-	unknown_0: i32,
+	legacy_can_bribe: i32,
 	bribery_modifier: i32,
 	resistance_modifier: i32,
 }
 
 #[derive(Fields)]
 #[save(none)]
-struct Government {
+struct GovernmentType {
 	vtable: Vtable,
 	relations_borrowed: u32,
 	unread: u32,
 	is_default: i32,
 	is_transition: i32,
 	requires_maintenance: i32,
-	unknown_18: i32,
+	legacy_flag: i32,
 	tile_penalty: i32,
 	trade_bonus: i32,
 	xenophobic: i32,
@@ -102,7 +102,7 @@ struct Government {
 	required_tech: i32,
 	rate_cap: i32,
 	worker_rate: i32,
-	unknown_1c4: [i32; 3],
+	legacy_values: [i32; 3],
 	free_units: i32,
 	free_units_per_town: i32,
 	free_units_per_city: i32,
@@ -113,7 +113,7 @@ struct Government {
 
 // The class's walk: the listed fields but the relations, then the
 // relations.
-impl Visit for Government {
+impl Visit for GovernmentType {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -146,8 +146,8 @@ fn layouts_match_original_offsets() {
 		]
 	);
 	assert_eq!(DataIO::LAYOUT.size, 0x1c);
-	assert_eq!(offsets::<IdSlot>(), [("next_free", 0), ("item", 4)]);
-	assert_eq!(IdSlot::LAYOUT.size, 8);
+	assert_eq!(offsets::<TrashSlot>(), [("next_free", 0), ("item", 4)]);
+	assert_eq!(TrashSlot::LAYOUT.size, 8);
 	assert_eq!(
 		offsets::<SaveHeader>(),
 		[
@@ -173,17 +173,17 @@ fn layouts_match_original_offsets() {
 	);
 	assert_eq!(IntVector::LAYOUT.size, 0x10);
 	assert_eq!(
-		offsets::<UnitEscorters>(),
+		offsets::<IdList>(),
 		[
 			("io", 0x0),
-			("unknown_1c", 0x1c),
+			("list_header", 0x1c),
 			("count", 0x20),
 			("ids", 0x24)
 		]
 	);
-	assert_eq!(UnitEscorters::LAYOUT.size, 0x34);
+	assert_eq!(IdList::LAYOUT.size, 0x34);
 	assert_eq!(
-		offsets::<Government>(),
+		offsets::<GovernmentType>(),
 		[
 			("vtable", 0x0),
 			("relations_borrowed", 0x4),
@@ -191,7 +191,7 @@ fn layouts_match_original_offsets() {
 			("is_default", 0xc),
 			("is_transition", 0x10),
 			("requires_maintenance", 0x14),
-			("unknown_18", 0x18),
+			("legacy_flag", 0x18),
 			("tile_penalty", 0x1c),
 			("trade_bonus", 0x20),
 			("xenophobic", 0x24),
@@ -213,7 +213,7 @@ fn layouts_match_original_offsets() {
 			("required_tech", 0x1b8),
 			("rate_cap", 0x1bc),
 			("worker_rate", 0x1c0),
-			("unknown_1c4", 0x1c4),
+			("legacy_values", 0x1c4),
 			("free_units", 0x1d0),
 			("free_units_per_town", 0x1d4),
 			("free_units_per_city", 0x1d8),
@@ -222,21 +222,21 @@ fn layouts_match_original_offsets() {
 			("war_weariness", 0x1e4),
 		]
 	);
-	assert_eq!(Government::LAYOUT.size, 0x1e8);
+	assert_eq!(GovernmentType::LAYOUT.size, 0x1e8);
 	assert_eq!(GovernmentRelation::LAYOUT.size, 0x0c);
 }
 
 #[test]
 fn paths_reach_fields_and_elements() {
-	assert_eq!(original_offset!(UnitEscorters, "io.fourcc"), 0x8);
-	assert_eq!(original_offset!(UnitEscorters, "ids.last"), 0x2c);
+	assert_eq!(original_offset!(IdList, "io.fourcc"), 0x8);
+	assert_eq!(original_offset!(IdList, "ids.last"), 0x2c);
 	assert_eq!(
-		original_offset!(Government, "ruler_titles[2][1]"),
+		original_offset!(GovernmentType, "ruler_titles[2][1]"),
 		0x8c + 2 * 64 + 32
 	);
-	assert_eq!(original_offset!(Government, "unknown_1c4[2]"), 0x1cc);
+	assert_eq!(original_offset!(GovernmentType, "legacy_values[2]"), 0x1cc);
 	assert_eq!(original_offset!(SaveHeader, "guid[15]"), 0x1d);
-	let (offset, layout) = locate(&Government::LAYOUT, "ruler_titles[3]");
+	let (offset, layout) = locate(&GovernmentType::LAYOUT, "ruler_titles[3]");
 	assert_eq!((offset, layout.size), (0x8c + 3 * 64, 64));
 	for bad in [
 		"nothing",
@@ -247,7 +247,7 @@ fn paths_reach_fields_and_elements() {
 		"ruler_titles[1",
 	] {
 		assert!(
-			std::panic::catch_unwind(|| locate(&Government::LAYOUT, bad)).is_err(),
+			std::panic::catch_unwind(|| locate(&GovernmentType::LAYOUT, bad)).is_err(),
 			"{bad}"
 		);
 	}
@@ -325,7 +325,7 @@ fn dump(walk: impl FnOnce(&mut Hasher<'_>)) -> String {
 fn walks_by_field_class() {
 	let mut blocks = Arena::new();
 	let block = blocks.insert(Block);
-	let escorters = UnitEscorters {
+	let protectors = IdList {
 		io: DataIO {
 			vtable: Vtable::new(crate::symbols::globals::DATAIO_VTABLE),
 			last_error: 77,
@@ -335,7 +335,7 @@ fn walks_by_field_class() {
 			block_begin: Some(block),
 			block_end: None,
 		},
-		unknown_1c: 1,
+		list_header: 1,
 		count: -1,
 		ids: IntVector {
 			allocator: 0,
@@ -346,23 +346,23 @@ fn walks_by_field_class() {
 	};
 	let text = dump(|h| {
 		h.object(crate::hash::ObjectKey::of(block), "block", -1, 3);
-		h.field("escorters", &escorters);
+		h.field("protectors", &protectors);
 	});
 	assert_eq!(
 		text,
-		"escorters.io.vtable = 0x668f48\n\
-		 escorters.io.fourcc = 0x54435345\n\
-		 escorters.io.size = 8\n\
-		 escorters.io.reserved = 0\n\
-		 escorters.io.block_begin = block[3]+0\n\
-		 escorters.io.block_end = null\n\
-		 escorters.unknown_1c = 1\n\
-		 escorters.count = -1\n"
+		"protectors.io.vtable = 0x668f48\n\
+		 protectors.io.fourcc = 0x54435345\n\
+		 protectors.io.size = 8\n\
+		 protectors.io.reserved = 0\n\
+		 protectors.io.block_begin = block[3]+0\n\
+		 protectors.io.block_end = null\n\
+		 protectors.list_header = 1\n\
+		 protectors.count = -1\n"
 	);
 	// A hand-written walk's overrides: the block's ends by presence only.
 	let text = dump(|h| {
 		h.fields_with(
-			&escorters.io,
+			&protectors.io,
 			&Overrides {
 				skip: &["vtable", "fourcc"],
 				presence: &["block_begin", "block_end"],
@@ -376,7 +376,7 @@ fn walks_by_field_class() {
 	assert!(
 		std::panic::catch_unwind(|| {
 			Hasher::new().fields_with(
-				&escorters.io,
+				&protectors.io,
 				&Overrides {
 					skip: &[],
 					presence: &["size"],
@@ -387,14 +387,14 @@ fn walks_by_field_class() {
 	);
 	assert_eq!(Overrides::NONE.class("x", Class::Skip), Class::Skip);
 
-	let mut government = Government {
+	let mut government = GovernmentType {
 		vtable: Vtable::NONE,
 		relations_borrowed: 0,
 		unread: 0,
 		is_default: 0,
 		is_transition: 0,
 		requires_maintenance: 0,
-		unknown_18: 0,
+		legacy_flag: 0,
 		tile_penalty: 0,
 		trade_bonus: 0,
 		xenophobic: 0,
@@ -407,7 +407,7 @@ fn walks_by_field_class() {
 		diplomat_level: 0,
 		spy_level: 0,
 		relations: Some(Box::new([GovernmentRelation {
-			unknown_0: 5,
+			legacy_can_bribe: 5,
 			bribery_modifier: 6,
 			resistance_modifier: 7,
 		}])),
@@ -420,7 +420,7 @@ fn walks_by_field_class() {
 		required_tech: 0,
 		rate_cap: 0,
 		worker_rate: 0,
-		unknown_1c4: [0; 3],
+		legacy_values: [0; 3],
 		free_units: 0,
 		free_units_per_town: 0,
 		free_units_per_city: 0,
@@ -438,7 +438,7 @@ fn walks_by_field_class() {
 	assert_eq!(
 		&lines[lines.len() - 3..],
 		[
-			"govt.relations[0].unknown_0 = 5",
+			"govt.relations[0].legacy_can_bribe = 5",
 			"govt.relations[0].bribery_modifier = 6",
 			"govt.relations[0].resistance_modifier = 7"
 		]

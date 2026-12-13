@@ -35,12 +35,12 @@ fn shift_entry(q: &mut Queues, i: u32) {
 	move_up(&mut q.kind, i);
 	move_up(&mut q.player, i);
 	move_up(&mut q.played, i);
-	move_up(&mut q.flag_b, i);
+	move_up(&mut q.reset_or_interceptor_won, i);
 	move_up(&mut q.by, i);
 	move_up(&mut q.facing, i);
-	move_up(&mut q.byte_38268, i);
+	move_up(&mut q.auto_bombard, i);
 	move_up(&mut q.time, i);
-	move_up(&mut q.other, i);
+	move_up(&mut q.bomber, i);
 }
 
 fn shift_move(q: &mut Queues, i: u32) {
@@ -58,43 +58,52 @@ fn shift_move(q: &mut Queues, i: u32) {
 /// time: before the first entry not yet started that is later, else after the
 /// last of those queued (one with a time). The arrays but one move up past it,
 /// and it is written in all of them.
-/// The capture's death of the last unit has the entry's dword apart, the
+/// The capture's death of the last unit has the entry's action, the
 /// attacker's id and the direction it faces set (2, the id, the direction):
 /// the others leave all three -1 (`!0`). The attacker's advance's fortifying
-/// of the defender sets the entry's byte at 0x1e268 (flag_b), the others clear
-/// it.
+/// of the defender requests a return to idle after playback.
 pub fn queue_animation(
 	gs: &mut GameState,
 	unit: i32,
 	kind: i32,
 	player: i32,
 	time: u32,
-	apart: u32,
+	action: u32,
 	by: u32,
 	facing: u32,
-	flag_b: u8,
+	reset_or_interceptor_won: u8,
 ) {
 	queue_entry(
-		gs, unit, kind, player, flag_b, apart, by, facing, 0, time, !0,
+		gs,
+		unit,
+		kind,
+		player,
+		reset_or_interceptor_won,
+		action,
+		by,
+		facing,
+		0,
+		time,
+		!0,
 	);
 }
 
-/// The same of every field of the entry, as mp_queue_animation (0x0046b9f0)
-/// takes them: the byte at 0x38268 (flag_c) and the last dword too.
+/// The full entry point (mp_queue_animation, 0x0046b9f0) also carries
+/// the auto-bombard flag and the intercepted bomber's ID.
 pub fn queue_entry(
 	gs: &mut GameState,
 	unit: i32,
 	kind: i32,
 	player: i32,
-	flag_b: u8,
-	apart: u32,
+	reset_or_interceptor_won: u8,
+	action: u32,
 	by: u32,
 	facing: u32,
-	flag_c: u8,
+	auto_bombard: u8,
 	time: u32,
-	last: u32,
+	bomber: u32,
 ) {
-	let q = &mut gs.mp_object.animation_queues;
+	let q = &mut gs.mp_peer.animation_queues;
 	let count = queued(&q.time);
 	let i = (0..count)
 		.position(|k| q.started[k] == 0 && time < q.time[k])
@@ -107,13 +116,13 @@ pub fn queue_entry(
 	put(&mut q.kind, i, kind);
 	put(&mut q.player, i, player);
 	put(&mut q.played, i, 0);
-	put(&mut q.flag_b, i, flag_b);
-	put(&mut q.action, i, apart as i32);
+	put(&mut q.reset_or_interceptor_won, i, reset_or_interceptor_won);
+	put(&mut q.action, i, action as i32);
 	put(&mut q.by, i, by as i32);
 	put(&mut q.facing, i, facing as i32);
-	put(&mut q.byte_38268, i, flag_c);
+	put(&mut q.auto_bombard, i, auto_bombard);
 	put(&mut q.time, i, time);
-	put(&mut q.other, i, last as i32);
+	put(&mut q.bomber, i, bomber as i32);
 }
 
 /// Queues a unit's move from (x, y) to the neighbour `step` (map_neighbor_index's)
@@ -130,7 +139,7 @@ pub fn queue_move(
 	direction: u8,
 	time: u32,
 ) {
-	let q = &mut gs.mp_object.animation_queues;
+	let q = &mut gs.mp_peer.animation_queues;
 	let count = queued(&q.move_time);
 	let later = (0..count).position(|k| q.move_time[k] != 0 && time < q.move_time[k]);
 	if let Some(i) = later {
@@ -157,21 +166,19 @@ pub fn queue_move(
 /// Whether the queue of moves holds an entry of the unit of an id, as the
 /// unit's move asks: all of its 0x2000 entries, used or not.
 pub fn move_queued(gs: &GameState, unit: i32) -> bool {
-	gs.mp_object.animation_queues.move_unit.contains(&unit)
+	gs.mp_peer.animation_queues.move_unit.contains(&unit)
 }
 
 /// The same of the queue of animations.
 pub fn animation_queued(gs: &GameState, unit: i32) -> bool {
-	gs.mp_object.animation_queues.unit.contains(&unit)
+	gs.mp_peer.animation_queues.unit.contains(&unit)
 }
 
-/// Every entry of the unit of an id in both queues emptied (mp_forget_unit,
-/// 0x0046be70): the ids, players and the dwords of what they do -1, the rest
-/// 0, as the queues' reset leaves them, but for the animations' started
-/// bytes, their byte at 0x38268 and last dword, and the queue of moves'
-/// changed byte, which it leaves.
-pub fn forget_unit(gs: &mut GameState, unit: i32) {
-	let q = &mut gs.mp_object.animation_queues;
+/// Remove this unit's entries from both queues (mp_forget_unit, 0x0046be70).
+/// Unlike a full reset, this preserves the animation's started and auto-bombard
+/// flags and the move queue's changed flag. Both paths preserve bomber IDs.
+pub fn clean_unit_for_animation_queue(gs: &mut GameState, unit: i32) {
+	let q = &mut gs.mp_peer.animation_queues;
 	for i in 0..QUEUE_ENTRIES {
 		if q.unit[i] == unit {
 			q.unit[i] = -1;
@@ -182,7 +189,7 @@ pub fn forget_unit(gs: &mut GameState, unit: i32) {
 			q.facing[i] = -1;
 			q.time[i] = 0;
 			q.played[i] = 0;
-			q.flag_b[i] = 0;
+			q.reset_or_interceptor_won[i] = 0;
 		}
 		if q.move_unit[i] == unit {
 			q.move_unit[i] = -1;
@@ -199,9 +206,9 @@ pub fn forget_unit(gs: &mut GameState, unit: i32) {
 
 /// Both queues emptied, as mp_reset (0x00468570..0x004685ff) clears them:
 /// the moves' changed byte, then every entry's fields, the ids, players,
-/// places and directions -1 and the rest 0, but the animations' last dword.
+/// places, and directions -1 and the rest 0, except for the bomber IDs.
 pub fn reset_queues(gs: &mut GameState) {
-	let q = &mut gs.mp_object.animation_queues;
+	let q = &mut gs.mp_peer.animation_queues;
 	q.moves_changed = 0;
 	q.unit.fill(-1);
 	q.kind.fill(0);
@@ -218,8 +225,8 @@ pub fn reset_queues(gs: &mut GameState) {
 	q.started.fill(0);
 	q.move_started.fill(0);
 	q.played.fill(0);
-	q.flag_b.fill(0);
-	q.byte_38268.fill(0);
+	q.reset_or_interceptor_won.fill(0);
+	q.auto_bombard.fill(0);
 	q.move_follow.fill(0);
 	q.move_fast.fill(0);
 	q.move_done.fill(0);
@@ -238,14 +245,14 @@ mod tests {
 		queue_animation(&mut gs, 1, 6, 0, 100, !0, !0, !0, 0);
 		queue_animation(&mut gs, 2, 6, 0, 300, !0, !0, !0, 0);
 		queue_animation(&mut gs, 3, 7, 1, 200, 2, 9, 4, 1);
-		let q = &gs.mp_object.animation_queues;
+		let q = &gs.mp_peer.animation_queues;
 		assert_eq!(&q.unit[..4], &[1, 3, 2, -1]);
 		assert_eq!(&q.time[..4], &[100, 200, 300, 0]);
-		assert_eq!(&q.flag_b[..3], &[0, 1, 0]);
+		assert_eq!(&q.reset_or_interceptor_won[..3], &[0, 1, 0]);
 		// The action is written but not moved up.
 		assert_eq!(&q.action[..3], &[-1, 2, -1]);
 		assert!(animation_queued(&gs, 3));
-		forget_unit(&mut gs, 3);
+		clean_unit_for_animation_queue(&mut gs, 3);
 		assert!(!animation_queued(&gs, 3));
 	}
 
@@ -257,7 +264,7 @@ mod tests {
 		queue_move(&mut gs, 1, 0, 0, 1, 3, 100);
 		queue_move(&mut gs, 2, 0, 0, 1, 3, 300);
 		queue_move(&mut gs, 3, 0, 0, 1, 3, 200);
-		let q = &gs.mp_object.animation_queues;
+		let q = &gs.mp_peer.animation_queues;
 		assert_eq!(&q.move_unit[..4], &[1, 3, 2, -1]);
 		assert_eq!(q.moves_changed, 1);
 		assert!(move_queued(&gs, 2));
@@ -279,12 +286,12 @@ mod tests {
 		check_tail!(time, 6, 0);
 		check_tail!(started, 6, 0);
 		check_tail!(played, 0, 0);
-		check_tail!(flag_b, 6, 0);
+		check_tail!(reset_or_interceptor_won, 6, 0);
 		check_tail!(action, 6, -1);
 		check_tail!(by, 6, -1);
 		check_tail!(facing, 6, -1);
-		check_tail!(byte_38268, 6, 0);
-		check_tail!(other, 6, 0);
+		check_tail!(auto_bombard, 6, 0);
+		check_tail!(bomber, 6, 0);
 		check_tail!(move_unit, 4, -1);
 		check_tail!(move_x, 4, -1);
 		check_tail!(move_y, 4, -1);
@@ -307,29 +314,29 @@ mod tests {
 		queue_animation(&mut gs, 1, 6, 0, 100, !0, !0, !0, 0);
 		queue_animation(&mut gs, 2, 3, 1, 300, 2, 9, 4, 1);
 		queue_animation(&mut gs, 3, 7, -1, 200, !0, !0, !0, 0);
-		gs.mp_object.animation_queues.started[0] = 1;
+		gs.mp_peer.animation_queues.started[0] = 1;
 		queue_entry(&mut gs, 4, 10, 2, 1, 5, 6, 7, 1, 50, 8);
 		queue_animation(&mut gs, 5, 1, 3, 300, !0, !0, !0, 0);
 		queue_animation(&mut gs, 6, 1, 3, 250, !0, !0, !0, 0);
 		queue_move(&mut gs, 1, 3, 4, 2, 5, 100);
 		queue_move(&mut gs, 2, 5, 6, 3, 1, 300);
 		queue_move(&mut gs, 3, 7, 8, 4, 0, 200);
-		gs.mp_object.animation_queues.move_time[1] = 0;
+		gs.mp_peer.animation_queues.move_time[1] = 0;
 		queue_move(&mut gs, 4, 9, 10, 5, 2, 150);
 		queue_move(&mut gs, 5, 1, 1, 6, 3, 50);
 
-		let q = &gs.mp_object.animation_queues;
+		let q = &gs.mp_peer.animation_queues;
 		assert_eq!(&q.unit[..7], &[1, 4, 3, 6, 2, 5, -1]);
 		assert_eq!(&q.kind[..6], &[6, 10, 7, 1, 3, 1]);
 		assert_eq!(&q.player[..6], &[0, 2, -1, 3, 1, 3]);
 		assert_eq!(&q.time[..7], &[100, 50, 200, 250, 300, 300, 0]);
 		assert_eq!(&q.started[..6], &[1, 0, 0, 0, 0, 0]);
-		assert_eq!(&q.flag_b[..6], &[0, 1, 0, 0, 1, 0]);
+		assert_eq!(&q.reset_or_interceptor_won[..6], &[0, 1, 0, 0, 1, 0]);
 		assert_eq!(&q.action[..6], &[-1, 5, -1, -1, -1, -1]);
 		assert_eq!(&q.by[..6], &[-1, 6, -1, -1, 9, -1]);
 		assert_eq!(&q.facing[..6], &[-1, 7, -1, -1, 4, -1]);
-		assert_eq!(&q.byte_38268[..6], &[0, 1, 0, 0, 0, 0]);
-		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
+		assert_eq!(&q.auto_bombard[..6], &[0, 1, 0, 0, 0, 0]);
+		assert_eq!(&q.bomber[..6], &[-1, 8, -1, -1, -1, -1]);
 		assert_eq!(&q.move_unit[..5], &[5, 1, 4, 2, -1]);
 		assert_eq!(&q.move_x[..4], &[1, 3, 9, 5]);
 		assert_eq!(&q.move_y[..4], &[1, 4, 10, 6]);
@@ -339,9 +346,9 @@ mod tests {
 		check_unused_slots(q);
 		assert_eq!(q.moves_changed, 1);
 
-		forget_unit(&mut gs, 3);
-		forget_unit(&mut gs, 1);
-		let q = &gs.mp_object.animation_queues;
+		clean_unit_for_animation_queue(&mut gs, 3);
+		clean_unit_for_animation_queue(&mut gs, 1);
+		let q = &gs.mp_peer.animation_queues;
 		assert_eq!(&q.unit[..6], &[-1, 4, -1, 6, 2, 5]);
 		assert_eq!(&q.kind[..6], &[0, 10, 0, 1, 3, 1]);
 		assert_eq!(&q.player[..6], &[-1, 2, -1, 3, 1, 3]);
@@ -354,11 +361,11 @@ mod tests {
 		assert_eq!(&q.move_step[..4], &[6, 0, 5, 3]);
 		assert_eq!(&q.move_time[..4], &[50, 0, 150, 300]);
 		assert_eq!(&q.move_follow[..4], &[3, 0, 2, 1]);
-		assert_eq!(&q.flag_b[..6], &[0, 1, 0, 0, 1, 0]);
+		assert_eq!(&q.reset_or_interceptor_won[..6], &[0, 1, 0, 0, 1, 0]);
 		assert_eq!(&q.by[..6], &[-1, 6, -1, -1, 9, -1]);
 		assert_eq!(&q.facing[..6], &[-1, 7, -1, -1, 4, -1]);
-		assert_eq!(&q.byte_38268[..6], &[0, 1, 0, 0, 0, 0]);
-		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
+		assert_eq!(&q.auto_bombard[..6], &[0, 1, 0, 0, 0, 0]);
+		assert_eq!(&q.bomber[..6], &[-1, 8, -1, -1, -1, -1]);
 		assert_eq!(q.moves_changed, 1);
 		check_unused_slots(q);
 		assert_eq!(
@@ -372,7 +379,7 @@ mod tests {
 		);
 
 		reset_queues(&mut gs);
-		let q = &gs.mp_object.animation_queues;
+		let q = &gs.mp_peer.animation_queues;
 		assert!(q.unit.iter().all(|&v| v == -1));
 		assert!(q.kind.iter().all(|&v| v == 0));
 		assert!(q.player.iter().all(|&v| v == -1));
@@ -382,8 +389,8 @@ mod tests {
 		assert!(q.time.iter().all(|&v| v == 0));
 		assert!(q.started.iter().all(|&v| v == 0));
 		assert!(q.played.iter().all(|&v| v == 0));
-		assert!(q.flag_b.iter().all(|&v| v == 0));
-		assert!(q.byte_38268.iter().all(|&v| v == 0));
+		assert!(q.reset_or_interceptor_won.iter().all(|&v| v == 0));
+		assert!(q.auto_bombard.iter().all(|&v| v == 0));
 		assert!(q.move_unit.iter().all(|&v| v == -1));
 		assert!(q.move_x.iter().all(|&v| v == -1));
 		assert!(q.move_y.iter().all(|&v| v == -1));
@@ -394,8 +401,8 @@ mod tests {
 		assert!(q.move_fast.iter().all(|&v| v == 0));
 		assert!(q.move_done.iter().all(|&v| v == 0));
 		assert_eq!(q.moves_changed, 0);
-		assert!(q.other[6..].iter().all(|&v| v == 0));
-		assert_eq!(&q.other[..6], &[-1, 8, -1, -1, -1, -1]);
+		assert!(q.bomber[6..].iter().all(|&v| v == 0));
+		assert_eq!(&q.bomber[..6], &[-1, 8, -1, -1, -1, -1]);
 	}
 
 	#[test]
@@ -403,7 +410,7 @@ mod tests {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		reset_queues(&mut gs);
-		let q = &mut gs.mp_object.animation_queues;
+		let q = &mut gs.mp_peer.animation_queues;
 		for (k, (time, move_time)) in q.time.iter_mut().zip(q.move_time.iter_mut()).enumerate() {
 			*time = 10 + k as u32;
 			*move_time = 10 + k as u32;
@@ -411,7 +418,7 @@ mod tests {
 		queue_animation(&mut gs, 7, 6, 0, 1, !0, !0, !0, 0);
 		queue_move(&mut gs, 7, 0, 0, 1, 3, 1);
 		queue_move(&mut gs, 8, 0, 0, 1, 3, 0x10000);
-		let q = &gs.mp_object.animation_queues;
+		let q = &gs.mp_peer.animation_queues;
 		assert_eq!(q.unit[0], 7);
 		assert_eq!(q.move_unit[0], 7);
 		assert_eq!(q.kind[0], 6);

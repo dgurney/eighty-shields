@@ -5,8 +5,8 @@ use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
 /// A scroll bar's callback of its value (0x13b8 and 0x13bc, cdecl (id,
@@ -15,13 +15,13 @@ use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 pub enum ScrollBarCallback {}
 civ3_base::pointer_layout!(ScrollBarCallback);
 
-/// `civ3::ScrollBar` (vtable scroll_bar_vtable, 0x006660a8; its surface's
+/// `Scroll` (vtable scroll_bar_vtable, 0x006660a8; its surface's
 /// scroll_bar_part_vtable, 0x00666094), 0x13c0 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
 pub struct ScrollBar {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574, the style's bits (1 a child window's background, 2 no
 	/// arrows) over its background
 	pub background: u32,
@@ -68,10 +68,10 @@ pub struct ScrollBar {
 	pub colors: [Option<SpriteRef>; 14],
 	/// 0x610
 	#[hash(skip)]
-	pub first: Embedded<Button>,
+	pub first: Embedded<FlatButton>,
 	/// 0xce4
 	#[hash(skip)]
-	pub last: Embedded<Button>,
+	pub last: Embedded<FlatButton>,
 	/// 0x13b8, cdecl (id, value), or null
 	#[hash(skip)]
 	pub on_change: Option<ScrollBarCallback>,
@@ -87,10 +87,10 @@ impl ScrollBar {
 impl WindowClass for ScrollBar {
 	const CLASS: ClassId = ClassId::ScrollBar;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let first = windows.make::<Button>(es);
-		let last = windows.make::<Button>(es);
+		let first = windows.make::<FlatButton>(es);
+		let last = windows.make::<FlatButton>(es);
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background: 0,
 			id: 0,
 			border: 0,

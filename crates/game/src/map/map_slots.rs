@@ -6,9 +6,9 @@
 use civ3_engine::graphics::drawing_helpers::integer_square_root;
 
 use crate::game::Game;
-use crate::map::{Map, Tile, TileRef};
+use crate::map::{Civ3World, Tile, TileRef};
+use crate::path_manager::PathManager;
 use crate::state::{Cx, GameState};
-use crate::trade_net::TradeNet;
 
 /// The FOURCC of the GOOD section, which the record lookup takes.
 const GOOD_TAG: u32 = 0x444f_4f47;
@@ -17,13 +17,13 @@ const OCEAN: i32 = Tile::OCEAN;
 /// A city site's test as the map asks it: of no player, fussy, no details.
 const NO_PLAYER: i32 = -1;
 
-impl Map {
+impl Civ3World {
 	/// The counts made anew, one per GOOD record, of the tiles' resources
 	/// that are below the count; the original clears the new array twice. A
 	/// resource below -1 counts nowhere, where the original's count is
 	/// written before the array.
 	pub fn alloc_resource_counts(gs: &mut GameState) {
-		let goods = Map::record_count(gs, GOOD_TAG);
+		let goods = Civ3World::record_count(gs, GOOD_TAG);
 		let map = &mut gs.scenario.map;
 		map.resource_counts = (goods != 0).then(|| vec![0; goods as usize]);
 		for i in 0..u32::from(map.tile_count) {
@@ -44,9 +44,9 @@ impl Map {
 	/// The map's tiles made for `count` (map_allocate_tiles), or reset to ocean
 	/// where it has as many. The tiles kept and reset to ocean where the count
 	/// is the map's; else the old ones freed and `count` new ones made by slot
-	/// 0x4c. The count is kept to 16 bits, and the map's unknown_160 is its
+	/// 0x4c. The engine truncates the count to 16 bits before taking its
 	/// square root. A count of 0 frees the tiles and answers false.
-	pub fn allocate_tiles(cx: &mut Cx<'_>, count: u32) -> bool {
+	pub fn set_num_tiles(cx: &mut Cx<'_>, count: u32) -> bool {
 		let n = count as u16;
 		if n == cx.gs.scenario.map.tile_count {
 			for i in 0..u32::from(cx.gs.scenario.map.tile_count) {
@@ -55,24 +55,24 @@ impl Map {
 			}
 			return true;
 		}
-		Map::free_tiles(cx);
+		Civ3World::delete_tiles(cx);
 		let gs = &mut *cx.gs;
 		gs.scenario.map.tile_count = n;
-		gs.scenario.map.unknown_160 = integer_square_root(i32::from(n)) as i32;
+		gs.scenario.map.tile_count_sqrt = integer_square_root(i32::from(n)) as i32;
 		if gs.scenario.map.tile_count == 0 {
 			return false;
 		}
-		let tiles = Map::make_tiles(gs);
+		let tiles = Civ3World::init_tile_memory(gs);
 		gs.scenario.map.tiles = Some(tiles);
 		true
 	}
 
 	/// The tiles made for the map's width and height: half the width times
 	/// the height, halved towards zero. Whether they were made.
-	pub fn allocate_tiles_for_size(cx: &mut Cx<'_>) -> bool {
+	pub fn set_num_tiles_for_dimensions(cx: &mut Cx<'_>) -> bool {
 		let map = &cx.gs.scenario.map;
 		let area = map.height * map.width;
-		Map::allocate_tiles(cx, (area / 2) as u32)
+		Civ3World::set_num_tiles(cx, (area / 2) as u32)
 	}
 
 	/// Zero if the dimensions cannot describe a map with a 16-bit tile count.
@@ -89,7 +89,7 @@ impl Map {
 
 	/// Each tile deleted through its vtable, then the table; no tiles either
 	/// way.
-	pub fn free_tiles(cx: &mut Cx<'_>) {
+	pub fn delete_tiles(cx: &mut Cx<'_>) {
 		if let Some(tiles) = cx.gs.scenario.map.tiles.clone() {
 			let count = usize::from(cx.gs.scenario.map.tile_count);
 			for &t in tiles.iter().take(count) {
@@ -101,7 +101,7 @@ impl Map {
 	}
 
 	/// The base's: a tile's base for each of the map's places.
-	pub fn base_make_tiles(gs: &mut GameState) -> Vec<TileRef> {
+	pub fn base_init_tile_memory(gs: &mut GameState) -> Vec<TileRef> {
 		(0..gs.scenario.map.tile_count)
 			.map(|_| {
 				let made = gs.tiles.insert(Tile::default());
@@ -111,19 +111,18 @@ impl Map {
 			.collect()
 	}
 
-	/// The resources' counts made anew, one per GOOD record, all 0; the tiles
-	/// made for the map's size and its wraps set to 5 (both ways, and bit 2
-	/// [what: not known]). Whether the tiles were made.
-	pub fn base_prepare_generation(cx: &mut Cx<'_>) -> bool {
-		let goods = Map::record_count(cx.gs, GOOD_TAG);
+	/// Allocate tile and resource storage. Generated maps wrap east to west
+	/// and show icecaps at the poles.
+	pub fn base_init_world(cx: &mut Cx<'_>) -> bool {
+		let goods = Civ3World::record_count(cx.gs, GOOD_TAG);
 		cx.gs.scenario.map.resource_counts = (goods != 0).then(|| vec![0; goods as usize]);
-		let made = Map::allocate_tiles_for_size(cx);
-		cx.gs.scenario.map.wrap_flags = 5;
+		let made = Civ3World::set_num_tiles_for_dimensions(cx);
+		cx.gs.scenario.map.wrap_flags = Civ3World::DEFAULT_WRAP_FLAGS;
 		made
 	}
 
-	pub fn city_site_value(gs: &mut GameState, x: i32, y: i32) -> i32 {
-		Game::city_site_value(gs, x, y, NO_PLAYER, true, None)
+	pub fn starting_location_site_value(gs: &mut GameState, x: i32, y: i32) -> i32 {
+		Game::ai_site_value(gs, x, y, NO_PLAYER, true, None)
 	}
 
 	/// The count of the map's landmasses, compared signed by the original's
@@ -138,7 +137,7 @@ impl Map {
 	}
 
 	/// A tile constructed for each of the map's places.
-	pub fn make_tiles(gs: &mut GameState) -> Vec<TileRef> {
+	pub fn init_tile_memory(gs: &mut GameState) -> Vec<TileRef> {
 		(0..gs.scenario.map.tile_count)
 			.map(|_| {
 				let made = gs.tiles.insert(Tile::default());
@@ -149,14 +148,14 @@ impl Map {
 	}
 
 	/// The map made ready for a new generation; whether its tiles were made.
-	pub fn prepare_generation(cx: &mut Cx<'_>) -> bool {
-		let ok = Map::base_prepare_generation(cx);
-		TradeNet::set_up(cx.gs);
+	pub fn init_world(cx: &mut Cx<'_>) -> bool {
+		let ok = Civ3World::base_init_world(cx);
+		PathManager::init(cx.gs);
 		ok
 	}
 
 	/// A step of the progress dialog.
-	pub fn progress(cx: &mut Cx<'_>) {
+	pub fn on_progress_change(cx: &mut Cx<'_>) {
 		cx.ui.progress(cx.gs, cx.es, 1, &[]);
 	}
 
@@ -171,26 +170,26 @@ impl Map {
 
 	/// The game's scenario's record accessor, whatever map it is called on; for
 	/// an index of -1, the section's count, out left alone.
-	pub fn scenario_record(
+	pub fn query_scenario_data(
 		gs: &GameState,
 		tag: u32,
 		index: i32,
 		out: Option<&mut Option<i32>>,
 	) -> u32 {
-		gs.scenario.record(tag, index, out) as u32
+		gs.scenario.query_scenario_data(tag, index, out) as u32
 	}
 
 	/// The index in its section of the scenario's record of a tag's `index`,
 	/// none past the section's count (the map's lookup, slot 0x8c).
 	pub fn record_index(gs: &GameState, tag: u32, index: i32) -> Option<i32> {
 		let mut found = None;
-		Map::scenario_record(gs, tag, index, Some(&mut found));
+		Civ3World::query_scenario_data(gs, tag, index, Some(&mut found));
 		found
 	}
 
 	/// The count of a tag's section (the map's lookup of index -1).
 	pub fn record_count(gs: &GameState, tag: u32) -> u32 {
-		Map::scenario_record(gs, tag, -1, None)
+		Civ3World::query_scenario_data(gs, tag, -1, None)
 	}
 
 	pub fn set_resource_count(&mut self, resource: i32, count: i32) {
@@ -204,7 +203,7 @@ impl Map {
 
 	/// The map is shown zoomed out [guess], which halves a tile's size on the
 	/// screen.
-	pub fn zoomed(&self, gs: &GameState) -> bool {
+	pub fn is_zoomed(&self, gs: &GameState) -> bool {
 		gs.scenario.map_zoomed != 0
 	}
 }
@@ -215,10 +214,10 @@ mod tests {
 
 	#[test]
 	fn tile_counts_of_dimensions() {
-		let map = |width, height| Map {
+		let map = |width, height| Civ3World {
 			width,
 			height,
-			..Map::default()
+			..Civ3World::default()
 		};
 		assert_eq!(map(100, 100).tile_count_for_dimensions(), 5000);
 		assert_eq!(map(101, 100).tile_count_for_dimensions(), 0);
@@ -228,7 +227,7 @@ mod tests {
 
 	#[test]
 	fn landmass_count_while_the_list_is_built() {
-		let mut map = Map::default();
+		let mut map = Civ3World::default();
 		map.landmasses.last = 4;
 		map.landmasses.free_count = 2;
 		assert_eq!(map.continent_count(), 3);

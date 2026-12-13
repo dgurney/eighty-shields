@@ -1,27 +1,28 @@
 //! The world's turn: the plague and each city's turn of it, the volcanoes
 //! and global warming, and the resources that run out every fifth turn,
-//! which perform_interturn runs after the players' production phases; and
+//! which game_upkeep runs after the players' production phases; and
 //! the barbarians' new camps.
 //!
 //! The calls keep the original depths below any locals whose addresses are
 //! passed.
 
+use crate::biq::tech::Tech;
 use civ3_base::x86::{bit, checked_div, checked_rem};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::unit_art::UnitArt;
 
 use crate::biq::resource::Resource;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
 use crate::engine::dataio::BlockOwner;
-use crate::game::Date;
+use crate::game::GameDate;
 use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::combat_occupier_at;
-use crate::map::{Map, Tile, TileRef};
+use crate::map::{Civ3World, Tile, TileRef};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_names::leader_title;
 use crate::state::{Cx, GameState, TilePlace, find_city, map, scenario, units};
 use crate::tile::MapBuilding;
@@ -55,9 +56,6 @@ const UNIT_DRAW: u32 = 0x800;
 const CITIZEN_DRAW: u32 = 0x6e8;
 const MOST_LOSSES: i32 = 20;
 const MOST_SIZE: i32 = 12;
-// The tech that cuts a city's chance of the plague to an eighth [guess:
-// Medicine].
-const PLAGUE_TECH: i32 = 8;
 // A city's animation of the plague.
 const PLAGUE_ANIMATION: i32 = 0xb;
 const ANIMATION_RANDOM_START: bool = true;
@@ -66,7 +64,7 @@ const ANIMATION_RANDOM_START: bool = true;
 const UPKEEP_TURNS: i32 = 5;
 const GOOD_LUXURY: i32 = Resource::LUXURY;
 const GOOD_STRATEGIC: i32 = Resource::STRATEGIC;
-// A volcano's terrain, its stages (Tile's unknown_34: 1 to 3 smoking, 4
+// A volcano's terrain, its stages (Tile's volcano_state: 1 to 3 smoking, 4
 // erupting), the effects of smoke and lava, the most years that count
 // toward an eruption, the eruption's lava tiles and the chances of a lava
 // flow to a neighbour, more beside another; the neighbours. The effects
@@ -127,7 +125,7 @@ fn tile_inline(gs: &GameState, x: i32, y: i32) -> TileRef {
 }
 
 /// A map index's place, as the original inlines the map's index_to_xy.
-fn place_of(map: &Map, t: i32, function: &str) -> (i32, i32) {
+fn place_of(map: &Civ3World, t: i32, function: &str) -> (i32, i32) {
 	let half = map.width >> 1;
 	let y = checked_div(t, half, function);
 	let x = (y & 1) + checked_rem(t, half, function) * 2;
@@ -160,7 +158,7 @@ impl City {
 	/// a citizen at a draw of 0x6e8 below the same; the city screen that the
 	/// plague asked for, and its animation. The stack walk's next slot is a
 	/// local 4 below the entry esp.
-	pub fn plague_turn(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn plague_check(cx: &mut Cx<'_>, city: CityRef) {
 		let mut stack_storage = 0i32;
 		let mut stack = units::Stack {
 			next: &mut stack_storage,
@@ -172,7 +170,10 @@ impl City {
 		let mut connected = false;
 		if capital != -1 {
 			let cap = cx.gs.city_list.object(capital);
-			connected = cx.gs.trade_net.connected(cx.gs, Some(city), cap, owner);
+			connected = cx
+				.gs
+				.path_manager
+				.are_cities_connected(cx.gs, Some(city), cap, owner);
 		}
 		let k = if connected { n * 10 } else { n * 5 };
 		let v = cx.gs.cities[city].tile_yields[2];
@@ -183,19 +184,19 @@ impl City {
 		let r = draw(cx.gs, CATCH_DRAW);
 		let power = cx.gs.scenario.game_setup.plague_strength;
 		chance = (power * chance) / 100 + chance / 2;
-		if Player::has_tech(cx.gs, owner, PLAGUE_TECH) {
+		if Leader::has_tech(cx.gs, owner, Tech::DISEASE_PROTECTION_INDEX) {
 			chance /= 8;
 		}
-		if cx.gs.cities[city].ctpg.infected == 0 && r < chance {
-			City::catch_plague(cx, city);
+		if cx.gs.cities[city].plague.infected == 0 && r < chance {
+			City::pop_plague(cx, city);
 		}
-		if cx.gs.cities[city].ctpg.infected != 0 {
+		if cx.gs.cities[city].plague.infected != 0 {
 			let (x, y) = (
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
 			let deadly = |gs: &GameState| {
-				let losses = gs.cities[city].ctpg.losses.min(MOST_LOSSES);
+				let losses = gs.cities[city].plague.losses.min(MOST_LOSSES);
 				power + losses * 5
 			};
 			if cx.gs.scenario.map.in_bounds(x, y) {
@@ -206,8 +207,8 @@ impl City {
 						&& let Some(u) = cx.gs.unit_list.object(slot)
 					{
 						let r#type = cx.gs.units[u].r#type;
-						if scenario::unit_type(cx.gs, r#type).unit_class == UnitType::LAND
-							&& !Unit::has_ability(cx.gs, u, UnitType::KING as i32)
+						if scenario::unit_type(cx.gs, r#type).unit_class == UnitPrototype::LAND
+							&& !Unit::has_ability(cx.gs, u, UnitPrototype::KING as i32)
 						{
 							if cx.gs.units[u].owner == cx.ui.screen_player() {
 								let name = if cx.gs.units[u].name[0] != 0 {
@@ -220,8 +221,8 @@ impl City {
 								text_param(cx, 1, &plague);
 								map_message(cx, x, y, STR_PLAGUE_KILL);
 							}
-							Unit::despawn(cx, u, 0, false, false, false, false, false, false);
-							cx.gs.cities[city].ctpg.losses += 1;
+							Unit::kill(cx, u, 0, false, false, false, false, false, false);
+							cx.gs.cities[city].plague.losses += 1;
 						}
 					}
 					slot = stack.after(cx.gs);
@@ -229,7 +230,7 @@ impl City {
 			}
 			let r2 = draw(cx.gs, CITIZEN_DRAW);
 			if cx.gs.cities[city].population.size > 1 && r2 < deadly(cx.gs) {
-				City::remove_population(cx, city, 1, -1, false);
+				City::decrease_population(cx, city, 1, -1, false);
 				if i32::from(cx.gs.cities[city].owner) == cx.ui.screen_player() {
 					let name = cx.gs.cities[city].name.view().to_vec();
 					text_param(cx, 0, &name);
@@ -247,7 +248,7 @@ impl City {
 			cx.ui.open_city(cx.gs, cx.es, city, 0);
 			cx.gs.zoom_to_city = 0;
 		}
-		if cx.gs.cities[city].ctpg.infected != 0 {
+		if cx.gs.cities[city].plague.infected != 0 {
 			if cx.gs.cities[city].animation_id != 0 {
 				release_animation(cx, city);
 			}
@@ -258,7 +259,7 @@ impl City {
 			let t = map::tile_at(cx.gs, x, y);
 			let id = screen_id(cx);
 			if cx.gs.tiles[t].explored & bit(id) != 0 {
-				City::animation_setup(cx, city, PLAGUE_ANIMATION, ANIMATION_RANDOM_START);
+				City::attach_animation(cx, city, PLAGUE_ANIMATION, ANIMATION_RANDOM_START);
 			}
 		} else if cx.gs.cities[city].animation_id == PLAGUE_ANIMATION {
 			release_animation(cx, city);
@@ -267,8 +268,8 @@ impl City {
 
 	/// The plague's end in it: its infection and losses cleared, and its
 	/// animation of the plague released.
-	pub fn plague_end(cx: &mut Cx<'_>, city: CityRef) {
-		let plague = &mut cx.gs.cities[city].ctpg;
+	pub fn end_plague(cx: &mut Cx<'_>, city: CityRef) {
+		let plague = &mut cx.gs.cities[city].plague;
 		plague.infected = 0;
 		plague.losses = 0;
 		if cx.gs.cities[city].animation_id == PLAGUE_ANIMATION {
@@ -283,18 +284,18 @@ impl City {
 	/// plague's popup, else (not in a network game) by the popup
 	/// VERBOSE_PLAGUE, after which the player has. The date and the popup are
 	/// the original's locals, 0x2730 and 0x26c0 below the entry esp.
-	pub fn catch_plague(cx: &mut Cx<'_>, city: CityRef) {
-		if cx.gs.cities[city].ctpg.infected == 0 {
+	pub fn pop_plague(cx: &mut Cx<'_>, city: CityRef) {
+		if cx.gs.cities[city].plague.infected == 0 {
 			let turn = cx.gs.game.turn;
-			let mut d = Date::new(cx.gs, BlockOwner::Frame, 0);
+			let mut d = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 			d.set_turn(cx.gs, turn);
-			cx.gs.cities[city].ctpg.year = if d.year == 0 { 1 } else { d.year };
+			cx.gs.cities[city].plague.year = if d.year == 0 { 1 } else { d.year };
 		}
-		let plague = &mut cx.gs.cities[city].ctpg;
+		let plague = &mut cx.gs.cities[city].plague;
 		plague.infected = 1;
 		plague.losses += 1;
 		if cx.gs.cities[city].population.size > 1 {
-			City::remove_population(cx, city, 1, -1, false);
+			City::decrease_population(cx, city, 1, -1, false);
 		}
 		let owner = i32::from(cx.gs.cities[city].owner);
 		if owner != cx.ui.screen_player() {
@@ -302,7 +303,7 @@ impl City {
 		}
 		let name = cx.gs.cities[city].name.view().to_vec();
 		let plague_name = cx.gs.scenario.game_setup.plague_name.view().to_vec();
-		if cx.gs.players[owner as usize].flags & Player::PLAGUE_POPUP_SHOWN != 0 {
+		if cx.gs.players[owner as usize].flags & Leader::PLAGUE_POPUP_SHOWN != 0 {
 			text_param(cx, 0, &name);
 			text_param(cx, 1, &plague_name);
 			let (x, y) = (
@@ -313,11 +314,11 @@ impl City {
 			return;
 		}
 		if is_multiplayer(cx.gs) {
-			cx.gs.players[owner as usize].flags |= Player::PLAGUE_POPUP_SHOWN;
+			cx.gs.players[owner as usize].flags |= Leader::PLAGUE_POPUP_SHOWN;
 			return;
 		}
 		text_param(cx, 0, &name);
-		let gender = Player::leader_gender(cx.gs, owner);
+		let gender = Leader::leader_gender(cx.gs, owner);
 		let government = cx.gs.players[owner as usize].government;
 		// Below the text's parameters' two -1s, which the original pushes first.
 		let title = leader_title(cx, government, gender).to_vec();
@@ -331,7 +332,7 @@ impl City {
 		if popup.show(cx) != 0 {
 			cx.gs.zoom_to_city = 1;
 		}
-		cx.gs.players[owner as usize].flags |= Player::PLAGUE_POPUP_SHOWN;
+		cx.gs.players[owner as usize].flags |= Leader::PLAGUE_POPUP_SHOWN;
 		popup.end(cx, PopupEnd::Destruct);
 		popup.release(cx);
 	}
@@ -354,7 +355,7 @@ pub fn plague(cx: &mut Cx<'_>) {
 		return;
 	}
 	let turn = cx.gs.game.turn;
-	let mut now = Date::new(cx.gs, BlockOwner::Frame, 0);
+	let mut now = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 	now.set_turn(cx.gs, turn);
 	let spread = |gs: &mut GameState| {
 		let setup = &gs.scenario.game_setup;
@@ -362,9 +363,9 @@ pub fn plague(cx: &mut Cx<'_>) {
 		let d = draw(gs, START_DRAW);
 		(s * d) / 100 - s / 2
 	};
-	if cx.gs.scenario.game_setup.unknown_1b90 == -1 {
+	if cx.gs.scenario.game_setup.plague_variation_roll == -1 {
 		let variation = cx.gs.scenario.game_setup.plague_variation as u32;
-		cx.gs.scenario.game_setup.unknown_1b90 = draw(cx.gs, variation);
+		cx.gs.scenario.game_setup.plague_variation_roll = draw(cx.gs, variation);
 		let start = cx.gs.scenario.game_setup.plague_earliest_start + spread(cx.gs);
 		if start > year_of(now.year) {
 			cx.gs.scenario.game_setup.plague_earliest_start = start;
@@ -376,7 +377,7 @@ pub fn plague(cx: &mut Cx<'_>) {
 	cx.gs.game.plague.checked = checked;
 	let year = year_of(now.year);
 	let start = cx.gs.scenario.game_setup.plague_earliest_start;
-	let turns = |cx: &mut Cx<'_>| each_city(cx, City::plague_turn);
+	let turns = |cx: &mut Cx<'_>| each_city(cx, City::plague_check);
 	if year < start {
 		// Not yet.
 	} else if year == start || last < start {
@@ -389,7 +390,7 @@ pub fn plague(cx: &mut Cx<'_>) {
 	{
 		turns(cx);
 	} else {
-		each_city(cx, City::plague_end);
+		each_city(cx, City::end_plague);
 		cx.gs.game.plague.occurrences += 1;
 		if cx.gs.game.plague.occurrences < cx.gs.scenario.game_setup.plague_max_occurrences {
 			let grace = cx.gs.scenario.game_setup.plague_grace_period;
@@ -428,7 +429,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 		let required_tech = r.required_tech;
 		let owner;
 		if cx.gs.tiles[tile].has_colony() {
-			owner = cx.gs.tiles[tile].building_owner(cx.gs);
+			owner = cx.gs.tiles[tile].satellite_owner(cx.gs);
 			if owner == -1 {
 				continue;
 			}
@@ -438,10 +439,10 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 				continue;
 			}
 		}
-		if owner as u32 >= Player::COUNT {
+		if owner as u32 >= Leader::COUNT {
 			continue;
 		}
-		if !Player::has_tech(cx.gs, owner, required_tech) {
+		if !Leader::has_tech(cx.gs, owner, required_tech) {
 			continue;
 		}
 		if cx.gs.tiles[tile].connected_city[owner as usize] as u16 == 0xFFFF {
@@ -452,7 +453,7 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 			continue;
 		}
 		let tell = owner == cx.ui.screen_player();
-		Map::resource_runs_out(
+		Civ3World::resource_runs_out(
 			cx,
 			(x as u32 & 0xFFFF) as i32,
 			(y as u32 & 0xFFFF) as i32,
@@ -483,18 +484,18 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	}
 	let t = tile(cx);
 	if cx.gs.tiles[t].has_airfield(0) {
-		let id = cx.gs.tiles[t].building();
+		let id = cx.gs.tiles[t].satellite_index();
 		if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 			MapBuilding::remove_airbase(cx, b, true);
 		}
 	}
 	let t = tile(cx);
 	if cx.gs.tiles[t].has_outpost(0) {
-		Map::remove_outpost(cx, x, y);
+		Civ3World::clear_outpost(cx, x, y);
 	}
 	let t = tile(cx);
 	if cx.gs.tiles[t].has_radar(0) {
-		Map::remove_radar_tower(cx, x, y);
+		Civ3World::clear_tower(cx, x, y);
 	}
 	clear(
 		cx,
@@ -534,7 +535,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	}
 	// The units on it, by tile_units_get, then the walk inlined.
 	let t = tile(cx);
-	let first = cx.gs.tiles[t].unit();
+	let first = cx.gs.tiles[t].stack_index();
 	let mut id = cx.gs.tile_units.get(first, &mut next);
 	while id != -1 {
 		if let Some(u) = cx.gs.unit_list.object(id) {
@@ -542,7 +543,7 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 				map_message(cx, x, y, STR_VLC_KILLS_UNIT);
 				told = true;
 			}
-			Unit::despawn(cx, u, 0, false, false, false, false, false, true);
+			Unit::kill(cx, u, 0, false, false, false, false, false, true);
 		}
 		let slot = next;
 		let list = &cx.gs.tile_units;
@@ -572,11 +573,11 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 /// the terrain it warms to, told where the person sees it. Now's date, the
 /// lava's neighbours' offsets and a value for the lava's vector are locals
 /// below the entry esp, at the original's places.
-pub fn climate(cx: &mut Cx<'_>) {
+pub fn global_warming_upkeep(cx: &mut Cx<'_>) {
 	let fill = TilePlace::default();
 	if !is_multiplayer(cx.gs) {
 		let turn = cx.gs.game.turn;
-		let mut now = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut now = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		now.set_turn(cx.gs, turn);
 		if cx.gs.game.date.unit != now.unit {
 			let (owner, at) = crate::game::DateAt::Game.place();
@@ -606,17 +607,17 @@ pub fn climate(cx: &mut Cx<'_>) {
 				if cx.gs.tiles[tile].terrain_type() != VOLCANO {
 					continue;
 				}
-				let stage = cx.gs.tiles[tile].unknown_34();
+				let stage = cx.gs.tiles[tile].volcano_state();
 				if stage <= 0 || stage > ERUPTING {
 					let period = cx.gs.scenario.game_setup.eruption_period as u32;
 					let r = draw(cx.gs, period);
 					if r >= years {
-						cx.gs.tiles[tile].set_unknown_34(0);
+						cx.gs.tiles[tile].set_volcano_state(0);
 						Tile::stop_effect(cx, tile);
 						continue;
 					}
 					let s = draw(cx.gs, STAGE_DRAW);
-					cx.gs.tiles[tile].set_unknown_34(s + 1);
+					cx.gs.tiles[tile].set_volcano_state(s + 1);
 					if s >= 3 {
 						continue;
 					}
@@ -628,7 +629,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 					if cx.gs.tiles[tile].effect.is_none() {
 						Tile::start_effect(cx, tile, SMOKE_EFFECT, x, y, EFFECT_RANDOM_START);
 					}
-					cx.gs.tiles[tile].set_unknown_34(stage + 1);
+					cx.gs.tiles[tile].set_volcano_state(stage + 1);
 				} else {
 					let lava = &mut cx.gs.lava;
 					lava.resize(LAVA_TILES as usize, fill);
@@ -641,7 +642,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 					if seen(cx, x, y) {
 						map_message(cx, x, y, STR_VLC_ERUPTS);
 					}
-					cx.gs.tiles[tile].set_unknown_34(0);
+					cx.gs.tiles[tile].set_volcano_state(0);
 					Tile::start_effect(cx, tile, LAVA_EFFECT, x, y, EFFECT_RANDOM_START);
 					let mut flows: u32 = 0;
 					let mut k = 1;
@@ -686,12 +687,12 @@ pub fn climate(cx: &mut Cx<'_>) {
 			last.month = now.month;
 			last.week = now.week;
 			last.year = now.year;
-			last.unknown_6c = now.unknown_6c;
+			last.date_marker = now.date_marker;
 		}
 	}
 	let mut pollution = 0;
 	each_city(cx, |cx, city| {
-		pollution += City::total_pollution(cx.gs, city)
+		pollution += City::total_pollution_probability(cx.gs, city)
 	});
 	pollution += cx.gs.game.nuclear_events * cx.gs.game.nuclear_events;
 	let tiles = i32::from(cx.gs.scenario.map.tile_count);
@@ -720,7 +721,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 		if cx.gs.tiles[tile(cx)].is_water() {
 			continue;
 		}
-		let to = cx.gs.tiles[tile(cx)].terrain_rule_74(cx.gs);
+		let to = cx.gs.tiles[tile(cx)].terrain_after_pollution(cx.gs);
 		if to == -1 {
 			continue;
 		}
@@ -728,7 +729,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 		if to >= TERRAIN_COUNT {
 			continue;
 		}
-		Map::change_tile_terrain(cx, to, x, y);
+		Civ3World::safe_change_terrain(cx, to, x, y);
 		if cx.gs.tiles[tile(cx)].terrain_type() != to {
 			continue;
 		}
@@ -754,7 +755,7 @@ pub fn climate(cx: &mut Cx<'_>) {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// The resource at (x, y) running out: off its tile and the map's count,
 	/// a colony there removed, told where `tell`. A strategic one comes back
 	/// elsewhere: in a shuffled order of the tiles, the first in the
@@ -780,7 +781,7 @@ impl Map {
 		};
 		count(cx.gs, -1);
 		if cx.gs.tiles[here(cx.gs)].has_colony() {
-			let id = cx.gs.tiles[here(cx.gs)].building();
+			let id = cx.gs.tiles[here(cx.gs)].satellite_index();
 			if let Some(colony) = cx.gs.colony_list.object(i32::from(id)) {
 				MapBuilding::remove_colony(cx, colony, true);
 			}
@@ -805,7 +806,7 @@ impl Map {
 			let mut drawn;
 			loop {
 				drawn = draw(cx.gs, 32);
-				if cx.gs.game.player_bits & bit(cx.gs.players[drawn as usize].id) != 0 {
+				if cx.gs.game.active_players & bit(cx.gs.players[drawn as usize].id) != 0 {
 					break;
 				}
 			}
@@ -815,7 +816,7 @@ impl Map {
 					return;
 				}
 				let required = scenario::resource(cx.gs, g).required_tech;
-				if !Player::has_tech(cx.gs, owner, required) {
+				if !Leader::has_tech(cx.gs, owner, required) {
 					return;
 				}
 				let name = scenario::resource(cx.gs, g).name.view().to_vec();
@@ -845,7 +846,7 @@ impl Map {
 					}
 					let sx = (tx as u32 & 0xFFFF) as i32;
 					let sy = (ty as u32 & 0xFFFF) as i32;
-					if Map::resource_site_ok(cx.gs, sx, sy, g, 1) == 0 {
+					if Civ3World::can_place_resource_at(cx.gs, sx, sy, g, 1) == 0 {
 						continue;
 					}
 					put(cx.gs, tx, ty);
@@ -860,7 +861,7 @@ impl Map {
 				let (tx, ty) = place_of(&cx.gs.scenario.map, at, "map_resource_runs_out");
 				let sx = (tx as u32 & 0xFFFF) as i32;
 				let sy = (ty as u32 & 0xFFFF) as i32;
-				if Map::resource_site_ok(cx.gs, sx, sy, g, 1) == 0 {
+				if Civ3World::can_place_resource_at(cx.gs, sx, sy, g, 1) == 0 {
 					continue;
 				}
 				put(cx.gs, tx, ty);
@@ -870,11 +871,11 @@ impl Map {
 				tell_found(cx, owner, sx, sy);
 			}
 		}
-		crate::trade_net::TradeNet::recompute_resources(cx, false);
+		crate::path_manager::PathManager::recompute_all_trade(cx, false);
 	}
 }
 
-impl Player {
+impl Leader {
 	/// The barbarians' new camp: up to a sixteenth of the tiles drawn at
 	/// random, the first that is neither on the first nor the last row, that
 	/// map_camp_site_ok allows, with no unit on it or the 24 around, and that
@@ -904,7 +905,7 @@ impl Player {
 			if y == 0 || y >= cx.gs.scenario.map.height - 1 {
 				continue;
 			}
-			if !Map::camp_site_ok(cx.gs, x, y) {
+			if !Civ3World::can_place_barbarian_camp_at(cx.gs, x, y) {
 				continue;
 			}
 			let mut clear = true;
@@ -914,7 +915,7 @@ impl Player {
 				let mut nx = dx + x;
 				let mut ny = dy + y;
 				let wrap = m.wrap_flags;
-				if wrap & Map::WRAPS_X != 0 {
+				if wrap & Civ3World::WRAPS_X != 0 {
 					nx = if nx < 0 {
 						nx + m.width
 					} else if nx >= m.width {
@@ -923,7 +924,7 @@ impl Player {
 						nx
 					};
 				}
-				if wrap & Map::WRAPS_Y != 0 {
+				if wrap & Civ3World::WRAPS_Y != 0 {
 					ny = if ny < 0 {
 						ny + m.height
 					} else if ny >= m.height {
@@ -943,7 +944,7 @@ impl Player {
 				continue;
 			}
 			let t = map::tile_at(cx.gs, x, y);
-			let landmass = i32::from(cx.gs.tiles[t].landmass());
+			let landmass = i32::from(cx.gs.tiles[t].continent());
 			let Some(city) = nearest_city(
 				cx.gs,
 				x,
@@ -973,11 +974,11 @@ impl Player {
 				}
 			}
 			let t = map::tile_at(cx.gs, x, y);
-			cx.gs.tiles[t].set_barbarian_tribe(tribe as i16);
+			cx.gs.tiles[t].set_barbarian_camp_id(tribe as i16);
 			cx.gs.game.barbarian_tribes_in_use[tribe as usize] = 1;
 			for _ in 0..CAMP_UNITS {
 				let basic = cx.gs.scenario.rules.basic_barbarian;
-				if let Some(u) = Player::spawn_unit(
+				if let Some(u) = Leader::spawn_unit(
 					cx,
 					player,
 					basic,

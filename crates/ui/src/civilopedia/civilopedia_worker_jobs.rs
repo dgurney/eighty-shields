@@ -3,19 +3,19 @@
 //! none), and shows its turns.
 
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::worker_job::WorkerJob;
+use civ3_game::biq::worker_job::TerraformImprovement;
 use civ3_game::labels;
 use civ3_game::state::scenario;
 
 use crate::art_loader::draw_held;
-use crate::civilopedia::{CivilopediaEntry, CivilopediaMadeEntry, Entry, RecordAt};
+use crate::civilopedia::{Entry, PediaItem, PediaOwnedItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, allow, allow_by, cut_whole, entry, form_surface, label, resource,
 	resource_kind, temp, the_civilopedia, the_civilopedia_mut, window_surface,
 };
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL};
 use crate::state::UiCx;
 
@@ -25,32 +25,32 @@ fn resource_place(cx: &UiCx<'_>, r: i32) -> Option<i32> {
 }
 
 /// The worker job an entry's record is.
-fn job_of(cx: &UiCx<'_>, place: i32) -> WorkerJob {
+fn job_of(cx: &UiCx<'_>, place: i32) -> TerraformImprovement {
 	match the_civilopedia(cx).entry(place).record_at() {
 		RecordAt::WorkerJob(own) => (**own).clone(),
 		RecordAt::Scenario(i) => {
 			scenario::record(cx.gs.scenario.worker_jobs.as_deref(), *i).clone()
 		}
-		_ => WorkerJob::new(),
+		_ => TerraformImprovement::new(),
 	}
 }
 
-impl CivilopediaMadeEntry {
+impl PediaOwnedItem {
 	/// Of the TFRM record's index; or, where `made`, the index past the
 	/// scenario's, for a record of its own as constructed: "Build Colony",
 	/// under TFRM_Build_Colony.
 	pub fn worker_job(cx: &mut UiCx<'_>, index: i32, made: bool) -> Entry {
-		let mut entry = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_WORKER_JOB_VTABLE),
-			kind: CivilopediaEntry::WORKER_JOB,
+		let mut entry = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_TERRAFORM_IMP_VTABLE),
+			kind: PediaItem::WORKER_JOB,
 			record: index,
 			more_count: -1,
 			line_count: -1,
-			..CivilopediaEntry::default()
+			..PediaItem::default()
 		};
 		let (name, key, record_at) = if made {
 			let name = label(cx, labels::BUILD_COLONY).unwrap_or_default();
-			let own = RecordAt::WorkerJob(Box::new(WorkerJob::new()));
+			let own = RecordAt::WorkerJob(Box::new(TerraformImprovement::new()));
 			(name, b"TFRM_Build_Colony".to_vec(), own)
 		} else {
 			let job = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), index);
@@ -65,17 +65,17 @@ impl CivilopediaMadeEntry {
 		entry.name.chars[0x3f] = 0;
 		entry.key.assign(&key);
 		entry.key.chars[0x3f] = 0;
-		Entry::CivilopediaWorkerJob(CivilopediaMadeEntry {
+		Entry::PediaTerraformImp(PediaOwnedItem {
 			entry,
 			made: u8::from(made),
 			record_at,
-			..CivilopediaMadeEntry::default()
+			..PediaOwnedItem::default()
 		})
 	}
 }
 
 impl Entry {
-	pub fn worker_job_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn worker_job_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let made = the_civilopedia(cx)
 			.entry(place)
@@ -103,7 +103,7 @@ impl Entry {
 		let mut y = page.baseline(cx, page::HEADING_FONT) + 0x1df;
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x33, y);
-		let tech = the_civilopedia(cx).link(CivilopediaEntry::TECH, job.required_tech);
+		let tech = the_civilopedia(cx).link(PediaItem::TECH, job.required_tech);
 		if let Some(at) = tech {
 			page.link_at(cx, at, 0xf2, y, 0);
 		}
@@ -135,9 +135,9 @@ impl Entry {
 		}
 	}
 
-	pub fn worker_job_link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn worker_job_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		let job = job_of(cx, place);
-		allow_by(cx, place, CivilopediaEntry::TECH, job.required_tech);
+		allow_by(cx, place, PediaItem::TECH, job.required_tech);
 		for r in job.required_resources {
 			if r == -1 {
 				return;
@@ -148,10 +148,10 @@ impl Entry {
 		}
 	}
 
-	pub fn worker_job_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn worker_job_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		// The picture's surface and the sprite cut of it, where the
 		// original's frame has them.
-		let mut picture = Surface::new(cx);
+		let mut picture = Buffer::new(cx);
 		let mut cut = Sprite::new();
 		picture.init(cx, 0x80, 0x80, 0, 1, 0);
 		let e = entry(cx, place);
@@ -163,19 +163,25 @@ impl Entry {
 		cut_whole(cx, &mut picture, &mut cut, &path);
 		let target = form_surface(cx);
 		draw_held(cx, &mut cut, target, (x + 1) as u32, (y + 1) as u32, None);
-		cut.release(cx.es);
-		picture.release_surface(cx.es);
+		cut.close(cx.es);
+		picture.close(cx.es);
 		cut.destruct(cx.es);
 		picture.destruct(cx);
 	}
 
-	pub fn worker_job_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
-		let mut picture = Surface::new(cx);
+	pub fn worker_job_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		form: WindowId,
+	) {
+		let mut picture = Buffer::new(cx);
 		let mut cut = Sprite::new();
 		picture.init(cx, 0x80, 0x80, 0, 1, 0);
-		// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4),
-		// which answers 0 (SurfaceFormat in jgl's surface).
-		Form::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);
+		// Green, RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4),
+		// which answers 0 (BufferFormat in jgl's surface).
+		GraphicWindow::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
 			STR_CONCEPTS_SMALL.get().to_vec()
@@ -191,8 +197,8 @@ impl Entry {
 			(y + 2) as u32,
 			None,
 		);
-		picture.release_surface(cx.es);
-		cut.release(cx.es);
+		picture.close(cx.es);
+		cut.close(cx.es);
 		cut.destruct(cx.es);
 		picture.destruct(cx);
 	}

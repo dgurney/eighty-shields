@@ -5,20 +5,20 @@
 
 use civ3_base::x86::ftol;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_game::city::City;
-use civ3_game::id_list::deferred_deletions_flush;
 use civ3_game::map::map::city_at;
 use civ3_game::state::{find_city, find_unit, map, scenario};
+use civ3_game::trash_array::deferred_deletions_flush;
 use civ3_game::unit::Unit;
-use civ3_ui::animator_state::Animator;
+use civ3_ui::animator_state::ConsoleRender;
 use civ3_ui::civilopedia::Civilopedia;
 use civ3_ui::engine::form::SurfaceAt;
 use civ3_ui::list_box::{ListBox, ListBoxBase};
-use civ3_ui::main_screen::MainScreen;
+use civ3_ui::main_screen::Console;
 use civ3_ui::replay_screen::ReplayScreen;
 use civ3_ui::state::UiCx;
-use civ3_ui::victory_status::VictoryStatus;
+use civ3_ui::victory_status::HistographView;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 use civ3_game::testing::rules::RuleEdits;
@@ -30,7 +30,7 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 		let mut hash = 2_166_136_261u32;
 		for y in (top..bottom).step_by(2) {
 			for x in (left..right).step_by(2) {
-				hash ^= surface.pixel(es, x as u32, y as u32);
+				hash ^= surface.get_pixel(es, x as u32, y as u32);
 				hash = hash.wrapping_mul(16_777_619);
 			}
 		}
@@ -40,20 +40,20 @@ fn pixels(cx: &mut UiCx<'_>, at: SurfaceAt, left: i32, top: i32, right: i32, bot
 
 /// Where the main screen draws the tile, centred on it first.
 fn tile_point(h: &mut Harness, x: i32, y: i32) -> (i32, i32) {
-	let main = h.ui.main_screen.id;
-	let (sx, sy) = MainScreen::tile_to_point(&mut h.ui_cx(), main, x, y);
+	let main = h.ui.console.id;
+	let (sx, sy) = Console::tile_to_point(&mut h.ui_cx(), main, x, y);
 	(sx, sy)
 }
 
-fn screen(h: &Harness) -> &MainScreen {
-	h.ui.windows.part::<MainScreen>(h.ui.main_screen.id)
+fn screen(h: &Harness) -> &Console {
+	h.ui.windows.part::<Console>(h.ui.console.id)
 }
 
 /// A double click whose earlier press chose a unit since disbanded and
 /// freed: the unit is passed over rather than read.
 fn test_double_click_removed_unit(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let main = h.ui.main_screen.id;
+	let main = h.ui.console.id;
 	let me = screen(h).screen_player;
 	let (unit, x, y) =
 		h.gs.units
@@ -61,11 +61,11 @@ fn test_double_click_removed_unit(h: &mut Harness) {
 			.find(|(_, u)| u.owner != me && city_at(&h.gs, u.x, u.y).is_none())
 			.map(|(handle, u)| (handle, u.x, u.y))
 			.expect("the save has another player's unit outside a city");
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
+	Console::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	h.ui.keys_off = 0;
 	{
-		let s = h.ui.windows.part_mut::<MainScreen>(main);
+		let s = h.ui.windows.part_mut::<Console>(main);
 		s.clicked_unit = Some(unit);
 		s.clicked_city = None;
 		s.clicked_box_part = -1;
@@ -74,7 +74,7 @@ fn test_double_click_removed_unit(h: &mut Harness) {
 	// deletions, so the clicked unit goes stale once a turn passes.
 	Unit::disband(&mut h.cx(), unit);
 	deferred_deletions_flush(&mut h.cx());
-	MainScreen::double_click(&mut h.ui_cx(), main, sx, sy);
+	Console::double_click(&mut h.ui_cx(), main, sx, sy);
 	let s = screen(h);
 	let r = Record::new()
 		.add("unit_alive", h.gs.units.contains(unit))
@@ -84,9 +84,9 @@ fn test_double_click_removed_unit(h: &mut Harness) {
 
 fn test_debug_mode(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let main = h.ui.main_screen.id;
+	let main = h.ui.console.id;
 	let me = screen(h).screen_player;
-	MainScreen::debug_start(&mut h.ui_cx(), main);
+	Console::debug_start(&mut h.ui_cx(), main);
 	let race = h.gs.players[me as usize].race;
 	let civ = scenario::civilization(&h.gs, race);
 	let r = Record::new()
@@ -107,19 +107,19 @@ fn test_debug_mode(h: &mut Harness) {
 			.add("experience", s.debug_experience)
 	};
 	h.queue_input("key ESCAPE");
-	MainScreen::debug_key(&mut h.ui_cx(), main);
+	Console::debug_key(&mut h.ui_cx(), main);
 	let r = record(h);
 	h.check("escape", r);
 
 	// The Player button (button 2) asks for the player (EDITORWHO), the
 	// next one taken; back in the unit list, Return takes its unit.
 	h.queue_input("click 373 627; wait idle; key DOWN; key RETURN; wait idle; key RETURN");
-	MainScreen::debug_key(&mut h.ui_cx(), main);
+	Console::debug_key(&mut h.ui_cx(), main);
 	let r = record(h);
 	h.check_in("main_screen_choose_player", "0x004e3370", "next_player", r);
 	// The Experience button (button 3) lists the levels, the second taken.
 	h.queue_input("click 508 627; wait idle; key DOWN; key RETURN; wait idle; key RETURN");
-	MainScreen::debug_key(&mut h.ui_cx(), main);
+	Console::debug_key(&mut h.ui_cx(), main);
 	let r = record(h);
 	h.check("experience_button", r);
 	// The list's down arrow clicked twice, then held: a press and the press
@@ -129,10 +129,10 @@ fn test_debug_mode(h: &mut Harness) {
 		"click 842 599; click 842 599; mouse down 842 599; mouse down 842 599; mouse up 842 599; wait idle; \
 		 click 300 170; key RETURN",
 	);
-	MainScreen::debug_key(&mut h.ui_cx(), main);
+	Console::debug_key(&mut h.ui_cx(), main);
 	let r = record(h);
 	h.check_in(
-		"popup_choices_slot_e4",
+		"popup_choices_form_scroll_tracked",
 		"0x00426e30",
 		"unit_list_scrolled",
 		r,
@@ -145,11 +145,11 @@ fn test_debug_mode(h: &mut Harness) {
 		"move 500 115; wait idle; mouse down 500 115; move 520 135; mouse up 520 135; wait idle; \
 		 click 320 215; key RETURN",
 	);
-	MainScreen::debug_key(&mut h.ui_cx(), main);
+	Console::debug_key(&mut h.ui_cx(), main);
 	let r = record(h);
 	h.check_in("popup_hit_test", "0x00613860", "caption_dragged", r);
 
-	// The mode's click on a tile makes the unit (perform_action's mode 12)
+	// The mode's click on a tile makes the unit (handle_cursor_action's mode 12)
 	// and leaves the mode on for the next one.
 	let capital = find_city(&h.gs, h.gs.players[me as usize].capital);
 	h.require(capital.is_some(), "The player has a capital");
@@ -160,7 +160,7 @@ fn test_debug_mode(h: &mut Harness) {
 	);
 	let last = h.gs.unit_list.last;
 	let mode = screen(h).mode;
-	MainScreen::perform_action(&mut h.ui_cx(), main, mode, cx_, cy);
+	Console::handle_cursor_action(&mut h.ui_cx(), main, mode, cx_, cy);
 	let debug_type = screen(h).debug_type;
 	let mut made = String::new();
 	for id in 0..=h.gs.unit_list.last {
@@ -178,14 +178,14 @@ fn test_debug_mode(h: &mut Harness) {
 	let r = record(h)
 		.add("last", h.gs.unit_list.last)
 		.add("made", made)
-		.hex("player_bits", h.gs.game.player_bits)
+		.hex("player_bits", h.gs.game.active_players)
 		.add(
 			"selected",
 			screen(h).current_unit_holder.current_unit.is_some(),
 		);
 	h.check_in("main_screen_create_unit", "0x004e6cb0", "at_capital", r);
 	// The turn's loop selecting another unit, or none, leaves the mode on.
-	MainScreen::select_unit(&mut h.ui_cx(), main, None, 0);
+	Console::set_active_unit(&mut h.ui_cx(), main, None, 0);
 	let r = record(h).add(
 		"selected",
 		screen(h).current_unit_holder.current_unit.is_some(),
@@ -266,13 +266,13 @@ fn test_population_unit(h: &mut Harness) {
 }
 
 /// Hotseat in a scenario whose leaders sit out first turns:
-/// perform_interturn (0x004f5fe1, 0x004f6004) skips the units of a human
+/// game_upkeep (0x004f5fe1, 0x004f6004) skips the units of a human
 /// player whose LEAD record's skip-first-turn count is above the turn. The
 /// WWII in the Pacific scenario gives its second leader (player 2's) one
 /// turn; the game is a hotseat one with player 2 played by a person too.
 fn test_skip_first_turn(h: &mut Harness) {
 	h.load_save("saves/pacific_kamikaze.SAV");
-	let _main = h.ui.main_screen.id;
+	let _main = h.ui.console.id;
 	let skip =
 		h.gs.scenario
 			.leaders
@@ -307,7 +307,7 @@ fn test_skip_first_turn(h: &mut Harness) {
 	};
 	let mut sits = Record::new();
 	for p in 1..=3 {
-		let out = MainScreen::player_sits_out(&mut h.ui_cx(), p) != 0;
+		let out = Console::player_sits_out(&mut h.ui_cx(), p) != 0;
 		sits = sits.add(&format!("sits_out{p}"), out);
 	}
 	h.check_in(
@@ -318,7 +318,7 @@ fn test_skip_first_turn(h: &mut Harness) {
 	);
 	let r = record(h, 2);
 	h.check("player_2_before", r);
-	MainScreen::skip_units(&mut h.ui_cx(), 2);
+	Console::skip_units(&mut h.ui_cx(), 2);
 	let r = record(h, 2);
 	h.check("player_2_skipped", r);
 	let r = record(h, 1);
@@ -327,11 +327,11 @@ fn test_skip_first_turn(h: &mut Harness) {
 
 /// Craters: a bombardment by a unit whose type creates them
 /// (unit_destroy_tile_improvements, 0x005b4dc0) marks the tile, which the
-/// map then draws (MapRenderer::draw_pollution's craters layer, renderer
+/// map then draws (Civ3Painter::draw_pollution's craters layer, renderer
 /// slot 0xc4).
 fn test_craters(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let main = h.ui.main_screen.id;
+	let main = h.ui.console.id;
 	let me = screen(h).screen_player;
 	// The first of the player's bombarding units beside a land tile in no
 	// one's territory and without a city, which it bombards.
@@ -385,10 +385,10 @@ fn test_craters(h: &mut Harness) {
 			1u8,
 		);
 	}
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
+	Console::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	let surface = SurfaceAt::Form(main);
-	// The tile's pollution layer (0x8000 of MapRenderer::draw_tile's
+	// The tile's pollution layer (0x8000 of Civ3Painter::draw_tile's
 	// layers, whose craters come first) drawn where the screen shows it.
 	// The box is cleared first: what earlier cases drew there would
 	// otherwise show around the layer.
@@ -397,7 +397,7 @@ fn test_craters(h: &mut Harness) {
 		cx.with_surface(surface, |calls, s| {
 			s.fill(calls.es(), (sx - 64) as u32, (sy - 32) as u32, 128, 64, 0)
 		});
-		civ3_ui::map::map_renderer::draw_tile(
+		civ3_ui::map::map_renderer::draw_vert_tile(
 			&mut cx,
 			me,
 			sx - 64,
@@ -449,45 +449,45 @@ fn test_craters(h: &mut Harness) {
 	edits.restore(h);
 }
 
-/// A map message over a city that the screen shows (MainScreen::map_message,
+/// A map message over a city that the screen shows (Console::set_message,
 /// as a city's disorder shows it): while the turn does not wait for orders,
 /// it has the map drawn anew, so that the animator, which draws no other
 /// frame then, draws the message; while the turn waits, the animator draws
 /// every frame and the message asks for nothing. The map stays where it is.
 fn test_map_message_frame(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let main = h.ui.main_screen.id;
+	let main = h.ui.console.id;
 	let me = screen(h).screen_player;
 	let capital = find_city(&h.gs, h.gs.players[me as usize].capital).expect("a capital");
 	let (x, y) = (
 		i32::from(h.gs.cities[capital].x),
 		i32::from(h.gs.cities[capital].y),
 	);
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
+	Console::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let city_name = h.gs.cities[capital].name.view().to_vec();
 	text_param_string(&mut h.es, 0, &city_name, -1, -1);
 	let run = |h: &mut Harness, name: &str, waiting: u8| {
-		let s = h.ui.windows.part_mut::<MainScreen>(main);
+		let s = h.ui.windows.part_mut::<Console>(main);
 		s.turn_waiting = waiting;
-		s.animator.map_redraw = 0;
+		s.render.map_redraw = 0;
 		let scroll = (s.scroll_x, s.scroll_y);
-		MainScreen::map_message(&mut h.ui_cx(), main, x, y, b"CIVIL_DISORDER", 0);
+		Console::set_message(&mut h.ui_cx(), main, x, y, b"CIVIL_DISORDER", 0);
 		let s = screen(h);
 		let r = Record::new()
-			.add("shown", s.animator.message_count)
+			.add("shown", s.render.message_count)
 			.add("scrolled", (s.scroll_x, s.scroll_y) != scroll)
-			.add("map_redraw", s.animator.map_redraw);
+			.add("map_redraw", s.render.map_redraw);
 		h.check_in("map_message_show", "0x004d7810", name, r);
 		// Its timer stopped and the message ended, so that no later loop
 		// runs the timer or draws the message.
 		h.ui_cx().engine(|calls, ui| {
-			let graphics = SurfaceOwner::es(calls).jgl;
-			let s = ui.windows.part_mut::<MainScreen>(main);
-			for m in &mut s.map_messages {
+			let graphics = BufferOwner::es(calls).jgl;
+			let s = ui.windows.part_mut::<Console>(main);
+			for m in &mut s.console_messages {
 				m.timer.reset(graphics, calls);
 				m.shown = 0;
 			}
-			Animator::end_messages(s);
+			ConsoleRender::remove_all_console_messages(s);
 		});
 	};
 	run(h, "turn_not_waiting", 0);
@@ -501,21 +501,21 @@ fn test_replay_picker(h: &mut Harness) {
 	h.load_save("saves/middle_ages_histograph.SAV");
 	let replay = h.ui.replay_screen.id;
 	let picker = h.ui.windows.part::<ReplayScreen>(replay).picker.picker;
-	let status = h.ui.victory_status.id;
+	let status = h.ui.histograph_view.id;
 	h.queue_input("click 436 446; wait idle; click 420 491; wait idle; key ESCAPE");
 	ReplayScreen::show(&mut h.ui_cx(), replay);
 	let r = Record::new()
-		.add("chosen", h.ui.windows.pickers[picker].picker.chosen)
-		.add("page", h.ui.windows.part::<VictoryStatus>(status).page);
+		.add("chosen", h.ui.windows.pickers[picker].picker.selected_id)
+		.add("page", h.ui.windows.part::<HistographView>(status).page);
 	h.check("score_clicked", r);
 }
 
 /// A right-click on a tile without a city of the player's or a unit it
-/// sees opens the tile's info box (MainScreen::right_click_tile,
+/// sees opens the tile's info box (Console::right_click_tile,
 /// 0x004ea399), which a click inside it, of either button, closes.
 fn test_tile_info(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let main = h.ui.main_screen.id;
+	let main = h.ui.console.id;
 	let me = screen(h).screen_player;
 	let capital = find_city(&h.gs, h.gs.players[me as usize].capital).expect("a capital");
 	let (cx_, cy) = (
@@ -524,28 +524,28 @@ fn test_tile_info(h: &mut Harness) {
 	);
 	let found = (2..12).step_by(2).map(|d| (cx_ + d, cy)).find(|&(tx, ty)| {
 		civ3_game::map::map::city_at(&h.gs, tx, ty).is_none()
-			&& MainScreen::unit_at(&mut h.ui_cx(), main, tx, ty, None).is_none()
+			&& Console::unit_at(&mut h.ui_cx(), main, tx, ty, None).is_none()
 	});
 	h.require(
 		found.is_some(),
 		"A tile east of the capital has no city and no unit",
 	);
 	let (x, y) = found.unwrap();
-	MainScreen::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
+	Console::center_on(&mut h.ui_cx(), main, x, y, 1, 1);
 	let (sx, sy) = tile_point(h, x, y);
 	let run = |h: &mut Harness, name: &str, button: &str| {
 		// The box's place as open_tile_info gives it: half a tile left of
 		// the tile's point and 9 pixels below its top.
 		let (left, top) = (sx - 64, sy + 9 - 32);
 		h.queue_input(&format!("click {} {}{button}", left + 100, top + 120));
-		MainScreen::right_click_tile(&mut h.ui_cx(), main, x, y, sx, sy);
+		Console::right_click_tile(&mut h.ui_cx(), main, x, y, sx, sy);
 		// The click ended the box's modal run, so the right-click returned.
 		let r = Record::new()
 			.add("x", x)
 			.add("y", y)
 			.add("sx", sx)
 			.add("sy", sy)
-			.add("modal_count", h.ui.ui_defaults.modal_count);
+			.add("modal_count", h.ui.window_system.modal_count);
 		h.check_in("tile_info_click", "0x005ab2a0", name, r);
 	};
 	run(h, "left_click", "");
@@ -569,7 +569,7 @@ fn test_pedia_list(h: &mut Harness) {
 		"click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; \
 		 click 300 263 right; wait idle; key ESCAPE",
 	);
-	Civilopedia::show_entry(&mut h.ui_cx(), pedia, at, true);
+	Civilopedia::view_entry(&mut h.ui_cx(), pedia, at, true);
 	let p = h.ui.windows.part::<Civilopedia>(pedia);
 	let head = p.entry(at).section().expect("the Units section's head");
 	let (list, chosen) = (head.list.id, head.chosen);
@@ -583,7 +583,7 @@ fn test_pedia_list(h: &mut Harness) {
 		.add("selected", h.ui.windows.part::<ListBoxBase>(list).selected)
 		.add("notice", h.ui.list_box_notice)
 		.add("current", current);
-	h.check_in("tagged_list_box_slot_84", "0x004272b0", "units_row_3", r);
+	h.check_in("tagged_list_box_right_down", "0x004272b0", "units_row_3", r);
 }
 
 pub const TESTS: &[TestEntry] = &[

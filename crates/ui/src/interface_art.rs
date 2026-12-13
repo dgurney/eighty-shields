@@ -1,29 +1,25 @@
 //! The art and texts the interface loads at the start, and again after a
-//! scenario loads (0x0059a760 calls interface_load_art and
-//! MainGui::load_art for both).
+//! scenario loads (0x0059a760 calls load_misc_sprites and
+//! GameInterface::load_resources for both).
 
 use civ3_engine::flc::Sprite;
 use civ3_engine::state::EngineState;
 
 use crate::windows::Held;
 
-/// A building's art (0x40 bytes, by its index in improvement_art), as its
-/// entry #ICON_<key> of Text\PediaIcons.txt gives it: its kind, a number
-/// [what for: not known; the entry's own, or the building's index where it
-/// has none], the sprite the city screen loads into, and the paths of its
-/// large and small pictures, one of each for a single one, by era for one
-/// per era and by culture group for one per culture group. A record no entry
-/// has, or whose entry is of none of the kinds, keeps the constructor's -1s
-/// and no names.
+/// A `BuildingIcon` (0x40 bytes) holds both the row in the city's sprite
+/// sheets and the Civilopedia image paths for each era or culture group.
+/// The `#ICON_` entry in `PediaIcons.txt` can specify a row. If the entry
+/// omits it, the building index supplies the row.
 #[derive(Clone, Debug)]
-pub struct ImprovementArt {
+pub struct BuildingIcon {
 	/// 0x00, single, by_era or by_culture; -1 none
 	pub kind: i32,
-	/// 0x04
-	pub number: i32,
-	/// 0x08, -1; 0 for a single picture [what: not known]
-	pub unknown_08: i32,
-	/// 0x0c, which `load_icon` cuts and gives out
+	/// 0x04, `BuildingIcon::getSpriteIndex`, shared by both city sprite sheets
+	pub sprite_index: i32,
+	/// 0x08, 0 for a single picture, -1 when the era or culture determines the index
+	pub fixed_picture_index: i32,
+	/// 0x0c, which `get_sprite` cuts and gives out
 	pub sprite: Held<Sprite>,
 	/// 0x38, the small pictures' paths, each operator new's or null
 	pub small: Option<Vec<Option<Vec<u8>>>>,
@@ -31,7 +27,7 @@ pub struct ImprovementArt {
 	pub large: Option<Vec<Option<Vec<u8>>>>,
 }
 
-impl ImprovementArt {
+impl BuildingIcon {
 	pub const SIZE: u32 = 0x40;
 	pub const SINGLE: i32 = 0;
 	pub const BY_ERA: i32 = 1;
@@ -43,8 +39,8 @@ impl ImprovementArt {
 	pub fn new(es: &mut EngineState) -> Self {
 		Self {
 			kind: -1,
-			number: -1,
-			unknown_08: -1,
+			sprite_index: -1,
+			fixed_picture_index: -1,
 			sprite: Held(es.sprites.insert(Sprite::new())),
 			small: None,
 			large: None,

@@ -14,9 +14,9 @@ use civ3_render2d::surface::{with_pixels, with_two_pixels};
 
 use crate::rect::Rect;
 use crate::state::JglState;
-use crate::surface::Surface;
+use crate::surface::JglBuffer;
 
-/// The sprites' scale (`JglState::sprite_scale_x`, `_y` and `_unit`).
+/// The sprites' scale (`JGLSprite::num_x`, `num_y`, and `den`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scale {
 	pub x: i32,
@@ -27,9 +27,9 @@ pub struct Scale {
 impl Scale {
 	pub fn new(jgl: &JglState) -> Self {
 		Self {
-			x: jgl.sprite_scale_x,
-			y: jgl.sprite_scale_y,
-			unit: jgl.sprite_scale_unit,
+			x: jgl.sprite_scale_numerator_x,
+			y: jgl.sprite_scale_numerator_y,
+			unit: jgl.sprite_scale_denominator,
 		}
 	}
 
@@ -61,7 +61,7 @@ pub fn ftol(v: f64) -> u32 {
 }
 
 /// The part of `r` within the surface's clip, or none where none is left.
-pub fn clip(surface: &Surface, r: Rect) -> Option<Rect> {
+pub fn clip(surface: &JglBuffer, r: Rect) -> Option<Rect> {
 	let r = r.intersect(*surface.clip_rect());
 	(!r.empty()).then_some(r)
 }
@@ -243,7 +243,7 @@ enum Walk {
 /// is locked through slot 0x20 for 2 and 0x18 for 1.
 fn plan(
 	(width, height): (i32, i32),
-	surface: &mut Surface,
+	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
 	s: &Scale,
@@ -252,11 +252,11 @@ fn plan(
 	to_pitch: u32,
 	bytes: u32,
 ) -> Option<Walk> {
-	let lock = |surface: &mut Surface| {
+	let lock = |surface: &mut JglBuffer| {
 		let at = if bytes == 2 {
-			surface.bits16()
+			surface.get_data_16()
 		} else {
-			surface.bits8()
+			surface.get_data_8()
 		};
 		at.expect("a walked surface has pixels").0
 	};
@@ -268,7 +268,7 @@ fn plan(
 			bottom: ((height as u32) + (y as u32)) as i32,
 		};
 		let Some(r) = clip(surface, sprite) else {
-			surface.unlock(1);
+			surface.release_data(1);
 			return None;
 		};
 		let (left, top) = (r.left as u32, r.top as u32);
@@ -297,7 +297,7 @@ fn plan(
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
 	let (scaled, left, top) = scaled_rect(width, height, x, y, ratios);
 	let Some(r) = clip(surface, scaled) else {
-		surface.unlock(1);
+		surface.release_data(1);
 		return None;
 	};
 	let (to_left, to_top) = (r.left as u32, r.top as u32);
@@ -458,7 +458,7 @@ fn run(
 fn walk(
 	size: (i32, i32),
 	from: Source<'_>,
-	surface: &mut Surface,
+	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
 	s: &Scale,
@@ -474,7 +474,7 @@ fn walk(
 	lend(surface.dc, from, |to, reads| {
 		run(planned, to, reads, bytes, &mut pixel)
 	});
-	surface.unlock(2);
+	surface.release_data(2);
 }
 
 /// Walk an 8-bit sprite (`size`, its width and height, and its pixels
@@ -484,7 +484,7 @@ fn walk(
 pub fn walk_8_to_16(
 	size: (i32, i32),
 	from: Source<'_>,
-	surface: &mut Surface,
+	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
 	s: &Scale,
@@ -513,7 +513,7 @@ pub fn blend_555(sixteenths: u32, from: u32, onto: u32) -> u16 {
 pub fn walk_8_to_8(
 	size: (i32, i32),
 	from: Source<'_>,
-	surface: &mut Surface,
+	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
 	s: &Scale,

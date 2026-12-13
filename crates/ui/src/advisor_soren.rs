@@ -1,39 +1,39 @@
-//! The science advisor's screen and its paging slots.
+//! The Soren advisor pages through the other players in the game.
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::advisor_base::Advisor;
-use crate::controls::Button;
+use crate::advisor_base::AdvisorChild;
+use crate::controls::FlatButton;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-/// `civ3::ScienceAdvisor` (vtable science_advisor_vtable, 0x0066ec40; its
-/// surface's science_advisor_part_vtable, 0x0066ec28), 0x2620 bytes: its
+/// `SorenWin` (vtable soren_advisor_vtable, 0x0066ec40; its
+/// surface's soren_advisor_part_vtable, 0x0066ec28), 0x2620 bytes: its
 /// texts, its two arrows, which page through the other players, its fonts
 /// and colours, and the players listed.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct ScienceAdvisor {
+pub struct SorenAdvisor {
 	#[hash(skip)]
-	pub advisor: Advisor,
+	pub advisor: AdvisorChild,
 	/// 0x05b8, #SOREN_ADVISOR
 	pub player_texts: [FixedString<0x104>; 14],
 	/// 0x13f0, #SOREN_ADVISOR_BUTTONS: each arrow's text and tooltip
 	pub arrow_texts: [FixedString<0x104>; 4],
 	/// 0x1800, next and back
 	#[hash(skip)]
-	pub arrows: [Embedded<Button>; 2],
+	pub arrows: [Embedded<FlatButton>; 2],
 	/// 0x25a8
 	#[hash(skip)]
-	pub font: Option<DrawingFontRef>,
+	pub font: Option<FontRef>,
 	/// 0x25ac
 	#[hash(skip)]
-	pub small_font: Option<DrawingFontRef>,
+	pub small_font: Option<FontRef>,
 	/// 0x25b0
 	#[hash(skip)]
-	pub bold_font: Option<DrawingFontRef>,
+	pub bold_font: Option<FontRef>,
 	/// 0x25b4
 	pub colors: [u32; 6],
 	/// 0x25cc, x and y per arrow
@@ -47,23 +47,23 @@ pub struct ScienceAdvisor {
 	pub players: [i32; 16],
 }
 
-impl ScienceAdvisor {
+impl SorenAdvisor {
 	pub const SIZE: u32 = 0x2620;
 
-	pub fn next_arrow(&self) -> Embedded<Button> {
+	pub fn next_arrow(&self) -> Embedded<FlatButton> {
 		self.arrows[0]
 	}
-	pub fn back_arrow(&self) -> Embedded<Button> {
+	pub fn back_arrow(&self) -> Embedded<FlatButton> {
 		self.arrows[1]
 	}
 }
 
-impl WindowClass for ScienceAdvisor {
-	const CLASS: ClassId = ClassId::ScienceAdvisor;
+impl WindowClass for SorenAdvisor {
+	const CLASS: ClassId = ClassId::SorenAdvisor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let arrows = std::array::from_fn(|_| windows.make::<Button>(es));
+		let arrows = std::array::from_fn(|_| windows.make::<FlatButton>(es));
 		Self {
-			advisor: Advisor::zeroed(windows, es),
+			advisor: AdvisorChild::zeroed(windows, es),
 			player_texts: [FixedString::new(); 14],
 			arrow_texts: [FixedString::new(); 4],
 			arrows,

@@ -95,11 +95,11 @@ impl Flavor {
 	/// default count of 0s, by the vector's resize (inlined), from a 0 of
 	/// the frame.
 	pub fn set_defaults(&mut self) {
-		self.version = Flavors::CURRENT_VERSION;
+		self.version = GameFlavor::CURRENT_VERSION;
 		self.name.assign_padded(b"");
-		self.relation_count = Flavors::DEFAULT_RELATION_COUNT;
+		self.relation_count = GameFlavor::DEFAULT_RELATION_COUNT;
 		self.relations
-			.resize(Flavors::DEFAULT_RELATION_COUNT as u32, 0);
+			.resize(GameFlavor::DEFAULT_RELATION_COUNT as u32, 0);
 	}
 
 	/// The default flavour that the write and the read make in their frames
@@ -110,13 +110,13 @@ impl Flavor {
 	/// flavours).
 	fn frame_default() -> Self {
 		let mut value = Flavor {
-			version: Flavors::CURRENT_VERSION,
-			relation_count: Flavors::DEFAULT_RELATION_COUNT,
+			version: GameFlavor::CURRENT_VERSION,
+			relation_count: GameFlavor::DEFAULT_RELATION_COUNT,
 			..Flavor::default()
 		};
 		value
 			.relations
-			.resize_entry(Flavors::DEFAULT_RELATION_COUNT as u32, 0);
+			.resize_entry(GameFlavor::DEFAULT_RELATION_COUNT as u32, 0);
 		value
 	}
 
@@ -125,18 +125,18 @@ impl Flavor {
 	/// name, the count, and as many relations, each through the slot, which
 	/// a short read leaves as it was: the last relation read, or 0.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		self.version = Flavors::CURRENT_VERSION;
+		self.version = GameFlavor::CURRENT_VERSION;
 		self.name.assign_padded(b"");
-		self.relation_count = Flavors::DEFAULT_RELATION_COUNT;
+		self.relation_count = GameFlavor::DEFAULT_RELATION_COUNT;
 		resize_relations(
 			&mut self.relations,
-			Flavors::DEFAULT_RELATION_COUNT as u32,
+			GameFlavor::DEFAULT_RELATION_COUNT as u32,
 			0,
 		);
 		get(file, &mut self.version);
 		// The original throws its argument's slot, which it has made the
 		// int.
-		if self.version != Flavors::CURRENT_VERSION {
+		if self.version != GameFlavor::CURRENT_VERSION {
 			uncaught_throw_at(DiagnosticSite::FlavorVersionThrow, "int", "1");
 		}
 		fread(&mut self.name.chars, NAME_SIZE as u32, 1, file);
@@ -217,7 +217,7 @@ impl FlavorVector {
 /// flavours. The scenario keeps one (`Scenario::flavors`), which the
 /// functions taking `cx` are of.
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Flavors {
+pub struct GameFlavor {
 	pub vtable: Vtable,
 	/// 0x04, 1: the reader throws on another
 	pub version: i32,
@@ -228,7 +228,7 @@ pub struct Flavors {
 	pub flavors: FlavorVector,
 }
 
-impl Flavors {
+impl GameFlavor {
 	/// What a new flavour is (the reset's and the flavour reader's
 	/// defaults).
 	pub const CURRENT_VERSION: i32 = 1;
@@ -236,10 +236,10 @@ impl Flavors {
 
 	/// The constructor (the scenario's, which makes the object on the
 	/// heap): its vector empty, then the reset.
-	pub fn new(cx: &mut Cx<'_>) -> Box<Flavors> {
+	pub fn new(cx: &mut Cx<'_>) -> Box<GameFlavor> {
 		let names = default_names(cx.gs, cx.es);
-		let mut f = Box::new(Flavors {
-			vtable: vtable!(FLAVORS_VTABLE),
+		let mut f = Box::new(GameFlavor {
+			vtable: vtable!(GAME_FLAVOR_VTABLE),
 			version: 0,
 			count: 0,
 			flavors: FlavorVector::new(),
@@ -253,7 +253,7 @@ impl Flavors {
 	/// vector's: each flavour destroyed and its block freed), and with
 	/// where `free` the object freed.
 	pub fn delete_with(cx: &mut Cx<'_>, free: bool) {
-		Flavors::reset(cx);
+		GameFlavor::reset(cx);
 		if let Some(f) = cx.gs.scenario.flavors.as_deref_mut() {
 			f.flavors.first = Vec::new();
 		}
@@ -315,7 +315,7 @@ impl Flavors {
 	/// (version 1, no name, seven relations of 0); then each flavour's
 	/// relations made as many as the count before its read.
 	pub fn read(cx: &mut Cx<'_>, file: &mut CrtFile) {
-		Flavors::reset(cx);
+		GameFlavor::reset(cx);
 		let Some(f) = cx.gs.scenario.flavors.as_deref_mut() else {
 			return;
 		};
@@ -362,7 +362,7 @@ impl Flavors {
 /// The relation of flavour `i` to `j`: the int at `j` of its relations'
 /// block, which the affinity reads whatever the vector's size; 0 past the
 /// block, where the original reads the heap after it.
-fn relation(f: &Flavors, i: i32, j: i32) -> i32 {
+fn relation(f: &GameFlavor, i: i32, j: i32) -> i32 {
 	f.flavors
 		.first
 		.get(i as usize)
@@ -374,9 +374,9 @@ fn relation(f: &Flavors, i: i32, j: i32) -> i32 {
 
 /// The reset of `f`, with the default flavours' names where the labels are
 /// loaded (`default_names`).
-fn reset_flavors(f: &mut Flavors, names: Option<Vec<Vec<u8>>>) {
-	f.version = Flavors::CURRENT_VERSION;
-	f.count = Flavors::DEFAULT_RELATION_COUNT;
+fn reset_flavors(f: &mut GameFlavor, names: Option<Vec<Vec<u8>>>) {
+	f.version = GameFlavor::CURRENT_VERSION;
+	f.count = GameFlavor::DEFAULT_RELATION_COUNT;
 	{
 		// The default flavour, in the frame, made here and ended once the
 		// vector is made. Its relations' constructor takes the allocator, an
@@ -412,7 +412,7 @@ fn default_names(gs: &GameState, es: &EngineState) -> Option<Vec<Vec<u8>>> {
 		return None;
 	}
 	Some(
-		(0..Flavors::DEFAULT_RELATION_COUNT as u32)
+		(0..GameFlavor::DEFAULT_RELATION_COUNT as u32)
 			.map(|k| {
 				let offset = (FIRST_NAME_LABEL + k) * ORIGINAL_POINTER_SIZE;
 				labels::get(gs, es, offset).unwrap_or_default().to_vec()
@@ -463,7 +463,7 @@ mod tests {
 
 	#[test]
 	fn resets_and_affinities() {
-		let mut f = Flavors::default();
+		let mut f = GameFlavor::default();
 		reset_flavors(&mut f, None);
 		assert_eq!((f.version, f.count, f.flavors.size()), (1, 7, 7));
 		assert_eq!(

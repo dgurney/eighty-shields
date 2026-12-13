@@ -6,18 +6,17 @@ use civ3_base::literals::source::{
 };
 use civ3_game::net::mp_player;
 
-use crate::mp_setup_screen::MpSession;
-use crate::net::poll::MpPlayers;
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::net::mp_setup;
+use crate::net::poll::Civ3Host;
 use crate::state::UiCx;
 
-impl MpPlayers {
-	/// (0x00467d20, mp_reset_players) The players' side of the steps as a new
-	/// game begins: no gos, no turn's player, no turn begun and no turn's end.
-	pub fn reset(&mut self) {
-		self.gos = 0;
-		self.unknown_04 = -1;
-		self.unknown_08 = -1;
-		self.unknown_0c = 0;
+impl Civ3Host {
+	/// (0x00467d20, Civ3Host::Initialize) The players' side of the steps as a new
+	/// game begins: no GO messages, no turn's player, no turn begun and no turn's end.
+	pub fn initialize(&mut self) {
+		self.go_count = 0;
+		self.reserved = [-1, -1, 0];
 		self.started_at = 0;
 		self.turn_player = -1;
 		self.turn_begun = -2;
@@ -27,11 +26,11 @@ impl MpPlayers {
 	}
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x00485870, mp_player_records_clear) Every one of the 32 players'
 	/// records as its constructor leaves it. A method of the staging screen
 	/// that reads nothing of it.
-	pub fn clear_player_records(cx: &mut UiCx<'_>) {
+	pub fn initialize_players(cx: &mut UiCx<'_>) {
 		for k in 0..mp_player::ALL {
 			cx.ui.net.record_mut(k).reset();
 		}
@@ -43,12 +42,12 @@ impl MpSession {
 /// saved game, the version's and the standard rules' file, and the victory
 /// conditions and limits at the game's own. A `fresh` one (the main menu's
 /// passes 1; 0x00484dc0's three pass 0 or 1) also takes the map's world
-/// choices as the map holds them (Map::world, the final ones), a new seed,
+/// choices as the map holds them (Civ3World::world, the final ones), a new seed,
 /// difficulty 2 and no machines nor address.
 pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 	let world = cx.gs.scenario.map.world;
 	let s = &mut cx.ui.net.mp_setup;
-	s.game_type = 0;
+	s.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	s.game_kind = 0;
 	if fresh {
 		s.barbarians = world.barbarian_activity;

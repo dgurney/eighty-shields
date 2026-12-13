@@ -10,7 +10,7 @@ use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
 use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{new_block, read_record, resize_array};
-use crate::biq::version::Version;
+use crate::biq::version::ScenarioVersionInfo;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 use crate::scenario::Scenario;
@@ -33,29 +33,29 @@ fn bit_bytes(count: i32) -> u32 {
 }
 
 /// New bits, zeroed, for `count` resources.
-fn new_bits(t: &mut Terrain, count: i32) {
+fn new_bits(t: &mut TerrainInfo, count: i32) {
 	t.resource_bits_borrowed = 0;
 	t.resource_bits = new_block(bit_bytes(count), 0);
 }
 
-/// Of the 13 first terrains, those with a landmark (Terrain::Index).
+/// Of the 13 first terrains, those with a landmark (TerrainInfo::Index).
 fn has_landmark(index: u32) -> bool {
 	matches!(
 		index,
-		Terrain::DESERT
-			| Terrain::PLAINS
-			| Terrain::GRASSLAND
-			| Terrain::HILLS
-			| Terrain::MOUNTAINS
-			| Terrain::FOREST
-			| Terrain::SEA
+		TerrainInfo::DESERT
+			| TerrainInfo::PLAINS
+			| TerrainInfo::GRASSLAND
+			| TerrainInfo::HILLS
+			| TerrainInfo::MOUNTAINS
+			| TerrainInfo::FOREST
+			| TerrainInfo::SEA
 	)
 }
 
 /// A terrain. The tiles read their yields, bonuses and movement cost of it,
 /// those of `landmark_*` for a landmark tile.
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Terrain {
+pub struct TerrainInfo {
 	/// 0x00, 0 while `resource_bits` is the terrain's own, which it frees
 	pub resource_bits_borrowed: u32,
 	/// 0x04, of the record's length, the bytes not read
@@ -85,9 +85,9 @@ pub struct Terrain {
 	pub shields: i32,
 	/// 0x6c
 	pub commerce: i32,
-	/// 0x70, -1 or another index [guess: a TFRM record's]
+	/// 0x70, the terrain-changing worker job, or -1
 	pub worker_job: i32,
-	/// 0x74, -1 or another index [guess: a TERR record's]
+	/// 0x74, the terrain after pollution, the base terrain sentinel, or -1
 	pub pollution_effect: i32,
 	/// 0x78
 	pub allow_cities: u8,
@@ -106,7 +106,7 @@ pub struct Terrain {
 	/// 0x7f
 	pub allow_radar_towers: u8,
 	/// 0x80, 3 in conquests.biq
-	pub unknown_80: i32,
+	pub record_version: i32,
 	/// 0x84
 	pub landmark_enabled: u8,
 	/// 0x88
@@ -129,7 +129,7 @@ pub struct Terrain {
 	pub landmark_name: FixedString<32>,
 	/// 0xc8
 	pub landmark_civilopedia_entry: FixedString<32>,
-	/// 0xe8, by Terrain::Flags
+	/// 0xe8, by TerrainInfo::Flags
 	pub flags: u32,
 	/// 0xec
 	pub disease_strength: i32,
@@ -137,7 +137,7 @@ pub struct Terrain {
 
 /// The resources' bits after the record's other fields, a bit per resource
 /// the record counts.
-impl Visit for Terrain {
+impl Visit for TerrainInfo {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -148,18 +148,17 @@ impl Visit for Terrain {
 	}
 }
 
-impl Terrain {
+impl TerrainInfo {
 	pub const TAG: u32 = fourcc(b"TERR");
 
-	// The bits of `flags`; the others are what the file has (Terrain::Flags).
+	// The bits of `flags`; the others are what the file has (TerrainInfo::Flags).
 	pub const IMPASSABLE_FLAG: u32 = 0x1;
 	pub const IMPASSABLE_BY_WHEELED_FLAG: u32 = 0x2;
 	pub const CAUSES_DISEASE: u32 = 0x4;
-	/// A city with the building that cures disease (its flag 8) is spared it
-	/// [guess: an aqueduct].
+	/// Learning technology index 8 prevents disease from this terrain.
 	pub const DISEASE_CURED: u32 = 0x8;
 
-	// The records by index, as the 14 of every scenario are (Terrain::Index).
+	// The records by index, as the 14 of every scenario are (TerrainInfo::Index).
 	pub const DESERT: u32 = 0;
 	pub const PLAINS: u32 = 1;
 	pub const GRASSLAND: u32 = 2;
@@ -181,7 +180,7 @@ impl Terrain {
 
 	/// The constructor: no name, no bonuses or yields, no resources, no job
 	/// or pollution, every building allowed but no impassability, the
-	/// default disease strength, no flags, and 3 in unknown_80. The
+	/// default disease strength, no flags, and 3 in record_version. The
 	/// original clears only the low four bits of flags and leaves the
 	/// landmark's fields unset until read or defaulted (where strncpy
 	/// leaves byte 31 untouched); they are zeroed so that legacy.bic
@@ -205,7 +204,7 @@ impl Terrain {
 			allow_outposts: 1,
 			allow_radar_towers: 1,
 			disease_strength: Self::DEFAULT_DISEASE_STRENGTH,
-			unknown_80: 3,
+			record_version: 3,
 			..Self::default()
 		}
 	}
@@ -214,7 +213,7 @@ impl Terrain {
 	/// of `other`'s and zeroed bits of its own (the TERR reader's for the
 	/// marsh and the volcano of an older file). The original leaves the bits
 	/// it had, or 0, in eax.
-	pub fn share_resource_count(&mut self, other: &Terrain) {
+	pub fn share_resource_count(&mut self, other: &TerrainInfo) {
 		if self.resource_bits.is_some() {
 			return;
 		}
@@ -315,7 +314,7 @@ impl Terrain {
 			&& r.field_of(&mut self.defence_bonus)
 			&& r.field_of(&mut self.movement_cost);
 		// The yields as one read.
-		r.span(&mut *self, original_offset!(Terrain, "food"), 0xc);
+		r.span(&mut *self, original_offset!(TerrainInfo, "food"), 0xc);
 		let _ = r.field_of(&mut self.worker_job) && r.field_of(&mut self.pollution_effect);
 		let _ = r.field_of(&mut self.allow_cities)
 			&& r.field_of(&mut self.allow_colonies)
@@ -325,8 +324,8 @@ impl Terrain {
 			&& r.field_of(&mut self.allow_forts)
 			&& r.field_of(&mut self.allow_outposts)
 			&& r.field_of(&mut self.allow_radar_towers);
-		if !r.field_of(&mut self.unknown_80) {
-			self.unknown_80 = 0;
+		if !r.field_of(&mut self.record_version) {
+			self.record_version = 0;
 		}
 		r.field_of(&mut self.landmark_enabled);
 		let _ = r.field_of(&mut self.landmark_food)
@@ -365,7 +364,7 @@ impl Terrain {
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order: the resources' count, then their bits where the record has
-	/// both a count and bits; unknown_80 set to 3 first, as the constructor
+	/// both a count and bits; record_version set to 3 first, as the constructor
 	/// has it; and in the place of the dword that the reader drops,
 	/// landmark_mining_bonus again, copied to a local and written from
 	/// there.
@@ -385,7 +384,7 @@ impl Terrain {
 		w.one_field(&self.road_bonus);
 		w.one_field(&self.defence_bonus);
 		w.one_field(&self.movement_cost);
-		w.span(self, original_offset!(Terrain, "food"), 0xc);
+		w.span(self, original_offset!(TerrainInfo, "food"), 0xc);
 		w.one_field(&self.worker_job);
 		w.one_field(&self.pollution_effect);
 		w.one_field(&self.allow_cities);
@@ -396,8 +395,8 @@ impl Terrain {
 		w.one_field(&self.allow_forts);
 		w.one_field(&self.allow_outposts);
 		w.one_field(&self.allow_radar_towers);
-		self.unknown_80 = 3;
-		w.one_field(&self.unknown_80);
+		self.record_version = 3;
+		w.one_field(&self.record_version);
 		w.one_field(&self.landmark_enabled);
 		w.one_field(&self.landmark_food);
 		w.one_field(&self.landmark_shields);
@@ -455,7 +454,7 @@ impl Scenario {
 			&mut self.terrains,
 			&mut self.terrain_count,
 			count,
-			Terrain::new,
+			TerrainInfo::new,
 		);
 	}
 
@@ -473,40 +472,40 @@ impl Scenario {
 		cx.gs.scenario.old_format = 0;
 		let count = read_header(file) as i32;
 		if count == 12 {
-			cx.gs.scenario.terrains_resize(Terrain::COUNT as i32);
+			cx.gs.scenario.terrains_resize(TerrainInfo::COUNT as i32);
 			cx.gs.scenario.old_format = 1;
 			for i in 0..12 {
-				let index = if i < Terrain::MARSH { i } else { i + 2 };
+				let index = if i < TerrainInfo::MARSH { i } else { i + 2 };
 				read_terrain(&mut cx.gs.scenario, index, file);
 			}
 		} else {
-			if count != Terrain::COUNT as i32 {
-				text_param_int(cx.es, 0, Terrain::COUNT as i32);
+			if count != TerrainInfo::COUNT as i32 {
+				text_param_int(cx.es, 0, TerrainInfo::COUNT as i32);
 				text_param_string(cx.es, 0, cx.gs.scenario.load_path.view(), -1, -1);
 				cx.ui.error(cx.gs, cx.es, STR_BIC_ERROR_TERR, 1);
 			}
-			cx.gs.scenario.terrains_resize(Terrain::COUNT as i32);
+			cx.gs.scenario.terrains_resize(TerrainInfo::COUNT as i32);
 			for i in 0..count {
 				read_terrain(&mut cx.gs.scenario, i as u32, file);
 			}
 		}
 		let s = &mut *cx.gs.scenario;
-		let version = Version::of(s);
+		let version = ScenarioVersionInfo::of(s);
 		// The resize always makes the 14.
 		let Some(terrains) = s.terrains.as_mut() else {
 			return;
 		};
-		let marsh = Terrain::MARSH as usize;
-		let volcano = Terrain::VOLCANO as usize;
+		let marsh = TerrainInfo::MARSH as usize;
+		let volcano = TerrainInfo::VOLCANO as usize;
 		if version.unrounded_at_most(12.03) {
 			for (index, cured) in [
-				(Terrain::MARSH, false),
-				(Terrain::JUNGLE, false),
-				(Terrain::FLOOD_PLAIN, true),
+				(TerrainInfo::MARSH, false),
+				(TerrainInfo::JUNGLE, false),
+				(TerrainInfo::FLOOD_PLAIN, true),
 			] {
 				let t = &mut terrains[index as usize];
 				t.set_causes_disease(true);
-				t.set_disease_strength(Terrain::DEFAULT_DISEASE_STRENGTH);
+				t.set_disease_strength(TerrainInfo::DEFAULT_DISEASE_STRENGTH);
 				t.set_disease_cured(cured);
 			}
 		}
@@ -532,45 +531,45 @@ impl Scenario {
 			marsh.allow_forts = 1;
 			marsh.allow_outposts = 1;
 			marsh.allow_radar_towers = 0;
-			terrains[Terrain::VOLCANO as usize].movement_cost = 9;
-			terrains[Terrain::MARSH as usize].movement_cost = 2;
-			terrains[Terrain::VOLCANO as usize]
+			terrains[TerrainInfo::VOLCANO as usize].movement_cost = 9;
+			terrains[TerrainInfo::MARSH as usize].movement_cost = 2;
+			terrains[TerrainInfo::VOLCANO as usize]
 				.name
 				.assign_padded(STR_VOLCANO);
-			terrains[Terrain::MARSH as usize]
+			terrains[TerrainInfo::MARSH as usize]
 				.name
 				.assign_padded(STR_MARSH);
 		}
 		if version.below(12.02) {
-			for (t, index) in terrains.iter_mut().zip(0..Terrain::COUNT) {
+			for (t, index) in terrains.iter_mut().zip(0..TerrainInfo::COUNT) {
 				t.default_landmark(index);
 			}
 		}
 		if version.below(3.09) {
 			debug_output(STR_TERR_V3_09);
 			for i in [
-				Terrain::MOUNTAINS,
-				Terrain::COAST,
-				Terrain::SEA,
-				Terrain::OCEAN,
+				TerrainInfo::MOUNTAINS,
+				TerrainInfo::COAST,
+				TerrainInfo::SEA,
+				TerrainInfo::OCEAN,
 			] {
 				terrains[i as usize].allow_cities = 0;
 			}
 		}
 		if version.below(3.13) {
 			debug_output(STR_TERR_V3_13);
-			for i in [Terrain::COAST, Terrain::SEA, Terrain::OCEAN] {
+			for i in [TerrainInfo::COAST, TerrainInfo::SEA, TerrainInfo::OCEAN] {
 				terrains[i as usize].allow_colonies = 0;
 			}
 		}
 		if version.below(11.10) {
 			debug_output(STR_TERR_V11_10);
-			terrains[Terrain::MOUNTAINS as usize].impassable_by_wheeled = 1;
-			terrains[Terrain::JUNGLE as usize].impassable_by_wheeled = 1;
+			terrains[TerrainInfo::MOUNTAINS as usize].impassable_by_wheeled = 1;
+			terrains[TerrainInfo::JUNGLE as usize].impassable_by_wheeled = 1;
 		}
 		if version.below(11.12) {
 			debug_output(STR_TERR_V11_12);
-			for i in [Terrain::COAST, Terrain::SEA, Terrain::OCEAN] {
+			for i in [TerrainInfo::COAST, TerrainInfo::SEA, TerrainInfo::OCEAN] {
 				let t = &mut terrains[i as usize];
 				t.allow_airfields = 0;
 				t.allow_forts = 0;
@@ -596,7 +595,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<Terrain>(
+		crate::engine::check_layout::<TerrainInfo>(
 			0xf0,
 			&[
 				("resource_bits_borrowed", 0x00),
@@ -623,7 +622,7 @@ mod tests {
 				("allow_forts", 0x7d),
 				("allow_outposts", 0x7e),
 				("allow_radar_towers", 0x7f),
-				("unknown_80", 0x80),
+				("record_version", 0x80),
 				("landmark_enabled", 0x84),
 				("landmark_food", 0x88),
 				("landmark_shields", 0x8c),

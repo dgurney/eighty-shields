@@ -1,18 +1,19 @@
 //! A city's civil disorder and its celebration each turn, and the
 //! tutorial's lesson of disorder.
 
+use crate::game::Game;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::unit_art::UnitArt;
 
-use crate::audio_policy::{play_city_sound, play_sound_effect};
+use crate::audio_policy::{play_city_sound, play_civ_sound};
 use crate::biq::building::Building;
 use crate::city::{Citizen, City, CityRef};
 use crate::interface::{Popup, PopupKind};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, player, scenario};
-use crate::tutorial::Tutorial;
+use crate::tutorial::Civ3Tutorial;
 
 const STR_CIVIL_DISORDER: &[u8] = b"CIVIL_DISORDER";
 const STR_CIVIL_DISORDER_INTENSIFIES: &[u8] = b"CIVIL_DISORDER_INTENSIFIES";
@@ -30,9 +31,6 @@ const CELEBRATION_SOUND: u32 = 0x10;
 // and _3).
 const SPARED_FLAGS: u32 =
 	Building::CENTER_OF_EMPIRE | Building::ALLOWS_CITY_LEVEL_2 | Building::ALLOWS_CITY_LEVEL_3;
-// The preference that reports disorder in its own report rather than the
-// map's messages (Game::preferences' 0x40000).
-const DISORDER_REPORTS: u32 = 0x40000;
 // More draws than its size that disorder makes for a building to destroy.
 const EXTRA_DRAWS: i32 = 20;
 
@@ -59,17 +57,17 @@ fn city_place(gs: &GameState, city: CityRef) -> (i32, i32) {
 	(i32::from(c.x), i32::from(c.y))
 }
 
-impl Tutorial {
+impl Civ3Tutorial {
 	/// Its lesson of a city in disorder (0x005b1830, TUT_CIVIL_DISORDER of
 	/// text\tutorial.txt) the first time: with the city's name, its popup
 	/// shown where it runs; whether it was the first time.
-	pub fn disorder_lesson(cx: &mut Cx<'_>, city: CityRef) -> bool {
-		if cx.gs.tutorial.given[Tutorial::CIVIL_DISORDER as usize] != 0 {
+	pub fn teach_civil_disorder(cx: &mut Cx<'_>, city: CityRef) -> bool {
+		if cx.gs.tutorial.given[Civ3Tutorial::CIVIL_DISORDER as usize] != 0 {
 			return false;
 		}
 		let name = city_name(cx.gs, city);
 		text(cx, 0, &name);
-		if cx.gs.tutorial.on != 0 {
+		if cx.gs.tutorial.active != 0 {
 			let file = cx.gs.tutorial_file;
 			let path = Scenario::resolve(cx, file.get(), true).to_vec();
 			let mut popup = Popup::new(cx, PopupKind::TutorialLesson);
@@ -78,7 +76,7 @@ impl Tutorial {
 			popup.show(cx);
 			popup.release(cx);
 		}
-		cx.gs.tutorial.given[Tutorial::CIVIL_DISORDER as usize] += 1;
+		cx.gs.tutorial.given[Civ3Tutorial::CIVIL_DISORDER as usize] += 1;
 		true
 	}
 }
@@ -99,12 +97,12 @@ impl City {
 	/// (CIVIL_DISORDER).
 	///
 	/// The screen's player's messages come with one of three riot sounds.
-	pub fn disorder(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn handle_civil_disorder(cx: &mut Cx<'_>, city: CityRef) {
 		let happy = City::citizens_in_mood(cx.gs, city, Citizen::HAPPY);
 		let unhappy = City::citizens_in_mood(cx.gs, city, Citizen::UNHAPPY);
 		let rioting = happy < unhappy;
-		if rioting && !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
-			Tutorial::disorder_lesson(cx, city);
+		if rioting && !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
+			Civ3Tutorial::teach_civil_disorder(cx, city);
 		}
 		let screens = i32::from(cx.gs.cities[city].owner) == cx.ui.screen_player();
 		let (x, y) = city_place(cx.gs, city);
@@ -137,9 +135,7 @@ impl City {
 							continue;
 						}
 						let building = scenario::building(cx.gs, b);
-						if building.characteristics & (Building::WONDER | Building::SMALL_WONDER)
-							!= 0
-						{
+						if !building.is_regular_improvement() {
 							continue;
 						}
 						if building.flags & SPARED_FLAGS != 0 {
@@ -185,13 +181,13 @@ impl City {
 		if cx.gs.cities[city].animation_id != 0 {
 			release(cx, city);
 		}
-		City::animation_setup(cx, city, DISORDER_ANIMATION, true);
+		City::attach_animation(cx, city, DISORDER_ANIMATION, true);
 		cx.gs.cities[city].status |= City::CIVIL_DISORDER;
 		if screens {
 			let name = city_name(cx.gs, city);
 			text(cx, 0, &name);
 			riot_sound(cx);
-			if cx.gs.game.preferences & DISORDER_REPORTS != 0 {
+			if cx.gs.game.preferences & Game::SHOW_CIVIL_DISORDER != 0 {
 				cx.ui.disorder_report(cx.gs, cx.es, city, true);
 			} else {
 				message(cx, STR_CIVIL_DISORDER);
@@ -206,7 +202,7 @@ impl City {
 	/// starts, fireworks where the screen's player has explored its tile
 	/// (WELOVEKING, with a sound), and as it ends (WELOVEKINGOVER), told the
 	/// screen's player in a game that is not a network game's.
-	pub fn celebration(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn handle_we_love_king(cx: &mut Cx<'_>, city: CityRef) {
 		let gs = &*cx.gs;
 		let celebrates = (|| {
 			if gs.cities[city].population.size < gs.scenario.rules.love_king_min_population {
@@ -219,7 +215,7 @@ impl City {
 			if happy <= City::citizens_in_mood(gs, city, Citizen::CONTENT) {
 				return false;
 			}
-			if City::resisting_citizens(gs, city, -1) != 0 {
+			if City::num_resisters(gs, city, -1) != 0 {
 				return false;
 			}
 			gs.cities[city].yields[City::FOOD_SURPLUS as usize] >= 0
@@ -229,7 +225,7 @@ impl City {
 			if owner != cx.ui.screen_player() || is_multiplayer(cx.gs) {
 				return false;
 			}
-			let title = Player::leader_title(cx, owner);
+			let title = Leader::leader_title(cx, owner);
 			text(cx, 0, &title);
 			let (x, y) = city_place(cx.gs, city);
 			cx.ui.map_message(cx.gs, cx.es, x, y, key, 1);
@@ -250,11 +246,11 @@ impl City {
 				& 0xffff;
 			let seen = 1u32 << (player(gs, cx.ui.screen_player() as u32).id as u32 & 31);
 			if gs.tiles[m.tile(gs, index as i32)].explored & seen != 0 {
-				City::animation_setup(cx, city, CELEBRATION_ANIMATION, true);
+				City::attach_animation(cx, city, CELEBRATION_ANIMATION, true);
 			}
 			cx.gs.cities[city].status |= City::CELEBRATING;
 			if tell(cx, STR_WE_LOVE_KING) {
-				play_sound_effect(cx, CELEBRATION_SOUND);
+				play_civ_sound(cx, CELEBRATION_SOUND);
 			}
 			return;
 		}

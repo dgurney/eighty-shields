@@ -14,20 +14,17 @@ use crate::state::UiCx;
 
 /// A root of flag 0x2000000 stays at the back.
 const STAYS_BACK: u32 = 0x2000000;
-/// A child of flag 0x20 is drawn after its siblings, over them, and takes
-/// its parent's clip as its own; one of 0x8000 is clipped by its parent's
-/// outer rectangle rather than its client area.
-const OVER_SIBLINGS: u32 = 0x20;
+/// Clip against the parent's outer rectangle, including its frame.
 const CLIPPED_BY_FRAME: u32 = 0x8000;
 
 fn root(cx: &UiCx<'_>, i: i32) -> Option<WindowId> {
-	cx.ui.window_roots[i as usize]
+	cx.ui.parents[i as usize]
 }
 
 /// The roots 0..i-1 moved one place back, and the window at the front.
 fn to_front(cx: &mut UiCx<'_>, i: i32, window: WindowId) {
-	cx.ui.window_roots.copy_within(..i as usize, 1);
-	cx.ui.window_roots[0] = Some(window);
+	cx.ui.parents.copy_within(..i as usize, 1);
+	cx.ui.parents[0] = Some(window);
 }
 
 /// The screen surface's clip (its jgl surface's bounds, slot 0xd4). The exit
@@ -70,13 +67,13 @@ pub fn window_register_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	let Some(window) = window else {
 		return;
 	};
-	let count = cx.ui.window_root_count;
+	let count = cx.ui.num_parents;
 	if cx.ui.windows.window(window).flags & STAYS_BACK != 0 {
-		cx.ui.window_roots[count as usize] = Some(window);
+		cx.ui.parents[count as usize] = Some(window);
 	} else {
 		to_front(cx, count, window);
 	}
-	cx.ui.window_root_count = count + 1;
+	cx.ui.num_parents = count + 1;
 }
 
 /// A root taken out of the roots, then closed (its slot 8); the count goes
@@ -85,13 +82,13 @@ pub fn window_unregister_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	let Some(window) = window else {
 		return;
 	};
-	let Some(at) = (0..cx.ui.window_root_count).find(|&i| root(cx, i) == Some(window)) else {
+	let Some(at) = (0..cx.ui.num_parents).find(|&i| root(cx, i) == Some(window)) else {
 		return;
 	};
-	cx.ui.window_root_count -= 1;
-	dispatch::close(cx, window);
-	for i in at..cx.ui.window_root_count {
-		cx.ui.window_roots[i as usize] = cx.ui.window_roots[i as usize + 1];
+	cx.ui.num_parents -= 1;
+	dispatch::hide(cx, window);
+	for i in at..cx.ui.num_parents {
+		cx.ui.parents[i as usize] = cx.ui.parents[i as usize + 1];
 	}
 }
 
@@ -103,7 +100,7 @@ pub fn window_raise_root(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	if cx.ui.windows.window(window).flags & STAYS_BACK != 0 {
 		return;
 	}
-	if let Some(at) = (0..cx.ui.window_root_count).find(|&i| root(cx, i) == Some(window)) {
+	if let Some(at) = (0..cx.ui.num_parents).find(|&i| root(cx, i) == Some(window)) {
 		to_front(cx, at, window);
 	}
 	windows_update(cx);
@@ -114,12 +111,12 @@ impl Window {
 	/// order: its children last to first as the array holds them, those
 	/// over their siblings after the others (where the window owns its
 	/// drawing). The original also stops at a window named at
-	/// ui_defaults+0x18, which nothing sets.
+	/// window_system+0x18, which nothing sets.
 	pub fn append_drawing_order(cx: &mut UiCx<'_>, id: WindowId) {
 		let count = cx.ui.windows.window(id).descendant_count;
 		for i in 0..count {
 			let child = descendant(cx.ui.windows.window(id), i);
-			if cx.ui.windows.window(child).flags & OVER_SIBLINGS == 0
+			if cx.ui.windows.window(child).flags & Window::OVER_SIBLINGS == 0
 				&& Window::is_shown(cx, child) != 0
 			{
 				Window::append_drawing_order(cx, child);
@@ -132,16 +129,16 @@ impl Window {
 				continue;
 			}
 			let child = descendant(window, i);
-			if cx.ui.windows.window(child).flags & OVER_SIBLINGS != 0
+			if cx.ui.windows.window(child).flags & Window::OVER_SIBLINGS != 0
 				&& Window::is_shown(cx, child) != 0
 			{
 				Window::append_drawing_order(cx, child);
 			}
 		}
 		if Window::is_shown(cx, id) != 0 {
-			let count = cx.ui.window_drawing_count;
-			cx.ui.window_drawing_order[count as usize] = Some(id);
-			cx.ui.window_drawing_count = count + 1;
+			let count = cx.ui.num_windows;
+			cx.ui.z_order[count as usize] = Some(id);
+			cx.ui.num_windows = count + 1;
 		}
 	}
 }
@@ -151,10 +148,10 @@ impl Window {
 /// (the exit's destruction of open roots), the original passes a rectangle
 /// it never set; this one passes an empty one. Only the roots being
 /// destroyed get that clip, and nothing draws them again: every
-/// presentation goes through jgl (`Form::blit`'s slot 0x30).
+/// presentation goes through jgl (`GraphicWindow::blit`'s slot 0x30).
 pub fn windows_refresh_clips(cx: &mut UiCx<'_>) {
 	let screen = screen_bounds(cx).unwrap_or_default();
-	for i in 0..cx.ui.window_root_count {
+	for i in 0..cx.ui.num_parents {
 		let window = root(cx, i).expect("a root below the count is set");
 		if cx.ui.windows.window(window).style & Window::OPEN_STYLE != 0 {
 			Window::update_clip(cx, window, screen);
@@ -165,8 +162,8 @@ pub fn windows_refresh_clips(cx: &mut UiCx<'_>) {
 /// The drawing order made anew from the open roots, back to front, then
 /// the clips.
 pub fn windows_update(cx: &mut UiCx<'_>) {
-	cx.ui.window_drawing_count = 0;
-	for i in 0..cx.ui.window_root_count {
+	cx.ui.num_windows = 0;
+	for i in 0..cx.ui.num_parents {
 		let window = root(cx, i).expect("a root below the count is set");
 		if cx.ui.windows.window(window).style & Window::OPEN_STYLE != 0 {
 			Window::append_drawing_order(cx, window);
@@ -209,7 +206,7 @@ impl Window {
 		if Window::shown(cx, id) == 0 {
 			return;
 		}
-		if cx.ui.windows.window(id).flags & OVER_SIBLINGS != 0 {
+		if cx.ui.windows.window(id).flags & Window::OVER_SIBLINGS != 0 {
 			cx.ui.windows.window_mut(id).clip_area = enclosing;
 			return;
 		}

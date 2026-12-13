@@ -1,4 +1,4 @@
-//! The trade network (`trade_net`): its set-up, the test of whether two
+//! The trade network (`path_manager`): its set-up, the test of whether two
 //! cities are connected and whether a tile is connected to a city, the
 //! recomputation of the players' connections between the cities by their
 //! roads, the air and the sea, and the deleting destructors of the network
@@ -9,12 +9,12 @@ use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::city::{City, CityRef, find_city};
 use crate::interface::{Popup, PopupKind};
-use crate::map::{Map, TileRef};
+use crate::map::{Civ3World, TileRef};
 use crate::net::multiplayer::is_multiplayer;
-use crate::path_finder::PathFinder;
-use crate::player::Player;
+use crate::path_manager::{Connections, PathFlag, PathManager, PathStep};
+use crate::player::Leader;
 use crate::state::{Cx, GameState, scenario};
-use crate::trade_net::{Connections, PathFlag, PathStep, TradeNet};
+use crate::target_finder::TargetFinder;
 
 const STR_HAVE_LUXURY: &[u8] = b"HAVE_LUXURY";
 const STR_HAVE_RESOURCE: &[u8] = b"HAVE_RESOURCE";
@@ -32,11 +32,11 @@ const ROADS: i32 = 0;
 const AIR: i32 = 1;
 const SEA: i32 = 2;
 
-fn connection(net: &TradeNet, i: i32, j: i32) -> &i32 {
+fn connection(net: &PathManager, i: i32, j: i32) -> &i32 {
 	&net.connections.0[i as usize][j as usize]
 }
 
-fn connection_mut(net: &mut TradeNet, i: i32, j: i32) -> &mut i32 {
+fn connection_mut(net: &mut PathManager, i: i32, j: i32) -> &mut i32 {
 	&mut net.connections.0[i as usize][j as usize]
 }
 
@@ -44,13 +44,13 @@ fn connection_mut(net: &mut TradeNet, i: i32, j: i32) -> &mut i32 {
 /// player, the flags and the map, all fixed for this pass. If an exhausted
 /// search reached a but missed b, no route from a can lead to b either.
 fn sea_route_ruled_out(gs: &GameState, player: i32, flags: u32, a: CityRef, b: CityRef) -> bool {
-	let net = &gs.trade_net;
+	let net = &gs.path_manager;
 	if net.key_player != player || net.key_flags != flags {
 		return false;
 	}
 	let reached = |city: CityRef| {
 		let c = &gs.cities[city];
-		net.back_direction(i32::from(c.x), i32::from(c.y), 1) != 0
+		net.next_direction(i32::from(c.x), i32::from(c.y), 1) != 0
 	};
 	let frontier = net.kept_frontier.as_ref().expect("a kept sea search");
 	frontier[0].next == 0 && reached(a) && !reached(b)
@@ -58,7 +58,7 @@ fn sea_route_ruled_out(gs: &GameState, player: i32, flags: u32, a: CityRef, b: C
 
 fn sea_route(cx: &mut Cx<'_>, player: i32, flags: u32, a: CityRef, b: CityRef) -> bool {
 	let (a, b) = (&cx.gs.cities[a], &cx.gs.cities[b]);
-	TradeNet::set_unit_path(
+	PathManager::compute_path(
 		cx,
 		i32::from(a.x),
 		i32::from(a.y),
@@ -71,40 +71,40 @@ fn sea_route(cx: &mut Cx<'_>, player: i32, flags: u32, a: CityRef, b: CityRef) -
 	) > 0
 }
 
-impl PathFinder {
+impl TargetFinder {
 	/// The fields its constructor sets: its dword at 0x18, which nothing else
 	/// writes, and its building flags.
 	pub fn new() -> Self {
-		PathFinder {
-			vtable: vtable!(PATH_FINDER_VTABLE),
+		TargetFinder {
+			vtable: vtable!(TARGET_FINDER_VTABLE),
 			ability: 0,
 			improvement_flags: 0,
-			..PathFinder::default()
+			..TargetFinder::default()
 		}
 	}
 }
 
-impl TradeNet {
+impl PathManager {
 	/// Without its arrays.
 	pub fn new() -> Self {
-		TradeNet {
-			vtable: vtable!(TRADE_NET_VTABLE),
+		PathManager {
+			vtable: vtable!(PATH_MANAGER_VTABLE),
 			per_tile: None,
 			kept_steps: None,
 			kept_frontier: None,
 			steps: None,
 			frontier: None,
-			..TradeNet::default()
+			..PathManager::default()
 		}
 	}
 
 	/// Its arrays freed.
 	pub fn destroy(&mut self) {
-		self.free_arrays();
+		self.close();
 	}
 
 	/// The original uses the player ID modulo 32 for its bit shift.
-	pub fn connected(
+	pub fn are_cities_connected(
 		&self,
 		gs: &GameState,
 		a: Option<CityRef>,
@@ -129,7 +129,7 @@ impl TradeNet {
 
 	/// Its arrays freed, where it has them (0x0057f2c0): the visits', and the
 	/// two pairs of steps and frontiers.
-	pub fn free_arrays(&mut self) {
+	pub fn close(&mut self) {
 		self.per_tile = None;
 		self.kept_steps = None;
 		self.kept_frontier = None;
@@ -140,17 +140,17 @@ impl TradeNet {
 	/// The game's trade net set up for the map: the search's key cleared; the
 	/// arrays freed and made anew for the map's tiles, their records' counts
 	/// none; and no connections.
-	pub fn set_up(gs: &mut GameState) {
+	pub fn init(gs: &mut GameState) {
 		let width = gs.scenario.map.width;
 		let tiles = usize::from(gs.scenario.map.tile_count);
-		let net = &mut gs.trade_net;
+		let net = &mut gs.path_manager;
 		net.map_width = width;
 		net.key_x = -1;
 		net.key_y = -1;
 		net.key_unit = None;
 		net.key_player = -1;
 		net.key_flags = 0;
-		net.free_arrays();
+		net.close();
 		net.per_tile = Some(vec![0; tiles]);
 		net.kept_steps = Some(vec![PathStep::default(); tiles]);
 		net.kept_frontier = Some(vec![PathStep::default(); tiles]);
@@ -164,7 +164,7 @@ impl TradeNet {
 	/// The city that the tile at (x, y) is connected to for the city's
 	/// owner, and that city connected to the city for its owner (connected,
 	/// inlined). The original keeps the owner in the city argument's slot.
-	pub fn tile_connected(gs: &mut GameState, city: CityRef, x: i32, y: i32) -> bool {
+	pub fn is_city_connected_to(gs: &mut GameState, city: CityRef, x: i32, y: i32) -> bool {
 		let owner = gs.cities[city].owner;
 		let map = &gs.scenario.map;
 		let t = map.tile(gs, map.tile_index(x, y));
@@ -178,24 +178,18 @@ impl TradeNet {
 			return true;
 		}
 		let (a, b) = (gs.cities[city].id, gs.cities[there].id);
-		*connection(&gs.trade_net, a, b) as u32 & 1u32 << (owner & 31) != 0
+		*connection(&gs.path_manager, a, b) as u32 & 1u32 << (owner & 31) != 0
 	}
 
 	/// Each other player in the game's connections recomputed, then the
 	/// resources.
-	pub fn recompute_city_connections(cx: &mut Cx<'_>, avoid_enemy_units: i32) {
+	pub fn modify_sea_air_net(cx: &mut Cx<'_>, avoid_enemy_units: i32) {
 		for p in 1u32..32 {
-			if cx.gs.game.player_bits & 1u32 << (cx.gs.players[p as usize].id as u32 & 31) != 0 {
-				TradeNet::recompute_player_connections(
-					cx,
-					p as i32,
-					false,
-					avoid_enemy_units != 0,
-					-1,
-				);
+			if cx.gs.game.active_players & 1u32 << (cx.gs.players[p as usize].id as u32 & 31) != 0 {
+				PathManager::compute_city_net(cx, p as i32, false, avoid_enemy_units != 0, -1);
 			}
 		}
-		TradeNet::recompute_resources(cx, false);
+		PathManager::recompute_all_trade(cx, false);
 	}
 
 	/// The player's connections made anew: none; then where `by_roads`, the
@@ -207,7 +201,7 @@ impl TradeNet {
 	/// has explored the other's tile, by sea where the path search finds a
 	/// route (and where `avoid_enemy_units`, none onto a tile an enemy's
 	/// units hold).
-	pub fn recompute_player_connections(
+	pub fn compute_city_net(
 		cx: &mut Cx<'_>,
 		player: i32,
 		by_roads: bool,
@@ -215,7 +209,7 @@ impl TradeNet {
 		city: i32,
 	) {
 		let bit = 1u32 << (player as u32 & 31);
-		let net = &mut cx.gs.trade_net;
+		let net = &mut cx.gs.path_manager;
 		net.key_x = -1;
 		net.key_y = -1;
 		net.key_unit = None;
@@ -224,7 +218,7 @@ impl TradeNet {
 		let last = cx.gs.city_list.last;
 		for i in 0..=last {
 			for j in 0..=last {
-				let c = connection_mut(&mut cx.gs.trade_net, i, j);
+				let c = connection_mut(&mut cx.gs.path_manager, i, j);
 				*c = (*c as u32 & !bit) as i32;
 			}
 		}
@@ -245,7 +239,7 @@ impl TradeNet {
 						{
 							let (ax, ay) =
 								(i32::from(cx.gs.cities[a].x), i32::from(cx.gs.cities[a].y));
-							TradeNet::set_unit_path(
+							PathManager::compute_path(
 								cx,
 								ax,
 								ay,
@@ -271,9 +265,9 @@ impl TradeNet {
 				for (index, &(i, road)) in reached.iter().enumerate() {
 					for &(j, other) in &reached[index + 1..] {
 						if road == other {
-							let c = connection_mut(&mut gs.trade_net, i, j);
+							let c = connection_mut(&mut gs.path_manager, i, j);
 							*c = (*c as u32 | bit) as i32;
-							let c = connection_mut(&mut gs.trade_net, j, i);
+							let c = connection_mut(&mut gs.path_manager, j, i);
 							*c = (*c as u32 | bit) as i32;
 						}
 					}
@@ -309,7 +303,7 @@ impl TradeNet {
 					let gs = &*cx.gs;
 					let a_owner = usize::from(gs.cities[a].owner);
 					if gs.players[a_owner].at_war[usize::from(gs.cities[b].owner)] != 0
-						|| *connection(&gs.trade_net, slot, other) as u32 & bit != 0
+						|| *connection(&gs.path_manager, slot, other) as u32 & bit != 0
 					{
 						continue;
 					}
@@ -337,7 +331,7 @@ impl TradeNet {
 							continue;
 						}
 					}
-					TradeNet::join_connections(cx.gs, player, slot, other);
+					PathManager::connect_cities(cx.gs, player, slot, other);
 				}
 			}
 			if let Some((a, b)) = deferred {
@@ -349,14 +343,14 @@ impl TradeNet {
 	/// Cities a and b joined for the player, and with them every city joined
 	/// to b joined to a, and then every two cities joined to a joined to each
 	/// other.
-	pub fn join_connections(gs: &mut GameState, player: i32, a: i32, b: i32) {
+	pub fn connect_cities(gs: &mut GameState, player: i32, a: i32, b: i32) {
 		let bit = 1u32 << (player as u32 & 31);
-		let net = &mut gs.trade_net;
-		let join = |net: &mut TradeNet, i: i32, j: i32| {
+		let net = &mut gs.path_manager;
+		let join = |net: &mut PathManager, i: i32, j: i32| {
 			let c = connection_mut(net, i, j);
 			*c = (*c as u32 | bit) as i32;
 		};
-		let joined = |net: &TradeNet, i: i32, j: i32| *connection(net, i, j) as u32 & bit != 0;
+		let joined = |net: &PathManager, i: i32, j: i32| *connection(net, i, j) as u32 & bit != 0;
 		join(net, a, b);
 		join(net, b, a);
 		let last = gs.city_list.last;
@@ -383,10 +377,10 @@ impl TradeNet {
 	/// where it has none, the city its roads reached cleared from it, or the
 	/// player's roads to that city searched again where its neighbours on
 	/// them may be split without it. Then the resources.
-	pub fn road_changed(cx: &mut Cx<'_>, x: i32, y: i32) {
+	pub fn modify_road_net(cx: &mut Cx<'_>, x: i32, y: i32) {
 		for p in 1u32..32 {
 			let gs = &*cx.gs;
-			if gs.game.player_bits & 1u32 << (gs.players[p as usize].id as u32 & 31) == 0 {
+			if gs.game.active_players & 1u32 << (gs.players[p as usize].id as u32 & 31) == 0 {
 				continue;
 			}
 			let pi = p as usize;
@@ -415,13 +409,13 @@ impl TradeNet {
 					}
 				}
 				if count > 2 && !ring_joined(&same) {
-					TradeNet::recompute_player_connections(cx, p as i32, true, false, city);
+					PathManager::compute_city_net(cx, p as i32, true, false, city);
 					continue;
 				}
 				cx.gs.tiles[here].connected_city[pi] = -1;
 				continue;
 			}
-			if !gs.tiles[here].has_road_for(gs, 0) {
+			if !gs.tiles[here].is_trade_road(gs, 0) {
 				continue;
 			}
 			let mut first: i32 = -1;
@@ -435,14 +429,14 @@ impl TradeNet {
 				let map = &cx.gs.scenario.map;
 				let mut nx = x + o.dx;
 				let mut ny = y + o.dy;
-				if map.wrap_flags & Map::WRAPS_X != 0 {
+				if map.wrap_flags & Civ3World::WRAPS_X != 0 {
 					if nx < 0 {
 						nx += map.width;
 					} else if nx >= map.width {
 						nx = (nx as u32).wrapping_sub(map.width as u32) as i32;
 					}
 				}
-				if map.wrap_flags & Map::WRAPS_Y != 0 {
+				if map.wrap_flags & Civ3World::WRAPS_Y != 0 {
 					if ny < 0 {
 						ny += map.height;
 					} else if ny >= map.height {
@@ -454,7 +448,7 @@ impl TradeNet {
 				}
 				let gs = &*cx.gs;
 				let t = gs.scenario.map.tile_at(gs, nx, ny);
-				if !gs.tiles[t].has_road_for(gs, p as u8) {
+				if !gs.tiles[t].is_trade_road(gs, p as u8) {
 					continue;
 				}
 				let there = i32::from(reached(gs, t));
@@ -482,17 +476,17 @@ impl TradeNet {
 						cx.gs.tiles[t].connected_city[pi] = first as i16;
 					}
 				}
-				if *connection(&cx.gs.trade_net, first, there) as u32 & 1u32 << p == 0 {
-					TradeNet::join_connections(cx.gs, p as i32, first, there);
+				if *connection(&cx.gs.path_manager, first, there) as u32 & 1u32 << p == 0 {
+					PathManager::connect_cities(cx.gs, p as i32, first, there);
 				}
 			}
 			if searched {
-				TradeNet::recompute_player_connections(cx, p as i32, true, false, -1);
+				PathManager::compute_city_net(cx, p as i32, true, false, -1);
 				continue;
 			}
 			cx.gs.tiles[here].connected_city[pi] = first as i16;
 		}
-		TradeNet::recompute_resources(cx, false);
+		PathManager::recompute_all_trade(cx, false);
 	}
 
 	/// The resources of the players' cities and their trades made anew from
@@ -500,7 +494,7 @@ impl TradeNet {
 	/// can no longer keep cancelled; each city's happiness recomputed; and,
 	/// unless `quiet`, the screen player told of its first luxury and its
 	/// first strategic resource reached, with a unit it lets a city build.
-	pub fn recompute_resources(cx: &mut Cx<'_>, quiet: bool) {
+	pub fn recompute_all_trade(cx: &mut Cx<'_>, quiet: bool) {
 		let mut luxury = -1;
 		let mut strategic = -1;
 		let mut luxury_city = -1;
@@ -543,7 +537,7 @@ impl TradeNet {
 			let tile = gs.scenario.map.tile(gs, i as i32);
 			let t = &gs.tiles[tile];
 			let owner: u8 = if t.has_colony() {
-				t.building_owner(gs) as u32 as u8
+				t.satellite_owner(gs) as u32 as u8
 			} else {
 				t.territory()
 			};
@@ -558,7 +552,7 @@ impl TradeNet {
 			if good >= gs.scenario.resource_count || !tradable(gs, good) {
 				continue;
 			}
-			TradeNet::connect_resource(cx.gs, good, i32::from(owner), city);
+			PathManager::give_good(cx.gs, good, i32::from(owner), city);
 			if i32::from(owner) != cx.ui.screen_player() || !cx.gs.players[screen].flags & 0x60 == 0
 			{
 				continue;
@@ -614,7 +608,7 @@ impl TradeNet {
 					} else {
 						ITEM_LUXURY
 					};
-					Player::cancel_pact(cx, b as i32, a as i32, kind, good, true);
+					Leader::end_deal_giving_to(cx, b as i32, a as i32, kind, good, true);
 				}
 			}
 		}
@@ -623,8 +617,9 @@ impl TradeNet {
 				City::recompute_happiness(cx.gs, city);
 			}
 		}
-		let tell =
-			|gs: &GameState| !quiet && gs.scenario.map.unknown_210 == 0 && !(is_multiplayer(gs));
+		let tell = |gs: &GameState| {
+			!quiet && gs.scenario.map.placing_scenario == 0 && !(is_multiplayer(gs))
+		};
 		let city_name = |gs: &GameState, k: i32| {
 			let city =
 				find_city(&gs.city_list, k).expect("a city the resources were found joined to");
@@ -680,7 +675,7 @@ impl TradeNet {
 	/// capital is joined to it, a copy given to the first other player in the
 	/// game that the player trades it to and that has a trade route to it,
 	/// else kept for the player's own use, or counted spare where it has one.
-	pub fn connect_resource(gs: &mut GameState, good: i32, player: i32, city: i32) {
+	pub fn give_good(gs: &mut GameState, good: i32, player: i32, city: i32) {
 		let from = find_city(&gs.city_list, city);
 		for k in 0..=gs.city_list.last {
 			let Some(to) = gs.city_list.object(k) else {
@@ -713,7 +708,7 @@ impl TradeNet {
 			{
 				continue;
 			}
-			if !Player::trade_route_to(gs, player, q as i32, true) {
+			if !Leader::can_trade_with(gs, player, q as i32, true) {
 				continue;
 			}
 			given = true;
@@ -826,15 +821,15 @@ fn ring_joined(n: &[bool; 9]) -> bool {
 	}
 }
 
-/// A player's three bytes of unknown_1614 for a resource and another player
+/// A player's three bytes of resource_trades for a resource and another player
 /// (or itself): whether it uses a copy it has (0), whether it has one of
 /// its own to give (1), and whether that copy is spoken for (2) [guess: how
 /// the three are read elsewhere]. A player's arrays exist whenever the
-/// scenario has resources (Player::allocate_arrays), which is when the
+/// scenario has resources (Leader::allocate_arrays), which is when the
 /// trades' loops run.
 fn trade_byte(gs: &mut GameState, player: u32, good: i32, other: u32, k: u32) -> &mut u8 {
 	let trades = gs.players[player as usize]
-		.unknown_1614
+		.resource_trades
 		.as_mut()
 		.expect("a player's trades of the resources");
 	&mut trades[((good as u32 * 32 + other) * 3 + k) as i32 as usize]
@@ -857,7 +852,7 @@ const TOLD_LUXURY: u32 = 0x40;
 const TOLD_STRATEGIC: u32 = 0x20;
 
 fn in_game(gs: &GameState, p: u32) -> bool {
-	gs.game.player_bits & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
+	gs.game.active_players & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
 }
 
 fn tradable(gs: &GameState, good: i32) -> bool {
@@ -876,7 +871,7 @@ fn joined(gs: &GameState, from: CityRef, to: CityRef, player: i32) -> bool {
 	} else {
 		1u32 << (player as u32 & 31)
 	};
-	*connection(&gs.trade_net, cf.id, ct.id) as u32 & bits != 0
+	*connection(&gs.path_manager, cf.id, ct.id) as u32 & bits != 0
 }
 
 /// The first city of the list that is the player's and joined to `city` (by
@@ -893,7 +888,7 @@ fn first_joined(gs: &GameState, city: i32, player: u8) -> i32 {
 		}
 		let (cf, ct) = (&gs.cities[from], &gs.cities[to]);
 		if from == to
-			|| *connection(&gs.trade_net, cf.id, ct.id) as u32
+			|| *connection(&gs.path_manager, cf.id, ct.id) as u32
 				& (1u32 << (ct.owner & 31) | 1u32 << (cf.owner & 31))
 				!= 0
 		{
@@ -910,7 +905,7 @@ fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
 /// A popup of the screen player's from the script's entry `key`.
 fn show(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
 	let flags = if is_multiplayer(cx.gs) {
-		Popup::NOT_NOW
+		Popup::NONBLOCKING
 	} else {
 		0
 	};

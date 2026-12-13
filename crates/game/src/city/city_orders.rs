@@ -1,7 +1,7 @@
 //! City production orders, the build queue, and the governor's settings.
 
 use crate::city::{City, CityOrder, CityRef, cities};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{Cx, GameState};
 
 fn queue_room(v: i32) -> i32 {
@@ -50,8 +50,8 @@ impl City {
 		let c = &gs.cities[city];
 		let (id, owner) = (c.order.id, i32::from(c.owner));
 		match c.order.r#type {
-			City::IMPROVEMENT => Player::improvement_cost(gs, owner, id, false),
-			City::UNIT => Player::unit_cost(gs, owner, id, false),
+			City::IMPROVEMENT => Leader::improvement_cost(gs, owner, id, false),
+			City::UNIT => Leader::unit_cost(gs, owner, id, false),
 			_ => 0,
 		}
 	}
@@ -233,7 +233,7 @@ fn of_strategy(gs: &GameState, r#type: i32, s: u32) -> bool {
 		.is_some_and(|t| t.ai_strategies & (1u32 << s) != 0)
 }
 
-impl Player {
+impl Leader {
 	/// Its units in production by AI strategy (units_in_production), of the
 	/// first 20 strategies: those of a unit type added `count` to.
 	pub fn add_unit_strategies(gs: &mut GameState, player: i32, r#type: i32, count: i32) {

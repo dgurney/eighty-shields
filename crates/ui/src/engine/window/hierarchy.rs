@@ -102,13 +102,13 @@ fn find_child(cx: &UiCx<'_>, id: WindowId, address: WindowId) -> Option<i32> {
 }
 
 /// (0x0062bf30) The window's hooks copied from the defaults.
-pub fn reset_hooks(cx: &mut UiCx<'_>, id: WindowId) {
-	let defaults = &cx.ui.window_hook_defaults;
+pub fn reset_auto_sound(cx: &mut UiCx<'_>, id: WindowId) {
+	let defaults = &cx.ui.auto_sound_defaults;
 	let hooks = cx.ui.windows.window_mut(id);
-	hooks.hook4 = defaults.hook4;
-	hooks.hook8 = defaults.hook8;
-	hooks.opened_hook = defaults.opened_hook;
-	hooks.closed_hook = defaults.closed_hook;
+	hooks.move_hook = defaults.move_hook;
+	hooks.moving_hook = defaults.moving_hook;
+	hooks.show_hook = defaults.show_hook;
+	hooks.hide_hook = defaults.hide_hook;
 	hooks.event_hooks = defaults.event_hooks;
 }
 
@@ -126,22 +126,22 @@ pub fn window_shrink_children(cx: &mut UiCx<'_>, id: WindowId) {
 
 impl Window {
 	/// The window's hooks constructed: copied from the defaults
-	/// (`WindowHooks::WindowHooks`, and its destructor's the same).
-	pub fn construct_hooks(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_HOOKS_VTABLE);
-		Window::reset_hooks(cx, id);
+	/// (`AutoSound::AutoSound`, and its destructor's the same).
+	pub fn construct_auto_sound(cx: &mut UiCx<'_>, id: WindowId) {
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(AUTO_SOUND_VTABLE);
+		Window::reset_auto_sound(cx, id);
 	}
 
-	pub fn destruct_hooks(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WINDOW_HOOKS_VTABLE);
-		Window::reset_hooks(cx, id);
+	pub fn destruct_auto_sound(cx: &mut UiCx<'_>, id: WindowId) {
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(AUTO_SOUND_VTABLE);
+		Window::reset_auto_sound(cx, id);
 	}
 
 	/// The focus moved to the next shown control of the window's parent: the
 	/// one losing it noted, the parent's cursor moved on (once round at
 	/// most), and where it moved, the window told it lost the focus (slot
 	/// 0xf0 with 0) and the new control that it has it.
-	pub fn advance_focus(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn pass_dialog_focus(cx: &mut UiCx<'_>, id: WindowId) {
 		let Some(parent) = cx.ui.windows.window(id).parent else {
 			return;
 		};
@@ -169,19 +169,19 @@ impl Window {
 			}
 		}
 		if selected_control(cx, parent) != cx.ui.focus_lost {
-			dispatch::set_focus(cx, id, 0);
+			dispatch::on_dialog_focus(cx, id, 0);
 			let after = cx.ui.windows.window(id).parent;
 			let after = after.expect("the window is still a control");
 			if cx.ui.windows.window(after).controls.first.is_some()
 				&& let Some(focused) = selected_control(cx, after)
 			{
-				dispatch::set_focus(cx, focused, 1);
+				dispatch::on_dialog_focus(cx, focused, 1);
 			}
 		}
 	}
 
-	pub fn reset_hooks(cx: &mut UiCx<'_>, id: WindowId) {
-		reset_hooks(cx, id);
+	pub fn reset_auto_sound(cx: &mut UiCx<'_>, id: WindowId) {
+		reset_auto_sound(cx, id);
 	}
 }
 
@@ -207,44 +207,44 @@ impl Window {
 	) -> u32 {
 		let window = id;
 		let _wait_site = WaitSite::enter(0x0060_5400 /* window_run_modal */);
-		let count = cx.ui.ui_defaults.modal_count;
+		let count = cx.ui.window_system.modal_count;
 		if count >= 4 {
 			return 0;
 		}
-		cx.ui.modal_windows[count as usize] = Some(window);
-		cx.ui.modal_others[count as usize] = other;
-		let state = &mut cx.ui.ui_defaults;
+		cx.ui.modal_stack[count as usize] = Some(window);
+		cx.ui.co_modal_stack[count as usize] = other;
+		let state = &mut cx.ui.window_system;
 		state.modal_window = Some(window);
 		state.modal_count = count + 1;
-		state.hovered_window = None;
-		state.secondary_hovered_window = None;
-		if let Some(previous) = state.input_holder
+		state.internal_capture = None;
+		state.nc_internal_capture = None;
+		if let Some(previous) = state.mouse_capture
 			&& previous != window
 		{
-			dispatch::released(cx, previous);
-			cx.ui.ui_defaults.input_holder = None;
+			dispatch::on_lose_mouse_capture(cx, previous);
+			cx.ui.window_system.mouse_capture = None;
 		}
-		cx.ui.ui_defaults.keyboard_focus = None;
+		cx.ui.window_system.key_capture = None;
 		if let Some(other) = other {
-			cx.ui.ui_defaults.modal_other = Some(other);
-			dispatch::open(cx, other, 0);
+			cx.ui.window_system.co_modal = Some(other);
+			dispatch::show(cx, other, 0);
 		}
 		if flags & 2 == 0 {
-			dispatch::open(cx, window, 0);
+			dispatch::show(cx, window, 0);
 		}
 		message_pump::game_prepare_screens(cx);
 		civ3_window::input::set_cursor(CURSOR_ARROW);
 		if flags & 2 != 0 {
 			return 0;
 		}
-		while cx.ui.ui_defaults.modal_window == Some(window)
-			&& dispatch::is_running_modal(cx, window) != 0
+		while cx.ui.window_system.modal_window == Some(window)
+			&& dispatch::on_modal(cx, window) != 0
 		{
 			if let Some(poll) = poll
 				&& poll.call(cx) == 0
 			{
-				if let Some(current) = cx.ui.ui_defaults.modal_window {
-					dispatch::end_modal(cx, current);
+				if let Some(current) = cx.ui.window_system.modal_window {
+					dispatch::release_modal(cx, current);
 				}
 				return 1;
 			}
@@ -295,7 +295,7 @@ impl Window {
 		};
 		if let Some(index) = find_child(cx, id, child) {
 			cx.ui.windows.window_mut(id).descendant_count -= 1;
-			dispatch::close(cx, child);
+			dispatch::hide(cx, child);
 			let window = cx.ui.windows.window_mut(id);
 			let count = window.descendant_count;
 			let children = window

@@ -1,8 +1,8 @@
 //! Shared drawing helpers for the military advisor.
 
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::UiRect;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::player;
@@ -35,18 +35,18 @@ pub fn style_lit(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 pub fn draw_text_rect(
 	cx: &mut UiCx<'_>,
 	surface: SurfaceAt,
-	font: Option<DrawingFontRef>,
+	font: Option<FontRef>,
 	rect: &mut UiRect,
 ) {
 	let text = temp(cx);
-	Surface::draw_text_rect_with_font(cx, surface, font, &text, rect, text.len() as i32);
+	Buffer::draw_text_rect_with_font(cx, surface, font, &text, rect, text.len() as i32);
 }
 
 /// The game's temporary string cut to fit within 60 pixels, with "...".
 pub fn fit_text(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	let width = |cx: &mut UiCx<'_>| {
 		let text = temp(cx);
-		Surface::text_width(cx, surface, Some(&text)) as i32
+		Buffer::text_width(cx, surface, Some(&text)) as i32
 	};
 	if width(cx) <= 0x3c {
 		return;

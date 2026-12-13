@@ -9,10 +9,10 @@ use civ3_base::x86::{bit, checked_div, ftol, wrapping_abs};
 
 use crate::city::{City, CityRef};
 use crate::game::Game;
-use crate::map::Map;
+use crate::map::Civ3World;
 use crate::map::map::neighbor_offset;
 use crate::map::occupancy::count_units_at;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::source_literals::FLOAT_1_4;
 use crate::state::{Cx, GameState, find_city, player, scenario};
 
@@ -38,7 +38,7 @@ const QUELLING_UNITS: u32 = 4;
 /// of the axes' distances less half the rest, rounded up, which is about the
 /// diagonal moves' count.
 fn distance(gs: &GameState, a: CityRef, b: CityRef) -> i32 {
-	let m: &Map = &gs.scenario.map;
+	let m: &Civ3World = &gs.scenario.map;
 	let (a, b) = (&gs.cities[a], &gs.cities[b]);
 	let dx = wrapping_abs(m.distance_x(i32::from(a.x), i32::from(b.x)));
 	let dy = wrapping_abs(m.distance_y(i32::from(a.y), i32::from(b.y)));
@@ -52,9 +52,9 @@ impl City {
 	/// the player's race and the player's territory around it, by its
 	/// disorder or celebration, the two players' culture and the units that
 	/// quell it) against a draw by the distances from the two capitals, and
-	/// the city offered to the first that wins it (Player::capture_city).
+	/// the city offered to the first that wins it (Leader::acquire_city).
 	/// Whether it went over.
-	pub fn culture_flip(cx: &mut Cx<'_>, city: CityRef) -> bool {
+	pub fn conversion_check(cx: &mut Cx<'_>, city: CityRef) -> bool {
 		if cx.gs.cities[city].flip_grace > 0 {
 			cx.gs.cities[city].flip_grace -= 1;
 			return false;
@@ -68,10 +68,10 @@ impl City {
 		}
 		let capital = find_city(cx.gs, capital_id);
 
-		for k in 1..Player::COUNT as i32 {
+		for k in 1..Leader::COUNT as i32 {
 			let gs = &mut *cx.gs;
 			let p = player(gs, k as u32);
-			if gs.game.player_bits & bit(p.id) == 0 || k == i32::from(gs.cities[city].owner) {
+			if gs.game.active_players & bit(p.id) == 0 || k == i32::from(gs.cities[city].owner) {
 				continue;
 			}
 
@@ -80,7 +80,7 @@ impl City {
 			// tiles around in its territory but two.
 			let race = p.race;
 			let nationals = City::count_citizens_of_race(gs, city, race);
-			let resisting = City::resisting_citizens(gs, city, race);
+			let resisting = City::num_resisters(gs, city, race);
 			let territory = (1..AREA_TILES)
 				.filter(|&n| {
 					let (dx, dy) = neighbor_offset(n);
@@ -123,7 +123,7 @@ impl City {
 			claim = if theirs > ours * MOST_CULTURE {
 				claim * MOST_CULTURE
 			} else {
-				checked_div(theirs * claim, ours, "City::culture_flip")
+				checked_div(theirs * claim, ours, "City::conversion_check")
 			};
 			if status & City::CELEBRATING != 0 {
 				claim /= 2;
@@ -153,7 +153,7 @@ impl City {
 			let theirs_capital = find_city(gs, player(gs, k as u32).capital);
 			let limit = if let (Some(capital), Some(theirs_capital)) = (capital, theirs_capital) {
 				let far = distance(gs, city, theirs_capital) * DISTANCE_SCALE;
-				checked_div(far, distance(gs, city, capital), "City::culture_flip")
+				checked_div(far, distance(gs, city, capital), "City::conversion_check")
 					.clamp(LEAST_LIMIT, MOST_LIMIT)
 			} else {
 				PLAIN_LIMIT
@@ -165,7 +165,7 @@ impl City {
 			if gs.game.random.draw(limit as u32) & 0xffff >= claim {
 				continue;
 			}
-			Player::capture_city(cx, k, city, None, true, true);
+			Leader::acquire_city(cx, k, city, None, true, true);
 			if i32::from(cx.gs.cities[city].owner) == k {
 				return true;
 			}
@@ -174,7 +174,7 @@ impl City {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Its turns of the loss of its capital, which make its cities' culture
 	/// flips toward `other` likelier; 0 toward itself.
 	pub fn capital_loss_turns_toward(&self, other: i32) -> i32 {

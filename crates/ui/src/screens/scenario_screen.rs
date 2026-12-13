@@ -9,10 +9,10 @@ use civ3_base::crt::strings::write_decimal;
 use civ3_base::text::cstr;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::WindowId;
 use civ3_engine::text::text_helpers::text_spread;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::game::Game;
 use civ3_game::scenario::Scenario;
 
@@ -20,12 +20,12 @@ use crate::advisor_text::{set_font, style};
 use crate::advisors::advisors_map_view::minimap_draw;
 use crate::art::interface_art::line_or_empty;
 use crate::art::interface_art::source_literals::STR_MAIN_GUI_LABELS;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::button_input::set_class;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::list_box::{ListBox, ListBoxBase};
@@ -63,9 +63,9 @@ fn resolve(cx: &mut UiCx<'_>, name: &[u8]) -> Vec<u8> {
 }
 
 /// The sprite cut from the frame's surface at (x, y), w by h.
-fn cut(cx: &mut UiCx<'_>, sprite: SpriteRef, surface: &Surface, x: u32, y: u32, w: u32, h: u32) {
+fn cut(cx: &mut UiCx<'_>, sprite: SpriteRef, surface: &Buffer, x: u32, y: u32, w: u32, h: u32) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-	lent.from_surface(
+	lent.extract(
 		cx.es,
 		Some(surface),
 		x as i32,
@@ -80,8 +80,8 @@ fn cut(cx: &mut UiCx<'_>, sprite: SpriteRef, surface: &Surface, x: u32, y: u32, 
 
 /// The surface's jgl surface's height and width (asked in that order), 0
 /// where it has none.
-fn jgl_size(cx: &UiCx<'_>, surface: &Surface) -> (u32, u32) {
-	match surface.jgl_surface {
+fn jgl_size(cx: &UiCx<'_>, surface: &Buffer) -> (u32, u32) {
+	match surface.jgl_buffer {
 		Some(jgl) => {
 			let s = &cx.es.jgl_state.surfaces[jgl];
 			(s.width(), s.height())
@@ -91,7 +91,7 @@ fn jgl_size(cx: &UiCx<'_>, surface: &Surface) -> (u32, u32) {
 }
 
 /// The paint's colour, RGB555's black: each text's set-up asks jgl's
-/// IsRGB565 (slot 0xb4), which answers 0.
+/// `JGLSys::screen_mask` (slot 0xb4), which answers 0.
 const BLACK: u32 = 0x8000_0000;
 
 /// The font set (font_get's size and style) and the style's colour, as
@@ -104,12 +104,12 @@ fn font(cx: &mut UiCx<'_>, at: SurfaceAt, size: i32, style_: i32, colour: u32) {
 
 fn centered(cx: &mut UiCx<'_>, at: SurfaceAt, s: &[u8], x: u32, y: u32, w: u32) {
 	let s = cstr::view(s);
-	Surface::draw_text_centered(cx, at, s, x, y, w, s.len() as i32);
+	Buffer::draw_text_centered(cx, at, s, x, y, w, s.len() as i32);
 }
 
 fn draw_at(cx: &mut UiCx<'_>, at: SurfaceAt, s: &[u8], x: u32, y: u32) {
 	let s = cstr::view(s);
-	Surface::draw_text(cx, at, s, x, y, s.len() as i32);
+	Buffer::draw_text(cx, at, s, x, y, s.len() as i32);
 }
 
 /// _itoa's decimal digits of `v`.
@@ -133,7 +133,7 @@ fn rules(cx: &mut UiCx<'_>, at: SurfaceAt, bits: &[i32], first: u32, end: u32, x
 				.unwrap_or_default()
 				.to_vec();
 			cx.es.temp_str.assign(&s);
-			let y = Surface::line_height(cx, at)
+			let y = Buffer::line_height(cx, at)
 				.wrapping_mul(n)
 				.wrapping_add(0x15d);
 			n += 1;
@@ -145,9 +145,9 @@ fn rules(cx: &mut UiCx<'_>, at: SurfaceAt, bits: &[i32], first: u32, end: u32, x
 }
 
 /// An engine surface's release, the surface lent out of its arena.
-fn release_surface(cx: &mut UiCx<'_>, surface: civ3_engine::pcx::SurfaceRef) -> u32 {
+fn release_surface(cx: &mut UiCx<'_>, surface: civ3_engine::pcx::BufferRef) -> u32 {
 	let mut lent = std::mem::take(&mut cx.es.surfaces[surface]);
-	let result = lent.release_surface(cx.es);
+	let result = lent.close(cx.es);
 	cx.es.surfaces[surface] = lent;
 	result
 }
@@ -159,7 +159,7 @@ pub fn conquests_scenario_list_destroy(cx: &mut UiCx<'_>) {
 
 impl ScenarioScreen {
 	/// Its labels (0x0059eb70): Text\labels.txt's SCENARIO_WINDOW_LABELS.
-	pub fn load_labels(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn load_text(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut reader = TextReader::new();
 		reader.init(0x104);
 		let file = resolve(cx, STR_MAIN_GUI_LABELS.get());
@@ -190,16 +190,16 @@ impl ScenarioScreen {
 	/// UP.PCX, and the icons of a BIC, a BIX and another file from
 	/// Art\file.pcx, into the screen's globals.
 	pub fn load_art(cx: &mut UiCx<'_>) {
-		let mut surface = Surface::new(cx);
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
+		let mut surface = Buffer::new(cx);
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]| {
 			let path = resolve(cx, name);
-			surface.read_pcx(cx, &path, None, 0, 0x100, 2);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 2);
 		};
 		read(cx, &mut surface, source_literals::STR_SCENARIO_BACKGROUND);
 		let (w, h) = jgl_size(cx, &surface);
 		let background = cx.ui.scenario_background;
 		cut(cx, background, &surface, 0, 0, w, h);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		read(cx, &mut surface, source_literals::STR_SCENARIO_PANE);
 		let ui = &*cx.ui;
 		let pane = [
@@ -220,7 +220,7 @@ impl ScenarioScreen {
 			m.init(calls, 0x3d, 0x2c, 0, 1, 0);
 			surface.copy_area(calls.es(), Some(m), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
 		});
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		read(cx, &mut surface, source_literals::STR_FILE_ICONS);
 		let (bic, bix, file) = (
 			cx.ui.scenario_icon_bic,
@@ -230,14 +230,14 @@ impl ScenarioScreen {
 		cut(cx, bic, &surface, 0x41, 1, 0x10, 0xe);
 		cut(cx, bix, &surface, 0x31, 1, 0x10, 0xe);
 		cut(cx, file, &surface, 0x51, 1, 0x10, 0xe);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		surface.destruct(cx);
 	}
 
 	/// Its buttons (0x0059d150): OK (-1) and close (-2), with their
 	/// tooltips (the labels' 0x104 and 0) and their three sprites each,
 	/// shown.
-	pub fn make_buttons(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn init_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let buttons = [
 			(s.ok_button.id, -1, 0x3c5, cx.ui.ok_button_sprites, 1),
@@ -246,23 +246,23 @@ impl ScenarioScreen {
 		for (button, button_id, x, sprites, tip) in buttons {
 			let normal = &cx.es.sprites[sprites[0]];
 			let (w, h) = (normal.width, normal.height);
-			Button::create_button(cx, button, None, button_id, x, 0x2df, w, h, Some(id), 0);
-			cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
+			FlatButton::create_button(cx, button, None, button_id, x, 0x2df, w, h, Some(id), 0);
+			cx.ui.windows.part_mut::<FlatButton>(button).images = sprites.map(Some);
 			let tip = label(cx, id, tip);
-			Button::set_tooltip(cx, button, Some(&tip));
-			dispatch::close(cx, button);
+			FlatButton::set_bubble_text(cx, button, Some(&tip));
+			dispatch::hide(cx, button);
 		}
 	}
 
 	/// The screen run (0x0059ec50): made, filled, shown, played and ended.
-	pub fn run_screen(cx: &mut UiCx<'_>, id: WindowId) {
-		ScenarioScreen::load_labels(cx, id);
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
+		ScenarioScreen::load_text(cx, id);
 		ScenarioScreen::load_art(cx);
-		ScenarioScreen::fill_list(cx, id);
+		ScenarioScreen::load_scenarios(cx, id);
 		let background = &cx.es.sprites[cx.ui.scenario_background];
 		let (w, h) = (background.width, background.height);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		Form::create(
+		GraphicWindow::init(
 			cx,
 			id,
 			(sw - w) / 2,
@@ -275,28 +275,28 @@ impl ScenarioScreen {
 			None,
 			None,
 		);
-		ScenarioScreen::make_buttons(cx, id);
-		ScenarioScreen::show_screen(cx, id);
-		window_open(cx, id, 0);
+		ScenarioScreen::init_buttons(cx, id);
+		ScenarioScreen::init_list(cx, id);
+		window_show(cx, id, 0);
 		// The list box's window, by its virtual base, its OK and its close
 		// button shown (their slot 4).
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let (list_box, ok, close) = (s.list.id, s.ok_button.id, s.close_button.id);
-		dispatch::open(cx, list_box, 0);
-		dispatch::open(cx, ok, 0);
-		dispatch::open(cx, close, 0);
+		dispatch::show(cx, list_box, 0);
+		dispatch::show(cx, ok, 0);
+		dispatch::show(cx, close, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
-		ScenarioScreen::end_screen(cx, id);
+		dispatch::set_modal(cx, id, 0, None, None);
+		ScenarioScreen::close(cx, id);
 	}
 
-	/// The chosen scenario's map's picture made (0x0059ed20) where it has a
+	/// The preview map for the chosen scenario (0x0059ed20) where it has a
 	/// map (the sections' second word): 230 by 110, its height divided by
 	/// the map's width over its height (an integer quotient) where that is
 	/// above 1, or its width by the height over the width where that is 0;
 	/// its width made even; drawn by the minimap's draw, and previewed 2.
 	/// Else previewed 0.
-	pub fn describe(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn generate_preview(cx: &mut UiCx<'_>, id: WindowId) {
 		let preview = cx.ui.windows.part::<ScenarioScreen>(id).preview;
 		release_surface(cx, preview.0);
 		if cx.gs.scenario.sections_loaded[1] == 0 {
@@ -321,10 +321,10 @@ impl ScenarioScreen {
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).previewed = 2;
 	}
 
-	/// `void paint()`, slot 0x58 (0x0059fc70): the background, the title,
+	/// `void on_redraw()`, slot 0x58 (0x0059fc70): the background, the title,
 	/// then the chosen scenario's description, which the original's tail
 	/// jump to it draws.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let background = cx.ui.scenario_background;
 		crate::art_loader::draw_sprite(cx, background, at, 0, 0, None);
@@ -334,7 +334,7 @@ impl ScenarioScreen {
 		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let title = cx.es.temp_str.view().to_vec();
 		centered(cx, at, &title, 0xd3, 0x1c, 0x22e);
-		ScenarioScreen::draw_description(cx, id);
+		ScenarioScreen::draw_scenario_details(cx, id);
 	}
 
 	/// The description's part of the paint (0x0059fc70's tail): the players
@@ -343,7 +343,7 @@ impl ScenarioScreen {
 	/// description, the victory conditions (the default ones' caption or
 	/// each of GAME's), the rules, then the map's picture or the prompt
 	/// (with or without a preview), and the map's size where it has one.
-	pub fn draw_description(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_scenario_details(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let sc = &cx.gs.scenario;
 		let has_map = sc.sections_loaded[1] != 0;
@@ -371,9 +371,9 @@ impl ScenarioScreen {
 		centered(cx, at, &title, 0x1f6, 0x7c, 0x1c5);
 		font(cx, at, 0xe, 0, BLACK);
 		let description = cx.gs.scenario.version.description.view().to_vec();
-		Surface::draw_text_fit(cx, at, Some(&description), 0x1f6, 0xaa, 0x1c5);
+		Buffer::draw_text_fit(cx, at, Some(&description), 0x1f6, 0xaa, 0x1c5);
 		font(cx, at, 0x12, 2, BLACK);
-		let kind = Game::has_setup_kind(cx.gs, 2);
+		let kind = Game::is_mod(cx.gs, 2);
 		let caption = label(cx, id, if kind { 6 } else { 7 });
 		centered(cx, at, &caption, 0x1f6, 0x140, 0x1c5);
 		let setup = &cx.gs.scenario.game_setup;
@@ -418,7 +418,7 @@ impl ScenarioScreen {
 			1 | 0 => {
 				font(cx, at, 0x10, 2, BLACK);
 				let prompt = label(cx, id, if previewed == 1 { 3 } else { 2 });
-				Surface::draw_text_in(
+				Buffer::draw_text_in(
 					cx,
 					at,
 					&prompt,
@@ -451,21 +451,21 @@ impl ScenarioScreen {
 	pub fn button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button == -2 {
 			cx.ui.windows.part_mut::<ScenarioScreen>(id).path.data_mut()[0] = 0;
-			play_sound_effect(&mut cx.rules(), 1);
+			play_civ_sound(&mut cx.rules(), 1);
 		} else if button == -1 {
-			Scenario::set_up(&mut cx.rules());
-			play_sound_effect(&mut cx.rules(), 0);
+			Scenario::reset(&mut cx.rules());
+			play_civ_sound(&mut cx.rules(), 0);
 		} else {
 			return;
 		}
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 	}
 
 	/// Its slot that sets the list box's selection (0x0059f670): its slot
 	/// 0x104 with the argument, then 0xd4 with none.
 	pub fn select_scenario(cx: &mut UiCx<'_>, id: WindowId, arg: u32) {
-		dispatch::list_selection(cx, id, arg as i32);
-		dispatch::invoke_button(cx, id, -1);
+		dispatch::on_selected(cx, id, arg as i32);
+		dispatch::on_button_clicked(cx, id, -1);
 	}
 
 	/// Its end (0x0059ce50): its two buttons hidden (their slot 0x170), its
@@ -473,7 +473,7 @@ impl ScenarioScreen {
 	/// cleared, its art released, Conquests!'s three lists of scenarios
 	/// cleared (the same) with their cursors' index 0, and its surface at
 	/// 0x59c released, a tail call. Its result is the release's.
-	pub fn end_screen(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let (close, ok, list_box, preview) =
 			(s.close_button.id, s.ok_button.id, s.list.id, s.preview);
@@ -484,7 +484,7 @@ impl ScenarioScreen {
 		b.part.selected = 0;
 		b.top = 0;
 		b.lines = 0;
-		ListBox::clear(cx, list_box);
+		ListBox::close(cx, list_box);
 		let middle = cx.ui.scenario_pane_middle;
 		release_surface(cx, middle);
 		let ui = &*cx.ui;
@@ -503,7 +503,7 @@ impl ScenarioScreen {
 		];
 		for sprite in sprites {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-			lent.release(cx.es);
+			lent.close(cx.es);
 			cx.es.sprites[sprite] = lent;
 		}
 		for which in [ScenarioList::Bic, ScenarioList::Bix, ScenarioList::Biq] {
@@ -517,7 +517,7 @@ impl ScenarioScreen {
 	/// Its constructor (0x0059cc90): the form, its surface at 0x59c, its two
 	/// buttons and its list box (complete), then its argument at 0x2908.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId, scenarios: i32) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -527,10 +527,10 @@ impl ScenarioScreen {
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let (preview, close, ok, list_box) =
 			(s.preview, s.close_button.id, s.ok_button.id, s.list.id);
-		let surface = Surface::new(cx);
+		let surface = Buffer::new(cx);
 		cx.es.surfaces[preview.0] = surface;
-		Button::construct(cx, close);
-		Button::construct(cx, ok);
+		FlatButton::construct(cx, close);
+		FlatButton::construct(cx, ok);
 		ListBox::construct(cx, list_box);
 		cx.ui.windows.part_mut::<ScenarioScreen>(id).scenarios = scenarios;
 	}
@@ -545,17 +545,17 @@ impl ScenarioScreen {
 			civ3_base::vtable!(SCENARIO_SCREEN_VTABLE),
 			civ3_base::vtable!(SCENARIO_SCREEN_PART_VTABLE),
 		);
-		ScenarioScreen::end_screen(cx, id);
+		ScenarioScreen::close(cx, id);
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let (preview, close, ok, list_box) =
 			(s.preview, s.close_button.id, s.ok_button.id, s.list.id);
 		ListBox::destruct(cx, list_box);
-		Button::destruct(cx, ok);
-		Button::destruct(cx, close);
+		FlatButton::destruct(cx, ok);
+		FlatButton::destruct(cx, close);
 		let mut surface = std::mem::take(&mut cx.es.surfaces[preview.0]);
 		surface.destruct(cx);
 		cx.es.surfaces[preview.0] = surface;
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x0059cd30): its
@@ -587,7 +587,7 @@ pub fn scenario_row_draw(
 	height: i32,
 ) {
 	if cx.es.jgl.is_some() {
-		civ3_jgl::graphsy::Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+		civ3_jgl::graphsy::JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}
 	let icons = [
 		(ScenarioList::Biq, cx.ui.scenario_icon_file),

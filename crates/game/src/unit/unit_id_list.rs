@@ -43,7 +43,7 @@ impl UnitIdList {
 	}
 
 	/// A node of `id` at the list's end (0x0047a780); gives the count.
-	pub fn append(&mut self, id: i32) -> i32 {
+	pub fn insert_at_end(&mut self, id: i32) -> i32 {
 		let at = node(self, id);
 		self.link_last(at);
 		self.count += 1;
@@ -52,7 +52,7 @@ impl UnitIdList {
 
 	/// A node of `id` before the node `before`, or at the front where it is none
 	/// or the first (0x004edd40); gives the count.
-	pub fn insert(&mut self, id: i32, before: Option<UnitIdNodeRef>) -> i32 {
+	pub fn insert_before(&mut self, id: i32, before: Option<UnitIdNodeRef>) -> i32 {
 		let link = before.and_then(|b| self.nodes[b].prev.map(|prev| (b, prev)));
 		let at = node(self, id);
 		if let Some((after, prev)) = link {
@@ -121,15 +121,15 @@ mod tests {
 	#[test]
 	fn adds_link_as_the_original() {
 		let mut list = UnitIdList::default();
-		assert_eq!(list.append(1), 1);
-		assert_eq!(list.append(2), 2);
+		assert_eq!(list.insert_at_end(1), 1);
+		assert_eq!(list.insert_at_end(2), 2);
 		let first = list.first;
 		let second = list.nodes[first.unwrap()].next;
-		assert_eq!(list.insert(3, second), 3);
+		assert_eq!(list.insert_before(3, second), 3);
 		assert_eq!(ids(&list), [1, 3, 2]);
 		// Before the first, or none: at the front.
-		list.insert(4, first);
-		list.insert(5, None);
+		list.insert_before(4, first);
+		list.insert_before(5, None);
 		assert_eq!(ids(&list), [5, 4, 1, 3, 2]);
 		// After the last, or none: at the end; else after the node.
 		let last = list.last;

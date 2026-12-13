@@ -54,25 +54,25 @@ fn write_record(s: &mut Scenario, bytes: &mut [u8]) -> u32 {
 impl Scenario {
 	/// The "BIC " record's write: the record of the scenario's 0x124 to 0x32f
 	/// (biq_size, the folder and the file) at `bytes`, the BIQ data after it
-	/// (save_to_stream), then the record again, with biq_size the data's. The
+	/// (save_to_file_stream), then the record again, with biq_size the data's. The
 	/// bytes of both, or 0 where the record cannot be written.
-	pub fn write(cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
+	pub fn write_data(cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
 		let n = write_record(&mut cx.gs.scenario, bytes);
 		if n == 0 {
 			return 0;
 		}
-		let data = Scenario::save_to_stream(cx, &mut bytes[n as usize..]);
+		let data = Scenario::save_to_file_stream(cx, &mut bytes[n as usize..]);
 		// Again, with the data's biq_size.
 		write_record(&mut cx.gs.scenario, bytes);
 		data + n
 	}
 
 	/// The "BIC " record's read: the record at `bytes`, then the BIQ data after
-	/// it loaded (load_from_stream), with path_changed whether the folder
+	/// it loaded (load_from_file_stream), with path_changed whether the folder
 	/// differs from the one before, without case. The default rules' kind stays
 	/// where the record was whole and the scenario had one, or where the load
 	/// loaded the default rules again, and is 0 otherwise. The bytes of both.
-	pub fn read(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
+	pub fn read_data(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
 		let s = &mut *cx.gs.scenario;
 		let folder = s.path.view().to_vec();
 		let mut io = s.io;
@@ -85,7 +85,7 @@ impl Scenario {
 		s.rules_kind = kind;
 		s.path_changed = u8::from(!same_ignoring_case(s.path.view(), &folder));
 		s.from_saved_game = 1;
-		let data = Scenario::load_from_stream(cx, bytes.get(n as usize..).unwrap_or_default());
+		let data = Scenario::load_from_file_stream(cx, bytes.get(n as usize..).unwrap_or_default());
 		let s = &mut *cx.gs.scenario;
 		s.from_saved_game = 0;
 		if !keep && default_rules_loaded(s) {
@@ -100,7 +100,7 @@ impl Scenario {
 	/// rules are those the scenario loaded last, GAME and LEAD), and biq_size
 	/// bytes of the file copied to `to`. biq_size, or 0 where the file cannot
 	/// be written, opened or mapped.
-	pub fn save_to_stream(cx: &mut Cx<'_>, to: &mut [u8]) -> u32 {
+	pub fn save_to_file_stream(cx: &mut Cx<'_>, to: &mut [u8]) -> u32 {
 		let rules = if default_rules_loaded(&cx.gs.scenario) {
 			0
 		} else {
@@ -128,10 +128,10 @@ impl Scenario {
 	}
 
 	/// biq_size bytes from `from` written to bic__in_.tmp, which the scenario
-	/// loader then loads with the same mask, unknown_331 set. biq_size, or 0
+	/// loader then loads with the same mask, loaded_from_stream set. biq_size, or 0
 	/// where the file cannot be made at that size or mapped, or the loader
 	/// fails.
-	pub fn load_from_stream(cx: &mut Cx<'_>, from: &[u8]) -> u32 {
+	pub fn load_from_file_stream(cx: &mut Cx<'_>, from: &[u8]) -> u32 {
 		let path = cx.es.bic_in_tmp_name.get();
 		let Ok(handle) = file::open(path, READING | WRITING, Disposition::CreateEmpty) else {
 			return 0;
@@ -154,9 +154,9 @@ impl Scenario {
 			return 0;
 		}
 		let size = cx.gs.scenario.biq_size;
-		cx.gs.scenario.unknown_331 = 1;
+		cx.gs.scenario.loaded_from_stream = 1;
 		let mask = [NONE, 0, NONE, NONE, NONE];
-		if Scenario::load(cx, Some(path), None, &mask, 0) != 0 {
+		if Scenario::load_custom(cx, Some(path), None, &mask, 0) != 0 {
 			return 0;
 		}
 		size

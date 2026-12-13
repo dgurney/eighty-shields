@@ -24,7 +24,7 @@ fn extension(es: &EngineState) -> &'static [u8] {
 /// status 3 for what is not an 8-bit RLE PCX (the version and planes are
 /// not looked at), 6 where it does not open. The file's GetFileSize, which
 /// the original asks and drops, is left out.
-pub fn pcx_image_size(es: &mut EngineState, path: &[u8]) -> Result<(u32, u32), u32> {
+pub fn get_pcx_dimensions(es: &mut EngineState, path: &[u8]) -> Result<(u32, u32), u32> {
 	let mut file = MappedFile::new();
 	let r = 'size: {
 		let source = until_nul(path);

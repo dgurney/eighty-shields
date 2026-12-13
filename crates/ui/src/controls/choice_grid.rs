@@ -8,20 +8,20 @@ use civ3_base::x86::{checked_div, wrapping_abs};
 use civ3_engine::arena::ArenaRef;
 use civ3_engine::arena_list::ArenaListNode;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::pcx::Buffer;
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::timer::Word;
-use civ3_engine::ui::map::regions::{region_map_add, region_map_clear, region_map_reset};
+use civ3_engine::ui::map::regions::{spot_add, spot_init, spot_shutdown};
 use civ3_engine::ui::name_list::{PictureItem, PictureList};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
-use crate::choice_grid::{ChoiceGrid, ChoiceGridState};
+use crate::choice_grid::{SpriteBox, SpriteBoxState};
 use crate::controls::button_input::{draw_sprite, set_class};
 use crate::controls::list_part::{
 	list_part_construct, list_part_destruct, list_part_reset, list_part_set_allocation,
 	list_part_set_arena,
 };
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::list_box::ListBoxBase;
@@ -57,13 +57,13 @@ fn seek_pictures(nodes: &PictureNodes, list: &mut PictureList, at: i32) -> bool 
 }
 
 fn seek(cx: &mut UiCx<'_>, id: WindowId, at: i32) -> bool {
-	let list = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id).pictures;
+	let list = &mut SpriteBoxState::of_mut(&mut cx.ui.windows, id).pictures;
 	seek_pictures(&cx.es.picture_nodes, list, at)
 }
 
 /// The cursor's picture's item, where the list has one.
 fn cursor_item(cx: &UiCx<'_>, id: WindowId) -> Option<Handle<PictureItem>> {
-	let list = &ChoiceGridState::of(&cx.ui.windows, id).pictures.list;
+	let list = &SpriteBoxState::of(&cx.ui.windows, id).pictures.list;
 	list.first?;
 	list.current(&cx.es.picture_nodes)
 }
@@ -76,7 +76,7 @@ fn sprite_of(cx: &UiCx<'_>, id: WindowId) -> Option<SpriteRef> {
 
 /// The cursor's node's id, or 0 for an empty list.
 fn cursor_id(cx: &UiCx<'_>, id: WindowId) -> i32 {
-	let list = &ChoiceGridState::of(&cx.ui.windows, id).pictures.list;
+	let list = &SpriteBoxState::of(&cx.ui.windows, id).pictures.list;
 	if list.first.is_none() {
 		return 0;
 	}
@@ -85,7 +85,7 @@ fn cursor_id(cx: &UiCx<'_>, id: WindowId) -> i32 {
 
 /// The size of the sprite, scaled by the grid's scale.
 fn scaled(cx: &UiCx<'_>, id: WindowId, sprite: SpriteRef, function: &str) -> (i32, i32) {
-	let state = ChoiceGridState::of(&cx.ui.windows, id);
+	let state = SpriteBoxState::of(&cx.ui.windows, id);
 	let (num, den) = (state.scale_num, state.scale_den);
 	let sprite = &cx.es.sprites[sprite];
 	(
@@ -104,20 +104,20 @@ fn styles_from_part(cx: &mut UiCx<'_>, id: WindowId) {
 		part.shadow_dy,
 		part.fonts,
 	);
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	surface.set_style0(
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	surface.set_text_color(
 		colors[0] as u32,
 		shadows[0] as u32,
 		dx[0] as u32,
 		dy[0] as u32,
 	);
-	surface.set_style_braces(
+	surface.set_text_color2(
 		colors[1] as u32,
 		shadows[1] as u32,
 		dx[1] as u32,
 		dy[1] as u32,
 	);
-	surface.set_style_brackets(
+	surface.set_text_color3(
 		colors[2] as u32,
 		shadows[2] as u32,
 		dx[2] as u32,
@@ -132,20 +132,20 @@ fn styles_from_defaults(cx: &mut UiCx<'_>, id: WindowId, font_too: bool) {
 	let image = &cx.ui.list_part_image_defaults;
 	let (colors, shadows, dx, dy) = (image.colors, image.shadows, image.dx, image.dy);
 	let fonts = cx.ui.list_part_live_defaults.fonts;
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	surface.set_style0(
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	surface.set_text_color(
 		colors[0] as u32,
 		shadows[0] as u32,
 		dx[0] as u32,
 		dy[0] as u32,
 	);
-	surface.set_style_braces(
+	surface.set_text_color2(
 		colors[1] as u32,
 		shadows[1] as u32,
 		dx[1] as u32,
 		dy[1] as u32,
 	);
-	surface.set_style_brackets(
+	surface.set_text_color3(
 		colors[2] as u32,
 		shadows[2] as u32,
 		dx[2] as u32,
@@ -157,7 +157,7 @@ fn styles_from_defaults(cx: &mut UiCx<'_>, id: WindowId, font_too: bool) {
 	surface.set_font(cx.es, fonts[0], fonts[1], fonts[2], None);
 }
 
-fn reset_picture_settings(state: &mut ChoiceGridState) {
+fn reset_picture_settings(state: &mut SpriteBoxState) {
 	state.selected_frame = 0;
 	state.scale_num = 1;
 	state.scale_den = 1;
@@ -170,18 +170,18 @@ fn reset_picture_settings(state: &mut ChoiceGridState) {
 	state.press_handlers = [None; 7];
 }
 
-impl ChoiceGridState {
+impl SpriteBoxState {
 	/// The constructor, after its virtual bases where it is the most
 	/// derived class: its regions, its pictures (a complete picture list,
 	/// whose virtual base takes the arena of the object being made) and its
 	/// settings, its frame's colour and the defaults' text styles and fonts.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-			ChoiceGridState::of_mut(&mut ui.windows, id).regions = RegionMap::new(graphics, calls);
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+			SpriteBoxState::of_mut(&mut ui.windows, id).regions = Spot::new(graphics, calls);
 		});
 		let base_arena = cx.es.object_arena.take();
-		let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+		let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 		let list = &mut state.pictures.list;
 		list.base_arena = base_arena;
 		list.vtable = PictureList::LIST_CLASS;
@@ -198,15 +198,13 @@ impl ChoiceGridState {
 	/// The destructor: its reset, then its pictures' destructor (the list's
 	/// clear, which frees no item, and its virtual base's) and its regions'.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		ChoiceGridState::reset_control(cx, id);
-		let list = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id)
-			.pictures
-			.list;
+		SpriteBoxState::reset_control(cx, id);
+		let list = &mut SpriteBoxState::of_mut(&mut cx.ui.windows, id).pictures.list;
 		list.destruct(cx.es);
 		cx.es.object_arena = list.base_arena;
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-			ChoiceGridState::of_mut(&mut ui.windows, id)
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+			SpriteBoxState::of_mut(&mut ui.windows, id)
 				.regions
 				.destruct(graphics, calls);
 		});
@@ -216,9 +214,9 @@ impl ChoiceGridState {
 	/// cleared, its regions cleared, its frame's colour and the defaults'
 	/// text styles, and no fonts.
 	pub fn reset_control(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 		list_part_reset(cx, id);
-		let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+		let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 		reset_picture_settings(state);
 		let pictures = &mut state.pictures;
 		let arena = pictures.list.arena;
@@ -230,14 +228,14 @@ impl ChoiceGridState {
 		});
 		pictures.list.index = 0;
 		cx.engine(|calls, ui| {
-			let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-			let regions = &mut ChoiceGridState::of_mut(&mut ui.windows, id).regions;
-			region_map_clear(regions, graphics, calls);
+			let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+			let regions = &mut SpriteBoxState::of_mut(&mut ui.windows, id).regions;
+			spot_shutdown(regions, graphics, calls);
 		});
 		let color = cx.ui.choice_grid_frame_color;
-		ChoiceGridState::of_mut(&mut cx.ui.windows, id).frame_color = color;
+		SpriteBoxState::of_mut(&mut cx.ui.windows, id).frame_color = color;
 		styles_from_defaults(cx, id, false);
-		let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+		let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 		surface.set_font(cx.es, None, None, None, None);
 	}
 
@@ -246,17 +244,17 @@ impl ChoiceGridState {
 	/// (or of its height, where its look fixes it) give its window's size:
 	/// 7 without pictures.
 	pub fn layout(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		const FUNCTION: &str = "ChoiceGrid::layout";
-		if ChoiceGridState::of(&cx.ui.windows, id).pictures.list.count == 0 {
+		const FUNCTION: &str = "SpriteBox::layout";
+		if SpriteBoxState::of(&cx.ui.windows, id).pictures.list.count == 0 {
 			return 7;
 		}
 		styles_from_part(cx, id);
-		let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+		let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 		state.caption_width = 0;
 		state.cell_width = 0;
 		state.cell_height = 0;
 		for _ in 0..state.pictures.list.count {
-			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+			let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 			state.pictures.list.advance(&cx.es.picture_nodes);
 			let sprite = if state.pictures.list.cursor.is_some() {
 				sprite_of(cx, id)
@@ -278,19 +276,19 @@ impl ChoiceGridState {
 			};
 			let sprite = sprite.expect("a grid's picture");
 			let (w, h) = scaled(cx, id, sprite, FUNCTION);
-			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+			let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 			state.cell_width = state.cell_width.max(w);
 			state.cell_height = state.cell_height.max(h);
-			let tw = <Surface as SurfaceTextMarkup>::text_width(
+			let tw = <Buffer as SurfaceTextMarkup>::text_width(
 				cx,
 				SurfaceAt::Form(id),
 				caption.as_deref(),
 			) as i32;
-			let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+			let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 			state.caption_width = state.caption_width.max(tw);
 		}
-		let lh = <Surface as SurfaceTextAlignment>::line_height(cx, SurfaceAt::Form(id)) as i32;
-		let state = ChoiceGridState::of_mut(&mut cx.ui.windows, id);
+		let lh = <Buffer as SurfaceTextAlignment>::line_height(cx, SurfaceAt::Form(id)) as i32;
+		let state = SpriteBoxState::of_mut(&mut cx.ui.windows, id);
 		state.line_height = lh;
 		let tall = lh.max(state.cell_height);
 		let (cell_width, caption_width, n) = (
@@ -325,14 +323,14 @@ impl ChoiceGridState {
 	/// selected one framed where the grid frames it, and its caption beside
 	/// it.
 	pub fn draw_item(cx: &mut UiCx<'_>, id: WindowId, at: i32) {
-		const FUNCTION: &str = "ChoiceGrid::draw_item";
+		const FUNCTION: &str = "SpriteBox::draw_item";
 		let Some(parent) = cx.ui.windows.window(id).parent else {
 			return;
 		};
-		let state = ChoiceGridState::of(&cx.ui.windows, id);
+		let state = SpriteBoxState::of(&cx.ui.windows, id);
 		let (num, den) = (state.scale_num, state.scale_den);
 		if cx.es.jgl.is_some() {
-			Graphsy::set_sprite_scale(&mut cx.es.jgl_state, num as u32, num as u32, den as u32);
+			JglSystem::set_sprite_scale(&mut cx.es.jgl_state, num as u32, num as u32, den as u32);
 		}
 		let part = cx.ui.windows.part::<ListBoxBase>(id);
 		let per = part.column_rows;
@@ -346,7 +344,7 @@ impl ChoiceGridState {
 		if rows.seek(cx.es, at) == 0 {
 			return;
 		}
-		let cell_width = ChoiceGridState::of(&cx.ui.windows, id).cell_width;
+		let cell_width = SpriteBoxState::of(&cx.ui.windows, id).cell_width;
 		let part = cx.ui.windows.part::<ListBoxBase>(id);
 		let mut rect = UiRect {
 			left: x + cell_width + 4,
@@ -361,7 +359,7 @@ impl ChoiceGridState {
 			SurfaceAt::Form(id),
 			|calls, from, onto| {
 				from.copy_area(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					Some(onto),
 					(px + x) as u32,
 					(py + y) as u32,
@@ -378,12 +376,12 @@ impl ChoiceGridState {
 		x += (cell_width - w) / 2;
 		draw_sprite(cx, sprite, SurfaceAt::Form(id), x, y);
 		let selected = cx.ui.windows.part::<ListBoxBase>(id).selected;
-		let state = ChoiceGridState::of(&cx.ui.windows, id);
+		let state = SpriteBoxState::of(&cx.ui.windows, id);
 		if selected == at && state.selected_frame != 0 {
 			let color = state.frame_color;
 			let row_height = cx.ui.windows.part::<ListBoxBase>(id).row_height;
-			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-			surface.draw_frame_at(
+			let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+			surface.draw_box(
 				cx.es,
 				x as u32,
 				(y + 1) as u32,
@@ -405,7 +403,7 @@ impl ChoiceGridState {
 			return;
 		};
 		let text = civ3_base::text::cstr::view(&name);
-		<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
+		<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
 			cx,
 			SurfaceAt::Form(id),
 			text,
@@ -417,9 +415,7 @@ impl ChoiceGridState {
 	/// The index of the picture of `picture_id`, the cursor on it (past the
 	/// last without one); an empty list's cursor index as it is.
 	pub fn find(cx: &mut UiCx<'_>, id: WindowId, picture_id: i32) -> i32 {
-		let list = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id)
-			.pictures
-			.list;
+		let list = &mut SpriteBoxState::of_mut(&mut cx.ui.windows, id).pictures.list;
 		let Some(first) = list.first else {
 			return list.index;
 		};
@@ -445,14 +441,14 @@ impl ChoiceGridState {
 
 /// The grid reset and its list part's allocation set.
 pub fn choice_grid_prepare(cx: &mut UiCx<'_>, id: WindowId, bytes: i32) -> u32 {
-	ChoiceGridState::reset_control(cx, id);
+	SpriteBoxState::reset_control(cx, id);
 	styles_from_defaults(cx, id, true);
 	list_part_set_allocation(cx, id, bytes)
 }
 
 /// The grid reset and its list part's rows made in `arena`.
 pub fn choice_grid_set_arena(cx: &mut UiCx<'_>, id: WindowId, arena: Option<ArenaRef>) {
-	ChoiceGridState::reset_control(cx, id);
+	SpriteBoxState::reset_control(cx, id);
 	list_part_set_arena(cx, id, arena);
 }
 
@@ -468,7 +464,7 @@ pub fn popup_picture_set(
 	if picture.is_none() {
 		return 3;
 	}
-	let list = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id).pictures;
+	let list = &mut SpriteBoxState::of_mut(&mut cx.ui.windows, id).pictures;
 	list.picture = picture;
 	list.text = None;
 	list.kind = 0;
@@ -478,7 +474,7 @@ pub fn popup_picture_set(
 	};
 	let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 	rows.name = Some(civ3_base::text::cstr::view(caption).to_vec());
-	rows.unknown_20 = Word::Integer(0);
+	rows.pending_metadata = Word::Integer(0);
 	rows.tag = 0;
 	rows.add(cx.es, picture_id);
 	0
@@ -498,7 +494,7 @@ pub fn choice_grid_attach(
 	let Some(parent_id) = parent else {
 		return 3;
 	};
-	ChoiceGridState::layout(cx, id);
+	SpriteBoxState::layout(cx, id);
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	part.x = x;
 	part.y = y;
@@ -509,17 +505,17 @@ pub fn choice_grid_attach(
 	};
 	let part = cx.ui.windows.part::<ListBoxBase>(id);
 	let (width, height) = (part.window_width, part.window_height);
-	let error = Form::create(cx, id, x, y, width, height, None, style, parent, None, None);
+	let error = GraphicWindow::init(cx, id, x, y, width, height, None, style, parent, None, None);
 	if error != 0 {
 		return error;
 	}
-	let count = ChoiceGridState::of(&cx.ui.windows, id).pictures.list.count;
+	let count = SpriteBoxState::of(&cx.ui.windows, id).pictures.list.count;
 	cx.engine(|calls, ui| {
-		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
-		let regions = &mut ChoiceGridState::of_mut(&mut ui.windows, id).regions;
-		region_map_reset(regions, graphics, calls, count as u32);
+		let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
+		let regions = &mut SpriteBoxState::of_mut(&mut ui.windows, id).regions;
+		spot_init(regions, graphics, calls, count as u32);
 	});
-	let state = ChoiceGridState::of(&cx.ui.windows, id);
+	let state = SpriteBoxState::of(&cx.ui.windows, id);
 	let (cell_width, cell_height) = (state.cell_width, state.cell_height);
 	let part = cx.ui.windows.part::<ListBoxBase>(id);
 	let (row_height, columns, column_rows, gap, column_width) = (
@@ -534,22 +530,20 @@ pub fn choice_grid_attach(
 	let mut bottom = row_height + top;
 	seek(cx, id, -1);
 	let at_end = |cx: &UiCx<'_>| {
-		let list = &ChoiceGridState::of(&cx.ui.windows, id).pictures.list;
+		let list = &SpriteBoxState::of(&cx.ui.windows, id).pictures.list;
 		list.index == list.count - 1
 	};
 	'columns: for _ in 0..columns {
 		for _ in 0..column_rows {
-			let list = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id)
-				.pictures
-				.list;
+			let list = &mut SpriteBoxState::of_mut(&mut cx.ui.windows, id).pictures.list;
 			let picture_id = if list.first.is_some() {
 				list.advance(&cx.es.picture_nodes);
 				cx.es.picture_nodes[list.cursor.expect("a circle")].id
 			} else {
 				0
 			};
-			let regions = &mut ChoiceGridState::of_mut(&mut cx.ui.windows, id).regions;
-			region_map_add(
+			let regions = &mut SpriteBoxState::of_mut(&mut cx.ui.windows, id).regions;
+			spot_add(
 				cx.es,
 				regions,
 				picture_id,
@@ -578,21 +572,21 @@ pub fn choice_grid_attach(
 	0
 }
 
-impl ChoiceGrid {
+impl SpriteBox {
 	/// The constructor: its form, its list part, its state, then its
 	/// vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		list_part_construct(cx, id);
-		ChoiceGridState::construct(cx, id);
+		SpriteBoxState::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(CHOICE_GRID_FORM_VTABLE),
-			civ3_base::vtable!(CHOICE_GRID_SURFACE_VTABLE),
+			civ3_base::vtable!(SPRITE_BOX_FORM_VTABLE),
+			civ3_base::vtable!(SPRITE_BOX_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(CHOICE_GRID_PART_VTABLE);
+			civ3_base::vtable!(SPRITE_BOX_PART_VTABLE);
 	}
 
 	/// The destructor: its vtables, its state's destructor, then its list
@@ -601,13 +595,13 @@ impl ChoiceGrid {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(CHOICE_GRID_FORM_VTABLE),
-			civ3_base::vtable!(CHOICE_GRID_SURFACE_VTABLE),
+			civ3_base::vtable!(SPRITE_BOX_FORM_VTABLE),
+			civ3_base::vtable!(SPRITE_BOX_SURFACE_VTABLE),
 		);
 		cx.ui.windows.part_mut::<ListBoxBase>(id).vtable =
-			civ3_base::vtable!(CHOICE_GRID_PART_VTABLE);
-		ChoiceGridState::destruct(cx, id);
+			civ3_base::vtable!(SPRITE_BOX_PART_VTABLE);
+		SpriteBoxState::destruct(cx, id);
 		list_part_destruct(cx, id);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 }

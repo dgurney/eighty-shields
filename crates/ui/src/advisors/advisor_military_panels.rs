@@ -2,9 +2,9 @@
 //! positions.
 
 use civ3_base::text::cstr;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{player, scenario};
 use civ3_game::unit::UnitRef;
 
@@ -58,7 +58,7 @@ fn set_position(cx: &mut UiCx<'_>, id: WindowId, bar: i32, v: u32) {
 	} else {
 		screen.panel_columns[(bar - 20) as usize] = position;
 	}
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 impl MilitaryAdvisor {
@@ -80,7 +80,7 @@ impl MilitaryAdvisor {
 		let centered = |cx: &mut UiCx<'_>, x: u32, w: u32| {
 			let text = temp(cx);
 			let length = cstr::len(&text) as u32 as i32;
-			Surface::draw_text_centered_in(cx, surface, font, &text, x, 0x294, w, length);
+			Buffer::draw_text_centered_in(cx, surface, font, &text, x, 0x294, w, length);
 		};
 		style_black(cx, surface);
 		temp_clear(cx);
@@ -101,7 +101,7 @@ impl MilitaryAdvisor {
 			temp_append(cx, &first);
 			temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 			let shown = screen(cx, id).shown_player;
-			let noun = Player::civ_noun(&mut cx.rules(), shown);
+			let noun = Leader::civ_noun(&mut cx.rules(), shown);
 			temp_append(cx, &noun);
 			temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 			let last = screen(cx, id).capture_text(label).view().to_vec();
@@ -116,7 +116,7 @@ impl MilitaryAdvisor {
 	/// The units taken and lost (0x00575000): each panel's rows from its
 	/// page, a unit's picture under what it says, and its bar shown where
 	/// more than fit.
-	pub fn draw_taken_units(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_captured_units(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let font = advisor_text::font(cx, 0xa);
 		set_font(cx, surface, font);
@@ -159,18 +159,18 @@ impl MilitaryAdvisor {
 				// A race that no player of the game plays has no adjective.
 				let owner = race_owner(cx, u);
 				if (0..32).contains(&owner) {
-					Player::civ_adjective(cx.gs, owner)
+					Leader::civ_adjective(cx.gs, owner)
 				} else {
 					Vec::new()
 				}
 			} else {
 				let owner = cx.gs.units[u].owner;
-				Player::civ_noun(&mut cx.rules(), owner)
+				Leader::civ_noun(&mut cx.rules(), owner)
 			};
 			temp_append(cx, &said);
 			let width = |cx: &mut UiCx<'_>| {
 				let text = temp(cx);
-				Surface::text_width(cx, surface, Some(&text)) as i32
+				Buffer::text_width(cx, surface, Some(&text)) as i32
 			};
 			if width(cx) > 0x3a {
 				loop {
@@ -187,7 +187,7 @@ impl MilitaryAdvisor {
 			let x = ((panel.count - page) * 62 + panel.left) as u32;
 			let text = temp(cx);
 			let length = cstr::len(&text) as u32 as i32;
-			Surface::draw_text_at(cx, surface, font, &text, x, 0x2ce, length);
+			Buffer::draw_text_at(cx, surface, font, &text, x, 0x2ce, length);
 			let scheme_of = race_owner(cx, u);
 			let (r#type, owner) = (cx.gs.units[u].r#type, cx.gs.units[u].owner);
 			let icon = unit_icon(cx, r#type, owner);
@@ -232,10 +232,10 @@ impl MilitaryAdvisor {
 				let page = screen(cx, id).panel_columns[panel.k];
 				ScrollBar::set_position(cx, bar, page);
 				if Window::shown(cx, bar) == 0 {
-					dispatch::open(cx, bar, 0);
+					dispatch::show(cx, bar, 0);
 				}
 			} else {
-				dispatch::close(cx, bar);
+				dispatch::hide(cx, bar);
 				screen_mut(cx, id).capture_ranges[panel.k] = 0;
 			}
 		}

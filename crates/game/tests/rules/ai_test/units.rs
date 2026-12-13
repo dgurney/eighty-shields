@@ -2,16 +2,16 @@
 //! settlers' boarding and transports, escorts) and players (targets,
 //! governments, revolutions, mobilization, espionage, nearby enemies).
 
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::battle_manager::BattleManager;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{City, CityRef};
-use civ3_game::fighter::Fighter;
-use civ3_game::map::Map;
+use civ3_game::map::Civ3World;
 use civ3_game::map::map::{city_at, neighbor_offset};
 use civ3_game::map::occupancy::occupier_at;
-use civ3_game::player::Player;
+use civ3_game::path_manager::{PathFlag, PathManager};
+use civ3_game::player::Leader;
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
-use civ3_game::trade_net::{PathFlag, TradeNet};
 use civ3_game::unit::{Unit, UnitRef};
 
 use super::{
@@ -45,27 +45,27 @@ pub fn test_air_risk(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		// AI air defence (0x004579e0) weighs threats at its own airbases.
 		let (fx, fy) = xy(&h.gs, fighter);
-		let value = Unit::ai_air_threat_at(&mut h.gs, fighter, fx, fy);
+		let value = Unit::ai_enemy_bombing_threat(&mut h.gs, fighter, fx, fy);
 		let r = Record::new().add("threat", value).hex("rng", h.game_rng());
-		h.check_in("unit_ai_air_threat_at", "0x0044b100", name, r);
+		h.check_in("unit_ai_enemy_bombing_threat", "0x0044b100", name, r);
 	};
 	let danger = |h: &mut Harness, name: &str, x: i32, y: i32| {
 		h.set_game_rng(SEED);
 		// AI bombardment (0x00456840) weighs the SAM and active
 		// interceptors at targets within the bomber's range.
-		let value = Unit::ai_air_danger_at(&mut h.gs, bomber, x, y);
+		let value = Unit::ai_enemy_interception_threat(&mut h.gs, bomber, x, y);
 		let r = Record::new().add("danger", value).hex("rng", h.game_rng());
 		h.check(name, r);
 	};
 	let (wx, wy) = city_xy(&h.gs, washington);
 	threat(h, "airfield_at_peace");
 	danger(h, "peace", wx, wy);
-	Player::declare_war(&mut h.cx(), 1, wowner, 0);
+	Leader::declare_war(&mut h.cx(), 1, wowner, 0);
 	threat(h, "airfield_at_war");
 	danger(h, "sam_in_war", wx, wy);
 	// `civ3_ui::main::main_screen_orders` uses this state for the Air
 	// Superiority order.
-	Unit::set_state(&mut h.cx(), interceptor, 0xf);
+	Unit::set_orders(&mut h.cx(), interceptor, Unit::AIR_SUPERIORITY);
 	danger(h, "sam_and_interceptor", wx, wy);
 	danger(h, "interceptor_without_sam", 46, 56);
 	danger(h, "beyond_interceptor_range", 38, 54);
@@ -84,14 +84,14 @@ pub fn test_telepad_positions(h: &mut Harness) {
 		let t = scenario::unit_type(&h.gs, SCOUT_TYPE);
 		h.require(
 			t.name.view() == b"Scout"
-				&& t.actions[UnitType::SPECIAL_ACTIONS as usize] & 0x4000 != 0,
+				&& t.actions[UnitPrototype::SPECIAL_ACTIONS as usize] & 0x4000 != 0,
 			"This scenario's Scout is a telepad",
 		);
 		// The explorer checks for a better tile when it carries the telepad
 		// action (0x004556e6). The debug unit creator can put two of the
 		// same player's Scouts on one tile (0x004e6cb0).
 		let spawn_scout = |h: &mut Harness| {
-			Player::spawn_unit(&mut h.cx(), RIVAL, SCOUT_TYPE, X, y, -1, -1, 0, 0, -1)
+			Leader::spawn_unit(&mut h.cx(), RIVAL, SCOUT_TYPE, X, y, -1, -1, 0, 0, -1)
 		};
 		if shares_tile {
 			let first = spawn_scout(h);
@@ -103,18 +103,18 @@ pub fn test_telepad_positions(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
 		let (sx, sy) = xy(&h.gs, scout);
-		let current = Unit::ai_tile_value(&mut h.gs, scout, sx, sy);
+		let current = Unit::ai_telepad_value(&mut h.gs, scout, sx, sy);
 		let chosen = Unit::ai_seek_best_tile(&mut h.cx(), scout);
 		let (gx, gy) = (h.gs.units[scout].goto_x, h.gs.units[scout].goto_y);
 		let value = if chosen {
-			Unit::ai_tile_value(&mut h.gs, scout, gx, gy)
+			Unit::ai_telepad_value(&mut h.gs, scout, gx, gy)
 		} else {
 			-1
 		};
 		let r = Record::new()
 			.add("current_value", current)
 			.add("chosen", chosen)
-			.add("state", h.gs.units[scout].state)
+			.add("state", h.gs.units[scout].orders)
 			.add("target_x", gx)
 			.add("target_y", gy)
 			.add("target_value", value)
@@ -133,12 +133,12 @@ pub fn test_city_targets(h: &mut Harness) {
 		let capital = find_city(&h.gs, h.gs.players[1].capital);
 		h.require(capital.is_some(), "The human ruler's capital is present");
 		let (cx, cy) = city_xy(&h.gs, capital.unwrap());
-		let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass());
+		let landmass = i32::from(h.gs.tiles[tile_at(&h.gs, cx, cy)].continent());
 		let human_id = h.gs.players[1].id;
 		let game = &h.gs.game;
-		let rival = (2..Player::COUNT as i32).find(|&id| {
+		let rival = (2..Leader::COUNT as i32).find(|&id| {
 			let c = &h.gs.players[id as usize];
-			game.player_bits & (1 << id) != 0
+			game.active_players & (1 << id) != 0
 				&& game.human_players & (1 << id) == 0
 				&& c.city_count > 0
 				&& (c.at_war[human_id as usize] != 0) == wartime
@@ -148,8 +148,8 @@ pub fn test_city_targets(h: &mut Harness) {
 		// Both selectors consider rivals at war or under a war plan.
 		// 0x004487f0 ranks by defence, 0x00443f80 also weighs the attack.
 		h.set_game_rng(SEED);
-		let weakest = Player::weakest_target_city(&mut h.gs, rival, landmass);
-		let best = Player::best_target_city(&mut h.gs, rival, landmass);
+		let weakest = Leader::ai_least_defended_city(&mut h.gs, rival, landmass);
+		let best = Leader::ai_calculate_offensive_target(&mut h.gs, rival, landmass);
 		let r = Record::new()
 			.add("rival", h.gs.players[rival as usize].id)
 			.add("landmass", landmass)
@@ -168,7 +168,7 @@ pub fn test_leader_choices(h: &mut Harness) {
 			continue;
 		};
 		if h.gs.units[unit].owner != 1
-			|| !Unit::has_ability(&h.gs, unit, UnitType::GREAT_LEADER as i32)
+			|| !Unit::has_ability(&h.gs, unit, UnitPrototype::GREAT_LEADER as i32)
 		{
 			continue;
 		}
@@ -194,9 +194,9 @@ pub fn test_leader_choices(h: &mut Harness) {
 pub fn test_government_choices(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let mut rivals = 0;
-	for id in 1..Player::COUNT as i32 {
+	for id in 1..Leader::COUNT as i32 {
 		let game = &h.gs.game;
-		if game.player_bits & (1 << id) == 0 || game.human_players & (1 << id) != 0 {
+		if game.active_players & (1 << id) == 0 || game.human_players & (1 << id) != 0 {
 			continue;
 		}
 		if h.gs.players[id as usize].city_count == 0 {
@@ -209,19 +209,19 @@ pub fn test_government_choices(h: &mut Harness) {
 		let name = format!("rival_{id}");
 		for i in 0..h.gs.scenario.government_count {
 			let required = scenario::government(&h.gs, i).required_tech;
-			if i == h.gs.scenario.transition_government || !Player::has_tech(&h.gs, id, required) {
+			if i == h.gs.scenario.transition_government || !Leader::has_tech(&h.gs, id, required) {
 				continue;
 			}
-			let value = Player::government_value(&mut h.gs, id, i);
+			let value = Leader::ai_government_value(&mut h.gs, id, i);
 			let r = Record::new().add("value", value).hex("rng", h.game_rng());
 			h.check_in(
-				"player_ai_government_value",
+				"leader_ai_government_value",
 				"0x004446c0",
 				format!("{name}_gov_{i}"),
 				r,
 			);
 		}
-		let selected = Player::best_government(&mut h.gs, id);
+		let selected = Leader::ai_best_government(&mut h.gs, id);
 		let r = Record::new()
 			.add("government", h.gs.players[id as usize].government)
 			.add("selected", selected)
@@ -262,11 +262,11 @@ pub fn test_revolution_choices(h: &mut Harness) {
 		);
 		let before = h.gs.players[r as usize].government;
 		let timer = h.gs.players[r as usize].government_timer;
-		let best = Player::best_government(&mut h.gs, r);
-		let wars = Player::war_count(&mut h.gs, r, true);
+		let best = Leader::ai_best_government(&mut h.gs, r);
+		let wars = Leader::num_civs_at_war_with(&mut h.gs, r, true);
 		h.set_game_rng(game_seed);
 		h.set_crt_rng(SEED);
-		Player::consider_revolution(&mut h.cx(), r);
+		Leader::ai_revolution_upkeep(&mut h.cx(), r);
 		let p = &h.gs.players[r as usize];
 		let rec = Record::new()
 			.add("ruler", ruler)
@@ -342,27 +342,27 @@ pub fn test_mobilization_choices(h: &mut Harness) {
 		// Record the history the rule reads through the same one-point
 		// aggression updates that city bombardments use (0x004a278c).
 		for _ in 0..bombardments {
-			Player::count_aggression(&mut h.gs, v, r, 1);
+			Leader::count_aggression(&mut h.gs, v, r, 1);
 		}
 		let (cx, cy) = city_xy(&h.gs, capital.unwrap());
-		let land = h.gs.tiles[tile_at(&h.gs, cx, cy)].landmass() as u32;
+		let land = h.gs.tiles[tile_at(&h.gs, cx, cy)].continent() as u32;
 		let aggression = h.gs.players[r as usize].relations[rival as usize]
-			[Player::AGGRESSION as usize]
-			- h.gs.players[v as usize].relations[ruler as usize][Player::AGGRESSION as usize];
-		let knows_mobilization = Player::knows_tech_with_flags(&h.gs, r, 0x20);
+			[Leader::AGGRESSION as usize]
+			- h.gs.players[v as usize].relations[ruler as usize][Leader::AGGRESSION as usize];
+		let knows_mobilization = Leader::has_tech_flag(&h.gs, r, 0x20);
 		h.set_game_rng(if revolution { 0 } else { SEED });
 		h.set_crt_rng(SEED);
 		if revolution {
 			// The original AI enters its transition government at
 			// 0x0055ce50 before the mobilization check excludes it.
-			Player::start_revolution(&mut h.cx(), r);
+			Leader::revolution(&mut h.cx(), r);
 			h.require(
 				h.gs.players[r as usize].government == h.gs.scenario.transition_government
 					&& h.gs.players[r as usize].anarchy_turns > 1,
 				"The original starts a lasting AI revolution",
 			);
 		}
-		Player::consider_mobilization(&mut h.gs, r);
+		Leader::ai_mobilization_upkeep(&mut h.gs, r);
 		let on_landmass = h.gs.players[v as usize]
 			.cities_on_landmass
 			.as_ref()
@@ -395,7 +395,7 @@ pub fn test_espionage_targets(h: &mut Harness) {
 		let target = id as i32;
 		h.require(
 			h.gs.players[target as usize].city_count > 1
-				&& h.gs.players[actor as usize].contact[id as usize] & Player::HAS_CONTACT != 0,
+				&& h.gs.players[actor as usize].contact[id as usize] & Leader::HAS_CONTACT != 0,
 			"The known target has several cities",
 		);
 		let name = format!("rival_{id}");
@@ -405,7 +405,7 @@ pub fn test_espionage_targets(h: &mut Harness) {
 		// The AI mission picks the city without asking for a choice
 		// (espionage_start_sabotage, 0x00525ea0). Store the choice with
 		// the current order, which controls the value of saved shields.
-		let sabotage = Player::ai_sabotage_target(&mut h.gs, target);
+		let sabotage = Leader::ai_pick_city_to_sabotage_production(&mut h.gs, target);
 		let factory = find_city(&h.gs, sabotage);
 		h.require(
 			factory.is_some_and(|f| owner(&h.gs, f) == target),
@@ -423,7 +423,7 @@ pub fn test_espionage_targets(h: &mut Harness) {
 
 		// The other choice uses population, distance and garrison
 		// (player_ai_propaganda_target, 0x0044a630).
-		let propaganda = Player::ai_propaganda_target(&mut h.gs, actor, target);
+		let propaganda = Leader::ai_pick_city_to_initiate_propaganda(&mut h.gs, actor, target);
 		let audience = find_city(&h.gs, propaganda);
 		h.require(
 			audience.is_some_and(|a| owner(&h.gs, a) == target),
@@ -456,7 +456,7 @@ pub fn test_nearby_opponents(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		let (x, y) = city_xy(&h.gs, city);
 		let o = owner(&h.gs, city);
-		let found = Player::find_enemy_near(
+		let found = Leader::ai_check_for_enemy(
 			&mut h.gs,
 			o,
 			x as u32,
@@ -523,10 +523,10 @@ pub fn test_army_boarding(h: &mut Harness) {
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
 			let unit = current(&h.gs, unit_id);
-			let boarded = Unit::ai_board_here(&mut h.cx(), unit);
+			let boarded = Unit::ai_join_army(&mut h.cx(), unit);
 			let transport = h.gs.units[unit].container;
 			let cargo = if boarded {
-				Unit::carried_count(&h.gs, current(&h.gs, transport))
+				Unit::current_cargo(&h.gs, current(&h.gs, transport))
 			} else {
 				0
 			};
@@ -542,16 +542,16 @@ pub fn test_army_boarding(h: &mut Harness) {
 	board(h, "no_army_in_city", attacker, None, None);
 	let first = spawn(h, "Army");
 	let second = spawn(h, "Army");
-	let capacity = Unit::capacity(&h.gs, current(&h.gs, second));
+	let capacity = Unit::cargo_capacity(&h.gs, current(&h.gs, second));
 	h.require(capacity > 2, "The stock Army can take at least three units");
 	let load_member = |h: &mut Harness, name: &str| {
 		let id = spawn(h, name);
 		let (army, member) = (current(&h.gs, second), current(&h.gs, id));
 		h.require(
-			Unit::can_load(&h.gs, army, member),
+			Unit::can_carry(&h.gs, army, member),
 			"The army has room for the member",
 		);
-		Unit::load(&mut h.cx(), member, army);
+		Unit::board_transport(&mut h.cx(), member, army);
 	};
 	// An army's movement is its slowest member's plus a move
 	// (0x005be470). The AI rejects a unit slower than the loaded army
@@ -569,11 +569,11 @@ pub fn test_army_boarding(h: &mut Harness) {
 		Some(first),
 		Some(second),
 	);
-	for _ in Unit::carried_count(&h.gs, current(&h.gs, second))..capacity {
+	for _ in Unit::current_cargo(&h.gs, current(&h.gs, second))..capacity {
 		load_member(h, "Modern Armor");
 	}
 	h.require(
-		Unit::carried_count(&h.gs, current(&h.gs, second)) == capacity,
+		Unit::current_cargo(&h.gs, current(&h.gs, second)) == capacity,
 		"The second army is full",
 	);
 	let tank = spawn(h, "Modern Armor");
@@ -597,16 +597,16 @@ pub fn test_army_routes(h: &mut Harness) {
 		let army = spawn_port_unit(h, port, "Army");
 		h.require(army.is_some(), "The allowed Army type exists");
 		let army = army.unwrap();
-		let capacity = Unit::capacity(&h.gs, army);
+		let capacity = Unit::cargo_capacity(&h.gs, army);
 		h.require(capacity > 1, "An army has room for multiple land units");
 		let count = if fill_army { capacity } else { capacity - 1 };
 		for _ in 0..count {
 			let member = spawn_port_unit(h, port, "Rifleman");
 			h.require(
-				member.is_some_and(|m| Unit::can_load(&h.gs, army, m)),
+				member.is_some_and(|m| Unit::can_carry(&h.gs, army, m)),
 				"A Rifleman can join the army",
 			);
-			Unit::load(&mut h.cx(), member.unwrap(), army);
+			Unit::board_transport(&mut h.cx(), member.unwrap(), army);
 		}
 		let goal = if fill_army {
 			let route = (9..25).find_map(|i| {
@@ -617,8 +617,17 @@ pub fn test_army_routes(h: &mut Harness) {
 				}
 				let flags = PathFlag::KEEP_ARRAYS | PathFlag::MAY_ATTACK | PathFlag::NEW_PATH;
 				let o = h.gs.units[army].owner;
-				let step =
-					TradeNet::set_unit_path(&mut h.cx(), ax, ay, x, y, Some(army), o, flags, None);
+				let step = PathManager::compute_path(
+					&mut h.cx(),
+					ax,
+					ay,
+					x,
+					y,
+					Some(army),
+					o,
+					flags,
+					None,
+				);
 				(step > 0 && h.gs.units[army].path_length != 0).then_some((step, (x, y)))
 			});
 			h.require(
@@ -628,14 +637,14 @@ pub fn test_army_routes(h: &mut Harness) {
 			let (step, to) = route.unwrap();
 			// The search returns the first step and stores the rest. The
 			// army takes that step before it can resume the stored route.
-			Unit::step(&mut h.cx(), army, step, false);
+			Unit::ai_move_unit(&mut h.cx(), army, step, false);
 			let (ax, ay) = xy(&h.gs, army);
 			let (px, py) = city_xy(&h.gs, port);
 			h.require(
 				(ax != px || ay != py) && h.gs.units[army].path_length > 0,
 				"The full army took a step and has a route to resume",
 			);
-			Unit::start_turn(&mut h.cx(), army);
+			Unit::upkeep(&mut h.cx(), army);
 			Some(to)
 		} else {
 			None
@@ -646,18 +655,18 @@ pub fn test_army_routes(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		// The original army move (0x004557d0) waits for a spare slot
 		// to fill. A full army can consume the stored step.
-		Unit::ai_army(&mut h.cx(), army);
+		Unit::ai_army_move(&mut h.cx(), army);
 		let a = &h.gs.units[army];
 		let r = Record::new()
 			.add("capacity", capacity)
-			.add("carried", Unit::carried_count(&h.gs, army))
+			.add("carried", Unit::current_cargo(&h.gs, army))
 			.add("x_before", x_before)
 			.add("y_before", y_before)
 			.add("path_before", path_before)
 			.add("x", a.x)
 			.add("y", a.y)
 			.add("at_goal", goal == Some((a.x, a.y)))
-			.add("state", a.state)
+			.add("state", a.orders)
 			.add("path_left", a.path_length)
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
@@ -683,7 +692,7 @@ pub fn test_captive_capital(h: &mut Harness) {
 				&& b.owner == 3
 				&& a.x == b.x
 				&& a.y == b.y
-				&& Unit::has_ability(&h.gs, f, UnitType::FLAG_UNIT as i32)
+				&& Unit::has_ability(&h.gs, f, UnitPrototype::FLAG_UNIT as i32)
 		}
 		_ => false,
 	};
@@ -693,7 +702,7 @@ pub fn test_captive_capital(h: &mut Harness) {
 	);
 	let (horse, flag) = (horse.unwrap(), flag.unwrap());
 	h.require(
-		h.gs.units[horse].captive_race == -1,
+		h.gs.units[horse].princess_race == -1,
 		"The Horseman is not already carrying a captive",
 	);
 	let capital = find_city(
@@ -712,20 +721,20 @@ pub fn test_captive_capital(h: &mut Harness) {
 	// The game's BIQ reader accepts capture_any_flag (0x005e26e0).
 	// The original capture at 0x005b6ce0 creates the same separate
 	// Princess for China with either setting, since its race is Roman.
-	let default_allows = Unit::can_rescue_captive(&h.gs, horse);
+	let default_allows = Unit::can_capture_flag(&h.gs, horse);
 	let rules = RuleEdits::new(h);
 	rules.set(h, |gs| &mut gs.scenario.game_setup.capture_any_flag, 1);
-	let custom_allows = Unit::can_rescue_captive(&h.gs, horse);
+	let custom_allows = Unit::can_capture_flag(&h.gs, horse);
 	h.require(
 		custom_allows,
 		"The custom BIQ setting allows the Horseman to carry this flag",
 	);
 	let (race, r#type) = (h.gs.units[flag].race, h.gs.units[flag].r#type);
 
-	Unit::start_turn(&mut h.cx(), horse);
+	Unit::upkeep(&mut h.cx(), horse);
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	Unit::rescue_captive(&mut h.cx(), horse);
+	Unit::capture_flag(&mut h.cx(), horse);
 	let u = &h.gs.units[horse];
 	let r = Record::new()
 		.add("default_allows", default_allows)
@@ -733,25 +742,25 @@ pub fn test_captive_capital(h: &mut Harness) {
 		.add("flag_removed", find_unit(&h.gs, 14).is_none())
 		.add(
 			"carrying_original",
-			i32::from(u.captive_race) == race && i32::from(u.captive_type) == r#type,
+			i32::from(u.princess_race) == race && i32::from(u.princess_type) == r#type,
 		)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check("take_captured_princess_in_custom_rules", r);
 	// The original Capture the Princess path (0x0044f040) seeks the
 	// captor's capital. Reverse Capture the Flag dispatches elsewhere.
-	let routed = Unit::ai_go_to_capital(&mut h.cx(), horse);
+	let routed = Unit::ai_handle_princess(&mut h.cx(), horse);
 	let u = &h.gs.units[horse];
 	let r = Record::new()
 		.add("routed", routed)
 		.add("x", u.x)
 		.add("y", u.y)
 		.add("moves_used", u.moves_used)
-		.add("state", u.state)
+		.add("state", u.orders)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check_in(
-		"unit_ai_go_to_capital",
+		"unit_ai_handle_princess",
 		"0x0044f040",
 		"head_for_beijing_with_the_princess",
 		r,
@@ -827,7 +836,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 					"The scenario has the stock settler and rifleman",
 				);
 				let o = owner(&h.gs, port);
-				Player::spawn_unit(&mut h.cx(), o, r#type, x, y, -1, -1, 1, 0, -1)
+				Leader::spawn_unit(&mut h.cx(), o, r#type, x, y, -1, -1, 1, 0, -1)
 			};
 			if starts_outside {
 				// The adjacent empty land can hold the last pair. The ship
@@ -835,7 +844,9 @@ pub fn test_settler_boarding(h: &mut Harness) {
 				let here = &h.gs.tiles[tile_at(&h.gs, x, y)];
 				let harbour = &h.gs.tiles[tile_at(&h.gs, px, py)];
 				h.require(
-					!here.is_water() && here.unit == -1 && here.landmass() == harbour.landmass(),
+					!here.is_water()
+						&& here.stack_index == -1
+						&& here.continent() == harbour.continent(),
 					"The settler starts on open land beside Madrid",
 				);
 			}
@@ -843,8 +854,8 @@ pub fn test_settler_boarding(h: &mut Harness) {
 			let guard = spawn(h, "Rifleman", 124);
 			let escorts = match (settler, guard) {
 				(Some(s), Some(g)) => {
-					Unit::seek_escortee(&mut h.cx(), g, 13, false, false, false)
-						&& h.gs.units[g].escortee == h.gs.units[s].id
+					Unit::ai_protect_plan(&mut h.cx(), g, 13, false, false, false)
+						&& h.gs.units[g].protected_unit_id == h.gs.units[s].id
 				}
 				_ => false,
 			};
@@ -853,7 +864,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 			let id = h.gs.units[settler].id;
 			h.set_game_rng(SEED);
 			h.set_crt_rng(SEED);
-			Unit::ai_move_settler(&mut h.cx(), settler);
+			Unit::ai_settle_move(&mut h.cx(), settler);
 			let after = find_unit(&h.gs, id);
 			h.require(after.is_some(), "The settler survives choosing where to go");
 			let after = after.unwrap();
@@ -862,7 +873,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 			}
 			if follow_path {
 				// Between dispatches the unit turn runs each escort (0x00467130).
-				Unit::take_turn(&mut h.cx(), guard);
+				Unit::ai_take_turn(&mut h.cx(), guard);
 				h.require(
 					xy(&h.gs, guard) == xy(&h.gs, after),
 					"The assigned rifleman follows the settler's first step",
@@ -872,7 +883,8 @@ pub fn test_settler_boarding(h: &mut Harness) {
 					"The escort can still move after following the first step",
 				);
 				let (from_x, from_y) = xy(&h.gs, after);
-				let (goal_x, goal_y) = (h.gs.units[after].target_x, h.gs.units[after].target_y);
+				let (goal_x, goal_y) =
+					(h.gs.units[after].ai_target_x, h.gs.units[after].ai_target_y);
 				let path = h.gs.units[after].path_length;
 				h.require(
 					path > 0 && Unit::moves_left(&h.gs, after) > 0,
@@ -880,7 +892,7 @@ pub fn test_settler_boarding(h: &mut Harness) {
 				);
 				// 0x0045f630 uses the direction from 0x005b3290 before
 				// choosing any new route. A normal turn dispatches again.
-				Unit::ai_move_settler(&mut h.cx(), after);
+				Unit::ai_settle_move(&mut h.cx(), after);
 				let a = &h.gs.units[after];
 				h.require(
 					a.path_length == path - 1 && (a.x != from_x || a.y != from_y),
@@ -894,7 +906,10 @@ pub fn test_settler_boarding(h: &mut Harness) {
 					.add("goal_y", goal_y)
 					.add("x", a.x)
 					.add("y", a.y)
-					.add("same_target", a.target_x == goal_x && a.target_y == goal_y)
+					.add(
+						"same_target",
+						a.ai_target_x == goal_x && a.ai_target_y == goal_y,
+					)
 					.add("path_before", path)
 					.add("path_after", a.path_length)
 					.hex("rng", h.game_rng())
@@ -914,10 +929,10 @@ pub fn test_settler_boarding(h: &mut Harness) {
 			let r = record
 				.add("x", a.x)
 				.add("y", a.y)
-				.add("target_x", a.target_x)
-				.add("target_y", a.target_y)
+				.add("target_x", a.ai_target_x)
+				.add("target_y", a.ai_target_y)
 				.add("aboard", aboard)
-				.add("state", a.state)
+				.add("state", a.orders)
 				.hex("rng", h.game_rng())
 				.hex("crt_rng", h.crt_rng());
 			h.check(case, r);
@@ -949,26 +964,26 @@ pub fn test_settler_on_site(h: &mut Harness) {
 		);
 		// Each tile is a reachable claim of the Madrid settlers above.
 		// The debug creator can place these stock units there (0x004e6cb0).
-		let settler = Player::spawn_unit(&mut h.cx(), spain, SETTLER_TYPE, x, y, -1, -1, 0, 0, -1);
-		let guard = Player::spawn_unit(&mut h.cx(), spain, RIFLEMAN_TYPE, x, y, -1, -1, 0, 0, -1);
+		let settler = Leader::spawn_unit(&mut h.cx(), spain, SETTLER_TYPE, x, y, -1, -1, 0, 0, -1);
+		let guard = Leader::spawn_unit(&mut h.cx(), spain, RIFLEMAN_TYPE, x, y, -1, -1, 0, 0, -1);
 		h.require(
 			settler.is_some() && guard.is_some(),
 			"The settler and rifleman start on the tile",
 		);
 		let (settler, guard) = (settler.unwrap(), guard.unwrap());
 		if escorted {
-			let joined = Unit::seek_escortee(&mut h.cx(), guard, 13, false, false, false)
-				&& h.gs.units[guard].escortee == h.gs.units[settler].id;
+			let joined = Unit::ai_protect_plan(&mut h.cx(), guard, 13, false, false, false)
+				&& h.gs.units[guard].protected_unit_id == h.gs.units[settler].id;
 			h.require(joined, "The rifleman joins as the settler's escort");
 		}
-		Unit::set_target(&mut h.gs, settler, x, y);
+		Unit::ai_exit_transport(&mut h.gs, settler, x, y);
 		let id = h.gs.units[settler].id;
 		let old_city_count = h.gs.players[spain as usize].city_count;
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
 		// The original scans for danger before founding at its best tile
 		// (0x0045f93c), and can wait for an escort or fortify (0x0045f9d5).
-		Unit::ai_move_settler(&mut h.cx(), settler);
+		Unit::ai_settle_move(&mut h.cx(), settler);
 		let after = find_unit(&h.gs, id);
 		let founded = city_at(&h.gs, x, y);
 		let gs = &*h.gs;
@@ -985,7 +1000,7 @@ pub fn test_settler_on_site(h: &mut Harness) {
 			.add("settler_survives", after.is_some())
 			.add("x", field(|u| u.x))
 			.add("y", field(|u| u.y))
-			.add("state", field(|u| u.state))
+			.add("state", field(|u| u.orders))
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(name, r);
@@ -1018,7 +1033,7 @@ pub fn test_settler_transport(h: &mut Harness) {
 		let port = port.unwrap();
 		let (px, py) = city_xy(&h.gs, port);
 		let (mut direction, mut sea) = (0, 0);
-		let is_port = Map::sea_direction(
+		let is_port = Civ3World::sea_direction(
 			&h.gs,
 			px,
 			py,
@@ -1032,24 +1047,24 @@ pub fn test_settler_transport(h: &mut Harness) {
 		let ship = spawn_port_unit(h, port, "Transport");
 		let settler = spawn_port_unit(h, port, "Settler");
 		h.require(
-			matches!((ship, settler), (Some(s), Some(p)) if Unit::can_load(&h.gs, s, p)),
+			matches!((ship, settler), (Some(s), Some(p)) if Unit::can_carry(&h.gs, s, p)),
 			"The transport can take its settler",
 		);
 		let (ship, settler) = (ship.unwrap(), settler.unwrap());
-		Unit::load(&mut h.cx(), settler, ship);
+		Unit::board_transport(&mut h.cx(), settler, ship);
 		let rifleman = spawn_port_unit(h, port, "Rifleman");
 		h.require(
-			rifleman.is_some_and(|r| Unit::can_load(&h.gs, ship, r)),
+			rifleman.is_some_and(|r| Unit::can_carry(&h.gs, ship, r)),
 			"The transport has room for a defender",
 		);
-		Unit::load(&mut h.cx(), rifleman.unwrap(), ship);
+		Unit::board_transport(&mut h.cx(), rifleman.unwrap(), ship);
 		if escort != Escort::Absent {
 			let destroyer = spawn_port_unit(h, port, "Destroyer");
 			// The naval combat AI's last escort search allows a
-			// transport that is still at its port (ai_naval_power).
+			// transport that is still at its port (ai_naval_power_move).
 			let joined = destroyer.is_some_and(|d| {
-				Unit::seek_escortee(&mut h.cx(), d, 10, false, false, false)
-					&& h.gs.units[d].escortee == h.gs.units[ship].id
+				Unit::ai_protect_plan(&mut h.cx(), d, 10, false, false, false)
+					&& h.gs.units[d].protected_unit_id == h.gs.units[ship].id
 			});
 			h.require(joined, "A destroyer joins the transport as escort");
 			let destroyer = destroyer.unwrap();
@@ -1059,7 +1074,7 @@ pub fn test_settler_transport(h: &mut Harness) {
 				Unit::skip_turn(&mut h.gs, destroyer);
 				h.require(
 					Unit::moves_left(&h.gs, destroyer) == 0
-						&& h.gs.units[destroyer].escortee == h.gs.units[ship].id,
+						&& h.gs.units[destroyer].protected_unit_id == h.gs.units[ship].id,
 					"The destroyer remains assigned after using its movement",
 				);
 			}
@@ -1069,7 +1084,7 @@ pub fn test_settler_transport(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		// The fleet AI at 0x0045a170 chooses a landing coast only
 		// after checking the settler and its military passengers.
-		Unit::ai_naval_transport(&mut h.cx(), ship);
+		Unit::ai_naval_transport_move(&mut h.cx(), ship);
 		let after = find_unit(&h.gs, ship_id);
 		let passenger = find_unit(&h.gs, settler_id);
 		h.require(
@@ -1082,17 +1097,17 @@ pub fn test_settler_transport(h: &mut Harness) {
 			.add("port", super::city_name(&h.gs, port))
 			.add("x", a.x)
 			.add("y", a.y)
-			.add("target_x", a.target_x)
-			.add("target_y", a.target_y)
-			.add("state", a.state)
-			.add("carried", Unit::carried_count(&h.gs, after))
+			.add("target_x", a.ai_target_x)
+			.add("target_y", a.ai_target_y)
+			.add("state", a.orders)
+			.add("carried", Unit::current_cargo(&h.gs, after))
 			.add("settler_aboard", h.gs.units[passenger].container == ship_id)
 			.add("requires_escort", Unit::has_ability(&h.gs, after, 0x1e))
 			.hex("rng", h.game_rng())
 			.hex("crt_rng", h.crt_rng());
 		h.check(name, r);
 		if escort == Escort::Ready {
-			let (x, y) = (h.gs.units[after].target_x, h.gs.units[after].target_y);
+			let (x, y) = (h.gs.units[after].ai_target_x, h.gs.units[after].ai_target_y);
 			h.require(
 				h.gs.scenario.map.in_bounds(x, y),
 				"The escorted ship sets a landing target",
@@ -1126,8 +1141,8 @@ pub fn test_escort_scores(h: &mut Harness) {
 		// capacity and passengers (`civ3_game::ai::ai_units`, slots 0x18
 		// and 0x1c).
 		h.set_game_rng(SEED);
-		let worth = Unit::escort_worth(&mut h.gs, unit);
-		let strength = Unit::escort_strength(&mut h.gs, unit);
+		let worth = Unit::ai_required_protection_value(&mut h.gs, unit);
+		let strength = Unit::ai_provided_protection_value(&mut h.gs, unit);
 		let t = scenario::unit_type(&h.gs, h.gs.units[unit].r#type);
 		let r = Record::new()
 			.add("defence", t.defence)
@@ -1166,7 +1181,7 @@ pub fn test_escort_scores(h: &mut Harness) {
 		if let Some(id) = type_named(&h.gs, "Flak") {
 			// Rome knows Flight in the save. The debug unit creator
 			// (Shift+F1) can place the stock Flak at its capital.
-			let flak = Player::spawn_unit(&mut h.cx(), 1, id, cx, cy, -1, -1, 1, 0, -1);
+			let flak = Leader::spawn_unit(&mut h.cx(), 1, id, cx, cy, -1, -1, 1, 0, -1);
 			h.require(
 				flak.is_some() && scenario::unit_type(&h.gs, id).air_defence >= 2,
 				"The standard Flak has air defence",
@@ -1214,7 +1229,7 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 			if here.is_water() {
 				return false;
 			}
-			let land = here.landmass();
+			let land = here.continent();
 			(0..0xa9).all(|n| {
 				let (nx, ny) = neighbor(gs, x, y, n);
 				if !map.in_bounds(nx, ny) {
@@ -1222,9 +1237,9 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 				}
 				let t = &gs.tiles[tile_at(gs, nx, ny)];
 				occupier_at(gs, nx, ny, -1, false) == -1
-					&& !t.has_camp(0)
+					&& !t.has_barbarian_camp(0)
 					&& !t.has_goody_hut(0)
-					&& (n >= 9 || (!t.is_water() && t.landmass() == land))
+					&& (n >= 9 || (!t.is_water() && t.continent() == land))
 			})
 		});
 	h.require(site.is_some(), "An empty stretch of land exists");
@@ -1245,7 +1260,7 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 				let defender_type = type_named(&h.gs, defender);
 				h.require(defender_type.is_some(), "The defender's type exists");
 				let defender_type = defender_type.unwrap();
-				let enemy = Player::spawn_unit(
+				let enemy = Leader::spawn_unit(
 					&mut h.cx(),
 					human,
 					defender_type,
@@ -1258,17 +1273,17 @@ pub fn test_barbarian_diagonal_attack(h: &mut Harness) {
 					-1,
 				);
 				let barbarian =
-					Player::spawn_unit(&mut h.cx(), 0, barbarian_type, x, y, -1, -1, 0, 0, -1);
+					Leader::spawn_unit(&mut h.cx(), 0, barbarian_type, x, y, -1, -1, 0, 0, -1);
 				h.require(
 					enemy.is_some() && barbarian.is_some(),
 					"Both units are placed",
 				);
 				let (enemy, barbarian) = (enemy.unwrap(), barbarian.unwrap());
 				let (enemy_id, barbarian_id) = (h.gs.units[enemy].id, h.gs.units[barbarian].id);
-				odds = Fighter::eval_tile_vulnerability(&mut h.cx(), barbarian, x + dx, y + dy);
+				odds = BattleManager::attack_odds(&mut h.cx(), barbarian, x + dx, y + dy);
 				h.set_game_rng(s);
 				h.set_crt_rng(s);
-				Unit::ai_barbarian(&mut h.cx(), barbarian);
+				Unit::ai_barbarian_move(&mut h.cx(), barbarian);
 				let barbarian_left = find_unit(&h.gs, barbarian_id).is_some();
 				let enemy_left = find_unit(&h.gs, enemy_id).is_some();
 				attacks += i32::from(!barbarian_left || !enemy_left);

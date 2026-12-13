@@ -18,7 +18,7 @@ use civ3_base::layout::{Layout, OriginalLayout, SaveBytes};
 use civ3_base::literals::Text;
 use civ3_base::{Arena, F32, FixedString};
 use civ3_engine::arena::ArenaAt;
-use civ3_engine::audio::{Sound, SoundPlaylistProxy, SoundProxy, SoundRef};
+use civ3_engine::audio::{MpegStream, Sound, SoundProxy, SoundRef};
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::EngineTimer;
 
@@ -27,26 +27,26 @@ use crate::combat::enemy_scan::EnemyScans;
 use crate::game::{Game, NewGame};
 use crate::game_statics::{Destroyer, RemarkOutput};
 use crate::hall_of_fame::CampaignRecord;
-use crate::id_list::{
-	AirbaseIdList, CityIdList, ColonyIdList, DeferredDeletions, OutpostIdList, RadarTowerIdList,
-	UnitList, VictoryLocationIdList,
-};
 use crate::image_strings;
 use crate::interface::Interface;
 use crate::map::path_search::PathTileMemos;
 use crate::map::{Continent, Tile, TileRef};
-use crate::net::mp_object::MpObject;
+use crate::net::civ3_peer::Civ3Peer;
 use crate::net::multiplayer::LayerState;
 use crate::palace::Palace;
-use crate::path_finder::PathFinder;
-use crate::player::Player;
-use crate::replay::{ListNode, Replay, ReplayEntry, ReplayTurn};
+use crate::path_manager::PathManager;
+use crate::player::Leader;
+use crate::replay::{ListNode, ReplayEvent, ReplaySystem, ReplayTurn};
 use crate::scenario::Scenario;
-use crate::score::History;
+use crate::score::Histograph;
+use crate::target_finder::TargetFinder;
 use crate::tile::MapBuilding;
 use crate::tile_effect::{TileEffect, TileEffectRef};
-use crate::trade_net::TradeNet;
-use crate::tutorial::Tutorial;
+use crate::trash_array::{
+	AirbaseIdList, CityIdList, ColonyIdList, DeferredDeletions, OutpostIdList, RadarTowerIdList,
+	UnitList, VictoryLocationIdList,
+};
+use crate::tutorial::Civ3Tutorial;
 use crate::unit::{TileUnits, Unit, UnitRef};
 use crate::unit_state::FLAK_SLOTS;
 
@@ -170,15 +170,15 @@ pub enum MapPlace {
 /// The popups' hook of their choices' sounds (`popup_choices_hook`), by the
 /// function's original address: the one the sound set-up installs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PopupChoicesHook {
+pub enum DialogsHook {
 	UnitSoundEvent,
 }
-civ3_base::pointer_layout!(PopupChoicesHook);
+civ3_base::pointer_layout!(DialogsHook);
 
-impl PopupChoicesHook {
+impl DialogsHook {
 	pub const fn address(self) -> u32 {
 		match self {
-			PopupChoicesHook::UnitSoundEvent => civ3_base::symbols::functions::UNIT_SOUND_EVENT,
+			DialogsHook::UnitSoundEvent => civ3_base::symbols::functions::UNIT_SOUND_EVENT,
 		}
 	}
 }
@@ -190,7 +190,8 @@ impl PopupChoicesHook {
 /// elsewhere.
 pub struct GameState {
 	pub flavor_tech_base_portion: F32,
-	pub date_calendar: i32,
+	/// FDateTime::m_nPrefsValue stores the decoded FDTPrefs calendar selection.
+	pub calendar_preference: i32,
 	pub flavor_relation_portion: F32,
 	pub flavor_relation_type: i32,
 	pub deferred_deletions: DeferredDeletions,
@@ -201,7 +202,7 @@ pub struct GameState {
 	pub lava: Vec<TilePlace>,
 	pub tech_trade_flavor_min: i32,
 	/// A sound of the engine's, which plays the map's music.
-	pub map_music: Option<SoundRef>,
+	pub build_music: Option<SoundRef>,
 	/// The game's cities by id (a static object, not the game's).
 	pub city_list: CityIdList,
 	pub zoom_to_city: u8,
@@ -215,10 +216,10 @@ pub struct GameState {
 	pub dummy_tile: TileRef,
 	pub tile_map: Option<MapPlace>,
 	pub palaces: [Palace; Palace::COUNT as usize],
-	pub path_finder: PathFinder,
+	pub target_finder: TargetFinder,
 	/// The 32 players, constructed in place by a static initialiser.
-	pub players: Box<[Player; Player::COUNT as usize]>,
-	pub replay: Replay,
+	pub players: Box<[Leader; Leader::COUNT as usize]>,
+	pub replay: ReplaySystem,
 	/// Where the loader keeps the header's fields: the format of the saved
 	/// game last loaded (the writer sets the current one), and the game's
 	/// GUID.
@@ -227,7 +228,7 @@ pub struct GameState {
 	pub save_guid: [u8; 16],
 	pub scenario: Box<Scenario>,
 	pub(crate) expanded_civs: Option<crate::biq::expanded::ExpandedCivs>,
-	pub history: History,
+	pub history: Histograph,
 	pub tile_record_version: i32,
 	pub airbase_list: AirbaseIdList,
 	pub colony_list: ColonyIdList,
@@ -237,9 +238,9 @@ pub struct GameState {
 	/// 0x00caa40c, the first of the tiles' animated effects; the effects
 	/// themselves are in `tile_effect_arena`.
 	pub tile_effects: Option<TileEffectRef>,
-	pub trade_net: TradeNet,
-	pub tutorial: Tutorial,
-	/// The unit list, a static object (`Game+0x828`): an IdList of the units
+	pub path_manager: PathManager,
+	pub tutorial: Civ3Tutorial,
+	/// The unit list, a static object (`Game+0x828`): a TrashArray of the units
 	/// by id.
 	pub unit_list: UnitList,
 	pub tile_units: TileUnits,
@@ -258,7 +259,7 @@ pub struct GameState {
 	/// The receiver citizens, espionage and the advisors call 0x004f8c50
 	/// with, which it never reads; its users take it as a byte or a dword,
 	/// so it spans the dword.
-	pub unknown_00a2a7e8: u32,
+	pub culture_opinion_receiver: u32,
 	pub prefs_file: Text,
 	// The sounds at fixed places, which the engine links into its loaded
 	// sounds' list: the engine's arena holds them, made with the state.
@@ -271,7 +272,7 @@ pub struct GameState {
 	// out, its tracks' places and counts, and its own sounds at fixed
 	// places.
 	/// The playlist that the last map music's start left fading.
-	pub map_music_previous: Option<SoundRef>,
+	pub fading_era_music: Option<SoundRef>,
 	pub map_music_changed: u8,
 	pub map_music_poll_count: i32,
 	pub map_music_track_count: i32,
@@ -285,13 +286,15 @@ pub struct GameState {
 	pub map_music_era: u32,
 	pub map_music_scenario: FixedString<0x104>,
 	pub title_music: SoundRef,
-	pub unused_playlist_proxy: SoundRef,
+	/// The static `buildMusic` object. Playback uses the separate playlist
+	/// that `pBuildMusic` points to.
+	pub build_music_stream: SoundRef,
 	pub diplomacy_sounds: [SoundRef; 3],
 	pub ok_click_sound: SoundRef,
 	pub unit_sounds: [SoundRef; 5],
 	pub current_unit_sound: u32,
 	pub ok_click_pitch: i32,
-	pub popup_choices_hook: Option<PopupChoicesHook>,
+	pub popup_choices_hook: Option<DialogsHook>,
 	pub input_timer: EngineTimer,
 	pub replay_city_tiles: Vec<TilePlace>,
 	pub no_game_running: u32,
@@ -301,7 +304,7 @@ pub struct GameState {
 	pub campaign_labels_loaded: u8,
 	pub saved_search_folder: FixedString<0x100>,
 	pub start_pending: i32,
-	pub nuke_victims: [u8; Player::COUNT as usize],
+	pub nuke_victims: [u8; Leader::COUNT as usize],
 	pub advisor_city: Option<CityRef>,
 	pub teleport_x: i32,
 	pub teleport_y: i32,
@@ -339,7 +342,7 @@ pub struct GameState {
 	/// 0x009afd74, the session's state, which `is_multiplayer` reads.
 	pub multiplayer_state: LayerState,
 	/// 0x0074af60, the multiplayer object, a record of network saves.
-	pub mp_object: Box<MpObject>,
+	pub mp_peer: Box<Civ3Peer>,
 	/// 0x00a283dc
 	pub back_to_menu: u8,
 
@@ -360,9 +363,9 @@ pub struct GameState {
 	pub map_buildings: Arena<MapBuilding>,
 	/// The replay's turns and entries, and the nodes of its lists of them.
 	pub replay_turns: Arena<ReplayTurn>,
-	pub replay_entries: Arena<ReplayEntry>,
+	pub replay_entries: Arena<ReplayEvent>,
 	pub replay_turn_nodes: Arena<ListNode<ReplayTurn>>,
-	pub replay_entry_nodes: Arena<ListNode<ReplayEntry>>,
+	pub replay_entry_nodes: Arena<ListNode<ReplayEvent>>,
 
 	/// The path search's memos of its tiles (path_tile_memos and
 	/// path_memo_depth), the host's, which no walk or save reads.
@@ -388,15 +391,13 @@ impl GameState {
 		let diplomacy_sounds = std::array::from_fn(|_| sound());
 		let ok_click_sound = sound();
 		let title_music = sound();
-		let unused_playlist_proxy = es
-			.sounds
-			.insert(Sound::PlaylistProxy(SoundPlaylistProxy::default()));
+		let build_music_stream = es.sounds.insert(Sound::MpegStream(MpegStream::default()));
 		let mut tiles = Arena::new();
 		let dummy_tile = tiles.insert(Tile::default());
 		Box::new(GameState {
 			// 0x3e99999a, 0.3f
 			flavor_tech_base_portion: F32::from_stored(0x3e99_999a),
-			date_calendar: 0,
+			calendar_preference: 0,
 			// 0x3f666666, 0.9f
 			flavor_relation_portion: F32::from_stored(0x3f66_6666),
 			flavor_relation_type: 0,
@@ -404,7 +405,7 @@ impl GameState {
 			leader_titles: 0,
 			lava: Vec::new(),
 			tech_trade_flavor_min: 25,
-			map_music: None,
+			build_music: None,
 			city_list: CityIdList::default(),
 			zoom_to_city: 0,
 			game: Game::default(),
@@ -415,14 +416,14 @@ impl GameState {
 			dummy_tile,
 			tile_map: None,
 			palaces: std::array::from_fn(|_| Palace::default()),
-			path_finder: PathFinder::default(),
-			players: boxed_array(Player::default),
-			replay: Replay::default(),
+			target_finder: TargetFinder::default(),
+			players: boxed_array(Leader::default),
+			replay: ReplaySystem::default(),
 			save_major: 0,
 			save_minor: 0,
 			save_guid: [0; 16],
 			scenario: Box::default(),
-			history: History::default(),
+			history: Histograph::default(),
 			tile_record_version: 0,
 			airbase_list: AirbaseIdList::default(),
 			colony_list: ColonyIdList::default(),
@@ -430,8 +431,8 @@ impl GameState {
 			victory_location_list: VictoryLocationIdList::default(),
 			outpost_list: OutpostIdList::default(),
 			tile_effects: None,
-			trade_net: TradeNet::default(),
-			tutorial: Tutorial::default(),
+			path_manager: PathManager::default(),
+			tutorial: Civ3Tutorial::default(),
 			unit_list: UnitList::default(),
 			tile_units: TileUnits::default(),
 			flak_units: [None; FLAK_SLOTS as usize],
@@ -448,14 +449,14 @@ impl GameState {
 			tutorial_file: image_strings::STR_TUTORIAL_TXT,
 			nearest_city_distance: 0,
 			nearest_city_steps: 0,
-			unknown_00a2a7e8: 0,
+			culture_opinion_receiver: 0,
 			prefs_file: image_strings::STR_PREFS_FILE_TEXT,
 			interface_sounds,
 			menu_music,
 			credits_music,
 			diplomacy_music,
 			button_hover_sound,
-			map_music_previous: None,
+			fading_era_music: None,
 			map_music_changed: 0,
 			map_music_poll_count: 0,
 			map_music_track_count: 0,
@@ -465,7 +466,7 @@ impl GameState {
 			map_music_era: 0xffff_ffff,
 			map_music_scenario: FixedString::new(),
 			title_music,
-			unused_playlist_proxy,
+			build_music_stream,
 			diplomacy_sounds,
 			ok_click_sound,
 			unit_sounds,
@@ -480,7 +481,7 @@ impl GameState {
 			campaign_labels_loaded: 0,
 			saved_search_folder: FixedString::new(),
 			start_pending: 0,
-			nuke_victims: [0; Player::COUNT as usize],
+			nuke_victims: [0; Leader::COUNT as usize],
 			advisor_city: None,
 			teleport_x: 0,
 			teleport_y: 0,
@@ -498,7 +499,7 @@ impl GameState {
 			exit_destroyers: Vec::new(),
 			resolved_before_scenario: FixedString::new(),
 			multiplayer_state: LayerState::LayerNone,
-			mp_object: Box::default(),
+			mp_peer: Box::default(),
 			back_to_menu: 0,
 			enemy_scans: EnemyScans::default(),
 			units: Arena::new(),
@@ -545,10 +546,10 @@ pub fn find_city(gs: &GameState, id: i32) -> Option<CityRef> {
 
 /// A player by index, 0 to 31. Where the original indexes past the array
 /// (-1, 32), its caller reads what the original finds there by name.
-pub fn player(gs: &GameState, i: u32) -> &Player {
+pub fn player(gs: &GameState, i: u32) -> &Leader {
 	&gs.players[i as usize]
 }
-pub fn player_mut(gs: &mut GameState, i: u32) -> &mut Player {
+pub fn player_mut(gs: &mut GameState, i: u32) -> &mut Leader {
 	&mut gs.players[i as usize]
 }
 
@@ -564,7 +565,7 @@ pub mod game {
 	use super::GameState;
 
 	pub fn player_in_game(gs: &GameState, id: i32) -> bool {
-		gs.game.player_bits & bit(id) != 0
+		gs.game.active_players & bit(id) != 0
 	}
 
 	pub fn player_is_human(gs: &GameState, id: i32) -> bool {
@@ -634,13 +635,13 @@ pub mod scenario {
 	pub fn building(gs: &GameState, i: i32) -> &biq::building::Building {
 		record(gs.scenario.buildings.as_deref(), i)
 	}
-	pub fn civilization(gs: &GameState, i: i32) -> &biq::civilization::Civilization {
+	pub fn civilization(gs: &GameState, i: i32) -> &biq::civilization::GameRace {
 		record(gs.scenario.civilizations.as_deref(), i)
 	}
-	pub fn difficulty(gs: &GameState, i: i32) -> &biq::difficulty::Difficulty {
+	pub fn difficulty(gs: &GameState, i: i32) -> &biq::difficulty::DifficultyLevel {
 		record(gs.scenario.difficulties.as_deref(), i)
 	}
-	pub fn government(gs: &GameState, i: i32) -> &biq::government::Government {
+	pub fn government(gs: &GameState, i: i32) -> &biq::government::GovernmentType {
 		record(gs.scenario.governments.as_deref(), i)
 	}
 	pub fn resource(gs: &GameState, i: i32) -> &biq::resource::Resource {
@@ -649,10 +650,10 @@ pub mod scenario {
 	pub fn tech(gs: &GameState, i: i32) -> &biq::tech::Tech {
 		record(gs.scenario.techs.as_deref(), i)
 	}
-	pub fn terrain(gs: &GameState, i: i32) -> &biq::terrain::Terrain {
+	pub fn terrain(gs: &GameState, i: i32) -> &biq::terrain::TerrainInfo {
 		record(gs.scenario.terrains.as_deref(), i)
 	}
-	pub fn unit_type(gs: &GameState, i: i32) -> &biq::unit_type::UnitType {
+	pub fn unit_type(gs: &GameState, i: i32) -> &biq::unit_type::UnitPrototype {
 		record(gs.scenario.unit_types.as_deref(), i)
 	}
 }
@@ -671,7 +672,7 @@ pub mod units {
 
 	impl Stack<'_> {
 		pub fn first(&mut self, gs: &GameState, t: TileRef) -> i32 {
-			let slot = gs.tiles[t].unit();
+			let slot = gs.tiles[t].stack_index();
 			gs.tile_units.get(slot, self.next)
 		}
 		pub fn after(&mut self, gs: &GameState) -> i32 {

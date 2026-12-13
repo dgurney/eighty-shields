@@ -18,7 +18,7 @@
 
 use civ3_base::{Fields, Vtable};
 use civ3_engine::arena::{Arena, ArenaRef};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::frame::SurfaceFrameRef;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
@@ -27,7 +27,7 @@ use civ3_engine::ui::name_list::NameList;
 use crate::city::{city_form, city_form_methods, city_form_production};
 use crate::civilopedia::civilopedia_section;
 use crate::controls::file_browser_setup;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::screens::scenario_screen;
 use crate::state::UiCx;
 use crate::windows::{Class, ClassId, Held, Part, WindowClass, Windows};
@@ -75,14 +75,14 @@ pub struct ListBoxBase {
 	/// 0x3c, above the rows, where the mouse finds none
 	pub top_margin: i32,
 	/// 0x40, below the rows, as the top margin is above them (the measure)
-	pub unknown_40: i32,
+	pub bottom_margin: i32,
 	/// 0x44, at the left and the right of the columns
 	pub margin: i32,
 	/// 0x48, between rows and between columns
 	pub gap: i32,
 	/// 0x4c, a row's height, or -1 for the pictures' (the radio list's and
 	/// the check box's measures); 0x1e from the scenario screen
-	pub unknown_4c: i32,
+	pub fixed_row_height: i32,
 	/// 0x50, the radio list's and the check box's measures' columns
 	pub column_count: i32,
 	/// 0x54, and the most rows a column takes
@@ -101,11 +101,11 @@ pub struct ListBoxBase {
 	pub column_width: i32,
 	/// 0x6c, and a row's height
 	pub row_height: i32,
-	/// 0x70, the colour the list box fills its window with (`Form::clear`)
+	/// 0x70, the colour the list box fills its window with (`GraphicWindow::fill`)
 	pub background: u32,
 	/// 0x74, the text's three fonts, as the box's surface takes them
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 3],
+	pub fonts: [Option<FontRef>; 3],
 	/// 0x80, and its three styles
 	pub text_colors: [i32; 3],
 	/// 0x8c
@@ -117,7 +117,7 @@ pub struct ListBoxBase {
 	/// 0xb0, the list box's frame: its colours
 	pub frame_colors: [u32; 2],
 	/// 0xb8, and its thickness in pixels, 1 from the clear
-	pub unknown_b8: i32,
+	pub frame_width: i32,
 	/// 0xbc, of the dotted frame around the chosen row, or -1 for none
 	pub focus_color: i32,
 	/// 0xc0, the rows: each a name list's item of its text, whose node's id
@@ -129,7 +129,7 @@ pub struct ListBoxBase {
 	/// 0xf4, written by the mouse's move (0x00618e3b), -1 for none
 	pub hovered_row: i32,
 	/// 0xf8, the radio list's row the mouse was last over
-	pub unknown_f8: i32,
+	pub last_hovered_row: i32,
 }
 
 impl Default for ListBoxBase {
@@ -150,6 +150,8 @@ impl ListBoxBase {
 	pub const FIXED_WIDTH: u32 = 0x2;
 	/// Its parent's slot 0xd4 called as a row is chosen.
 	pub const TELLS_PARENT: u32 = 0x4;
+	/// An EditGroup propagates this bit to EditBox::MASKED on each field.
+	pub const MASK_INPUT: u32 = 0x1000;
 
 	pub const ATTACH: u32 = 0x4;
 
@@ -172,10 +174,10 @@ impl ListBoxBase {
 			height: 0,
 			text_indent: 0,
 			top_margin: 0,
-			unknown_40: 0,
+			bottom_margin: 0,
 			margin: 0,
 			gap: 0,
-			unknown_4c: 0,
+			fixed_row_height: 0,
 			column_count: 0,
 			most_column_rows: 0,
 			columns: 0,
@@ -191,12 +193,12 @@ impl ListBoxBase {
 			shadow_dx: [0; 3],
 			shadow_dy: [0; 3],
 			frame_colors: [0; 2],
-			unknown_b8: 0,
+			frame_width: 0,
 			focus_color: 0,
 			rows: NameList::default(),
 			selected: 0,
 			hovered_row: 0,
-			unknown_f8: 0,
+			last_hovered_row: 0,
 		}
 	}
 
@@ -224,18 +226,18 @@ impl Part for ListBoxBase {
 	fn of(class: &Class) -> Option<&Self> {
 		match class {
 			Class::CheckBox(part) => Some(&part.part),
-			Class::ChoiceGrid(part) => Some(&part.part),
-			Class::RadioList(part) => Some(&part.part),
-			Class::TextFieldGroup(part) => Some(&part.part),
+			Class::SpriteBox(part) => Some(&part.part),
+			Class::RadioButton(part) => Some(&part.part),
+			Class::EditGroup(part) => Some(&part.part),
 			_ => ListBox::of(class).map(|list_box| &list_box.part),
 		}
 	}
 	fn of_mut(class: &mut Class) -> Option<&mut Self> {
 		match class {
 			Class::CheckBox(part) => Some(&mut part.part),
-			Class::ChoiceGrid(part) => Some(&mut part.part),
-			Class::RadioList(part) => Some(&mut part.part),
-			Class::TextFieldGroup(part) => Some(&mut part.part),
+			Class::SpriteBox(part) => Some(&mut part.part),
+			Class::RadioButton(part) => Some(&mut part.part),
+			Class::EditGroup(part) => Some(&mut part.part),
 			_ => ListBox::of_mut(class).map(|list_box| &mut list_box.part),
 		}
 	}
@@ -248,11 +250,11 @@ impl Part for ListBoxBase {
 /// height)), which draws on a row, by its original function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRowDraw {
-	CivilopediaSectionDrawRow,
-	CityFormDrawImprovementIcons,
-	CityFormDrawProductionRow,
-	FileBrowserRowIcon,
+	PediaMenuDrawRow,
+	CityManagementWindowDrawImprovementIcons,
+	CityManagementWindowDrawProductionRow,
 	FileWindowRowIcon,
+	AlphaSaveRowIcon,
 	ScenarioRowDraw,
 }
 civ3_base::pointer_layout!(ListRowDraw);
@@ -269,20 +271,20 @@ impl ListRowDraw {
 		height: i32,
 	) {
 		match self {
-			ListRowDraw::CivilopediaSectionDrawRow => {
-				civilopedia_section::civilopedia_section_draw_row(cx, form, id, left, top)
+			ListRowDraw::PediaMenuDrawRow => {
+				civilopedia_section::pedia_menu_draw_row(cx, form, id, left, top)
 			}
-			ListRowDraw::CityFormDrawImprovementIcons => {
-				city_form::city_form_draw_improvement_icons(cx, form, id, left, top)
+			ListRowDraw::CityManagementWindowDrawImprovementIcons => {
+				city_form::city_management_draw_improvement_icons(cx, form, id, left, top)
 			}
-			ListRowDraw::CityFormDrawProductionRow => {
-				city_form_production::city_form_draw_production_row(cx, form, id, left, top)
-			}
-			ListRowDraw::FileBrowserRowIcon => {
-				file_browser_setup::file_browser_row_icon(cx, Some(form), id, left, top, height)
+			ListRowDraw::CityManagementWindowDrawProductionRow => {
+				city_form_production::city_management_draw_production_row(cx, form, id, left, top)
 			}
 			ListRowDraw::FileWindowRowIcon => {
 				file_browser_setup::file_window_row_icon(cx, Some(form), id, left, top, height)
+			}
+			ListRowDraw::AlphaSaveRowIcon => {
+				file_browser_setup::alpha_save_row_icon(cx, Some(form), id, left, top, height)
 			}
 			ListRowDraw::ScenarioRowDraw => {
 				scenario_screen::scenario_row_draw(cx, form, id, left, top, height)
@@ -295,8 +297,8 @@ impl ListRowDraw {
 /// text)), which handles the row where it returns nonzero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRowText {
-	CityFormDrawImprovementText,
-	CityFormDrawProductionText,
+	CityManagementWindowDrawImprovementText,
+	CityManagementWindowDrawProductionText,
 }
 civ3_base::pointer_layout!(ListRowText);
 
@@ -311,11 +313,11 @@ impl ListRowText {
 		text: Option<&[u8]>,
 	) -> u32 {
 		match self {
-			ListRowText::CityFormDrawImprovementText => {
-				city_form_methods::city_form_draw_improvement_text(cx, form, id, rect, text)
+			ListRowText::CityManagementWindowDrawImprovementText => {
+				city_form_methods::city_management_draw_improvement_text(cx, form, id, rect, text)
 			}
-			ListRowText::CityFormDrawProductionText => {
-				city_form_production::city_form_draw_production_text(cx, form, rect, text)
+			ListRowText::CityManagementWindowDrawProductionText => {
+				city_form_production::city_management_draw_production_text(cx, form, rect, text)
 			}
 		}
 	}
@@ -345,9 +347,9 @@ impl ListRowBackground {
 /// selected row's id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListBoxSelect {
-	CivilopediaSectionChoose,
-	CityFormProductionChoose,
-	CityFormQueueChoose,
+	PediaMenuChoose,
+	CityManagementWindowProductionChoose,
+	CityManagementWindowQueueChoose,
 	DebugTraceId,
 }
 civ3_base::pointer_layout!(ListBoxSelect);
@@ -355,14 +357,12 @@ civ3_base::pointer_layout!(ListBoxSelect);
 impl ListBoxSelect {
 	pub fn call(self, cx: &mut UiCx<'_>, id: i32) {
 		match self {
-			ListBoxSelect::CivilopediaSectionChoose => {
-				civilopedia_section::civilopedia_section_choose(cx, id)
+			ListBoxSelect::PediaMenuChoose => civilopedia_section::pedia_menu_choose(cx, id),
+			ListBoxSelect::CityManagementWindowProductionChoose => {
+				city_form_methods::city_management_production_choose(cx, id)
 			}
-			ListBoxSelect::CityFormProductionChoose => {
-				city_form_methods::city_form_production_choose(cx, id)
-			}
-			ListBoxSelect::CityFormQueueChoose => {
-				city_form_production::city_form_queue_choose(cx, id)
+			ListBoxSelect::CityManagementWindowQueueChoose => {
+				city_form_production::city_management_queue_choose(cx, id)
 			}
 			// The original's debug trace, which does nothing.
 			ListBoxSelect::DebugTraceId => {}
@@ -401,14 +401,14 @@ impl ListBoxChosen {
 #[layout(size = 0x6d8)]
 pub struct ListBox {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	pub part: ListBoxBase,
 	/// 0x00, the box's own class (`list_box_class`).
 	pub vtable: Vtable,
 	/// 0x08, bit 0: the row under the mouse is selected
 	pub look: u8,
 	/// 0x0c, 0 from the clear; rows are marked (several chosen) where set
-	pub unknown_0c: i32,
+	pub multi_select: i32,
 	/// 0x10, which makes a row's selection redo its work for the selected
 	/// row
 	pub selecting: i32,
@@ -417,13 +417,13 @@ pub struct ListBox {
 	pub layout: i32,
 	/// 0x18, the chosen row's text colour, or -1 for the part's background;
 	/// -1 from the scenario screen
-	pub unknown_18: i32,
+	pub selected_text: i32,
 	/// 0x1c, the chosen row's fill (or tint) where the window has the
 	/// focus, or -1 for none
 	pub row_color: u32,
 	/// 0x20, the fill's tint in percent (jgl's TintFill), or 0 for a plain
 	/// fill; 0x24 from the scenario screen
-	pub unknown_20: i32,
+	pub selected_tint_percent: i32,
 	/// 0x24, -1 from the clear
 	pub mouse_x: i32,
 	/// 0x28
@@ -436,14 +436,14 @@ pub struct ListBox {
 	pub lines: i32,
 	/// 0x38, the chosen row's frame: its two colours and its thickness,
 	/// which the measure also leaves around each row's text
-	pub unknown_38: i32,
+	pub selected_frame_light: i32,
 	/// 0x3c
-	pub unknown_3c: i32,
+	pub selected_frame_dark: i32,
 	/// 0x40, 0 from the scenario screen
-	pub unknown_40: i32,
+	pub selected_frame_width: i32,
 	/// 0x44, the sound of the mouse onto a row (a text)
 	#[hash(skip)]
-	pub unknown_44: Option<civ3_base::literals::Text>,
+	pub hover_sound: Option<civ3_base::literals::Text>,
 	/// 0x48, nine sprites, the frame's pieces
 	#[hash(skip)]
 	pub frame: Option<SurfaceFrameRef>,
@@ -472,12 +472,12 @@ impl ListBox {
 	pub const SCROLLS_ACROSS: u32 = 0x4;
 	pub const SCROLLS_DOWN: u32 = 0x8;
 	pub const ALWAYS: u32 = 0x20;
-	/// Which adds flag_800.
-	pub const FLAG_40: u32 = 0x40;
-	pub const FLAG_800: u32 = 0x800;
-	/// The parent's, without which the box takes flag_100000.
+	/// The parent supplies the bars, and the box sizes its own client area.
+	pub const CUSTOM_SCROLL_BARS: u32 = 0x40;
+	pub const USE_CLIENT_SIZE: u32 = 0x800;
+	/// The parent handles its controls without registering each box.
 	pub const PARENT_FLAG: u32 = 0x1000;
-	pub const FLAG_100000: u32 = 0x100000;
+	pub const REGISTER_CONTROL: u32 = 0x100000;
 }
 
 /// `civ3::ListBoxLook`, the list boxes' look that their constructor and
@@ -515,15 +515,15 @@ pub struct ListBoxSettings {
 	pub hover_sound: Option<civ3_base::literals::Text>,
 }
 
-/// `civ3::TaggedListBox` (constructor 0x00423500; vtables
-/// tagged_list_box_vtable, 0x00666748, tagged_list_box_form_vtable,
-/// 0x006665d8, tagged_list_box_surface_vtable, 0x006665c4,
-/// tagged_list_box_part_vtable, 0x006665b8), 0x6e8 bytes: a list box that
+/// `ListBox_ClickOnly` (constructor 0x00423500; vtables
+/// click_only_list_box_vtable, 0x00666748, click_only_list_box_form_vtable,
+/// 0x006665d8, click_only_list_box_surface_vtable, 0x006665c4,
+/// click_only_list_box_part_vtable, 0x006665b8), 0x6e8 bytes: a list box that
 /// keeps a value of each row. The city screen's lists and the
 /// Civilopedia's sections derive from it.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct TaggedListBox {
+pub struct ClickOnlyListBox {
 	#[hash(skip)]
 	pub list_box: ListBox,
 	/// 0x060, each row's value, of the heap, `capacity` of them
@@ -542,7 +542,7 @@ impl WindowClass for ListBox {
 	const CLASS: ClassId = ClassId::ListBox;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			part: ListBoxBase::zeroed(es),
 			..Self::default()
 		}
@@ -556,8 +556,8 @@ impl WindowClass for ListBox {
 	}
 }
 
-impl WindowClass for TaggedListBox {
-	const CLASS: ClassId = ClassId::TaggedListBox;
+impl WindowClass for ClickOnlyListBox {
+	const CLASS: ClassId = ClassId::ClickOnlyListBox;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
 			list_box: ListBox::zeroed(windows, es),

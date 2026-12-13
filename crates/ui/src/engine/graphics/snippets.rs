@@ -6,8 +6,8 @@ use civ3_base::text::until_nul;
 use civ3_engine::snippets::snippet_state;
 use civ3_engine::state::EngineState;
 
-use crate::context_menu::ContextMenu;
-use crate::controls::picker::snippet_picker_text;
+use crate::context_menu::PullDown;
+use crate::controls::picker::combo_item_string;
 use crate::state::UiCx;
 
 const TEXT_SIZE: usize = snippet_state::TEXT_SIZE as usize;
@@ -157,16 +157,16 @@ fn elide_french_articles(text: &mut [u8]) {
 /// copy faults through null.
 fn dropdown_choice(cx: &mut UiCx<'_>, index: usize) -> Option<Vec<u8>> {
 	if let Some(picker) = cx.es.text_param_lists[index].picker {
-		let chosen = cx.ui.windows.pickers[picker].picker.chosen;
-		return snippet_picker_text(cx, picker, chosen);
+		let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
+		return combo_item_string(cx, picker, chosen);
 	}
 	let choice = cx.es.text_param_choices[index];
 	let menu = choice.menu?.cast();
-	let row = ContextMenu::find(cx, menu, choice.id);
-	if row >= ContextMenu::CAPACITY {
+	let row = PullDown::id_to_index(cx, menu, choice.id);
+	if row >= PullDown::CAPACITY {
 		return None;
 	}
-	let items = &cx.ui.windows.part::<ContextMenu>(menu).items;
+	let items = &cx.ui.windows.part::<PullDown>(menu).items;
 	usize::try_from(row)
 		.ok()
 		.and_then(|row| items.get(row))
@@ -405,22 +405,22 @@ pub fn process_text_snippet(cx: &mut UiCx<'_>, input: &[u8], output: &mut [u8]) 
 mod tests {
 	use std::fmt::Write as _;
 
-	use civ3_engine::drawing::DrawingFont;
+	use civ3_engine::drawing::Font;
 	use civ3_engine::graphics::snippets::{
 		text_param_int, text_param_link, text_param_list, text_param_string,
 	};
 	use civ3_engine::regions::WindowId;
 	use civ3_engine::snippets::SnippetChoice;
-	use civ3_game::dates::date_format;
+	use civ3_game::dates::say_date;
 	use civ3_game::engine::dataio::BlockOwner;
-	use civ3_game::game::Date;
+	use civ3_game::game::GameDate;
 	use civ3_game::state::{Cx, GameState};
 
 	use super::*;
-	use crate::engine::form::Form;
+	use crate::engine::form::GraphicWindow;
 	use crate::list_box::ListBoxBase;
-	use crate::picker::{Picker, PickerClass, PickerRef};
-	use crate::popup::Popup;
+	use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
+	use crate::popup::BasePopup;
 	use crate::state::InterfaceState;
 
 	fn states() -> (Box<GameState>, Box<EngineState>, Box<InterfaceState>) {
@@ -445,15 +445,15 @@ mod tests {
 	/// The pickers the drop-downs read, their lists' windows, and the
 	/// context menu.
 	struct Lists {
-		drop: PickerRef,
+		drop: ComboBoxRef,
 		drop_list: WindowId,
 		popup: WindowId,
 		menu: WindowId,
 	}
 
-	fn picker(cx: &mut UiCx<'_>) -> PickerRef {
-		let picker = cx.ui.windows.make_picker(cx.es, PickerClass::Picker);
-		Picker::construct(cx, picker);
+	fn picker(cx: &mut UiCx<'_>) -> ComboBoxRef {
+		let picker = cx.ui.windows.make_picker(cx.es, ComboBoxClass::ComboBox);
+		ComboBox::construct(cx, picker);
 		picker
 	}
 
@@ -462,7 +462,7 @@ mod tests {
 	fn set_up(cx: &mut UiCx<'_>) -> Lists {
 		// The lists' and the menus' measures need a font; one without a jgl
 		// font measures 0.
-		let font = cx.es.fonts.insert(DrawingFont::new());
+		let font = cx.es.fonts.insert(Font::new());
 		cx.es.default_font = Some(font);
 		let texts: [(&[u8], i32, i32); 10] = [
 			(b"Rome", 1, 0),
@@ -509,23 +509,23 @@ mod tests {
 
 		let drop = picker(cx);
 		for (name, id) in [(&b"Alpha"[..], 10), (b"Beta", 11), (b"Gamma", 12)] {
-			Picker::add(cx, drop, Some(name), id);
+			ComboBox::add_item(cx, drop, Some(name), id);
 		}
-		Picker::select(cx, drop, 11);
+		ComboBox::set_selected_id(cx, drop, 11);
 		text_param_list(cx.es, 0, Some(drop), 11);
 		let popup = picker(cx);
-		let parent = cx.ui.windows.make::<Form>(cx.es).id;
-		Picker::set_parent(cx, popup, Some(parent));
-		Picker::add(cx, popup, Some(b"Uno"), 1);
-		Picker::add(cx, popup, Some(b"Dos"), 2);
-		Picker::select(cx, popup, 2);
+		let parent = cx.ui.windows.make::<GraphicWindow>(cx.es).id;
+		ComboBox::set_list_overlap(cx, popup, Some(parent));
+		ComboBox::add_item(cx, popup, Some(b"Uno"), 1);
+		ComboBox::add_item(cx, popup, Some(b"Dos"), 2);
+		ComboBox::set_selected_id(cx, popup, 2);
 		text_param_list(cx.es, 1, Some(popup), 2);
 
-		let menu = cx.ui.windows.make::<ContextMenu>(cx.es).id;
-		ContextMenu::construct(cx, menu);
-		ContextMenu::add_item(cx, menu, 1, Some(b"&Open"), false, None);
-		ContextMenu::add_item(cx, menu, 2, Some(b"Save|Ctrl+S"), true, None);
-		ContextMenu::add_item(cx, menu, 5, Some(b"Plain"), false, None);
+		let menu = cx.ui.windows.make::<PullDown>(cx.es).id;
+		PullDown::construct(cx, menu);
+		PullDown::add_item(cx, menu, 1, Some(b"&Open"), false, None);
+		PullDown::add_item(cx, menu, 2, Some(b"Save|Ctrl+S"), true, None);
+		PullDown::add_item(cx, menu, 5, Some(b"Plain"), false, None);
 		for (k, id) in [(3, 2), (4, 1), (5, 5)] {
 			cx.es.text_param_choices[k] = SnippetChoice {
 				menu: Some(menu.cast()),
@@ -535,8 +535,8 @@ mod tests {
 		let popup = cx.ui.windows.pickers[popup].picker.popup.id;
 		Lists {
 			drop,
-			drop_list: cx.ui.windows.pickers[drop].picker.drop_list.id,
-			popup: Popup::choices(cx, popup),
+			drop_list: cx.ui.windows.pickers[drop].picker.list_box.id,
+			popup: BasePopup::choices(cx, popup),
 			menu,
 		}
 	}
@@ -658,7 +658,7 @@ mod tests {
 		assert_eq!(out.lines().count(), expected.lines().count(), "{out}");
 	}
 
-	/// Verifies that `date_format` writes formatted text and its NUL in place
+	/// Verifies that `say_date` writes formatted text and its NUL in place
 	/// over existing bytes (such as a city's founding date loaded from a save),
 	/// leaving trailing bytes untouched and preserving the text when the unit
 	/// is not one of the three known types.
@@ -708,7 +708,7 @@ mod tests {
 		];
 		let fill = |k: usize| 0x80 + k as u8;
 		for (text, unit, month, week, year, appended, head) in cases {
-			let mut d = Date::new(&gs, BlockOwner::Frame, 0);
+			let mut d = GameDate::new(&gs, BlockOwner::Frame, 0);
 			for (k, byte) in d.text.data_mut().iter_mut().enumerate() {
 				*byte = fill(k);
 			}
@@ -717,7 +717,7 @@ mod tests {
 			(d.unit, d.month, d.week, d.year) = (unit, month, week, year);
 			let mut out = [0u8; 0x100];
 			out[0] = b'<';
-			date_format(
+			say_date(
 				&mut Cx {
 					gs: &mut gs,
 					es: &mut es,
@@ -815,12 +815,12 @@ mod tests {
 		let lists = set_up(cx);
 		// A picker whose choice is no row of its list.
 		let lost = picker(cx);
-		Picker::add(cx, lost, Some(b"Only"), 1);
-		Picker::select(cx, lost, 99);
+		ComboBox::add_item(cx, lost, Some(b"Only"), 1);
+		ComboBox::set_selected_id(cx, lost, 99);
 		text_param_list(cx.es, 6, Some(lost), 99);
 		// A menu's choice of an id it lacks, and of its separator, which
 		// has no text.
-		ContextMenu::add_separator(cx, lists.menu, 9);
+		PullDown::add_separator(cx, lists.menu, 9);
 		for (k, id) in [(7, 42), (8, 9)] {
 			cx.es.text_param_choices[k] = SnippetChoice {
 				menu: Some(lists.menu.cast()),
@@ -840,6 +840,6 @@ mod tests {
 				&b"[$DROPLINK2~] [$DROPLINK6~] [$DROPDOWN7~] [$DROPDOWN8~] [$DROPLINK0Beta~]"[..]
 			)
 		);
-		assert_eq!(cx.ui.windows.pickers[lists.drop].picker.chosen, 11);
+		assert_eq!(cx.ui.windows.pickers[lists.drop].picker.selected_id, 11);
 	}
 }

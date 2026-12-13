@@ -5,23 +5,23 @@
 
 use civ3_game::state::{GameState, player};
 
-use crate::aerial_view::AerialView;
+use crate::aerial_view::CityView;
 use crate::state::InterfaceState;
 
 /// The city's owner's era.
-pub fn owner_era(gs: &GameState, view: &AerialView) -> i32 {
+pub fn owner_era(gs: &GameState, view: &CityView) -> i32 {
 	let city = view.city.expect("the view's city");
 	player(gs, u32::from(gs.cities[city].owner)).era
 }
 
 /// The layouts' table: by layout, row and column, what stands on a lot (a
-/// building's index or an `AerialView` lot code). Indices past a row's end
+/// building's index or an `CityView` lot code). Indices past a row's end
 /// run on into the next row, as the original's do (a lot's right neighbour
 /// of the last column is the next row's first). The last layout's
 /// neighbours continue through the zero word at 0x00683bac into the art
 /// shapes; the layers precede the first layout.
 pub fn lot(ui: &InterfaceState, layout: i32, row: i32, column: i32) -> i32 {
-	let i = (layout * AerialView::ROWS + row) * AerialView::COLUMNS + column;
+	let i = (layout * CityView::ROWS + row) * CityView::COLUMNS + column;
 	let count = ui.aerial_view_lots.len() as i32;
 	if i >= count {
 		return if i == count {
@@ -41,13 +41,13 @@ pub fn lot(ui: &InterfaceState, layout: i32, row: i32, column: i32) -> i32 {
 }
 
 /// `lot` of the view's plan.
-pub fn view_lot(ui: &InterfaceState, view: &AerialView, row: i32, column: i32) -> i32 {
+pub fn view_lot(ui: &InterfaceState, view: &CityView, row: i32, column: i32) -> i32 {
 	lot(ui, view.layout, row, column)
 }
 
 /// The pass (0 to 2) that draws a lot, by row and column of every layout.
 pub fn lot_layer(ui: &InterfaceState, row: i32, column: i32) -> i32 {
-	ui.aerial_view_lot_layers[(row * AerialView::COLUMNS + column) as usize]
+	ui.aerial_view_lot_layers[(row * CityView::COLUMNS + column) as usize]
 }
 
 /// A corner's place on the screen, by row and column of the roads' grid
@@ -61,7 +61,7 @@ pub fn corner_y(ui: &InterfaceState, row: i32, column: i32) -> i32 {
 	ui.aerial_view_corner_y[(row * 18 + column) as usize]
 }
 
-/// The shape of a building's art (`AerialView::building_art`'s: -0xb to
+/// The shape of a building's art (`CityView::building_art`'s: -0xb to
 /// 0x4e, the table's first entries lying before it, in the layouts'): the
 /// lots it takes from its own, 0 the lot alone, 1 and 2 one and two more
 /// across, 3 one more down, 4 two by two, 5 two more down. Art -11 through

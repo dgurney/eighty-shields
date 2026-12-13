@@ -64,10 +64,10 @@ macro_rules! messages {
 }
 pub(crate) use messages;
 
-/// A city's rush (mp_send_hurry's): the city, the player that rushes it (the
+/// A city's rush (mp_send_hurry_production's): the city, the player that rushes it (the
 /// screen player) and why, as city_hurry takes it.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct HurryMessage {
+pub struct HurryProductionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30, its id
@@ -78,11 +78,11 @@ pub struct HurryMessage {
 	pub reason: i32,
 }
 
-/// A unit's new name (mp_send_unit_name's): the unit's id and the name, a C
+/// A unit's new name (mp_send_rename_unit's): the unit's id and the name, a C
 /// string that the sender copies up to its NUL and the receiver
 /// (0x0046f8b0's case, 0x004701a8) copies so into the unit's.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitNameMessage {
+pub struct RenameUnitMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -91,9 +91,9 @@ pub struct UnitNameMessage {
 	pub name: FixedString<0x3c>,
 }
 
-/// A unit woken (mp_unit_wake, 0x00471a20): the unit and where it was.
+/// A unit woken (mp_unit_activate, 0x00471a20): the unit and where it was.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitWakeMessage {
+pub struct UnitActivateMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30, the unit's owner, which the sender writes and its handler does
@@ -128,11 +128,11 @@ pub struct GoToMessage {
 	pub y: i32,
 }
 
-/// A player's rate moved by the slider (mp_send_rate_change, 0x00471de0): the
+/// A player's rate moved by the slider (mp_send_tax_change, 0x00471de0): the
 /// player, the change in tenths and which rate, science's where set, else
 /// luxury's; tax takes up or gives what the others leave of the ten.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct RateChangeMessage {
+pub struct TaxChangeMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -143,12 +143,12 @@ pub struct RateChangeMessage {
 	pub science: u8,
 }
 
-/// A city's build queue changed (mp_send_queue_set's, from the city screen,
+/// A city's build queue changed (mp_send_city_queue_change's, from the city screen,
 /// `crate::city::city_form_methods`): the city's owner and id, and the
 /// item's type, its record, its row in the queue, whether it is added and
 /// the selected row.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct QueueSetMessage {
+pub struct CityQueueChangeMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30, the city's owner byte
@@ -167,11 +167,11 @@ pub struct QueueSetMessage {
 	pub selected: i32,
 }
 
-/// A city's new name (mp_send_city_name's): the city's id and the name, a
+/// A city's new name (mp_send_city_rename's): the city's id and the name, a
 /// C string that the sender copies up to its NUL and the receiver
 /// (0x0046f8b0's case, 0x0046faa7) copies with strncpy into the city's.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CityNameMessage {
+pub struct CityRenameMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -180,24 +180,24 @@ pub struct CityNameMessage {
 	pub name: FixedString<0x100>,
 }
 
-/// A unit's orders set (mp_unit_set_state, 0x00472190): the unit's id, the
-/// state, and the sender's screen player, which the handler leaves.
+/// The sender includes its screen player with the new orders (0x00472190).
+/// The receiver uses only the unit ID and the orders.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitSetStateMessage {
+pub struct ChangeOrderMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub unit: i32,
-	/// 0x34, Unit::State
-	pub state: i32,
+	/// 0x34, Unit::orders
+	pub orders: i32,
 	/// 0x38
 	pub player: i32,
 }
 
-/// A citizen's worker type changed (mp_send_specialist_type, 0x00472340): the
+/// A citizen's worker type changed (mp_send_citizen_click, 0x00472340): the
 /// citizen's index in its city's citizens, the city and the CTZN record.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct SpecialistTypeMessage {
+pub struct CitizenClickMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -208,12 +208,12 @@ pub struct SpecialistTypeMessage {
 	pub worker_type: i32,
 }
 
-/// A spy's mission (mp_send_espionage's,
+/// A spy's mission (mp_send_espionage_mission's,
 /// `civ3_game::diplomacy::espionage_missions`): the player (the screen
 /// player), the mission's chance, the city's id, a dword that the missions
 /// pass as -1, the cost, the mission and the spy's kind.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct EspionageMessage {
+pub struct EspionageMissionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -223,7 +223,7 @@ pub struct EspionageMessage {
 	/// 0x38
 	pub city: i32,
 	/// 0x3c
-	pub unknown_3c: i32,
+	pub reserved_mission_arg: i32,
 	/// 0x40
 	pub cost: i32,
 	/// 0x44
@@ -232,11 +232,10 @@ pub struct EspionageMessage {
 	pub spy_kind: i32,
 }
 
-/// A unit's command at a tile (mp_send_unit_target, 0x00472d80): the unit, the
-/// tile and the main screen's mode of the command (MainScreen::unit_target),
-/// and where the unit was.
+/// The receiver moves the unit to its original position before it applies
+/// the orders at the target tile (0x00472d80, 0x00478190).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitTargetMessage {
+pub struct ConstructToMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -246,28 +245,29 @@ pub struct UnitTargetMessage {
 	/// 0x38
 	pub target_y: i32,
 	/// 0x3c
-	pub mode: i32,
+	pub orders: i32,
 	/// 0x40
 	pub x: i32,
 	/// 0x44
 	pub y: i32,
 }
 
-/// A player's revolution (mp_start_revolution's): the player.
+/// A player's revolution (mp_revolution's): the player.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct StartRevolutionMessage {
+pub struct RevolutionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub player: i32,
 }
 
-/// A city's citizens changed (mp_send_city_citizens's,
+/// A city's citizens changed (mp_send_right_click_citizen's,
 /// `crate::city::city_citizens` and the city screen's draft): the city's
 /// id, the specialist kind, the citizen's index and the worker's (each -1
-/// for none) and a flag, a byte that the handler (0x00478350) never reads.
+/// for none). The sender marks a change of an existing specialist. The
+/// receiver (0x00478350) infers that case from the two indices.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CityCitizensMessage {
+pub struct RightClickCitizenMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -279,7 +279,7 @@ pub struct CityCitizensMessage {
 	/// 0x3c
 	pub worker: i32,
 	/// 0x40
-	pub flag: u8,
+	pub change_specialist: u8,
 }
 
 /// Every unit of a type upgraded (0x00473380's, from the military
@@ -296,10 +296,10 @@ pub struct UpgradeAllMessage {
 	pub unit_type: i32,
 }
 
-/// A player's mobilization (mp_send_mobilization's, the main screen's
+/// A player's mobilization (mp_send_mobilization_level's, the main screen's
 /// cycle keys): the player and whether it mobilizes.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct MobilizationMessage {
+pub struct MobilizationLevelMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -308,10 +308,10 @@ pub struct MobilizationMessage {
 	pub mobilized: i32,
 }
 
-/// A unit left its group (mp_send_leave_group's,
+/// A unit left its group (mp_send_stack_remove's,
 /// `civ3_game::unit::unit_move`): its id and tile.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct LeaveGroupMessage {
+pub struct StackRemoveMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -322,11 +322,11 @@ pub struct LeaveGroupMessage {
 	pub y: i32,
 }
 
-/// A city's governor (mp_send_governor's, `crate::city::governor`): the
+/// A city's governor (mp_send_change_governor's, `crate::city::governor`): the
 /// city's id, the player, and the governor's settings, 14 dwords of the
 /// general ones and 30 of production's.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct GovernorMessage {
+pub struct ChangeGovernorMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -339,12 +339,12 @@ pub struct GovernorMessage {
 	pub production: [i32; 30],
 }
 
-/// A count of a relation between two players (mp_send_relation's,
+/// A count of a relation between two players (mp_send_set_memory's,
 /// `crate::diplomacy::diplomacy_deal` and
 /// `crate::diplomacy::diplomacy_click`): from, to, which count and its
 /// value.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct RelationMessage {
+pub struct SetMemoryMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -357,10 +357,10 @@ pub struct RelationMessage {
 	pub value: i32,
 }
 
-/// Every deal between two players ended (mp_send_end_deals's): the
+/// Every deal between two players ended (mp_send_cancel_peace's): the
 /// players.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct EndDealsMessage {
+pub struct CancelPeaceMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -369,10 +369,10 @@ pub struct EndDealsMessage {
 	pub other: i32,
 }
 
-/// A declaration of war (mp_send_war's): the player that declares it and
+/// A declaration of war (mp_send_declare_war's): the player that declares it and
 /// the one it is declared on.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct WarMessage {
+pub struct DeclareWarMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -400,43 +400,42 @@ pub struct CreateUnitMessage {
 	pub experience: i32,
 }
 
-/// A unit's action shown to the others (mp_send_unit_action's,
+/// A unit's action shown to the others (mp_send_animation's,
 /// `civ3_game::combat::air_combat` and `civ3_game::unit::unit_air`, and
-/// mp_send_bombard's), which the handler queues with mp_queue_animation
+/// mp_send_bombard's), which the handler queues with mp_add_animation
 /// (0x0046f8b0's case, which reads the two flags' bytes alone, 0x0046ffb9
-/// and 0x0046ffcc): the unit's id, a second dword, the other unit's id or
-/// -1, the kind of action, a flag, the tile, a second flag and the target's
-/// id or -1 [guess: the dwords' meaning].
+/// and 0x0046ffcc). An interception supplies the bomber and the outcome.
+/// A bombardment supplies the target tile and whether to repeat the order.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitActionMessage {
+pub struct AnimationMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub unit: i32,
 	/// 0x34
-	pub unknown_34: i32,
+	pub animation_kind: i32,
 	/// 0x38
-	pub other: i32,
+	pub despawn_player: i32,
 	/// 0x3c
 	pub action: i32,
 	/// 0x40
-	pub flag: u8,
+	pub interceptor_won: u8,
 	/// 0x44
 	pub x: i32,
 	/// 0x48
 	pub y: i32,
 	/// 0x4c
-	pub flag_b: u8,
+	pub auto_bombard: u8,
 	/// 0x50
-	pub target: i32,
+	pub bomber: i32,
 }
 
 /// A player whose turn the steps wait on (0x00474080's): the player, which its
 /// caller also looks the machine of up (mp_slot_of_player, 0x00467e3b), and
-/// which the handler makes the turn's player in a game of type 1 or marks done
-/// in one of type 0 (0x0046f8b0's case).
+/// which the handler makes the turn's player in a turn-based game or marks done
+/// in simultaneous play (0x0046f8b0's case).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct StepDelayMessage {
+pub struct WhoseTurnMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -471,10 +470,10 @@ pub struct WakeAllMessage {
 	pub y: i32,
 }
 
-/// A city's rally point (mp_send_city_rally's): the city's id and the
+/// A city's rally point (mp_send_set_rally_point's): the city's id and the
 /// tile, -1 for none.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CityRallyMessage {
+pub struct SetRallyPointMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -485,10 +484,10 @@ pub struct CityRallyMessage {
 	pub y: i32,
 }
 
-/// A defensive bombard (mp_send_defensive_bombard's,
+/// A defensive bombard (mp_send_bombard_defend's,
 /// `civ3_game::combat::fight`): the bombarder's id and the attacker's.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct DefensiveBombardMessage {
+pub struct BombardDefendMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -497,11 +496,11 @@ pub struct DefensiveBombardMessage {
 	pub attacker: i32,
 }
 
-/// A nuclear attack (mp_send_nuke, 0x00474990): the unit, the tile, the unit
+/// A nuclear attack (mp_send_nuke_detonate, 0x00474990): the unit, the tile, the unit
 /// that shot it down (-1 for none) and whether it did, and the victims'
 /// bytes that unit_nuke_blast takes, copied whole.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct NukeMessage {
+pub struct NukeDetonateMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -518,10 +517,10 @@ pub struct NukeMessage {
 	pub victims: [u8; 0x20],
 }
 
-/// A cruise missile at a tile (mp_send_missile_tile's,
+/// A cruise missile at a tile (mp_send_cruise_cleanup's,
 /// `civ3_game::unit::unit_strikes`): the unit's id and the tile.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct MissileTileMessage {
+pub struct CruiseCleanupMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -532,10 +531,10 @@ pub struct MissileTileMessage {
 	pub y: i32,
 }
 
-/// A cruise missile's bombard (mp_send_missile_bombard's,
+/// A cruise missile's bombard (mp_send_cruise_detonate's,
 /// `civ3_game::unit::unit_strikes`): the unit's id and the direction.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct MissileBombardMessage {
+pub struct CruiseDetonateMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -560,10 +559,10 @@ pub struct InterceptionMessage {
 	pub y: i32,
 }
 
-/// An air unit's bombardment of a tile (mp_send_air_bombard, 0x00474d10): the
+/// An air unit's bombardment of a tile (mp_send_bombing_run, 0x00474d10): the
 /// unit, the tile and the direction that fighter_bombard_tile takes.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct AirBombardMessage {
+pub struct BombingRunMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -577,12 +576,12 @@ pub struct AirBombardMessage {
 }
 
 /// The expression that a player chose on the diplomacy screen
-/// (mp_send_expression, 0x00474df0, from the screen's keys and its radio
+/// (mp_send_diplo_adjust_mood, 0x00474df0, from the screen's keys and its radio
 /// buttons, `crate::diplomacy::diplomacy_window` and
 /// `crate::diplomacy::diplomacy_click`): the player, the other party and
-/// the expression, 0 to 2, which DiplomacyForm::set_expression shows.
+/// the expression, 0 to 2, which DiplomacyWindow::set_human_head shows.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct ExpressionMessage {
+pub struct DiploAdjustMoodMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -597,7 +596,7 @@ pub struct ExpressionMessage {
 /// close (0x00588397). The player's city production reads the received flag
 /// at 0x00436fe0.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct PreferencesMessage {
+pub struct BuildLastUnitMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -616,9 +615,9 @@ pub struct WakeTransportedMessage {
 	pub transport: i32,
 }
 
-/// A player's bulbs toward its research (mp_send_research, 0x00475390).
+/// A player's bulbs toward its research (mp_send_set_researching, 0x00475390).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct ResearchMessage {
+pub struct SetResearchingMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -629,33 +628,33 @@ pub struct ResearchMessage {
 
 /// A player's elimination checked (0x00475590's): the player.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CheckEliminationMessage {
+pub struct EliminatePlayerMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub player: i32,
 }
 
-/// Bits of a player's contact with another set or cleared (mp_send_diplomacy,
+/// Bits of a player's contact with another set or cleared (mp_send_set_history,
 /// 0x00475670).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct DiplomacyMessage {
+pub struct SetHistoryMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub player: i32,
 	/// 0x34
 	pub other: i32,
-	/// 0x38, of Player::contact
+	/// 0x38, of Leader::contact
 	pub bits: u32,
 	/// 0x3c, clear them, or set them where 0
 	pub clear: u8,
 }
 
-/// A tile's improvements destroyed (mp_send_pillage, 0x00475750): whether by
+/// A tile's improvements destroyed (mp_send_complete_bombard, 0x00475750): whether by
 /// a bombardment, the tile, the player that destroys them and the unit.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct PillageMessage {
+pub struct CompleteBombardMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -670,10 +669,10 @@ pub struct PillageMessage {
 	pub unit: i32,
 }
 
-/// A unit's experience (mp_send_unit_experience's,
+/// A unit's experience (mp_send_promote's,
 /// `civ3_game::combat::combat_credit`): its id, the new level and its tile.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitExperienceMessage {
+pub struct PromoteMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -686,10 +685,10 @@ pub struct UnitExperienceMessage {
 	pub y: i32,
 }
 
-/// Status bits of a unit set (mp_send_unit_status, 0x00475a60, the host's
+/// Status bits of a unit set (mp_send_set_flags, 0x00475a60, the host's
 /// credit of a combat, `civ3_game::combat::combat_credit`).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitStatusMessage {
+pub struct SetFlagsMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30, its id
@@ -698,11 +697,11 @@ pub struct UnitStatusMessage {
 	pub bits: u32,
 }
 
-/// A unit's attack of a person's (mp_send_attack, 0x00475c20, from the move's
+/// A unit's attack of a person's (mp_send_add_unit_battle, 0x00475c20, from the move's
 /// attack, `civ3_game::unit::unit_move`): the unit, its tile and the
 /// direction of its attack.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct AttackMessage {
+pub struct AddUnitBattleMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -715,11 +714,11 @@ pub struct AttackMessage {
 	pub attack_direction: i32,
 }
 
-/// A deal's item ended (mp_send_end_deal_item's,
+/// A deal's item ended (mp_send_stop_deal's,
 /// `crate::diplomacy::diplomacy_click`): the player, the other, the item's
 /// kind, its id and its amount.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct EndDealItemMessage {
+pub struct StopDealMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -734,11 +733,11 @@ pub struct EndDealItemMessage {
 	pub amount: i32,
 }
 
-/// The rally point of a city's landmass (mp_send_landmass_rally, 0x00475f70):
+/// The rally point of a city's landmass (mp_send_set_continent_rally_point, 0x00475f70):
 /// the city's id and the tile, dwords as the sender writes them, whose low
 /// words the handler passes on (`crate::net::received::received_players`).
 #[derive(Clone, Debug, Default, Fields)]
-pub struct LandmassRallyMessage {
+pub struct SetContinentRallyPointMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -749,9 +748,9 @@ pub struct LandmassRallyMessage {
 	pub y: i32,
 }
 
-/// A unit loaded into a carrier (mp_send_rebase, 0x00476110): their ids.
+/// A unit loaded into a carrier (mp_send_load_transport, 0x00476110): their ids.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct RebaseMessage {
+pub struct LoadTransportMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -780,10 +779,8 @@ pub struct TeleportMessage {
 	pub by: i32,
 }
 
-/// A unit's bombardment of a tile, as an order or as the main screen's
-/// command (0x0047a990's, for the network's queue of animations,
-/// 0x0046bf10): the unit, the tile, whether by the main screen's command
-/// (MainScreen::unit_action's mode 0x1f), and where the unit was.
+/// Bombardment sent when the queued animation ends (0x0047a990).
+/// The auto-bombard order also keeps the target for later turns.
 #[derive(Clone, Debug, Default, Fields)]
 pub struct BombardTileMessage {
 	/// 0x00
@@ -795,7 +792,7 @@ pub struct BombardTileMessage {
 	/// 0x38
 	pub target_y: i32,
 	/// 0x3c
-	pub by_command: u8,
+	pub auto_bombard: u8,
 	/// 0x40
 	pub x: i32,
 	/// 0x44
@@ -805,7 +802,7 @@ pub struct BombardTileMessage {
 /// A player's government set (0x0047a9d0 fills it for 0x0046cf40): the
 /// player and the government.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct GovernmentMessage {
+pub struct NewGovernmentMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -814,10 +811,10 @@ pub struct GovernmentMessage {
 	pub government: i32,
 }
 
-/// A unit's attack (mp_send_battle's): the player (the screen player), the
+/// A unit's attack (mp_send_move_unit's): the player (the screen player), the
 /// unit's id, the direction it attacks in and its tile.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct BattleMessage {
+pub struct MoveUnitMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -832,11 +829,10 @@ pub struct BattleMessage {
 	pub y: i32,
 }
 
-/// A tech unlocked (mp_unlock_technology's): the player, the tech and
-/// player_unlock_technology's three flags, bytes, which the handler passes
-/// on (0x00479c8e to 0x00479c95).
+/// The receiver forwards the three flag bytes to Leader::tech_achieved
+/// (0x00479c8e to 0x00479c95). Civ3Peer::DebugMessageOutput names each flag.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnlockTechnologyMessage {
+pub struct TechAchievedMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -844,7 +840,11 @@ pub struct UnlockTechnologyMessage {
 	/// 0x34
 	pub tech: i32,
 	/// 0x38
-	pub flags: [u8; 3],
+	pub from_research: u8,
+	/// 0x39
+	pub quiet: u8,
+	/// 0x3a
+	pub check_advancement: u8,
 }
 
 /// A city to be abandoned by its owner (mp_send_abandon_city, 0x004742b0):
@@ -859,11 +859,11 @@ pub struct AbandonCityMessage {
 	pub player: i32,
 }
 
-/// The United Nations' election called (mp_un_election's): a byte per
+/// The United Nations' election called (mp_call_diplo_vote's): a byte per
 /// player, whether it is a candidate, which the handler (0x00478fe0) runs
 /// the vote with.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnElectionMessage {
+pub struct CallDiploVoteMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -910,10 +910,10 @@ pub struct BuildCityMessage {
 	pub build_often: u32,
 }
 
-/// A city's governor's settings (mp_send_city_owner, 0x00475240): the city,
+/// A city's governor's settings (mp_send_governor_settings, 0x00475240): the city,
 /// the owner that set them, and City::governor, build_never and build_often.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CityOwnerMessage {
+pub struct GovernorSettingsMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -928,10 +928,10 @@ pub struct CityOwnerMessage {
 	pub build_often: u32,
 }
 
-/// A city's production switched (mp_send_production's): the city's owner,
+/// A city's production switched (mp_send_city_production's): the city's owner,
 /// the order's record, the city's id and the order's type.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct ProductionMessage {
+pub struct CityProductionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30, the city's owner byte
@@ -944,10 +944,10 @@ pub struct ProductionMessage {
 	pub r#type: i32,
 }
 
-/// A unit's move (mp_send_unit_moved's, a block of the heap): the player
+/// A unit's move (mp_send_unit_upkeep's, a block of the heap): the player
 /// (the screen player), the unit's id and its tile.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitMovedMessage {
+pub struct UnitUpkeepMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -960,11 +960,11 @@ pub struct UnitMovedMessage {
 	pub y: i32,
 }
 
-/// A unit's state as its owner's machine has it (mp_send_unit, 0x004708b0):
+/// A unit's state as its owner's machine has it (mp_send_ai_action, 0x004708b0):
 /// the sender's screen player, the unit's id and its tile, of which the
 /// handler reads the id alone.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitMessage {
+pub struct AiActionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -977,29 +977,29 @@ pub struct UnitMessage {
 	pub y: i32,
 }
 
-/// A city's state (mp_send_city's, a block of the heap): the city's id,
+/// A city's state (mp_send_city_upkeep's, a block of the heap): the city's id,
 /// which mp_forget_city looks for among the held messages.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CityMessage {
+pub struct CityUpkeepMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
 	pub city: i32,
 }
 
-/// The host's step (mp_send_step's, a block of the heap): a head alone, whose
-/// time names the step [guess].
+/// The host's step (mp_send_faction_upkeep's, a block of the heap): a head alone, whose
+/// timestamp identifies its turn slice.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct StepMessage {
+pub struct FactionUpkeepMessage {
 	/// 0x00
 	pub head: MessageHead,
 }
 
-/// A command of a unit's (mp_send_unit_command, 0x004714c0, and 0x0046bf10):
-/// the unit, the command (MainScreen::issue_command's) and where the unit
+/// A command of a unit's (mp_send_unit_action, 0x004714c0, and 0x0046bf10):
+/// the unit, the command (Console::issue_command's) and where the unit
 /// was.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct UnitCommandMessage {
+pub struct UnitActionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30, the screen player, which the sender writes and its handler does
@@ -1016,10 +1016,10 @@ pub struct UnitCommandMessage {
 }
 
 /// A unit's joining of the units at a tile, an army's or a carrier's
-/// (mp_send_join, 0x00473520): the unit, the tile, MainScreen::join's flag,
-/// whether by air (MainScreen::join_air), and where the unit was.
+/// (mp_send_stack_movement, 0x00473520): the unit, the tile, Console::join's flag,
+/// whether by air (Console::join_air), and where the unit was.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct JoinMessage {
+pub struct StackMovementMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -1038,11 +1038,11 @@ pub struct JoinMessage {
 	pub y: i32,
 }
 
-/// An air unit's action (mp_send_air_action's, the main screen's): the
+/// An air unit's action (mp_send_cursor_action's, the main screen's): the
 /// unit's id, the tile, the action (1 to 7, the main screen's modes'), and
 /// the unit's own tile.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct AirActionMessage {
+pub struct CursorActionMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -1059,11 +1059,11 @@ pub struct AirActionMessage {
 	pub from_y: i32,
 }
 
-/// The run of a player's unit orders asked of the others (mp_run_game's):
+/// The run of a player's unit orders asked of the others (mp_move_automated_units's):
 /// the player (the screen player), whose head's time is the player's mark
 /// ((player * 5 + 0x20d) * 2) rather than the step's.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct RunGameMessage {
+pub struct MoveAutomatedUnitsMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -1073,12 +1073,12 @@ pub struct RunGameMessage {
 /// The items of one side of a deal: 0x264 of three dwords each.
 pub const DEAL_ITEMS: usize = 1836;
 
-/// A trade agreed (mp_send_deal's, `crate::diplomacy::diplomacy_deal`): the
+/// A trade agreed (mp_send_new_deal's, `crate::diplomacy::diplomacy_deal`): the
 /// player, the other and the two sides' items, 0x264 of three dwords each,
 /// the player's own (`ours`) first, then the other's, which the handler
 /// applies (0x00477e90, player_apply_trade).
 #[derive(Clone, Default, Fields)]
-pub struct DealMessage {
+pub struct NewDealMessage {
 	/// 0x00
 	pub head: MessageHead,
 	/// 0x30
@@ -1092,71 +1092,71 @@ pub struct DealMessage {
 }
 
 messages! {
-	HurryMessage => Hurry,
-	UnitNameMessage => UnitName,
-	UnitWakeMessage => UnitWake,
+	HurryProductionMessage => HurryProduction,
+	RenameUnitMessage => RenameUnit,
+	UnitActivateMessage => UnitActivate,
 	GoToMessage => GoTo,
-	RateChangeMessage => RateChange,
-	QueueSetMessage => QueueSet,
-	CityNameMessage => CityName,
-	UnitSetStateMessage => UnitSetState,
-	SpecialistTypeMessage => SpecialistType,
-	EspionageMessage => Espionage,
-	UnitTargetMessage => UnitTarget,
-	StartRevolutionMessage => StartRevolution,
-	CityCitizensMessage => CityCitizens,
+	TaxChangeMessage => TaxChange,
+	CityQueueChangeMessage => CityQueueChange,
+	CityRenameMessage => CityRename,
+	ChangeOrderMessage => ChangeOrder,
+	CitizenClickMessage => CitizenClick,
+	EspionageMissionMessage => EspionageMission,
+	ConstructToMessage => ConstructTo,
+	RevolutionMessage => Revolution,
+	RightClickCitizenMessage => RightClickCitizen,
 	UpgradeAllMessage => UpgradeAll,
-	MobilizationMessage => Mobilization,
-	LeaveGroupMessage => LeaveGroup,
-	GovernorMessage => Governor,
-	RelationMessage => Relation,
-	EndDealsMessage => EndDeals,
-	WarMessage => War,
+	MobilizationLevelMessage => MobilizationLevel,
+	StackRemoveMessage => StackRemove,
+	ChangeGovernorMessage => ChangeGovernor,
+	SetMemoryMessage => SetMemory,
+	CancelPeaceMessage => CancelPeace,
+	DeclareWarMessage => DeclareWar,
 	CreateUnitMessage => CreateUnit,
-	UnitActionMessage => UnitAction,
-	StepDelayMessage => StepDelay,
+	AnimationMessage => Animation,
+	WhoseTurnMessage => WhoseTurn,
 	FortifyAllMessage => FortifyAll,
 	WakeAllMessage => WakeAll,
-	CityRallyMessage => CityRally,
-	DefensiveBombardMessage => DefensiveBombard,
-	NukeMessage => Nuke,
-	MissileTileMessage => MissileTile,
-	MissileBombardMessage => MissileBombard,
+	SetRallyPointMessage => SetRallyPoint,
+	BombardDefendMessage => BombardDefend,
+	NukeDetonateMessage => NukeDetonate,
+	CruiseCleanupMessage => CruiseCleanup,
+	CruiseDetonateMessage => CruiseDetonate,
 	InterceptionMessage => Interception,
-	AirBombardMessage => AirBombard,
-	ExpressionMessage => Expression,
-	PreferencesMessage => Preferences,
+	BombingRunMessage => BombingRun,
+	DiploAdjustMoodMessage => DiploAdjustMood,
+	BuildLastUnitMessage => BuildLastUnit,
 	WakeTransportedMessage => WakeTransported,
-	ResearchMessage => Research,
-	CheckEliminationMessage => CheckElimination,
-	DiplomacyMessage => Diplomacy,
-	PillageMessage => Pillage,
-	UnitExperienceMessage => UnitExperience,
-	UnitStatusMessage => UnitStatus,
-	AttackMessage => Attack,
-	EndDealItemMessage => EndDealItem,
-	LandmassRallyMessage => LandmassRally,
-	RebaseMessage => Rebase,
+	SetResearchingMessage => SetResearching,
+	EliminatePlayerMessage => EliminatePlayer,
+	SetHistoryMessage => SetHistory,
+	CompleteBombardMessage => CompleteBombard,
+	PromoteMessage => Promote,
+	SetFlagsMessage => SetFlags,
+	AddUnitBattleMessage => AddUnitBattle,
+	StopDealMessage => StopDeal,
+	SetContinentRallyPointMessage => SetContinentRallyPoint,
+	LoadTransportMessage => LoadTransport,
 	TeleportMessage => Teleport,
-	BombardTileMessage => UnitOrder,
-	GovernmentMessage => Government,
-	BattleMessage => Battle,
-	UnlockTechnologyMessage => UnlockTechnology,
+	BombardTileMessage => Bombard,
+	NewGovernmentMessage => NewGovernment,
+	MoveUnitMessage => MoveUnit,
+	TechAchievedMessage => TechAchieved,
 	AbandonCityMessage => AbandonCity,
-	UnElectionMessage => UnElection,
+	CallDiploVoteMessage => CallDiploVote,
 	SaveGameMessage => SaveGame,
 	BuildCityMessage => BuildCity,
-	CityOwnerMessage => CityOwner,
-	ProductionMessage => Production,
-	UnitMovedMessage => UnitMoved,
-	UnitMessage => Unit,
-	CityMessage => City,
-	StepMessage => Step,
-	UnitCommandMessage => UnitCommand,
-	JoinMessage => Join,
-	AirActionMessage => AirAction,
-	RunGameMessage => RunGame,
-	DealMessage => Deal,
+	GovernorSettingsMessage => GovernorSettings,
+	CityProductionMessage => CityProduction,
+	UnitUpkeepMessage => UnitUpkeep,
+	AiActionMessage => AiAction,
+	CityUpkeepMessage => CityUpkeep,
+	FactionUpkeepMessage => FactionUpkeep,
+	UnitActionMessage => UnitAction,
+	StackMovementMessage => StackMovement,
+	CursorActionMessage => CursorAction,
+	MoveAutomatedUnitsMessage => MoveAutomatedUnits,
+	NewDealMessage => NewDeal,
 }
 
 #[cfg(test)]

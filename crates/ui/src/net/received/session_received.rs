@@ -6,24 +6,25 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::STR_SPACE;
 use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::net::message::{GUARANTEED, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::player::player_names::leader_title;
 use civ3_game::state::labels;
 use civ3_game::unit::Unit;
 
-use crate::diplomacy_form::DiplomacyForm;
-use crate::main_screen::MainGui;
-use crate::main_screen::MainScreen;
+use crate::diplomacy_form::DiplomacyWindow;
+use crate::main_screen::Console;
+use crate::main_screen::GameInterface;
 use crate::net::layer_state::message_send;
 use crate::net::message::make;
 use crate::net::messages::Message;
 use crate::net::received::player_at;
 use crate::net::session_messages::{
-	AudienceAnswer, AudienceMessage, AudienceReplyMessage, EndAudienceMessage, PauseMessage,
+	AudienceAnswer, ContactCivMessage, DiploExitMessage, DiplomacyResponseMessage, PauseMessage,
 };
-use crate::popup::Popup;
+use crate::popup::BasePopup;
 use crate::state::UiCx;
 
 const STR_MP_DIPLO_BUSY: &[u8] = b"MP_DIPLO_BUSY";
@@ -37,7 +38,7 @@ const NONE: i32 = -1;
 pub(crate) fn diplomacy_open(cx: &UiCx<'_>) -> bool {
 	cx.ui
 		.windows
-		.part::<DiplomacyForm>(cx.ui.diplomacy_form.id)
+		.part::<DiplomacyWindow>(cx.ui.diplomacy_window.id)
 		.is_open
 		!= 0
 }
@@ -47,18 +48,18 @@ pub(crate) fn diplomacy_open(cx: &UiCx<'_>) -> bool {
 pub(crate) fn audience_params(cx: &mut UiCx<'_>, other: i32) {
 	let screen = cx.ui.screen_player();
 	let government = cx.gs.players[screen as usize].government;
-	let gender = Player::leader_gender(cx.gs, screen);
+	let gender = Leader::leader_gender(cx.gs, screen);
 	let title = leader_title(&mut cx.rules(), government, gender).to_vec();
 	text_param_string(cx.es, 0, &title, NONE, NONE);
-	let name = Player::civ_formal_name(&mut cx.rules(), other);
+	let name = Leader::civ_formal_name(&mut cx.rules(), other);
 	text_param_string(cx.es, 1, &name, NONE, NONE);
 }
 
 /// The diplomacy screen opened with `civ` for an audience.
 fn open_audience(cx: &mut UiCx<'_>, civ: i32) {
-	cx.gs.mp_object.in_audience = 1;
-	let form = cx.ui.diplomacy_form.id;
-	DiplomacyForm::do_diplomacy(cx, form, -1, 0, civ, 0, 0, 0, None, None);
+	cx.gs.mp_peer.in_audience = 1;
+	let form = cx.ui.diplomacy_window.id;
+	DiplomacyWindow::start_diplomacy(cx, form, -1, 0, civ, 0, 0, 0, None, None);
 }
 
 /// The pause's labels: the pause of a resynchronisation, a player's resume,
@@ -67,9 +68,6 @@ const LABEL_RESYNCH_PAUSE: u32 = 0x60;
 const LABEL_RESUMED: u32 = 0x74;
 const LABEL_PAUSES_REMAIN: u32 = 0x78;
 const LABEL_PAUSED: u32 = 0x7c;
-
-/// The upgrade's command (unit_can_perform_command's).
-const UPGRADE_COMMAND: u32 = 0x1000_0100;
 
 /// A label's text, empty where the labels have none.
 fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
@@ -86,7 +84,7 @@ fn set_script_text(
 	flags: u32,
 ) {
 	let script = cx.ui.script_path.view().to_vec();
-	crate::dispatch::set_script_text(cx, popup, &script, key, NONE, None, flags, None);
+	crate::dispatch::start_popup(cx, popup, &script, key, NONE, None, flags, None);
 }
 
 /// (0x00477740, mp_audience_received) An audience asked of this machine's
@@ -95,7 +93,7 @@ fn set_script_text(
 /// choice also makes the asker wait twenty turns. The answer goes to the
 /// asker's machine, and a met audience opens the diplomacy screen. A player
 /// past the 32 (another machine's message) asks nothing.
-pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
+pub fn contact_civ_received(cx: &mut UiCx<'_>, message: &ContactCivMessage) {
 	// The reply sits 0x26fc below the entry esp and the popup 0x26c0 below
 	// it (0x00477753's frame), the calls under both.
 	let (Some(asker), Some(asked)) = (player_at(message.asker), player_at(message.asked)) else {
@@ -115,7 +113,7 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 	};
 	let mut answer = unavailable(cx);
 	if answer == AudienceAnswer::Met as i32 {
-		if cx.gs.mp_object.audience_wait[asker] != 0 {
+		if cx.gs.mp_peer.audience_wait[asker] != 0 {
 			answer = AudienceAnswer::Refused as i32;
 		} else {
 			// The question's popup, made in the frame, ends before the
@@ -123,11 +121,11 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 			answer = crate::main::main_screen::frame_popup(cx, |cx, popup| {
 				audience_params(cx, message.asker);
 				set_script_text(cx, popup, STR_MP_DIPLOCONTACT, 0);
-				let mut chosen = Popup::show(cx, popup, 0, None);
+				let mut chosen = BasePopup::exec(cx, popup, 0, None);
 				if chosen < 0 {
 					chosen = AudienceAnswer::Refused as i32;
 				} else if chosen == AudienceAnswer::TwentyTurns as i32 {
-					cx.gs.mp_object.audience_wait[asker] = 0x14;
+					cx.gs.mp_peer.audience_wait[asker] = 0x14;
 				}
 				chosen
 			});
@@ -137,12 +135,12 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 		}
 	}
 	let record = cx.ui.net.machine_of(message.asker);
-	let mut reply = AudienceReplyMessage::default();
+	let mut reply = DiplomacyResponseMessage::default();
 	make(
 		cx,
 		&mut reply.head,
-		AudienceReplyMessage::KIND,
-		AudienceReplyMessage::size(),
+		DiplomacyResponseMessage::KIND,
+		DiplomacyResponseMessage::size(),
 		0,
 		TO_ALL,
 	);
@@ -155,7 +153,7 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 		return;
 	}
 	let id = cx.gs.players[asker].id;
-	if cx.gs.game.player_bits & bit(id) == 0 || id == 0 {
+	if cx.gs.game.active_players & bit(id) == 0 || id == 0 {
 		return;
 	}
 	open_audience(cx, message.asker);
@@ -165,7 +163,7 @@ pub fn audience_received(cx: &mut UiCx<'_>, message: &AudienceMessage) {
 /// audience: a met audience opens the diplomacy screen where the screens
 /// are free, else ends it on the asked player's machine; a refusal's text
 /// shown. A player past the 32 (another machine's message) answers nothing.
-pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage) {
+pub fn diplomacy_response_received(cx: &mut UiCx<'_>, message: &DiplomacyResponseMessage) {
 	// The audience's end sits 0x34 below the entry esp (0x00477a30's frame).
 	let (Some(asker), Some(asked)) = (player_at(message.asker), player_at(message.asked)) else {
 		return;
@@ -179,7 +177,7 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 			return;
 		}
 		if !crate::net::mp_screens::screens_free(cx, true, false) {
-			cx.gs.mp_object.in_audience = 0;
+			cx.gs.mp_peer.in_audience = 0;
 		}
 		// The record whose slot is the asked player (0x00477aef), or 9 past
 		// them.
@@ -190,12 +188,12 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 			}
 			record += 1;
 		}
-		let mut end = EndAudienceMessage::default();
+		let mut end = DiploExitMessage::default();
 		make(
 			cx,
 			&mut end.head,
-			EndAudienceMessage::KIND,
-			EndAudienceMessage::size(),
+			DiploExitMessage::KIND,
+			DiploExitMessage::size(),
 			0,
 			TO_ALL,
 		);
@@ -217,8 +215,8 @@ pub fn audience_reply_received(cx: &mut UiCx<'_>, message: &AudienceReplyMessage
 	if let Some(key) = key {
 		set_script_text(cx, form, key, 0x4000);
 	}
-	Popup::show(cx, form, 0, None);
-	cx.gs.mp_object.in_audience = 0;
+	BasePopup::exec(cx, form, 0, None);
+	cx.gs.mp_peer.in_audience = 0;
 }
 
 /// (0x00478c60, mp_pause_received) The game paused or resumed: the clock
@@ -234,7 +232,7 @@ pub fn pause_received(cx: &mut UiCx<'_>, message: &PauseMessage) {
 		};
 		Some(player)
 	};
-	let mp = &mut cx.gs.mp_object;
+	let mp = &mut cx.gs.mp_peer;
 	if mp.clock_started != 0 {
 		if mp.paused == 0 {
 			mp.clock = mp.clock.wrapping_add(
@@ -244,12 +242,12 @@ pub fn pause_received(cx: &mut UiCx<'_>, message: &PauseMessage) {
 		mp.clock_started = civ3_core::timer::milliseconds();
 	}
 	cx.es.temp_str.chars[0] = 0;
-	let paused = cx.gs.mp_object.paused != 0;
+	let paused = cx.gs.mp_peer.paused != 0;
 	let log = |cx: &mut UiCx<'_>| {
 		let text = cx.es.temp_str.view().to_vec();
-		let gui = cx.ui.main_gui();
-		MainGui::log_add(cx, gui, &text, -1, -1);
-		let mp = &mut cx.gs.mp_object;
+		let gui = cx.ui.game_interface();
+		GameInterface::add_message(cx, gui, &text, -1, -1);
+		let mp = &mut cx.gs.mp_peer;
 		mp.paused = u8::from(mp.paused == 0);
 	};
 	let Some(player) = player else {
@@ -258,7 +256,7 @@ pub fn pause_received(cx: &mut UiCx<'_>, message: &PauseMessage) {
 		log(cx);
 		return;
 	};
-	let name = Player::leader_name(&mut cx.rules(), player as i32);
+	let name = Leader::leader_name(&mut cx.rules(), player as i32);
 	cx.es.temp_str.append(&name);
 	cx.es.temp_str.append(STR_SPACE.get());
 	if paused {
@@ -272,10 +270,10 @@ pub fn pause_received(cx: &mut UiCx<'_>, message: &PauseMessage) {
 	// The players in the game whom persons play: their pauses are counted
 	// only where there are two or more (0x00474f20's count too).
 	let game = &cx.gs.game;
-	let persons = (0..Player::COUNT as usize)
+	let persons = (0..Leader::COUNT as usize)
 		.filter(|&p| {
 			let b = bit(cx.gs.players[p].id);
-			game.player_bits & b != 0 && game.human_players & b != 0
+			game.active_players & b != 0 && game.human_players & b != 0
 		})
 		.count();
 	if persons > 1 {
@@ -308,19 +306,19 @@ pub fn player_upgrade_all(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 		if cx.gs.units[u].owner != self_id || cx.gs.units[u].r#type != r#type {
 			continue;
 		}
-		if !Unit::can_perform_command(&mut cx.rules(), u, UPGRADE_COMMAND) {
+		if !Unit::can_perform_action(&mut cx.rules(), u, UnitPrototype::UPGRADE_ACTION) {
 			continue;
 		}
-		let main = cx.ui.main_screen.id;
+		let main = cx.ui.console.id;
 		let current = cx
 			.ui
 			.windows
-			.part::<MainScreen>(main)
+			.part::<Console>(main)
 			.current_unit_holder
 			.current_unit;
 		if current == Some(u) && self_id == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
 			let upgraded = Unit::upgrade(&mut cx.rules(), u, false);
-			MainScreen::select_unit(cx, main, upgraded, 0);
+			Console::set_active_unit(cx, main, upgraded, 0);
 		} else {
 			Unit::upgrade(&mut cx.rules(), u, false);
 		}

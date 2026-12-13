@@ -10,11 +10,11 @@ use civ3_base::x86::{ftol, wrapping_abs};
 use civ3_engine::text::text_helpers::sort_by_values;
 
 use crate::biq::resource::Resource;
-use crate::biq::terrain::Terrain;
+use crate::biq::terrain::TerrainInfo;
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, Tile, TileCoords, TileRef};
+use crate::map::{Civ3World, Tile, TileCoords, TileRef};
 use crate::map_placement::site_blocked;
-use crate::random::Random;
+use crate::random::Civ3Random;
 use crate::state::{Cx, GameState, scenario};
 
 /// A signed halving towards zero (cdq, sub, sar).
@@ -24,7 +24,7 @@ fn half_of(v: i32) -> i32 {
 
 // The tiles' methods that the checks ask, through the tile's vtable.
 fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].landmass())
+	i32::from(gs.tiles[t].continent())
 }
 
 fn resource_of(gs: &GameState, t: TileRef) -> i32 {
@@ -33,7 +33,7 @@ fn resource_of(gs: &GameState, t: TileRef) -> i32 {
 
 /// tile_has_units: a unit's id on it.
 fn has_units(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].unit() != -1
+	gs.tiles[t].stack_index() != -1
 }
 
 fn is_water(gs: &GameState, t: TileRef) -> bool {
@@ -52,13 +52,13 @@ fn tile_at_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
 /// record of an index, none where it has none.
 fn record_index(gs: &GameState, tag: u32, index: i32) -> Option<i32> {
 	let mut out = None;
-	Map::scenario_record(gs, tag, index, Some(&mut out));
+	Civ3World::query_scenario_data(gs, tag, index, Some(&mut out));
 	out
 }
 
 /// The section's count, the lookup's for an index of -1.
 fn record_count(gs: &GameState, tag: u32) -> i32 {
-	Map::scenario_record(gs, tag, -1, None) as i32
+	Civ3World::query_scenario_data(gs, tag, -1, None) as i32
 }
 
 fn resource_rule(gs: &GameState, good: i32) -> Option<&Resource> {
@@ -75,7 +75,7 @@ fn resource_at(gs: &GameState, good: i32) -> &Resource {
 }
 
 /// Whether the terrain's bits allow the resource.
-fn allows(terrain: &Terrain, good: i32) -> bool {
+fn allows(terrain: &TerrainInfo, good: i32) -> bool {
 	terrain
 		.resource_bits
 		.as_ref()
@@ -83,7 +83,7 @@ fn allows(terrain: &Terrain, good: i32) -> bool {
 		.is_some_and(|&byte| u32::from(byte) & (1u32 << (good & 7)) != 0)
 }
 
-fn draw(rng: &mut Random, limit: u32) -> i32 {
+fn draw(rng: &mut Civ3Random, limit: u32) -> i32 {
 	rng.draw(limit) & 0xffff
 }
 
@@ -93,11 +93,11 @@ type Place = TileCoords;
 
 /// The place (x + dx, y + dy), wrapped once where the map wraps that way, and
 /// whether it is on the map; the original inlines it.
-fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool {
+fn neighbor(map: &Civ3World, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool {
 	let wraps = map.wrap_flags;
 	let mut nx = x + dx;
 	let mut ny = y + dy;
-	if wraps & Map::WRAPS_X != 0 {
+	if wraps & Civ3World::WRAPS_X != 0 {
 		let width = map.width;
 		if nx < 0 {
 			nx += width;
@@ -105,7 +105,7 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool
 			nx -= width;
 		}
 	}
-	if wraps & Map::WRAPS_Y != 0 {
+	if wraps & Civ3World::WRAPS_Y != 0 {
 		let height = map.height;
 		if ny < 0 {
 			ny += height;
@@ -119,8 +119,8 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32, to: &mut Place) -> bool
 
 /// x wrapped once where the map wraps east to west, inline as the original
 /// has it.
-fn wrap_x_once(map: &Map, x: i32) -> i32 {
-	if map.wrap_flags & Map::WRAPS_X == 0 {
+fn wrap_x_once(map: &Civ3World, x: i32) -> i32 {
+	if map.wrap_flags & Civ3World::WRAPS_X == 0 {
 		return x;
 	}
 	if x < 0 {
@@ -141,7 +141,7 @@ fn offset_of(n: i32, dx: &mut i32, dy: &mut i32) -> Place {
 
 /// The tiles' indices in a block of dwords, shuffled: each in turn swapped
 /// with one drawn from it to the last.
-fn shuffle(map: &Map, rng: &mut Random, order: &mut [u32]) {
+fn shuffle(map: &Civ3World, rng: &mut Civ3Random, order: &mut [u32]) {
 	let count = u32::from(map.tile_count);
 	for i in 0..count {
 		order[i as usize] = i;
@@ -156,9 +156,7 @@ fn shuffle(map: &Map, rng: &mut Random, order: &mut [u32]) {
 }
 
 const GOOD_TAG: u32 = Resource::TAG;
-const TERRAIN_TAG: u32 = Terrain::TAG;
-/// The features' bit of a start location, which the checks refuse a site of.
-const FEATURE_START: u32 = 1 << 19;
+const TERRAIN_TAG: u32 = TerrainInfo::TAG;
 /// The TERR records from this one on (water) count five times in a
 /// resource's share of the terrains.
 const WATER_TERRAINS: i32 = 11;
@@ -172,7 +170,7 @@ const COASTAL_SEA: i32 = 20;
 /// The resources' step's state: the generator, the order of the tiles, and
 /// the resources placed, of every kind.
 struct Resources {
-	rng: Random,
+	rng: Civ3Random,
 	dx: i32,
 	dy: i32,
 	dx2: i32,
@@ -232,7 +230,7 @@ impl Resources {
 	}
 
 	fn accepts(gs: &mut GameState, x: i32, y: i32, good: i32, early: bool) -> bool {
-		Map::resource_site_ok(
+		Civ3World::can_place_resource_at(
 			gs,
 			(x as u32 & 0xffff) as i32,
 			(y as u32 & 0xffff) as i32,
@@ -313,8 +311,13 @@ impl Resources {
 							}
 						}
 						if same >= 3
-							|| Map::resource_site_ok(gs, q.x, q.y, good, u8::from(i < early_end))
-								== 0
+							|| Civ3World::can_place_resource_at(
+								gs,
+								q.x,
+								q.y,
+								good,
+								u8::from(i < early_end),
+							) == 0
 						{
 							continue;
 						}
@@ -379,7 +382,7 @@ impl Resources {
 /// coordinates' low words: the larger of the distances across and down (the
 /// short way round where the map wraps) less half of half their sum less the
 /// smaller, plus one, each half towards zero.
-fn start_distance(map: &Map, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
+fn start_distance(map: &Civ3World, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 	let across = |a: i32, b: i32, wraps: bool, size: i32| {
 		let mut d = wrapping_abs((a & 0xffff) - (b & 0xffff));
 		if wraps && d > half_of(size) {
@@ -388,25 +391,25 @@ fn start_distance(map: &Map, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 		wrapping_abs(d)
 	};
 	let wraps = map.wrap_flags;
-	let dx = across(x1, x2, wraps & Map::WRAPS_X != 0, map.width);
-	let dy = across(y1, y2, wraps & Map::WRAPS_Y != 0, map.height);
+	let dx = across(x1, x2, wraps & Civ3World::WRAPS_X != 0, map.width);
+	let dy = across(y1, y2, wraps & Civ3World::WRAPS_Y != 0, map.height);
 	let big = if dx > dy { dx } else { dy };
 	let small = if dx < dy { dx } else { dy };
 	big - half_of(half_of(dy + dx) - small + 1)
 }
 
-impl Map {
+impl Civ3World {
 	/// The map table at 0x00670120 reaches map_hut_site_ok (0x005f2c60) at
 	/// this slot. The original keeps dx in the x argument's slot and dy 4
 	/// below the entry esp.
-	pub fn hut_site_ok(gs: &GameState, x: i32, y: i32) -> bool {
+	pub fn can_place_goody_hut_at(gs: &GameState, x: i32, y: i32) -> bool {
 		let mut x_slot = x;
 		let mut dy = 0;
 		let here = tile_at_xy(gs, x, y);
 		let tile = &gs.tiles[here];
 		if tile.is_water()
-			|| tile.has_feature_19()
-			|| tile.has_camp(0)
+			|| tile.has_start_location()
+			|| tile.has_barbarian_camp(0)
 			|| tile.has_city()
 			|| tile.has_colony()
 			|| has_units(gs, here)
@@ -431,7 +434,13 @@ impl Map {
 	/// resources where it has none. A neighbour's resource that names no
 	/// GOOD record rules nothing out, where the original reads the lookup's
 	/// null.
-	pub fn resource_site_ok(gs: &mut GameState, x: i32, y: i32, resource: i32, strict: u8) -> u8 {
+	pub fn can_place_resource_at(
+		gs: &mut GameState,
+		x: i32,
+		y: i32,
+		resource: i32,
+		strict: u8,
+	) -> u8 {
 		let good = resource;
 		let early = strict != 0;
 		let mut dx = 0;
@@ -469,7 +478,7 @@ impl Map {
 		if resource_of(gs, tile_at_xy(gs, x, y)) != -1 {
 			return result;
 		}
-		if gs.tiles[tile_at_xy(gs, x, y)].has_feature_16() {
+		if gs.tiles[tile_at_xy(gs, x, y)].has_bonus_shield() {
 			return result;
 		}
 		let reach = if tradable {
@@ -525,7 +534,7 @@ impl Map {
 	/// territory within (2 min(k / 100, 4) + 3)^2 tiles (the tile itself
 	/// among them), no camp within (2 min(k / 25, 4) + 5)^2, each division
 	/// towards zero.
-	pub fn camp_site_ok(gs: &GameState, x: i32, y: i32) -> bool {
+	pub fn can_place_barbarian_camp_at(gs: &GameState, x: i32, y: i32) -> bool {
 		let mut dy = 0;
 		let mut dx = 0;
 		let map = &gs.scenario.map;
@@ -533,7 +542,7 @@ impl Map {
 		let tile = &gs.tiles[here];
 		if tile.is_water()
 			|| tile.has_goody_hut(0)
-			|| tile.has_feature_19()
+			|| tile.has_start_location()
 			|| tile.has_city()
 			|| tile.has_colony()
 			|| has_units(gs, here)
@@ -557,7 +566,7 @@ impl Map {
 			if n < territory_reach && gs.tiles[tile_at_xy(gs, q.x, q.y)].territory() != 0 {
 				return false;
 			}
-			if gs.tiles[tile_at_xy(gs, q.x, q.y)].has_camp(0) {
+			if gs.tiles[tile_at_xy(gs, q.x, q.y)].has_barbarian_camp(0) {
 				return false;
 			}
 		}
@@ -575,10 +584,10 @@ impl Map {
 		if check_city && tile.has_city() {
 			return site_blocked::SITE_TAKEN;
 		}
-		if tile.has_building() && tile.building_owner(gs) != player {
+		if tile.has_satellite() && tile.satellite_owner(gs) != player {
 			return site_blocked::SITE_TAKEN;
 		}
-		if tile.has_camp(0) {
+		if tile.has_barbarian_camp(0) {
 			return site_blocked::SITE_TAKEN;
 		}
 		let terrain = tile.terrain_type();
@@ -603,8 +612,8 @@ impl Map {
 	}
 
 	/// 0x005f21b0
-	pub fn place_huts(cx: &mut Cx<'_>) {
-		let mut rng = Random {
+	pub fn place_goody_huts(cx: &mut Cx<'_>) {
+		let mut rng = Civ3Random {
 			state: cx.gs.scenario.map.seed.wrapping_add(0x8ace) as u32,
 		};
 		if cx.gs.scenario.map.world.barbarian_activity == -1 {
@@ -617,7 +626,7 @@ impl Map {
 				.scenario
 				.map
 				.tile_coords(index as i32, "map_place_huts");
-			if !Map::hut_site_ok(
+			if !Civ3World::can_place_goody_hut_at(
 				cx.gs,
 				(p.x as u32 & 0xffff) as i32,
 				(p.y as u32 & 0xffff) as i32,
@@ -640,7 +649,7 @@ impl Map {
 		};
 		let map = &cx.gs.scenario.map;
 		let mut r = Resources {
-			rng: Random {
+			rng: Civ3Random {
 				state: map.seed.wrapping_add(0x180e3) as u32,
 			},
 			dx: 0,
@@ -670,7 +679,7 @@ impl Map {
 				r.luxury(cx.gs, g, count, &mut landmasses);
 			}
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		// The count starts again with the strategic resources: the bonus
 		// resources' rounds end at one per 32 tiles of the two kinds after
 		// the luxuries.
@@ -685,7 +694,7 @@ impl Map {
 				r.strategic(cx.gs, g, count);
 			}
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		if goods > 0 {
 			let mut next = vec![0; goods as usize];
 			loop {
@@ -701,7 +710,7 @@ impl Map {
 				}
 			}
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 	}
 
 	/// 0x005eeee0. The passes ask less of a site from pass 1 on: the
@@ -714,7 +723,7 @@ impl Map {
 	/// pass 7. The tiles on the first and last rows are never sites. A start
 	/// location past the map's tiles, which only a scenario's record gives,
 	/// is on the dummy tile, as the map's checked lookup has it.
-	pub fn place_start_locations(
+	pub fn find_starting_locations(
 		cx: &mut Cx<'_>,
 		reset: bool,
 		seed_offset: i32,
@@ -722,7 +731,7 @@ impl Map {
 		group_landmasses: bool,
 		coastal: i32,
 	) {
-		let mut rng = Random::default();
+		let mut rng = Civ3Random::default();
 
 		// The luxuries per landmass (each one's first tile in the tiles'
 		// order) and the starts per landmass.
@@ -782,7 +791,7 @@ impl Map {
 				.scenario
 				.map
 				.tile_coords(order[i] as i32, "map_place_start_locations");
-			values[i] = Map::city_site_value(
+			values[i] = Civ3World::starting_location_site_value(
 				cx.gs,
 				(p.x as u32 & 0xffff) as i32,
 				(p.y as u32 & 0xffff) as i32,
@@ -815,7 +824,7 @@ impl Map {
 					.map
 					.tile_coords(index as i32, "map_place_start_locations");
 				if pass < 4 && placed < coastal {
-					let sea = Map::largest_adjacent_sea(
+					let sea = Civ3World::largest_adjacent_sea(
 						cx.gs,
 						(p.x as u32 & 0xffff) as i32,
 						(p.y as u32 & 0xffff) as i32,
@@ -833,13 +842,13 @@ impl Map {
 				}
 				let tile = cx.gs.scenario.map.tile_unchecked(index as i32);
 				let t = &cx.gs.tiles[tile];
-				if t.has_feature_19()
+				if t.has_start_location()
 					|| t.is_water()
 					|| t.has_goody_hut(0)
 					|| t.has_city()
 					|| t.has_colony()
 					|| has_units(cx.gs, tile)
-					|| t.has_camp(0)
+					|| t.has_barbarian_camp(0)
 				{
 					continue;
 				}
@@ -880,7 +889,14 @@ impl Map {
 					continue;
 				}
 				cx.gs.scenario.map.start_locations[slot as usize] = index as i32;
-				Tile::set_flags(cx, tile, Tile::FEATURES as i32, FEATURE_START, -1, -1);
+				Tile::set_flags(
+					cx,
+					tile,
+					Tile::FEATURES as i32,
+					Tile::START_LOCATION,
+					-1,
+					-1,
+				);
 				starts[lm] += 1;
 				next += 1;
 				placed += 1;

@@ -12,11 +12,11 @@ use civ3_game::unit::{Unit, UnitRef};
 
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::graphics::movies::MoviePlayer;
-use crate::engine::window::message_pump::pump_messages_idle;
+use crate::engine::window::message_pump::do_all_tasks;
 use crate::main::main_screen_view::request_redraw;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -24,12 +24,12 @@ mod source_literals {
 	pub const STR_PLAY_INTRO: &[u8] = b"PlayIntro";
 }
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
-	cx.ui.windows.part::<MainScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
+	cx.ui.windows.part::<Console>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
-	cx.ui.windows.part_mut::<MainScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Console {
+	cx.ui.windows.part_mut::<Console>(id)
 }
 
 /// What the screen player sees of a tile: by its units, cities and other
@@ -39,7 +39,7 @@ pub(crate) fn tile_seen(gs: &GameState, x: i32, y: i32) -> u32 {
 	t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon
 }
 
-impl MainScreen {
+impl Console {
 	/// The intro movie, with the preferences' PlayIntro, but where a
 	/// network game is to be joined: at 640 by 480 where the display takes
 	/// the mode, else in the middle of the screen, the screen cleared
@@ -61,19 +61,19 @@ impl MainScreen {
 		let source =
 			Scenario::resolve(&mut cx.rules(), source_literals::STR_INTRO_MOVIE, false).to_vec();
 		let path = FixedString::<0x110>::from_text(&source);
-		pump_messages_idle(cx);
-		Form::clear(cx, id, 0x8000_0000);
-		if cx.es.jgl_state.graphsy_objects[graphics].switch_mode(0x280, 0x1e0) == 0 {
+		do_all_tasks(cx);
+		GraphicWindow::fill(cx, id, 0x8000_0000);
+		if cx.es.jgl_state.graphsy_objects[graphics].set_temporary_resolution(0x280, 0x1e0) == 0 {
 			let _device = 0;
 			movie.play(cx, path.view(), 0, 0x3c);
-			cx.es.jgl_state.graphsy_objects[graphics].restore_mode();
+			cx.es.jgl_state.graphsy_objects[graphics].reset_temporary_resolution();
 		} else {
 			let height = cx.gs.scenario.screen_height;
 			let width = cx.gs.scenario.screen_width;
 			let _device = 0;
 			movie.play(cx, path.view(), (width - 0x280) / 2, (height - 0x168) / 2);
 		}
-		Form::clear(cx, id, 0x8000_0000);
+		GraphicWindow::fill(cx, id, 0x8000_0000);
 		cx.es.key_swallowed = 0;
 		movie.destruct();
 	}
@@ -95,10 +95,10 @@ impl MainScreen {
 			game.debug_bits &= !8;
 		}
 		request_redraw(cx.ui);
-		screen_mut(cx, id).animator.map_redraw = 1;
-		let gui = screen(cx, id).main_gui.id;
-		dispatch::refresh(cx, gui);
-		let main = cx.ui.main_screen.id;
+		screen_mut(cx, id).render.map_redraw = 1;
+		let gui = screen(cx, id).game_interface.id;
+		dispatch::redraw(cx, gui);
+		let main = cx.ui.console.id;
 		let p = screen(cx, main).screen_player;
 		cx.gs.players[p as usize].score = civ3_base::F32::new(0.0);
 		let race = cx.gs.players[p as usize].race;
@@ -121,10 +121,9 @@ impl MainScreen {
 
 	/// The fonts and the map's messages set up for the turns: the view at
 	/// the map's corner, the cities' boxes' font of 10 points and the map's
-	/// of 12; each message's font of 10 points and white, RGB555's, with
-	/// the flag 0x80000000.
+	/// of 12. Messages use 10-point white text without a shadow.
 	pub fn start_turns(cx: &mut UiCx<'_>, id: WindowId) {
-		MainScreen::scroll_to(cx, id, 0, 0, 0);
+		Console::set_scroll_position(cx, id, 0, 0, 0);
 		let city_font = font_get(cx, 0xa, 0);
 		let map_font = font_get(cx, 0xc, 2);
 		let s = screen_mut(cx, id);
@@ -134,11 +133,7 @@ impl MainScreen {
 		s.map_font = map_font;
 		for k in 0..50 {
 			let font = font_get(cx, 0xa, 0);
-			let m = &mut screen_mut(cx, id).map_messages[k];
-			m.flags = 0x8000_0000;
-			m.back_color = -1;
-			m.font = font;
-			m.color = 0x8000_7fff;
+			screen_mut(cx, id).console_messages[k].init(font);
 		}
 	}
 

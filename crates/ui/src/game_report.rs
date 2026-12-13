@@ -14,7 +14,7 @@ use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_engine::ui::name_list::NameList;
 use civ3_game::city::CityRef;
-use civ3_game::map::{Map, Tile};
+use civ3_game::map::{Civ3World, Tile};
 use civ3_game::player::player::in_game;
 use civ3_game::state::{GameState, find_city, find_unit};
 use civ3_game::unit::{Unit, UnitRef};
@@ -23,44 +23,44 @@ use civ3_window::{Area, Query};
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_demographics::Demographics;
 use crate::advisor_domestic::DomesticAdvisor;
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::TechTree;
-use crate::advisor_wonders::WondersScreen;
-use crate::advisors_form::AdvisorsForm;
-use crate::aerial_view::AerialView;
-use crate::city_form::CityForm;
+use crate::advisor_tree::TechChooser;
+use crate::advisor_wonders::WonderWindow;
+use crate::advisors_form::AdvisorWindow;
+use crate::aerial_view::CityView;
+use crate::city_form::CityManagementWindow;
 use crate::civilopedia::Civilopedia;
 use crate::classes::{Class, ClassId};
-use crate::context_menu::{ContextMenu, MenuItem};
-use crate::controls::Button;
-use crate::controls::Control;
+use crate::context_menu::{MenuItem, PullDown};
+use crate::controls::BaseButton;
+use crate::controls::FlatButton;
 use crate::engine::form::Window;
 use crate::era_splash::EraSplash;
-use crate::file_window::FileWindow;
+use crate::file_window::AlphaSave;
 use crate::front_end::WorldSetup;
-use crate::gamespy_connecting::GamespyConnecting;
-use crate::hall_of_fame_screen::CampaignScreen;
+use crate::gamespy_connecting::GameSpyWindow;
+use crate::hall_of_fame_screen::CampaignRecordWindow;
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::main_screen::MainScreen;
-use crate::mp_filters::MpFilters;
-use crate::mp_joining::MpJoining;
-use crate::mp_lobby::MpLobby;
-use crate::mp_setup_screen::MpSession;
-use crate::mp_waiting::MpWaiting;
+use crate::main_screen::Console;
+use crate::mp_filters::FiltersWindow;
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_lobby::NetLobbyWindow;
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::mp_waiting::LinkLossWindow;
 use crate::palace_view::PalaceView;
 use crate::player_setup::PlayerSetup;
-use crate::popup::{Popup, PopupChoices};
-use crate::preferences_screen::AudioPreferences;
+use crate::popup::{BasePopup, Dialogs};
+use crate::preferences_screen::PreferencesWindow;
 use crate::replay_screen::ReplayScreen;
 use crate::scenario_list::ScenarioScreen;
-use crate::screen_statics::TileInfo;
+use crate::screen_statics::TileStatsWindow;
 use crate::screens::remaster_settings::RemasterSettingsDialog;
 use crate::state::InterfaceState;
-use crate::text_field::TextField;
-use crate::victory_status::VictoryStatus;
+use crate::text_field::EditBox;
+use crate::victory_status::HistographView;
 use crate::windows::Embedded;
 use crate::windows::Part;
 use crate::wonder_splash::WonderSplash;
@@ -177,40 +177,43 @@ fn live_cities(gs: &GameState) -> impl Iterator<Item = (CityRef, &civ3_game::cit
 	})
 }
 
-/// The orders a unit's state names.
+/// Sentries share the fortify order. The status flags determine what wakes them.
 fn orders(gs: &GameState, unit: &Unit) -> String {
-	let state = unit.state;
-	match state {
+	match unit.orders {
 		Unit::NO_ORDERS => String::from("no orders"),
+		Unit::FORTIFIED if unit.status & Unit::SENTRY_ENEMY_ONLY != 0 => {
+			String::from("sentry (enemy only)")
+		}
+		Unit::FORTIFIED if unit.status & Unit::SENTRY_ANY != 0 => String::from("sentry"),
 		Unit::FORTIFIED => String::from("fortified"),
 		Unit::FIRST_JOB..=Unit::LAST_JOB => format!(
 			"working: {}",
 			named(
 				&gs.scenario.worker_jobs,
-				state - Unit::FIRST_JOB,
+				unit.orders - Unit::FIRST_JOB,
 				|j| fixed(&j.name)
 			)
 		),
-		Unit::SENTRY => String::from("sentry"),
+		Unit::AIR_SUPERIORITY => String::from("air superiority"),
 		Unit::GO_TO => format!("going to {},{}", unit.goto_x, unit.goto_y),
 		Unit::ROAD_TO => String::from("building a road to its goal"),
 		Unit::RAILROAD_TO => String::from("building a railroad to its goal"),
 		Unit::COLONY => String::from("building a colony"),
 		Unit::IRRIGATE => String::from("irrigating to its goal"),
-		Unit::TRADE_ROUTES => String::from("connecting trade routes"),
+		Unit::BUILD_TRADE_NETWORK => String::from("connecting trade routes"),
 		Unit::CLEAR_FOREST => String::from("clearing forests"),
-		Unit::CLEAR_SWAMP => String::from("clearing swamps"),
+		Unit::CLEAR_JUNGLE => String::from("clearing wetlands"),
 		Unit::CLEAR_POLLUTION => String::from("clearing pollution"),
-		Unit::CITY_TILES => String::from("improving city tiles"),
+		Unit::IMPROVE_CITY => String::from("improving city tiles"),
 		Unit::EXPLORE => String::from("exploring"),
 		Unit::HEAL => String::from("healing"),
-		Unit::FLEEING | Unit::FLEEING_1D => String::from("fleeing"),
-		Unit::RAIDING => String::from("raiding"),
+		Unit::FIND_SAFETY | Unit::GO_TO_NEAREST_CITY => String::from("fleeing"),
+		Unit::PILLAGE_GOODS => String::from("raiding"),
 		Unit::AUTO_BOMBARD => String::from("bombarding"),
 		Unit::AUTO_AIR_BOMBARD => String::from("air bombarding"),
 		Unit::AUTO_PRECISION_STRIKE => String::from("precision striking"),
 		Unit::EXHAUSTED => String::from("no moves left"),
-		_ => format!("state {state}"),
+		_ => format!("order {}", unit.orders),
 	}
 }
 
@@ -219,8 +222,8 @@ fn overview(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> String {
 	if running(gs) {
 		let map = &gs.scenario.map;
 		let wraps = match (
-			map.wrap_flags & Map::WRAPS_X != 0,
-			map.wrap_flags & Map::WRAPS_Y != 0,
+			map.wrap_flags & Civ3World::WRAPS_X != 0,
+			map.wrap_flags & Civ3World::WRAPS_Y != 0,
 		) {
 			(true, true) => ", wrapping both ways",
 			(true, false) => ", wrapping east-west",
@@ -336,10 +339,10 @@ fn player_line(gs: &GameState, player: usize, out: &mut String) {
 	out.push('\n');
 }
 
-fn main_screen(ui: &InterfaceState) -> Option<&MainScreen> {
+fn main_screen(ui: &InterfaceState) -> Option<&Console> {
 	ui.windows
-		.get(ui.main_screen.id)
-		.and_then(|object| MainScreen::of(&object.class))
+		.get(ui.console.id)
+		.and_then(|object| Console::of(&object.class))
 }
 
 /// The messages the map shows above their tiles (a city's growth, a
@@ -348,7 +351,7 @@ fn map_messages(ui: &InterfaceState, out: &mut String) {
 	let Some(screen) = main_screen(ui) else {
 		return;
 	};
-	for message in screen.map_messages.iter().filter(|m| m.shown != 0) {
+	for message in screen.console_messages.iter().filter(|m| m.shown != 0) {
 		let _ = writeln!(
 			out,
 			"map message at tile {},{}: {}",
@@ -364,14 +367,10 @@ fn map_messages(ui: &InterfaceState, out: &mut String) {
 /// its lists' rows and its text fields' text.
 fn windows(es: &EngineState, ui: &InterfaceState, out: &mut String) {
 	out.push_str("windows shown, front first (client areas: screen left,top width x height):\n");
-	let count = usize::try_from(ui.window_drawing_count)
+	let count = usize::try_from(ui.num_windows)
 		.unwrap_or(0)
-		.min(ui.window_drawing_order.len());
-	let order: Vec<WindowId> = ui.window_drawing_order[..count]
-		.iter()
-		.flatten()
-		.copied()
-		.collect();
+		.min(ui.z_order.len());
+	let order: Vec<WindowId> = ui.z_order[..count].iter().flatten().copied().collect();
 	for &id in &order {
 		if !window_line(es, ui, id, out) {
 			continue;
@@ -407,7 +406,7 @@ fn control_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut S
 		return;
 	};
 	let w = &object.window;
-	if w.style & Window::OPEN_STYLE == 0 || object.class.id() == ClassId::PopupChoices {
+	if w.style & Window::OPEN_STYLE == 0 || object.class.id() == ClassId::Dialogs {
 		return;
 	}
 	let (x, y) = origin(ui, id);
@@ -416,7 +415,7 @@ fn control_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut S
 		w.area_bottom.wrapping_sub(w.area_top),
 	);
 	let centre = (x.wrapping_add(width / 2), y.wrapping_add(height / 2));
-	if let Some(control) = Control::of(&object.class) {
+	if let Some(control) = BaseButton::of(&object.class) {
 		let label = |field: &Option<Vec<u8>>| {
 			field
 				.as_deref()
@@ -439,7 +438,7 @@ fn control_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut S
 		}
 		return;
 	}
-	if let Some(field) = TextField::of(&object.class) {
+	if let Some(field) = EditBox::of(&object.class) {
 		let typed = field.text.as_deref().map(text).unwrap_or_default();
 		let _ = writeln!(
 			out,
@@ -484,24 +483,24 @@ fn control(class: ClassId) -> bool {
 	use ClassId::*;
 	matches!(
 		class,
-		Button
+		FlatButton
 			| CheckBox
-			| ChoiceGrid
-			| CityList
-			| CityProductionButton
+			| SpriteBox
+			| CityWindowListBox
+			| ProductionButton
 			| CommandButton
-			| Control
-			| DropList
-			| ImprovementsList
+			| BaseButton
+			| ComboBoxListBox
+			| ImprovementList
 			| ListBox
-			| PickerField
-			| PopupChoices
+			| ComboBoxTopBar
+			| Dialogs
 			| ProductionList
-			| RadioList
+			| RadioButton
 			| ScrollBar
-			| TaggedListBox
-			| TextField
-			| TextFieldGroup
+			| ClickOnlyListBox
+			| EditBox
+			| EditGroup
 	)
 }
 
@@ -551,19 +550,19 @@ fn window_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut St
 		w.area_right.wrapping_sub(w.area_left),
 		w.area_bottom.wrapping_sub(w.area_top)
 	);
-	if ui.ui_defaults.modal_window == Some(id) {
+	if ui.window_system.modal_window == Some(id) {
 		out.push_str(", modal");
 	}
 	let title = w.title.as_deref().map(text).filter(|t| !t.is_empty());
 	if let Some(title) = &title {
 		let _ = write!(out, ", title {title:?}");
 	}
-	if let Some(menu) = ContextMenu::of(&object.class) {
+	if let Some(menu) = PullDown::of(&object.class) {
 		out.push('\n');
 		menu_items(menu, out);
 		return true;
 	}
-	let Some(popup) = Popup::of(&object.class) else {
+	let Some(popup) = BasePopup::of(&object.class) else {
 		out.push('\n');
 		return true;
 	};
@@ -587,7 +586,7 @@ fn window_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut St
 
 /// A menu's items, numbered from 1 without its separators, with their
 /// shortcuts, the chosen one marked.
-fn menu_items(menu: &ContextMenu, out: &mut String) {
+fn menu_items(menu: &PullDown, out: &mut String) {
 	out.push_str("    items (Up and Down move the selection, Return picks it):\n");
 	let count = usize::try_from(menu.count).unwrap_or(0);
 	let mut number = 0;
@@ -664,17 +663,17 @@ fn button_name(ui: &InterfaceState, id: WindowId) -> Option<&'static str> {
 /// the fields are: dialogs' OK and Cancel, screens' Close and the like.
 fn named_buttons(class: &Class) -> Vec<(WindowId, &'static str)> {
 	let mut named = Vec::new();
-	let mut name = |buttons: &[(&Embedded<Button>, &'static str)]| {
+	let mut name = |buttons: &[(&Embedded<FlatButton>, &'static str)]| {
 		named.extend(buttons.iter().map(|&(button, label)| (button.id, label)));
 	};
-	if let Some(w) = Popup::of(class) {
+	if let Some(w) = BasePopup::of(class) {
 		name(&[(&w.ok_button, "OK"), (&w.cancel_button, "Cancel")]);
-	} else if let Some(w) = FileWindow::of(class) {
+	} else if let Some(w) = AlphaSave::of(class) {
 		name(&[
 			(&w.browser.ok_button, "OK"),
 			(&w.browser.cancel_button, "Cancel"),
 		]);
-	} else if let Some(w) = CityForm::of(class) {
+	} else if let Some(w) = CityManagementWindow::of(class) {
 		name(&[
 			(&w.close_button, "Close"),
 			(&w.city_view_button, "City view"),
@@ -701,7 +700,7 @@ fn named_buttons(class: &Class) -> Vec<(WindowId, &'static str)> {
 		name(&[(&w.exit, "Exit")]);
 	} else if let Some(w) = DomesticAdvisor::of(class) {
 		name(&[(&w.close_button, "Close")]);
-	} else if let Some(w) = EspionageState::of(class) {
+	} else if let Some(w) = EspionageWindow::of(class) {
 		name(&[(&w.ok_button, "OK"), (&w.close_button, "Close")]);
 	} else if let Some(w) = ForeignAdvisor::of(class) {
 		name(&[
@@ -710,37 +709,37 @@ fn named_buttons(class: &Class) -> Vec<(WindowId, &'static str)> {
 		]);
 	} else if let Some(w) = MilitaryAdvisor::of(class) {
 		name(&[(&w.close_button, "Close")]);
-	} else if let Some(w) = AdvisorsForm::of(class) {
+	} else if let Some(w) = AdvisorWindow::of(class) {
 		name(&[(&w.dismiss_button, "Dismiss")]);
 	} else if let Some(w) = TradeAdvisor::of(class) {
 		name(&[(&w.close, "Close")]);
-	} else if let Some(w) = TechTree::of(class) {
+	} else if let Some(w) = TechChooser::of(class) {
 		name(&[(&w.close, "Close")]);
-	} else if let Some(w) = WondersScreen::of(class) {
+	} else if let Some(w) = WonderWindow::of(class) {
 		name(&[(&w.close_button, "Close")]);
-	} else if let Some(w) = AerialView::of(class) {
+	} else if let Some(w) = CityView::of(class) {
 		name(&[(&w.close_button, "Close")]);
 	} else if let Some(w) = EraSplash::of(class) {
 		name(&[(&w.ok, "OK"), (&w.close_button, "Close")]);
 	} else if let Some(w) = WorldSetup::of(class) {
 		name(&[(&w.ok_button, "OK"), (&w.back_button, "Back")]);
-	} else if let Some(w) = GamespyConnecting::of(class) {
+	} else if let Some(w) = GameSpyWindow::of(class) {
 		name(&[(&w.cancel_button, "Cancel")]);
-	} else if let Some(w) = CampaignScreen::of(class) {
+	} else if let Some(w) = CampaignRecordWindow::of(class) {
 		name(&[
 			(&w.exit_button, "Exit"),
 			(&w.hall_of_fame_button, "Hall of Fame"),
 			(&w.next_button, "Next"),
 		]);
-	} else if let Some(w) = MpFilters::of(class) {
+	} else if let Some(w) = FiltersWindow::of(class) {
 		name(&[(&w.ok_button, "OK"), (&w.cancel_button, "Cancel")]);
-	} else if let Some(w) = MpJoining::of(class) {
+	} else if let Some(w) = ConnectionWindow::of(class) {
 		name(&[(&w.cancel_button, "Cancel")]);
-	} else if let Some(w) = MpLobby::of(class) {
+	} else if let Some(w) = NetLobbyWindow::of(class) {
 		name(&[(&w.exit_button, "Exit"), (&w.direct_ip_button, "Direct IP")]);
-	} else if let Some(w) = MpSession::of(class) {
+	} else if let Some(w) = NetSetupWindow::of(class) {
 		name(&[(&w.close_button, "Close"), (&w.limits_button, "Limits")]);
-	} else if let Some(w) = MpWaiting::of(class) {
+	} else if let Some(w) = LinkLossWindow::of(class) {
 		name(&[(&w.drop_button, "Drop")]);
 	} else if let Some(w) = PalaceView::of(class) {
 		name(&[(&w.close_button, "Close")]);
@@ -751,7 +750,7 @@ fn named_buttons(class: &Class) -> Vec<(WindowId, &'static str)> {
 			(&w.description_button, "Description"),
 			(&w.limits_button, "Limits"),
 		]);
-	} else if let Some(w) = AudioPreferences::of(class) {
+	} else if let Some(w) = PreferencesWindow::of(class) {
 		name(&[(&w.ok_button, "OK"), (&w.cancel_button, "Cancel")]);
 	} else if let Some(w) = ReplayScreen::of(class) {
 		name(&[(&w.exit, "Exit")]);
@@ -759,9 +758,9 @@ fn named_buttons(class: &Class) -> Vec<(WindowId, &'static str)> {
 		name(&[(&w.ok_button, "OK"), (&w.close_button, "Close")]);
 	} else if let Some(w) = RemasterSettingsDialog::of(class) {
 		name(&[(&w.ok_button, "OK"), (&w.cancel_button, "Cancel")]);
-	} else if let Some(w) = TileInfo::of(class) {
+	} else if let Some(w) = TileStatsWindow::of(class) {
 		name(&[(&w.close_button, "Close")]);
-	} else if let Some(w) = VictoryStatus::of(class) {
+	} else if let Some(w) = HistographView::of(class) {
 		name(&[(&w.close_button, "Close")]);
 	} else if let Some(w) = WonderSplash::of(class) {
 		name(&[(&w.close_button, "Close"), (&w.eye_button, "Look")]);
@@ -774,7 +773,7 @@ fn choices(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut String
 	let Some(choices) = ui
 		.windows
 		.get(id)
-		.and_then(|object| PopupChoices::of(&object.class))
+		.and_then(|object| Dialogs::of(&object.class))
 	else {
 		return;
 	};
@@ -783,11 +782,11 @@ fn choices(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut String
 		return;
 	}
 	let how = match choices.kind {
-		PopupChoices::RADIO_KIND | PopupChoices::LIST_KIND => {
+		Dialogs::RADIO_KIND | Dialogs::LIST_KIND => {
 			"Up and Down move the selection, Return picks it"
 		}
-		PopupChoices::CHECK_KIND => "check boxes",
-		PopupChoices::TEXT_KIND => "text fields",
+		Dialogs::CHECK_KIND => "check boxes",
+		Dialogs::TEXT_KIND => "text fields",
 		_ => "pictures",
 	};
 	let _ = writeln!(out, "    choices ({how}):");
@@ -902,22 +901,26 @@ const OVERLAYS: [(u32, &str); 13] = [
 /// Where the main screen shows the centre of tile (x, y), if it shows the
 /// map and the tile. A tile's centre is a half tile right of and below
 /// its place on the map's diagonal grid, ((x + 1) half widths, (y + 1)
-/// half heights), which `MainScreen::tile_from_point` reads back; the map
+/// half heights), which `Console::pixel_to_tile` reads back; the map
 /// may show a wrapping tile a map's width (or height) away.
 fn screen_point(gs: &GameState, ui: &InterfaceState, x: i32, y: i32) -> Option<(i32, i32)> {
-	let object = ui.windows.get(ui.main_screen.id)?;
-	let screen = MainScreen::of(&object.class)?;
+	let object = ui.windows.get(ui.console.id)?;
+	let screen = Console::of(&object.class)?;
 	if object.window.style & Window::OPEN_STYLE == 0 || !screen.tile_on_screen(gs, x, y, 0, 0) {
 		return None;
 	}
 	let map = &gs.scenario.map;
-	let (half_w, half_h) = if map.zoomed(gs) { (32, 16) } else { (64, 32) };
+	let (half_w, half_h) = if map.is_zoomed(gs) {
+		(32, 16)
+	} else {
+		(64, 32)
+	};
 	let area = &map.renderer;
 	let shifts = |wraps: bool, size: i32| {
 		if wraps { vec![0, -size, size] } else { vec![0] }
 	};
-	for dx in shifts(map.wrap_flags & Map::WRAPS_X != 0, map.width) {
-		for dy in shifts(map.wrap_flags & Map::WRAPS_Y != 0, map.height) {
+	for dx in shifts(map.wrap_flags & Civ3World::WRAPS_X != 0, map.width) {
+		for dy in shifts(map.wrap_flags & Civ3World::WRAPS_Y != 0, map.height) {
 			let sx = (x + dx + 1) * half_w - screen.scroll_x;
 			let sy = (y + dy + 1) * half_h - screen.scroll_y;
 			if sx >= area.area_left
@@ -983,7 +986,9 @@ fn tiles(gs: &GameState, ui: &InterfaceState, area: Area) -> String {
 			if t.territory != 0 {
 				let _ = write!(out, "; owner {}", t.territory);
 			}
-			if let Some(city) = find_city(gs, i32::from(t.city)).and_then(|c| gs.cities.get(c)) {
+			if let Some(city) =
+				find_city(gs, i32::from(t.city_index)).and_then(|c| gs.cities.get(c))
+			{
 				let _ = write!(out, "; city {} {}", city.id, fixed(&city.name));
 			}
 			if let Some(units) = on_tile.get(&(x, y)) {
@@ -1014,6 +1019,26 @@ fn tiles(gs: &GameState, ui: &InterfaceState, area: Area) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn orders_use_the_game_command_labels() {
+		let mut es = Box::new(EngineState::new());
+		let gs = GameState::new(&mut es);
+		for (order, status, expected) in [
+			(1, 0, "fortified"),
+			(1, 0x80, "sentry"),
+			(1, 0x100, "sentry (enemy only)"),
+			(0x0f, 0, "air superiority"),
+			(0x17, 0, "clearing wetlands"),
+		] {
+			let unit = Unit {
+				orders: order,
+				status,
+				..Unit::default()
+			};
+			assert_eq!(orders(&gs, &unit), expected);
+		}
+	}
 
 	#[test]
 	fn moves_are_whole_moves_and_thirds() {

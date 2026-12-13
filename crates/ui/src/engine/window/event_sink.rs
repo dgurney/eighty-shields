@@ -9,34 +9,34 @@
 //! The sink is the interface's context: it implements `civ3_window::Game`,
 //! which the host's pumps take, and jgl's `EventSink`, which jgl's pumps and
 //! window procedure take, so that every event reaches the windows with the
-//! states they need; and the engine's `TimerSink` and `SurfaceOwner`, which
+//! states they need; and the engine's `TimerSink` and `BufferOwner`, which
 //! the engine's calls that pump take.
 
-use civ3_engine::pcx::{Surface, SurfaceOwner, SurfaceRef};
+use civ3_engine::pcx::{Buffer, BufferOwner, BufferRef};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::{
 	EngineTimer, TimerCallback, TimerMethod, TimerSink, Word, timer_message_tick,
 };
 use civ3_engine::window::message_pump::timer_flush_messages;
-use civ3_jgl::graphsy::{EventSink, Graphsy, GraphsyRef};
+use civ3_jgl::graphsy::{EventSink, JglSystem, JglSystemRef};
 use civ3_jgl::rect::Rect;
 use civ3_jgl::state::JglState;
-use civ3_jgl::surface::EngineSurfaceId;
+use civ3_jgl::surface::EngineBufferId;
 use civ3_window::input::{self, key};
 use civ3_window::{Event, Game, OverlayInfo, Query, ValueHash};
 use std::path::Path;
 
-use crate::animator_state::Animator;
-use crate::city_form::CityForm;
+use crate::animator_state::ConsoleRender;
+use crate::city_form::CityManagementWindow;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_pointer::{window_at_pointer, window_cursor_update};
 use crate::engine::window::window_redraw::windows_redraw;
 use crate::engine::window::window_routing::engine_input_target;
 use crate::engine::window::window_tooltip::window_present_rectangle;
-use crate::main_screen::MainScreen;
-use crate::map::regions::region_map_hide_tip;
+use crate::main_screen::Console;
+use crate::map::regions::spot_hide_tip;
 use crate::state::UiCx;
 
 const SHIFT_BIT: u32 = 0x10000;
@@ -95,71 +95,72 @@ impl TimerAt {
 				.get_mut(window)
 				.map(|object| &mut object.window.regions.timer),
 			TimerAt::Window(window, at) => {
-				use crate::controls::Control;
-				use crate::main_screen::{MainGui, MainScreen, MapMessage};
-				use crate::text_field::TextField;
+				use crate::controls::BaseButton;
+				use crate::main_screen::{Console, ConsoleMessage, GameInterface};
+				use crate::text_field::EditBox;
 				use crate::windows::{ClassId, Part};
 				let object = cx.ui.windows.get_mut(window)?;
 				let class = object.class.id();
-				let message = at.wrapping_sub(MainScreen::MAP_MESSAGES_OFFSET);
+				let message = at.wrapping_sub(Console::MAP_MESSAGES_OFFSET);
 				match (class, at) {
-					(ClassId::MainScreen, MainScreen::CLICK_TIMER_OFFSET) => {
-						Some(&mut cx.ui.windows.part_mut::<MainScreen>(window).click_timer)
+					(ClassId::Console, Console::CLICK_TIMER_OFFSET) => {
+						Some(&mut cx.ui.windows.part_mut::<Console>(window).click_timer)
 					}
-					(ClassId::MainScreen, MainScreen::HOLD_TIMER_OFFSET) => {
-						Some(&mut cx.ui.windows.part_mut::<MainScreen>(window).hold_timer)
+					(ClassId::Console, Console::HOLD_TIMER_OFFSET) => {
+						Some(&mut cx.ui.windows.part_mut::<Console>(window).hold_timer)
 					}
-					(ClassId::MainScreen, MainScreen::TURN_TIMER_OFFSET) => {
-						Some(&mut cx.ui.windows.part_mut::<MainScreen>(window).turn_timer)
+					(ClassId::Console, Console::TURN_TIMER_OFFSET) => {
+						Some(&mut cx.ui.windows.part_mut::<Console>(window).turn_timer)
 					}
-					(ClassId::MainScreen, _)
-						if message < 50 * MapMessage::SIZE
-							&& message % MapMessage::SIZE == MapMessage::TIMER_OFFSET =>
+					(ClassId::Console, _)
+						if message < 50 * ConsoleMessage::SIZE
+							&& message % ConsoleMessage::SIZE == ConsoleMessage::TIMER_OFFSET =>
 					{
-						let k = (message / MapMessage::SIZE) as usize;
+						let k = (message / ConsoleMessage::SIZE) as usize;
 						Some(
-							&mut cx.ui.windows.part_mut::<MainScreen>(window).map_messages[k].timer,
+							&mut cx.ui.windows.part_mut::<Console>(window).console_messages[k]
+								.timer,
 						)
 					}
-					(ClassId::MainGui, MainGui::TIMER_OFFSET) => {
-						Some(&mut cx.ui.windows.part_mut::<MainGui>(window).timer)
+					(ClassId::GameInterface, GameInterface::TIMER_OFFSET) => {
+						Some(&mut cx.ui.windows.part_mut::<GameInterface>(window).timer)
 					}
-					(ClassId::MainGui, MainGui::SECOND_TIMER_OFFSET) => {
-						Some(&mut cx.ui.windows.part_mut::<MainGui>(window).second_timer)
+					(ClassId::GameInterface, GameInterface::SECOND_TIMER_OFFSET) => {
+						Some(&mut cx.ui.windows.part_mut::<GameInterface>(window).second_timer)
 					}
-					(ClassId::DebugWindow, 0x598) => Some(
+					(ClassId::MultiDebug, 0x598) => Some(
 						&mut cx
 							.ui
 							.windows
-							.part_mut::<crate::engine::window::DebugWindow>(window)
+							.part_mut::<crate::engine::window::MultiDebug>(window)
 							.timer,
 					),
-					(_, Control::HOVER_TIMER_AT) if Control::of(&object.class).is_some() => {
-						Some(&mut cx.ui.windows.part_mut::<Control>(window).hover_timer)
+					(_, BaseButton::HOVER_TIMER_AT) if BaseButton::of(&object.class).is_some() => {
+						Some(&mut cx.ui.windows.part_mut::<BaseButton>(window).hover_timer)
 					}
-					(_, Control::REPEAT_TIMER_AT) if Control::of(&object.class).is_some() => {
-						Some(&mut cx.ui.windows.part_mut::<Control>(window).repeat_timer)
+					(_, BaseButton::REPEAT_TIMER_AT) if BaseButton::of(&object.class).is_some() => {
+						Some(&mut cx.ui.windows.part_mut::<BaseButton>(window).repeat_timer)
 					}
-					(crate::windows::ClassId::TextField, TextField::BLINK_TIMER_AT) => {
-						Some(&mut cx.ui.windows.part_mut::<TextField>(window).blink_timer)
+					(crate::windows::ClassId::EditBox, EditBox::BLINK_TIMER_AT) => {
+						Some(&mut cx.ui.windows.part_mut::<EditBox>(window).blink_timer)
 					}
-					(crate::windows::ClassId::NoticePopup, 0x26b4) => Some(
+					(crate::windows::ClassId::AdvisorMessagePopup, 0x26b4) => Some(
 						&mut cx
 							.ui
 							.windows
-							.part_mut::<crate::game_popup::NoticePopup>(window)
+							.part_mut::<crate::game_popup::AdvisorMessagePopup>(window)
 							.timer,
 					),
 					// The diplomacy screen's boxes' hover timer (its 0x13e0,
 					// the table's timer at 0x20).
 					(
-						crate::windows::ClassId::DiplomacyForm,
-						crate::diplomacy_form::DiplomacyForm::BOXES_TIMER_AT,
+						crate::windows::ClassId::DiplomacyWindow,
+						crate::diplomacy_form::DiplomacyWindow::BOXES_TIMER_AT,
 					) => Some(
 						&mut cx
 							.ui
 							.windows
-							.part_mut::<crate::diplomacy_form::DiplomacyForm>(window)
+							.part_mut::<crate::diplomacy_form::DiplomacyWindow>(window)
 							.boxes
 							.timer,
 					),
@@ -167,7 +168,7 @@ impl TimerAt {
 					// timer at 0x20).
 					(_, 0x1f3c)
 						if cx.ui.windows.get(window).is_some_and(|object| {
-							<crate::popup::Popup as crate::windows::Part>::of(&object.class)
+							<crate::popup::BasePopup as crate::windows::Part>::of(&object.class)
 								.is_some()
 						}) =>
 					{
@@ -175,7 +176,7 @@ impl TimerAt {
 							&mut cx
 								.ui
 								.windows
-								.part_mut::<crate::popup::Popup>(window)
+								.part_mut::<crate::popup::BasePopup>(window)
 								.table
 								.timer,
 						)
@@ -190,17 +191,17 @@ impl TimerAt {
 /// A timer's callback of one argument dispatched to its function.
 fn call_timer_callback(cx: &mut UiCx<'_>, callback: TimerCallback, argument: Word) {
 	match callback {
-		TimerCallback::TextFieldBlink => {
-			crate::controls::edit_field::text_field_blink(cx, argument);
+		TimerCallback::EditBoxBlink => {
+			crate::controls::edit_field::caret_callback(cx, argument);
 		}
-		TimerCallback::MapMessageFirstSecond => {
-			crate::main::map_messages::map_message_first_second(cx, argument);
+		TimerCallback::ConsoleMessageThawCallbackDaemon => {
+			crate::main::map_messages::console_message_thaw_callback_daemon(cx, argument);
 		}
-		TimerCallback::MapMessageTimeRestart => {
-			crate::main::map_messages::map_message_time_restart(cx, argument);
+		TimerCallback::ConsoleMessageDelayCallbackDaemon => {
+			crate::main::map_messages::console_message_delay_callback_daemon(cx, argument);
 		}
-		TimerCallback::MainScreenTimerTick => {
-			crate::main::main_screen_slots::main_screen_timer_tick(cx, argument);
+		TimerCallback::ConsoleTimerTick => {
+			crate::main::main_screen_slots::console_timer_tick(cx, argument);
 		}
 		TimerCallback::InputTick => {
 			crate::main::main_screen_view::input_tick(cx);
@@ -211,17 +212,19 @@ fn call_timer_callback(cx: &mut UiCx<'_>, callback: TimerCallback, argument: Wor
 /// A timer's method of two arguments dispatched to its function.
 fn call_timer_method(cx: &mut UiCx<'_>, method: TimerMethod, first: Word, second: Word) -> u32 {
 	match method {
-		TimerMethod::ButtonTimer => crate::controls::button_input::button_timer(cx, first, second),
-		TimerMethod::MainScreenHoldTimer => {
-			crate::main::main_screen_mouse::main_screen_hold_timer(cx, first, second);
+		TimerMethod::ButtonTimerCallbackDaemon => {
+			crate::controls::button_input::button_timer_callback_daemon(cx, first, second)
+		}
+		TimerMethod::ConsoleHoldTimer => {
+			crate::main::main_screen_mouse::console_hold_timer(cx, first, second);
 			0
 		}
-		TimerMethod::MainScreenClickTimer => {
-			crate::main::main_screen_mouse::main_screen_click_timer(cx, first, second);
+		TimerMethod::ConsoleClickTimer => {
+			crate::main::main_screen_mouse::console_click_timer(cx, first, second);
 			0
 		}
-		TimerMethod::RegionMapTimer => {
-			crate::map::regions::region_map_timer(cx, first, second);
+		TimerMethod::SpotTimer => {
+			crate::map::regions::spot_timer_callback(cx, first, second);
 			0
 		}
 	}
@@ -230,10 +233,10 @@ fn call_timer_method(cx: &mut UiCx<'_>, method: TimerMethod, first: Word, second
 impl Game for UiCx<'_> {
 	/// The window's procedure: jgl's, which gives the events to this sink.
 	fn window_event(&mut self, event: &Event) {
-		civ3_jgl::graphsy_window::handle(self, event);
+		civ3_jgl::graphsy_window::window_proc(self, event);
 	}
 
-	/// The game's close handler (`crate::state::window_close`'s), which is
+	/// The game's close handler (`crate::state::window_hide`'s), which is
 	/// always set.
 	fn has_close_handler(&self) -> bool {
 		true
@@ -310,22 +313,24 @@ impl EventSink for UiCx<'_> {
 	/// handled once it is back in its place, made: every present reads it.
 	fn make_surface(
 		&mut self,
-		surface: EngineSurfaceId,
+		surface: EngineBufferId,
 		width: i32,
 		height: i32,
 		bits: i32,
 		flags: u32,
 	) -> u32 {
-		let surface: SurfaceRef = surface.cast();
+		let surface: BufferRef = surface.cast();
 		self.with_surface(SurfaceAt::Engine(surface), |calls, s| {
 			s.make(calls, width, height, bits, flags)
 		})
 	}
 
 	/// The screen surface's slot 0x08 (graphsy's Shutdown releases it).
-	fn release_surface(&mut self, surface: EngineSurfaceId) -> u32 {
-		let surface: SurfaceRef = surface.cast();
-		self.with_surface(SurfaceAt::Engine(surface), |calls, s| s.release(calls.es()))
+	fn release_surface(&mut self, surface: EngineBufferId) -> u32 {
+		let surface: BufferRef = surface.cast();
+		self.with_surface(SurfaceAt::Engine(surface), |calls, s| {
+			s.close_buffer(calls.es())
+		})
 	}
 
 	/// (`civ3_engine::engine_classes`) `set_size`.
@@ -409,12 +414,12 @@ impl EventSink for UiCx<'_> {
 
 impl TimerSink for UiCx<'_> {
 	/// The ticks already posted handled through the context.
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
 		timer_flush_messages(graphics, self);
 	}
 }
 
-impl SurfaceOwner for UiCx<'_> {
+impl BufferOwner for UiCx<'_> {
 	fn es(&mut self) -> &mut EngineState {
 		self.es
 	}
@@ -425,7 +430,7 @@ impl SurfaceOwner for UiCx<'_> {
 	fn resize(
 		&mut self,
 		window: WindowId,
-		surface: &mut Surface,
+		surface: &mut Buffer,
 		width: i32,
 		height: i32,
 		client: u32,
@@ -433,12 +438,12 @@ impl SurfaceOwner for UiCx<'_> {
 	) -> u32 {
 		std::mem::swap(
 			surface,
-			&mut self.ui.windows.part_mut::<Form>(window).surface,
+			&mut self.ui.windows.part_mut::<GraphicWindow>(window).surface,
 		);
 		let result = dispatch::resize(self, window, width, height, client, bits);
 		std::mem::swap(
 			surface,
-			&mut self.ui.windows.part_mut::<Form>(window).surface,
+			&mut self.ui.windows.part_mut::<GraphicWindow>(window).surface,
 		);
 		result
 	}
@@ -447,17 +452,17 @@ impl SurfaceOwner for UiCx<'_> {
 /// The after-key hook, which follows a press or a key (whose own
 /// callbacks nothing sets): its answer, or 0 without one.
 fn press_hooks(cx: &mut UiCx<'_>) -> u32 {
-	match cx.ui.ui_defaults.after_key {
+	match cx.ui.window_system.global_input_hook {
 		Some(after) => after.call(cx),
 		None => 0,
 	}
 }
 
 impl Window {
-	/// drag(x, y), of the window that ui_defaults+0x58 drags: the move's,
+	/// drag(x, y), of the window that window_system+0x58 drags: the move's,
 	/// which jumps to it with its own arguments. The drag of the window's
 	/// frame on to the pointer's (x, y) (turned into the window's
-	/// coordinates in place), from the point ui_defaults+0x5c had: its
+	/// coordinates in place), from the point window_system+0x5c had: its
 	/// caption (2) moves it; an edge or corner (10 to 17) resizes its outer
 	/// rectangle, no smaller than its frame's minimums, and resizes its
 	/// routing root (slot 0xc) to it, the drag's point following the right
@@ -471,9 +476,9 @@ impl Window {
 		} else {
 			Window::from_screen(cx, id, &mut x, &mut y);
 		}
-		let state = &cx.ui.ui_defaults;
-		let dx = x - state.drag_x;
-		let dy = y - state.drag_y;
+		let state = &cx.ui.window_system;
+		let dx = x - state.tracking_x;
+		let dy = y - state.tracking_y;
 		if dx == 0 && dy == 0 {
 			return 0;
 		}
@@ -505,7 +510,7 @@ impl Window {
 			rect
 		};
 		let before = invalidated(cx);
-		let hit = cx.ui.ui_defaults.drag_hit;
+		let hit = cx.ui.window_system.tracking_type;
 		if hit != 2 && !(10..=17).contains(&hit) {
 			return hit - 2;
 		}
@@ -521,8 +526,8 @@ impl Window {
 			w.bottom = e[B];
 		};
 		let mut edges = read(cx.ui.windows.window(id));
-		let mut drag_x = cx.ui.ui_defaults.drag_x;
-		let mut drag_y = cx.ui.ui_defaults.drag_y;
+		let mut drag_x = cx.ui.window_system.tracking_x;
+		let mut drag_y = cx.ui.window_system.tracking_y;
 		// The outer rectangle no narrower or shorter than the minimums,
 		// moving the edge the drag holds; where that is the right or bottom
 		// one, the drag's point follows it.
@@ -667,8 +672,8 @@ impl Window {
 			_ => unreachable!("the drag's part was checked"),
 		};
 		write(cx.ui.windows.window_mut(id), edges);
-		cx.ui.ui_defaults.drag_x = drag_x;
-		cx.ui.ui_defaults.drag_y = drag_y;
+		cx.ui.window_system.tracking_x = drag_x;
+		cx.ui.window_system.tracking_y = drag_y;
 		if resized {
 			let root = cx.ui.windows.window(id).routing_root;
 			let root = root.expect("a window has its drawing owner");
@@ -684,10 +689,10 @@ impl Window {
 		}
 		let clip = cx.ui.windows.window(id).clip_area;
 		Window::update_clip(cx, id, clip);
-		cx.ui.ui_defaults.presenting = 1;
+		cx.ui.window_system.animation_mode = 1;
 		windows_redraw(cx, Some(&mut redrawn));
 		window_present_rectangle(cx, Some(&redrawn));
-		cx.ui.ui_defaults.presenting = 0;
+		cx.ui.window_system.animation_mode = 0;
 		0
 	}
 }
@@ -705,15 +710,15 @@ pub fn paint_rect(cx: &mut UiCx<'_>, rect: &mut Rect) {
 /// edges (10, 11, 12, 15) half its frame's top wide, then the caption, and
 /// otherwise no part of it (0).
 pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
-	let Some(host) = cx.ui.window_host else {
+	let Some(host) = cx.ui.main_window else {
 		return 1;
 	};
-	if cx.ui.ui_defaults.drag_window.is_some()
+	if cx.ui.window_system.tracking_window.is_some()
 		|| cx.ui.windows.window(host).style & Window::CHILD == 0
 	{
 		return 1;
 	}
-	let bounds = Graphsy::window_rect().unwrap_or_default();
+	let bounds = JglSystem::window_rect().unwrap_or_default();
 	let x = screen_x - bounds.left;
 	let y = screen_y - bounds.top;
 	let w = cx.ui.windows.window(host);
@@ -759,38 +764,43 @@ fn can_pan_map(cx: &mut UiCx<'_>) -> bool {
 		|| cx.gs.quit_game != 0
 		|| cx.ui.main_menu_shown != 0
 		|| cx.ui.keys_off != 0
-		|| cx.ui.ui_defaults.modal_count != 0
+		|| cx.ui.window_system.modal_count != 0
 		|| cx.ui.engine_pump_mask != 0
 	{
 		return false;
 	}
-	let screen = cx.ui.main_screen.id;
-	let city_form = cx.ui.city_form.id;
+	let screen = cx.ui.console.id;
+	let city_form = cx.ui.city_management.id;
 	engine_input_target(cx) == Some(screen)
 		&& Window::shown(cx, city_form) == 0
-		&& cx.ui.windows.part::<CityForm>(city_form).is_open == 0
-		&& cx.ui.windows.part::<MainScreen>(screen).turn_waiting != 0
+		&& cx
+			.ui
+			.windows
+			.part::<CityManagementWindow>(city_form)
+			.is_open
+			== 0
+		&& cx.ui.windows.part::<Console>(screen).turn_waiting != 0
 }
 
 pub fn map_pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> u32 {
 	if (dx == 0 && dy == 0) || !can_pan_map(cx) {
 		return 0;
 	}
-	let screen = cx.ui.main_screen.id;
+	let screen = cx.ui.console.id;
 	let (old_x, old_y) = {
-		let s = cx.ui.windows.part::<MainScreen>(screen);
+		let s = cx.ui.windows.part::<Console>(screen);
 		(s.scroll_x, s.scroll_y)
 	};
-	MainScreen::scroll_to(cx, screen, old_x + dx, old_y + dy, 0);
+	Console::set_scroll_position(cx, screen, old_x + dx, old_y + dy, 0);
 	let (moved, idle_animator) = {
-		let s = cx.ui.windows.part::<MainScreen>(screen);
+		let s = cx.ui.windows.part::<Console>(screen);
 		(
 			s.scroll_x != old_x || s.scroll_y != old_y,
-			s.animator.moving_count <= 0 && s.animator.animating == 0,
+			s.render.moving_count <= 0 && s.render.animating == 0,
 		)
 	};
 	if moved && idle_animator {
-		Animator::run(cx);
+		ConsoleRender::update_states(cx);
 	}
 	0
 }
@@ -799,10 +809,10 @@ pub fn map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> u32 {
 	if !can_pan_map(cx) {
 		return 0;
 	}
-	let screen = cx.ui.main_screen.id;
+	let screen = cx.ui.console.id;
 	let idle_animator = {
-		let s = cx.ui.windows.part::<MainScreen>(screen);
-		s.animator.moving_count <= 0 && s.animator.animating == 0
+		let s = cx.ui.windows.part::<Console>(screen);
+		s.render.moving_count <= 0 && s.render.animating == 0
 	};
 	if !idle_animator {
 		return 0;
@@ -811,16 +821,16 @@ pub fn map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> u32 {
 	if cx.gs.scenario.map_zoomed == want_zoomed {
 		return 0;
 	}
-	MainScreen::toggle_zoom(cx, screen);
-	Animator::run(cx);
+	Console::toggle_zoom(cx, screen);
+	ConsoleRender::update_states(cx);
 	0
 }
 
 pub fn middle_down(cx: &mut UiCx<'_>, x: i32, y: i32) -> u32 {
 	let (mut wx, mut wy) = (x, y);
 	let window = window_at_pointer(cx, &mut wx, &mut wy);
-	if window == Some(cx.ui.main_screen.id)
-		&& cx.ui.ui_defaults.pointer_in_frame == 0
+	if window == Some(cx.ui.console.id)
+		&& cx.ui.window_system.mouse_nonclient == 0
 		&& can_pan_map(cx)
 	{
 		cx.ui.map_pan_drag = Some((x, y));
@@ -841,10 +851,10 @@ pub fn wheel(cx: &mut UiCx<'_>, delta: i32, mut x: i32, mut y: i32) -> u32 {
 	let Some(window) = window else {
 		return 0;
 	};
-	if cx.ui.ui_defaults.pointer_in_frame != 0 {
+	if cx.ui.window_system.mouse_nonclient != 0 {
 		return 0;
 	}
-	dispatch::input_wheel(cx, window, delta, x, y)
+	dispatch::on_mouse_wheel(cx, window, delta, x, y)
 }
 
 /// A drag continues, otherwise the old window sees the pointer leave and
@@ -857,7 +867,7 @@ pub fn mouse_move(cx: &mut UiCx<'_>, original_x: i32, original_y: i32) -> u32 {
 		}
 		cx.ui.map_pan_drag = None;
 	}
-	if let Some(dragged) = cx.ui.ui_defaults.drag_window {
+	if let Some(dragged) = cx.ui.window_system.tracking_window {
 		return Window::drag(cx, dragged, original_x, original_y);
 	}
 	let (mut x, mut y) = (original_x, original_y);
@@ -866,55 +876,55 @@ pub fn mouse_move(cx: &mut UiCx<'_>, original_x: i32, original_y: i32) -> u32 {
 	let Some(window) = window else {
 		return 0;
 	};
-	if let Some(last) = cx.ui.ui_defaults.moved_over
+	if let Some(last) = cx.ui.window_system.last_mouse_move
 		&& window != last
 	{
-		let holder = cx.ui.ui_defaults.input_holder;
+		let holder = cx.ui.window_system.mouse_capture;
 		if holder.is_none() || holder == Some(last) {
-			dispatch::input_leave(cx, last, x, y);
-			let moved_over = cx.ui.ui_defaults.moved_over;
-			region_map_hide_tip(cx, moved_over.expect("the window left"));
+			dispatch::on_mouse_leave(cx, last, x, y);
+			let moved_over = cx.ui.window_system.last_mouse_move;
+			spot_hide_tip(cx, moved_over.expect("the window left"));
 		}
 	}
-	cx.ui.ui_defaults.moved_over = Some(window);
-	let in_frame = cx.ui.ui_defaults.pointer_in_frame;
-	dispatch::input_move(cx, window, x, y, in_frame)
+	cx.ui.window_system.last_mouse_move = Some(window);
+	let in_frame = cx.ui.window_system.mouse_nonclient;
+	dispatch::on_mouse_move_with_flags(cx, window, x, y, in_frame)
 }
 
 /// A caption or edge hit starts a drag; other presses go to the window.
 pub fn left_down(cx: &mut UiCx<'_>, twice: u32, mut x: i32, mut y: i32) -> u32 {
 	if let Some(window) = window_at_pointer(cx, &mut x, &mut y) {
-		let host = Some(window) == cx.ui.window_host;
-		let on_frame = cx.ui.ui_defaults.pointer_in_frame != 0;
+		let host = Some(window) == cx.ui.main_window;
+		let on_frame = cx.ui.window_system.mouse_nonclient != 0;
 		if !(host && on_frame) {
 			if (on_frame || cx.ui.windows.window(window).flags & 0x4000000 != 0) && x >= 0 && y >= 0
 			{
-				let hit = dispatch::hit_frame(cx, window, x, y);
+				let hit = dispatch::on_nc_hit_test(cx, window, x, y);
 				if hit != 0 {
 					Window::register_window(cx, window);
 					if hit == 2 || (hit > 9 && hit <= 17) {
-						let state = &mut cx.ui.ui_defaults;
-						state.drag_hit = hit as u32;
-						state.drag_window = Some(window);
-						state.drag_x = x;
-						state.drag_y = y;
+						let state = &mut cx.ui.window_system;
+						state.tracking_type = hit as u32;
+						state.tracking_window = Some(window);
+						state.tracking_x = x;
+						state.tracking_y = y;
 						return 0;
 					}
 				}
 			}
-			let in_frame = cx.ui.ui_defaults.pointer_in_frame;
-			dispatch::input_left_down(cx, window, twice, x, y, in_frame);
+			let in_frame = cx.ui.window_system.mouse_nonclient;
+			dispatch::on_left_button_down(cx, window, twice, x, y, in_frame);
 		}
 	}
 	press_hooks(cx)
 }
 
 pub fn left_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
-	cx.ui.ui_defaults.drag_window = None;
+	cx.ui.window_system.tracking_window = None;
 	match window_at_pointer(cx, &mut x, &mut y) {
 		Some(window) => {
-			let in_frame = cx.ui.ui_defaults.pointer_in_frame;
-			dispatch::input_left_up(cx, window, x, y, in_frame)
+			let in_frame = cx.ui.window_system.mouse_nonclient;
+			dispatch::on_left_button_up(cx, window, x, y, in_frame)
 		}
 		None => 0,
 	}
@@ -922,18 +932,18 @@ pub fn left_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
 
 pub fn right_down(cx: &mut UiCx<'_>, twice: u32, mut x: i32, mut y: i32) -> u32 {
 	if let Some(window) = window_at_pointer(cx, &mut x, &mut y) {
-		let in_frame = cx.ui.ui_defaults.pointer_in_frame;
-		dispatch::input_right_down(cx, window, twice, x, y, in_frame);
+		let in_frame = cx.ui.window_system.mouse_nonclient;
+		dispatch::on_right_button_down(cx, window, twice, x, y, in_frame);
 	}
 	press_hooks(cx)
 }
 
 pub fn right_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
-	cx.ui.ui_defaults.drag_window = None;
+	cx.ui.window_system.tracking_window = None;
 	match window_at_pointer(cx, &mut x, &mut y) {
 		Some(window) => {
-			let in_frame = cx.ui.ui_defaults.pointer_in_frame;
-			dispatch::input_right_up(cx, window, x, y, in_frame)
+			let in_frame = cx.ui.window_system.mouse_nonclient;
+			dispatch::on_right_button_up(cx, window, x, y, in_frame)
 		}
 		None => 0,
 	}
@@ -941,7 +951,7 @@ pub fn right_up(cx: &mut UiCx<'_>, mut x: i32, mut y: i32) -> u32 {
 
 /// size(cx, cy): the screen object's resize, where there is one.
 pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) {
-	if let Some(screen) = cx.ui.window_host {
+	if let Some(screen) = cx.ui.main_window {
 		dispatch::resize(cx, screen, width, height, 0, 0);
 	}
 }
@@ -959,7 +969,7 @@ pub fn key(cx: &mut UiCx<'_>, mut key: u32, down: u32) -> u32 {
 		key |= ALT_BIT;
 	}
 	if let Some(window) = engine_input_target(cx) {
-		dispatch::input_key(cx, window, key, down);
+		dispatch::on_key(cx, window, key, down);
 	}
 	press_hooks(cx)
 }
@@ -967,18 +977,18 @@ pub fn key(cx: &mut UiCx<'_>, mut key: u32, down: u32) -> u32 {
 /// char(ch): to the window that takes input.
 pub fn character(cx: &mut UiCx<'_>, character: u32) -> u32 {
 	match engine_input_target(cx) {
-		Some(window) => dispatch::input_character(cx, window, character),
+		Some(window) => dispatch::on_char(cx, window, character),
 		None => 0,
 	}
 }
 
 /// The mouse clip follows activation while a window holds capture.
 pub fn activate(cx: &mut UiCx<'_>, active: u32) -> u32 {
-	let captured = cx.ui.window_captured;
+	let captured = cx.ui.mouse_confines_window;
 	if active == 0 {
 		cx.ui.map_pan_drag = None;
-		cx.ui.ui_defaults.hovered_window = None;
-		cx.ui.ui_defaults.secondary_hovered_window = None;
+		cx.ui.window_system.internal_capture = None;
+		cx.ui.window_system.nc_internal_capture = None;
 		return match captured {
 			Some(_) => u32::from(input::confine_cursor(false)),
 			None => 0,
@@ -986,9 +996,9 @@ pub fn activate(cx: &mut UiCx<'_>, active: u32) -> u32 {
 	}
 	match captured {
 		Some(captured) => {
-			let mut bounds = cx.ui.window_capture_state;
-			let result = Window::capture(cx, captured, Some(&mut bounds));
-			cx.ui.window_capture_state = bounds;
+			let mut bounds = cx.ui.mouse_confines_rect;
+			let result = Window::set_mouse_confines(cx, captured, Some(&mut bounds));
+			cx.ui.mouse_confines_rect = bounds;
 			result
 		}
 		None => 0,
@@ -1082,7 +1092,7 @@ pub fn set_timer(
 }
 
 /// The timer at `at` stopped, the ticks its stop flushes handled after it.
-fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<GraphsyRef>) {
+fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<JglSystemRef>) {
 	let mut held = HeldFlushes::default();
 	let timer = at.timer_mut(cx).expect("the timer just found");
 	timer.stop(graphics, &mut held);
@@ -1093,10 +1103,10 @@ fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<GraphsyRef>) {
 
 /// The flushes of a timer's stop, held back until the stop is done.
 #[derive(Default)]
-struct HeldFlushes(Vec<Option<GraphsyRef>>);
+struct HeldFlushes(Vec<Option<JglSystemRef>>);
 
 impl TimerSink for HeldFlushes {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
 		self.0.push(graphics);
 	}
 }

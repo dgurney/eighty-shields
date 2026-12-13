@@ -16,7 +16,7 @@ use crate::tile::{MapBuilding, MapBuildingRef};
 
 // The items' identities.
 /// 0x00669058
-pub const LIST_ITEM_VTABLE: Vtable = vtable!(LIST_ITEM_VTABLE);
+pub const TRASH_ITEM_VTABLE: Vtable = vtable!(TRASH_ITEM_VTABLE);
 /// 0x00668fa0
 pub const CITY_BASE_ITEM_VTABLE: Vtable = vtable!(CITY_BASE_ITEM_VTABLE);
 /// 0x0066dc70
@@ -42,37 +42,38 @@ pub const VICTORY_LOCATION_ITEM_VTABLE: Vtable = vtable!(VICTORY_LOCATION_ITEM_V
 
 // The lists' identities.
 /// 0x00669040
-pub const CITIZENS_LIST_VTABLE: Vtable = vtable!(CITIZENS_LIST_VTABLE);
+pub const CITIZEN_TRASH_ARRAY_VTABLE: Vtable = vtable!(CITIZEN_TRASH_ARRAY_VTABLE);
 /// 0x0066a668
-pub const LANDMASS_LIST_VTABLE: Vtable = vtable!(LANDMASS_LIST_VTABLE);
+pub const CONTINENT_TRASH_ARRAY_VTABLE: Vtable = vtable!(CONTINENT_TRASH_ARRAY_VTABLE);
 /// 0x0066cad0
-pub const CITY_ID_LIST_VTABLE: Vtable = vtable!(CITY_ID_LIST_VTABLE);
+pub const CITY_TRASH_ARRAY_VTABLE: Vtable = vtable!(CITY_TRASH_ARRAY_VTABLE);
 /// 0x0066cad4
-pub const COLONY_ID_LIST_VTABLE: Vtable = vtable!(COLONY_ID_LIST_VTABLE);
+pub const COLONY_TRASH_ARRAY_VTABLE: Vtable = vtable!(COLONY_TRASH_ARRAY_VTABLE);
 /// 0x0066cad8
-pub const AIRBASE_ID_LIST_VTABLE: Vtable = vtable!(AIRBASE_ID_LIST_VTABLE);
+pub const AIRBASE_TRASH_ARRAY_VTABLE: Vtable = vtable!(AIRBASE_TRASH_ARRAY_VTABLE);
 /// 0x0066cadc
-pub const RADAR_TOWER_ID_LIST_VTABLE: Vtable = vtable!(RADAR_TOWER_ID_LIST_VTABLE);
+pub const RADAR_TOWER_TRASH_ARRAY_VTABLE: Vtable = vtable!(RADAR_TOWER_TRASH_ARRAY_VTABLE);
 /// 0x0066cae0
-pub const OUTPOST_ID_LIST_VTABLE: Vtable = vtable!(OUTPOST_ID_LIST_VTABLE);
+pub const OUTPOST_TRASH_ARRAY_VTABLE: Vtable = vtable!(OUTPOST_TRASH_ARRAY_VTABLE);
 /// 0x0066cae4
-pub const VICTORY_LOCATION_ID_LIST_VTABLE: Vtable = vtable!(VICTORY_LOCATION_ID_LIST_VTABLE);
+pub const VICTORY_LOCATION_TRASH_ARRAY_VTABLE: Vtable =
+	vtable!(VICTORY_LOCATION_TRASH_ARRAY_VTABLE);
 /// 0x0066cae8
-pub const UNIT_ID_LIST_VTABLE: Vtable = vtable!(UNIT_ID_LIST_VTABLE);
+pub const UNIT_TRASH_ARRAY_VTABLE: Vtable = vtable!(UNIT_TRASH_ARRAY_VTABLE);
 /// 0x0066f8e0
 pub const DEFERRED_DELETIONS_VTABLE: Vtable = vtable!(DEFERRED_DELETIONS_VTABLE);
 /// 0x00666ac4
-pub const TRIPLE_NODE_VTABLE: Vtable = vtable!(TRIPLE_NODE_VTABLE);
+pub const OFFER_NODE_VTABLE: Vtable = vtable!(OFFER_NODE_VTABLE);
 /// 0x00666ac0
-pub const TRIPLE_LIST_VTABLE: Vtable = vtable!(TRIPLE_LIST_VTABLE);
+pub const OFFER_LIST_VTABLE: Vtable = vtable!(OFFER_LIST_VTABLE);
 /// 0x00666b34
 pub const UNIT_ID_NODE_VTABLE: Vtable = vtable!(UNIT_ID_NODE_VTABLE);
 /// 0x00666b2c
 pub const UNIT_IDS_VTABLE: Vtable = vtable!(UNIT_IDS_VTABLE);
 /// 0x00666b30
-pub const RING_VTABLE: Vtable = vtable!(RING_VTABLE);
+pub const TECH_QUEUE_VTABLE: Vtable = vtable!(TECH_QUEUE_VTABLE);
 /// 0x0066d4fc
-pub const HISTORY_TURN_VTABLE: Vtable = vtable!(HISTORY_TURN_VTABLE);
+pub const HISTOGRAPH_ITEM_VTABLE: Vtable = vtable!(HISTOGRAPH_ITEM_VTABLE);
 /// 0x0066caec
 pub const TILE_UNITS_VTABLE: Vtable = vtable!(TILE_UNITS_VTABLE);
 /// 0x0066cc14
@@ -101,7 +102,7 @@ pub fn player_hash_base_bucket_for() -> ! {
 	vtable_purecall_trap("player_hash_base_vtable", 0x18, "_purecall")
 }
 
-/// The nodes of a list that owns them (a TripleList's, a UnitIdList's, the
+/// The nodes of a list that owns them (an OfferList's, a UnitIdList's, the
 /// history's turns, the network queue's): the original's heap blocks that
 /// only their list points to, kept with the list. It is not one of the
 /// original's fields: it takes no bytes of the list's layout, the value

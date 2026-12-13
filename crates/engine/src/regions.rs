@@ -3,7 +3,7 @@
 
 use civ3_base::{Fields, Handle, Vtable};
 
-use crate::drawing::DrawingFontRef;
+use crate::drawing::FontRef;
 use crate::timer::EngineTimer;
 
 pub type UiRect = civ3_jgl::rect::Rect;
@@ -15,7 +15,7 @@ pub enum WindowObject {}
 pub type WindowId = Handle<WindowObject>;
 
 #[derive(Fields, Clone, Debug, Default)]
-pub struct RegionEntry {
+pub struct HotSpot {
 	pub vtable: Vtable,
 	/// 0x04, right and bottom excluded
 	pub rect: UiRect,
@@ -29,7 +29,7 @@ pub struct RegionEntry {
 }
 
 #[derive(Fields, Clone, Debug, Default)]
-pub struct RegionMap {
+pub struct Spot {
 	pub vtable: Vtable,
 	/// 0x04
 	pub hover_id: i32,
@@ -39,9 +39,9 @@ pub struct RegionMap {
 	pub owner: Option<WindowId>,
 	/// 0x10, the tooltips', or 0 for the default
 	#[hash(skip)]
-	pub font: Option<DrawingFontRef>,
-	/// 0x14
-	pub unused_14: u32,
+	pub font: Option<FontRef>,
+	/// 0x14. Cleared by `Spot::Spot` and `Spot::shutdown`.
+	pub reserved: u32,
 	/// 0x18
 	pub color: i32,
 	/// 0x1c
@@ -51,7 +51,7 @@ pub struct RegionMap {
 	pub timer: EngineTimer,
 	/// 0x50
 	#[hash(skip)]
-	pub entries: Option<Vec<RegionEntry>>,
+	pub entries: Option<Vec<HotSpot>>,
 	/// 0x54, grows by ten
 	pub capacity: i32,
 	/// 0x58

@@ -5,7 +5,7 @@
 use civ3_base::{Fields, Vtable};
 
 #[derive(Fields, Clone, Copy, Default, PartialEq, Debug)]
-pub struct PathFinder {
+pub struct TargetFinder {
 	pub vtable: Vtable,
 	/// 0x04, the searching unit's id
 	pub unit: i32,
@@ -17,18 +17,18 @@ pub struct PathFinder {
 	pub y: i32,
 	/// 0x14, the searching player
 	pub player: i32,
-	/// 0x18, the ability PathFinder::with_ability requires
+	/// 0x18, the ability TargetFinder::with_ability requires
 	pub ability: i32,
-	/// 0x1c, the flags PathFinder::with_improvement requires
+	/// 0x1c, the flags TargetFinder::with_improvement requires
 	pub improvement_flags: u32,
-	/// 0x20, PathFinder::Kind
+	/// 0x20, TargetFinder::Kind
 	pub kinds: u32,
-	/// 0x24, PathFinder::Relation
+	/// 0x24, TargetFinder::Relation
 	pub relations: u32,
 }
 
-impl PathFinder {
-	// PathFinder::Kind
+impl TargetFinder {
+	// TargetFinder::Kind
 	pub const UNITS: u32 = 1;
 	pub const CITIES: u32 = 2;
 	pub const TILES: u32 = 4;
@@ -42,7 +42,7 @@ impl PathFinder {
 	pub const WITH_IMPROVEMENT: u32 = 0x1000;
 	pub const NO_CITY: u32 = 0x2000;
 
-	// PathFinder::Relation
+	// TargetFinder::Relation
 	pub const OWN: u32 = 1;
 	pub const AT_WAR: u32 = 2;
 	pub const AT_PEACE: u32 = 4;

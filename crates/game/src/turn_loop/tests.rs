@@ -6,20 +6,20 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use civ3_base::text::cstr;
 use civ3_engine::state::EngineState;
-use civ3_engine::text::text_fields::{prefs_value_init, text_reader_global_construct};
+use civ3_engine::text::text_fields::{prefs_line_cursor_init, text_reader_global_construct};
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
 use crate::engine::dataio::BlockOwner;
-use crate::game::{Date, Game};
-use crate::id_list::{IdList, ListItem};
+use crate::game::{Game, GameDate};
 use crate::map::Tile;
 use crate::prefs;
 use crate::state::{Cx, GameState, find_city};
 use crate::testing::{Headless, Lcg, files};
-use crate::turn_loop::{CULTURE_LEADER, mark_culture_leaders};
-use crate::tutorial::Tutorial;
+use crate::trash_array::{ListItem, TrashArray};
+use crate::turn_loop::{CULTURAL_CENTER, cultural_center_upkeep};
+use crate::tutorial::Civ3Tutorial;
 use crate::unit::Unit;
 
 const EXPECTED_PREFERENCE_READS: &str = include_str!("expected_preferences.txt");
@@ -83,7 +83,7 @@ fn append_setup_snapshot(out: &mut String, label: &str, gs: &GameState) {
 	text_field!("noun", quoted(n.noun.view()));
 	text_field!("adjective", quoted(n.adjective.view()));
 	field!("gender", n.gender);
-	field!("unknown_198", n.unknown_198);
+	field!("custom_leader_marker", n.custom_leader_marker);
 	field!("aridity", n.aridity);
 	field!("barbarian_activity", n.barbarian_activity);
 	field!("landmass", n.landmass);
@@ -117,23 +117,33 @@ fn turn_dates_follow_each_timescale_part() {
 	setup.time_units_per_turn = [50, 20, 5, 0, 0, 0, 0];
 
 	let cases = [
-		("years at the start", Date::YEARS, 0, (-4000, 0, 0)),
-		("years within the first part", Date::YEARS, 1, (-3950, 0, 0)),
+		("years at the start", GameDate::YEARS, 0, (-4000, 0, 0)),
+		(
+			"years within the first part",
+			GameDate::YEARS,
+			1,
+			(-3950, 0, 0),
+		),
 		(
 			"years within the second part",
-			Date::YEARS,
+			GameDate::YEARS,
 			4,
 			(-3860, 0, 0),
 		),
-		("years within the last part", Date::YEARS, 5, (-3840, 0, 0)),
-		("years after all parts", Date::YEARS, 7, (-3834, 0, 0)),
-		("months at the start", Date::MONTHS, 0, (-4000, 0, 0)),
-		("months cross a year", Date::MONTHS, 1, (-3996, 2, 0)),
-		("weeks cross a year", Date::WEEKS, 2, (-3999, 0, 48)),
+		(
+			"years within the last part",
+			GameDate::YEARS,
+			5,
+			(-3840, 0, 0),
+		),
+		("years after all parts", GameDate::YEARS, 7, (-3834, 0, 0)),
+		("months at the start", GameDate::MONTHS, 0, (-4000, 0, 0)),
+		("months cross a year", GameDate::MONTHS, 1, (-3996, 2, 0)),
+		("weeks cross a year", GameDate::WEEKS, 2, (-3999, 0, 48)),
 		("an unknown unit leaves the date", 3, 7, (-4000, 0, 0)),
 	];
 	for (name, unit, turn, expected) in cases {
-		let mut date = Date::new(&gs, BlockOwner::Frame, 0);
+		let mut date = GameDate::new(&gs, BlockOwner::Frame, 0);
 		date.unit = unit;
 		date.set_turn(&gs, turn);
 		assert_eq!((date.year, date.month, date.week), expected, "{name}");
@@ -213,7 +223,7 @@ fn city_site_lessons_cover_each_choice() {
 			.iter_mut()
 			.take(given_count)
 			.for_each(|given| *given = 1);
-		assert_eq!(gs.tutorial.city_site_kind(&site), expected, "{name}");
+		assert_eq!(gs.tutorial.best_build_conditions(&site), expected, "{name}");
 	}
 }
 
@@ -241,7 +251,7 @@ fn resource_lessons_choose_the_first_matching_unit_type() {
 	];
 	for (name, resource, expected) in cases {
 		assert_eq!(
-			Tutorial::unit_type_needing(&gs, resource),
+			Civ3Tutorial::first_proto_needing_resource(&gs, resource),
 			expected,
 			"{name}"
 		);
@@ -267,7 +277,7 @@ fn culture_leaders_are_the_best_two_cities_of_different_owners() {
 		city.status = status;
 	}
 
-	mark_culture_leaders(&mut gs);
+	cultural_center_upkeep(&mut gs);
 	let statuses: Vec<u32> = (0..5)
 		.map(|id| {
 			let city = gs.city_list.object(id).unwrap();
@@ -290,14 +300,14 @@ fn a_new_culture_leader_promotes_the_previous_leader() {
 		let city = &mut gs.cities[city];
 		city.culture_income = 3;
 		city.culture[usize::from(owner)] = culture;
-		city.status = CULTURE_LEADER;
+		city.status = CULTURAL_CENTER;
 	}
 
-	mark_culture_leaders(&mut gs);
+	cultural_center_upkeep(&mut gs);
 	let leaders: Vec<bool> = (0..3)
 		.map(|id| {
 			let city = gs.city_list.object(id).unwrap();
-			gs.cities[city].status & CULTURE_LEADER != 0
+			gs.cities[city].status & CULTURAL_CENTER != 0
 		})
 		.collect();
 	assert_eq!(
@@ -320,13 +330,13 @@ fn power_ranking_scores_units_culture_and_treasury() {
 	types[1].attack = 20;
 	types[1].defence = 10;
 	types[1].bombard_strength = 10;
-	types[1].abilities = 1u32 << UnitType::NUCLEAR;
+	types[1].abilities = 1u32 << UnitPrototype::NUCLEAR;
 	types[2].unit_class = 1;
 	types[2].attack = 8;
 	types[2].defence = 8;
 	types[2].bombard_strength = 4;
 
-	gs.game.player_bits = 0b1110;
+	gs.game.active_players = 0b1110;
 	for (p, player) in gs.players.iter_mut().enumerate() {
 		player.id = p as i32;
 	}
@@ -353,13 +363,13 @@ fn power_ranking_scores_units_culture_and_treasury() {
 	gs.units[nuclear].r#type = 1;
 	gs.unit_list.put(&mut gs.deferred_deletions, 0, nuclear);
 
-	Game::power_ranking(&mut gs);
+	Game::ai_power_rankings(&mut gs);
 	let actual: Vec<(i32, i32, i32)> = (1..=3)
 		.map(|p| {
 			(
-				gs.players[p].unknown_24,
-				gs.players[p].unknown_28,
-				gs.game.players_by_rank[gs.players[p].unknown_24 as usize],
+				gs.players[p].power_rank,
+				gs.players[p].power,
+				gs.game.players_by_rank[gs.players[p].power_rank as usize],
 			)
 		})
 		.collect();
@@ -369,7 +379,7 @@ fn power_ranking_scores_units_culture_and_treasury() {
 		"(rank, points, player at that rank) for players 1, 2, and 3"
 	);
 	assert_eq!(
-		(gs.players[4].unknown_24, gs.players[4].unknown_28),
+		(gs.players[4].power_rank, gs.players[4].power),
 		(0, 0),
 		"inactive player"
 	);
@@ -379,19 +389,19 @@ fn power_ranking_scores_units_culture_and_treasury() {
 fn power_ranking_breaks_point_ties_by_player_order() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
-	gs.game.player_bits = 0b110;
+	gs.game.active_players = 0b110;
 	for (p, player) in gs.players.iter_mut().enumerate() {
 		player.id = p as i32;
 	}
 
-	Game::power_ranking(&mut gs);
+	Game::ai_power_rankings(&mut gs);
 	assert_eq!(
-		(gs.players[1].unknown_24, gs.players[1].unknown_28),
+		(gs.players[1].power_rank, gs.players[1].power),
 		(31, 1),
 		"first tied player"
 	);
 	assert_eq!(
-		(gs.players[2].unknown_24, gs.players[2].unknown_28),
+		(gs.players[2].power_rank, gs.players[2].power),
 		(30, 1),
 		"second tied player"
 	);
@@ -402,7 +412,7 @@ fn power_ranking_breaks_point_ties_by_player_order() {
 }
 
 /// The list's objects left out of it, as though it never held them.
-fn forget<H: ListItem>(list: &mut IdList<H>) {
+fn forget<H: ListItem>(list: &mut TrashArray<H>) {
 	let capacity = list.capacity as usize;
 	if let Some(slots) = list.slots.as_mut() {
 		for slot in slots.iter_mut().take(capacity) {
@@ -435,7 +445,7 @@ fn generated_dates() {
 			*turns = (r.next() % 120) as i32;
 			*units = (r.next() % 60) as i32;
 		}
-		let mut d = Date::new(gs, BlockOwner::Frame, 0);
+		let mut d = GameDate::new(gs, BlockOwner::Frame, 0);
 		d.unit = (r.next() % 4) as i32;
 		let turn = (r.next() % 1200) as i32 - 100;
 		d.set_turn(gs, turn);
@@ -467,7 +477,7 @@ fn generated_lessons() {
 		for v in &mut site {
 			*v = (r.next() % 7) as i32;
 		}
-		let (lesson, other) = gs.tutorial.city_site_kind(&site);
+		let (lesson, other) = gs.tutorial.best_build_conditions(&site);
 		writeln!(
 			actual,
 			"case={case} site={site:?} lesson={lesson} other={other:?}"
@@ -484,7 +494,7 @@ fn generated_lessons() {
 		writeln!(
 			actual,
 			"resource={g} first_unit={:?}",
-			Tutorial::unit_type_needing(gs, g)
+			Civ3Tutorial::first_proto_needing_resource(gs, g)
 		)
 		.unwrap();
 	}
@@ -513,7 +523,7 @@ fn generated_rankings() {
 		u.abilities = r.next() & 0x10;
 	}
 	for case in 0..6 {
-		gs.game.player_bits = (r.next() << 8 ^ r.next()) | 1;
+		gs.game.active_players = (r.next() << 8 ^ r.next()) | 1;
 		for (p, pl) in gs.players.iter_mut().enumerate() {
 			pl.id = p as i32;
 			pl.city_count = (r.next() % 12) as i32;
@@ -521,8 +531,8 @@ fn generated_rankings() {
 			pl.gold_rest = (r.next() % 50) as i32;
 			pl.culture.per_turn = (r.next() % 200) as i32 - 20;
 			pl.tech_count = (r.next() % 60) as i32;
-			pl.unknown_24 = r.next() as i32;
-			pl.unknown_28 = r.next() as i32;
+			pl.power_rank = r.next() as i32;
+			pl.power = r.next() as i32;
 			let counts = pl
 				.unit_type_counts
 				.get_or_insert_with(|| vec![0; types as usize]);
@@ -558,17 +568,17 @@ fn generated_rankings() {
 			u.y = -1;
 			gs.unit_list.put(&mut gs.deferred_deletions, i, unit);
 		}
-		mark_culture_leaders(gs);
+		cultural_center_upkeep(gs);
 		for i in 0..=gs.city_list.last {
 			let status = find_city(gs, i).map(|c| gs.cities[c].status);
 			writeln!(actual, "case={case} city={i} status={status:?}").unwrap();
 		}
-		Game::power_ranking(gs);
+		Game::ai_power_rankings(gs);
 		for (p, player) in gs.players.iter().enumerate() {
 			writeln!(
 				actual,
 				"case={case} player={p} rank={} points={}",
-				player.unknown_24, player.unknown_28
+				player.power_rank, player.power
 			)
 			.unwrap();
 		}
@@ -603,7 +613,7 @@ fn assert_victory(
 	gs.game.end_kind = Game::END_NONE;
 	gs.game.winner = -1;
 	gs.game.flags = flags;
-	gs.game.player_bits = 0b111;
+	gs.game.active_players = 0b111;
 	gs.game.turn_limit = 100;
 	for (p, player) in gs.players.iter_mut().enumerate() {
 		player.id = p as i32;
@@ -649,7 +659,7 @@ fn conquest_awards_the_last_remaining_player() {
 	assert_victory(
 		"conquest",
 		0x8,
-		|gs| gs.game.player_bits = 0b11,
+		|gs| gs.game.active_players = 0b11,
 		(Game::END_CONQUEST, 1),
 	);
 }
@@ -713,8 +723,8 @@ fn domination_requires_both_land_and_population_thresholds() {
 			gs.cities[first].population.size = 6;
 			let second = add_city(gs, 1, 2);
 			gs.cities[second].population.size = 4;
-			gs.game.unknown_340[3] = 50;
-			gs.game.unknown_340[4] = 50;
+			gs.game.victory_conditions[3] = 50;
+			gs.game.victory_conditions[4] = 50;
 		},
 		(Game::END_DOMINATION, 1),
 	);
@@ -738,7 +748,7 @@ fn turn_limit_awards_the_highest_score() {
 fn preferences_read_write_and_helpers_match_expected_values() {
 	let mut es = Box::new(EngineState::new());
 	text_reader_global_construct(&mut es);
-	prefs_value_init(&mut es);
+	prefs_line_cursor_init(&mut es);
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();
 

@@ -8,9 +8,9 @@ use civ3_engine::state::EngineState;
 use crate::city::city_culture::opinion;
 use crate::city::{Bitmap, Citizen, City, CityRef, cities};
 use crate::game::Game;
-use crate::id_list::CitizensList;
 use crate::state::GameState;
 use crate::testing::Lcg;
+use crate::trash_array::CitizensList;
 
 fn records(gs: &mut GameState, r: &mut Lcg) {
 	const B: i32 = 40;
@@ -99,8 +99,8 @@ fn build_kinds_match_expected() {
 
 	let mut actual = String::from("normal/often are governor production-category bit masks.\n");
 	for b in 0..40 {
-		let normal = Game::kinds_of_building(&gs, b, false);
-		let often = Game::kinds_of_building(&gs, b, true);
+		let normal = Game::building_governor_flags(&gs, b, false);
+		let often = Game::building_governor_flags(&gs, b, true);
 		writeln!(
 			actual,
 			"building {b:02}: normal={normal:#06x} often={often:#06x}"
@@ -108,8 +108,8 @@ fn build_kinds_match_expected() {
 		.unwrap();
 	}
 	for t in 0..30 {
-		let normal = Game::kinds_of_unit_type(&gs, t, false);
-		let often = Game::kinds_of_unit_type(&gs, t, true);
+		let normal = Game::unit_governor_flags(&gs, t, false);
+		let often = Game::unit_governor_flags(&gs, t, true);
 		writeln!(
 			actual,
 			"unit_type {t:02}: normal={normal:#06x} often={often:#06x}"
@@ -117,7 +117,7 @@ fn build_kinds_match_expected() {
 		.unwrap();
 	}
 	for t in 0..20 {
-		let kinds = Game::kinds_of_tech(&gs, t);
+		let kinds = Game::tech_governor_flags(&gs, t);
 		writeln!(actual, "tech {t:02}: kinds={kinds:#06x}").unwrap();
 	}
 	assert_eq!(r.draws, 886, "scenario record draws");
@@ -283,7 +283,7 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 		writeln!(
 			actual,
 			"citizen {id:02}: draw={} race={} status={} worker_type={} tile={}",
-			citizen.unknown_12c, citizen.race, citizen.status, citizen.worker_type, citizen.tile,
+			citizen.head_variant, citizen.race, citizen.status, citizen.worker_type, citizen.tile,
 		)
 		.unwrap();
 	}
@@ -319,7 +319,7 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 		if k == aggression_step {
 			gs.cities[city].unhappiness[City::UNHAPPY_AGGRESSION as usize] = 3;
 		}
-		let changed = City::change_moods(&mut gs, city, n, from, to);
+		let changed = City::alter_citizen_moods(&mut gs, city, n, from, to);
 		writeln!(
 			actual,
 			"change {k:02}: n={n} from={}({from}) to={}({to}) changed={changed} {}",
@@ -331,7 +331,7 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 	}
 
 	for race in [-1, 3, 5, 7] {
-		let resisting = City::resisting_citizens(&gs, city, race);
+		let resisting = City::num_resisters(&gs, city, race);
 		let count = City::count_citizens_of_race(&gs, city, race);
 		writeln!(
 			actual,
@@ -344,13 +344,13 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 		writeln!(actual, "mood {mood}: citizens={count}").unwrap();
 	}
 	for worker in 0..5 {
-		let count = City::specialists_of(&gs, city, worker);
+		let count = City::num_specialists_of_type(&gs, city, worker);
 		writeln!(actual, "worker_type {worker}: specialists={count}").unwrap();
 	}
 	writeln!(actual, "citizen_count={}", City::citizen_count(&gs, city)).unwrap();
 	writeln!(actual, "idle_workers={}", City::idle_workers(&gs, city)).unwrap();
 	for tile in 0..5 {
-		let worker = City::worker_of_tile(&gs, city, tile)
+		let worker = City::citizen_on_working_tile(&gs, city, tile)
 			.map_or_else(|| "none".to_string(), |z| gs.citizens[z].index.to_string());
 		writeln!(actual, "tile {tile}: worker={worker}").unwrap();
 	}
@@ -525,7 +525,7 @@ fn ai_hurry_prices_match_expected() {
 		for n in [-3, 0, 1, 2, 3, 7, 24, 100] {
 			for kind in 0..3 {
 				let prices: Vec<i32> = (0..9)
-					.map(|reason| City::hurry_price(&gs, city, n, kind, reason))
+					.map(|reason| City::ai_hurry_cost(&gs, city, n, kind, reason))
 					.collect();
 				let kind = match kind {
 					0 => "gold",
@@ -560,7 +560,7 @@ fn a_persons_hurry_price_is_the_requested_amount() {
 			for kind in 0..3 {
 				for reason in 0..9 {
 					assert_eq!(
-						City::hurry_price(&gs, city, n, kind, reason),
+						City::ai_hurry_cost(&gs, city, n, kind, reason),
 						n,
 						"difficulty={difficulty} n={n} kind={kind} reason={reason}",
 					);

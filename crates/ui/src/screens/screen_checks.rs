@@ -19,20 +19,20 @@ use std::path::{Path, PathBuf};
 use civ3_base::F32;
 use civ3_base::text::cstr;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_game::state::GameState;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::credits::Credits;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::hall_of_fame_screen::{HallOfFame, HighScoreRef};
-use crate::history_book::HistoryBook;
-use crate::main_screen::MainScreen;
+use crate::history_book::GreatBooksPopup;
+use crate::main_screen::Console;
 use crate::screens::hall_of_fame_screen::ListAt;
 use crate::state::{InterfaceState, UiCx};
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 /// The prefix of a child's lines of results on its output.
 const RESULT_PREFIX: &str = "screens-check: ";
@@ -53,8 +53,8 @@ impl Fnv {
 }
 
 /// FNV-1a 64 of a surface's visible bytes, row by row, with its size.
-fn digest(cx: &UiCx<'_>, surface: &Surface) -> String {
-	let Some(jgl) = surface.jgl_surface else {
+fn digest(cx: &UiCx<'_>, surface: &Buffer) -> String {
+	let Some(jgl) = surface.jgl_buffer else {
 		return "none".into();
 	};
 	let s = &cx.es.jgl_state.surfaces[jgl];
@@ -74,7 +74,7 @@ fn digest(cx: &UiCx<'_>, surface: &Surface) -> String {
 }
 
 fn form_digest(cx: &UiCx<'_>, form: WindowId) -> String {
-	digest(cx, &cx.ui.windows.part::<Form>(form).surface)
+	digest(cx, &cx.ui.windows.part::<GraphicWindow>(form).surface)
 }
 
 fn sprite_size(cx: &UiCx<'_>, sprite: civ3_engine::flc::SpriteRef) -> String {
@@ -122,13 +122,16 @@ fn start(cx: &mut UiCx<'_>) {
 	let started = crate::engine::engine_start::engine_start(cx, Some(b"jgl.dll"), 0x9a87);
 	assert_eq!(started, 0, "the engine's start");
 	let graphics = cx.es.window_graphics().unwrap();
-	assert_eq!(Graphsy::set_mode(cx, graphics, 1024, 768, 16), 0);
+	assert_eq!(
+		JglSystem::init_display_quick(cx, graphics, 1024, 768, 16),
+		0
+	);
 	let static_palette = cx.es.static_palette;
 	cx.es.text_palette = Some(static_palette);
 	cx.es.color_key = 0x80007c1f;
-	Graphsy::start(cx);
+	JglSystem::show_app(cx);
 	crate::controls::interface_start_up::fonts_init(cx);
-	crate::controls::control_art::controls_load_art(cx);
+	crate::controls::control_art::load_icons(cx);
 }
 
 fn front(out: &mut String) {
@@ -144,18 +147,18 @@ fn front(out: &mut String) {
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Box::new(InterfaceState::new(&mut es));
 	civ3_engine::text::text_fields::text_reader_global_construct(&mut es);
-	civ3_engine::text::text_fields::prefs_value_init(&mut es);
+	civ3_engine::text::text_fields::prefs_line_cursor_init(&mut es);
 	let static_palette = es.static_palette;
-	es.palettes[static_palette] = civ3_engine::flc::Palette::new();
+	es.palettes[static_palette] = civ3_engine::flc::Civ3Palette::new();
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 	start(cx);
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;
-	civ3_game::scenario::Scenario::set_up(&mut cx.rules());
-	civ3_game::engine::text::text_fields::labels_load(&mut cx.rules());
+	civ3_game::scenario::Scenario::reset(&mut cx.rules());
+	civ3_game::engine::text::text_fields::init_new_labels(&mut cx.rules());
 
 	// The title's art.
-	crate::screens::front_end::title_load_art(cx);
+	crate::screens::front_end::load_interface(cx);
 	let title = cx.ui.title_background_sprite;
 	let buttons = cx.ui.title_button_sprites;
 	writeln!(
@@ -184,9 +187,9 @@ fn front(out: &mut String) {
 	.unwrap();
 
 	// The main menu, on the main screen's surface of the screen's size.
-	let main = cx.ui.main_screen.id;
+	let main = cx.ui.console.id;
 	cx.with_surface(SurfaceAt::Form(main), |calls, s| {
-		*s = Surface::new(calls);
+		*s = Buffer::new(calls);
 		assert_eq!(s.init(calls, 1024, 768, 16, 1, 0), 0);
 	});
 	crate::screens::main_menu::main_menu_style(cx);
@@ -199,7 +202,7 @@ fn front(out: &mut String) {
 		(3, 3, (0xbb - 1, 0x118)),
 	] {
 		cx.gs.new_game.seed = seed;
-		let screen = cx.ui.windows.part_mut::<MainScreen>(main);
+		let screen = cx.ui.windows.part_mut::<Console>(main);
 		screen.main_menu_line = line;
 		screen.mouse_x = mouse.0;
 		screen.mouse_y = mouse.1;
@@ -217,7 +220,7 @@ fn front(out: &mut String) {
 	// The credits.
 	let credits = cx.ui.credits.id;
 	Credits::construct(cx, credits);
-	Credits::set_up(cx, credits);
+	Credits::init(cx, credits);
 	Credits::load(cx, credits);
 	let c = cx.ui.windows.part::<Credits>(credits);
 	// Check the parser against the installed text without distributing the
@@ -273,7 +276,7 @@ fn front(out: &mut String) {
 		let c = cx.ui.windows.part_mut::<Credits>(credits);
 		c.stage = 3;
 		c.scrolled = scrolled;
-		Credits::draw(cx, credits);
+		Credits::draw_credits(cx, credits);
 		writeln!(
 			out,
 			"scroll {scrolled:#x}: {} stage {}",
@@ -364,16 +367,16 @@ fn saves(out: &mut String) {
 		cx.es.color_key = 0x8000_7c1f;
 		// The players' colours' palettes, as the scenario's art reads them.
 		assert_eq!(crate::art::scenario_art::unit_art_load_palettes(cx), 0);
-		let main = cx.ui.main_screen.id;
-		cx.ui.windows.part_mut::<MainScreen>(main).screen_player = me;
+		let main = cx.ui.console.id;
+		cx.ui.windows.part_mut::<Console>(main).screen_player = me;
 		writeln!(out, "{file}: player {me}").unwrap();
 
 		// The Great History Book.
-		let book = cx.ui.history_book.id;
-		let picture = cx.ui.windows.part::<HistoryBook>(book).picture.0;
+		let book = cx.ui.great_books_popup.id;
+		let picture = cx.ui.windows.part::<GreatBooksPopup>(book).picture.0;
 		cx.es.sprites[picture] = Sprite::new();
-		let r = HistoryBook::load_art(cx, book);
-		let b = cx.ui.windows.part::<HistoryBook>(book);
+		let r = GreatBooksPopup::load_art(cx, book);
+		let b = cx.ui.windows.part::<GreatBooksPopup>(book);
 		writeln!(out, "book {r} picture {}", sprite_size(cx, picture)).unwrap();
 		for (index, entry) in b.historians.iter().enumerate() {
 			writeln!(
@@ -399,18 +402,18 @@ fn saves(out: &mut String) {
 			)
 			.unwrap();
 		}
-		HistoryBook::start(cx, book);
-		let years = HistoryBook::years(cx, book);
-		let b = cx.ui.windows.part::<HistoryBook>(book);
+		GreatBooksPopup::start(cx, book);
+		let years = GreatBooksPopup::years(cx, book);
+		let b = cx.ui.windows.part::<GreatBooksPopup>(book);
 		writeln!(out, "start {} year {} years {years}", b.started, b.year).unwrap();
 		for page in 0..5 {
 			let mut lines: [Option<Vec<u8>>; 8] = Default::default();
 			match page {
-				0 => HistoryBook::rank_wealth(cx, book, &mut lines),
-				1 => HistoryBook::rank_power(cx, book, &mut lines),
-				2 => HistoryBook::rank_techs(cx, book, &mut lines),
-				3 => HistoryBook::rank_happiness(cx, book, &mut lines),
-				_ => HistoryBook::rank_cities(cx, book, &mut lines),
+				0 => GreatBooksPopup::rank_wealth(cx, book, &mut lines),
+				1 => GreatBooksPopup::rank_power(cx, book, &mut lines),
+				2 => GreatBooksPopup::rank_techs(cx, book, &mut lines),
+				3 => GreatBooksPopup::rank_happiness(cx, book, &mut lines),
+				_ => GreatBooksPopup::rank_cities(cx, book, &mut lines),
 			}
 			let texts: Vec<String> = lines
 				.iter()
@@ -434,7 +437,7 @@ fn saves(out: &mut String) {
 			h.labels[8].assign(b"Culture");
 			h.labels[9].assign(b"Diplomatic");
 		}
-		HallOfFame::read_scores(cx, hall);
+		HallOfFame::read_and_sort_scores(cx, hall);
 		let scores = cx.ui.windows.part::<HallOfFame>(hall).scores.first;
 		writeln!(out, "scores {}", list_text(cx, scores)).unwrap();
 		for checked in [[0u8; 32], {
@@ -467,10 +470,10 @@ fn saves(out: &mut String) {
 
 		// The histograph's rows, each turn's shares with its next's, on a
 		// surface of 0x100 by 0x40.
-		let status = cx.ui.victory_status.id;
-		let surface = cx.es.surfaces.insert(Surface::default());
+		let status = cx.ui.histograph_view.id;
+		let surface = cx.es.surfaces.insert(Buffer::default());
 		cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
-			*s = Surface::new(calls);
+			*s = Buffer::new(calls);
 			assert_eq!(s.init(calls, 0x100, 0x40, 16, 1, 0), 0);
 		});
 		// The victory points' page only in a game of them, whose turns
@@ -486,30 +489,30 @@ fn saves(out: &mut String) {
 			(3, 1, false, 1),
 			(points, 1, true, 0),
 		] {
-			let v = cx.ui.windows.part_mut::<VictoryStatus>(status);
+			let v = cx.ui.windows.part_mut::<HistographView>(status);
 			v.page = page;
 			v.axis = axis;
 			v.game_over = over;
 			cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
-				s.fill(SurfaceOwner::es(calls), 0, 0, 0x100, 0x40, 0x8000_1234)
+				s.fill(BufferOwner::es(calls), 0, 0, 0x100, 0x40, 0x8000_1234)
 			});
 			let mut turn = cx.gs.history.first;
 			let mut y = 0;
 			while let Some(t) = turn {
 				let next = cx.gs.history.turns[t].next;
 				let key = match next {
-					Some(n) if axis == VictoryStatus::TURNS => cx.gs.history.turns[n].turn,
+					Some(n) if axis == HistographView::TURNS => cx.gs.history.turns[n].turn,
 					Some(n) => cx.gs.history.turns[n].year,
 					None => {
 						let t = &cx.gs.history.turns[t];
-						if axis == VictoryStatus::TURNS {
+						if axis == HistographView::TURNS {
 							t.turn
 						} else {
 							t.year
 						}
 					}
 				};
-				VictoryStatus::draw_row(
+				HistographView::draw_row(
 					cx,
 					status,
 					3,

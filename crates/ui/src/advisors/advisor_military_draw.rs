@@ -3,13 +3,13 @@
 
 use civ3_base::text::cstr;
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::game::{Game, clamp_int};
 use civ3_game::map::map::minimap_place;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{player, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
@@ -23,14 +23,14 @@ use crate::advisor_text::{
 };
 use crate::advisors::advisor_base::{advisors, screen_player};
 use crate::advisors::advisor_military::{military_draw_text_in, screen, screen_mut};
-use crate::city::city_draw::city_draw_units;
+use crate::city::city_draw::city_draw_garrisoned_units;
 use crate::controls::button_input::draw_sprite;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::window_helpers::{jgl_surface_of, surface_width};
-use crate::map_view::MapView;
+use crate::map_view::MiniMap;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
@@ -61,7 +61,7 @@ pub(crate) fn live_city(cx: &UiCx<'_>, city: Option<CityRef>) -> Option<CityRef>
 /// Whether the screen's player has the other's military map.
 pub(crate) fn has_military_map(cx: &UiCx<'_>, other: i32) -> bool {
 	let me = screen_player(cx);
-	player(cx.gs, me as u32).contact[other as usize] & Player::MILITARY_MAP != 0
+	player(cx.gs, me as u32).contact[other as usize] & Leader::MILITARY_MAP != 0
 }
 
 /// `text` drawn in a rectangle of the screen's, which the drawing is given
@@ -69,7 +69,7 @@ pub(crate) fn has_military_map(cx: &UiCx<'_>, other: i32) -> bool {
 fn draw_in_field(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	font: Option<civ3_engine::drawing::DrawingFontRef>,
+	font: Option<civ3_engine::drawing::FontRef>,
 	field: impl Fn(&mut MilitaryAdvisor) -> &mut UiRect,
 ) {
 	let mut rect = *field(screen_mut(cx, id));
@@ -84,7 +84,7 @@ fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 	let first = label(cx, id, 0);
 	temp_append(cx, &first);
 	temp_append(cx, STR_SPACE.get());
-	let name = Player::civ_formal_name(&mut cx.rules(), p);
+	let name = Leader::civ_formal_name(&mut cx.rules(), p);
 	temp_append(cx, &name);
 	temp_append(cx, STR_SPACE.get());
 	temp_append(cx, STR_HYPHEN);
@@ -97,13 +97,13 @@ fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 impl MilitaryAdvisor {
 	/// The units' maintenance (0x0056e830): those the player pays for, the
 	/// free ones and the gold they cost.
-	pub fn draw_maintenance(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_money_stats(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let font = advisor_text::font(cx, 0xe);
 		let centered = |cx: &mut UiCx<'_>, x: u32, y: u32, w: u32| {
 			let text = temp(cx);
 			let length = cstr::len(&text) as u32 as i32;
-			Surface::draw_text_centered_in(cx, surface, font, &text, x, y, w, length);
+			Buffer::draw_text_centered_in(cx, surface, font, &text, x, y, w, length);
 		};
 		let me = screen_player(cx);
 		style_gold(cx, surface);
@@ -113,7 +113,7 @@ impl MilitaryAdvisor {
 		draw_temp_at(cx, surface, font, 0x1ab, 0x60);
 		temp_clear(cx);
 		let units = player(cx.gs, me as u32).unit_count;
-		let free = Player::maintenance_free_units(cx.gs, me);
+		let free = Leader::maintenance_free_units(cx.gs, me);
 		temp_append_int(cx, units - free);
 		centered(cx, 0x1ab, 0x73, 0x44);
 		temp_clear(cx);
@@ -123,7 +123,7 @@ impl MilitaryAdvisor {
 		draw_temp_at(cx, surface, font, 0x1a0, 0x92);
 		temp_clear(cx);
 		let government = player(cx.gs, me as u32).government;
-		let count = Player::free_unit_count(cx.gs, me, government);
+		let count = Leader::units_supported_for_free(cx.gs, me, government);
 		temp_append_int(cx, count);
 		centered(cx, 0x191, 0xa6, 0x78);
 		temp_clear(cx);
@@ -133,7 +133,7 @@ impl MilitaryAdvisor {
 		draw_temp_at(cx, surface, font, 0x190, 0xc4);
 		temp_clear(cx);
 		let government = player(cx.gs, me as u32).government;
-		let cost = Player::units_maintenance(cx.gs, me, government);
+		let cost = Leader::unit_support_cost(cx.gs, me, government);
 		temp_append_int(cx, cost);
 		temp_append(cx, civ3_base::literals::source::STR_SPACE.get());
 		let text = label(cx, id, 14);
@@ -144,7 +144,7 @@ impl MilitaryAdvisor {
 
 	/// The lists' tabs (0x0056ec30): by city or by unit type, each side's
 	/// chosen one lit, the one under the pointer lighter.
-	pub fn draw_tabs(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_view_select(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let font = advisor_text::font(cx, 0xc);
 		let by_city = |cx: &UiCx<'_>| screen(cx, id).our_cities != 0;
@@ -225,7 +225,7 @@ impl MilitaryAdvisor {
 			back.copy_same_area(calls.es(), Some(onto), 0, 0x15, width, 0x2f - 0x15)
 		});
 		let text = temp(cx);
-		Surface::draw_text_in_rect(
+		Buffer::draw_text_in_rect(
 			cx,
 			surface,
 			&text,
@@ -273,7 +273,7 @@ impl MilitaryAdvisor {
 	/// The leaders' panel (0x0056f6b0): its heading, then the first of the
 	/// player's leaders (counting them anew where the one kept is none of
 	/// them), its picture and its name.
-	pub fn draw_leaders(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_leader_info(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		// The palette and the name's rectangle, where the original's frame
 		// has them.
@@ -345,7 +345,7 @@ impl MilitaryAdvisor {
 			bottom: 0xce,
 		};
 		let text = temp(cx);
-		Surface::draw_text_in_rect(
+		Buffer::draw_text_in_rect(
 			cx,
 			surface,
 			&text,
@@ -360,7 +360,7 @@ impl MilitaryAdvisor {
 	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button == 0x17 {
 			if let Some(parent) = cx.ui.windows.window(id).parent {
-				dispatch::invoke_button(cx, parent, 0);
+				dispatch::on_button_clicked(cx, parent, 0);
 			}
 			return;
 		}
@@ -406,22 +406,22 @@ impl MilitaryAdvisor {
 				_ => {}
 			}
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The advisors' map drawn in its box (0x00570010), the lines across
 	/// the tile at (x, y) where one is given, and the box redrawn where
 	/// asked.
-	pub fn draw_map(cx: &mut UiCx<'_>, id: WindowId, redraw: bool, x: i32, y: i32) {
+	pub fn draw_minimap(cx: &mut UiCx<'_>, id: WindowId, redraw: bool, x: i32, y: i32) {
 		// The rectangle and the tile's place on the map, where the
 		// original's frame has them.
 		let holder = screen(cx, id)
-			.map_view
+			.minimap
 			.expect("the military advisor's map is the advisors' from its making");
 		let surface = SurfaceAt::Form(id);
 		let (mut left, mut top) = (0x50, 0x5a);
 		let (fit, drawn, width, height, box_width, box_height) = {
-			let map = MapView::of(cx.ui, holder);
+			let map = MiniMap::of(cx.ui, holder);
 			(
 				map.aspect,
 				map.drawn.0,
@@ -445,18 +445,18 @@ impl MilitaryAdvisor {
 			bottom: h.wrapping_add(t) as i32,
 		};
 		let back = clear_colour(cx, id);
-		Form::fill_rect(cx, id, l, t, w, h, back);
+		GraphicWindow::fill_rect(cx, id, l, t, w, h, back);
 		cx.with_surfaces(SurfaceAt::Engine(drawn), surface, |calls, drawn, onto| {
 			drawn.copy_area(calls.es(), Some(onto), 0, 0, l, t, w, h)
 		});
 		if x >= 0 || y >= 0 {
 			let (map_x, map_y) = minimap_place(cx.gs, x, y, w as i32, h as i32).unwrap_or((0, 0));
 			let gl = &mut cx.es.opengl_renderer;
-			gl.set_opacity(0xc0);
+			gl.set_line_alpha(0xc0);
 			gl.set_line_width(1);
-			// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
-			// answers 0 (jgl's SurfaceFormat).
-			gl.set_color(0x800003ff);
+			// RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4), which
+			// answers 0 (jgl's BufferFormat).
+			gl.set_line_color(0x800003ff);
 			let across = (map_y as u32).wrapping_add(t);
 			gl.draw_line(
 				l as i32,
@@ -473,14 +473,14 @@ impl MilitaryAdvisor {
 			);
 		}
 		if redraw {
-			Form::redraw_rect(cx, id, Some(&mut rect));
+			GraphicWindow::redraw_rect(cx, id, Some(&mut rect));
 		}
 	}
 
 	/// A row of a list by city (0x00572340): the city's name, its units on
 	/// its tile (where the player may see them), the unit it builds with
 	/// the turns left, and the row's bar shown where more than fit.
-	pub fn draw_city_row(
+	pub fn draw_unit_row_by_city(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		city: CityRef,
@@ -488,7 +488,7 @@ impl MilitaryAdvisor {
 		_: bool,
 		_: u32,
 	) {
-		// What city_draw_units and city_order_turns are given, and the
+		// What city_draw_garrisoned_units and city_order_turns are given, and the
 		// palette, where the original's frame has them.
 		let mut drawn_width = 0;
 		let mut more_count = 0;
@@ -532,7 +532,7 @@ impl MilitaryAdvisor {
 			} else {
 				screen(cx, id).shown_unit_rows[k]
 			};
-			more = city_draw_units(
+			more = city_draw_garrisoned_units(
 				cx,
 				city,
 				Some(surface),
@@ -553,7 +553,7 @@ impl MilitaryAdvisor {
 		let mut over = false;
 		if sees_orders && cx.gs.cities[city].order.r#type == 2 {
 			// The unit it builds, its picture at the row's end and the turns
-			// left by its side; where what city_draw_units drew leaves no room,
+			// left by its side; where what city_draw_garrisoned_units drew leaves no room,
 			// a line more to scroll.
 			let r#type = cx.gs.cities[city].order.id as u32;
 			order.id = r#type as i32;
@@ -591,17 +591,17 @@ impl MilitaryAdvisor {
 			screen_mut(cx, id).row_ranges[side][k] = more_count;
 			ScrollBar::set_position(cx, bar, scroll);
 			if Window::shown(cx, bar) == 0 {
-				dispatch::open(cx, bar, 0);
+				dispatch::show(cx, bar, 0);
 			}
 		} else {
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 			screen_mut(cx, id).row_ranges[side][k] = 0;
 		}
 	}
 
 	/// The player's cities, a row each from the list's page (0x00572190),
 	/// where the screen's player may see them; their count kept.
-	pub fn draw_cities(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
+	pub fn draw_units_by_city(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 		let side = usize::from(p != screen_player(cx));
 		let first = screen(cx, id).first_city_row[side];
 		let mut row = 0;
@@ -627,7 +627,7 @@ impl MilitaryAdvisor {
 				stopped = true;
 				break;
 			}
-			MilitaryAdvisor::draw_city_row(cx, id, city, row - first, true, 0);
+			MilitaryAdvisor::draw_unit_row_by_city(cx, id, city, row - first, true, 0);
 			row += 1;
 		}
 		let total = if stopped {

@@ -1,9 +1,5 @@
-//! The loop that orders a turn: the turn between the players'
-//! (perform_interturn), with each AI's start of turn and units' turns, the
-//! production phases and the world's turn; a player's units' start of
-//! turn; the two most cultured cities marked; the history book's years;
-//! and a turn's date. perform_interturn's frame is kept without ebp, and
-//! ends in a tail jump.
+//! control_game runs the local console and upkeep phases. Network games
+//! call the same upkeep routines from their message handlers.
 //!
 //! The original reads other players' fields at addresses of their own (the
 //! players_ globals) where it indexes them by a player, and through the
@@ -24,27 +20,27 @@ use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::unit_art::UnitArt;
 use civ3_window::input;
 
-use crate::audio_policy::{game_cleanup, map_music_next_track, map_music_poll};
+use crate::audio_policy::{auto_update_build_music, unload_all_music, update_build_music};
 use crate::biq::building::Building;
 use crate::biq::resource::Resource;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::City;
 use crate::engine::graphics::unit_art::{
-	UnitArtRules, player_fortify_unit_animations, player_reset_unit_animations,
+	UnitArtRules, clear_ai_fortification, update_ai_fortification,
 };
-use crate::game::{Date, Game};
-use crate::game_start::game_start_single;
-use crate::id_list::deferred_deletions_flush;
+use crate::game::{Game, GameDate};
+use crate::game_start::show_game_introduction;
 use crate::interface::{Popup, PopupEnd, PopupKind, Screen};
-use crate::list_classes::TRIPLE_NODE_VTABLE;
-use crate::map::Map;
+use crate::list_classes::OFFER_NODE_VTABLE;
+use crate::map::Civ3World;
 use crate::net::multiplayer::is_multiplayer;
 use crate::new_game;
-use crate::player::{Player, TripleList, TripleNode};
+use crate::path_manager::PathManager;
+use crate::player::{Leader, OfferList, OfferNode};
 use crate::save::save::{autosave, save_game_dialog};
-use crate::score::History;
+use crate::score::Histograph;
 use crate::state::{Cx, GameState, find_city, labels, map, scenario};
-use crate::trade_net::TradeNet;
+use crate::trash_array::deferred_deletions_flush;
 use crate::unit::Unit;
 use crate::victory;
 
@@ -57,16 +53,17 @@ use source_literals::*;
 
 // The wait cursor.
 const IDC_WAIT: u32 = input::cursor::WAIT;
-// A city's status bit of the two most cultured [guess: their culture's
-// display], and the culture a turn above which a city counts.
-const CULTURE_LEADER: u32 = 8;
+// culturalCenterUpkeep marks at most two cities, each with a different
+// owner. A city's culture income must exceed the threshold to qualify.
+const CULTURAL_CENTER: u32 = 8;
 const LEAST_CULTURE_INCOME: i32 = 2;
 // The people's turns: the popup's flags of the passwords, and the text
 // field's length.
 const POPUP_FLAGS_PASSWORD: u32 = 0x44;
 const PASSWORD_SIZE: i32 = 0xe4;
-// The game loop's mode of a loaded game with none to load [guess].
-const LOADED_NONE: i32 = 0x521;
+// This QuickStart value skips Console::new_game but still enters the
+// front end with the loaded flag clear.
+const QUICK_START_SKIP_NEW_GAME: i32 = 0x521;
 // The labels of the password popups' text and field.
 const PASSWORD_TEXT_LABEL: u32 = 0x38;
 const PASSWORD_FIELD_LABEL: u32 = 0x34;
@@ -90,7 +87,7 @@ fn label(cx: &Cx<'_>, offset: u32) -> Option<Vec<u8>> {
 }
 
 /// A player's units of a type.
-fn type_count(p: &Player, t: i32) -> i32 {
+fn type_count(p: &Leader, t: i32) -> i32 {
 	i32::from(
 		p.unit_type_counts
 			.as_ref()
@@ -98,18 +95,18 @@ fn type_count(p: &Player, t: i32) -> i32 {
 	)
 }
 
-impl Player {
-	/// Each of its units' start of turn, but those the network holds in a
-	/// network game [guess]: in a network game, a unit the network holds has
-	/// none.
-	pub fn begin_unit_turns(cx: &mut Cx<'_>, player: i32) {
+impl Leader {
+	/// Network actions still in progress keep their units out of upkeep.
+	pub fn units_upkeep(cx: &mut Cx<'_>, player: i32) {
 		let id = cx.gs.players[player as usize].id;
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
 			if let Some(u) = cx.gs.unit_list.object(i) {
 				let unit = &cx.gs.units[u];
-				if unit.owner == id && !(is_multiplayer(cx.gs) && unit.unknown_22c != 0) {
-					Unit::start_turn(cx, u);
+				if unit.owner == id
+					&& !(is_multiplayer(cx.gs) && unit.battle.network_action_lock != 0)
+				{
+					Unit::upkeep(cx, u);
 				}
 			}
 			i += 1;
@@ -121,10 +118,10 @@ impl Player {
 /// toward its owner (City::culture by its owner) among those of a culture a
 /// turn above 2, and in the next of another owner, as the original keeps
 /// the second: replaced only by a city of another owner than the first's.
-pub fn mark_culture_leaders(gs: &mut GameState) {
+pub fn cultural_center_upkeep(gs: &mut GameState) {
 	for id in 0..=gs.city_list.last {
 		if let Some(city) = find_city(gs, id) {
-			gs.cities[city].status &= !CULTURE_LEADER;
+			gs.cities[city].status &= !CULTURAL_CENTER;
 		}
 	}
 	let culture = |gs: &GameState, city| {
@@ -156,25 +153,18 @@ pub fn mark_culture_leaders(gs: &mut GameState) {
 		}
 	}
 	if let Some(f) = first {
-		gs.cities[f].status |= CULTURE_LEADER;
+		gs.cities[f].status |= CULTURAL_CENTER;
 	}
 	if let Some(s) = second {
-		gs.cities[s].status |= CULTURE_LEADER;
+		gs.cities[s].status |= CULTURAL_CENTER;
 	}
 }
 
-/// The turn between the players', with the wait cursor: from player 31 down,
-/// each AI in the game (and in a network or play-by-email game each person)
-/// has its start of turn (with its units' animations reset first outside a
-/// hotseat game, and fortified [guess] after), and but a person outside a
-/// hotseat game its units' turns, the main screen's units refreshed around
-/// each run of their orders; then each player's production phase (a
-/// hotseat game's people's elsewhere) and the AIs' diplomacy; then the
-/// world's turn, the history book now and then, the trade network, the
-/// power ranking, the scores, the next turn, and the screen refreshed. The
-/// quit flag stops it between players.
-pub fn interturn(cx: &mut Cx<'_>) {
-	cx.ui.refresh(cx.gs, cx.es, Screen::MainGui);
+/// Process units in descending player order, then factions in ascending
+/// order. Hotseat human players get their faction upkeep in console_turn.
+/// Quitting between players skips the rest of the turn.
+pub fn game_upkeep(cx: &mut Cx<'_>) {
+	cx.ui.refresh(cx.gs, cx.es, Screen::GameInterface);
 	let cursor = input::cursor();
 	input::set_cursor(IDC_WAIT);
 	let done = |cx: &mut Cx<'_>| {
@@ -185,24 +175,24 @@ pub fn interturn(cx: &mut Cx<'_>) {
 	let human = |gs: &GameState, id: i32| gs.game.human_players & bit(id) != 0;
 	let offline_mp = |gs: &GameState| gs.game.is_offline_mp != 0;
 	if !quitting(cx.gs) {
-		for q in (0..Player::COUNT as i32).rev() {
+		for q in (0..Leader::COUNT as i32).rev() {
 			let id = cx.gs.players[q as usize].id;
 			if (!human(cx.gs, id) || cx.gs.game.is_pbem != 0 || is_multiplayer(cx.gs))
-				&& cx.gs.game.player_bits & bit(id) != 0
+				&& cx.gs.game.active_players & bit(id) != 0
 			{
 				if offline_mp(cx.gs) || !human(cx.gs, cx.gs.players[q as usize].id) {
-					player_reset_unit_animations(cx, q);
+					clear_ai_fortification(cx, q);
 				}
-				Player::begin_turn(cx, q);
-				Player::review_units(cx, q);
+				Leader::ai_diplomacy_upkeep(cx, q);
+				Leader::ai_units_upkeep(cx, q);
 				if offline_mp(cx.gs) || !human(cx.gs, cx.gs.players[q as usize].id) {
-					Player::begin_unit_turns(cx, q);
+					Leader::units_upkeep(cx, q);
 					// The standing orders, then the workers' jobs.
 					for jobs in [false, true] {
 						cx.ui.skip_if_sitting_out(cx.gs, cx.es, q);
-						Player::run_unit_orders(cx, q, jobs);
+						Leader::ai_move_units(cx, q, jobs);
 					}
-					player_fortify_unit_animations(cx, q);
+					update_ai_fortification(cx, q);
 					cx.ui.pump_messages(cx.gs, cx.es);
 				}
 			}
@@ -212,10 +202,11 @@ pub fn interturn(cx: &mut Cx<'_>) {
 		}
 	}
 	if !quitting(cx.gs) {
-		for q in 0..Player::COUNT as i32 {
+		for q in 0..Leader::COUNT as i32 {
 			let id = cx.gs.players[q as usize].id;
-			if cx.gs.game.player_bits & bit(id) != 0 && !(offline_mp(cx.gs) && human(cx.gs, id)) {
-				Player::do_production_phase(cx, q);
+			if cx.gs.game.active_players & bit(id) != 0 && !(offline_mp(cx.gs) && human(cx.gs, id))
+			{
+				Leader::faction_upkeep(cx, q);
 				cx.ui.pump_messages(cx.gs, cx.es);
 			}
 			if quitting(cx.gs) {
@@ -223,48 +214,48 @@ pub fn interturn(cx: &mut Cx<'_>) {
 			}
 		}
 		if !quitting(cx.gs) {
-			Game::ai_diplomacy(cx);
+			Game::ai_trade_upkeep(cx);
 		}
 	}
 	cx.ui.pump_messages(cx.gs, cx.es);
 	if quitting(cx.gs) {
 		return done(cx);
 	}
+	turn_upkeep(cx);
+	done(cx);
+}
+
+/// World upkeep (0x004f5160) runs once after faction upkeep. In turnless
+/// games ExecuteFactionUpkeep calls it directly, bypassing game_upkeep.
+pub fn turn_upkeep(cx: &mut Cx<'_>) {
 	crate::world_turn::plague(cx);
-	crate::world_turn::climate(cx);
+	crate::world_turn::global_warming_upkeep(cx);
 	crate::world_turn::resource_upkeep(cx);
-	mark_culture_leaders(cx.gs);
+	cultural_center_upkeep(cx.gs);
 	if !is_multiplayer(cx.gs) {
 		let screen = cx.ui.screen_player();
 		let era = cx.gs.players[screen as usize].era;
 		cx.ui.history_book(cx.gs, cx.es, era);
 	}
 	civ3_core::process::debug_output(STR_CITY_NET_UPDATE);
-	TradeNet::recompute_city_connections(cx, 1);
-	Game::power_ranking(cx.gs);
-	Game::update_averages(cx.gs);
+	PathManager::modify_sea_air_net(cx, 1);
+	Game::ai_power_rankings(cx.gs);
+	Game::compute_scores(cx.gs);
 	cx.gs.game.turn += 1;
-	History::record_turn(cx.gs);
-	cx.ui.refresh(cx.gs, cx.es, Screen::MainGui);
+	Histograph::update(cx.gs);
+	cx.ui.refresh(cx.gs, cx.es, Screen::GameInterface);
 	cx.ui.redraw_map();
 	<UnitArt as UnitArtRules>::refresh(cx.es);
 	deferred_deletions_flush(cx);
-	done(cx);
 }
 
 impl Game {
-	/// The power ranking [guess: its use]: the best attack, defence and
-	/// bombard of the unit types that some player in the game has, by land,
-	/// sea and air (at least 1); then each player in the game's points, from
-	/// its treasury by its cities, its cities, its culture's 0x24 [guess:
-	/// what it is], its techs × its cities, its cities' resources, each of
-	/// its unit types' strengths against the best of their kind × its units
-	/// of it, its leaders [guess] and its improvements; its rank (unknown_24,
-	/// 31 for the most) and points (unknown_28) by them, the first among
-	/// equals ahead, and the game's table of players by rank (Game+0xbc).
-	/// The original reads the game's fields at their addresses, not through
-	/// `this`.
-	pub fn power_ranking(gs: &mut GameState) {
+	/// GameAI::AI_powerRankings compares unit strengths with the best
+	/// attack, defence, and bombardment in each domain. It also counts
+	/// treasury, cities, culture per turn, technology, resources, nuclear
+	/// units, and qualifying improvements. The strongest player gets rank
+	/// 31 and the first player in a tie ranks higher.
+	pub fn ai_power_rankings(gs: &mut GameState) {
 		let types = gs.scenario.unit_type_count;
 		let mut best_attack = [1i32; 3];
 		let mut best_defence = [1i32; 3];
@@ -272,7 +263,7 @@ impl Game {
 		for t in 0..types {
 			let held = gs.players[1..]
 				.iter()
-				.any(|p| gs.game.player_bits & bit(p.id) != 0 && type_count(p, t) > 0);
+				.any(|p| gs.game.active_players & bit(p.id) != 0 && type_count(p, t) > 0);
 			if !held {
 				continue;
 			}
@@ -286,17 +277,20 @@ impl Game {
 			best_defence[k] = best_defence[k].max(r#type.defence);
 			best_bombard[k] = best_bombard[k].max(r#type.bombard_strength);
 		}
-		let mut points = [0i32; Player::COUNT as usize];
-		for q in 1..Player::COUNT as i32 {
+		let mut points = [0i32; Leader::COUNT as usize];
+		for q in 1..Leader::COUNT as i32 {
 			let p = &mut gs.players[q as usize];
-			p.unknown_24 = 0;
-			p.unknown_28 = 0;
-			if gs.game.player_bits & bit(p.id) == 0 {
+			p.power_rank = 0;
+			p.power = 0;
+			if gs.game.active_players & bit(p.id) == 0 {
 				continue;
 			}
 			let cities = p.city_count;
-			let mut v = checked_div(p.gold_key + p.gold_rest, cities + 1, "Game::power_ranking")
-				+ cities * 200
+			let mut v = checked_div(
+				p.gold_key + p.gold_rest,
+				cities + 1,
+				"Game::ai_power_rankings",
+			) + cities * 200
 				+ 1;
 			v += p.culture.per_turn.max(0) + p.tech_count * cities * 10;
 			for id in 0..=gs.city_list.last {
@@ -325,19 +319,25 @@ impl Game {
 					continue;
 				}
 				let k = k as usize;
-				let worth =
-					checked_div(
-						r#type.bombard_strength * 20,
-						best_bombard[k],
-						"Game::power_ranking",
-					) + checked_div(r#type.attack * 40, best_attack[k], "Game::power_ranking")
-						+ checked_div(r#type.defence * 40, best_defence[k], "Game::power_ranking");
+				let worth = checked_div(
+					r#type.bombard_strength * 20,
+					best_bombard[k],
+					"Game::ai_power_rankings",
+				) + checked_div(
+					r#type.attack * 40,
+					best_attack[k],
+					"Game::ai_power_rankings",
+				) + checked_div(
+					r#type.defence * 40,
+					best_defence[k],
+					"Game::ai_power_rankings",
+				);
 				v += worth * type_count(&gs.players[q as usize], t);
 			}
 			for id in 0..=gs.unit_list.last {
 				if let Some(u) = gs.unit_list.object(id)
 					&& gs.units[u].owner == q
-					&& Unit::has_ability(gs, u, UnitType::NUCLEAR as i32)
+					&& Unit::has_ability(gs, u, UnitPrototype::NUCLEAR as i32)
 				{
 					v += NUCLEAR_POINTS;
 				}
@@ -347,13 +347,13 @@ impl Game {
 				if scenario::building(gs, b).characteristics & Building::WONDER != 0 {
 					continue;
 				}
-				if Player::has_wonder(gs, q, b) {
+				if Leader::has_wonder(gs, q, b) {
 					v += BUILDING_POINTS;
 				}
 			}
 			points[q as usize] = v;
 		}
-		for rank in (1..Player::COUNT as i32).rev() {
+		for rank in (1..Leader::COUNT as i32).rev() {
 			// The first of the most points above 0, else player 0.
 			let mut most = 0;
 			let mut at = 0;
@@ -364,13 +364,13 @@ impl Game {
 				}
 			}
 			points[at] = -1;
-			gs.players[at].unknown_24 = rank;
-			gs.players[at].unknown_28 = most;
+			gs.players[at].power_rank = rank;
+			gs.players[at].power = most;
 		}
-		gs.game.players_by_rank = [0; Player::COUNT as usize];
+		gs.game.players_by_rank = [0; Leader::COUNT as usize];
 		for (q, p) in gs.players.iter().enumerate().skip(1) {
-			if gs.game.player_bits & bit(p.id) != 0 {
-				let at = p.unknown_24 as usize;
+			if gs.game.active_players & bit(p.id) != 0 {
+				let at = p.power_rank as usize;
 				gs.game.players_by_rank[at] = q as i32;
 			}
 		}
@@ -385,7 +385,7 @@ fn id_of(gs: &GameState, k: i32) -> Option<i32> {
 }
 
 fn in_game(gs: &GameState, id: Option<i32>) -> bool {
-	id.is_some_and(|id| gs.game.player_bits & bit(id) != 0)
+	id.is_some_and(|id| gs.game.active_players & bit(id) != 0)
 }
 
 fn human(gs: &GameState, id: Option<i32>) -> bool {
@@ -398,7 +398,7 @@ fn quit(gs: &mut GameState) {
 }
 
 fn name_param(cx: &mut Cx<'_>, i: u32, k: i32) {
-	let name = Player::civ_formal_name(cx, k);
+	let name = Leader::civ_formal_name(cx, k);
 	text_param_string(cx.es, i, &name, -1, -1);
 }
 
@@ -417,15 +417,15 @@ fn password_field(cx: &mut Cx<'_>, popup: &mut Popup) {
 /// A copy of a list of offers that lives in the game's state, for the
 /// diplomacy screen, which reads it while the state stays lent to the
 /// screen.
-fn copied(l: &TripleList) -> TripleList {
-	let mut copy = TripleList {
+fn copied(l: &OfferList) -> OfferList {
+	let mut copy = OfferList {
 		vtable: l.vtable,
-		..TripleList::default()
+		..OfferList::default()
 	};
 	let mut node = l.head;
 	while let Some(n) = node.and_then(|n| l.nodes.get(n)) {
-		let at = copy.nodes.insert(TripleNode {
-			vtable: TRIPLE_NODE_VTABLE,
+		let at = copy.nodes.insert(OfferNode {
+			vtable: OFFER_NODE_VTABLE,
 			item: n.item,
 			next: None,
 			prev: copy.tail,
@@ -508,7 +508,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 		return false;
 	}
 	let q = slot;
-	cx.gs.game.unknown_158 = q;
+	cx.gs.game.offline_mp_player = q;
 	let mut phase = Popup::new(cx, PopupKind::Shared);
 	let leader = cx.gs.players[q as usize].custom_leader_name;
 	text_param_string(cx.es, 0, leader.view(), -1, -1);
@@ -536,14 +536,14 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 		}
 	}
 	cx.ui.show_turn_screens(cx.gs, cx.es);
-	// The AIs' greetings and proposals [guess], and the trade.
-	for r in 0..Player::COUNT as i32 {
+	// Deliver queued AI contacts and proposals before hotseat trades.
+	for r in 0..Leader::COUNT as i32 {
 		let ai = |gs: &GameState, id: i32| in_game(gs, Some(id)) && id != 0 && !human(gs, Some(id));
 		let screen = cx.ui.screen_player();
 		if r != screen {
 			let id = cx.gs.players[r as usize].id;
 			if ai(cx.gs, id) && cx.gs.players[screen as usize].contact_waiting[r as usize] != 0 {
-				Player::ai_greet(cx, screen, r);
+				Leader::handle_queued_ai_contact(cx, screen, r);
 			}
 			let screen = cx.ui.screen_player();
 			let id = cx.gs.players[r as usize].id;
@@ -551,7 +551,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 				&& ai(cx.gs, id)
 				&& cx.gs.players[screen as usize].deal_waiting[r as usize] != 0
 			{
-				Player::ai_propose(cx, screen, r);
+				Leader::handle_queued_ai_diplomacy(cx, screen, r);
 			}
 		}
 		let id = cx.gs.players[r as usize].id;
@@ -560,13 +560,17 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 			continue;
 		}
 		let (r_at, screen_at) = (r as usize, screen as usize);
-		if cx.gs.players[r_at].hotseat_offers[screen_at].head.is_some()
-			|| cx.gs.players[screen_at].hotseat_offers[r_at].head.is_some()
+		if cx.gs.players[r_at].hotseat_their_offers[screen_at]
+			.head
+			.is_some()
+			|| cx.gs.players[screen_at].hotseat_their_offers[r_at]
+				.head
+				.is_some()
 		{
 			// The offers live in the players; the screen, which only reads
 			// them, is given copies, so that the state stays lent to it.
-			let mut theirs = copied(&cx.gs.players[r_at].hotseat_offers[screen_at]);
-			let mut ours = copied(&cx.gs.players[screen_at].hotseat_offers[r_at]);
+			let mut theirs = copied(&cx.gs.players[r_at].hotseat_their_offers[screen_at]);
+			let mut ours = copied(&cx.gs.players[screen_at].hotseat_their_offers[r_at]);
 			cx.ui.diplomacy(
 				cx.gs,
 				cx.es,
@@ -585,31 +589,18 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	true
 }
 
-/// The people's turns: in a hotseat game from its player on (Game+0x158),
-/// else the screen player's alone (the only person). Each person in the
-/// game becomes the screen player; in a hotseat game but the barbarians'
-/// [sic] its password asked (MP_ENTER_PASSWORD on its first turn, else
-/// MP_RETRIEVE_PASSWORD until it or the master password is given, the
-/// master's letting it set its own; cancelled, the game ends to the menu),
-/// MOVEMENT_PHASE, the map at its capital or first unit, the windows anew,
-/// the AIs' greetings and proposals [guess] and the trade between it and
-/// each other player [guess: deals] (DiploForm_do_diplomacy), then its
-/// production phase and the United Nations' vote; its start of turn
-/// (unless loading says it had it), on its first turn of a new
-/// single-player game eightyshields.ini's starting rates, and autosave; its
-/// turn on the main screen [guess]; and in a play-by-email game the next
-/// person's offer (MP_PBEM_QUESTION), whose acceptance runs the turn
-/// between the players' where it wraps round and saves the game. The original keeps the player
-/// in a local 4 below the entry esp; the hotseat player is cleared at the
-/// end.
-pub fn people_turns(cx: &mut Cx<'_>) {
+/// Hotseat play resumes at the saved player. Each incoming player sees
+/// the password prompt, pending AI contacts, and trade offers before
+/// taking a turn. In play by email, accepting the handoff saves the game
+/// and runs upkeep first when the player order wraps.
+pub fn console_turn(cx: &mut Cx<'_>) {
 	let first = if cx.gs.game.is_offline_mp != 0 {
-		cx.gs.game.unknown_158
+		cx.gs.game.offline_mp_player
 	} else {
 		cx.gs.game.human_players = bit(cx.ui.screen_player());
 		0
 	};
-	let count = Player::COUNT as i32;
+	let count = Leader::COUNT as i32;
 	for q in first..count {
 		if quitting(cx.gs) {
 			break;
@@ -626,7 +617,7 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		if cx.gs.game.is_offline_mp != 0 {
 			if human(cx.gs, screen_id(cx)) && (!cx.ui.loading() || cx.gs.game.is_pbem != 0) {
 				let screen = cx.ui.screen_player();
-				Player::do_production_phase(cx, screen);
+				Leader::faction_upkeep(cx, screen);
 				cx.ui.pump_messages(cx.gs, cx.es);
 			}
 			if cx.gs.game.is_offline_mp != 0
@@ -640,11 +631,11 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		}
 		if !cx.ui.loading() {
 			let screen = cx.ui.screen_player();
-			Player::begin_turn(cx, screen);
+			Leader::ai_diplomacy_upkeep(cx, screen);
 			let screen = cx.ui.screen_player();
-			Player::review_units(cx, screen);
+			Leader::ai_units_upkeep(cx, screen);
 			let screen = cx.ui.screen_player();
-			Player::begin_unit_turns(cx, screen);
+			Leader::units_upkeep(cx, screen);
 			// Before the autosave, so that the saved first turn has them.
 			cx.ui.take_start_rates(cx.gs, cx.es);
 			autosave(cx);
@@ -658,7 +649,7 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		// After the last player the original reads on past the players
 		// without wrapping; here it wraps round at once.
 		let mut popup = Popup::new(cx, PopupKind::Shared);
-		let bits = cx.gs.game.player_bits;
+		let bits = cx.gs.game.active_players;
 		let person = |gs: &GameState, k: i32| {
 			let id = id_of(gs, k % count);
 			id.is_some_and(|id| bits & bit(id) != 0) && human(gs, id)
@@ -668,13 +659,13 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 			Some(k) => (k % count, k >= count),
 			None => ((q + 1) % count, true),
 		};
-		cx.gs.game.unknown_158 = next;
+		cx.gs.game.offline_mp_player = next;
 		name_param(cx, 0, next);
 		popup.text(cx, STR_MP_PBEM_QUESTION, -1, None, 0);
 		let r = popup.show(cx);
 		if r == 0 {
 			if wrapped {
-				interturn(cx);
+				game_upkeep(cx);
 			}
 			save_game_dialog(cx);
 			quit(cx.gs);
@@ -683,21 +674,14 @@ pub fn people_turns(cx: &mut Cx<'_>) {
 		}
 		popup.release(cx);
 	}
-	cx.gs.game.unknown_158 = 0;
+	cx.gs.game.offline_mp_player = 0;
 }
 
-/// The game: a new game's (mode 0) main screen set up, a loaded one's start
-/// (0x521 for none); then the game started (game_start, with whether it was
-/// loaded), and while it ends back to the menu, again. Each start: the
-/// screens, the history, the map at the screen player's selected unit or
-/// start, and but after a person's interrupted turn (loading) the map's
-/// turn and reveal, the debug screen, the cursor, the units on water that
-/// the original moves into a transport, and in a hotseat game the master
-/// password (on a popup of its own), else the single game's start [guess];
-/// the timer, and the turns: the people's (while loading), the turn between
-/// the players', and the victory's check, until the quit flag or a game's
-/// end. In a network game the network runs it [guess].
-pub fn game_loop(cx: &mut Cx<'_>, mode: i32) {
+/// QuickStart sets the initial front-end mode. Each game starts its turn
+/// timer after setup. Network games hand control to the peer. Local games
+/// alternate console_turn and game_upkeep until the victory check, a
+/// return to the menu, or a request to quit.
+pub fn control_game(cx: &mut Cx<'_>, mode: i32) {
 	// The master password's popup: one frame slot of the original's for
 	// every game this loop starts, each popup built over what the last left.
 	let mut popup = Popup::new(cx, PopupKind::OwnSlot);
@@ -716,7 +700,7 @@ fn prepare(cx: &mut Cx<'_>) {
 fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 	if mode == 0 {
 		cx.ui.new_game(cx.gs, cx.es);
-	} else if mode == LOADED_NONE {
+	} else if mode == QUICK_START_SKIP_NEW_GAME {
 		mode = 0;
 	}
 	let loaded = mode != 0;
@@ -730,14 +714,14 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 			cx.ui.lay_out_advisor_map(cx.gs, cx.es);
 		}
 		if !cx.ui.loading() {
-			History::record_turn(cx.gs);
+			Histograph::update(cx.gs);
 		}
 		cx.ui.history_book_start(cx.gs, cx.es);
 		if !is_multiplayer(cx.gs) {
 			let map = &cx.gs.scenario.map;
 			let t = map.start_locations[cx.ui.screen_player() as usize] & 0xFFFF;
 			let half = map.width >> 1;
-			let y = checked_div(t, half, "game_loop");
+			let y = checked_div(t, half, "control_game");
 			let x = (y & 1) + (t % half) * 2;
 			cx.ui.show_main_screen(
 				cx.gs,
@@ -748,10 +732,10 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 		}
 		if !cx.ui.loading() {
 			if cx.gs.scenario.sections_loaded[1] != 0 && !is_multiplayer(cx.gs) {
-				Map::place_scenario_things(cx);
+				Civ3World::place_map_objects(cx);
 			}
 			let visible = cx.gs.scenario.game_setup.map_visible != 0;
-			Map::reveal(cx, visible);
+			Civ3World::set_map_explored(cx, visible);
 			if cx.gs.scenario.game_setup.debug_mode != 0 && !is_multiplayer(cx.gs) {
 				cx.ui.debug_start(cx.gs, cx.es);
 			}
@@ -766,15 +750,15 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					continue;
 				};
 				let (r#type, x, y) = (cx.gs.units[u].r#type, cx.gs.units[u].x, cx.gs.units[u].y);
-				if scenario::unit_type(cx.gs, r#type).unit_class == UnitType::SEA {
+				if scenario::unit_type(cx.gs, r#type).unit_class == UnitPrototype::SEA {
 					continue;
 				}
 				let t = map::tile_at(cx.gs, x, y);
 				if !cx.gs.tiles[t].is_water() {
 					continue;
 				}
-				if let Some(transport) = Unit::select_transport(cx, u, x, y, false) {
-					Unit::load(cx, u, transport);
+				if let Some(transport) = Unit::transport_available(cx, u, x, y, false) {
+					Unit::board_transport(cx, u, transport);
 				}
 			}
 			if !is_multiplayer(cx.gs) {
@@ -799,21 +783,21 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					cx.ui.resume_input(cx.gs, cx.es);
 					popup.end(cx, PopupEnd::Destruct);
 				} else {
-					game_start_single(cx);
+					show_game_introduction(cx);
 				}
 			}
 		}
 		cx.ui.end_busy(cx.gs, cx.es);
 		cx.ui.start_turn_timer(cx.gs, cx.es);
-		map_music_next_track(cx);
+		update_build_music(cx);
 		if is_multiplayer(cx.gs) {
-			cx.ui.run_game(cx.gs, cx.es);
+			cx.ui.control_turn(cx.gs, cx.es);
 			if is_multiplayer(cx.gs) {
 				cx.ui.host_end(cx.gs, cx.es);
 			}
 		} else {
 			while cx.gs.quit_game == 0 {
-				people_turns(cx);
+				console_turn(cx);
 				if cx.gs.quit_game != 0 {
 					break;
 				}
@@ -821,31 +805,31 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 					continue;
 				}
 				let ended = cx.gs.game.end_kind;
-				interturn(cx);
+				game_upkeep(cx);
 				if ended == -1 && cx.gs.game.end_kind != -1 {
 					cx.gs.quit_game = 1;
 					cx.gs.back_to_menu = 1;
 				} else if victory::check(cx, false) {
 					break;
 				}
-				cx.ui.pump_messages_idle(cx.gs, cx.es);
+				cx.ui.do_all_tasks(cx.gs, cx.es);
 			}
 			deferred_deletions_flush(cx);
 		}
 		cx.ui.leave_main(cx.gs, cx.es);
-		map_music_poll(cx);
-		new_game::reset(cx);
+		auto_update_build_music(cx);
+		new_game::reset_game(cx);
 		if cx.gs.back_to_menu == 0 {
 			break;
 		}
 		prepare(cx);
 		done = start(cx);
 	}
-	game_cleanup(cx);
+	unload_all_music(cx);
 	cx.ui.pause_input(cx.gs, cx.es);
 }
 
-impl Date {
+impl GameDate {
 	/// The turns of each of the GAME's seven parts of the time scale count
 	/// its time units a turn (unsigned, as the original compares them); those
 	/// past the last count one each. In years the date's year is the start's
@@ -854,7 +838,7 @@ impl Date {
 	/// original reads time units through two aliases of the same GAME array
 	/// (0x009c4130).
 	pub fn set_turn(&mut self, gs: &GameState, turn: i32) {
-		let units = self.units_at_turn(gs, turn as u32) as u32;
+		let units = self.elapsed_time(gs, turn as u32) as u32;
 		let setup = &gs.scenario.game_setup;
 		let split = |start: i32, per_year: i32| {
 			let i = units.wrapping_add(start as u32).wrapping_sub(1) as i32;
@@ -862,9 +846,9 @@ impl Date {
 			(year, i % per_year)
 		};
 		match self.unit {
-			Date::YEARS => self.year = units.wrapping_add(setup.start_year as u32) as i32,
-			Date::MONTHS => (self.year, self.month) = split(setup.start_month, 12),
-			Date::WEEKS => (self.year, self.week) = split(setup.start_week, 52),
+			GameDate::YEARS => self.year = units.wrapping_add(setup.start_year as u32) as i32,
+			GameDate::MONTHS => (self.year, self.month) = split(setup.start_month, 12),
+			GameDate::WEEKS => (self.year, self.week) = split(setup.start_week, 52),
 			_ => {}
 		}
 	}

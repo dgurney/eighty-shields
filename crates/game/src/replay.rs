@@ -63,10 +63,10 @@ impl<T> Default for PtrList<T> {
 /// padding and the text's address's low half, then the text.
 #[derive(Fields, Clone, Default)]
 #[hash(custom)]
-pub struct ReplayEntry {
+pub struct ReplayEvent {
 	/// 0x00, the DataIO base, "RPLE"
 	pub io: DataIOBase,
-	/// 0x1c, Replay::Kind
+	/// 0x1c, ReplaySystem::Kind
 	pub kind: u8,
 	/// 0x1d, whom it happened to (a city's owner, a location's holder)
 	pub player: u8,
@@ -81,11 +81,11 @@ pub struct ReplayEntry {
 	pub text: Option<Vec<u8>>,
 }
 
-pub type ReplayEntryRef = Handle<ReplayEntry>;
+pub type ReplayEventRef = Handle<ReplayEvent>;
 
-/// ReplayEntry::read and Replay::add copy the text; the entry's destructor
+/// ReplayEvent::read_data and ReplaySystem::log_replay_event copy the text; the entry's destructor
 /// frees it.
-impl Visit for ReplayEntry {
+impl Visit for ReplayEvent {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.string("text", self.text.as_deref());
@@ -102,9 +102,9 @@ pub struct ReplayTurn {
 	/// 0x1c
 	#[save(at = 0x1c)]
 	pub turn: i32,
-	/// 0x20, 1 when made
+	/// 0x20, cleared when the first event is added
 	#[save(at = 0x20)]
-	pub unknown_20: u8,
+	pub is_empty: u8,
 	/// 0x24, the list's empty allocator: a byte the constructor copies from
 	/// its frame or its argument
 	#[hash(skip)]
@@ -112,12 +112,12 @@ pub struct ReplayTurn {
 	pub entries_allocator: u8,
 	/// 0x28, the list's head node
 	#[hash(custom)]
-	pub entries: Option<ListNodeRef<ReplayEntry>>,
+	pub entries: Option<ListNodeRef<ReplayEvent>>,
 	/// 0x2c
 	pub entry_count: i32,
 	/// 0x30, the node the write or read is at, which only they use
 	#[hash(skip)]
-	pub cursor: Option<ListNodeRef<ReplayEntry>>,
+	pub cursor: Option<ListNodeRef<ReplayEvent>>,
 }
 
 pub type ReplayTurnRef = Handle<ReplayTurn>;
@@ -130,7 +130,7 @@ pub struct TheReplay;
 /// The log, at a fixed place of the game's state.
 #[derive(Fields, Clone, Default)]
 #[hash(custom)]
-pub struct Replay {
+pub struct ReplaySystem {
 	/// 0x00, the DataIO base, "RPLS"
 	pub io: DataIOBase,
 	/// 0x1c, as a turn's entries_allocator
@@ -151,12 +151,12 @@ pub struct Replay {
 #[derive(Clone, Copy)]
 pub struct ReplayArenas<'a> {
 	pub turn_nodes: &'a Arena<ListNode<ReplayTurn>>,
-	pub entry_nodes: &'a Arena<ListNode<ReplayEntry>>,
+	pub entry_nodes: &'a Arena<ListNode<ReplayEvent>>,
 	pub turns: &'a Arena<ReplayTurn>,
-	pub entries: &'a Arena<ReplayEntry>,
+	pub entries: &'a Arena<ReplayEvent>,
 }
 
-/// A list's items in order, by its head node and its count: Replay::clear
+/// A list's items in order, by its head node and its count: ReplaySystem::clear_list
 /// owns the values and the nodes; prev is the reverse link and the sentinel
 /// has no value.
 fn std_list<V>(
@@ -222,9 +222,10 @@ impl Visit for TurnIn<'_> {
 	}
 }
 
-impl Replay {
-	// The kinds of entry, as the adders' callers give them (Replay::Kind).
-	pub const CITY_FOUNDED_0: u8 = 0;
+impl ReplaySystem {
+	// The kinds of entry, as the adders' callers give them (ReplaySystem::Kind).
+	/// Preplaced cities appear on the replay map without a founding notice.
+	pub const SCENARIO_CITY: u8 = 0;
 	pub const CITY_FOUNDED: u8 = 1;
 	pub const CITY_RAZED: u8 = 2;
 	pub const CITY_RAZED_OWN: u8 = 3;
@@ -264,7 +265,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<ReplayEntry>(
+		crate::engine::check_layout::<ReplayEvent>(
 			0x28,
 			&[
 				("io", 0x00),
@@ -281,14 +282,14 @@ mod tests {
 			&[
 				("io", 0x00),
 				("turn", 0x1c),
-				("unknown_20", 0x20),
+				("is_empty", 0x20),
 				("entries_allocator", 0x24),
 				("entries", 0x28),
 				("entry_count", 0x2c),
 				("cursor", 0x30),
 			],
 		);
-		crate::engine::check_saves::<ReplayTurn>(&[("turn", 0x1c, 0x4), ("unknown_20", 0x20, 0x1)]);
+		crate::engine::check_saves::<ReplayTurn>(&[("turn", 0x1c, 0x4), ("is_empty", 0x20, 0x1)]);
 	}
 
 	#[test]
@@ -308,10 +309,10 @@ mod tests {
 		});
 		nodes[head].next = Some(node);
 		nodes[head].prev = Some(node);
-		let replay = Replay {
+		let replay = ReplaySystem {
 			turns: Some(head),
 			turn_count: 1,
-			..Replay::default()
+			..ReplaySystem::default()
 		};
 		let mut dump = Vec::new();
 		let mut h = Hasher::with_dump(&mut dump);

@@ -7,15 +7,15 @@ use civ3_base::{Fields, Handle, Vtable};
 use civ3_window::Game;
 use civ3_window::display::{self, Mode as Mode_};
 
-use crate::font::{Font, FontHolderId, FontRef};
-use crate::object::{self, Holders, Object, ObjectRef};
+use crate::font::{FontHolderId, JglFont, JglFontRef};
+use crate::object::{self, GsObject, Holders, ObjectRef};
 use crate::palette::{
-	Palette, PaletteHolder, PaletteHolderId, PaletteRef, global_jgl_palette, global_palette,
+	JglPalette, JglPaletteRef, PaletteHolder, PaletteHolderId, global_jgl_palette, global_palette,
 };
 use crate::rect::Rect;
-use crate::sprite::{Sprite, SpriteHolderId, SpriteRef};
+use crate::sprite::{JglSprite, JglSpriteRef, SpriteHolderId};
 use crate::state::JglState;
-use crate::surface::{self, EngineSurface, EngineSurfaceId, Surface, SurfaceRef};
+use crate::surface::{self, EngineBuffer, EngineBufferId, JglBuffer, JglBufferRef};
 
 /// A display mode that a change of mode saves, in the 0x94 bytes where the
 /// original keeps it as a DEVMODEA: whether one is saved, and its width,
@@ -28,7 +28,7 @@ pub struct SavedMode {
 	pub bits: u32,
 	pub frequency: u32,
 	/// the rest of the original's DEVMODEA
-	pub unused_14: [u8; 0x80],
+	pub devmode_tail: [u8; 0x80],
 }
 
 impl Default for SavedMode {
@@ -39,7 +39,7 @@ impl Default for SavedMode {
 			height: 0,
 			bits: 0,
 			frequency: 0,
-			unused_14: [0; 0x80],
+			devmode_tail: [0; 0x80],
 		}
 	}
 }
@@ -83,28 +83,28 @@ impl<T> Default for GrowingArray<T> {
 
 pub mod graphsy_slot {
 	/// (flags): destroyed, and freed where `free`
-	pub const RELEASE: u32 = 0x00;
+	pub const CLEANUP_SYSTEM: u32 = 0x00;
 	/// (width, height, bits): the best refresh rate up to 75 Hz
-	pub const SET_MODE: u32 = 0x58;
+	pub const INIT_DISPLAY_QUICK: u32 = 0x58;
 	/// (width, height, bits, keep)
-	pub const KEEP_MODE: u32 = 0x60;
+	pub const INIT_DISPLAY_KEEP_RESOLUTION: u32 = 0x60;
 	/// (index): the mode of that index of the list, 0x1003b9e0
-	pub const CHANGE_MODE: u32 = 0x64;
+	pub const INIT_DISPLAY: u32 = 0x64;
 	/// (): the list of the display's modes, 0x1003b560
-	pub const MODES: u32 = 0x68;
+	pub const DISPLAY_MODES: u32 = 0x68;
 	/// (): a character's message taken off the queue and handled, 1, or 0
 	/// for none
-	pub const PUMP_CHAR: u32 = 0x138;
+	pub const DO_CHAR: u32 = 0x138;
 	/// (): a message taken off the queue and handled, 1, or 0 for none
-	pub const PUMP_MESSAGE: u32 = 0x128;
+	pub const DO_TASK: u32 = 0x128;
 }
 
-/// The graphics object: its base (graphsy_base_vtable, whose slots are
-/// pure or traps) and the graphsy (graphsy_vtable), one class, whose slots
+/// The graphics object: its base (graph_system_vtable, whose slots are
+/// pure or traps) and the graphsy (jgl_system_vtable), one class, whose slots
 /// the base's vtable answers while it is constructed or destroyed.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct Graphsy {
+pub struct JglSystem {
 	pub vtable: Vtable,
 	/// The mode the display was in when slot 0x64 (0x1003b9e0) changed it,
 	/// which only that slot writes; Shutdown changes back to it, or to the
@@ -122,9 +122,9 @@ pub struct Graphsy {
 	/// is left as the constructor sets it, 0: only Present read it, and the
 	/// exe sees graphsy through its vtable alone.
 	pub window_dc: u32,
-	/// nothing sets it
-	pub unknown_13c: u32,
-	/// the exe's module (GetModuleHandleA(NULL))
+	/// The original leaves the word after the DC untouched.
+	/// The module handle from GetModuleHandleA(NULL) begins at 0x140.
+	#[layout(offset = 0x140)]
 	pub instance: u32,
 	pub window: u32,
 	/// The exe's screen surface (window_screen_surface, vtable 0x006711d0),
@@ -132,9 +132,9 @@ pub struct Graphsy {
 	/// surface (width, height, bits, 1), slot 0x08 releases it, and +0x04
 	/// holds it. The calls that reach it take it resolved.
 	#[hash(skip)]
-	pub screen: Option<EngineSurfaceId>,
+	pub screen: Option<EngineBufferId>,
 }
-pub type GraphsyRef = Handle<Graphsy>;
+pub type JglSystemRef = Handle<JglSystem>;
 
 /// The display's modes (`JglState::display_modes`), which slot 0x68 lists
 /// and returns, an array of Modes, and slot 0x64 changes the display to.
@@ -151,30 +151,30 @@ pub fn mode_at(modes: &GrowingArray<Mode>, i: u32) -> &Mode {
 /// calls: the exe's window event sink (vtable 0x0067138c) is its one class,
 /// which the interface implements. It is the game as the window's pump
 /// reaches it (`civ3_window::Game`, whose `window_event` gives the window's
-/// events to `graphsy_window::handle`), and jgl's calls that take in events
+/// events to `graphsy_window::window_proc`), and jgl's calls that take in events
 /// take it in the original's place of the sink that graphsy's Init kept.
 /// The handlers draw, so the exe owns jgl's state, which those calls reach
 /// through it.
 pub trait EventSink: Game {
 	/// jgl's state.
 	fn jgl(&mut self) -> &mut JglState;
-	/// Slot 0 of the exe's surface `surface` (`civ3::Surface::make`): its
+	/// Slot 0 of the exe's surface `surface` (`Buffer::init`): its
 	/// jgl surface made of the size and bits. graphsy makes the screen's so
 	/// (Init, the mode's changes); making it resets its tables, whose timers'
 	/// resets run the game's handlers of the ticks already posted, so the
 	/// game reaches it with its whole state.
 	fn make_surface(
 		&mut self,
-		surface: EngineSurfaceId,
+		surface: EngineBufferId,
 		width: i32,
 		height: i32,
 		bits: i32,
 		flags: u32,
 	) -> u32;
-	/// Slot 0x08 of the exe's surface `surface` (`civ3::Surface::release`):
+	/// Slot 0x08 of the exe's surface `surface` (`Buffer::close`):
 	/// its jgl surface released, which graphsy's Shutdown asks of the
 	/// screen's.
-	fn release_surface(&mut self, surface: EngineSurfaceId) -> u32;
+	fn release_surface(&mut self, surface: EngineBufferId) -> u32;
 
 	fn size(&mut self, width: u32, height: u32);
 	/// the area to paint
@@ -213,7 +213,7 @@ pub trait EventSink: Game {
 /// The exe's module handle (GetModuleHandleA(NULL)'s), its image base.
 const EXE_IMAGE_BASE: u32 = 0x40_0000;
 
-/// What Graphsy keeps in the place of the original's window handle while
+/// What JglSystem keeps in the place of the original's window handle while
 /// the window is open, which the engine only tests for none.
 const WINDOW_OPEN: u32 = 1;
 
@@ -253,7 +253,7 @@ impl SavedMode {
 	}
 }
 
-fn live(jgl: &mut JglState, graphsy: GraphsyRef) -> &mut Graphsy {
+fn live(jgl: &mut JglState, graphsy: JglSystemRef) -> &mut JglSystem {
 	jgl.graphsy_objects
 		.get_mut(graphsy)
 		.expect("graphsy is live")
@@ -261,33 +261,32 @@ fn live(jgl: &mut JglState, graphsy: GraphsyRef) -> &mut Graphsy {
 
 /// The export (0x1003b290): the library object, made once, which both
 /// globals hold; the engine obtains it once jgl's display lists are ready.
-pub fn open_graphics(jgl: &mut JglState) -> Option<GraphsyRef> {
+pub fn get_graphsy_object_ptr(jgl: &mut JglState) -> Option<JglSystemRef> {
 	crate::start::initialize_display_lists(jgl);
 	Some(make_object(jgl))
 }
 
 /// The library object made, and kept in `JglState::graphsy_owned` and
 /// `JglState::graphsy`.
-fn make_object(jgl: &mut JglState) -> GraphsyRef {
-	let object = jgl.graphsy_objects.insert(Graphsy::default());
-	GraphsyBase::construct(jgl, object);
-	live(jgl, object).vtable = civ3_base::jgl_vtable!(GRAPHSY_VTABLE);
+fn make_object(jgl: &mut JglState) -> JglSystemRef {
+	let object = jgl.graphsy_objects.insert(JglSystem::default());
+	GraphSystem::construct(jgl, object);
+	live(jgl, object).vtable = civ3_base::jgl_vtable!(JGL_SYSTEM_VTABLE);
 	jgl.graphsy_owned = Some(object);
 	jgl.graphsy = Some(object);
 	object
 }
 
-/// The vtable stubs that are actually called: 0x1003be40, the surface's
-/// slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments and return
-/// 0x18.
-pub fn unimplemented_4() -> u32 {
+/// JGLBuffer uses the same unsupported-operation result at 0x1003be40 for
+/// the four-argument draws at 0x88, 0x90, 0xa0, and 0xa4.
+pub fn unsupported_buffer_draw() -> u32 {
 	0x18
 }
 
 /// Slot 0xbc (0x1003c140), and slot 0xb8 first (0x1003c680): the measuring
 /// context closed, where there is one.
-pub fn close_measuring_context(jgl: &mut JglState) {
-	jgl.fonts_measuring = false;
+pub fn close_font_dc(jgl: &mut JglState) {
+	jgl.font_dc_open = false;
 }
 
 /// Global palette creation (0x1003d220): both holders' palettes made. The
@@ -340,16 +339,16 @@ fn append(a: &mut GrowingArray<Mode>) -> usize {
 }
 
 /// The graphics object's base, whose functions are those of its own
-/// vtable (graphsy_base_vtable): its constructor, and the slots it holds
+/// vtable (graph_system_vtable): its constructor, and the slots it holds
 /// while the object is constructed or destroyed (`jgl_classes`).
-pub struct GraphsyBase;
+pub struct GraphSystem;
 
-impl GraphsyBase {
+impl GraphSystem {
 	/// The constructor (0x1003b2e0): no window and no screen yet, and no
 	/// copy-data callback. +0x13c it leaves. The library object's own part
 	/// of it is its vtable alone.
-	pub fn construct(jgl: &mut JglState, graphsy: GraphsyRef) {
-		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPHSY_BASE_VTABLE);
+	pub fn construct(jgl: &mut JglState, graphsy: JglSystemRef) {
+		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPH_SYSTEM_VTABLE);
 		let g = live(jgl, graphsy);
 		// The original's debug heap fills both DEVMODEAs with 0xcd
 		// (0x1004e1c0), whose dmSize declares no DEVMODEA's size until
@@ -366,18 +365,18 @@ impl GraphsyBase {
 	}
 }
 
-impl Graphsy {
+impl JglSystem {
 	/// The object deleted and freed through slot 0x00 (0x1003b360): the
 	/// destructor (0x1003b380), which only puts the vtables back.
-	pub fn delete(jgl: &mut JglState, graphsy: GraphsyRef) {
-		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPHSY_BASE_VTABLE);
+	pub fn delete(jgl: &mut JglState, graphsy: JglSystemRef) {
+		live(jgl, graphsy).vtable = civ3_base::jgl_vtable!(GRAPH_SYSTEM_VTABLE);
 		jgl.graphsy_objects.remove(graphsy);
 	}
 
 	/// Slot 0x0c, Release (0x1003b2c0): every jgl object still made deleted
 	/// (their holders, which their destructors clear, found through
 	/// `holders`), then the library object.
-	pub fn release(jgl: &mut JglState, holders: &mut dyn Holders) {
+	pub fn cleanup_system(jgl: &mut JglState, holders: &mut dyn Holders) {
 		object::list_delete_all(jgl, holders);
 		if let Some(g) = jgl.graphsy_owned {
 			Self::delete(jgl, g);
@@ -390,11 +389,11 @@ impl Graphsy {
 	/// slot 0x00) made the window's size: 0. The sink, which the original
 	/// keeps for the window procedure, is the game the window's events go
 	/// to.
-	pub fn initialize(
+	pub fn init_app(
 		sink: &mut dyn EventSink,
-		graphsy: GraphsyRef,
+		graphsy: JglSystemRef,
 		title: &[u8],
-		screen: Option<EngineSurfaceId>,
+		screen: Option<EngineBufferId>,
 	) {
 		{
 			let g = live(sink.jgl(), graphsy);
@@ -422,7 +421,7 @@ impl Graphsy {
 	/// Slot 0x08, Shutdown (0x1003b390): the desktop's mode back, the window
 	/// closed and the screen's jgl surface released (its slot 0x08, through
 	/// `sink`): 1.
-	pub fn do_shutdown(sink: &mut dyn EventSink, graphsy: GraphsyRef) -> u32 {
+	pub fn do_close_app(sink: &mut dyn EventSink, graphsy: JglSystemRef) -> u32 {
 		live(sink.jgl(), graphsy).desktop_mode.restore();
 		if live(sink.jgl(), graphsy).window != 0 {
 			civ3_window::close();
@@ -437,7 +436,7 @@ impl Graphsy {
 	}
 
 	/// Slot 0x10 (0x1003bea0): the window shown; whether it was.
-	pub fn start(sink: &mut dyn EventSink) -> u32 {
+	pub fn show_app(sink: &mut dyn EventSink) -> u32 {
 		u32::from(civ3_window::show(sink))
 	}
 
@@ -447,12 +446,12 @@ impl Graphsy {
 	}
 
 	/// Slot 0x24 (0x1003be90): the exe's module.
-	pub fn instance_handle(&self) -> u32 {
+	pub fn app_instance(&self) -> u32 {
 		self.instance
 	}
 
 	/// Slot 0x28 (0x1003bc10): the window moved to (x, y) and sized.
-	pub fn do_place_window(
+	pub fn do_set_window_pos(
 		sink: &mut dyn EventSink,
 		x: i32,
 		y: i32,
@@ -466,13 +465,13 @@ impl Graphsy {
 	}
 
 	/// Slot 0x2c (0x1003bbd0): the pointer in the window's coordinates.
-	pub fn pointer(sink: &mut dyn EventSink) -> (i32, i32) {
+	pub fn cursor_pos(sink: &mut dyn EventSink) -> (i32, i32) {
 		civ3_window::pointer(sink)
 	}
 
 	/// Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for none)
 	/// to be painted, not erased.
-	pub fn invalidate_window(rect: Option<&Rect>) -> u32 {
+	pub fn invalidate_rect(rect: Option<&Rect>) -> u32 {
 		civ3_window::invalidate(rect.map(|&r| r.into()));
 		1
 	}
@@ -486,14 +485,14 @@ impl Graphsy {
 	/// Slot 0x58 (0x1003b870): the display in the listed mode of the size
 	/// and bits with the highest refresh rate, but the first one found where
 	/// a higher one is above 75 Hz; 1 where none is listed.
-	pub fn set_mode(
+	pub fn init_display_quick(
 		sink: &mut dyn EventSink,
-		graphsy: GraphsyRef,
+		graphsy: JglSystemRef,
 		width: i32,
 		height: i32,
 		bits: i32,
 	) -> u32 {
-		let list = Self::modes(sink.jgl());
+		let list = Self::display_modes(sink.jgl());
 		let mut best = None;
 		let mut best_frequency = -1i32;
 		for i in 0..list.count {
@@ -514,15 +513,15 @@ impl Graphsy {
 		let Some(best) = best else {
 			return FAILED;
 		};
-		Self::change_mode(sink, graphsy, best)
+		Self::init_display(sink, graphsy, best)
 	}
 
 	/// Slot 0x5c's body (0x1003b900): where `keep`, slot 0x60's; else the
 	/// display in the listed mode of the size and bits at the refresh rate,
 	/// or the highest one listed where that is not; 1 where none is listed.
-	pub fn do_set_mode_refresh(
+	pub fn do_init_display_with_refresh(
 		sink: &mut dyn EventSink,
-		graphsy: GraphsyRef,
+		graphsy: JglSystemRef,
 		width: i32,
 		height: i32,
 		bits: i32,
@@ -530,9 +529,9 @@ impl Graphsy {
 		wanted: i32,
 	) -> u32 {
 		if keep {
-			return Self::keep_mode(sink, graphsy, width, height, bits, keep);
+			return Self::init_display_keep_resolution(sink, graphsy, width, height, bits, keep);
 		}
-		let list = Self::modes(sink.jgl());
+		let list = Self::display_modes(sink.jgl());
 		let mut best = None;
 		let mut best_frequency = -1i32;
 		for i in 0..list.count {
@@ -554,15 +553,15 @@ impl Graphsy {
 		let Some(best) = best else {
 			return FAILED;
 		};
-		Self::change_mode(sink, graphsy, best)
+		Self::init_display(sink, graphsy, best)
 	}
 
 	/// Slot 0x60 (0x1003b810): where `keep`, the display kept as it is and
 	/// the screen surface made of the size and bits given; else slot 0x58's
 	/// mode of the size, at the screen's bits.
-	pub fn keep_mode(
+	pub fn init_display_keep_resolution(
 		sink: &mut dyn EventSink,
-		graphsy: GraphsyRef,
+		graphsy: JglSystemRef,
 		width: i32,
 		height: i32,
 		bits: i32,
@@ -570,7 +569,7 @@ impl Graphsy {
 	) -> u32 {
 		if !keep {
 			let own_bits = live(sink.jgl(), graphsy).bits;
-			return Self::set_mode(sink, graphsy, width, height, own_bits);
+			return Self::init_display_quick(sink, graphsy, width, height, own_bits);
 		}
 		let g = live(sink.jgl(), graphsy);
 		g.width = width;
@@ -581,7 +580,7 @@ impl Graphsy {
 	}
 
 	/// Slot 0x68's body (0x1003b560): the display's modes listed afresh.
-	pub fn do_modes(jgl: &mut JglState) -> &GrowingArray<Mode> {
+	pub fn do_display_modes(jgl: &mut JglState) -> &GrowingArray<Mode> {
 		let modes = &mut jgl.display_modes;
 		modes.count = 0;
 		for m in display::modes() {
@@ -602,7 +601,7 @@ impl Graphsy {
 
 	/// Slot 0x64 (0x1003b9e0): the current mode saved as the desktop's, the
 	/// display changed to listed mode `index`, and the screen made again.
-	pub fn change_mode(sink: &mut dyn EventSink, graphsy: GraphsyRef, index: i32) -> u32 {
+	pub fn init_display(sink: &mut dyn EventSink, graphsy: JglSystemRef, index: i32) -> u32 {
 		let jgl = sink.jgl();
 		live(jgl, graphsy)
 			.desktop_mode
@@ -634,7 +633,7 @@ impl Graphsy {
 
 	/// Slot 0x6c's body (0x1003bc40): the current mode saved at +0x98, and
 	/// the display changed to (width, height) at its bits and refresh rate.
-	pub fn do_switch_mode(&mut self, width: u32, height: u32) -> u32 {
+	pub fn do_set_temporary_resolution(&mut self, width: u32, height: u32) -> u32 {
 		let current = display::current_mode();
 		self.saved_mode.save(current);
 		if display::set_mode(Mode_ {
@@ -650,7 +649,7 @@ impl Graphsy {
 	}
 
 	/// Slot 0x70 (0x1003bcb0): the mode saved at +0x98 back: 0, or 2.
-	pub fn restore_mode(&mut self) -> u32 {
+	pub fn reset_temporary_resolution(&mut self) -> u32 {
 		if self.saved_mode.restore() {
 			0
 		} else {
@@ -660,32 +659,44 @@ impl Graphsy {
 
 	/// Slot 0x74's body (0x1003bf20): a new font of `holder`, or none where
 	/// the heap has no room.
-	pub fn new_font(jgl: &mut JglState, holder: Option<FontHolderId>) -> Option<FontRef> {
-		let font = jgl.fonts.insert(Font::default());
-		Font::construct(jgl, font, holder);
+	pub fn allocate_font_data(
+		jgl: &mut JglState,
+		holder: Option<FontHolderId>,
+	) -> Option<JglFontRef> {
+		let font = jgl.fonts.insert(JglFont::default());
+		JglFont::construct(jgl, font, holder);
 		Some(font)
 	}
 
 	/// Slot 0x78's body (0x1003bf80): a new palette of `holder`.
-	pub fn new_palette(jgl: &mut JglState, holder: Option<PaletteHolderId>) -> Option<PaletteRef> {
-		let palette = jgl.palettes.insert(Palette::default());
-		Palette::construct(jgl, palette, holder);
+	pub fn allocate_palette_data(
+		jgl: &mut JglState,
+		holder: Option<PaletteHolderId>,
+	) -> Option<JglPaletteRef> {
+		let palette = jgl.palettes.insert(JglPalette::default());
+		JglPalette::construct(jgl, palette, holder);
 		Some(palette)
 	}
 
 	/// Slot 0x7c's body (0x1003bff0): a new surface of `holder`; its second
 	/// argument nothing reads.
-	pub fn new_surface(jgl: &mut JglState, holder: Option<EngineSurfaceId>) -> Option<SurfaceRef> {
-		let surface = jgl.surfaces.insert(Surface::default());
-		Surface::construct(jgl, surface, holder);
+	pub fn allocate_buffer_data(
+		jgl: &mut JglState,
+		holder: Option<EngineBufferId>,
+	) -> Option<JglBufferRef> {
+		let surface = jgl.surfaces.insert(JglBuffer::default());
+		JglBuffer::construct(jgl, surface, holder);
 		Some(surface)
 	}
 
 	/// Slot 0x80's body (0x1003c060): a new sprite of `holder`; its second
 	/// argument nothing reads.
-	pub fn new_sprite(jgl: &mut JglState, holder: Option<SpriteHolderId>) -> Option<SpriteRef> {
-		let sprite = jgl.sprites.insert(Sprite::default());
-		Sprite::construct(jgl, sprite, holder);
+	pub fn allocate_sprite_data(
+		jgl: &mut JglState,
+		holder: Option<SpriteHolderId>,
+	) -> Option<JglSpriteRef> {
+		let sprite = jgl.sprites.insert(JglSprite::default());
+		JglSprite::construct(jgl, sprite, holder);
 		Some(sprite)
 	}
 
@@ -697,7 +708,7 @@ impl Graphsy {
 		object: Option<ObjectRef>,
 	) {
 		if let Some(object) = object {
-			Object::delete(jgl, holders, object);
+			GsObject::delete(jgl, holders, object);
 		}
 	}
 
@@ -706,18 +717,16 @@ impl Graphsy {
 	/// bounds, in the global palette (`global`, resolved by the caller, of
 	/// `screen`, graphsy's screen). Each copy to the window pays its
 	/// modelled cost.
-	pub fn do_present(
+	pub fn do_flip(
 		jgl: &mut JglState,
 		rect: Option<&Rect>,
-		screen: &mut dyn EngineSurface,
+		screen: &mut dyn EngineBuffer,
 		global: Option<&mut dyn PaletteHolder>,
 	) {
-		let surface = screen
-			.jgl_surface()
-			.expect("the screen has its jgl surface");
-		let source = surface::live(jgl, surface).hold_dc();
+		let surface = screen.jgl_buffer().expect("the screen has its jgl surface");
+		let source = surface::live(jgl, surface).get_hdc();
 		let palette = global_jgl_palette(global_palette(global));
-		Surface::set_palette(jgl, surface, palette);
+		JglBuffer::set_current_palette(jgl, surface, palette);
 		let s = surface::live(jgl, surface);
 		if let Some(&rect) = rect {
 			let area = civ3_window::Rect::from(rect).intersect((*s.bounds_rect()).into());
@@ -742,22 +751,22 @@ impl Graphsy {
 				0,
 			);
 		}
-		surface::live(jgl, surface).release_dc(1);
+		surface::live(jgl, surface).release_hdc(1);
 	}
 
 	/// Slot 0xa8's body (0x1003bee0): the screen's width.
-	pub fn do_width(&self) -> i32 {
+	pub fn do_screen_width(&self) -> i32 {
 		self.width
 	}
 
 	/// Slot 0xac's body (0x1003bef0): the screen's height.
-	pub fn do_height(&self) -> i32 {
+	pub fn do_screen_height(&self) -> i32 {
 		self.height
 	}
 
 	/// Slot 0xb0 (0x1003bf00): the screen's bits, which the surface's
 	/// create asks for (0x10001868).
-	pub fn screen_bits(&self) -> i32 {
+	pub fn screen_bpp(&self) -> i32 {
 		self.bits
 	}
 
@@ -765,15 +774,15 @@ impl Graphsy {
 	/// made afresh: 0. The original's is a memory DC that fonts are
 	/// measured in, 2 where none can be made; the platform measures fonts
 	/// without one.
-	pub fn initialize_fonts(jgl: &mut JglState) {
-		close_measuring_context(jgl);
-		jgl.fonts_measuring = true;
+	pub fn init_font_system(jgl: &mut JglState) {
+		close_font_dc(jgl);
+		jgl.font_dc_open = true;
 	}
 
 	/// Slot 0xc0 (0x1003c150): graphsy's global palette made of `first`'s
 	/// and `second`'s (`first_id` and `second_id` their identities, kept),
 	/// whose slot 0 makes each one's jgl palette.
-	pub fn init_global_palette(
+	pub fn init_palette_system(
 		jgl: &mut JglState,
 		first_id: Option<PaletteHolderId>,
 		first: Option<&mut dyn PaletteHolder>,
@@ -784,7 +793,7 @@ impl Graphsy {
 	}
 
 	/// Slot 0xc4 (0x1003c170): graphsy's global palette deleted.
-	pub fn release_global_palette(jgl: &mut JglState) {
+	pub fn close_palette_system(jgl: &mut JglState) {
 		release_global_palette(jgl);
 	}
 }

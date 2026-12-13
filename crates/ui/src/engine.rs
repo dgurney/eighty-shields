@@ -1,3 +1,4 @@
+pub mod auto_sound;
 pub mod dataio_classes;
 pub mod engine_start;
 pub mod file_dialog;
@@ -9,5 +10,4 @@ pub mod text_layout;
 pub mod window;
 pub mod window_classes;
 pub mod window_defaults;
-pub mod window_hooks;
 pub mod window_state;

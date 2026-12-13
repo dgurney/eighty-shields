@@ -4,48 +4,83 @@
 //! where the player accepts; and the remaster's button to its own
 //! settings.
 
+use crate::engine::auto_sound::event;
 use civ3_base::F64;
 use civ3_base::literals::source::STR_NONE;
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy};
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::drawing::FontRef;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::{initialize_map_music, play_sound_effect};
+use civ3_game::audio_policy::{load_music, play_civ_sound};
 use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{labels, player};
-use civ3_game::tutorial::Tutorial;
+use civ3_game::tutorial::Civ3Tutorial;
 
 use crate::art_loader::{copy_from, draw_sprite, release_sprite};
 use crate::check_box::CheckBoxState;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_box::list_part_set_fonts;
 use crate::controls::list_part::list_part_set_bounds;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::{window_close, window_open};
+use crate::controls::window::{window_hide, window_show};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::frame_draw::SurfaceSpriteFrame;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::picker::{Picker, PickerRef};
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::popup::popup_reset::close_popups;
-use crate::preferences_screen::{AudioPicker, AudioPreferences};
+use crate::preferences_screen::{PreferencesComboBox, PreferencesWindow};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 mod source_literals {
+	use super::Game;
+
 	pub const STR_PREFERENCES_BACKGROUND: &[u8] = b"art\\interface\\x_pref background.pcx";
+	// The tutorial checkbox has its own setter and no preferences bit.
+	pub const TUTORIAL_MODE: u32 = 0xffff_fffe;
+	// In checkbox order, matching the labels and the table at 0x0066e480.
 	pub const PREFERENCE_FLAGS: [u32; 33] = [
-		0x2, 0x100000, 0x1, 0x80000, 0xfffffffe, 0x4000000, 0x40000, 0x1000, 0x2000000, 0x10000,
-		0x200000, 0x400000, 0x8000000, 0x10000000, 0x20000000, 0x40000000, 0x100, 0x200, 0x800000,
-		0x1000000, 0x2000, 0x800, 0x400, 0x10, 0x20, 0x40, 0x80, 0x4000, 0x8000, 0x20000, 0xc, 0x8,
-		0x4,
+		Game::AUTOSAVES,
+		Game::CAPITAL_GOVERNOR,
+		Game::WAIT_AT_TURN_END,
+		Game::CIVILOPEDIA_BOOK_CURSOR,
+		TUTORIAL_MODE,
+		Game::SHOW_WONDER_INITIATION,
+		Game::SHOW_CIVIL_DISORDER,
+		Game::YIELDS_SHOWN,
+		Game::CITY_POPULATION_SHADOW,
+		Game::ASK_FOR_BUILD_ORDERS,
+		Game::COLOR_BLIND_HELP,
+		Game::DISABLE_POPULATION_LIMIT_WARNINGS,
+		Game::ALWAYS_RENEGOTIATE_DEALS,
+		Game::ADVANCED_UNIT_ACTION_BUTTONS,
+		Game::FEWER_MULTIPLAYER_POPUPS,
+		Game::NO_UNIT_CYCLE,
+		Game::SHOW_MANUAL_MOVES,
+		Game::SHOW_AUTOMATIC_MOVES,
+		Game::SHOW_FRIENDLY_MOVES,
+		Game::SHOW_ENEMY_MOVES,
+		Game::SHOW_UNITS_OVER_CITIES,
+		Game::SHOW_TEAM_COLOR_DISC,
+		Game::ANIMATE_BATTLES,
+		Game::ANIMATE_MANUAL_MOVES,
+		Game::ANIMATE_AUTOMATIC_MOVES,
+		Game::ANIMATE_FRIENDLY_MOVES,
+		Game::ANIMATE_ENEMY_MOVES,
+		Game::CANCEL_ORDERS_FOR_FRIENDLY,
+		Game::CANCEL_ORDERS_FOR_ENEMY,
+		Game::REPEAT_UNIT_PRODUCTION,
+		Game::ALL_SOUNDS_ON,
+		Game::MUSIC_ON,
+		Game::SOUND_FX_ON,
 	];
 	pub const PREFERENCE_BOX_X: [i32; 33] = [
 		103, 103, 103, 103, 103, 103, 400, 400, 400, 400, 400, 400, 658, 658, 658, 658, 103, 103,
@@ -67,12 +102,12 @@ pub struct RemasterButtonState {
 
 const WAVE: SoundDevicePlace = SoundDevicePlace::Wave;
 
-fn prefs<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AudioPreferences {
-	cx.ui.windows.part::<AudioPreferences>(id)
+fn prefs<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a PreferencesWindow {
+	cx.ui.windows.part::<PreferencesWindow>(id)
 }
 
-fn prefs_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AudioPreferences {
-	cx.ui.windows.part_mut::<AudioPreferences>(id)
+fn prefs_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut PreferencesWindow {
+	cx.ui.windows.part_mut::<PreferencesWindow>(id)
 }
 
 fn check_box(cx: &UiCx<'_>, id: WindowId, i: usize) -> WindowId {
@@ -106,11 +141,11 @@ fn in_rect(r: &UiRect, px: i32, py: i32) -> bool {
 	px >= r.left && px < r.right && py >= r.top && py < r.bottom
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>) {
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
@@ -124,17 +159,17 @@ fn draw_remaster_button(cx: &mut UiCx<'_>, id: WindowId) {
 		usize::from(button.hovered)
 	};
 	if let Some(frame) = cx.ui.popup_button_art.state_fills[state] {
-		Surface::draw_sprite_frame(cx, SurfaceAt::Form(id), Some(&rect), Some(frame));
+		Buffer::draw_sprite_frame(cx, SurfaceAt::Form(id), Some(&rect), Some(frame));
 	}
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.set_style0(0x8000_0000, 0xffff_ffff, 2, 2);
+		.set_text_color(0x8000_0000, 0xffff_ffff, 2, 2);
 	let font = font_get(cx, 14, 0);
 	set_font(cx, id, font);
 	const LABEL: &[u8] = b"Remaster Settings";
-	Surface::draw_text_in(
+	Buffer::draw_text_in(
 		cx,
 		SurfaceAt::Form(id),
 		LABEL,
@@ -150,17 +185,17 @@ fn draw_remaster_button(cx: &mut UiCx<'_>, id: WindowId) {
 fn show_remaster_button(cx: &mut UiCx<'_>, id: WindowId) {
 	draw_remaster_button(cx, id);
 	let mut rect = remaster_button_rect(cx, id);
-	Form::blit_rect(cx, id, Some(&mut rect));
+	GraphicWindow::blit_rect(cx, id, Some(&mut rect));
 }
 
 fn set_check(cx: &mut UiCx<'_>, id: WindowId, i: usize, on: u32) {
 	let b = check_box(cx, id, i);
-	CheckBoxState::set_checked(cx, b, on);
+	CheckBoxState::set_state_flags(cx, b, on);
 }
 
 fn refresh_check(cx: &mut UiCx<'_>, id: WindowId, i: usize) {
 	let b = check_box(cx, id, i);
-	dispatch::refresh(cx, b);
+	dispatch::redraw(cx, b);
 }
 
 fn preference_volume(cx: &UiCx<'_>, id: WindowId, setting: i32) -> u32 {
@@ -191,12 +226,15 @@ fn preference_button(
 		let image = &cx.es.sprites[sprites[0]];
 		(image.width, image.height)
 	};
-	Button::create_button(cx, button, None, button_id, x, y, w, h, Some(parent), 0);
-	cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
+	FlatButton::create_button(cx, button, None, button_id, x, y, w, h, Some(parent), 0);
+	cx.ui.windows.part_mut::<FlatButton>(button).images = sprites.map(Some);
 	let tip = preference_label(cx, label);
-	Button::set_tooltip(cx, button, tip.as_deref());
-	cx.ui.windows.part_mut::<Button>(button).unknown_630 = 0;
-	dispatch::close(cx, button);
+	FlatButton::set_bubble_text(cx, button, tip.as_deref());
+	cx.ui
+		.windows
+		.part_mut::<FlatButton>(button)
+		.tooltip_delay_ms = 0;
+	dispatch::hide(cx, button);
 }
 
 /// A volume's slider: 0x196 by 0x14 at (x, y), its track the slider's
@@ -214,9 +252,9 @@ fn preference_text(cx: &mut UiCx<'_>, id: WindowId, label: u32, x: i32, y: i32, 
 	};
 	let n = cstr::view(&text).len() as i32;
 	if center {
-		Surface::draw_text_centered_at(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, n);
+		Buffer::draw_text_centered_at(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, n);
 	} else {
-		Surface::draw_text(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, n);
+		Buffer::draw_text(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, n);
 	}
 }
 
@@ -227,10 +265,10 @@ fn preference_font(cx: &mut UiCx<'_>, id: WindowId, size: i32) {
 
 /// The animation speed's choices: the speed's label first, then the
 /// others'.
-fn add_speeds(cx: &mut UiCx<'_>, picker: PickerRef, speed: u32) {
+fn add_speeds(cx: &mut UiCx<'_>, picker: ComboBoxRef, speed: u32) {
 	let add = |cx: &mut UiCx<'_>, k: u32| {
 		let text = preference_label(cx, 0xc4 + 4 * k);
-		Picker::add(cx, picker, text.as_deref(), k as i32);
+		ComboBox::add_item(cx, picker, text.as_deref(), k as i32);
 	};
 	add(cx, speed);
 	for k in 0..3 {
@@ -240,7 +278,7 @@ fn add_speeds(cx: &mut UiCx<'_>, picker: PickerRef, speed: u32) {
 	}
 }
 
-impl AudioPreferences {
+impl PreferencesWindow {
 	/// The effects' sound turned on (their mixer enabled where it was
 	/// disabled, unpaused and set to their volume) or paused, their box
 	/// checked as it is, and with `update_all` the box of all of the sound
@@ -250,7 +288,7 @@ impl AudioPreferences {
 			Window::set_cursor(cx, id, 0x7f02);
 		}
 		if enabled != 0 {
-			cx.gs.game.preferences |= 4;
+			cx.gs.game.preferences |= Game::SOUND_FX_ON;
 			if SoundDevice::mixer_disabled(cx.es, WAVE, 1) {
 				SoundDevice::mixer_enable(cx.es, WAVE, 1);
 			}
@@ -258,18 +296,18 @@ impl AudioPreferences {
 			let volume = preference_volume(cx, id, cx.gs.new_game.sound_volume);
 			SoundDevice::mixer_set_volume(cx.es, WAVE, 1, volume);
 		} else {
-			cx.gs.game.preferences &= !4u32;
+			cx.gs.game.preferences &= !Game::SOUND_FX_ON;
 			SoundDevice::mixer_pause(cx.es, WAVE, 1);
 		}
-		set_check(cx, id, AudioPreferences::EFFECTS_BOX, enabled);
+		set_check(cx, id, PreferencesWindow::EFFECTS_BOX, enabled);
 		prefs_mut(cx, id).effects = u8::from(enabled != 0);
-		refresh_check(cx, id, AudioPreferences::EFFECTS_BOX);
+		refresh_check(cx, id, PreferencesWindow::EFFECTS_BOX);
 		if update_all {
-			let all = enabled != 0 && checked(cx, id, AudioPreferences::MUSIC_BOX);
-			set_check(cx, id, AudioPreferences::ALL_BOX, u32::from(all));
+			let all = enabled != 0 && checked(cx, id, PreferencesWindow::MUSIC_BOX);
+			set_check(cx, id, PreferencesWindow::ALL_BOX, u32::from(all));
 			prefs_mut(cx, id).all = u8::from(all);
-			refresh_check(cx, id, AudioPreferences::ALL_BOX);
-			Window::set_cursor(cx, id, 0x7f00);
+			refresh_check(cx, id, PreferencesWindow::ALL_BOX);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		}
 	}
 
@@ -283,7 +321,7 @@ impl AudioPreferences {
 			Window::set_cursor(cx, id, 0x7f02);
 		}
 		if enabled != 0 {
-			cx.gs.game.preferences |= 8;
+			cx.gs.game.preferences |= Game::MUSIC_ON;
 			SoundDevice::mixer_enable(cx.es, WAVE, 0);
 			let volume = preference_volume(cx, id, cx.gs.new_game.music_volume);
 			SoundDevice::mixer_set_volume(cx.es, WAVE, 0, volume);
@@ -291,28 +329,28 @@ impl AudioPreferences {
 				let menu = cx.gs.menu_music;
 				SoundProxy::wave_play(cx.es, menu);
 			} else {
-				if cx.gs.map_music.is_none() {
+				if cx.gs.build_music.is_none() {
 					let screen = cx.ui.screen_player() as u32;
 					let era = player(cx.gs, screen).era as u32;
-					initialize_map_music(&mut cx.rules(), screen, era, 1);
+					load_music(&mut cx.rules(), screen, era, 1);
 				}
-				if let Some(music) = cx.gs.map_music {
+				if let Some(music) = cx.gs.build_music {
 					Sound::play(cx.es, music);
 				}
 			}
 		} else {
-			cx.gs.game.preferences &= !8u32;
+			cx.gs.game.preferences &= !Game::MUSIC_ON;
 			SoundDevice::mixer_disable(cx.es, WAVE, 0);
 		}
-		set_check(cx, id, AudioPreferences::MUSIC_BOX, enabled);
+		set_check(cx, id, PreferencesWindow::MUSIC_BOX, enabled);
 		prefs_mut(cx, id).music = u8::from(enabled != 0);
-		refresh_check(cx, id, AudioPreferences::MUSIC_BOX);
+		refresh_check(cx, id, PreferencesWindow::MUSIC_BOX);
 		if update_all {
-			let all = enabled != 0 && checked(cx, id, AudioPreferences::EFFECTS_BOX);
-			set_check(cx, id, AudioPreferences::ALL_BOX, u32::from(all));
+			let all = enabled != 0 && checked(cx, id, PreferencesWindow::EFFECTS_BOX);
+			set_check(cx, id, PreferencesWindow::ALL_BOX, u32::from(all));
 			prefs_mut(cx, id).all = u8::from(all);
-			refresh_check(cx, id, AudioPreferences::ALL_BOX);
-			Window::set_cursor(cx, id, 0x7f00);
+			refresh_check(cx, id, PreferencesWindow::ALL_BOX);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		}
 	}
 
@@ -324,27 +362,27 @@ impl AudioPreferences {
 		if Window::shown(cx, id) == 0 {
 			return 1;
 		}
-		let all = checked(cx, id, AudioPreferences::ALL_BOX);
+		let all = checked(cx, id, PreferencesWindow::ALL_BOX);
 		if all != (prefs(cx, id).all != 0) {
 			Window::set_cursor(cx, id, 0x7f02);
-			if checked(cx, id, AudioPreferences::MUSIC_BOX) != all {
-				AudioPreferences::enable_music(cx, id, u32::from(all), false);
+			if checked(cx, id, PreferencesWindow::MUSIC_BOX) != all {
+				PreferencesWindow::enable_music(cx, id, u32::from(all), false);
 			}
-			if checked(cx, id, AudioPreferences::EFFECTS_BOX) != all {
-				AudioPreferences::enable_effects(cx, id, u32::from(all), false);
+			if checked(cx, id, PreferencesWindow::EFFECTS_BOX) != all {
+				PreferencesWindow::enable_effects(cx, id, u32::from(all), false);
 			}
-			let now = checked(cx, id, AudioPreferences::ALL_BOX);
+			let now = checked(cx, id, PreferencesWindow::ALL_BOX);
 			prefs_mut(cx, id).all = u8::from(now);
-			Window::set_cursor(cx, id, 0x7f00);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 			return 1;
 		}
-		let effects = checked(cx, id, AudioPreferences::EFFECTS_BOX);
+		let effects = checked(cx, id, PreferencesWindow::EFFECTS_BOX);
 		if effects != (prefs(cx, id).effects != 0) {
-			AudioPreferences::enable_effects(cx, id, u32::from(effects), true);
+			PreferencesWindow::enable_effects(cx, id, u32::from(effects), true);
 		}
-		let music = checked(cx, id, AudioPreferences::MUSIC_BOX);
+		let music = checked(cx, id, PreferencesWindow::MUSIC_BOX);
 		if music != (prefs(cx, id).music != 0) {
-			AudioPreferences::enable_music(cx, id, u32::from(music), true);
+			PreferencesWindow::enable_music(cx, id, u32::from(music), true);
 		}
 		1
 	}
@@ -356,12 +394,12 @@ impl AudioPreferences {
 	/// state. Then what it made let go of, and the form reset: its result.
 	pub fn close_prefs(cx: &mut UiCx<'_>, id: WindowId) {
 		let shown = Window::shown(cx, id) != 0;
-		window_close(cx, id);
+		window_hide(cx, id);
 		if !shown {
 			return;
 		}
 		let accepted = prefs(cx, id).accepted;
-		play_sound_effect(&mut cx.rules(), u32::from(accepted == 0));
+		play_civ_sound(&mut cx.rules(), u32::from(accepted == 0));
 		if accepted != 0 {
 			for i in 0..33 {
 				let flag = PREFERENCE_FLAGS[i];
@@ -374,21 +412,21 @@ impl AudioPreferences {
 					}
 					if is_multiplayer(cx.gs)
 						&& flag == Game::REPEAT_UNIT_PRODUCTION
-						&& cx.gs.mp_object.running != 0
+						&& cx.gs.mp_peer.running != 0
 					{
 						let screen = cx.ui.screen_player();
-						crate::net::senders::send_preferences(cx, screen, u8::from(on));
+						crate::net::senders::send_build_last_unit(cx, screen, u8::from(on));
 					}
-				} else if flag == 0xffff_fffe {
+				} else if flag == TUTORIAL_MODE {
 					let on = checked(cx, id, i);
-					Tutorial::set_on(&mut cx.rules(), on);
+					Civ3Tutorial::set_active(&mut cx.rules(), on);
 				}
 			}
-			let main_screen = cx.ui.main_screen.id;
+			let main_screen = cx.ui.console.id;
 			let speed = prefs(cx, id).animation_speed;
 			cx.ui
 				.windows
-				.part_mut::<crate::main_screen::MainScreen>(main_screen)
+				.part_mut::<crate::main_screen::Console>(main_screen)
 				.scroll_speed = speed;
 			let p = prefs_mut(cx, id);
 			let main = ftol(p.main_volume.get());
@@ -401,11 +439,11 @@ impl AudioPreferences {
 			cx.gs.new_game.sound_volume = sound;
 			civ3_game::prefs::write_setup(&mut cx.rules());
 		} else {
-			let main_screen = cx.ui.main_screen.id;
+			let main_screen = cx.ui.console.id;
 			let speed = cx
 				.ui
 				.windows
-				.part::<crate::main_screen::MainScreen>(main_screen)
+				.part::<crate::main_screen::Console>(main_screen)
 				.scroll_speed;
 			prefs_mut(cx, id).animation_speed = speed;
 			let main = f64::from(cx.gs.new_game.main_volume);
@@ -426,24 +464,24 @@ impl AudioPreferences {
 			let music_volume = f64::from(music) * prefs(cx, id).main_fraction.get();
 			SoundDevice::mixer_set_volume(cx.es, WAVE, 0, ftol(music_volume) as u32);
 			let old_effects = prefs(cx, id).old_effects != 0;
-			if old_effects != checked(cx, id, AudioPreferences::EFFECTS_BOX) {
+			if old_effects != checked(cx, id, PreferencesWindow::EFFECTS_BOX) {
 				if old_effects {
 					SoundDevice::mixer_enable(cx.es, WAVE, 1);
 				} else {
 					SoundDevice::mixer_disable(cx.es, WAVE, 1);
 				}
-				AudioPreferences::enable_effects(cx, id, u32::from(old_effects), true);
+				PreferencesWindow::enable_effects(cx, id, u32::from(old_effects), true);
 			}
 			let old_music = prefs(cx, id).old_music != 0;
-			if old_music != checked(cx, id, AudioPreferences::MUSIC_BOX) {
-				AudioPreferences::enable_music(cx, id, u32::from(old_music), true);
+			if old_music != checked(cx, id, PreferencesWindow::MUSIC_BOX) {
+				PreferencesWindow::enable_music(cx, id, u32::from(old_music), true);
 			}
 		}
 		let background = prefs(cx, id).background.0;
 		release_sprite(cx, background);
 		for i in 0..33 {
 			let b = check_box(cx, id, i);
-			CheckBoxState::reset_control(cx, b);
+			CheckBoxState::close(cx, b);
 		}
 		let (ok, cancel) = (prefs(cx, id).ok_button.id, prefs(cx, id).cancel_button.id);
 		dispatch::reset(cx, ok);
@@ -454,23 +492,23 @@ impl AudioPreferences {
 		ScrollBar::reset_bar(cx, main);
 		ScrollBar::reset_bar(cx, effects);
 		ScrollBar::reset_bar(cx, music);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// The preferences screen made from the game's flags and volumes and
 	/// run until it closes (slot 0x110). Its locals: the surface its
 	/// background is read into, and the window's rectangle.
 	pub fn run_prefs(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		surface.init(cx, sw as u32, sh as u32, 0, 1, 0);
 		let file = Scenario::resolve(&mut cx.rules(), STR_PREFERENCES_BACKGROUND, true).to_vec();
-		surface.read_pcx(cx, &file, None, 0, 0x100, 1);
-		let height = match surface.jgl_surface {
+		surface.load_pcx(cx, &file, None, 0, 0x100, 1);
+		let height = match surface.jgl_buffer {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].height(),
 			None => 0,
 		};
-		let width = match surface.jgl_surface {
+		let width = match surface.jgl_buffer {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].width(),
 			None => 0,
 		};
@@ -486,13 +524,13 @@ impl AudioPreferences {
 			1,
 			1,
 		);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		let flags = cx.gs.game.preferences;
 		let p = prefs_mut(cx, id);
-		p.all = u8::from(flags & 12 == 12);
-		p.old_effects = u8::from(flags & 4 != 0);
+		p.all = u8::from(flags & Game::ALL_SOUNDS_ON == Game::ALL_SOUNDS_ON);
+		p.old_effects = u8::from(flags & Game::SOUND_FX_ON != 0);
 		p.effects = p.old_effects;
-		p.old_music = u8::from(flags & 8 != 0);
+		p.old_music = u8::from(flags & Game::MUSIC_ON != 0);
 		p.music = p.old_music;
 		p.accepted = 0;
 		let (x, y) = origin(cx, id);
@@ -502,8 +540,8 @@ impl AudioPreferences {
 			right: cx.gs.scenario.screen_width,
 			bottom: cx.gs.scenario.screen_height,
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) == 0 {
-			Form::clear(cx, id, 0x8000_0000);
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) == 0 {
+			GraphicWindow::fill(cx, id, 0x8000_0000);
 			let (image_w, image_h) = {
 				let image = &cx.es.sprites[cx.ui.check_box_sprites[0]];
 				(image.width, image.height)
@@ -512,27 +550,27 @@ impl AudioPreferences {
 				let b = check_box(cx, id, i);
 				let bx = x + PREFERENCE_BOX_X[i];
 				let by = y + PREFERENCE_BOX_Y[i];
-				CheckBoxState::reset_control(cx, b);
+				CheckBoxState::close(cx, b);
 				list_part_set_bounds(cx, b, bx - 2, by - 3, image_w, image_h, 0);
 				let bit = PREFERENCE_FLAGS[i];
-				CheckBoxState::set_text(cx, b, Some(STR_NONE), bit as i32, 1);
+				CheckBoxState::add_item(cx, b, Some(STR_NONE), bit as i32, 1);
 				dispatch::attach_to(cx, b, Some(id), bx - 1, by - 3, 0x1000120);
-				dispatch::open(cx, b, 0);
-				let on = if bit == 0xffff_fffe {
+				dispatch::show(cx, b, 0);
+				let on = if bit == TUTORIAL_MODE {
 					if is_multiplayer(cx.gs) {
 						0
 					} else {
-						u32::from(cx.gs.tutorial.on)
+						u32::from(cx.gs.tutorial.active)
 					}
-				} else if bit == 12 {
-					u32::from(cx.gs.game.preferences & 12 == 12)
+				} else if bit == Game::ALL_SOUNDS_ON {
+					u32::from(cx.gs.game.preferences & Game::ALL_SOUNDS_ON == Game::ALL_SOUNDS_ON)
 				} else {
 					u32::from(bit & cx.gs.game.preferences != 0)
 				};
-				CheckBoxState::set_checked(cx, b, u32::from(on != 0));
-				dispatch::refresh(cx, b);
+				CheckBoxState::set_state_flags(cx, b, u32::from(on != 0));
+				dispatch::redraw(cx, b);
 				let sound = cx.gs.interface_sounds[13];
-				cx.ui.windows.window_mut(b).event_hooks[3] = Some(sound);
+				cx.ui.windows.window_mut(b).event_hooks[event::LEFT_CLICK] = Some(sound);
 			}
 			let (ok, cancel) = (prefs(cx, id).ok_button.id, prefs(cx, id).cancel_button.id);
 			let ok_sprites = cx.ui.ok_button_sprites;
@@ -559,7 +597,7 @@ impl AudioPreferences {
 			let maximum = cx.ui.windows.part::<ScrollBar>(main_slider).maximum;
 			prefs_mut(cx, id).main_fraction =
 				F64::new(f64::from(cx.gs.new_game.main_volume) / f64::from(maximum));
-			dispatch::open(cx, main_slider, 0);
+			dispatch::show(cx, main_slider, 0);
 			let music_slider = prefs(cx, id).music_slider.id;
 			preference_slider(cx, music_slider, id, x + 0x104, y + 0x246, 1);
 			let music = f64::from(cx.gs.new_game.music_volume);
@@ -568,7 +606,7 @@ impl AudioPreferences {
 			prefs_mut(cx, id).saved_music_volume = ftol(music);
 			let fraction = prefs(cx, id).main_fraction.get();
 			SoundDevice::mixer_set_volume(cx.es, WAVE, 0, ftol(music * fraction) as u32);
-			dispatch::open(cx, music_slider, 0);
+			dispatch::show(cx, music_slider, 0);
 			let effects_slider = prefs(cx, id).effects_slider.id;
 			preference_slider(cx, effects_slider, id, x + 0x104, y + 0x264, 0);
 			let sound = f64::from(cx.gs.new_game.sound_volume);
@@ -577,17 +615,17 @@ impl AudioPreferences {
 			prefs_mut(cx, id).saved_effects_volume = ftol(sound);
 			let fraction = prefs(cx, id).main_fraction.get();
 			SoundDevice::mixer_set_volume(cx.es, WAVE, 1, ftol(fraction * sound) as u32);
-			dispatch::open(cx, effects_slider, 0);
-			let main_screen = cx.ui.main_screen.id;
+			dispatch::show(cx, effects_slider, 0);
+			let main_screen = cx.ui.console.id;
 			let speed = cx
 				.ui
 				.windows
-				.part::<crate::main_screen::MainScreen>(main_screen)
+				.part::<crate::main_screen::Console>(main_screen)
 				.scroll_speed;
 			prefs_mut(cx, id).animation_speed = speed;
 			let picker = prefs(cx, id).speed_picker.picker;
 			add_speeds(cx, picker, speed as u32);
-			let own = AudioPicker::of_mut(cx, picker);
+			let own = PreferencesComboBox::of_mut(cx, picker);
 			own.owner = Some(id);
 			own.count = 3;
 			own.x = x + 0x2cf;
@@ -595,21 +633,21 @@ impl AudioPreferences {
 			own.width = 0x96;
 			own.height = 100;
 			let (px, py) = (own.x, own.y);
-			Picker::create(cx, picker, px, py, 0x96, 100, Some(id), 0);
+			ComboBox::init(cx, picker, px, py, 0x96, 100, Some(id), 0);
 			let (drop, field) = {
 				let base = &cx.ui.windows.pickers[picker].picker;
-				(base.drop_list.id, base.field.id)
+				(base.list_box.id, base.top_bar.id)
 			};
 			let window_font = font_get(cx, 14, 0);
 			list_part_set_fonts(cx, drop, window_font, None, None);
 			let surface_font = font_get(cx, 14, 0);
 			set_font(cx, field, surface_font);
-			Picker::reset(cx, picker);
-			window_open(cx, id, 0);
-			dispatch::open(cx, ok, 0);
-			dispatch::open(cx, cancel, 0);
+			ComboBox::show(cx, picker);
+			window_show(cx, id, 0);
+			dispatch::show(cx, ok, 0);
+			dispatch::show(cx, cancel, 0);
 			close_popups(cx, false);
-			dispatch::run(cx, id, 0, None, None);
+			dispatch::set_modal(cx, id, 0, None, None);
 		}
 		surface.destruct(cx);
 	}
@@ -663,14 +701,14 @@ impl AudioPreferences {
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, command: i32) {
 		if command == 0 || command == -1 {
 			prefs_mut(cx, id).accepted = u8::from(command == 0);
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 		}
 	}
 
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: the Remaster
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: the Remaster
 	/// Settings button lit under the mouse, and put on the screen where
 	/// that changed.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let over = in_rect(&remaster_button_rect(cx, id), x as i32, y as i32);
 		if over == cx.ui.remaster_button.hovered {
 			return;
@@ -682,9 +720,9 @@ impl AudioPreferences {
 		show_remaster_button(cx, id);
 	}
 
-	/// `void input_leave(int32_t, int32_t)`, slot 0x70: the button as it
+	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70: the button as it
 	/// rests, where the mouse left it lit or pressed.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId) {
 		let button = cx.ui.remaster_button;
 		if !button.hovered && !button.pressed {
 			return;
@@ -693,9 +731,9 @@ impl AudioPreferences {
 		show_remaster_button(cx, id);
 	}
 
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: the
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78: the
 	/// button pressed under the mouse. 0.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		if !in_rect(&remaster_button_rect(cx, id), x, y) {
 			return;
 		}
@@ -706,9 +744,9 @@ impl AudioPreferences {
 		show_remaster_button(cx, id);
 	}
 
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74: a press of
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74: a press of
 	/// the button let go of, over it, opens the remaster's settings. 0.
-	pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let was_pressed = cx.ui.remaster_button.pressed;
 		cx.ui.remaster_button.pressed = false;
 		let over = in_rect(&remaster_button_rect(cx, id), x, y);
@@ -727,7 +765,7 @@ impl AudioPreferences {
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		if key == 13 || key == 27 {
 			prefs_mut(cx, id).accepted = u8::from(key == 13);
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 		}
 		1
 	}
@@ -735,7 +773,7 @@ impl AudioPreferences {
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		AudioPreferences::destruct(cx, id);
+		PreferencesWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -744,7 +782,7 @@ impl AudioPreferences {
 	/// `void delete_owned(uint32_t)`: the same deleting destructor through
 	/// the form's surface (slot 0xc).
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		AudioPreferences::delete_instance(cx, id, free);
+		PreferencesWindow::delete_instance(cx, id, free);
 	}
 
 	/// Its paint (slot 0x58): the background, the headings, the animation
@@ -763,9 +801,9 @@ impl AudioPreferences {
 		);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.set_style0(0x8000_0000, 0xffff_ffff, 2, 2);
+			.set_text_color(0x8000_0000, 0xffff_ffff, 2, 2);
 		preference_font(cx, id, 24);
 		preference_text(cx, id, 0xb88, x + 0x200, y + 0x1e, true);
 		preference_font(cx, id, 20);
@@ -775,12 +813,12 @@ impl AudioPreferences {
 		preference_font(cx, id, 14);
 		let field = {
 			let picker = prefs(cx, id).speed_picker.picker;
-			cx.ui.windows.pickers[picker].picker.field.id
+			cx.ui.windows.pickers[picker].picker.top_bar.id
 		};
 		let width = surface_width(cx, SurfaceAt::Form(field));
 		if let Some(text) = preference_label(cx, 0xafc) {
 			let n = cstr::view(&text).len() as i32;
-			Surface::draw_text_centered(
+			Buffer::draw_text_centered(
 				cx,
 				SurfaceAt::Form(id),
 				&text,
@@ -800,66 +838,66 @@ impl AudioPreferences {
 				false,
 			);
 			let b = check_box(cx, id, i);
-			dispatch::refresh(cx, b);
+			dispatch::redraw(cx, b);
 		}
 		let p = prefs(cx, id);
 		let (effects, music, main) = (p.effects_slider.id, p.music_slider.id, p.main_slider.id);
-		dispatch::refresh(cx, effects);
-		dispatch::refresh(cx, music);
+		dispatch::redraw(cx, effects);
+		dispatch::redraw(cx, music);
 		draw_remaster_button(cx, id);
-		dispatch::refresh(cx, main)
+		dispatch::redraw(cx, main)
 	}
 }
 
 /// The animation speed picker's open (its slot 0): its choices made anew,
 /// it made as high as three rows below its field, opened, its speed
 /// chosen, and the click's sound: its result.
-pub fn preferences_speed_open(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
-	let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+pub fn preferences_speed_open(cx: &mut UiCx<'_>, picker: ComboBoxRef) -> u32 {
+	let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 	let list = cx.ui.windows.part_mut::<ListBoxBase>(drop);
 	list.rows.clear_names(cx.es);
 	list.selected = 0;
 	let box_ = cx.ui.windows.part_mut::<ListBox>(drop);
 	box_.top = 0;
 	box_.lines = 0;
-	let owner = AudioPicker::of(cx, picker)
+	let owner = PreferencesComboBox::of(cx, picker)
 		.owner
 		.expect("the speed picker knows its screen");
 	let speed = |cx: &UiCx<'_>| prefs(cx, owner).animation_speed as u32;
 	add_speeds(cx, picker, speed(cx));
-	let field = cx.ui.windows.pickers[picker].picker.field.id;
+	let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 	let picture_height = |cx: &mut UiCx<'_>| surface_height(cx, SurfaceAt::Form(field)) as i32;
 	let low = picture_height(cx) + 0x39;
 	let high = picture_height(cx) + 0x156;
 	let height = picture_height(cx) + if low < high { 0x39 } else { 0x156 };
 	let (x, y, width) = {
-		let own = AudioPicker::of(cx, picker);
+		let own = PreferencesComboBox::of(cx, picker);
 		(own.x, own.y, own.width)
 	};
-	Picker::create(cx, picker, x, y, width, height as u32, Some(owner), 0);
+	ComboBox::init(cx, picker, x, y, width, height as u32, Some(owner), 0);
 	let font = font_get(cx, 14, 0);
 	list_part_set_fonts(cx, drop, font, None, None);
 	let font = font_get(cx, 14, 0);
 	set_font(cx, field, font);
-	Picker::open_list(cx, picker);
-	Picker::reset(cx, picker);
+	ComboBox::show_list_box(cx, picker);
+	ComboBox::show(cx, picker);
 	let chosen = speed(cx) as i32;
-	Picker::select(cx, picker, chosen);
-	play_sound_effect(&mut cx.rules(), 0x27)
+	ComboBox::set_selected_id(cx, picker, chosen);
+	play_civ_sound(&mut cx.rules(), 0x27)
 }
 
 /// The animation speed picker's choice (its slot 8): the speed kept where
 /// one is chosen and the screen redrawn, the choice's sound, and the
 /// picker reset. 0.
-pub fn preferences_speed_picked(cx: &mut UiCx<'_>, picker: PickerRef) {
-	let owner = AudioPicker::of(cx, picker)
+pub fn preferences_speed_picked(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+	let owner = PreferencesComboBox::of(cx, picker)
 		.owner
 		.expect("the speed picker knows its screen");
-	let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+	let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 	if chosen != prefs(cx, owner).animation_speed && chosen != -1 {
 		prefs_mut(cx, owner).animation_speed = chosen;
-		dispatch::refresh(cx, owner);
+		dispatch::redraw(cx, owner);
 	}
-	play_sound_effect(&mut cx.rules(), 0x1b);
-	Picker::reset(cx, picker);
+	play_civ_sound(&mut cx.rules(), 0x1b);
+	ComboBox::show(cx, picker);
 }

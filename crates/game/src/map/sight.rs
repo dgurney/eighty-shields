@@ -3,11 +3,11 @@
 
 use civ3_base::x86::bit;
 
-use crate::audio_policy::map_music_next_track;
+use crate::audio_policy::update_build_music;
 use crate::interface::Screen;
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, Tile, wrap_coord};
-use crate::player::Player;
+use crate::map::{Civ3World, Tile, wrap_coord};
+use crate::player::Leader;
 use crate::source_literals::{DIRECTION_NEXT, DIRECTION_PREVIOUS};
 use crate::state::{Cx, GameState, map};
 use crate::unit::{Unit, find_unit};
@@ -66,7 +66,7 @@ fn see(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, word: Word) {
 	let id = id_of(cx.gs, player);
 	let t = map::tile_at(cx.gs, x, y);
 	*word(&mut cx.gs.tiles[t]) |= bit(id);
-	Player::reveal_tile(cx, player, x, y);
+	Leader::reveal_tile(cx, player, x, y);
 }
 
 fn unsee(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, word: Word) {
@@ -93,7 +93,7 @@ fn by_air_recon(t: &mut Tile) -> &mut u32 {
 }
 
 fn owns_building(gs: &GameState, player: i32, t: &Tile) -> bool {
-	t.building_owner(gs) == id_of(gs, player)
+	t.satellite_owner(gs) == id_of(gs, player)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -102,10 +102,10 @@ struct Place {
 	y: i32,
 }
 
-fn step(map: &Map, from: Place, d: i32) -> Place {
+fn step(map: &Civ3World, from: Place, d: i32) -> Place {
 	let (dx_storage, dy_storage) = neighbor_offset(d);
 	let mut x = dx_storage + from.x;
-	if map.wrap_flags & Map::WRAPS_X != 0 {
+	if map.wrap_flags & Civ3World::WRAPS_X != 0 {
 		if x < 0 {
 			x += map.width;
 		} else if x >= map.width {
@@ -113,7 +113,7 @@ fn step(map: &Map, from: Place, d: i32) -> Place {
 		}
 	}
 	let mut y = dy_storage + from.y;
-	if map.wrap_flags & Map::WRAPS_Y != 0 {
+	if map.wrap_flags & Civ3World::WRAPS_Y != 0 {
 		if y < 0 {
 			y += map.height;
 		} else if y >= map.height {
@@ -123,7 +123,7 @@ fn step(map: &Map, from: Place, d: i32) -> Place {
 	Place { x, y }
 }
 
-fn on_map(map: &Map, p: Place) -> bool {
+fn on_map(map: &Civ3World, p: Place) -> bool {
 	p.x >= 0 && p.x < map.width && p.y >= 0 && p.y < map.height
 }
 
@@ -131,14 +131,14 @@ fn terrain(gs: &GameState, p: Place) -> i32 {
 	gs.tiles[gs.scenario.map.tile_xy(p.x, p.y)].terrain_type()
 }
 
-impl Player {
+impl Leader {
 	pub fn reveal_tile(cx: &mut Cx<'_>, player: i32, x: i32, y: i32) {
 		if on_screen(cx, player) {
 			let gs = &*cx.gs;
 			let here = &gs.tiles[map::tile_at(gs, x, y)];
 			let marks = here.has_city()
 				|| here.has_goody_hut(0)
-				|| here.has_camp(0)
+				|| here.has_barbarian_camp(0)
 				|| here.has_road(gs, 0)
 				|| here.has_railroad(gs, 0);
 			if marks {
@@ -153,10 +153,10 @@ impl Player {
 			cx.gs.tiles[t].explored |= bit(id);
 			cx.gs.players[player as usize].tiles_discovered += 1;
 			if on_screen(cx, player) {
-				cx.ui.refresh_map_view(1);
+				cx.ui.refresh_minimap(1);
 				for n in CLOSING_COUNTS {
 					if cx.gs.players[player as usize].tiles_discovered == n {
-						map_music_next_track(cx);
+						update_build_music(cx);
 					}
 				}
 			}
@@ -196,19 +196,19 @@ impl Player {
 		unsee(cx, player, x, y, by_air_recon);
 	}
 
-	pub fn set_radar_cover(gs: &mut GameState, player: i32, x: i32, y: i32) {
+	pub fn set_tower_combat_bonus(gs: &mut GameState, player: i32, x: i32, y: i32) {
 		let id = id_of(gs, player);
 		let t = map::tile_at(gs, x, y);
 		gs.tiles[t].radar_cover |= bit(id);
 	}
 
-	pub fn clear_radar_cover(gs: &mut GameState, player: i32, x: i32, y: i32) {
+	pub fn clear_tower_combat_bonus(gs: &mut GameState, player: i32, x: i32, y: i32) {
 		let id = id_of(gs, player);
 		let t = map::tile_at(gs, x, y);
 		gs.tiles[t].radar_cover &= !bit(id);
 	}
 
-	pub fn building_sees_tile(
+	pub fn satellite_spot_check(
 		gs: &mut GameState,
 		player: i32,
 		x: i32,
@@ -219,8 +219,8 @@ impl Player {
 			let (dx_storage, dy_storage) = neighbor_offset(n);
 			let map = &gs.scenario.map;
 			let wraps = map.wrap_flags;
-			let nx = wrap_coord(dx_storage + x, map.width, wraps & Map::WRAPS_X != 0);
-			let ny = wrap_coord(dy_storage + y, map.height, wraps & Map::WRAPS_Y != 0);
+			let nx = wrap_coord(dx_storage + x, map.width, wraps & Civ3World::WRAPS_X != 0);
+			let ny = wrap_coord(dy_storage + y, map.height, wraps & Civ3World::WRAPS_Y != 0);
 			if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 				continue;
 			}
@@ -248,28 +248,28 @@ impl Player {
 		false
 	}
 
-	/// Re-reads the unit list's last each time round, since update_sight can
+	/// Re-reads the unit list's last each time round, since spot_all can
 	/// change the list.
-	pub fn refresh_unit_sight(cx: &mut Cx<'_>, player: i32) {
+	pub fn spot_all_units(cx: &mut Cx<'_>, player: i32) {
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
 			if let Some(u) = find_unit(&cx.gs.unit_list, i)
 				&& cx.gs.units[u].owner == id_of(cx.gs, player)
 			{
-				Unit::update_sight(cx, u, false, false, false);
+				Unit::spot_all(cx, u, false, false, false);
 			}
 			i += 1;
 		}
 		if !on_screen(cx, player) {
 			return;
 		}
-		if cx.gs.game.player_bits & bit(id_of(cx.gs, player)) != 0 {
-			cx.ui.refresh(cx.gs, cx.es, Screen::MainGui);
+		if cx.gs.game.active_players & bit(id_of(cx.gs, player)) != 0 {
+			cx.ui.refresh(cx.gs, cx.es, Screen::GameInterface);
 		}
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// Recomputes the 25-tile line-of-sight mask around (x, y).
 	pub fn refresh_tile(gs: &mut GameState, x: i32, y: i32) {
 		let t = map::tile_at(gs, x, y);

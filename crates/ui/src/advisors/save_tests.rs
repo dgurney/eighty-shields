@@ -2,22 +2,22 @@
 //! query results have labeled text expectations under `save_tests/`:
 //!
 //! - the tech tree's rows for the screen's player, each era's counted and
-//! charted (TechTree::count_rows, sync_rows);
+//! charted (TechChooser::count_rows, init_techs);
 //! - the goals queued of the last two techs of the player's era that it
-//! does not know (tech_row_queue), and the first taken out
-//! (ring_remove_at);
+//! does not know (tech_display_select), and the first taken out
+//! (tech_queue_remove_cell);
 //! - the tech under every fifth pixel of each era's chart, by its boxes'
-//! art (TechTree::hit), with consecutive equal hits compacted into runs;
+//! art (TechChooser::hit), with consecutive equal hits compacted into runs;
 //! - the trade advisor's route counts, spare goods for each of the first
-//! eight players' pairs (net_resource_amount), and advice answers, text and
+//! eight players' pairs (total_goods), and advice answers, text and
 //! final random state for three seeds;
 //! - the advisors' tabs' and moods' names, and seven script lines'
-//! conditions read (AdvisorsForm::evaluate).
+//! conditions read (AdvisorWindow::evaluate).
 //!
 //! Rendering keeps FNV-1a 64 pixel digests: the main interface's map view
-//! laid out at 160 by 120 and drawn anew (MapView::update), the minimap drawn
+//! laid out at 160 by 120 and drawn anew (MiniMap::map_update), the minimap drawn
 //! on a surface of 97 by 61 (minimap_draw), and the advisors' form's paint of
-//! each tab with three moods (AdvisorsForm::paint).
+//! each tab with three moods (AdvisorWindow::on_redraw).
 //!
 //! The cases skip without CIV3_DIR.
 
@@ -25,18 +25,18 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::{Surface, SurfaceRef, with_surface_pixels};
+use civ3_engine::pcx::{Buffer, BufferRef, with_surface_pixels};
 use civ3_game::interface::Interface;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::{PlayerRing, TechTree};
-use crate::advisors::advisor_tree::{ring_remove_at, tech_row_queue};
+use crate::advisor_tree::{PlayerTechQueue, TechChooser};
+use crate::advisors::advisor_tree::{tech_display_select, tech_queue_remove_cell};
 use crate::advisors::advisors_map_view::minimap_draw;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::engine::form::SurfaceAt;
-use crate::main_screen::MainScreen;
-use crate::map_view::MapView;
+use crate::main_screen::Console;
+use crate::map_view::MiniMap;
 use crate::state::{InterfaceState, UiCx};
 
 struct Fnv(u64);
@@ -57,8 +57,8 @@ impl Fnv {
 }
 
 /// FNV-1a 64 of a surface's pixels, each its two bytes, row by row.
-fn surface_digest(cx: &mut UiCx<'_>, surface: SurfaceRef) -> u64 {
-	let Some(jgl) = cx.es.surfaces[surface].jgl_surface else {
+fn surface_digest(cx: &mut UiCx<'_>, surface: BufferRef) -> u64 {
+	let Some(jgl) = cx.es.surfaces[surface].jgl_buffer else {
 		return 0;
 	};
 	let s = &cx.es.jgl_state.surfaces[jgl];
@@ -112,7 +112,7 @@ fn quoted(text: &[u8]) -> String {
 	out
 }
 
-fn ring_text(ring: &civ3_game::player::Ring) -> String {
+fn ring_text(ring: &civ3_game::player::TechQueue) -> String {
 	let items = (0..ring.count)
 		.map(|k| ring.items[((ring.start + k) % 256) as usize].to_string())
 		.collect::<Vec<_>>()
@@ -122,34 +122,34 @@ fn ring_text(ring: &civ3_game::player::Ring) -> String {
 
 fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	let me = cx.ui.screen_player();
-	let tree = cx.ui.tech_tree.id;
+	let tree = cx.ui.tech_chooser.id;
 	// The tree's art, as the scenario's load builds it (its load_art).
 	let sprites: Vec<_> = {
-		let t = cx.ui.windows.part::<TechTree>(tree);
+		let t = cx.ui.windows.part::<TechChooser>(tree);
 		t.nav_sprites.iter().chain(&t.boxes).map(|s| s.0).collect()
 	};
 	for sprite in sprites {
 		cx.es.sprites[sprite] = Sprite::new();
 	}
 	{
-		let t = cx.ui.windows.part_mut::<TechTree>(tree);
+		let t = cx.ui.windows.part_mut::<TechChooser>(tree);
 		t.shown_player = !0;
 		t.player = !0;
 	}
-	TechTree::build(cx, tree);
+	TechChooser::build(cx, tree);
 	{
-		let t = cx.ui.windows.part_mut::<TechTree>(tree);
+		let t = cx.ui.windows.part_mut::<TechChooser>(tree);
 		t.player = me as u32;
 		t.thief = -1;
-		t.ring = Some(PlayerRing(me));
+		t.tech_queue = Some(PlayerTechQueue(me));
 	}
 	let techs = cx.gs.scenario.tech_count;
 	writeln!(out.rows, "[{file}]").unwrap();
 	for era in 0..4 {
-		cx.ui.windows.part_mut::<TechTree>(tree).era = era;
-		TechTree::count_rows(cx, tree);
-		TechTree::sync_rows(cx, tree);
-		let t = cx.ui.windows.part::<TechTree>(tree);
+		cx.ui.windows.part_mut::<TechChooser>(tree).era = era;
+		TechChooser::count_rows(cx, tree);
+		TechChooser::init_techs(cx, tree);
+		let t = cx.ui.windows.part::<TechChooser>(tree);
 		let rows = t.rows.as_deref().unwrap();
 		writeln!(
 			out.rows,
@@ -171,8 +171,8 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	// Goals queued: of the player's era, the last two techs on the chart it
 	// does not know.
 	let kept = cx.gs.players[me as usize].research_goals.clone();
-	cx.ui.windows.part_mut::<TechTree>(tree).era = cx.gs.players[me as usize].era as u32;
-	TechTree::sync_rows(cx, tree);
+	cx.ui.windows.part_mut::<TechChooser>(tree).era = cx.gs.players[me as usize].era as u32;
+	TechChooser::init_techs(cx, tree);
 	let mut queued = 0;
 	let mut selected = Vec::new();
 	let mut t = techs - 1;
@@ -180,12 +180,12 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		let off = cx
 			.ui
 			.windows
-			.part::<TechTree>(tree)
+			.part::<TechChooser>(tree)
 			.rows
 			.as_deref()
 			.unwrap()[t as usize]
 			.off_chart;
-		if off != 0 || Player::has_tech(cx.gs, me, t) {
+		if off != 0 || Leader::has_tech(cx.gs, me, t) {
 			t -= 1;
 			continue;
 		}
@@ -193,13 +193,19 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		let mut rows = cx
 			.ui
 			.windows
-			.part_mut::<TechTree>(tree)
+			.part_mut::<TechChooser>(tree)
 			.rows
 			.take()
 			.unwrap();
-		let mut count = cx.ui.windows.part::<TechTree>(tree).queued;
-		tech_row_queue(cx.gs, &mut rows, t as usize, &mut count, PlayerRing(me));
-		let tt = cx.ui.windows.part_mut::<TechTree>(tree);
+		let mut count = cx.ui.windows.part::<TechChooser>(tree).queued;
+		tech_display_select(
+			cx.gs,
+			&mut rows,
+			t as usize,
+			&mut count,
+			PlayerTechQueue(me),
+		);
+		let tt = cx.ui.windows.part_mut::<TechChooser>(tree);
 		tt.rows = Some(rows);
 		tt.queued = count;
 		queued += 1;
@@ -214,7 +220,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		ring_text(r)
 	)
 	.unwrap();
-	let t = cx.ui.windows.part::<TechTree>(tree);
+	let t = cx.ui.windows.part::<TechChooser>(tree);
 	writeln!(out.queue, "queued={}", t.queued).unwrap();
 	for (index, row) in t.rows.as_deref().unwrap().iter().enumerate() {
 		writeln!(
@@ -226,7 +232,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	}
 	let r = &mut cx.gs.players[me as usize].research_goals;
 	if r.count > 1 {
-		ring_remove_at(r, 0);
+		tech_queue_remove_cell(r, 0);
 	}
 	writeln!(
 		out.queue,
@@ -238,15 +244,15 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 
 	writeln!(out.hits, "[{file}]").unwrap();
 	for era in 0..4 {
-		cx.ui.windows.part_mut::<TechTree>(tree).era = era;
-		TechTree::sync_rows(cx, tree);
+		cx.ui.windows.part_mut::<TechChooser>(tree).era = era;
+		TechChooser::init_techs(cx, tree);
 		let mut era_hits = String::new();
 		let mut sampled = 0;
 		let mut hit_count = 0;
 		for y in (0..768).step_by(5) {
 			let row = (0..1024)
 				.step_by(5)
-				.map(|x| TechTree::hit(cx, tree, x, y))
+				.map(|x| TechChooser::hit(cx, tree, x, y))
 				.collect::<Vec<_>>();
 			sampled += row.len();
 			hit_count += row.iter().filter(|&&tech| tech != -1).count();
@@ -283,21 +289,21 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	}
 
 	// The main interface's map view, laid out and drawn anew.
-	let gui = cx.ui.main_gui();
-	MapView::construct(cx, gui);
-	MapView::lay_out(cx, gui, 160, 120, 0);
-	MapView::update(cx, gui);
-	let v = MapView::of(cx.ui, gui);
+	let gui = cx.ui.game_interface();
+	MiniMap::construct(cx, gui);
+	MiniMap::init(cx, gui, 160, 120, 0);
+	MiniMap::map_update(cx, gui);
+	let v = MiniMap::of(cx.ui, gui);
 	let surfaces = [v.terrain.0, v.shaded.0, v.territory.0];
 	let view = surfaces.map(|s| surface_digest(cx, s));
 	assert_eq!(view, e.view, "{file}: view {view:#018x?}");
 
 	// The minimap on a surface whose rows are wider than the map drawn.
-	let minimap = cx.es.surfaces.insert(Surface::default());
+	let minimap = cx.es.surfaces.insert(Buffer::default());
 	cx.engine(|calls, _| {
-		let mut s = Surface::new(calls);
+		let mut s = Buffer::new(calls);
 		s.init(calls, 97, 61, 16, 1, 0);
-		civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[minimap] = s;
+		civ3_engine::pcx::BufferOwner::es(calls).surfaces[minimap] = s;
 	});
 	minimap_draw(cx, SurfaceAt::Engine(minimap), 97, 61);
 	let got = surface_digest(cx, minimap);
@@ -305,8 +311,8 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	cx.with_surface(SurfaceAt::Engine(minimap), |calls, s| s.destruct(calls));
 
 	let _trade = cx.ui.trade_advisor.id;
-	let routed = TradeAdvisor::count_routed(cx);
-	let no_route = TradeAdvisor::count_no_route(cx);
+	let routed = TradeAdvisor::count_can_trade_with(cx);
+	let no_route = TradeAdvisor::count_cannot_trade_with(cx);
 	let goods = cx.gs.scenario.resource_count;
 	writeln!(
 		out.trade,
@@ -317,7 +323,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		for to in 0..8 {
 			let mut amounts = Vec::new();
 			for good in 0..goods {
-				let amount = TradeAdvisor::net_resource_amount(cx, good, from, to);
+				let amount = TradeAdvisor::total_goods(cx, good, from, to);
 				if amount != 0 {
 					amounts.push(format!("{good}:{amount}"));
 				}
@@ -334,7 +340,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		cx.es.rand.srand(seed);
 		cx.es.entered_text[0].data_mut()[0] = 0;
 		cx.es.entered_text[1].data_mut()[0] = 0;
-		let answer = TradeAdvisor::more_advice(cx);
+		let answer = TradeAdvisor::more_resource(cx);
 		writeln!(
 			out.trade,
 			"seed={seed} more_advice={answer} text0={} text1={}",
@@ -342,7 +348,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 			quoted(cx.es.entered_text[1].data())
 		)
 		.unwrap();
-		let answer = TradeAdvisor::route_advice(cx);
+		let answer = TradeAdvisor::establish_route(cx);
 		writeln!(
 			out.trade,
 			"seed={seed} route_advice={answer} text0={} text1={}",
@@ -368,9 +374,9 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	}
 
 	let advisors = cx.ui.advisors.id;
-	AdvisorsForm::load_texts(cx, advisors);
+	AdvisorWindow::load_texts(cx, advisors);
 	let (tabs, moods) = {
-		let form = cx.ui.windows.part::<AdvisorsForm>(advisors);
+		let form = cx.ui.windows.part::<AdvisorWindow>(advisors);
 		(form.tab_names, form.mood_names)
 	};
 	writeln!(out.evaluate, "[{file}]").unwrap();
@@ -395,7 +401,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		join(&[t3, b" ", t0, b" ", m1]),
 	];
 	for (index, line) in lines.iter().enumerate() {
-		let (advisor, mood) = AdvisorsForm::evaluate(cx, advisors, line);
+		let (advisor, mood) = AdvisorWindow::evaluate(cx, advisors, line);
 		writeln!(
 			out.evaluate,
 			"line={index} script={} advisor={advisor} mood={mood}",
@@ -407,25 +413,28 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	// The advisors' form's paint of each tab, with three moods, its screens
 	// not shown; the science advisor's background of era 2. Its art read as
 	// the scenario's load reads it, on its surface of the screen's size.
-	AdvisorsForm::construct(cx, advisors);
+	AdvisorWindow::construct(cx, advisors);
 	cx.with_surface(SurfaceAt::Form(advisors), |calls, s| {
 		assert_eq!(s.init(calls, 0x400, 0x300, 16, 1, 0), 0);
 	});
-	AdvisorsForm::load(cx, advisors);
-	cx.ui.windows.part_mut::<TechTree>(tree).era = 2;
-	let form = cx.ui.windows.part::<crate::engine::form::Form>(advisors);
-	let jgl = form.surface.jgl_surface.expect("the form's surface");
+	AdvisorWindow::load(cx, advisors);
+	cx.ui.windows.part_mut::<TechChooser>(tree).era = 2;
+	let form = cx
+		.ui
+		.windows
+		.part::<crate::engine::form::GraphicWindow>(advisors);
+	let jgl = form.surface.jgl_buffer.expect("the form's surface");
 	let mut f = Fnv::new();
 	f.mix(cx.es.jgl_state.surfaces[jgl].width() as i32);
 	f.mix(cx.es.jgl_state.surfaces[jgl].height() as i32);
 	for current in 0..6 {
 		for mood in [0, 2, 3] {
-			let form = cx.ui.windows.part_mut::<AdvisorsForm>(advisors);
+			let form = cx.ui.windows.part_mut::<AdvisorWindow>(advisors);
 			form.current = current;
 			form.mood = mood;
 			cx.with_surface(SurfaceAt::Form(advisors), |calls, s| {
 				s.fill(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					0,
 					0,
 					0x400,
@@ -433,7 +442,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 					0,
 				)
 			});
-			AdvisorsForm::paint(cx, advisors);
+			AdvisorWindow::on_redraw(cx, advisors);
 			let d = form_digest(cx, advisors);
 			f.mix(d as i32);
 			f.mix((d >> 32) as i32);
@@ -447,9 +456,9 @@ fn form_digest(cx: &mut UiCx<'_>, form: civ3_engine::regions::WindowId) -> u64 {
 	let jgl = cx
 		.ui
 		.windows
-		.part::<crate::engine::form::Form>(form)
+		.part::<crate::engine::form::GraphicWindow>(form)
 		.surface
-		.jgl_surface
+		.jgl_buffer
 		.expect("the form's surface");
 	let s = &cx.es.jgl_state.surfaces[jgl];
 	let (w, h, pitch) = (s.width() as usize, s.height() as usize, s.pitch() as usize);
@@ -557,7 +566,7 @@ fn advisors_compute_and_draw_saves() {
 		assert_eq!(crate::art::scenario_art::unit_art_load_palettes(cx), 0);
 		cx.ui
 			.windows
-			.part_mut::<MainScreen>(cx.ui.main_screen.id)
+			.part_mut::<Console>(cx.ui.console.id)
 			.screen_player = me;
 		assert_eq!(me, 1, "{file}: expected screen player 1");
 		probe(cx, file, &expected, &mut actual);

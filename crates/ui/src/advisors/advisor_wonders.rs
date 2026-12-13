@@ -7,29 +7,30 @@ use civ3_base::x86::ftol;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::drawing::{as_holder, jgl_and_global};
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::biq::building::{Building, civilopedia_kind};
 use civ3_game::city::City;
+use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{GameState, labels, player, scenario};
-use civ3_jgl::surface::Surface as JglSurface;
+use civ3_jgl::surface::JglBuffer;
 
-use crate::advisor_wonders::WondersScreen;
+use crate::advisor_wonders::WonderWindow;
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{Art, cut_from, draw_sprite};
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::context_menu_items::window_dismiss;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
-use crate::interface_art::ImprovementArt;
+use crate::interface_art::BuildingIcon;
 use crate::main::main_gui::{clear_colour, sprite_onto};
 use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
@@ -54,21 +55,16 @@ enum WonderLabel {
 	BuilderLabel,
 }
 
-/// The game's preference for the hand cursor over what the Civilopedia has
-/// a page of [guess], and the arrow.
-const HAND_PREFERENCE: u32 = 0x80000;
-const ARROW_CURSOR: i32 = 0x7f00;
-
-// The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
+// The colours are RGB555's: the originals ask `JGLSys::screen_mask` (slot 0xb4)
 // for each, even black, which answers 0 (jgl's surface format).
 const BLACK: u32 = 0x80000000;
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WondersScreen {
-	cx.ui.windows.part::<WondersScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WonderWindow {
+	cx.ui.windows.part::<WonderWindow>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut WondersScreen {
-	cx.ui.windows.part_mut::<WondersScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut WonderWindow {
+	cx.ui.windows.part_mut::<WonderWindow>(id)
 }
 
 fn surface(id: WindowId) -> SurfaceAt {
@@ -92,19 +88,19 @@ fn row_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 }
 
 fn close_screen(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::end_modal(cx, id);
-	dispatch::close(cx, id);
-	Form::reset_form(cx, id);
+	dispatch::release_modal(cx, id);
+	dispatch::hide(cx, id);
+	GraphicWindow::close(cx, id);
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::DrawingFontRef>) {
-	let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::FontRef>) {
+	let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 	s.set_font(cx.es, font, None, None, None);
 }
 
 fn set_style(cx: &mut UiCx<'_>, id: WindowId, color: u32) {
-	let s = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	s.set_style0(color, u32::MAX, 2, 2);
+	let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	s.set_text_color(color, u32::MAX, 2, 2);
 }
 
 fn temp_clear(cx: &mut UiCx<'_>) {
@@ -142,12 +138,12 @@ pub fn player_building_wonder(gs: &GameState, p: i32, building: i32) -> bool {
 }
 
 impl WonderSplash {
-	/// `void paint()`, slot 0x58: its picture, tinted while it fades in and
+	/// `void on_redraw()`, slot 0x58: its picture, tinted while it fades in and
 	/// marked done once it has, its text and its name, in a grey that
 	/// darkens as it fades in.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let colour = clear_colour(cx, surface(id));
-		Form::clear(cx, id, colour);
+		GraphicWindow::fill(cx, id, colour);
 		let (background, picture, mut movie) = {
 			let splash = cx.ui.windows.part::<WonderSplash>(id);
 			(splash.background, splash.picture, splash.movie)
@@ -155,16 +151,16 @@ impl WonderSplash {
 		if let Some(background) = background {
 			draw_sprite(cx, background, surface(id), 0, 0, None);
 		}
-		Form::fill_area(cx, id, &mut movie, BLACK);
+		GraphicWindow::fill_area(cx, id, &mut movie, BLACK);
 		let (left, top) = (movie.left as u32, movie.top as u32);
 		let fade = cx.ui.windows.part::<WonderSplash>(id).fade;
 		if let Some(picture) = picture {
 			sprite_onto(cx, picture, surface(id), |calls, s, d| {
-				let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+				let es = civ3_engine::pcx::BufferOwner::es(calls);
 				if fade.get() == 1.0 {
-					s.draw_direct(es, Some(d), left, top, None)
+					s.draw_254(es, Some(d), left, top, None)
 				} else {
-					s.draw_tinted(es, Some(d), left, top, fade.stored(), None, 0)
+					s.draw_translucent(es, Some(d), left, top, fade.stored(), None, 0)
 				}
 			});
 		}
@@ -177,7 +173,7 @@ impl WonderSplash {
 		set_font(cx, id, font);
 		set_style(cx, id, BLACK);
 		let text = cx.ui.windows.part::<WonderSplash>(id).text;
-		Surface::draw_wrapped_at(cx, surface(id), Some(text.view()), 0x133, 0x21f, 0x154);
+		Buffer::draw_wrapped_at(cx, surface(id), Some(text.view()), 0x133, 0x21f, 0x154);
 		temp_clear(cx);
 		let font = font_get(cx, 0x18, 0);
 		set_font(cx, id, font);
@@ -195,7 +191,7 @@ impl WonderSplash {
 		let color = BLACK | five << 10 | five << 5 | five;
 		set_style(cx, id, color);
 		let text = temp(cx);
-		Surface::draw_text_centered(
+		Buffer::draw_text_centered(
 			cx,
 			surface(id),
 			&text,
@@ -207,13 +203,13 @@ impl WonderSplash {
 	}
 }
 
-impl WondersScreen {
-	/// `void paint()`, slot 0x58: its background, title and the page of
+impl WonderWindow {
+	/// `void on_redraw()`, slot 0x58: its background, title and the page of
 	/// rows, and its scroll bar where the rows pass a page.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 		cx.with_surface(surface(id), |calls, s| {
-			lines.init(civ3_engine::pcx::SurfaceOwner::es(calls), Some(s));
+			lines.set_draw_surface(civ3_engine::pcx::BufferOwner::es(calls), Some(s));
 		});
 		cx.es.opengl_renderer = lines;
 		let background = screen(cx, id).background.0;
@@ -232,17 +228,17 @@ impl WondersScreen {
 			bottom: 0x2f,
 		};
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface(id), &text, &mut b, text.len() as i32);
-		WondersScreen::fill(cx, id);
+		Buffer::draw_text_in_rect(cx, surface(id), &text, &mut b, text.len() as i32);
+		WonderWindow::fill(cx, id);
 		let count = screen(cx, id).count;
 		let bar = screen(cx, id).scroll.id;
 		if count > 6 {
 			ScrollBar::set_range(cx, bar, 0, last_page(count));
 			let top = screen(cx, id).top;
 			ScrollBar::set_position(cx, bar, top);
-			dispatch::open(cx, bar, 0);
+			dispatch::show(cx, bar, 0);
 		} else {
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		}
 	}
 
@@ -258,7 +254,7 @@ impl WondersScreen {
 		let mut row = |cx: &mut UiCx<'_>, p: i32, b: i32, building_it: bool| {
 			let (top, count) = (screen(cx, id).top, screen(cx, id).count);
 			if count >= top + top && count < top + top + 6 {
-				WondersScreen::draw_row(cx, id, p, b, building_it);
+				WonderWindow::draw_row(cx, id, p, b, building_it);
 				screen_mut(cx, id).shown[shown] = b;
 				shown += 1;
 			}
@@ -270,10 +266,10 @@ impl WondersScreen {
 			}
 			for p in 0..32 {
 				let who = player(cx.gs, p as u32);
-				if cx.gs.game.player_bits & (1u32 << (who.id & 31)) == 0 {
+				if cx.gs.game.active_players & (1u32 << (who.id & 31)) == 0 {
 					continue;
 				}
-				if Player::has_wonder(cx.gs, p, b) {
+				if Leader::has_wonder(cx.gs, p, b) {
 					row(cx, p, b, false);
 				}
 				if !player_building_wonder(cx.gs, p, b) {
@@ -298,7 +294,7 @@ impl WondersScreen {
 	) {
 		// The picture's surface and sprite, where the original's frame has
 		// them.
-		let mut picture = Surface::new(cx);
+		let mut picture = Buffer::new(cx);
 		let mut sprite = Sprite::new();
 		let count = screen(cx, id).count;
 		let y = 202 * (count / 2 - screen(cx, id).top);
@@ -314,10 +310,10 @@ impl WondersScreen {
 		};
 		let (row_back, row_front) = (screen(cx, id).row_back.0, screen(cx, id).row_front.0);
 		draw(cx, row_back, x + 0x68, y + 0x64);
-		let color = Player::civ_color(&mut cx.rules(), player_id);
-		if let Some(jgl) = cx.ui.windows.part::<Form>(id).surface.jgl_surface {
+		let color = Leader::color(&mut cx.rules(), player_id);
+		if let Some(jgl) = cx.ui.windows.part::<GraphicWindow>(id).surface.jgl_buffer {
 			let (state, mut global) = jgl_and_global(cx.es);
-			JglSurface::tint(
+			JglBuffer::tint(
 				state,
 				jgl,
 				Some(&b),
@@ -343,19 +339,19 @@ impl WondersScreen {
 				None,
 			)
 		});
-		let art_name = ImprovementArt::path(cx, building, player_id, true);
+		let art_name = BuildingIcon::file_name(cx, building, player_id, true);
 		let path = Art::resolve(cx, &art_name);
 		let (art_x, art_y) = (x + 0x83, y + 0x94);
-		if picture.read_pcx(cx, &path, None, 0, 0x100, 2) == 0 {
-			sprite.from_surface(cx.es, Some(&picture), 0, 0, 0x80, 0x80, 1, 1);
+		if picture.load_pcx(cx, &path, None, 0, 0x100, 2) == 0 {
+			sprite.extract(cx.es, Some(&picture), 0, 0, 0x80, 0x80, 1, 1);
 			cx.with_surface(surface(id), |calls, s| {
 				sprite.draw(calls, Some(s), art_x as u32, art_y as u32, None)
 			});
-			picture.release_surface(cx.es);
+			picture.close(cx.es);
 		}
 		let lines = &mut cx.es.opengl_renderer;
-		lines.set_opacity(0xff);
-		lines.set_color(BLACK);
+		lines.set_line_alpha(0xff);
+		lines.set_line_color(BLACK);
 		lines.set_line_width(1);
 		lines.draw_line(art_x - 1, art_y, art_x + 0x81, art_y);
 		lines.draw_line(art_x, art_y, art_x, art_y + 0x80);
@@ -367,7 +363,7 @@ impl WondersScreen {
 		let name = scenario::building(cx.gs, building).name;
 		cx.es.temp_append(name.view());
 		let text = temp(cx);
-		Surface::draw_text_centered_in(
+		Buffer::draw_text_centered_in(
 			cx,
 			surface(id),
 			big,
@@ -408,10 +404,10 @@ impl WondersScreen {
 			let owner = label(cx, id, WonderLabel::OwnerLabel);
 			cx.es.temp_append(owner.view());
 			cx.es.temp_append(STR_SPACE.get());
-			let noun = Player::civ_noun(&mut cx.rules(), player_id);
+			let noun = Leader::civ_noun(&mut cx.rules(), player_id);
 			cx.es.temp_append(&noun);
 			let text = temp(cx);
-			Surface::draw_text_at(
+			Buffer::draw_text_at(
 				cx,
 				surface(id),
 				small,
@@ -444,17 +440,17 @@ impl WondersScreen {
 			cx.es.temp_append(&era);
 			set_font(cx, id, small);
 			let text = temp(cx);
-			Surface::draw_wrapped_at(cx, surface(id), Some(&text), text_x, text_y, 0xae);
+			Buffer::draw_wrapped_at(cx, surface(id), Some(&text), text_x, text_y, 0xae);
 		} else {
 			let builder = label(cx, id, WonderLabel::BuilderLabel);
 			cx.es.temp_append(builder.view());
 			cx.es.temp_append(STR_SPACE.get());
 			let owner = i32::from(cx.gs.cities[city].owner);
-			let noun = Player::civ_noun(&mut cx.rules(), owner);
+			let noun = Leader::civ_noun(&mut cx.rules(), owner);
 			cx.es.temp_append(&noun);
 			set_font(cx, id, small);
 			let text = temp(cx);
-			Surface::draw_wrapped_at(cx, surface(id), Some(&text), text_x, text_y - 0x19, 0xae);
+			Buffer::draw_wrapped_at(cx, surface(id), Some(&text), text_x, text_y - 0x19, 0xae);
 		}
 		text_y += 0x19;
 		temp_clear(cx);
@@ -464,7 +460,7 @@ impl WondersScreen {
 		let name = cx.gs.cities[city].name;
 		cx.es.temp_append(name.view());
 		let text = temp(cx);
-		Surface::draw_text_at(
+		Buffer::draw_text_at(
 			cx,
 			surface(id),
 			small,
@@ -478,10 +474,10 @@ impl WondersScreen {
 		picture.destruct(cx);
 	}
 
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape and Enter
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c: Escape and Enter
 	/// close it; a function key but F7 closes it too and is kept (0x1f4c)
 	/// for what opened the screen.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == 0x1b || key == 0xd {
 			close_screen(cx, id);
 		}
@@ -505,14 +501,14 @@ impl WondersScreen {
 		}
 		let kind = civilopedia_kind(cx.gs, b as u32);
 		let civilopedia = cx.ui.civilopedia.id;
-		let entry = Civilopedia::linked_entry(cx.ui, civilopedia, b, kind as i32) as u32;
-		Civilopedia::show_entry(cx, civilopedia, entry as i32, true);
+		let entry = Civilopedia::entry_index(cx.ui, civilopedia, b, kind as i32) as u32;
+		Civilopedia::view_entry(cx, civilopedia, entry as i32, true);
 	}
 
 	/// Its scroll bar moved: its first row.
 	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, position: i32) {
 		screen_mut(cx, id).top = position;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// Its button (id 4) closes it.
@@ -537,16 +533,18 @@ impl WondersScreen {
 			}
 			screen_mut(cx, id).top = top + 1;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: the hand cursor
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: the hand cursor
 	/// over a row with a wonder, where the game's preference has it.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		let (x, y) = (a0 as i32, a1 as i32);
 		let k = row_at(cx, id, x, y);
 		if k >= 0 && screen(cx, id).shown[k as usize] > 0 {
-			if cx.gs.game.preferences & HAND_PREFERENCE == 0 || screen(cx, id).hand != 0 {
+			if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR == 0
+				|| screen(cx, id).hand != 0
+			{
 				return;
 			}
 			let (sprite, hot_x, hot_y) = (
@@ -557,7 +555,7 @@ impl WondersScreen {
 			Window::set_cursor_image(cx, id, Some(sprite), hot_x, hot_y);
 			screen_mut(cx, id).hand = 1;
 		} else if screen(cx, id).hand != 0 {
-			Window::set_cursor(cx, id, ARROW_CURSOR);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 			screen_mut(cx, id).hand = 0;
 		}
 	}
@@ -568,15 +566,15 @@ impl WondersScreen {
 	/// shown, its scroll bar made and closed at the top, its six rows' boxes
 	/// (two across, three down) and its button (id 4, the advisors' close
 	/// sprites, "Exit" its tooltip) made and closed. 1.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		// The surface and the text reader, where the original's frame has
 		// them.
-		let mut surface_storage = Surface::new(cx);
+		let mut surface_storage = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		let art =
-			|cx: &mut UiCx<'_>, s: &mut Surface, name: &[u8], sprite: SpriteRef, w: i32, h: i32| {
+			|cx: &mut UiCx<'_>, s: &mut Buffer, name: &[u8], sprite: SpriteRef, w: i32, h: i32| {
 				let path = Art::resolve(cx, name);
-				s.read_pcx(cx, &path, None, 0, 0x100, 2);
+				s.load_pcx(cx, &path, None, 0, 0x100, 2);
 				cut_from(cx, sprite, s, 0, 0, w, h, 1, 1);
 			};
 		let (background, row_back, row_front) = {
@@ -607,11 +605,11 @@ impl WondersScreen {
 			0x172,
 			200,
 		);
-		surface_storage.release_surface(cx.es);
+		surface_storage.close(cx.es);
 		let centred = |dimension: i32, size: i32| (dimension - size) / 2;
-		let main_screen = cx.ui.main_screen.id;
+		let main_screen = cx.ui.console.id;
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		Form::create(
+		GraphicWindow::init(
 			cx,
 			id,
 			centred(width, 0x400),
@@ -640,7 +638,7 @@ impl WondersScreen {
 		screen_mut(cx, id).shown = [-1; 6];
 		let bar = screen(cx, id).scroll.id;
 		ScrollBar::create(cx, bar, 0x38c, 100, 0x14, 0x25c, Some(id), 0, 0);
-		dispatch::close(cx, bar);
+		dispatch::hide(cx, bar);
 		screen_mut(cx, id).top = 0;
 		for k in 0..6 {
 			let (column, row) = (k % 2, (k / 2) as i32);
@@ -652,17 +650,17 @@ impl WondersScreen {
 			};
 		}
 		let button = screen(cx, id).close_button.id;
-		Button::create_button(cx, button, None, 4, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, button, None, 4, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let pictures = cx.ui.advisor_close_sprites;
 		for k in 0..3 {
-			cx.ui.windows.part_mut::<Button>(button).images[k] = Some(pictures[k]);
+			cx.ui.windows.part_mut::<FlatButton>(button).images[k] = Some(pictures[k]);
 		}
 		temp_clear(cx);
 		let exit = game_label(cx, 0x6f0);
 		cx.es.temp_str.assign(&exit);
 		let tip = temp(cx);
-		Button::set_tooltip(cx, button, Some(&tip));
-		dispatch::close(cx, button);
+		FlatButton::set_bubble_text(cx, button, Some(&tip));
+		dispatch::hide(cx, button);
 		reader.destruct();
 		surface_storage.destruct(cx);
 		1
@@ -678,12 +676,12 @@ impl WondersScreen {
 			window_dismiss(cx, menu);
 		}
 		screen_mut(cx, id).kept_key = 0;
-		WondersScreen::set_up(cx, id);
-		window_open(cx, id, 0);
+		WonderWindow::init(cx, id);
+		window_show(cx, id, 0);
 		let button = screen(cx, id).close_button.id;
-		dispatch::open(cx, button, 0);
+		dispatch::show(cx, button, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		let key = screen(cx, id).kept_key;
 		if key != 0 {
 			civ3_window::post_key_down(key);
@@ -693,9 +691,13 @@ impl WondersScreen {
 
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WONDERS_SCREEN_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(WONDERS_SCREEN_PART_VTABLE),
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(WONDER_WINDOW_VTABLE);
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(WONDER_WINDOW_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -704,8 +706,8 @@ impl WondersScreen {
 	/// 0x5a0 and 0x5cc), its scroll bar (0x5f8) and its button (0x1f54), and
 	/// its vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
-		WondersScreen::set_class(cx, id);
+		GraphicWindow::construct(cx, id);
+		WonderWindow::set_class(cx, id);
 		let (sprites, bar, button) = {
 			let s = screen(cx, id);
 			(
@@ -718,13 +720,13 @@ impl WondersScreen {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
 		ScrollBar::construct(cx, bar);
-		Button::construct(cx, button);
+		FlatButton::construct(cx, button);
 	}
 
 	/// Its destructor, its members': its button, its scroll bar and its
 	/// sprites, then its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		WondersScreen::set_class(cx, id);
+		WonderWindow::set_class(cx, id);
 		let (sprites, bar, button) = {
 			let s = screen(cx, id);
 			(
@@ -733,20 +735,20 @@ impl WondersScreen {
 				s.close_button.id,
 			)
 		};
-		Button::destruct(cx, button);
+		FlatButton::destruct(cx, button);
 		ScrollBar::destruct(cx, bar);
 		for &sprite in sprites.iter().rev() {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 			lent.destruct(cx.es);
 			cx.es.sprites[sprite] = lent;
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		WondersScreen::destruct(cx, id);
+		WonderWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -755,6 +757,6 @@ impl WondersScreen {
 	/// `void delete_owned(uint32_t)`: the same through the vtable of the
 	/// form's surface, at 0x274.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		WondersScreen::delete_instance(cx, id, free);
+		WonderWindow::delete_instance(cx, id, free);
 	}
 }

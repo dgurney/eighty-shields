@@ -1,7 +1,7 @@
-//! GameSpy's staging room (the global `gamespy_staging`), the screen where
+//! GameSpy's staging room (the global `net_staging_window`), the screen where
 //! an Internet game's players gathered in GameSpy's room before its
 //! session. The lobby opens it only for the Internet's games that GameSpy
-//! lists and hosts (`MpLobby::run_screen`'s results 1 and 3), which the
+//! lists and hosts (`NetLobbyWindow::run_screen`'s results 1 and 3), which the
 //! dropped SDK never gives (`libs::gamespy`), so all of it but its object's
 //! making and end is unreachable and left out.
 
@@ -10,41 +10,40 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::picker::{HeldPicker, PickerClass};
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::picker::{ComboBoxClass, HeldComboBox};
 use crate::scroll_bar::ScrollBar;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-/// `civ3::GamespyPicker` (vtable gamespy_picker_vtable, 0x00667848), 0x34c0
-/// bytes: a picker of the room's, with a dword of its class, 0 from its
-/// constructor (0x00496880) and destructor (0x004968a0). Its fields lie
-/// past the picker's base.
+/// `NetStagingComboBox` (vtable net_staging_combo_box_vtable, 0x00667848), 0x34c0
+/// bytes. The room numbers its two pickers at creation (0x00497d4f) so
+/// opening one can close the other (0x00499100).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct GamespyPicker {
+pub struct NetStagingComboBox {
 	/// 0x34bc
 	#[layout(offset = 0x34bc)]
-	pub unknown_34bc: i32,
+	pub picker_index: i32,
 }
 
-impl GamespyPicker {
+impl NetStagingComboBox {
 	pub const SIZE: u32 = 0x34c0;
 }
 
-/// `civ3::GamespyStaging` (vtables gamespy_staging_vtable, 0x006676d8, and
-/// its surface's gamespy_staging_surface_vtable, 0x006676c0), as far as its
+/// `NetStagingWin` (vtables net_staging_window_vtable, 0x006676d8, and
+/// its surface's net_staging_window_surface_vtable, 0x006676c0), as far as its
 /// constructor and destructor make and end it. Its sprites, which nothing
 /// draws or points to, are values.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct GamespyStaging {
+pub struct NetStagingWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
-	pub button: Embedded<Button>,
+	pub button: Embedded<FlatButton>,
 	/// 0x0c48
 	#[hash(skip)]
 	pub sprite_c48: Sprite,
@@ -62,25 +61,27 @@ pub struct GamespyStaging {
 	pub sprite_e00: Sprite,
 	/// 0x0e2c
 	#[hash(skip)]
-	pub pickers: [HeldPicker<GamespyPicker>; 2],
+	pub pickers: [HeldComboBox<NetStagingComboBox>; 2],
 	/// 0x77ac
 	#[hash(skip)]
-	pub chat_field: Embedded<TextField>,
+	pub chat_field: Embedded<EditBox>,
 	/// 0x9150
 	#[hash(skip)]
 	pub scroll: Embedded<ScrollBar>,
 	/// 0xa510
 	#[hash(skip)]
-	pub buttons: [Embedded<Button>; 8],
+	pub buttons: [Embedded<FlatButton>; 8],
 }
 
-impl WindowClass for GamespyStaging {
-	const CLASS: ClassId = ClassId::GamespyStaging;
+impl WindowClass for NetStagingWindow {
+	const CLASS: ClassId = ClassId::NetStagingWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let button = windows.make::<Button>(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let button = windows.make::<FlatButton>(es);
 		let pickers = std::array::from_fn(|_| {
-			HeldPicker::new(windows.make_picker(es, PickerClass::GamespyPicker(Box::default())))
+			HeldComboBox::new(
+				windows.make_picker(es, ComboBoxClass::NetStagingComboBox(Box::default())),
+			)
 		});
 		Self {
 			form,
@@ -91,9 +92,9 @@ impl WindowClass for GamespyStaging {
 			sprites_d7c: Default::default(),
 			sprite_e00: Sprite::default(),
 			pickers,
-			chat_field: windows.make::<TextField>(es),
+			chat_field: windows.make::<EditBox>(es),
 			scroll: windows.make::<ScrollBar>(es),
-			buttons: std::array::from_fn(|_| windows.make::<Button>(es)),
+			buttons: std::array::from_fn(|_| windows.make::<FlatButton>(es)),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {

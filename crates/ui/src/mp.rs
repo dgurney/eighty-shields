@@ -22,14 +22,14 @@ mod tests;
 
 use civ3_base::Vtable;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::scenario::Scenario;
 
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::frame_draw::SurfaceSpriteFrame;
@@ -68,9 +68,9 @@ pub(crate) fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 pub(crate) fn set_style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.set_style0(colour, !0, 2, 2);
+		.set_text_color(colour, !0, 2, 2);
 }
 
 /// The form's fonts: the interface's of `size`, plain, alone.
@@ -79,19 +79,19 @@ pub(crate) fn set_font(cx: &mut UiCx<'_>, id: WindowId, size: i32) {
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
 
 /// The text's width in the form's font.
 pub(crate) fn text_width(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> i32 {
-	Surface::text_width(cx, SurfaceAt::Form(id), Some(text)) as i32
+	Buffer::text_width(cx, SurfaceAt::Form(id), Some(text)) as i32
 }
 
 /// The form's font's line height.
 pub(crate) fn line_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-	Surface::line_height(cx, SurfaceAt::Form(id)) as i32
+	Buffer::line_height(cx, SurfaceAt::Form(id)) as i32
 }
 
 /// A sprite of the engine's drawn on the form at (x, y), without a
@@ -99,7 +99,7 @@ pub(crate) fn line_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 pub(crate) fn draw_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef, id: WindowId, x: u32, y: u32) {
 	cx.engine(|calls, ui| {
 		calls.with_sprite(sprite, |calls, s| {
-			let dest = &ui.windows.part::<Form>(id).surface;
+			let dest = &ui.windows.part::<GraphicWindow>(id).surface;
 			s.draw(calls, Some(dest), x, y, None);
 		});
 	});
@@ -110,13 +110,13 @@ pub(crate) fn draw_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef, id: WindowId, x:
 pub(crate) fn draw_popup_frame(cx: &mut UiCx<'_>, id: WindowId) {
 	let bounds = surface_bounds(cx, SurfaceAt::Form(id));
 	let frame = cx.ui.popup_frame;
-	Surface::draw_sprite_frame(cx, SurfaceAt::Form(id), bounds.as_ref(), Some(frame));
+	Buffer::draw_sprite_frame(cx, SurfaceAt::Form(id), bounds.as_ref(), Some(frame));
 }
 
 /// The window closed and its modal loop left.
 pub(crate) fn end(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::close(cx, id);
-	dispatch::end_modal(cx, id);
+	dispatch::hide(cx, id);
+	dispatch::release_modal(cx, id);
 }
 
 /// Whether (x, y) is in the rectangle, its right and bottom edges too.
@@ -131,17 +131,17 @@ pub(crate) fn seconds_since(started: u32) -> i32 {
 
 /// A file of the scenario's art, or the game's, read into a frame's
 /// surface.
-pub(crate) fn read_art(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], flags: u32) {
+pub(crate) fn read_art(cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8], flags: u32) {
 	let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-	surface.read_pcx(cx, &path, None, 0, 0x100, flags);
+	surface.load_pcx(cx, &path, None, 0, 0x100, flags);
 }
 
 /// The rectangle of the surface at (x, y), `w` by `h`, captured into a
-/// sprite of the engine's (Sprite::from_surface, of flags 1 and 1).
+/// sprite of the engine's (Sprite::extract, of flags 1 and 1).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn cut(
 	cx: &mut UiCx<'_>,
-	surface: &Surface,
+	surface: &Buffer,
 	sprite: Held<Sprite>,
 	x: i32,
 	y: i32,
@@ -149,16 +149,16 @@ pub(crate) fn cut(
 	h: i32,
 ) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.from_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
+	lent.extract(cx.es, Some(surface), x, y, w, h, 1, 1);
 	cx.es.sprites[sprite.0] = lent;
 }
 
 /// The same with the surface's own palette made the sprite's
-/// (Sprite::copy_surface).
+/// (Sprite::extract_private_palette).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn copy_cut(
 	cx: &mut UiCx<'_>,
-	surface: &mut Surface,
+	surface: &mut Buffer,
 	sprite: Held<Sprite>,
 	x: i32,
 	y: i32,
@@ -166,14 +166,14 @@ pub(crate) fn copy_cut(
 	h: i32,
 ) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.copy_surface(cx.es, Some(surface), x, y, w, h, 1, 1);
+	lent.extract_private_palette(cx.es, Some(surface), x, y, w, h, 1, 1);
 	cx.es.sprites[sprite.0] = lent;
 }
 
 /// The whole of the surface captured into a sprite: its jgl surface's
 /// width and height (slots 0xd8 and 0xdc); none without one.
-pub(crate) fn whole(cx: &mut UiCx<'_>, surface: &Surface, sprite: Held<Sprite>) {
-	let (width, height) = surface.jgl_surface.map_or((0, 0), |jgl| {
+pub(crate) fn whole(cx: &mut UiCx<'_>, surface: &Buffer, sprite: Held<Sprite>) {
+	let (width, height) = surface.jgl_buffer.map_or((0, 0), |jgl| {
 		let s = &cx.es.jgl_state.surfaces[jgl];
 		(s.width(), s.height())
 	});
@@ -185,7 +185,7 @@ pub(crate) fn whole(cx: &mut UiCx<'_>, surface: &Surface, sprite: Held<Sprite>) 
 /// into a surface of the caller's frame, which is let go after.
 pub(crate) fn description_box_sprites(
 	cx: &mut UiCx<'_>,
-	surface: &mut Surface,
+	surface: &mut Buffer,
 	sprites: [Held<Sprite>; 3],
 ) {
 	read_art(
@@ -197,12 +197,12 @@ pub(crate) fn description_box_sprites(
 	for (k, sprite) in sprites.into_iter().enumerate() {
 		copy_cut(cx, surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
 	}
-	surface.release_surface(cx.es);
+	surface.close(cx.es);
 }
 
 /// A button's three images.
 pub(crate) fn set_images(cx: &mut UiCx<'_>, button: WindowId, sprites: [SpriteRef; 3]) {
-	cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
+	cx.ui.windows.part_mut::<FlatButton>(button).images = sprites.map(Some);
 }
 
 /// A sprite of the engine's constructed.
@@ -217,10 +217,10 @@ pub(crate) fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 	cx.es.sprites[sprite.0] = lent;
 }
 
-/// A sprite of the engine's let go (Sprite::release).
+/// A sprite of the engine's let go (Sprite::close).
 pub(crate) fn release_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.release(cx.es);
+	lent.close(cx.es);
 	cx.es.sprites[sprite.0] = lent;
 }
 
@@ -243,7 +243,7 @@ pub(crate) use crate::net::setup::setup_records::local_slot;
 /// Whether this machine has a record above 0: by the screen player where
 /// the network object does not match machines, else a record of its id.
 pub(crate) fn has_local_slot(cx: &UiCx<'_>) -> bool {
-	if cx.gs.mp_object.unknown_1c == 0 {
+	if cx.gs.mp_peer.use_network_player_id == 0 {
 		return cx.ui.screen_player() > 0;
 	}
 	let local = crate::net::layer_state::layer_local_id(cx);
@@ -253,14 +253,18 @@ pub(crate) fn has_local_slot(cx: &UiCx<'_>) -> bool {
 /// A form's vtables: its own and its surface's.
 pub(crate) fn set_vtables(cx: &mut UiCx<'_>, id: WindowId, own: Vtable, surface: Vtable) {
 	cx.ui.windows.window_mut(id).vtable = own;
-	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+	cx.ui
+		.windows
+		.part_mut::<GraphicWindow>(id)
+		.surface
+		.buffer_vtable = BufferClass {
 		vtable: surface,
 		owner_window: Some(id),
 	};
 }
 
 /// The scenario's leader `k` (a LEAD record).
-pub(crate) fn leader<'a>(cx: &'a UiCx<'_>, k: i32) -> &'a civ3_game::biq::leader::Leader {
+pub(crate) fn leader<'a>(cx: &'a UiCx<'_>, k: i32) -> &'a civ3_game::biq::leader::LeaderInfo {
 	civ3_game::state::scenario::record(cx.gs.scenario.leaders.as_deref(), k)
 }
 
@@ -268,10 +272,10 @@ pub(crate) fn leader<'a>(cx: &'a UiCx<'_>, k: i32) -> &'a civ3_game::biq::leader
 pub(crate) fn session<'a>(
 	cx: &'a mut UiCx<'_>,
 	id: WindowId,
-) -> &'a mut crate::mp_setup_screen::MpSession {
+) -> &'a mut crate::mp_setup_screen::NetSetupWindow {
 	cx.ui
 		.windows
-		.part_mut::<crate::mp_setup_screen::MpSession>(id)
+		.part_mut::<crate::mp_setup_screen::NetSetupWindow>(id)
 }
 
 /// The setup screen's text set to `text`: its first byte cleared, then the
@@ -287,8 +291,8 @@ pub(crate) fn set_screen_text(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> V
 /// A picker's drop list's choices cleared, as the screens' fills inline
 /// it: the rows emptied, no row selected, and the list's top and lines
 /// back to 0.
-pub(crate) fn clear_choices(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef) {
-	let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+pub(crate) fn clear_choices(cx: &mut UiCx<'_>, picker: crate::picker::ComboBoxRef) {
+	let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 	let base = cx.ui.windows.part_mut::<crate::list_box::ListBoxBase>(drop);
 	base.rows.clear_names(cx.es);
 	base.selected = 0;
@@ -298,15 +302,15 @@ pub(crate) fn clear_choices(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef)
 }
 
 /// A picker's field's fonts: the interface's of `size`, plain, alone.
-pub(crate) fn picker_field_font(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef, size: i32) {
-	let field = cx.ui.windows.pickers[picker].picker.field.id;
+pub(crate) fn picker_field_font(cx: &mut UiCx<'_>, picker: crate::picker::ComboBoxRef, size: i32) {
+	let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 	set_font(cx, field, size);
 }
 
 /// The cursor of a picker's drop list's rows put on the first row of `id`,
 /// or past the last, as the setup screen's fills inline it.
-pub(crate) fn seek_rows(cx: &mut UiCx<'_>, picker: crate::picker::PickerRef, id: i32) {
-	let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+pub(crate) fn seek_rows(cx: &mut UiCx<'_>, picker: crate::picker::ComboBoxRef, id: i32) {
+	let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 	let es = &*cx.es;
 	let rows = &mut cx
 		.ui

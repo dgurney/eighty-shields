@@ -6,18 +6,18 @@
 
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::surface::SurfaceRef as JglSurfaceRef;
+use civ3_jgl::surface::JglBufferRef;
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_pointer::window_cursor_update;
 use crate::engine::window::window_tooltip::window_present_rectangle;
 use crate::state::UiCx;
 
 /// The surface's jgl surface (`drawing_surface`), where it has one that
 /// jgl still holds.
-pub(crate) fn jgl_surface_of(cx: &mut UiCx<'_>, at: SurfaceAt) -> Option<JglSurfaceRef> {
-	let surface = at.get(cx).jgl_surface?;
+pub(crate) fn jgl_surface_of(cx: &mut UiCx<'_>, at: SurfaceAt) -> Option<JglBufferRef> {
+	let surface = at.get(cx).jgl_buffer?;
 	cx.es
 		.jgl_state
 		.surfaces
@@ -61,14 +61,14 @@ fn update_cursor(cx: &mut UiCx<'_>) {
 }
 
 impl Window {
-	/// `int32_t hit_frame(int32_t, int32_t)`: which part of the window's
+	/// `int32_t on_nc_hit_test(int32_t, int32_t)`: which part of the window's
 	/// frame the point (x, y) of its frame's coordinates is on, for the
 	/// pointer's resize and move: a corner (13 top left, 14 top right, 16
 	/// bottom left, 17 bottom right) or an edge (10 left, 11 right, 12 top,
 	/// 15 bottom) within its resize width; else 2 for its caption (all of a
 	/// window of flag 1, the title's height of one of flag 0x10, the caption
 	/// height of one of flag 0x4000000), or 0.
-	pub fn hit_frame(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
+	pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 		let window = cx.ui.windows.window(id);
 		if window.style & Window::CHILD != 0 {
 			let edge = window.resize_hit_width;
@@ -113,11 +113,11 @@ impl Window {
 	}
 }
 
-impl Form {
-	/// `void draw_frame()`: a form's slot 0x134, which the window's frame
+impl GraphicWindow {
+	/// `void set_rects()`: a form's slot 0x134, which the window's frame
 	/// drawing is.
-	pub fn draw_frame(cx: &mut UiCx<'_>, id: WindowId) {
-		Window::draw_frame(cx, id);
+	pub fn set_rects(cx: &mut UiCx<'_>, id: WindowId) {
+		Window::set_rects(cx, id);
 	}
 }
 
@@ -153,7 +153,7 @@ impl Window {
 		let window = cx.ui.windows.window_mut(id);
 		window.cursor_image = None;
 		window.system_cursor = cursor as u32;
-		window.cursor_214 = None;
+		window.cursor_handle = None;
 		update_cursor(cx);
 		0
 	}
@@ -174,7 +174,7 @@ impl Window {
 	/// of the array's 0, 1, 3 and 2; none for another value, such as the -1
 	/// of the progress dialog, its only caller.
 	pub fn frame_surface(cx: &mut UiCx<'_>, id: WindowId, which: u32) -> Option<SurfaceAt> {
-		dispatch::draw_frame_surfaces(cx, id, which as i32);
+		dispatch::on_redraw_nc(cx, id, which as i32);
 		const SLOTS: [usize; 4] = [0, 1, 3, 2];
 		if which < 4 {
 			cx.ui.windows.window(id).frame_surfaces[SLOTS[which as usize]].map(SurfaceAt::Engine)
@@ -184,7 +184,7 @@ impl Window {
 	}
 }
 
-impl Form {
+impl GraphicWindow {
 	/// A form's fill of a rectangle of its surface.
 	pub fn fill_rect(
 		cx: &mut UiCx<'_>,
@@ -195,15 +195,15 @@ impl Form {
 		height: u32,
 		colour: u32,
 	) -> u32 {
-		let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+		let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 		surface.fill(cx.es, x, y, width, height, colour)
 	}
 }
 
 /// The tooltip's rectangle presented again while one is shown.
 pub fn window_present_pending(cx: &mut UiCx<'_>) {
-	if cx.ui.window_tooltip_text.is_some() {
-		let pending = cx.ui.window_pending_rectangle;
+	if cx.ui.bubble_text.is_some() {
+		let pending = cx.ui.bubble_rect;
 		window_present_rectangle(cx, Some(&pending));
 	}
 }

@@ -11,11 +11,11 @@ pub mod text_list;
 pub mod text_sprites_load;
 
 pub use fonts::{
-	font_global_construct, font_global_destruct, font_global_initialize, font_global_register,
-	fonts_initialize, fonts_shutdown,
+	font_close_class, font_global_construct, font_global_destruct, font_global_initialize,
+	font_global_register, font_init_class,
 };
 pub use text_fields::{
-	prefs_value_init, prefs_value2_init, script_keyword, text_buffer_construct,
+	prefs_field_start_init, prefs_line_cursor_init, script_keyword, text_buffer_construct,
 	text_buffer_destruct, text_buffer_filled, text_buffer_init, text_buffer_register,
 	text_index_find, text_indexes_construct, text_indexes_destruct, text_indexes_init,
 	text_indexes_register, text_read_bits, text_read_field, text_read_field_pooled,

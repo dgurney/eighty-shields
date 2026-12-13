@@ -2,28 +2,31 @@
 //! healing, the turn's start, its despawn, and the static ends of the
 //! flak's and stealth targets' lists.
 
+use crate::biq::civilization::GameRace;
+use crate::biq::tech::Tech;
 use civ3_base::FixedString;
 use civ3_base::text::cstr;
 use civ3_base::x86::bit;
+use civ3_engine::animation::Animation;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::unit_art::UnitArt;
 
-use crate::biq::unit_type::UnitType;
+use crate::battle_manager::BattleManager;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
-use crate::fighter::Fighter;
 use crate::game::Game;
-use crate::id_list::{Deferred, deferred_delete};
 use crate::interface::NoticeAction;
 use crate::map::map::city_at;
 use crate::map::occupancy::holder_at;
-use crate::net::mp_object::MpObject;
+use crate::net::civ3_peer::Civ3Peer;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::{Culture, Player};
-use crate::replay::Replay;
+use crate::player::{Culture, Leader};
+use crate::replay::ReplaySystem;
 use crate::source_literals::{FLOAT_0_51, STR_SUMMARY_GOLDEN_AGE};
 use crate::state::game::player_is_human;
 use crate::state::map::tile_at;
 use crate::state::{Cx, GameState, find_unit, player, scenario};
+use crate::trash_array::{Deferred, deferred_delete};
 use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef};
 use crate::unit_state::FLAK_SLOTS;
@@ -42,16 +45,12 @@ const AIR: i32 = 2;
 const SEA_TERRAIN: i32 = 0xc;
 const OCEAN: i32 = 0xd;
 const JUNGLE: i32 = 8;
-const AIR_SUPERIORITY: i32 = 0xf;
 const HAS_ATTACKED: u32 = 4;
 const RECON_OUT: u32 = 8;
 const TURN_BITS: u32 = 0x47;
 const HEALED_MOVING: u32 = 1;
-const SAFE_AT_SEA: u32 = 0x2000;
-const SAFE_IN_OCEAN: u32 = 0x4000;
 const SAFE_SHIPS: u32 = 1;
 const HEALS: u32 = 0x100;
-const SAILORS: i32 = 7;
 const HEALS_LAND: u32 = 2;
 const HEALS_SEA: u32 = 0x20000;
 const HEALS_AIR: u32 = 0x40000;
@@ -61,17 +60,13 @@ const FLAG_GAMES: u32 = 0x24000;
 const KILL_SCORE_GAMES: u32 = 0x26000;
 const REPLAY_KING: u8 = 7;
 const REPLAY_FLAG: u8 = 10;
-const KIND_DEATH: u32 = 6;
 const WATCH_DEATHS: u32 = 0x10;
-const UPGRADE_KIND: i32 = 7;
-const OUTSIDE_SHIELDS: u32 = 0x10;
 const SACRIFICE_TECH: u32 = 0x10_0000;
 const MOST_EXPERIENCE: i32 = 2;
 const SHIP_LOSS: u32 = 2;
 const SHIP_LOSS_TRAIT: u32 = 4;
 const JUNGLE_LOSS: u32 = 1000;
 const MOST_HP: i32 = 9999;
-const UNITS_LOST: usize = 17;
 
 fn screen_id(cx: &Cx<'_>) -> i32 {
 	player(cx.gs, cx.ui.screen_player() as u32).id
@@ -103,13 +98,13 @@ fn text_param(cx: &mut Cx<'_>, text: &[u8]) {
 }
 fn play_death(cx: &mut Cx<'_>, u: UnitRef) {
 	cx.ui.set_animating(true);
-	cx.ui.play_unit(cx.gs, cx.es, u, KIND_DEATH as i32, false);
+	cx.ui.play_unit(cx.gs, cx.es, u, Animation::DEATH, false);
 	cx.ui.set_animating(false);
 }
 fn queue_death(gs: &mut GameState, u: UnitRef) {
 	let now = civ3_core::timer::milliseconds();
 	let id = gs.units[u].id;
-	mp::queue_animation(gs, id, KIND_DEATH as i32, 0, now, !0, !0, !0, 0);
+	mp::queue_animation(gs, id, Animation::DEATH, 0, now, !0, !0, !0, 0);
 }
 fn hp_left(gs: &GameState, u: UnitRef) -> i32 {
 	let left = Unit::max_hit_points(gs, u) - gs.units[u].damage;
@@ -132,7 +127,7 @@ fn add_shields(gs: &mut GameState, city: CityRef, sum: i32) {
 fn human(gs: &GameState, p: i32) -> bool {
 	player_is_human(gs, player(gs, p as u32).id)
 }
-/// The player of a race (Civilization::player), -1 where none plays it.
+/// The player of a race (GameRace::player), -1 where none plays it.
 fn race_player(gs: &GameState, race: i32) -> i32 {
 	scenario::civilization(gs, race).player(gs)
 }
@@ -180,7 +175,7 @@ impl Unit {
 			}
 			None => NONE,
 		};
-		let made = Player::spawn_unit(
+		let made = Leader::spawn_unit(
 			cx,
 			owner,
 			r#type as i32,
@@ -193,14 +188,14 @@ impl Unit {
 			NONE as i32,
 		);
 		if let Some(made) = made {
-			if cx.gs.units[u].state == Unit::FORTIFIED {
-				Unit::set_state(cx, made, 0);
+			if cx.gs.units[u].orders == Unit::FORTIFIED {
+				Unit::set_orders(cx, made, Unit::NO_ORDERS);
 				let a = &mut cx.gs.units[made].animation;
 				if a.holds_art != 0 {
-					a.direction = 3;
-					a.queued_kind = UPGRADE_KIND;
+					a.status.required_direction = 3;
+					a.status.set_required_animation(Animation::FORTIFY);
 				}
-				Unit::set_state(cx, made, Unit::FORTIFIED);
+				Unit::set_orders(cx, made, Unit::FORTIFIED);
 			}
 			let from = cx.gs.units[u].name;
 			cstr::copy(cx.gs.units[made].name.data_mut(), from.view());
@@ -223,20 +218,20 @@ impl Unit {
 			if cx.gs.units[v].container != u_id {
 				continue;
 			}
-			Unit::disembark(cx, v, NONE as i32, NONE as i32);
+			Unit::exit_transport(cx, v, NONE as i32, NONE as i32);
 			let Some(made) = made else {
 				continue;
 			};
-			if !Unit::can_load(cx.gs, made, v) {
+			if !Unit::can_carry(cx.gs, made, v) {
 				continue;
 			}
 			cx.gs.units[v].container = cx.gs.units[made].id;
-			Unit::set_state(cx, v, Unit::FORTIFIED);
-			if type_has(cx.gs, cx.gs.units[made].r#type, UnitType::ARMY) {
-				Unit::load_into_army(cx.gs, made, v);
+			Unit::set_orders(cx, v, Unit::FORTIFIED);
+			if type_has(cx.gs, cx.gs.units[made].r#type, UnitPrototype::ARMY) {
+				Unit::add_army_unit(cx.gs, made, v);
 			}
 		}
-		Unit::despawn(cx, u, 0, false, false, false, false, true, false);
+		Unit::kill(cx, u, 0, false, false, false, false, true, false);
 		made
 	}
 
@@ -256,12 +251,12 @@ impl Unit {
 			cx.gs.units[u].r#type,
 		);
 		if let Some(city) = city_at(cx.gs, x, y)
-			&& City::can_take_outside_shields(cx.gs, city)
+			&& City::can_add_shields(cx.gs, city)
 		{
-			let cost = Player::unit_cost(cx.gs, owner, r#type, false) as u32 as i32;
+			let cost = Leader::unit_cost(cx.gs, owner, r#type, false) as u32 as i32;
 			let shields = cost / 4;
 			if shields > 0 {
-				cx.gs.cities[city].status |= OUTSIDE_SHIELDS;
+				cx.gs.cities[city].status |= City::OUTSIDE_SHIELDS;
 				let sum = shields + cx.gs.cities[city].shields;
 				add_shields(cx.gs, city, sum);
 				if owner == cx.ui.screen_player() {
@@ -288,14 +283,14 @@ impl Unit {
 			}
 			return;
 		}
-		Unit::despawn(cx, u, 0, true, false, false, false, false, false);
+		Unit::kill(cx, u, 0, true, false, false, false, false, false);
 	}
 
 	/// The culture its sacrifice gives the city it stands in: twice its cost
 	/// (by 20 tenths), none in a xenophobic government's city of few
 	/// nationals, and doubled by each improvement of the flag that doubles
 	/// sacrifices.
-	pub fn sacrifice_culture(gs: &mut GameState, unit: UnitRef) -> i32 {
+	pub fn sacrifice_value(gs: &mut GameState, unit: UnitRef) -> i32 {
 		const DOUBLES_SACRIFICE: u32 = 0x2000_0000;
 		let u = unit;
 		let (owner, r#type, x, y) = (
@@ -304,7 +299,7 @@ impl Unit {
 			gs.units[u].x,
 			gs.units[u].y,
 		);
-		let cost = Player::unit_cost(gs, owner, r#type, false);
+		let cost = Leader::unit_cost(gs, owner, r#type, false);
 		let mut culture = (cost as u32).wrapping_mul(SACRIFICE_CULTURE_RATE as u32) as i32 / 10;
 		let Some(city) = city_at(gs, x, y) else {
 			return culture;
@@ -339,14 +334,14 @@ impl Unit {
 	/// network game, whose unit stays at full damage; others go), the
 	/// owner's culture more by the same and the screen player told
 	/// SACRIFICE_REPORT. Whether it was.
-	pub fn sacrifice(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
+	pub fn sacrifice_myself(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		let u = unit;
 		let mut name = FixedString::<260>::new();
 		let owner = cx.gs.units[u].owner;
-		if owner == 0 || has(cx.gs, u, UnitType::FLAG_UNIT) || hp_left(cx.gs, u) == 0 {
+		if owner == 0 || has(cx.gs, u, UnitPrototype::FLAG_UNIT) || hp_left(cx.gs, u) == 0 {
 			return false;
 		}
-		if !Player::knows_tech_with_flags(cx.gs, owner, SACRIFICE_TECH) {
+		if !Leader::has_tech_flag(cx.gs, owner, SACRIFICE_TECH) {
 			return false;
 		}
 		if player(cx.gs, owner as u32).race == cx.gs.units[u].race {
@@ -357,9 +352,9 @@ impl Unit {
 			return false;
 		}
 		let city = city_at(cx.gs, x, y).expect("the city it stands in");
-		let worth = Unit::sacrifice_culture(cx.gs, u);
+		let worth = Unit::sacrifice_value(cx.gs, u);
 		// Capped at the one-city cultural victory threshold.
-		let most = cx.gs.game.unknown_340[1];
+		let most = cx.gs.game.victory_conditions[1];
 		let c = &cx.gs.cities[city];
 		let mut culture = worth + c.culture[c.owner as usize];
 		if culture >= most {
@@ -379,11 +374,11 @@ impl Unit {
 				cx.gs.units[u].damage = Unit::max_hit_points(cx.gs, u).max(0);
 			}
 		} else {
-			Unit::despawn(cx, u, 0, true, false, false, false, false, false);
+			Unit::kill(cx, u, 0, true, false, false, false, false, false);
 		}
 		let c = &mut cx.gs.cities[city];
 		c.culture[c.owner as usize] = culture.max(0);
-		City::recompute_cultural_level(cx, city, false, false, false);
+		City::recompute_borders(cx, city, false, false, false);
 		cx.gs.players[owner as u32 as usize].culture.add(worth);
 		if cx.ui.screen_player() == owner {
 			text_param_string(cx.es, 0, name.view(), NONE as i32, NONE as i32);
@@ -412,7 +407,7 @@ impl Unit {
 		if cx.ui.unit_on_screen(cx.gs, u, 0, 0) {
 			redraw_if_explored(cx, u);
 		}
-		Unit::despawn(cx, u, 0, false, false, false, false, false, false);
+		Unit::kill(cx, u, 0, false, false, false, false, false, false);
 	}
 
 	/// A great leader's hurry of what the city it stands in builds: its
@@ -421,7 +416,7 @@ impl Unit {
 		let u = unit;
 		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		if let Some(city) = city_at(cx.gs, x, y) {
-			cx.gs.cities[city].status |= OUTSIDE_SHIELDS;
+			cx.gs.cities[city].status |= City::OUTSIDE_SHIELDS;
 			let first = City::order_cost(cx.gs, city);
 			let second = City::order_cost(cx.gs, city);
 			cx.gs.cities[city].shields = if first < second {
@@ -433,32 +428,32 @@ impl Unit {
 				cx.ui.redraw_map();
 			}
 		}
-		Unit::despawn(cx, u, 0, true, false, false, false, false, false);
+		Unit::kill(cx, u, 0, true, false, false, false, false, false);
 	}
 
 	/// A scientific leader's golden age, in a city, then the leader is gone.
 	/// Original quirk: it compares the unit's id against the screen player's
 	/// index.
-	pub fn start_science_age(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn increase_science(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		if city_at(cx.gs, x, y).is_some() {
-			Player::set_science_age(cx, owner, true);
+			Leader::trigger_age_of_science(cx, owner, true);
 			if cx.gs.units[u].id == cx.ui.screen_player() {
 				cx.ui
 					.notice(cx.gs, cx.es, STR_SUMMARY_GOLDEN_AGE, NoticeAction::None);
 			}
 		}
-		Unit::despawn(cx, u, 0, true, false, false, false, false, false);
+		Unit::kill(cx, u, 0, true, false, false, false, false, false);
 	}
 
 	/// The army a great leader forms where it stands, of its race; then the
 	/// leader is gone. The army or none.
-	pub fn form_army(cx: &mut Cx<'_>, unit: UnitRef) -> Option<UnitRef> {
+	pub fn create_army(cx: &mut Cx<'_>, unit: UnitRef) -> Option<UnitRef> {
 		let u = unit;
 		let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		let army_type = cx.gs.scenario.rules.build_army_unit;
-		let made = Player::spawn_unit(
+		let made = Leader::spawn_unit(
 			cx,
 			owner,
 			army_type,
@@ -473,7 +468,7 @@ impl Unit {
 		if let Some(made) = made {
 			cx.gs.units[made].race = cx.gs.units[u].race;
 		}
-		Unit::despawn(cx, u, 0, false, false, false, false, false, false);
+		Unit::kill(cx, u, 0, false, false, false, false, false, false);
 		made
 	}
 
@@ -481,7 +476,7 @@ impl Unit {
 	/// the unit's, and its attack; one more unit; and the unit its top
 	/// defender where it has none, or where the fight's choice of defender
 	/// prefers it.
-	pub fn load_into_army(gs: &mut GameState, unit: UnitRef, u: UnitRef) {
+	pub fn add_army_unit(gs: &mut GameState, unit: UnitRef, u: UnitRef) {
 		let army = unit;
 		if gs.units[army].moves_used <= gs.units[u].moves_used {
 			gs.units[army].moves_used = gs.units[u].moves_used;
@@ -508,13 +503,13 @@ impl Unit {
 			bonus = Unit::fortification_bonus(gs, holder);
 		} else if class_of(gs, u) == LAND
 			&& !gs.tiles[tile_at(gs, gs.units[u].x, gs.units[u].y)].is_water()
-			&& gs.units[u].state == Unit::FORTIFIED
+			&& gs.units[u].orders == Unit::FORTIFIED
 			&& Unit::moves_left(gs, u) > 0
 		{
 			bonus = gs.scenario.rules.fortification_defence_bonus;
 		}
 		let strength = (Unit::defence_strength(gs, u) * (bonus + 100) * hp) / 100;
-		if Fighter::prefer_defender(gs, u, strength, Some(top), top_strength, true) {
+		if BattleManager::is_best_defensive_unit(gs, u, strength, Some(top), top_strength, true) {
 			gs.units[army].army_top_defender = gs.units[u].id;
 		}
 	}
@@ -538,18 +533,18 @@ impl Unit {
 		if territory == 0 || territory == owner {
 			return true;
 		}
-		if type_has(gs, gs.units[u].r#type, UnitType::ARMY) {
+		if type_has(gs, gs.units[u].r#type, UnitPrototype::ARMY) {
 			return true;
 		}
 		if let Some(holding) = gs.unit_list.object(gs.units[u].container)
-			&& has(gs, holding, UnitType::ARMY)
+			&& has(gs, holding, UnitPrototype::ARMY)
 		{
 			return true;
 		}
 		if treaty(gs, owner, territory) & 2 != 0 {
 			return true;
 		}
-		Player::count_wonders_with_small_flag(gs, owner, HEALS, None) > 0
+		Leader::count_wonders_with_small_flag(gs, owner, HEALS, None) > 0
 	}
 
 	/// Its healing of the turn: all in a city with the improvement of its
@@ -558,14 +553,14 @@ impl Unit {
 	/// a quarter in another's territory without a treaty, else half or a
 	/// third; of its hit points less one (an army's, or the experience of
 	/// level 3's).
-	pub fn heal_turn(gs: &mut GameState, unit: UnitRef) {
+	pub fn heal(gs: &mut GameState, unit: UnitRef) {
 		let u = unit;
-		if is_multiplayer(gs) && MpObject::unit_busy(gs, gs.units[u].id) as u8 != 0 {
+		if is_multiplayer(gs) && Civ3Peer::is_in_combat(gs, gs.units[u].id) as u8 != 0 {
 			return;
 		}
 		let owner = gs.units[u].owner;
-		let army = has(gs, u, UnitType::ARMY);
-		let bonus = army && Player::count_wonders_with_small_flag(gs, owner, HEALS, None) > 0;
+		let army = has(gs, u, UnitPrototype::ARMY);
+		let bonus = army && Leader::count_wonders_with_small_flag(gs, owner, HEALS, None) > 0;
 		let mut hp = if army {
 			Unit::max_hit_points(gs, u)
 		} else {
@@ -606,12 +601,12 @@ impl Unit {
 	/// air superiority sees again.
 	pub fn wake(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let state = cx.gs.units[u].state;
-		let sight =
-			class_of(cx.gs, u) == SEA && (state == Unit::FORTIFIED || state == AIR_SUPERIORITY);
-		Unit::clear_orders(cx, u);
+		let orders = cx.gs.units[u].orders;
+		let sight = class_of(cx.gs, u) == SEA
+			&& (orders == Unit::FORTIFIED || orders == Unit::AIR_SUPERIORITY);
+		Unit::ai_wake(cx, u);
 		if sight {
-			Unit::update_sight(cx, u, false, false, true);
+			Unit::spot_all(cx, u, false, false, true);
 		}
 	}
 
@@ -620,9 +615,9 @@ impl Unit {
 	/// screen; its healing and, for a person's unit healed whole, its waking;
 	/// a ship's sight; its air recon ended; its moves and the turn's status
 	/// bits cleared.
-	pub fn start_turn(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn upkeep(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		cx.gs.units[u].unknown_1ed = 0;
+		cx.gs.units[u].charmed = 0;
 		let lost = |cx: &mut Cx<'_>, key: &[u8], show_tile: bool| {
 			if cx.gs.units[u].owner == cx.ui.screen_player() {
 				if is_multiplayer(cx.gs) {
@@ -639,7 +634,7 @@ impl Unit {
 				}
 			}
 			if !is_multiplayer(cx.gs) {
-				Unit::despawn(cx, u, 0, true, false, false, false, false, false);
+				Unit::kill(cx, u, 0, true, false, false, false, false, false);
 			}
 		};
 		let terrain = |gs: &GameState| {
@@ -649,20 +644,21 @@ impl Unit {
 		let owner = cx.gs.units[u].owner;
 		if cx.gs.units[u].container == -1 {
 			let at_risk = |gs: &GameState| {
-				if has(gs, u, UnitType::SINKS_AT_SEA)
-					&& !Player::knows_tech_with_flags(gs, owner, SAFE_AT_SEA)
-					&& Player::count_wonders_with_flag(gs, owner, SAFE_SHIPS, None) == 0
+				if has(gs, u, UnitPrototype::SINKS_AT_SEA)
+					&& !Leader::has_tech_flag(gs, owner, Tech::SEA_TRADE)
+					&& Leader::count_wonders_with_flag(gs, owner, SAFE_SHIPS, None) == 0
 					&& terrain(gs) == SEA_TERRAIN
 				{
 					return true;
 				}
-				has(gs, u, UnitType::SINKS_IN_OCEAN)
-					&& !Player::knows_tech_with_flags(gs, owner, SAFE_IN_OCEAN)
+				has(gs, u, UnitPrototype::SINKS_IN_OCEAN)
+					&& !Leader::has_tech_flag(gs, owner, Tech::OCEAN_TRADE)
 					&& terrain(gs) == OCEAN
 			};
 			if at_risk(cx.gs) {
 				let race = player(cx.gs, owner as u32).race;
-				let has_sailors = scenario::civilization(cx.gs, race).has_trait(SAILORS);
+				let has_sailors =
+					scenario::civilization(cx.gs, race).has_civ_bonus(GameRace::SEAFARING);
 				if draw(
 					cx.gs,
 					if has_sailors {
@@ -677,7 +673,7 @@ impl Unit {
 				}
 			}
 			if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).population_cost == 0
-				&& cx.gs.units[u].state == Unit::FORTIFIED
+				&& cx.gs.units[u].orders == Unit::FORTIFIED
 				&& terrain(cx.gs) == JUNGLE
 				&& draw(cx.gs, JUNGLE_LOSS) == 0
 			{
@@ -691,12 +687,12 @@ impl Unit {
 			&& (unit_.moves_used == 0 || unit_.status & HEALED_MOVING != 0)
 			&& Unit::can_heal_at(cx.gs, u, x, y)
 		{
-			Unit::heal_turn(cx.gs, u);
+			Unit::heal(cx.gs, u);
 			let unit_ = &cx.gs.units[u];
 			if human(cx.gs, owner)
 				&& !is_multiplayer(cx.gs)
 				&& unit_.damage == 0
-				&& unit_.state == Unit::FORTIFIED
+				&& unit_.orders == Unit::FORTIFIED
 				&& unit_.container == -1
 			{
 				let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
@@ -706,51 +702,53 @@ impl Unit {
 				}
 			}
 		}
-		let state = cx.gs.units[u].state;
-		if class_of(cx.gs, u) == SEA && (state == Unit::FORTIFIED || state == AIR_SUPERIORITY) {
-			Unit::update_sight(cx, u, false, false, true);
+		let orders = cx.gs.units[u].orders;
+		if class_of(cx.gs, u) == SEA
+			&& (orders == Unit::FORTIFIED || orders == Unit::AIR_SUPERIORITY)
+		{
+			Unit::spot_all(cx, u, false, false, true);
 		}
 		if cx.gs.units[u].status & RECON_OUT != 0 {
-			Unit::clear_air_recon(cx, u);
+			Unit::recon_off(cx, u);
 		}
 		cx.gs.units[u].moves_used = 0;
 		cx.gs.units[u].status &= !TURN_BITS;
 	}
 
-	/// It leaves the group it moves with: its first escorter escorts its
-	/// escortee instead, or takes over its go-to where it led; its escorters let
+	/// It leaves the group it moves with: its first protector escorts its
+	/// protected unit instead, or takes over its go-to where it led; its protectors let
 	/// go, and it stands without orders.
-	pub fn leave_group(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn remove_from_stack(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let mut local = 0;
-		let id_at = |gs: &GameState, i: u32| gs.units[u].escorters.ids.items()[i as usize];
-		let mut first_escorter = |cx: &mut Cx<'_>| {
-			let id = cx.gs.units[u].escorters.next(&mut local, true);
+		let id_at = |gs: &GameState, i: u32| gs.units[u].protectors.ids.items()[i as usize];
+		let mut first_protector = |cx: &mut Cx<'_>| {
+			let id = cx.gs.units[u].protectors.next_id(&mut local, true);
 			find_unit(cx.gs, id)
 		};
 		let mut i = 0;
-		while i < cx.gs.units[u].escorters.ids.size() {
+		while i < cx.gs.units[u].protectors.ids.size() {
 			if id_at(cx.gs, i) == -1 {
 				i += 1;
 				continue;
 			}
-			if let Some(v) = first_escorter(cx) {
-				let escortee = cx.gs.units[u].escortee;
-				Unit::set_escortee(cx, v, escortee);
+			if let Some(v) = first_protector(cx) {
+				let protected_unit_id = cx.gs.units[u].protected_unit_id;
+				Unit::set_protected_unit(cx, v, protected_unit_id);
 			}
 			break;
 		}
-		if cx.gs.units[u].escortee == -1
-			&& let Some(v) = first_escorter(cx)
+		if cx.gs.units[u].protected_unit_id == -1
+			&& let Some(v) = first_protector(cx)
 		{
 			let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
-			Unit::set_state(cx, v, Unit::GO_TO);
+			Unit::set_orders(cx, v, Unit::GO_TO);
 			cx.gs.units[v].goto_x = gx;
 			cx.gs.units[v].goto_y = gy;
 		}
 		let mut i = 0;
-		while cx.gs.units[u].escorters.ids.first.is_some()
-			&& i < cx.gs.units[u].escorters.ids.size()
+		while cx.gs.units[u].protectors.ids.first.is_some()
+			&& i < cx.gs.units[u].protectors.ids.size()
 		{
 			let id = id_at(cx.gs, i);
 			i += 1;
@@ -758,10 +756,10 @@ impl Unit {
 				continue;
 			}
 			if let Some(v) = find_unit(cx.gs, id) {
-				Unit::set_escortee(cx, v, -1);
+				Unit::set_protected_unit(cx, v, -1);
 			}
 		}
-		let e = &mut cx.gs.units[u].escorters;
+		let e = &mut cx.gs.units[u].protectors;
 		local = 0;
 		e.ids.resize_entry(10, local);
 		for slot in &mut e.ids.items_mut()[..10] {
@@ -772,9 +770,9 @@ impl Unit {
 		} else {
 			0
 		};
-		Unit::set_escortee(cx, u, -1);
-		cx.gs.units[u].group_move = 0;
-		Unit::set_state(cx, u, Unit::NO_ORDERS);
+		Unit::set_protected_unit(cx, u, -1);
+		cx.gs.units[u].stack_move = 0;
+		Unit::set_orders(cx, u, Unit::NO_ORDERS);
 	}
 
 	/// Its despawn, which takes it out of the game: by `killer` (0 for none),
@@ -782,7 +780,7 @@ impl Unit {
 	/// passengers, and without a landmass update (`keep_landmass`,
 	/// `keep_landmass_too`) or that and a king's replay (`quiet`); a flag
 	/// taken home.
-	pub fn despawn(
+	pub fn kill(
 		cx: &mut Cx<'_>,
 		unit: UnitRef,
 		killer: i32,
@@ -794,22 +792,22 @@ impl Unit {
 		flag_home: bool,
 	) {
 		let u = unit;
-		if is_multiplayer(cx.gs) && MpObject::holds_unit(cx.gs, u) {
+		if is_multiplayer(cx.gs) && Civ3Peer::unit_in_animation_array(cx.gs, u) {
 			let id = cx.gs.units[u].id;
-			MpObject::forget_unit(cx.gs, id);
+			Civ3Peer::clean_unit_for_animation_queue(cx.gs, id);
 		}
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		let landmass = cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass();
+		let landmass = cx.gs.tiles[tile_at(cx.gs, ux, uy)].continent();
 		let (id, owner, r#type) = (
 			cx.gs.units[u].id,
 			cx.gs.units[u].owner,
 			cx.gs.units[u].r#type,
 		);
-		let is_king = has(cx.gs, u, UnitType::KING);
-		has(cx.gs, u, UnitType::FLAG_UNIT);
+		let is_king = has(cx.gs, u, UnitPrototype::KING);
+		has(cx.gs, u, UnitPrototype::FLAG_UNIT);
 		let replay = |gs: &mut GameState, kind: u8, who: i32, what: Option<&[u8]>| {
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
-			Replay::add(gs, kind, who, x, y, what, 0);
+			ReplaySystem::log_replay_event(gs, kind, who, x, y, what, 0);
 		};
 		let flags = cx.gs.game.flags;
 		if !quiet && is_king && flags & KING_GAMES != 0 {
@@ -820,8 +818,8 @@ impl Unit {
 			cx.ui.drop_moving(u);
 			cx.gs.units[u].moving = 0;
 		}
-		if cx.gs.units[u].group_move != 0 {
-			Unit::leave_group(cx, u);
+		if cx.gs.units[u].stack_move != 0 {
+			Unit::remove_from_stack(cx, u);
 		}
 		let race_player_byte = |gs: &GameState, race: i32| i32::from(race_player(gs, race) as i8);
 		if count_loss {
@@ -833,30 +831,30 @@ impl Unit {
 			if rp != unit_owner
 				&& let Some(p) = cx.gs.players.get_mut(rp as u32 as usize)
 			{
-				p.relations[unit_owner as u32 as usize][UNITS_LOST] += 1;
+				p.relations[unit_owner as u32 as usize][Leader::NATIONALS_LOST as usize] += 1;
 			}
 		}
 
 		if flags & FLAG_GAMES != 0 {
 			let captured_elsewhere =
 				cx.gs.scenario.game_setup.capture_any_flag != 0 && killer != 0 && killer != owner;
-			if cx.gs.units[u].captive_race != -1 {
+			if cx.gs.units[u].princess_race != -1 {
 				let home = |cx: &mut Cx<'_>| {
-					let captive_race = i32::from(cx.gs.units[u].captive_race);
-					let to = if captive_race == -1 {
+					let princess_race = i32::from(cx.gs.units[u].princess_race);
+					let to = if princess_race == -1 {
 						-1
 					} else {
-						race_player_byte(cx.gs, captive_race)
+						race_player_byte(cx.gs, princess_race)
 					};
 					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					Replay::add(cx.gs, REPLAY_FLAG, to, x, y, None, 0);
-					let captive = cx.gs.units[u].captive_type;
-					let at = if captive_race == -1 {
+					ReplaySystem::log_replay_event(cx.gs, REPLAY_FLAG, to, x, y, None, 0);
+					let captive = cx.gs.units[u].princess_type;
+					let at = if princess_race == -1 {
 						-1
 					} else {
-						race_player_byte(cx.gs, captive_race)
+						race_player_byte(cx.gs, princess_race)
 					};
-					Player::spawn_at_capital(cx, at, i32::from(captive));
+					Leader::spawn_at_capital(cx, at, i32::from(captive));
 				};
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 				if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
@@ -866,11 +864,11 @@ impl Unit {
 				} else if flag_home || player(cx.gs, owner as u32).id == 0 {
 					home(cx);
 				} else {
-					let captive_type = i32::from(cx.gs.units[u].captive_type);
-					let made = Player::spawn_unit(
+					let princess_type = i32::from(cx.gs.units[u].princess_type);
+					let made = Leader::spawn_unit(
 						cx,
 						owner,
-						captive_type,
+						princess_type,
 						x,
 						y,
 						NONE as i32,
@@ -880,25 +878,25 @@ impl Unit {
 						NONE as i32,
 					);
 					if let Some(made) = made {
-						cx.gs.units[made].race = i32::from(cx.gs.units[u].captive_race);
+						cx.gs.units[made].race = i32::from(cx.gs.units[u].princess_race);
 					}
 				}
-			} else if has(cx.gs, u, UnitType::FLAG_UNIT) && flag_home && !captured_elsewhere {
+			} else if has(cx.gs, u, UnitPrototype::FLAG_UNIT) && flag_home && !captured_elsewhere {
 				let race = cx.gs.units[u].race;
 				replay(cx.gs, REPLAY_FLAG, race, None);
 				let r#type = cx.gs.units[u].r#type;
-				Player::spawn_at_capital(cx, race, r#type);
+				Leader::spawn_at_capital(cx, race, r#type);
 			}
 		}
 		cx.ui.forget_unit(cx.gs, u);
 		cx.gs.units[u].damage = Unit::max_hit_points(cx.gs, u).max(0);
-		Unit::set_escortee(cx, u, NONE as i32);
+		Unit::set_protected_unit(cx, u, NONE as i32);
 		if flags & KILL_SCORE_GAMES != 0 && killer != 0 && killer != owner {
-			let rate = cx.gs.game.unknown_340[6];
+			let rate = cx.gs.game.victory_conditions[6];
 			let points = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).shield_cost / 10 * rate;
 			let k = &mut cx.gs.players[killer as u32 as usize];
 			k.victory_points[0] += points;
-			k.unknown_15b8[1] += points;
+			k.victory_points_by_source[1] += points;
 		}
 
 		let mut i = 0;
@@ -908,21 +906,21 @@ impl Unit {
 			let Some(v) = cx.gs.unit_list.object(at) else {
 				continue;
 			};
-			if cx.gs.units[v].escortee == id {
-				Unit::set_escortee(cx, v, NONE as i32);
+			if cx.gs.units[v].protected_unit_id == id {
+				Unit::set_protected_unit(cx, v, NONE as i32);
 			}
 			if cx.gs.units[v].container != id {
 				continue;
 			}
 			let cls = class_of(cx.gs, u);
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			if has(cx.gs, u, UnitType::ARMY)
+			if has(cx.gs, u, UnitPrototype::ARMY)
 				|| (cls == AIR && lose_aircraft_passengers)
 				|| (cls == SEA && cx.gs.tiles[tile_at(cx.gs, x, y)].is_water())
 			{
-				Unit::despawn(cx, v, killer, false, false, false, false, false, false);
+				Unit::kill(cx, v, killer, false, false, false, false, false, false);
 			} else {
-				Unit::disembark(cx, v, NONE as i32, NONE as i32);
+				Unit::exit_transport(cx, v, NONE as i32, NONE as i32);
 			}
 		}
 		Unit::r#move(cx, u, NONE as i32, NONE as i32);
@@ -936,23 +934,23 @@ impl Unit {
 			if Unit::attack_strength(gs, u) > 0 || Unit::defence_strength(gs, u) > 0 {
 				return true;
 			}
-			if bombards(gs) && !has(gs, u, UnitType::CRUISE_MISSILE) {
+			if bombards(gs) && !has(gs, u, UnitPrototype::CRUISE_MISSILE) {
 				return true;
 			}
 			let of_army = Unit::army_type(gs, u);
-			if type_has(gs, gs.units[u].r#type, UnitType::NUCLEAR) {
+			if type_has(gs, gs.units[u].r#type, UnitPrototype::NUCLEAR) {
 				return true;
 			}
-			if of_army != -1 && type_has(gs, of_army, UnitType::NUCLEAR) {
+			if of_army != -1 && type_has(gs, of_army, UnitPrototype::NUCLEAR) {
 				return true;
 			}
-			bombards(gs) && has(gs, u, UnitType::CRUISE_MISSILE)
+			bombards(gs) && has(gs, u, UnitPrototype::CRUISE_MISSILE)
 		})();
 		if is_military {
 			cx.gs.players[owner as u32 as usize].military_unit_count -= 1;
 		}
-		Player::unit_type_lost(cx.gs, owner, r#type, 1);
-		let army_type = type_has(cx.gs, r#type, UnitType::ARMY);
+		Leader::unit_type_lost(cx.gs, owner, r#type, 1);
+		let army_type = type_has(cx.gs, r#type, UnitPrototype::ARMY);
 		let p = &mut cx.gs.players[owner as u32 as usize];
 		let count = &mut p
 			.unit_type_counts
@@ -966,7 +964,7 @@ impl Unit {
 		}
 		cx.ui.forget_unit(cx.gs, u);
 		UnitArt::release_animation(cx.es, &mut cx.gs.units[u].animation);
-		cx.gs.units[u].unknown_1dc = 0;
+		cx.gs.units[u].animating_action = 0;
 		let units = &mut cx.gs.unit_list;
 		if id >= 0
 			&& id <= units.last
@@ -987,7 +985,7 @@ impl Unit {
 		}
 		if !keep_landmass && !keep_landmass_too && !quiet {
 			let regicide = is_king && flags & REGICIDE_LANDMASS != 0;
-			Player::check_elimination(cx, owner, i32::from(landmass), killer, regicide);
+			Leader::check_elimination(cx, owner, i32::from(landmass), killer, regicide);
 		}
 	}
 }

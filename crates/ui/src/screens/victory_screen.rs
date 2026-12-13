@@ -11,23 +11,23 @@ use civ3_base::x86::{divide_error, ftol};
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::game::Game;
 use civ3_game::labels;
-use civ3_game::player::Player;
-use civ3_game::random::Random;
+use civ3_game::player::Leader;
+use civ3_game::random::Civ3Random;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario;
 
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::draw_sprite;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
 use crate::end_screens::VictoryScreen;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::message_pump::{pump_keyboard, pump_mouse};
@@ -83,8 +83,6 @@ const VICTORY_SCREEN_PICTURES: [civ3_base::literals::Text; 10] = [
 
 const DEFAULT_TEXT_PARAMETER: i32 = -1;
 const NO_SHADOW: u32 = 0xffff_ffff;
-/// Treaties' bit of an alliance of the scenario's.
-const TREATY_ALLIANCE: u32 = 4;
 // The remark's sound, its margin in its bubble, and the close box's place
 // on the picture.
 const REMARK_SOUND: u32 = 0x13;
@@ -152,7 +150,7 @@ fn civilopedia_of(cx: &UiCx<'_>, race: i32) -> Vec<u8> {
 
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
 	let id = cx.gs.players[p as usize].id as u32;
-	cx.gs.game.player_bits & (1u32 << (id & 31)) != 0
+	cx.gs.game.active_players & (1u32 << (id & 31)) != 0
 }
 
 fn leader_x(kind: i32, slot: u32) -> i32 {
@@ -170,8 +168,8 @@ fn draw_at(cx: &mut UiCx<'_>, id: WindowId, sprite: Held<Sprite>, x: i32, y: i32
 fn draw_tinted(cx: &mut UiCx<'_>, id: WindowId, sprite: Held<Sprite>, x: i32, y: i32, tint: u32) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
 	cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-		lent.draw_tinted(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+		lent.draw_translucent(
+			civ3_engine::pcx::BufferOwner::es(calls),
 			Some(s),
 			x as u32,
 			y as u32,
@@ -186,7 +184,7 @@ fn draw_tinted(cx: &mut UiCx<'_>, id: WindowId, sprite: Held<Sprite>, x: i32, y:
 fn rand_mod(cx: &mut UiCx<'_>, n: i32) -> i32 {
 	let r = cx.es.rand.rand() as i32;
 	if n == 0 || (r == i32::MIN && n == -1) {
-		divide_error("VictoryScreen::paint");
+		divide_error("VictoryScreen::on_redraw");
 	}
 	r % n
 }
@@ -225,7 +223,7 @@ fn draw_remark(cx: &mut UiCx<'_>, id: WindowId) {
 		)
 	};
 	let width = cx.es.sprites[top.0].width;
-	Surface::draw_wrapped_at(
+	Buffer::draw_wrapped_at(
 		cx,
 		SurfaceAt::Form(id),
 		Some(&remark),
@@ -273,7 +271,7 @@ fn remarks_of(cx: &UiCx<'_>, id: WindowId, p: i32) -> Remarks {
 	if winner == sp && kind != VictoryScreen::RETIREMENT {
 		// To the screen player's victory.
 		if cx.gs.scenario.game_setup.has_alliances() {
-			if who.treaties[winner as usize] & TREATY_ALLIANCE != 0 {
+			if who.treaties[winner as usize] & Leader::TREATY_LOCKED_ALLIANCE != 0 {
 				r.add(labels::REMARKS_WINNING_ALLIANCE, 5);
 			} else {
 				r.add(labels::REMARKS_LOSING_ALLIANCE, 5);
@@ -309,7 +307,7 @@ fn remarks_of(cx: &UiCx<'_>, id: WindowId, p: i32) -> Remarks {
 			if kind == VictoryScreen::CULTURE {
 				r.repeat(labels::REMARK_ASSIMILATED, 8);
 			}
-		} else if cx.gs.players[sp as usize].contact[p as usize] & Player::HAS_CONTACT == 0 {
+		} else if cx.gs.players[sp as usize].contact[p as usize] & Leader::HAS_CONTACT == 0 {
 			for _ in 0..2 {
 				r.add(labels::REMARKS_NEVER_MET, 2);
 			}
@@ -348,7 +346,7 @@ fn remarks_of(cx: &UiCx<'_>, id: WindowId, p: i32) -> Remarks {
 
 /// The draw's still at the reading `reading`: the reading until which its
 /// remark's part stays the same, from its compares of the reading with the
-/// remark's times, all signed (VictoryScreen::paint, 0x005cea75,
+/// remark's times, all signed (VictoryScreen::on_redraw, 0x005cea75,
 /// 0x005cf0ba, 0x005cf0c8, 0x005cf2a4), whose sums wrap as its leas do.
 /// None at a new remark and while the remark fades; the rest of the draw
 /// does not change with the time. None too after the round whose draw made
@@ -401,8 +399,8 @@ impl VictoryScreen {
 		let invocation = civ3_window::begin_round_loop();
 		// The generator of the first remark's time, seeded by the map: on
 		// the original's frame, as random_step is given its address.
-		let mut rng = Random::default();
-		Window::show(cx, id);
+		let mut rng = Civ3Random::default();
+		Window::set_default_focus(cx, id);
 		let s = screen_mut(cx, id);
 		s.winner = winner;
 		s.done = 0;
@@ -432,7 +430,7 @@ impl VictoryScreen {
 				VictoryScreen::DEFEAT
 			};
 		}
-		VictoryScreen::set_up(cx, id);
+		VictoryScreen::init(cx, id);
 		let delay = rng.draw(0x200) as u32 & 0xffff;
 		let first = delay
 			.wrapping_add(civ3_core::timer::milliseconds())
@@ -440,14 +438,14 @@ impl VictoryScreen {
 		let s = screen_mut(cx, id);
 		s.next_change = first;
 		s.last_change = first;
-		window_open(cx, id, 0);
-		dispatch::present(cx, id);
+		window_show(cx, id, 0);
+		dispatch::update(cx, id);
 		// Until a click or a key ends it.
 		let round =
 			civ3_window::Round::proven_at(rounds::Proven::VICTORY_SCREEN_SHOW_ROUND.address());
 		while screen(cx, id).done == 0 {
-			dispatch::refresh(cx, id);
-			dispatch::present(cx, id);
+			dispatch::redraw(cx, id);
+			dispatch::update(cx, id);
 			pump_mouse(cx);
 			pump_keyboard(cx);
 			// The only change from the original, which goes round again at
@@ -459,8 +457,8 @@ impl VictoryScreen {
 				.and_then(|t| remark_still(screen(cx, id), t));
 			civ3_window::frame_wait(cx, end, still);
 		}
-		let main_screen = cx.ui.main_screen.id;
-		Window::show(cx, main_screen);
+		let main_screen = cx.ui.console.id;
+		Window::set_default_focus(cx, main_screen);
 		let s = screen(cx, id);
 		let sprites: Vec<Held<Sprite>> = std::iter::once(s.picture)
 			.chain(s.leader_pictures)
@@ -468,10 +466,10 @@ impl VictoryScreen {
 			.collect();
 		for sprite in sprites {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-			lent.release(cx.es);
+			lent.close(cx.es);
 			cx.es.sprites[sprite.0] = lent;
 		}
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// Its set-up (0x005cdea0): the form over the whole screen, the kind's
@@ -479,21 +477,16 @@ impl VictoryScreen {
 	/// barbarians' in their places (the screen player's in place 0, the
 	/// others in turn, the winner in place 1 of a defeat's) with their
 	/// pictures by their moods, and a culture victory's winner's icon.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
 		// The surface and the reader, where the original's frame has them.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		VictoryScreen::set_up_with(cx, id, &mut surface, &mut reader);
 		reader.destruct();
 		surface.destruct(cx);
 	}
 
-	fn set_up_with(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		surface: &mut Surface,
-		reader: &mut TextReader,
-	) {
+	fn set_up_with(cx: &mut UiCx<'_>, id: WindowId, surface: &mut Buffer, reader: &mut TextReader) {
 		let alliances = cx.gs.scenario.game_setup.has_alliances();
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		let mut rect = UiRect {
@@ -502,7 +495,7 @@ impl VictoryScreen {
 			right: sw,
 			bottom: sh,
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
 			return;
 		}
 		screen_mut(cx, id).hovered = -1;
@@ -512,10 +505,10 @@ impl VictoryScreen {
 			Scenario::resolve(&mut cx.rules(), name, true).to_vec()
 		};
 		// A picture read, and its size, its height asked first.
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| -> (u32, u32) {
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]| -> (u32, u32) {
 			let path = resolve(cx, name);
-			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
-			match surface.jgl_surface {
+			surface.load_pcx(cx, &path, None, 0, 0x100, 1);
+			match surface.jgl_buffer {
 				Some(jgl) => {
 					let s = &cx.es.jgl_state.surfaces[jgl];
 					(s.width(), s.height())
@@ -523,10 +516,10 @@ impl VictoryScreen {
 				None => (0, 0),
 			}
 		};
-		let load = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], sprite: Held<Sprite>| {
+		let load = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8], sprite: Held<Sprite>| {
 			let (w, h) = read(cx, surface, name);
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-			lent.copy_surface(cx.es, Some(surface), 0, 0, w as i32, h as i32, 1, 1);
+			lent.extract_private_palette(cx.es, Some(surface), 0, 0, w as i32, h as i32, 1, 1);
 			cx.es.sprites[sprite.0] = lent;
 		};
 		// The key's entry of Text\PediaIcons.txt read: the art's path, or
@@ -582,7 +575,7 @@ impl VictoryScreen {
 		// The leaders but the barbarians': the screen player's in place 0,
 		// the others in turn, the winner in place 1 of a defeat's.
 		let mut next = 1i32;
-		for k in 1..Player::COUNT as i32 {
+		for k in 1..Leader::COUNT as i32 {
 			let winner = screen(cx, id).winner;
 			if next >= VictoryScreen::LEADER_SLOTS as i32 && k >= winner {
 				break;
@@ -595,7 +588,8 @@ impl VictoryScreen {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let allied = k != w
 				&& alliances
-				&& cx.gs.players[w as usize].treaties[k as usize] & TREATY_ALLIANCE != 0;
+				&& cx.gs.players[w as usize].treaties[k as usize] & Leader::TREATY_LOCKED_ALLIANCE
+					!= 0;
 			let key = if sp == k {
 				slot = 0;
 				mood_key(kind, true, true, allied)
@@ -642,7 +636,7 @@ impl VictoryScreen {
 				let (w, h) = read(cx, surface, &line);
 				let loved = screen(cx, id).loved;
 				let mut lent = std::mem::take(&mut cx.es.sprites[loved.0]);
-				lent.copy_surface_scaled(
+				lent.extract_range_private_palette(
 					cx.es,
 					Some(surface),
 					0,
@@ -660,12 +654,12 @@ impl VictoryScreen {
 		}
 	}
 
-	/// `void paint()`, slot 0x58 (0x005cea10): the picture and the
+	/// `void on_redraw()`, slot 0x58 (0x005cea10): the picture and the
 	/// leaders, a culture victory's icon over each leader in the game; then
 	/// by the time a new remark (its speaker, a run of draws thrown away,
 	/// the next one's time, its bubble over the speaker and its sound), the
 	/// remark fading, or the remark shown; and the close box.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let picture = screen(cx, id).picture;
 		let (picture_width, picture_height) = {
@@ -747,7 +741,7 @@ impl VictoryScreen {
 				)
 			};
 			let top_width = cx.es.sprites[bubble_top.0].width;
-			Surface::wrap(cx, at, Some(&remark), top_width - 2 * MARGIN, None, None);
+			Buffer::wrap(cx, at, Some(&remark), top_width - 2 * MARGIN, None, None);
 			// The bubble over the speaker, centred on its place, but not
 			// above the screen's top.
 			let lines = at.get(cx).lines as i32;
@@ -762,7 +756,7 @@ impl VictoryScreen {
 			s.bubble_y = if y < 0 { 0 } else { y };
 			s.bubble_x = x;
 			bubble(cx, id, |cx, sprite, x, y| draw_at(cx, id, sprite, x, y));
-			play_sound_effect(&mut cx.rules(), REMARK_SOUND);
+			play_civ_sound(&mut cx.rules(), REMARK_SOUND);
 			draw_remark(cx, id);
 		} else if now > last_change.wrapping_add(FADE_FROM as u32) as i32 {
 			if now < last_change.wrapping_add(GONE_AT as u32) as i32 {
@@ -780,9 +774,9 @@ impl VictoryScreen {
 					let b = ftol(f64::from(faded) * f64::from(BLUE)) as u32 & 0xff;
 					// An RGB colour (bit 31) of the display's format.
 					let colour = ((r >> 3 | 0xffe0_0000) << 5 | g >> 3) << 5 | b >> 3;
-					at.get(cx).set_style0(colour, NO_SHADOW, 2, 2);
+					at.get(cx).set_text_color(colour, NO_SHADOW, 2, 2);
 					draw_remark(cx, id);
-					at.get(cx).set_style0(DEFAULT_COLOUR, NO_SHADOW, 2, 2);
+					at.get(cx).set_text_color(DEFAULT_COLOUR, NO_SHADOW, 2, 2);
 				}
 			}
 		} else if now > last_change as i32 {

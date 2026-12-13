@@ -7,28 +7,28 @@ use civ3_base::hash::Hasher;
 use civ3_base::layout::SavedRange;
 use civ3_base::{Arena, Fields, FixedString, fourcc, saved};
 
+use crate::battle_manager::BattleManager;
 use crate::biq::building::Building;
-use crate::biq::citizen::Citizen;
-use crate::biq::civilization::Civilization;
-use crate::biq::culture::Culture;
-use crate::biq::difficulty::Difficulty;
+use crate::biq::citizen::CitizenType;
+use crate::biq::civilization::GameRace;
+use crate::biq::culture::CulturalOpinion;
+use crate::biq::difficulty::DifficultyLevel;
 use crate::biq::era::Era;
-use crate::biq::espionage::Espionage;
-use crate::biq::experience::Experience;
-use crate::biq::flavor::Flavors;
-use crate::biq::game_rules::{GameSetup, Rules};
-use crate::biq::government::Government;
-use crate::biq::leader::Leader;
-use crate::biq::map_objects::{City, Colony, StartLocation, Unit};
+use crate::biq::espionage::EspionageMission;
+use crate::biq::experience::ExperienceLevel;
+use crate::biq::flavor::GameFlavor;
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
+use crate::biq::government::GovernmentType;
+use crate::biq::leader::LeaderInfo;
+use crate::biq::map_objects::{CityInfo, ColonyInfo, StartLocationInfo, UnitInfo};
 use crate::biq::resource::Resource;
 use crate::biq::tech::Tech;
-use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::UnitType;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::unit_type::UnitPrototype;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::biq::world_size::WorldSize;
 use crate::engine::dataio::DataIOBase;
-use crate::fighter::Fighter;
-use crate::map::{Map, Tile};
+use crate::map::{Civ3World, Tile};
 
 /// The VER# record, the first of a BIQ file, which the loader reads into
 /// the scenario as it is in the file from its length on.
@@ -36,10 +36,10 @@ use crate::map::{Map, Tile};
 pub struct BiqVersion {
 	/// 0x000, of the record's length, the bytes not read
 	pub unread: u32,
-	/// 0x004
-	pub unknown_4: u32,
-	/// 0x008
-	pub unknown_8: u32,
+	/// 0x004, untouched by reset. Some editors write the debug heap pattern here.
+	pub unused_word: u32,
+	/// 0x008, zero on reset and absent from the eight-byte VER# record.
+	pub reserved: u32,
 	/// 0x00c, 2 to 12
 	pub major: u32,
 	/// 0x010
@@ -93,13 +93,13 @@ pub struct Scenario {
 	/// 0x0128, the scenario's folder: its file without the extension
 	#[save(at = 0x128)]
 	pub path: FixedString<0x104>,
-	/// 0x022c, the scenario's file, which set_folder sets the folder from
+	/// 0x022c, the scenario's file, which set_scenario_folder sets the folder from
 	#[save(at = 0x22c)]
 	pub file: FixedString<0x104>,
-	/// 0x0330, set_folder (or a saved game's record) changed the folder
+	/// 0x0330, set_scenario_folder (or a saved game's record) changed the folder
 	pub path_changed: u8,
 	/// 0x0331, set while a saved game's scenario loads, cleared after default rules
-	pub unknown_331: u8,
+	pub loaded_from_stream: u8,
 	/// 0x0332, set while the "BIC " record's read loads a saved game's scenario
 	pub from_saved_game: u8,
 	/// 0x0333, Civilization III's, with a '\' at its end: empty until it is asked for
@@ -178,68 +178,68 @@ pub struct Scenario {
 	pub buildings: Option<Vec<Building>>,
 	/// 0x0ba8
 	#[hash(custom)]
-	pub citizens: Option<Vec<Citizen>>,
+	pub citizens: Option<Vec<CitizenType>>,
 	/// 0x0bac
 	#[hash(custom)]
-	pub cities: Option<Vec<City>>,
+	pub cities: Option<Vec<CityInfo>>,
 	/// 0x0bb0
 	#[hash(custom)]
-	pub colonies: Option<Vec<Colony>>,
+	pub colonies: Option<Vec<ColonyInfo>>,
 	/// 0x0bb4
 	#[hash(custom)]
-	pub cultures: Option<Vec<Culture>>,
+	pub cultures: Option<Vec<CulturalOpinion>>,
 	/// 0x0bb8
 	#[hash(custom)]
-	pub difficulties: Option<Vec<Difficulty>>,
+	pub difficulties: Option<Vec<DifficultyLevel>>,
 	/// 0x0bbc
 	#[hash(custom)]
 	pub eras: Option<Vec<Era>>,
 	/// 0x0bc0
 	#[hash(custom)]
-	pub espionage: Option<Vec<Espionage>>,
+	pub espionage: Option<Vec<EspionageMission>>,
 	/// 0x0bc4
 	#[hash(custom)]
-	pub experience: Option<Vec<Experience>>,
+	pub experience: Option<Vec<ExperienceLevel>>,
 	/// 0x0bc8, GAME
-	pub game_setup: GameSetup,
+	pub game_setup: ScenarioGameInfo,
 	/// 0x3cc8
 	#[hash(custom)]
-	pub civilizations: Option<Vec<Civilization>>,
+	pub civilizations: Option<Vec<GameRace>>,
 	/// 0x3ccc
 	#[hash(custom)]
 	pub resources: Option<Vec<Resource>>,
 	/// 0x3cd0
 	#[hash(custom)]
-	pub governments: Option<Vec<Government>>,
+	pub governments: Option<Vec<GovernmentType>>,
 	/// 0x3cd4
 	#[hash(custom)]
-	pub leaders: Option<Vec<Leader>>,
+	pub leaders: Option<Vec<LeaderInfo>>,
 	/// 0x3cd8
 	#[hash(custom)]
-	pub unit_types: Option<Vec<UnitType>>,
+	pub unit_types: Option<Vec<UnitPrototype>>,
 	/// 0x3cdc, RULE
 	pub rules: Rules,
 	/// 0x3e14
 	#[hash(custom)]
-	pub start_locations: Option<Vec<StartLocation>>,
+	pub start_locations: Option<Vec<StartLocationInfo>>,
 	/// 0x3e18
 	#[hash(custom)]
 	pub techs: Option<Vec<Tech>>,
 	/// 0x3e1c
 	#[hash(custom)]
-	pub worker_jobs: Option<Vec<WorkerJob>>,
+	pub worker_jobs: Option<Vec<TerraformImprovement>>,
 	/// 0x3e20
 	#[hash(custom)]
-	pub terrains: Option<Vec<Terrain>>,
+	pub terrains: Option<Vec<TerrainInfo>>,
 	/// 0x3e24
 	#[hash(custom)]
-	pub units: Option<Vec<Unit>>,
+	pub units: Option<Vec<UnitInfo>>,
 	/// 0x3e28
 	#[hash(custom)]
 	pub world_sizes: Option<Vec<WorldSize>>,
 	/// 0x3e2c, the FLAV section's object
 	#[hash(presence)]
-	pub flavors: Option<Box<Flavors>>,
+	pub flavors: Option<Box<GameFlavor>>,
 	// The game's own, after the BIQ data (0x0000 to 0x3e2f, whose base
 	// class has vtable 0x0066a654; the whole object's is 0x0066a63c).
 	/// 0x3e30, the run's arguments (scenario::run)
@@ -252,10 +252,10 @@ pub struct Scenario {
 	#[hash(presence)]
 	pub explosion_palette: Option<Vec<u16>>,
 	/// 0x3e40, the battle
-	pub fighter: Fighter,
+	pub battle_manager: BattleManager,
 	/// 0x3e64
 	#[hash(custom)]
-	pub map: Map,
+	pub map: Civ3World,
 }
 
 /// The "BIC " record's block: from biq_size to the file's last byte.
@@ -274,7 +274,7 @@ impl Scenario {
 	pub const MAGIC_BICQ: u32 = fourcc(b"BICQ");
 
 	/// The walk of the scenario: its fields, with only the
-	/// presence of the FLAV object, which renew_flavors owns, and of the
+	/// presence of the FLAV object, which init_flavors owns, and of the
 	/// palette, which is the interface's art; the map with its tiles; then
 	/// each section's records, as many as its count.
 	pub fn visit_in(&self, h: &mut Hasher<'_>, tiles: &Arena<Tile>) {

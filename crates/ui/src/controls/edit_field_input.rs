@@ -7,7 +7,7 @@
 //! The field's text is its buffer of its limit and a byte, a C string in
 //! it; offsets into it stand for the original's pointers.
 
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 
 use crate::dispatch;
@@ -16,7 +16,7 @@ use crate::engine::form::Window;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
 /// The length of the C string at `at` in the buffer.
 fn length_at(buffer: &[u8], at: usize) -> usize {
@@ -36,7 +36,7 @@ fn move_string(buffer: &mut [u8], to: usize, from: usize) {
 fn buffer<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Vec<u8> {
 	cx.ui
 		.windows
-		.part::<TextField>(id)
+		.part::<EditBox>(id)
 		.text
 		.as_ref()
 		.expect("a field that takes input has its text's buffer")
@@ -45,22 +45,22 @@ fn buffer<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Vec<u8> {
 fn buffer_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Vec<u8> {
 	cx.ui
 		.windows
-		.part_mut::<TextField>(id)
+		.part_mut::<EditBox>(id)
 		.text
 		.as_mut()
 		.expect("a field that takes input has its text's buffer")
 }
 
-fn field<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TextField {
-	cx.ui.windows.part::<TextField>(id)
+fn field<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a EditBox {
+	cx.ui.windows.part::<EditBox>(id)
 }
 
-fn field_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut TextField {
-	cx.ui.windows.part_mut::<TextField>(id)
+fn field_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut EditBox {
+	cx.ui.windows.part_mut::<EditBox>(id)
 }
 
 fn redraw(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 /// A refused edit: the original's MessageBeep(0), a sound the remaster
@@ -85,7 +85,7 @@ fn delete_selection(cx: &mut UiCx<'_>, id: WindowId, lead: i32) {
 
 /// A field of one line scrolled until its caret fits.
 fn scroll_to_caret(cx: &mut UiCx<'_>, id: WindowId) {
-	while !TextField::caret_fits(cx, id) {
+	while !EditBox::text_fits(cx, id) {
 		field_mut(cx, id).first_shown += 1;
 	}
 }
@@ -117,15 +117,15 @@ const CONTROL_FLAG: u32 = 0x20000;
 /// The width of the first `n` characters of `text` on the field's
 /// surface.
 fn width(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], n: i32) -> i32 {
-	<Surface as SurfaceTextMarkup>::text_width_n(cx, ef::surface(id), text, n as u32) as i32
+	<Buffer as SurfaceTextMarkup>::text_width_n(cx, ef::surface(id), text, n as u32) as i32
 }
 
-impl TextField {
+impl EditBox {
 	/// Whether its caret fits a field of one line (0x00625aa0): the width
 	/// of its text (or its asterisks, from their start) from its first
 	/// character shown to its caret is less than its jgl surface's less its
 	/// padding each side.
-	pub fn caret_fits(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+	pub fn text_fits(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 		let masked = ef::masked(cx, id);
 		let room = ef::surface_width(cx, ef::surface(id));
 		let f = field(cx, id);
@@ -147,7 +147,7 @@ impl TextField {
 	/// less shown and the first; in one of several lines, the same along
 	/// the line under the point (the line's start left of the padding), -1
 	/// for none.
-	pub fn hit(
+	pub fn pixel_to_pos(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		input_x: i32,
@@ -166,7 +166,7 @@ impl TextField {
 		}
 		let lines_shown = |cx: &mut UiCx<'_>| {
 			let height = ef::surface_height(cx, surface);
-			civ3_base::x86::checked_div(height, ef::line_height(cx, id), "TextField::hit")
+			civ3_base::x86::checked_div(height, ef::line_height(cx, id), "EditBox::pixel_to_pos")
 		};
 		// The first character at least as wide as the point is.
 		let along = |cx: &mut UiCx<'_>, from: &[u8], x: i32| {
@@ -212,7 +212,7 @@ impl TextField {
 			Some(lines) => lines,
 			None => {
 				let mut starts = Vec::new();
-				TextField::wrap(cx, id, &mut starts, &mut count);
+				EditBox::calc_line_breaks(cx, id, &mut starts, &mut count);
 				own = starts;
 				&own[..]
 			}
@@ -222,8 +222,8 @@ impl TextField {
 			.windows
 			.part::<ScrollBar>(field(cx, id).scroll_bar.id)
 			.position;
-		let row =
-			civ3_base::x86::checked_div(y, ef::line_height(cx, id), "TextField::hit") + position;
+		let row = civ3_base::x86::checked_div(y, ef::line_height(cx, id), "EditBox::pixel_to_pos")
+			+ position;
 		if row >= count {
 			return -1;
 		}
@@ -397,12 +397,12 @@ impl TextField {
 		let f = field_mut(cx, id);
 		f.modifiers = 0;
 		if key & SHIFT_FLAG != 0 {
-			f.modifiers = TextField::SHIFT;
+			f.modifiers = EditBox::SHIFT;
 		}
 		if key & CONTROL_FLAG != 0 {
-			f.modifiers |= TextField::CONTROL;
+			f.modifiers |= EditBox::CONTROL;
 		}
-		let shift = f.modifiers & TextField::SHIFT != 0;
+		let shift = f.modifiers & EditBox::SHIFT != 0;
 		let done = |cx: &mut UiCx<'_>, changed: bool| {
 			if changed {
 				field_mut(cx, id).changed = 1;
@@ -412,7 +412,7 @@ impl TextField {
 		};
 		let follow = |cx: &mut UiCx<'_>| {
 			let f = field_mut(cx, id);
-			if f.modifiers & TextField::SHIFT == 0 {
+			if f.modifiers & EditBox::SHIFT == 0 {
 				f.selection = f.caret;
 			}
 		};
@@ -461,11 +461,9 @@ impl TextField {
 				while from > 0 {
 					let room = ef::surface_width(cx, ef::surface(id));
 					let rest = ef::c_string(buffer(cx, id), from).to_vec();
-					let width = <Surface as SurfaceTextMarkup>::text_width(
-						cx,
-						ef::surface(id),
-						Some(&rest),
-					) as i32;
+					let width =
+						<Buffer as SurfaceTextMarkup>::text_width(cx, ef::surface(id), Some(&rest))
+							as i32;
 					if width >= room - 2 * field(cx, id).padding {
 						break;
 					}
@@ -503,7 +501,7 @@ impl TextField {
 					return done(cx, true);
 				}
 				let mut step = 1;
-				if field(cx, id).modifiers & TextField::CONTROL != 0 {
+				if field(cx, id).modifiers & EditBox::CONTROL != 0 {
 					let text = buffer(cx, id);
 					let at = caret as usize;
 					if text[at - 1] != b' ' {
@@ -524,7 +522,7 @@ impl TextField {
 				let mut step = 1;
 				let caret = field(cx, id).caret as usize;
 				let text = buffer(cx, id);
-				if field(cx, id).modifiers & TextField::CONTROL != 0 && text[caret] != b' ' {
+				if field(cx, id).modifiers & EditBox::CONTROL != 0 && text[caret] != b' ' {
 					let suffix = &text[caret..caret + length_at(text, caret)];
 					step = match suffix.iter().position(|&b| b == b' ') {
 						Some(space) => space as i32 + 1,
@@ -566,9 +564,9 @@ impl TextField {
 				}
 				let mut count = 0;
 				let mut lines = Vec::new();
-				TextField::wrap(cx, id, &mut lines, &mut count);
+				EditBox::calc_line_breaks(cx, id, &mut lines, &mut count);
 				let caret = field(cx, id).caret;
-				let (x_at, y_at) = TextField::caret_point(cx, id, &lines, count, caret);
+				let (x_at, y_at) = EditBox::pos_to_pixel(cx, id, &lines, count, caret);
 				let line_height = ef::line_height(cx, id);
 				let y = y_at
 					+ if key & 0xffff == 0x26 {
@@ -579,7 +577,7 @@ impl TextField {
 				if y < 0 {
 					return 1;
 				}
-				let at = TextField::hit(cx, id, x_at, y, Some(&lines), count);
+				let at = EditBox::pixel_to_pos(cx, id, x_at, y, Some(&lines), count);
 				if at < 0 {
 					return 1;
 				}
@@ -615,9 +613,9 @@ impl TextField {
 	/// the input where nothing does, and the caret goes to the point, the
 	/// selection with it but with Shift held.
 	pub fn press_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		if cx.ui.ui_defaults.input_holder.is_none() {
-			cx.ui.ui_defaults.input_holder = Some(id);
-			cx.ui.ui_defaults.secondary_input_holder = None;
+		if cx.ui.window_system.mouse_capture.is_none() {
+			cx.ui.window_system.mouse_capture = Some(id);
+			cx.ui.window_system.nc_mouse_capture = None;
 		}
 		caret_to(cx, id, x, y);
 		if !civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT) {
@@ -631,12 +629,12 @@ impl TextField {
 	/// field holds it (told with its slot 0x10), and the caret to the
 	/// point.
 	pub fn release_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		if cx.ui.ui_defaults.input_holder == Some(id) {
-			cx.ui.ui_defaults.input_holder = None;
-			dispatch::released(cx, id);
+		if cx.ui.window_system.mouse_capture == Some(id) {
+			cx.ui.window_system.mouse_capture = None;
+			dispatch::on_lose_mouse_capture(cx, id);
 		}
-		if cx.ui.ui_defaults.secondary_input_holder == Some(id) {
-			cx.ui.ui_defaults.secondary_input_holder = None;
+		if cx.ui.window_system.nc_mouse_capture == Some(id) {
+			cx.ui.window_system.nc_mouse_capture = None;
 		}
 		caret_to(cx, id, x, y);
 		redraw(cx, id);
@@ -647,8 +645,8 @@ impl TextField {
 	/// (where shown) a line on.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let (input, input2) = (
-			cx.ui.ui_defaults.input_holder,
-			cx.ui.ui_defaults.secondary_input_holder,
+			cx.ui.window_system.mouse_capture,
+			cx.ui.window_system.nc_mouse_capture,
 		);
 		if input != Some(id) && (input2 != Some(id) || input.is_none() || input2.is_none()) {
 			return;
@@ -671,6 +669,6 @@ impl TextField {
 /// The caret to the offset under (x, y), where there is one.
 fn caret_to(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let old = field(cx, id).caret;
-	let caret = TextField::hit(cx, id, x, y, None, 1);
+	let caret = EditBox::pixel_to_pos(cx, id, x, y, None, 1);
 	field_mut(cx, id).caret = if caret < 0 { old } else { caret };
 }

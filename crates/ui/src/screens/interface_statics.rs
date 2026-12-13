@@ -9,13 +9,13 @@ use civ3_base::literals::source::STR_NONE;
 use civ3_engine::flc::Sprite;
 use civ3_engine::regions::WindowId;
 
-use crate::advisors::AdvisorWords;
+use crate::advisors::AdvisorAi;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
-use crate::hall_of_fame_screen::CampaignScreen;
-use crate::preferences_screen::AudioPreferences;
+use crate::hall_of_fame_screen::CampaignRecordWindow;
+use crate::preferences_screen::PreferencesWindow;
 use crate::scenario_art::CitizenArt;
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 fn color(rgb: &mut [i32; 3], r: i32, g: i32, b: i32) {
 	rgb[0] = r;
@@ -41,21 +41,21 @@ pub fn unread_spaceship_ready_colors_initialize(cx: &mut UiCx<'_>) {
 
 /// What the advisors say, whose constructor is inlined: its vtable, and
 /// its destructor, which only puts the class's vtable back, given atexit.
-pub fn advisor_words_initialize(cx: &mut UiCx<'_>) {
-	cx.ui.advisor_words.vtable = civ3_base::vtable!(ADVISOR_WORDS_VTABLE);
-	at_exit(cx, ExitDestroyer::AdvisorWordsDestroy);
+pub fn advisor_ai_initialize(cx: &mut UiCx<'_>) {
+	cx.ui.advisor_ai.vtable = civ3_base::vtable!(ADVISOR_AI_VTABLE);
+	at_exit(cx, ExitDestroyer::AdvisorAiDestroy);
 }
-pub fn advisor_words_destroy(cx: &mut UiCx<'_>) {
-	cx.ui.advisor_words.vtable = civ3_base::vtable!(ADVISOR_WORDS_VTABLE);
+pub fn advisor_ai_destroy(cx: &mut UiCx<'_>) {
+	cx.ui.advisor_ai.vtable = civ3_base::vtable!(ADVISOR_AI_VTABLE);
 }
 
-impl AdvisorWords {
+impl AdvisorAi {
 	/// The advisors' words' scalar deleting destructor, slot 0 of their
 	/// vtable: the destructor. The words are the interface state's member,
 	/// which nothing deletes, so the block's freeing of bit 0 has nothing
 	/// to free.
 	pub fn delete_with(cx: &mut UiCx<'_>) {
-		advisor_words_destroy(cx);
+		advisor_ai_destroy(cx);
 	}
 }
 
@@ -117,23 +117,23 @@ pub fn citizen_art_initialize(cx: &mut UiCx<'_>) {
 }
 
 pub fn victory_status_initialize(cx: &mut UiCx<'_>) {
-	let screen = cx.ui.victory_status.id;
-	VictoryStatus::construct(cx, screen);
-	at_exit(cx, ExitDestroyer::VictoryStatusDestroy);
+	let screen = cx.ui.histograph_view.id;
+	HistographView::construct(cx, screen);
+	at_exit(cx, ExitDestroyer::HistographViewDestroy);
 }
 pub fn victory_status_destroy(cx: &mut UiCx<'_>) {
-	let screen = cx.ui.victory_status.id;
-	VictoryStatus::destruct(cx, screen);
+	let screen = cx.ui.histograph_view.id;
+	HistographView::destruct(cx, screen);
 }
 
 pub fn preferences_initialize(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.preferences_screen.id;
-	AudioPreferences::construct(cx, screen);
+	PreferencesWindow::construct(cx, screen);
 	at_exit(cx, ExitDestroyer::PreferencesDestroy);
 }
 pub fn preferences_destroy(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.preferences_screen.id;
-	AudioPreferences::destruct(cx, screen);
+	PreferencesWindow::destruct(cx, screen);
 }
 
 /// A network game's join: no name, nothing to connect to (the empty string
@@ -146,17 +146,17 @@ pub fn mp_join_initialize(cx: &mut UiCx<'_>) {
 	net.mp_join_pending = 0;
 }
 
-impl CampaignScreen {
+impl CampaignRecordWindow {
 	/// `void delete_instance(uint32_t)`, slot 0x0: the campaign screen's
 	/// deleting destructor.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		CampaignScreen::destruct(cx, id);
+		CampaignRecordWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
 	}
 	/// `void delete_owned(uint32_t)`: its form part's (0x274 into it).
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		CampaignScreen::delete_instance(cx, id, free);
+		CampaignRecordWindow::delete_instance(cx, id, free);
 	}
 }

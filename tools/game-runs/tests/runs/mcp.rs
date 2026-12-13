@@ -175,7 +175,7 @@ fn play_through_mcp() {
 	client.input(&[click(219, 425), click(219, 425)].join(","));
 	let dialog = client.call("game_state", "{}");
 	for needle in [
-		"  FileWindow 341,183 342x402, modal",
+		"  AlphaSave 341,183 342x402, modal",
 		r#"    button \"OK\" (a picture) at 623,558"#,
 		"      2. bench.SAV (selected) at 507,261",
 		r#"    text field at 508,525: \"bench.SAV\""#,
@@ -195,7 +195,7 @@ fn play_through_mcp() {
 		// The settings' starting rates leave a loaded game's as saved.
 		"player 1: Persians (Xerxes), human; gold 2976, Democracy, taxes 50% science 40% luxury 10%,",
 		r#"    button with the tip \"(F)ortify\" at 468,734"#,
-		"  MainScreen 0,0 1024x768",
+		"  Console 0,0 1024x768",
 	] {
 		expect_in(&state, needle);
 	}

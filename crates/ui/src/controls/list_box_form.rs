@@ -7,19 +7,16 @@
 //! undo the construction displacement of their virtual base; here each
 //! takes the window.
 
+use crate::engine::auto_sound::event;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::regions::WindowId;
 
-use crate::controls::Control;
+use crate::controls::BaseButton;
 use crate::controls::list_box::list_box_selected_id;
 use crate::dispatch;
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::list_box::{ListBox, ListBoxBase};
 use crate::state::UiCx;
-
-/// The event hook (0x98 in the window) that a choice plays: list_box_chosen
-/// (0x006187e0)'s sound.
-const CHOICE_HOOK: usize = 33;
 
 fn parent_of(cx: &UiCx<'_>, id: WindowId) -> Option<WindowId> {
 	cx.ui.windows.window(id).parent
@@ -38,77 +35,77 @@ pub fn list_box_delete(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
 	}
 }
 
-impl Control {
+impl BaseButton {
 	/// The parent's slot 0x20 (its scroll bar made), asked where the
 	/// window's flags have 0x40; none otherwise.
-	pub fn parent_slot_20(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
+	pub fn make_parent_scroll_bar(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 		let window = cx.ui.windows.window(id);
 		let parent = window.parent;
-		if window.flags & ListBox::FLAG_40 == 0 {
+		if window.flags & ListBox::CUSTOM_SCROLL_BARS == 0 {
 			return None;
 		}
 		let parent = parent?;
-		dispatch::make_scroll_bar(cx, parent)
+		dispatch::on_listbox_scroll_create(cx, parent)
 	}
 
 	/// The parent's slot 0x24 (its scroll bar let go), asked where the
 	/// window's flags have 0x40; the bar itself otherwise.
-	pub fn parent_slot_24(
+	pub fn release_parent_scroll_bar(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		bar: Option<WindowId>,
 	) -> Option<WindowId> {
 		let window = cx.ui.windows.window(id);
 		let parent = window.parent;
-		if window.flags & ListBox::FLAG_40 == 0 {
+		if window.flags & ListBox::CUSTOM_SCROLL_BARS == 0 {
 			return bar;
 		}
 		let Some(parent) = parent else {
 			return bar;
 		};
-		dispatch::release_scroll_bar(cx, parent, bar)
+		dispatch::on_listbox_scroll_delete(cx, parent, bar)
 	}
 }
 
 /// The row under the mouse forgotten (slot 0x70), and the box redrawn.
 pub fn list_box_forget_hover(cx: &mut UiCx<'_>, form: WindowId, _: u32, _: u32) {
 	forget_hover(cx, form);
-	dispatch::refresh(cx, form);
+	dispatch::redraw(cx, form);
 }
 
 /// The parent's release of the left button (its slot 0x74).
-pub fn list_box_parent_slot_74(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) {
+pub fn list_box_parent_left_button_up(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) {
 	if let Some(parent) = parent_of(cx, form) {
-		dispatch::left_button_up(cx, parent, x as i32, y as i32);
+		dispatch::on_left_click(cx, parent, x as i32, y as i32);
 	}
 }
 
 /// The form's slot 0x78 with `list_box_notice` set.
-pub fn list_box_notice_78(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) -> u32 {
+pub fn list_box_notify_left_button_down(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) -> u32 {
 	cx.ui.list_box_notice = 1;
-	let result = dispatch::left_button_down(cx, form, x as i32, y as i32);
+	let result = dispatch::on_left_down(cx, form, x as i32, y as i32);
 	cx.ui.list_box_notice = 0;
 	result
 }
 
 /// The form's slot 0x98 with `list_box_notice` set.
-pub fn list_box_notice_98(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) -> u32 {
+pub fn list_box_notify_left_double_click(cx: &mut UiCx<'_>, form: WindowId, x: u32, y: u32) -> u32 {
 	cx.ui.list_box_notice = 1;
-	let result = dispatch::left_double_click(cx, form, x as i32, y as i32);
+	let result = dispatch::on_left_double_click(cx, form, x as i32, y as i32);
 	cx.ui.list_box_notice = 0;
 	result
 }
 
 /// The form's slot 0xe8.
-pub fn list_box_form_slot_e8(cx: &mut UiCx<'_>, form: WindowId, how: u32, value: u32) -> u32 {
-	dispatch::scroll_moved(cx, form, how as i32, value as i32)
+pub fn list_box_form_scroll_moved(cx: &mut UiCx<'_>, form: WindowId, how: u32, value: u32) -> u32 {
+	dispatch::on_scrolling(cx, form, how as i32, value as i32)
 }
 
 /// The scroll bar's notice (`how` -2 a column, -1 a row): the box scrolled
 /// there (the row selected after a key's scroll), redrawn where its top
 /// moved, else its old and new selected rows drawn, and blitted.
 pub fn list_box_scroll(cx: &mut UiCx<'_>, form: WindowId, how: i32, value: i32) {
-	cx.ui.ui_defaults.handling = parent_of(cx, form);
+	cx.ui.window_system.event_window = parent_of(cx, form);
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	let top = b.top;
 	let selected = b.part.selected;
@@ -119,11 +116,11 @@ pub fn list_box_scroll(cx: &mut UiCx<'_>, form: WindowId, how: i32, value: i32) 
 	}
 	if cx.ui.scroll_bar_keyed != 0 {
 		let top = cx.ui.windows.part::<ListBox>(form).top;
-		ListBox::select_row(cx, form, top, 1);
+		ListBox::set_selected_pos(cx, form, top, 1);
 	}
 	if cx.ui.windows.part::<ListBox>(form).top != top {
 		forget_hover(cx, form);
-		dispatch::refresh(cx, form);
+		dispatch::redraw(cx, form);
 		return;
 	}
 	let now = cx.ui.windows.part::<ListBoxBase>(form).selected;
@@ -132,14 +129,14 @@ pub fn list_box_scroll(cx: &mut UiCx<'_>, form: WindowId, how: i32, value: i32) 
 		let now = cx.ui.windows.part::<ListBoxBase>(form).selected;
 		dispatch::draw_row(cx, form, now);
 	}
-	Form::blit(cx, form);
+	GraphicWindow::blit(cx, form);
 }
 
 /// A row chosen (0x006187e0): the hover forgotten, the box's callback and
 /// the parent told (its slots 0xfc and 0xf8 with `list_box_notice`), and the
 /// parent's sound of a choice.
 pub fn list_box_chosen(cx: &mut UiCx<'_>, form: WindowId, _: u32, _: u32) {
-	cx.ui.ui_defaults.handling = parent_of(cx, form);
+	cx.ui.window_system.event_window = parent_of(cx, form);
 	forget_hover(cx, form);
 	if let Some(callback) = cx.ui.windows.part::<ListBox>(form).on_chosen {
 		let id = list_box_selected_id(cx, form);
@@ -149,12 +146,12 @@ pub fn list_box_chosen(cx: &mut UiCx<'_>, form: WindowId, _: u32, _: u32) {
 		return;
 	};
 	let id = list_box_selected_id(cx, form);
-	dispatch::list_row_chosen(cx, parent, id);
+	dispatch::on_double_clicked(cx, parent, id);
 	let again = parent_of(cx, form).expect("the box's parent");
 	list_box_selected_id(cx, form);
-	dispatch::list_row_notice(cx, again);
+	dispatch::on_double_clicked_with_id(cx, again);
 	let parent = parent_of(cx, form).expect("the box's parent");
-	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[CHOICE_HOOK] {
+	if let Some(hook) = cx.ui.windows.window(parent).event_hooks[event::DOUBLE_CLICKED] {
 		SoundProxy::play(cx.es, hook);
 	}
 }
@@ -181,20 +178,20 @@ pub fn list_box_wheel(cx: &mut UiCx<'_>, form: WindowId, delta: i32, _: u32, _: 
 	let top = b.top;
 	Window::scroll_v_to(cx, form, top);
 	forget_hover(cx, form);
-	dispatch::refresh(cx, form);
+	dispatch::redraw(cx, form);
 }
 
 /// Slot 0x64, the wheel.
-pub fn list_box_slot_64(cx: &mut UiCx<'_>, form: WindowId, delta: i32, x: i32, y: i32) {
+pub fn list_box_input_wheel(cx: &mut UiCx<'_>, form: WindowId, delta: i32, x: i32, y: i32) {
 	list_box_wheel(cx, form, delta, x as u32, y as u32);
 }
 
 /// Slot 0x84.
-pub fn list_box_slot_84(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	list_box_notice_78(cx, form, x as u32, y as u32)
+pub fn list_box_right_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+	list_box_notify_left_button_down(cx, form, x as u32, y as u32)
 }
 
 /// Slot 0x9c.
-pub fn list_box_slot_9c(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	list_box_notice_98(cx, form, x as u32, y as u32)
+pub fn list_box_right_double_click(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+	list_box_notify_left_double_click(cx, form, x as u32, y as u32)
 }

@@ -5,29 +5,29 @@
 
 use civ3_base::x86::bit;
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::leader::Leader;
+use civ3_game::biq::leader::LeaderInfo;
 use civ3_game::net::mp_player;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::GameState;
 
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::mp_session::{HOST_LEFT, KICKED};
-use crate::picker::Picker;
+use crate::picker::ComboBox;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
 /// The scenario's leader `k`, where it has one.
-fn leader(gs: &GameState, k: i32) -> Option<&Leader> {
+fn leader(gs: &GameState, k: i32) -> Option<&LeaderInfo> {
 	gs.scenario.leaders.as_ref()?.get(usize::try_from(k).ok()?)
 }
 
 /// The staging screen.
-fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
-	cx.ui.windows.part::<MpSession>(id)
+fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a NetSetupWindow {
+	cx.ui.windows.part::<NetSetupWindow>(id)
 }
 
-fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
-	cx.ui.windows.part_mut::<MpSession>(id)
+fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut NetSetupWindow {
+	cx.ui.windows.part_mut::<NetSetupWindow>(id)
 }
 
 /// A slot's entry of one of the screen's arrays by slot (0 to 8), where the
@@ -44,8 +44,8 @@ pub(crate) fn local_slot(cx: &UiCx<'_>) -> i32 {
 	crate::net::state::local_slot(cx.gs, cx.ui)
 }
 
-impl MpSession {
-	/// (MpSession::close_setup_pickers) Settings first, then
+impl NetSetupWindow {
+	/// (NetSetupWindow::close_setup_pickers) Settings first, then
 	/// each player's slot and civilization, in the order both received
 	/// game's paths close their pickers.
 	pub fn close_setup_pickers(cx: &mut UiCx<'_>, id: WindowId) {
@@ -58,11 +58,11 @@ impl MpSession {
 			)
 		};
 		for picker in settings {
-			Picker::close(cx, picker);
+			ComboBox::hide_list_box(cx, picker);
 		}
 		for i in 0..mp_player::MACHINES as usize {
-			Picker::close(cx, players[i]);
-			Picker::close(cx, civs[i]);
+			ComboBox::hide_list_box(cx, players[i]);
+			ComboBox::hide_list_box(cx, civs[i]);
 		}
 	}
 }
@@ -71,7 +71,7 @@ impl MpSession {
 /// has one, and gender into the record of its player (1 on). A leader past
 /// the 33 records (an edited scenario's) is taken into none, where the
 /// original writes past them.
-pub fn records_take_leaders(cx: &mut UiCx<'_>) {
+pub fn setup_scenario_leader_info(cx: &mut UiCx<'_>) {
 	let n = cx.gs.scenario.leader_count;
 	for k in 0..n {
 		// The original tests the dword 0x70 bytes into the record, the next
@@ -95,13 +95,13 @@ pub fn records_take_leaders(cx: &mut UiCx<'_>) {
 	}
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x00493ea0, mp_session_take_leader_civs) Each slot's civilization
 	/// (1 to the civilizations less one and the map's count) from its
 	/// leader where a person or the AI plays it, its picker chosen so, and
 	/// this machine's record due. A record whose leader the scenario has
 	/// not (another machine's record) takes none.
-	pub fn take_leader_civs(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn setup_scenario_players(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut k = 1u32;
 		loop {
 			let civs = cx.gs.scenario.civilization_count - 1;
@@ -131,7 +131,7 @@ impl MpSession {
 				.get((at - 1) as usize)
 				.map(|p| p.picker)
 			{
-				Picker::select(cx, picker, civ);
+				ComboBox::set_selected_id(cx, picker, civ);
 			}
 			if record_id == cx.ui.net.mp_local_id
 				&& let Some(owes) = at_slot(&mut session_mut(cx, id).owes_record, at as i32)
@@ -144,7 +144,7 @@ impl MpSession {
 
 /// (0x00493f40, mp_setup_take_game_rules) The scenario's GAME record's
 /// limits and victory conditions into the setup.
-pub fn setup_take_game_rules(cx: &mut UiCx<'_>) {
+pub fn setup_scenario_game_rules(cx: &mut UiCx<'_>) {
 	let g = &cx.gs.scenario.game_setup;
 	let s = &mut cx.ui.net.mp_setup;
 	if g.use_time_limit != 0 {
@@ -170,7 +170,7 @@ pub fn setup_take_game_rules(cx: &mut UiCx<'_>) {
 	s.gold_for_capture = g.gold_for_capture;
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x00494000, mp_setup_take_rules_flags) The setup's rules from the
 	/// GAME record's, unless it keeps the default rules and victory
 	/// conditions; and every rule on for a saved game's start.
@@ -197,17 +197,17 @@ impl MpSession {
 
 /// (0x00494050, mp_setup_take_difficulty) The human leader's difficulty into
 /// the setup, where it has one.
-pub fn setup_take_difficulty(cx: &mut UiCx<'_>) {
+pub fn setup_scenario_difficulty(cx: &mut UiCx<'_>) {
 	let first = cx.gs.scenario.first_human_player;
 	let Some(d) = leader(cx.gs, first).map(|l| l.difficulty) else {
 		return;
 	};
-	if d != Leader::DEFAULT_DIFFICULTY {
+	if d != LeaderInfo::DEFAULT_DIFFICULTY {
 		cx.ui.net.mp_setup.difficulty = d;
 	}
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x00494070, mp_records_take_save_players) For a saved game's start,
 	/// this machine's record takes the saved game's player whose leader's
 	/// name is its own, and is due.
@@ -216,14 +216,14 @@ impl MpSession {
 			return;
 		}
 		let mut any = false;
-		let bits = cx.gs.game.player_bits;
+		let bits = cx.gs.game.active_players;
 		let local = local_slot(cx);
-		for p in 1..Player::COUNT {
+		for p in 1..Leader::COUNT {
 			let player_id = cx.gs.players[p as usize].id;
 			if bits & bit(player_id) == 0 || player_id == 0 {
 				continue;
 			}
-			let name = Player::leader_name(&mut cx.rules(), p as i32);
+			let name = Leader::leader_name(&mut cx.rules(), p as i32);
 			let Some(record) = usize::try_from(local)
 				.ok()
 				.filter(|&k| k < mp_player::COUNT as usize)
@@ -263,12 +263,12 @@ impl MpSession {
 			let s = session_mut(cx, id);
 			s.leaving = 1;
 			s.result = KICKED;
-			crate::dispatch::end_modal(cx, id);
+			crate::dispatch::release_modal(cx, id);
 		}
 		cx.ui.net.mp_setup.machine_count -= 1;
 		cx.ui.net.record_mut(k as u32).reset();
 		let widget = session(cx, id).slot_widget(k as u32);
-		crate::dispatch::close(cx, widget);
+		crate::dispatch::hide(cx, widget);
 		if slot == 1 {
 			// The host gone: every record emptied, the setup's type reset.
 			{
@@ -282,7 +282,7 @@ impl MpSession {
 			}
 			crate::net::setup_resets::game_type_reset(cx, true);
 			session_mut(cx, id).result = HOST_LEFT;
-			crate::dispatch::end_modal(cx, id);
+			crate::dispatch::release_modal(cx, id);
 			return;
 		}
 		let s = session_mut(cx, id);
@@ -295,7 +295,7 @@ impl MpSession {
 	/// (0x00491460, mp_session_add_line) `text` added to the log's ring in
 	/// `colour`, and the log's scroll bar shown to its end, or hidden while
 	/// the lines shown are fewer than five.
-	pub fn add_line(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], colour: u32) {
+	pub fn add_chat(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], colour: u32) {
 		// The ring's indices wrap as the original's `% 256` of a signed int.
 		let wrap = |v: i32| v % 0x100;
 		let s = session_mut(cx, id);
@@ -310,14 +310,14 @@ impl MpSession {
 		let bar = s.messages_bar.id;
 		let scroll = s.messages_scroll;
 		if shown < 5 {
-			crate::dispatch::close(cx, bar);
+			crate::dispatch::hide(cx, bar);
 			return;
 		}
 		// The original goes on to drop the first line shown where 0x100 or more
 		// are (0x0049151f), which a count modulo 0x100 never is.
 		ScrollBar::set_range(cx, bar, 0, shown);
 		ScrollBar::set_position(cx, bar, scroll);
-		crate::dispatch::open(cx, bar, 0);
+		crate::dispatch::show(cx, bar, 0);
 		session_mut(cx, id).redraw = 1;
 	}
 }

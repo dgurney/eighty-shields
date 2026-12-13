@@ -7,15 +7,15 @@
 use civ3_base::x86::{bit, checked_rem, divide_error};
 
 use crate::ai::ai_player::landmass_entry;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::CityRef;
 use crate::game::Game;
-use crate::list_classes::{TRIPLE_LIST_VTABLE, TRIPLE_NODE_VTABLE};
+use crate::list_classes::{OFFER_LIST_VTABLE, OFFER_NODE_VTABLE};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::{combat_occupier_at, count_units_at};
 use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
 use crate::player::player_economy::split_treasury;
-use crate::player::{Player, TripleList, TripleNode, TripleNodeRef};
+use crate::player::{Leader, OfferList, OfferNode, OfferNodeRef};
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, player, player_mut, scenario};
@@ -27,16 +27,14 @@ mod source_literals {
 }
 
 // The contact's bit of units of the other's that it has seen come into its
-// territory (begin_turn's contact_new), which the warning and the threat
+// territory (ai_diplomacy_upkeep's contact_new), which the warning and the threat
 // clear.
 const CONTACT_NEW: u32 = 4;
 // The diplomacy screen's modes: the warning about a unit near a city, and
 // the threat.
 const SCREEN_WARNING: i32 = 7;
 const SCREEN_THREAT: i32 = 8;
-// The meeting's: the contact's bit of a meeting it holds at the start of
-// its turn, and the wait before the next meeting with a person.
-const CONTACT_MEETING: u32 = 2;
+// The delay before the next meeting with a human player.
 const MEETING_WAIT: i32 = 0x20;
 // A deal's items: peace, a map, communications, a luxury, gold (of
 // sub-kind 0 a sum a turn, 1 a lump), a tech and a unit.
@@ -62,8 +60,6 @@ const PROPOSAL_FORCED: u32 = 1;
 // The demand of tribute's worth, and its gold at most.
 const TRIBUTE_WORTH: i32 = 20;
 const TRIBUTE_GOLD_MOST: i32 = 100;
-// The relation field that a trade counts up [guess: the trades made].
-const RELATION_TRADES: usize = 10;
 // A deal's treaties (item_treaty's sub-kinds) and the alliance and embargo
 // against a third player.
 const ITEM_TREATY: i32 = 0;
@@ -72,7 +68,7 @@ const ITEM_EMBARGO: i32 = 2;
 const TREATY_PEACE: i32 = 0;
 const TREATY_PACT: i32 = 1;
 const TREATY_PASSAGE: i32 = 2;
-// The power rank's top (unknown_24's), the war weariness's count below
+// The highest power rank, the war weariness's count below
 // which a war counts as young, the game's flags that make peace likelier
 // (Game::flags), and the mood in which it treats with no one.
 const RANK_TOP: i32 = 0x20;
@@ -84,7 +80,6 @@ const PEACE_EASIER: u32 = 0x16;
 // kinds of a deal offered anew: refused by the AI as it was, accepted, and
 // peace.
 const ANSWER_ACCEPT: i32 = 0x24;
-const PREFERENCE_RENEW_ALL: u32 = 0x8000000;
 const RENEWAL_REFUSED: u32 = 5;
 const RENEWAL_OFFERED: u32 = 0x20;
 const RENEWAL_PEACE: u32 = 6;
@@ -105,11 +100,11 @@ const ITEM_CITY: i32 = 9;
 
 /// The list emptied as the game does it inline: each node deleted through
 /// its vtable, then the list's fields zeroed.
-fn clear(list: &mut TripleList) {
+fn clear(list: &mut OfferList) {
 	let mut node = list.head;
 	while let Some(n) = node {
 		let next = list.nodes[n].next;
-		TripleNode::delete_with(&mut list.nodes, n, true);
+		OfferNode::delete_with(&mut list.nodes, n, true);
 		node = next;
 	}
 	list.head = None;
@@ -117,15 +112,15 @@ fn clear(list: &mut TripleList) {
 	list.count = 0;
 }
 
-fn append(list: &mut TripleList, kind: i32, sub_kind: i32, amount: i32) {
-	list.append(kind, sub_kind, amount);
+fn append(list: &mut OfferList, kind: i32, sub_kind: i32, amount: i32) {
+	list.insert_at_end(kind, sub_kind, amount);
 }
 
 /// A node put at the head of the list, as the game inlines it where it adds
 /// a right of passage to a deal (triple_list_append's node, linked first).
-fn prepend(list: &mut TripleList, kind: i32, sub_kind: i32, amount: i32) {
-	let node = list.nodes.insert(TripleNode {
-		vtable: TRIPLE_NODE_VTABLE,
+fn prepend(list: &mut OfferList, kind: i32, sub_kind: i32, amount: i32) {
+	let node = list.nodes.insert(OfferNode {
+		vtable: OFFER_NODE_VTABLE,
 		item: [kind, sub_kind, amount],
 		next: None,
 		prev: None,
@@ -142,15 +137,15 @@ fn prepend(list: &mut TripleList, kind: i32, sub_kind: i32, amount: i32) {
 }
 
 /// A deal's list, empty, as its constructor leaves it.
-fn new_list() -> TripleList {
-	TripleList {
-		vtable: TRIPLE_LIST_VTABLE,
-		..TripleList::default()
+fn new_list() -> OfferList {
+	OfferList {
+		vtable: OFFER_LIST_VTABLE,
+		..OfferList::default()
 	}
 }
 
 /// The items of a list, from its head.
-fn items(list: &TripleList) -> Vec<[i32; 3]> {
+fn items(list: &OfferList) -> Vec<crate::player::OfferRecord> {
 	let mut out = Vec::new();
 	let mut node = list.head;
 	while let Some(n) = node.and_then(|n| list.nodes.get(n)) {
@@ -177,7 +172,7 @@ fn markup(
 	haggle: bool,
 	by_attitude: bool,
 ) -> i32 {
-	Player::ai_adjust_value(gs, p, other, value, haggle, by_attitude)
+	Leader::ai_diplo_factor(gs, p, other, value, haggle, by_attitude)
 }
 
 fn add_tech(
@@ -188,7 +183,7 @@ fn add_tech(
 	have: &mut i32,
 	need: &mut i32,
 ) {
-	Player::tech_to_make_up(gs, p, other, tech, have, need, true);
+	Leader::ai_sweeten_deal_with_tech(gs, p, other, tech, have, need, true);
 }
 
 fn add_gold(
@@ -199,7 +194,7 @@ fn add_gold(
 	need: &mut i32,
 	a_turn: bool,
 ) {
-	Player::ai_add_gold(gs, other, gold, have, need, true, a_turn);
+	Leader::ai_sweeten_deal_with_gold(gs, other, gold, have, need, true, a_turn);
 }
 
 fn id_of(gs: &GameState, p: i32) -> i32 {
@@ -211,25 +206,25 @@ fn turns_of(gold: i32) -> i32 {
 	gold / DEAL_TURNS + i32::from(gold % DEAL_TURNS > 0)
 }
 
-/// A map proposal (propose_map_0, propose_map_1): its map and the other's
+/// A map proposal (ai_create_world_map_trade_offer, ai_create_territory_map_trade_offer): its map and the other's
 /// map of the sub-kind, where both value the other's, and the tech and gold
 /// of the other's that make up its markup.
 fn propose_map(
 	gs: &mut GameState,
 	p: i32,
-	first: &mut TripleList,
-	second: &mut TripleList,
+	first: &mut OfferList,
+	second: &mut OfferList,
 	other: i32,
 	haggle: bool,
 	by_attitude: bool,
 	sub_kind: i32,
 ) -> bool {
-	if !Player::can_trade_maps(gs, p, other) {
+	if !Leader::can_trade_maps(gs, p, other) {
 		return false;
 	}
-	let mut have = Player::map_value(gs, p, other, sub_kind as u8 != 0);
+	let mut have = Leader::ai_map_value(gs, p, other, sub_kind as u8 != 0);
 	let pid = id_of(gs, p);
-	let theirs = Player::map_value(gs, other, pid, sub_kind as u8 != 0);
+	let theirs = Leader::ai_map_value(gs, other, pid, sub_kind as u8 != 0);
 	if have == 0 || theirs == 0 {
 		return false;
 	}
@@ -255,7 +250,7 @@ fn propose_map(
 }
 
 fn researchable(gs: &GameState, who: i32, tech: i32) -> bool {
-	Player::can_research(gs, who, tech)
+	Leader::tech_available(gs, who, tech)
 }
 
 fn luxury(gs: &GameState, i: i32) -> bool {
@@ -267,15 +262,15 @@ fn strategic(gs: &GameState, i: i32) -> bool {
 }
 
 fn can_export_good(gs: &GameState, p: i32, other: i32, good: i32) -> bool {
-	Player::can_import_from(gs, p, other, good, true, true, true)
+	Leader::can_import_resource_from(gs, p, other, good, true, true, true)
 }
 
 fn knows(gs: &GameState, q: i32, third: i32) -> bool {
-	player(gs, q as u32).contact[third as usize] & Player::HAS_CONTACT != 0
+	player(gs, q as u32).contact[third as usize] & Leader::HAS_CONTACT != 0
 }
 
 fn has_contact(gs: &GameState, p: i32, third: i32) -> bool {
-	player(gs, p as u32).contact[third as usize] & Player::HAS_CONTACT != 0
+	player(gs, p as u32).contact[third as usize] & Leader::HAS_CONTACT != 0
 }
 
 fn in_game(gs: &GameState, q: i32) -> bool {
@@ -293,14 +288,14 @@ fn clear_contact_new(cx: &mut Cx<'_>, p: i32, q: i32) {
 	let pid = id_of(cx.gs, p);
 	if is_multiplayer(cx.gs) && (player_is_human(cx.gs, pid) || human(cx.gs, q)) {
 		cx.ui
-			.send_diplomacy(cx.gs, cx.es, pid, q, CONTACT_NEW as i32, 1);
+			.send_set_history(cx.gs, cx.es, pid, q, CONTACT_NEW as i32, 1);
 		return;
 	}
 	player_mut(cx.gs, p as u32).contact[q as usize] &= !CONTACT_NEW;
 }
 
 /// The items of `from` appended to `to`.
-fn copy_items(from: &TripleList, to: &mut TripleList) {
+fn copy_items(from: &OfferList, to: &mut OfferList) {
 	for item in items(from) {
 		append(to, item[0], item[1], item[2]);
 	}
@@ -316,10 +311,10 @@ fn pend_deal(
 	civ: i32,
 	no_audience: u8,
 	meeting: u8,
-	ours: &TripleList,
-	theirs: &TripleList,
+	ours: &OfferList,
+	theirs: &OfferList,
 ) {
-	let pending = &mut gs.mp_object.pending_deal;
+	let pending = &mut gs.mp_peer.pending_deal;
 	if pending.open != 0 {
 		return;
 	}
@@ -337,8 +332,8 @@ fn pend_deal(
 }
 
 /// A deal's list toward another: `owner`'s list toward `other`.
-fn list_of(gs: &GameState, owner: i32, other: i32) -> &TripleList {
-	&player(gs, owner as u32).lists[other as usize]
+fn list_of(gs: &GameState, owner: i32, other: i32) -> &OfferList {
+	&player(gs, owner as u32).active_deals[other as usize]
 }
 
 /// A node's item of a deal's list, none where the node is none or has been
@@ -347,8 +342,8 @@ fn item_of(
 	gs: &GameState,
 	owner: i32,
 	other: i32,
-	node: Option<TripleNodeRef>,
-) -> Option<[i32; 3]> {
+	node: Option<OfferNodeRef>,
+) -> Option<crate::player::OfferRecord> {
 	let list = list_of(gs, owner, other);
 	node.and_then(|n| list.nodes.get(n)).map(|n| n.item)
 }
@@ -357,8 +352,8 @@ fn next_of(
 	gs: &GameState,
 	owner: i32,
 	other: i32,
-	node: Option<TripleNodeRef>,
-) -> Option<TripleNodeRef> {
+	node: Option<OfferNodeRef>,
+) -> Option<OfferNodeRef> {
 	let list = list_of(gs, owner, other);
 	node.and_then(|n| list.nodes.get(n)).and_then(|n| n.next)
 }
@@ -369,33 +364,37 @@ fn remove_node(
 	gs: &mut GameState,
 	owner: i32,
 	other: i32,
-	node: Option<TripleNodeRef>,
-) -> Option<TripleNodeRef> {
-	let list = &mut player_mut(gs, owner as u32).lists[other as usize];
+	node: Option<OfferNodeRef>,
+) -> Option<OfferNodeRef> {
+	let list = &mut player_mut(gs, owner as u32).active_deals[other as usize];
 	match node {
-		Some(n) if list.nodes.get(n).is_some() => list.remove(n),
+		Some(n) if list.nodes.get(n).is_some() => list.delete(n),
 		_ => None,
 	}
 }
 
-fn peace_item(item: Option<[i32; 3]>) -> bool {
+fn peace_item(item: Option<crate::player::OfferRecord>) -> bool {
 	item.is_some_and(|n| n[0] == ITEM_TREATY && n[1] == TREATY_PEACE)
 }
 
-impl Player {
-	/// Slot 0x80: negotiate_with each AI in the game it has contact with,
+impl Leader {
+	/// Slot 0x80: ai_make_trade_deals_with each AI in the game it has contact with,
 	/// from the one after the game's turn modulo the players' count
 	/// (last_player), which it reads again after each.
-	pub fn negotiate_all(cx: &mut Cx<'_>, player: i32) {
+	pub fn ai_make_trade_deals_with_ai(cx: &mut Cx<'_>, player: i32) {
 		let p = player;
 		let start = checked_rem(
 			cx.gs.game.turn,
 			cx.gs.game.last_player,
-			"Player::negotiate_all",
+			"Leader::ai_make_trade_deals_with_ai",
 		);
 		let mut i = 0;
 		while i < cx.gs.game.last_player {
-			let q = checked_rem(i + start, cx.gs.game.last_player, "Player::negotiate_all") + 1;
+			let q = checked_rem(
+				i + start,
+				cx.gs.game.last_player,
+				"Leader::ai_make_trade_deals_with_ai",
+			) + 1;
 			i += 1;
 			if q == id_of(cx.gs, p)
 				|| !in_game(cx.gs, q)
@@ -404,7 +403,7 @@ impl Player {
 			{
 				continue;
 			}
-			Player::negotiate_with(cx, p, q);
+			Leader::ai_make_trade_deals_with(cx, p, q);
 		}
 	}
 
@@ -413,7 +412,7 @@ impl Player {
 	/// (a unit that is not military counts 16 times as far), whose city's id
 	/// the diplomacy screen's warning names for the screen's person. Then the
 	/// contact's bit of new units cleared.
-	pub fn warn_intruder(cx: &mut Cx<'_>, player: i32, q: i32) {
+	pub fn ai_border_warning(cx: &mut Cx<'_>, player: i32, q: i32) {
 		let p = player;
 		if human(cx.gs, q) {
 			let mut best = FAR;
@@ -428,7 +427,7 @@ impl Player {
 					continue;
 				}
 				let unit_owner = gs.units[u].owner;
-				let owner = if Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+				let owner = if Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
 					&& id != -1
 					&& id != 0
 					&& id != unit_owner
@@ -454,12 +453,12 @@ impl Player {
 				// ability.
 				let bombards = |gs: &GameState, missile: bool| {
 					scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0
-						&& Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32) == missile
+						&& Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32) == missile
 				};
 				let military = Unit::attack_strength(gs, u) > 0
 					|| Unit::defence_strength(gs, u) > 0
 					|| bombards(gs, false)
-					|| Unit::has_ability(gs, u, UnitType::NUCLEAR as i32)
+					|| Unit::has_ability(gs, u, UnitPrototype::NUCLEAR as i32)
 					|| bombards(gs, true);
 				if !military {
 					distance = ((distance as u32) << CIVILIAN_SHIFT) as i32;
@@ -495,18 +494,24 @@ impl Player {
 	/// toward it) up by one, on all machines in a network game, the
 	/// diplomacy screen's threat for the screen's person, and the contact's
 	/// bit of new units cleared.
-	pub fn threaten_intruder(cx: &mut Cx<'_>, player: i32, q: i32) {
+	pub fn ai_border_war(cx: &mut Cx<'_>, player: i32, q: i32) {
 		let p = player;
 		if human(cx.gs, q) {
 			let pid = id_of(cx.gs, p);
 			let threats = crate::state::player(cx.gs, q as u32).relations[pid as usize]
-				[Player::THREATS as usize];
+				[Leader::BORDER_THREATS as usize];
 			if is_multiplayer(cx.gs) {
-				cx.ui
-					.send_relation(cx.gs, cx.es, q, pid, Player::THREATS as i32, threats + 1);
+				cx.ui.send_set_memory(
+					cx.gs,
+					cx.es,
+					q,
+					pid,
+					Leader::BORDER_THREATS as i32,
+					threats + 1,
+				);
 			} else {
-				player_mut(cx.gs, q as u32).relations[pid as usize][Player::THREATS as usize] =
-					(threats as u32).wrapping_add(1) as i32;
+				player_mut(cx.gs, q as u32).relations[pid as usize]
+					[Leader::BORDER_THREATS as usize] = (threats as u32).wrapping_add(1) as i32;
 			}
 			if q == cx.ui.screen_player() {
 				cx.ui
@@ -521,11 +526,11 @@ impl Player {
 	/// the one it values least above what other's markup needs short of
 	/// other's treasury, on the first, with gold a turn that makes up the
 	/// rest.
-	pub fn propose_luxury(
+	pub fn ai_create_luxury_trade_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		q: i32,
 		haggle: bool,
 		by_attitude: bool,
@@ -538,7 +543,7 @@ impl Player {
 			if !luxury(gs, i) || !can_export_good(gs, other, pid, i) {
 				continue;
 			}
-			let v = Player::luxury_value(gs, other, i, true, false);
+			let v = Leader::ai_luxury_value(gs, other, i, true, false);
 			if v > 0 && v < cheapest {
 				cheapest = v;
 				theirs = i;
@@ -554,7 +559,7 @@ impl Player {
 			if !luxury(gs, i) || !can_export_good(gs, p, other, i) {
 				continue;
 			}
-			let v = Player::luxury_value(gs, p, i, true, false);
+			let v = Leader::ai_luxury_value(gs, p, i, true, false);
 			let them = crate::state::player(gs, other as u32);
 			let short = (need as u32)
 				.wrapping_sub(them.gold_rest as u32)
@@ -589,11 +594,11 @@ impl Player {
 	/// current research once it has one) where it would trade it to other
 	/// (slot 0xa4), on the second list; the tech and gold of other's that
 	/// make up its markup on the first.
-	pub fn propose_tech(
+	pub fn ai_create_tech_trade_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		q: i32,
 		haggle: bool,
 		by_attitude: bool,
@@ -604,7 +609,7 @@ impl Player {
 		let mut need: i32 = 0;
 		let (mut cheapest, mut best) = (DEAR, -1);
 		for t in 0..gs.scenario.tech_count {
-			if !Player::has_tech(gs, p, t) || !researchable(gs, other, t) {
+			if !Leader::has_tech(gs, p, t) || !researchable(gs, other, t) {
 				continue;
 			}
 			let tech_flavours = scenario::tech(gs, t).flavours;
@@ -623,8 +628,8 @@ impl Player {
 			if best != -1 && research == t {
 				continue;
 			}
-			let v = Player::tech_value(gs, other, t, false, false);
-			if !Player::would_trade_tech(gs, p, t, other) {
+			let v = Leader::ai_tech_value(gs, other, t, false, false);
+			if !Leader::tech_permissible(gs, p, t, other) {
 				continue;
 			}
 			let research = crate::state::player(gs, other as u32).research;
@@ -657,11 +662,11 @@ impl Player {
 		true
 	}
 
-	pub fn propose_map_0(
+	pub fn ai_create_world_map_trade_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		q: i32,
 		haggle: bool,
 		by_attitude: bool,
@@ -669,11 +674,11 @@ impl Player {
 		propose_map(gs, player, first, second, q, haggle, by_attitude, 0)
 	}
 
-	pub fn propose_map_1(
+	pub fn ai_create_territory_map_trade_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		q: i32,
 		haggle: bool,
 		by_attitude: bool,
@@ -686,11 +691,11 @@ impl Player {
 	/// second list and in `third`; the first that other has contact with and
 	/// it has not, and the tech and gold of other's that make up the rest, on
 	/// the first.
-	pub fn propose_communications(
+	pub fn ai_create_communications_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		q: i32,
 		haggle: bool,
 		by_attitude: bool,
@@ -698,14 +703,14 @@ impl Player {
 	) -> bool {
 		let p = player;
 		let other = q;
-		if !Player::can_trade_communications(gs, p, other) {
+		if !Leader::can_trade_communications(gs, p, other) {
 			return false;
 		}
 		let pid = id_of(gs, p);
 		let mut have: i32 = 0;
 		let mut ours = 1;
 		loop {
-			if ours >= Player::COUNT as i32 {
+			if ours >= Leader::COUNT as i32 {
 				return false;
 			}
 			if in_game(gs, ours)
@@ -718,10 +723,10 @@ impl Player {
 			}
 			ours += 1;
 		}
-		let mut need = (Player::communications_value(gs, other, ours) as u32) as i32;
+		let mut need = (Leader::ai_communications_value(gs, other, ours) as u32) as i32;
 		need = markup(gs, p, other, need, haggle, by_attitude);
 		let mut theirs = -1;
-		for r in 1..Player::COUNT as i32 {
+		for r in 1..Leader::COUNT as i32 {
 			if in_game(gs, r)
 				&& r != pid
 				&& r != other
@@ -729,7 +734,7 @@ impl Player {
 				&& !has_contact(gs, p, r)
 			{
 				theirs = r;
-				have = (have as u32).wrapping_add(Player::communications_value(gs, p, r) as u32)
+				have = (have as u32).wrapping_add(Leader::ai_communications_value(gs, p, r) as u32)
 					as i32;
 				break;
 			}
@@ -764,21 +769,21 @@ impl Player {
 	/// hotseat queue, the screen's person (through the diplomacy screen, or
 	/// in a network game the pending deal), then a wait before the next
 	/// meeting. Whether it made one.
-	pub fn propose(cx: &mut Cx<'_>, player: i32, q: i32, forced: u32) -> bool {
+	pub fn ai_make_deals_with_human(cx: &mut Cx<'_>, player: i32, q: i32, forced: u32) -> bool {
 		let p = player;
 		let mut first = new_list();
 		let mut second = new_list();
 		let asked = forced as u8 != 0;
 		let haggle = !asked;
 		let offline = |gs: &GameState| !is_multiplayer(gs);
-		let done = |first: &mut TripleList, second: &mut TripleList, made: bool| {
+		let done = |first: &mut OfferList, second: &mut OfferList, made: bool| {
 			clear(second);
 			clear(first);
 			made
 		};
 		let deliver = |cx: &mut Cx<'_>,
-		               first: &mut TripleList,
-		               second: &mut TripleList,
+		               first: &mut OfferList,
+		               second: &mut OfferList,
 		               mut kind: u32,
 		               amount: u32| {
 			if asked {
@@ -786,7 +791,7 @@ impl Player {
 			}
 			let pid = id_of(cx.gs, p);
 			if human(cx.gs, q) && cx.gs.game.is_offline_mp != 0 {
-				player_mut(cx.gs, q as u32).queue_ai_deal(
+				player_mut(cx.gs, q as u32).queue_hotseat_ai_diplomacy(
 					kind as i32,
 					amount as i32,
 					pid,
@@ -823,36 +828,64 @@ impl Player {
 					);
 				}
 			}
-			player_mut(cx.gs, p as u32).unknown_b30[q as usize] = MEETING_WAIT;
+			player_mut(cx.gs, p as u32).contact_cooldown[q as usize] = MEETING_WAIT;
 			done(first, second, true)
 		};
 		let by_attitude = offline(cx.gs);
-		if Player::propose_luxury(cx.gs, p, &mut first, &mut second, q, haggle, by_attitude)
-			&& (asked || one_in(cx, 2))
+		if Leader::ai_create_luxury_trade_offer(
+			cx.gs,
+			p,
+			&mut first,
+			&mut second,
+			q,
+			haggle,
+			by_attitude,
+		) && (asked || one_in(cx, 2))
 		{
 			return deliver(cx, &mut first, &mut second, PROPOSAL_LUXURY, 0);
 		}
 		let by_attitude = offline(cx.gs);
-		if Player::propose_tech(cx.gs, p, &mut first, &mut second, q, haggle, by_attitude)
-			&& (asked || one_in(cx, 4))
+		if Leader::ai_create_tech_trade_offer(
+			cx.gs,
+			p,
+			&mut first,
+			&mut second,
+			q,
+			haggle,
+			by_attitude,
+		) && (asked || one_in(cx, 4))
 		{
 			return deliver(cx, &mut first, &mut second, PROPOSAL_TECH, 0);
 		}
 		let by_attitude = offline(cx.gs);
-		if Player::propose_map_1(cx.gs, p, &mut first, &mut second, q, haggle, by_attitude)
-			&& (asked || one_in(cx, 3))
+		if Leader::ai_create_territory_map_trade_offer(
+			cx.gs,
+			p,
+			&mut first,
+			&mut second,
+			q,
+			haggle,
+			by_attitude,
+		) && (asked || one_in(cx, 3))
 		{
 			return deliver(cx, &mut first, &mut second, PROPOSAL_MAP, 0);
 		}
 		let by_attitude = offline(cx.gs);
-		if Player::propose_map_0(cx.gs, p, &mut first, &mut second, q, haggle, by_attitude)
-			&& (asked || one_in(cx, 2))
+		if Leader::ai_create_world_map_trade_offer(
+			cx.gs,
+			p,
+			&mut first,
+			&mut second,
+			q,
+			haggle,
+			by_attitude,
+		) && (asked || one_in(cx, 2))
 		{
 			return deliver(cx, &mut first, &mut second, PROPOSAL_MAP, 0);
 		}
 		let mut third: i32 = 0;
 		let by_attitude = offline(cx.gs);
-		if Player::propose_communications(
+		if Leader::ai_create_communications_offer(
 			cx.gs,
 			p,
 			&mut first,
@@ -884,11 +917,11 @@ impl Player {
 	/// falls short of 20, the gold up to 100 and the rest of the shortfall's
 	/// twentieth of what q has beyond it. The items go to `demands` (and
 	/// `cleared` is emptied). Whether anything is demanded.
-	pub fn demand_tribute(
+	pub fn ai_create_tribute_demand(
 		gs: &mut GameState,
 		player: i32,
-		demands: &mut TripleList,
-		cleared: &mut TripleList,
+		demands: &mut OfferList,
+		cleared: &mut OfferList,
 		q: i32,
 	) -> bool {
 		let p = player;
@@ -896,9 +929,9 @@ impl Player {
 		let mut sum: i32 = 0;
 		let mut need = TRIBUTE_WORTH;
 		let mut third = -1;
-		if Player::can_trade_communications(gs, p, q) && sum < need {
+		if Leader::can_trade_communications(gs, p, q) && sum < need {
 			let (mut best, mut found) = (0, -1);
-			for r in 1..Player::COUNT as i32 {
+			for r in 1..Leader::COUNT as i32 {
 				if !in_game(gs, r)
 					|| r == pid
 					|| r == q
@@ -907,7 +940,7 @@ impl Player {
 				{
 					continue;
 				}
-				let v = Player::communications_value(gs, p, r);
+				let v = Leader::ai_communications_value(gs, p, r);
 				if v > best {
 					best = v;
 					found = r;
@@ -936,9 +969,9 @@ impl Player {
 						continue;
 					}
 					let v = if strategic {
-						Player::strategic_value(gs, p, i, true, false)
+						Leader::ai_resource_value(gs, p, i, true, false)
 					} else {
-						Player::luxury_value(gs, p, i, true, false)
+						Leader::ai_luxury_value(gs, p, i, true, false)
 					};
 					if v > best {
 						best = v;
@@ -956,12 +989,12 @@ impl Player {
 		let mut tech = -1;
 		add_tech(gs, p, q, &mut tech, &mut sum, &mut need);
 		let (mut map_0, mut map_1) = (false, false);
-		if Player::can_trade_maps(gs, p, q) && sum < need {
-			let mut v = Player::map_value(gs, p, q, true);
+		if Leader::can_trade_maps(gs, p, q) && sum < need {
+			let mut v = Leader::ai_map_value(gs, p, q, true);
 			if v > 0 {
 				map_1 = true;
 			} else {
-				v = Player::map_value(gs, p, q, false);
+				v = Leader::ai_map_value(gs, p, q, false);
 				if v > 0 {
 					map_0 = true;
 				}
@@ -1029,11 +1062,11 @@ impl Player {
 	/// of the other's: the techs given, the maps revealed, the gold moved,
 	/// the gold a turn applied as a deal, and the contacts made. Last the
 	/// maps of their territories, where they can trade maps.
-	pub fn negotiate_with(cx: &mut Cx<'_>, player: i32, q: i32) {
+	pub fn ai_make_trade_deals_with(cx: &mut Cx<'_>, player: i32, q: i32) {
 		let p = player;
 		let mut ours_list = new_list();
 		let mut theirs_list = new_list();
-		let done = |ours_list: &mut TripleList, theirs_list: &mut TripleList| {
+		let done = |ours_list: &mut OfferList, theirs_list: &mut OfferList| {
 			clear(theirs_list);
 			clear(ours_list);
 		};
@@ -1043,9 +1076,9 @@ impl Player {
 		let pid = id_of(cx.gs, p);
 		let good_value = |gs: &mut GameState, who: i32, i: i32| {
 			if strategic(gs, i) {
-				Player::strategic_value(gs, who, i, true, false)
+				Leader::ai_resource_value(gs, who, i, true, false)
 			} else {
-				Player::luxury_value(gs, who, i, true, false)
+				Leader::ai_luxury_value(gs, who, i, true, false)
 			}
 		};
 		let item_of_good = |gs: &GameState, i: i32| {
@@ -1055,10 +1088,10 @@ impl Player {
 				ITEM_LUXURY
 			}
 		};
-		let apply = |cx: &mut Cx<'_>, ours_list: &TripleList, theirs_list: &TripleList| {
-			Player::apply_trade(cx, p, q, ours_list, theirs_list);
+		let apply = |cx: &mut Cx<'_>, ours_list: &OfferList, theirs_list: &OfferList| {
+			Leader::accept_offer(cx, p, q, ours_list, theirs_list);
 			let pid = id_of(cx.gs, p);
-			Player::apply_trade(cx, q, pid, theirs_list, ours_list);
+			Leader::accept_offer(cx, q, pid, theirs_list, ours_list);
 		};
 		loop {
 			let (mut ours, mut theirs, mut best_ours, mut best_theirs) = (-1, -1, 0, 0);
@@ -1083,10 +1116,10 @@ impl Player {
 			if ours == -1 && theirs == -1 {
 				break;
 			}
-			if ours == -1 && !Player::exchanges_resource_with(cx.gs, p, q) {
+			if ours == -1 && !Leader::is_importing_from(cx.gs, p, q) {
 				break;
 			}
-			if ours != -1 && theirs == -1 && !Player::exchanges_resource_with(cx.gs, q, pid) {
+			if ours != -1 && theirs == -1 && !Leader::is_importing_from(cx.gs, q, pid) {
 				break;
 			}
 			clear(&mut ours_list);
@@ -1103,7 +1136,7 @@ impl Player {
 			}
 			apply(cx, &ours_list, &theirs_list);
 		}
-		let income = |gs: &mut GameState, who: i32| Player::compute_income(gs, who);
+		let income = |gs: &mut GameState, who: i32| Leader::net_gold_per_turn(gs, who);
 		let treasury_of =
 			|gs: &GameState, who: i32| crate::state::player(gs, who as u32).treasury();
 		loop {
@@ -1113,11 +1146,11 @@ impl Player {
 			for t in 0..cx.gs.scenario.tech_count {
 				let consider =
 					|gs: &mut GameState, has: i32, lacks: i32, best: &mut i32, value: &mut i32| {
-						if !Player::has_tech(gs, has, t) || !researchable(gs, lacks, t) {
+						if !Leader::has_tech(gs, has, t) || !researchable(gs, lacks, t) {
 							return;
 						}
-						let v = Player::tech_value(gs, p, t, false, false);
-						if !Player::would_trade_tech(gs, p, t, q) {
+						let v = Leader::ai_tech_value(gs, p, t, false, false);
+						if !Leader::tech_permissible(gs, p, t, q) {
 							return;
 						}
 						if *best == -1 || v < *value {
@@ -1130,19 +1163,19 @@ impl Player {
 			}
 			// What it gets (in) and gives (out).
 			let (mut gets, mut gives) = (value_in, value_out);
-			if Player::can_trade_communications(cx.gs, p, q) {
-				for r in 1..Player::COUNT as i32 {
+			if Leader::can_trade_communications(cx.gs, p, q) {
+				for r in 1..Leader::COUNT as i32 {
 					if !in_game(cx.gs, r) || r == pid || r == q {
 						continue;
 					}
 					if knows(cx.gs, q, r) && !has_contact(cx.gs, p, r) {
 						gets = (gets as u32)
-							.wrapping_add(Player::communications_value(cx.gs, p, r) as u32)
+							.wrapping_add(Leader::ai_communications_value(cx.gs, p, r) as u32)
 							as i32;
 					}
 					if has_contact(cx.gs, p, r) && !knows(cx.gs, q, r) {
 						gives = (gives as u32)
-							.wrapping_add(Player::communications_value(cx.gs, q, r) as u32)
+							.wrapping_add(Leader::ai_communications_value(cx.gs, q, r) as u32)
 							as i32;
 					}
 				}
@@ -1188,10 +1221,10 @@ impl Player {
 					*gets += if gap < sum { gap } else { sum };
 				}
 			};
-			if Player::can_trade_maps(cx.gs, p, q) && gives != gets {
+			if Leader::can_trade_maps(cx.gs, p, q) && gives != gets {
 				if gives < gets {
 					map_out = true;
-					let value = Player::map_value(cx.gs, q, pid, false);
+					let value = Leader::ai_map_value(cx.gs, q, pid, false);
 					if value + gives >= gets {
 						gives = gets;
 					} else {
@@ -1208,7 +1241,7 @@ impl Player {
 					}
 				} else {
 					map_in = true;
-					let value = Player::map_value(cx.gs, p, q, false);
+					let value = Leader::ai_map_value(cx.gs, p, q, false);
 					if value + gets >= gives {
 						gets = gives;
 					} else {
@@ -1235,7 +1268,7 @@ impl Player {
 					&mut turns_out,
 				);
 			}
-			let margin = |gs: &GameState| Game::ai_trade_margin(gs);
+			let margin = |gs: &GameState| Game::ai_to_ai_trade_rate(gs);
 			if (margin(cx.gs) as u32).wrapping_mul(gets as u32) as i32 / 100 <= gives
 				|| (margin(cx.gs) as u32).wrapping_mul(gives as u32) as i32 / 100 <= gets
 			{
@@ -1243,10 +1276,11 @@ impl Player {
 			}
 			let mut traded = true;
 			if gets > 0 {
-				let mine = &mut player_mut(cx.gs, p as u32).relations[q as usize][RELATION_TRADES];
+				let mine =
+					&mut player_mut(cx.gs, p as u32).relations[q as usize][Leader::TRADES as usize];
 				*mine += 1;
-				let theirs =
-					&mut player_mut(cx.gs, q as u32).relations[pid as usize][RELATION_TRADES];
+				let theirs = &mut player_mut(cx.gs, q as u32).relations[pid as usize]
+					[Leader::TRADES as usize];
 				*theirs += 1;
 			}
 			let mut give_tech = |cx: &mut Cx<'_>, tech: i32, to: i32, to_id: i32| {
@@ -1257,19 +1291,19 @@ impl Player {
 				if is_multiplayer(cx.gs) {
 					traded = false;
 					if is_multiplayer_host(cx.gs) {
-						cx.ui.unlock_technology(cx.gs, cx.es, to_id, tech, 0, 1, 1);
+						cx.ui.send_tech_achieved(cx.gs, cx.es, to_id, tech, 0, 1, 1);
 					}
 				} else {
-					Player::unlock_technology(cx, to, tech, false, 1, true);
+					Leader::tech_achieved(cx, to, tech, false, 1, true);
 				}
 			};
 			give_tech(cx, tech_in, p, pid);
 			give_tech(cx, tech_out, q, q);
 			if map_in {
-				Player::reveal_map(cx, q, pid, false);
+				Leader::share_map_with(cx, q, pid, false);
 			}
 			if map_out {
-				Player::reveal_map(cx, p, q, false);
+				Leader::share_map_with(cx, p, q, false);
 			}
 			if gold_in > 0 {
 				let them = player_mut(cx.gs, q as u32);
@@ -1298,16 +1332,16 @@ impl Player {
 				}
 				apply(cx, &ours_list, &theirs_list);
 			}
-			if Player::can_trade_communications(cx.gs, p, q) {
-				for r in 1..Player::COUNT as i32 {
+			if Leader::can_trade_communications(cx.gs, p, q) {
+				for r in 1..Leader::COUNT as i32 {
 					if r == pid || r == q || !in_game(cx.gs, r) {
 						continue;
 					}
 					if knows(cx.gs, q, r) && !has_contact(cx.gs, p, r) {
-						Player::make_contact(cx, p, r, true);
+						Leader::meet_civ(cx, p, r, true);
 					}
 					if has_contact(cx.gs, p, r) && !knows(cx.gs, q, r) {
-						Player::make_contact(cx, q, r, true);
+						Leader::meet_civ(cx, q, r, true);
 					}
 				}
 			}
@@ -1315,9 +1349,9 @@ impl Player {
 				break;
 			}
 		}
-		if Player::can_trade_maps(cx.gs, p, q) {
-			Player::reveal_map(cx, q, pid, true);
-			Player::reveal_map(cx, p, q, true);
+		if Leader::can_trade_maps(cx.gs, p, q) {
+			Leader::share_map_with(cx, q, pid, true);
+			Leader::share_map_with(cx, p, q, true);
 		}
 		done(&mut ours_list, &mut theirs_list);
 	}
@@ -1327,7 +1361,7 @@ impl Player {
 	/// and the turn it ends, then the items, its own record beside the
 	/// other's, which it walks together. One ends where its turn has come
 	/// and one side gives nothing, or between AIs once its turn has passed
-	/// where its deal_ends says so: each item ends on its side (but a peace
+	/// where its ai_cancel_deal_with_ai says so: each item ends on its side (but a peace
 	/// between two players in the game, which stays, and with it the rest of
 	/// that side), on all machines in a network game. Toward a person, once
 	/// its turn has passed, the AI weighs it again (slot 0x94): unless it
@@ -1340,31 +1374,35 @@ impl Player {
 	/// A header whose count runs past its list's items (a corrupt save's),
 	/// or a node an item's end took out of its list, ends there: the
 	/// original reads through the null after the last, or the freed node.
-	pub fn expire_deals(cx: &mut Cx<'_>, player: i32) {
+	pub fn ai_deal_upkeep(cx: &mut Cx<'_>, player: i32) {
 		let p = player;
 		let mut offer_a = new_list();
 		let mut offer_b = new_list();
 		let pid = id_of(cx.gs, p);
 		// An item of a deal ended on the side of `who` toward `other` (on all
 		// machines in a network game, from `from` to `to`).
-		let end_item =
-			|cx: &mut Cx<'_>, who: i32, other: i32, from: i32, to: i32, item: Option<[i32; 3]>| {
-				let Some(n) = item else {
-					return;
-				};
-				if is_multiplayer(cx.gs) {
-					if pid == cx.ui.screen_player()
-						|| (!player_is_human(cx.gs, pid) && is_multiplayer_host(cx.gs))
-					{
-						cx.ui
-							.send_end_deal_item(cx.gs, cx.es, from, to, n[0], n[1], n[2]);
-					}
-				} else {
-					Player::end_deal_item(cx, who, other, n[0], n[1], n[2]);
-				}
+		let end_item = |cx: &mut Cx<'_>,
+		                who: i32,
+		                other: i32,
+		                from: i32,
+		                to: i32,
+		                item: Option<crate::player::OfferRecord>| {
+			let Some(n) = item else {
+				return;
 			};
+			if is_multiplayer(cx.gs) {
+				if pid == cx.ui.screen_player()
+					|| (!player_is_human(cx.gs, pid) && is_multiplayer_host(cx.gs))
+				{
+					cx.ui
+						.send_stop_deal(cx.gs, cx.es, from, to, n[0], n[1], n[2]);
+				}
+			} else {
+				Leader::stop_deal(cx, who, other, n[0], n[1], n[2]);
+			}
+		};
 		let mut peace = false;
-		for k in 1..Player::COUNT as i32 {
+		for k in 1..Leader::COUNT as i32 {
 			if !in_game(cx.gs, k) || k == pid {
 				continue;
 			}
@@ -1392,13 +1430,15 @@ impl Player {
 						&& !human(cx.gs, k)
 						&& turn <= cx.gs.game.turn
 						&& match (theirs, mine) {
-							(Some(t), Some(m)) => Player::deal_ends(cx.gs, p, t, m, k) != 0,
+							(Some(t), Some(m)) => {
+								Leader::ai_cancel_deal_with_ai(cx.gs, p, t, m, k) != 0
+							}
 							_ => false,
 						});
 				if ends {
 					theirs = remove_node(cx.gs, their_owner, their_other, theirs);
 					mine = remove_node(cx.gs, mine_owner, mine_other, mine);
-					let stays = |gs: &GameState, item: Option<[i32; 3]>| {
+					let stays = |gs: &GameState, item: Option<crate::player::OfferRecord>| {
 						peace_item(item) && in_game(gs, k) && in_game(gs, pid)
 					};
 					for _ in 0..their_count.max(0) {
@@ -1440,9 +1480,9 @@ impl Player {
 					let mut copy = |gs: &GameState,
 					                owner: i32,
 					                other: i32,
-					                mut node: Option<TripleNodeRef>,
+					                mut node: Option<OfferNodeRef>,
 					                count: i32,
-					                to: &mut TripleList| {
+					                to: &mut OfferList| {
 						for i in 0..((count as u32).wrapping_add(1) as i32).max(0) {
 							if i > 0 {
 								let item = item_of(gs, owner, other, node);
@@ -1477,7 +1517,7 @@ impl Player {
 						their_count > 1 || mine_count > 1
 					} else {
 						let (mut shortfall, mut lasting, mut third) = (0, 0, 0);
-						refused = Player::consider_trade(
+						refused = Leader::ai_consider_offer(
 							cx,
 							p,
 							&mut offer_a,
@@ -1491,7 +1531,7 @@ impl Player {
 							&mut lasting,
 							&mut third,
 						) != ANSWER_ACCEPT;
-						refused || cx.gs.game.preferences & PREFERENCE_RENEW_ALL != 0
+						refused || cx.gs.game.preferences & Game::ALWAYS_RENEGOTIATE_DEALS != 0
 					};
 					if !end_all {
 						theirs = theirs_after;
@@ -1538,7 +1578,7 @@ impl Player {
 				again = 1;
 			}
 			if human(cx.gs, k) && cx.gs.game.is_offline_mp != 0 {
-				player_mut(cx.gs, k as u32).queue_ai_deal(
+				player_mut(cx.gs, k as u32).queue_hotseat_ai_diplomacy(
 					kind as i32,
 					0,
 					pid,
@@ -1581,7 +1621,7 @@ impl Player {
 	}
 
 	/// Slot 0x78, its treaties with q. At war, where neither waits toward the
-	/// other (unknown_bb0), peace with a chance that grows with their
+	/// other (war_peace_cooldown), peace with a chance that grows with their
 	/// alliances against each other, their cities short of twice the
 	/// optimal, their wars fewer than two, their power ranks in the bottom
 	/// half, their relations 13 within half of each other, the war weariness
@@ -1595,14 +1635,14 @@ impl Player {
 	/// is not but knows, an embargo or an alliance against it where both are
 	/// in the mood, each where it values it more than q but not beyond q's
 	/// value and twice its treasury, which pays q the gap.
-	pub fn propose_treaties(cx: &mut Cx<'_>, player: i32, q: i32) {
+	pub fn ai_make_diplomatic_deals_with_ai(cx: &mut Cx<'_>, player: i32, q: i32) {
 		let p = player;
 		let mut deal = new_list();
 		let pid = id_of(cx.gs, p);
 		let draw = |gs: &mut GameState, limit: u32| gs.game.random.draw(limit) & 0xFFFF == 0;
-		let apply = |cx: &mut Cx<'_>, deal: &TripleList| {
-			Player::apply_trade(cx, p, q, deal, deal);
-			Player::apply_trade(cx, q, pid, deal, deal);
+		let apply = |cx: &mut Cx<'_>, deal: &OfferList| {
+			Leader::accept_offer(cx, p, q, deal, deal);
+			Leader::accept_offer(cx, q, pid, deal, deal);
 		};
 		// The gold that pays for a deal: `gold` from one treasury to the
 		// other, each split anew.
@@ -1635,58 +1675,58 @@ impl Player {
 			pay(gs, p, q, gap);
 		};
 		if crate::state::player(cx.gs, p as u32).at_war[q as usize] != 0 {
-			if crate::state::player(cx.gs, p as u32).unknown_bb0[q as usize] != 0 {
+			if crate::state::player(cx.gs, p as u32).war_peace_cooldown[q as usize] != 0 {
 				return clear(&mut deal);
 			}
-			if crate::state::player(cx.gs, q as u32).unknown_bb0[pid as usize] != 0 {
+			if crate::state::player(cx.gs, q as u32).war_peace_cooldown[pid as usize] != 0 {
 				return clear(&mut deal);
 			}
 			let gs = &mut *cx.gs;
 			let mut chance = 4u32
-				.wrapping_mul(Player::allies_against_count(gs, p, q) as u32)
-				.wrapping_add(4u32.wrapping_mul(Player::allies_against_count(gs, q, pid) as u32))
+				.wrapping_mul(Leader::num_alliances_against(gs, p, q) as u32)
+				.wrapping_add(4u32.wrapping_mul(Leader::num_alliances_against(gs, q, pid) as u32))
 				as i32;
 			let mut add = |n: i32| chance = (chance as u32).wrapping_add(n as u32) as i32;
-			let optimal = Player::optimal_city_count(gs, p);
+			let optimal = Leader::optimal_city_count(gs, p);
 			if crate::state::player(gs, p as u32).city_count
 				< 2u32.wrapping_mul(optimal as u32) as i32
 			{
 				add(1);
 			}
-			let optimal = Player::optimal_city_count(gs, q);
+			let optimal = Leader::optimal_city_count(gs, q);
 			if crate::state::player(gs, q as u32).city_count
 				< 2u32.wrapping_mul(optimal as u32) as i32
 			{
 				add(1);
 			}
-			if Player::war_count(gs, p, true) < 2 {
+			if Leader::num_civs_at_war_with(gs, p, true) < 2 {
 				add(1);
 			}
-			if Player::war_count(gs, q, true) < 2 {
+			if Leader::num_civs_at_war_with(gs, q, true) < 2 {
 				add(1);
 			}
 			let low_rank = |gs: &GameState, rank: i32| {
-				let players = gs.game.player_bits.count_ones() as i32;
+				let players = gs.game.active_players.count_ones() as i32;
 				(RANK_TOP as u32).wrapping_sub(rank as u32) as i32
 					<= (players as u32).wrapping_sub(1) as i32 / 2
 			};
-			if low_rank(gs, crate::state::player(gs, p as u32).unknown_24) {
+			if low_rank(gs, crate::state::player(gs, p as u32).power_rank) {
 				add(1);
 			}
-			if low_rank(gs, crate::state::player(gs, q as u32).unknown_24) {
+			if low_rank(gs, crate::state::player(gs, q as u32).power_rank) {
 				add(1);
 			}
 			let mine = crate::state::player(gs, p as u32).relations[q as usize]
-				[Player::AGGRESSION as usize];
+				[Leader::AGGRESSION as usize];
 			let theirs = crate::state::player(gs, q as u32).relations[pid as usize]
-				[Player::AGGRESSION as usize];
+				[Leader::AGGRESSION as usize];
 			if mine >= theirs / 2 && theirs >= mine / 2 {
 				add(1);
 			}
 			let weary = |gs: &GameState, a: i32, b: i32| {
 				let who = crate::state::player(gs, a as u32);
 				scenario::government(gs, who.government).war_weariness == 0
-					|| who.unknown_cb0[b as usize] < WEARY_WAR
+					|| who.war_weariness_by_player[b as usize] < WEARY_WAR
 			};
 			if weary(gs, p, q) {
 				add(2);
@@ -1694,7 +1734,7 @@ impl Player {
 			if weary(gs, q, pid) {
 				add(2);
 			}
-			if Player::shares_landmass(gs, p, q) {
+			if Leader::shares_landmass(gs, p, q) {
 				add(2);
 			}
 			// A city of `owner`'s on the landmass of a capital, as the other's
@@ -1704,9 +1744,11 @@ impl Player {
 					return false;
 				};
 				let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-				let landmass = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].landmass();
+				let landmass = gs.tiles[gs.scenario.map.tile_at(gs, x, y)].continent();
 				let there = landmass_entry(
-					crate::state::player(gs, by as u32).unknown_1608.as_deref(),
+					crate::state::player(gs, by as u32)
+						.target_city_by_landmass
+						.as_deref(),
 					i32::from(landmass),
 					-1,
 				);
@@ -1720,9 +1762,8 @@ impl Player {
 			if city_on_capital_landmass(gs, crate::state::player(gs, q as u32).capital, q, pid) {
 				add(2);
 			}
-			let aggression = |gs: &GameState, race: i32| {
-				scenario::civilization(gs, race).effective_aggression(gs)
-			};
+			let aggression =
+				|gs: &GameState, race: i32| scenario::civilization(gs, race).aggression_level(gs);
 			add(aggression(gs, crate::state::player(gs, p as u32).race));
 			add(aggression(gs, crate::state::player(gs, q as u32).race));
 			if gs.game.flags & PEACE_EASIER != 0 {
@@ -1733,8 +1774,8 @@ impl Player {
 			if !draw(gs, limit as u32) {
 				return clear(&mut deal);
 			}
-			let ours = Player::peace_value(gs, p, q);
-			let theirs_value = Player::peace_value(gs, q, pid);
+			let ours = Leader::ai_peace_treaty_value(gs, p, q);
+			let theirs_value = Leader::ai_peace_treaty_value(gs, q, pid);
 			clear(&mut deal);
 			prepend(&mut deal, ITEM_TREATY, TREATY_PEACE, 0);
 			apply(cx, &deal);
@@ -1751,35 +1792,35 @@ impl Player {
 				}
 				pay(cx.gs, q, p, gap);
 			}
-			Player::make_alliance_peace(cx, p, q);
+			Leader::ai_locked_alliance_peace(cx, p, q);
 			return clear(&mut deal);
 		}
-		if Player::mood_toward(cx.gs, p, q, false) == MOOD_HOSTILE {
+		if Leader::ai_anger_at_level(cx.gs, p, q, false) == MOOD_HOSTILE {
 			return clear(&mut deal);
 		}
-		if Player::can_sign_passage(cx.gs, p, q) && draw(cx.gs, 4) {
+		if Leader::can_sign_right_of_passage_treaty(cx.gs, p, q) && draw(cx.gs, 4) {
 			clear(&mut deal);
 			prepend(&mut deal, ITEM_TREATY, TREATY_PASSAGE, 0);
 			apply(cx, &deal);
 		}
-		if Player::can_sign_pact(cx.gs, p, q, false)
-			&& Player::pact_count(cx.gs, p) < 2
-			&& Player::pact_count(cx.gs, q) < 2
+		if Leader::can_sign_mutual_protection_pact(cx.gs, p, q, false)
+			&& Leader::num_mutual_protection_pacts(cx.gs, p) < 2
+			&& Leader::num_mutual_protection_pacts(cx.gs, q) < 2
 			&& draw(cx.gs, 0x10)
 		{
-			let ours = Player::pact_value(cx.gs, p, q);
-			let theirs = Player::pact_value(cx.gs, q, pid);
+			let ours = Leader::ai_mutual_protection_pact_value(cx.gs, p, q);
+			let theirs = Leader::ai_mutual_protection_pact_value(cx.gs, q, pid);
 			if worth(cx.gs, ours, theirs) {
 				clear(&mut deal);
 				append(&mut deal, ITEM_TREATY, TREATY_PACT, 0);
-				if Player::can_sign_passage(cx.gs, p, q) {
+				if Leader::can_sign_right_of_passage_treaty(cx.gs, p, q) {
 					prepend(&mut deal, ITEM_TREATY, TREATY_PASSAGE, 0);
 				}
 				apply(cx, &deal);
 				pay_gap(cx.gs, ours, theirs);
 			}
 		}
-		for r in 1..Player::COUNT as i32 {
+		for r in 1..Leader::COUNT as i32 {
 			if r == pid
 				|| r == q
 				|| !in_game(cx.gs, r)
@@ -1798,28 +1839,29 @@ impl Player {
 			if !now {
 				continue;
 			}
-			if !embargo && crate::state::player(cx.gs, q as u32).unknown_bb0[r as usize] != 0 {
+			if !embargo && crate::state::player(cx.gs, q as u32).war_peace_cooldown[r as usize] != 0
+			{
 				continue;
 			}
 			let can = if embargo {
-				Player::can_sign_embargo(cx.gs, p, q, r, false)
+				Leader::can_sign_trade_embargo(cx.gs, p, q, r, false)
 			} else {
-				Player::can_sign_alliance(cx.gs, p, q, r, false)
+				Leader::can_sign_military_alliance(cx.gs, p, q, r, false)
 			};
 			if !can {
 				continue;
 			}
-			if Player::mood_toward(cx.gs, p, r, false) == 0 {
+			if Leader::ai_anger_at_level(cx.gs, p, r, false) == 0 {
 				continue;
 			}
-			if Player::mood_toward(cx.gs, q, r, false) == 0 {
+			if Leader::ai_anger_at_level(cx.gs, q, r, false) == 0 {
 				continue;
 			}
 			let value = |gs: &mut GameState, who: i32, other: i32| {
 				if embargo {
-					Player::embargo_value(gs, who, other, r)
+					Leader::ai_trade_embargo_against_value(gs, who, other, r)
 				} else {
-					Player::alliance_value(gs, who, other, r)
+					Leader::ai_military_alliance_against_value(gs, who, other, r)
 				}
 			};
 			let ours = value(cx.gs, p, q);
@@ -1834,7 +1876,7 @@ impl Player {
 				r,
 				0,
 			);
-			if !embargo && Player::can_sign_passage(cx.gs, p, q) {
+			if !embargo && Leader::can_sign_right_of_passage_treaty(cx.gs, p, q) {
 				prepend(&mut deal, ITEM_TREATY, TREATY_PASSAGE, 0);
 			}
 			apply(cx, &deal);
@@ -1847,9 +1889,9 @@ impl Player {
 	/// between each two players at war in the game of different alliances
 	/// among its own and q's, but for the players of no alliance other than
 	/// it and q: both asked the value of peace (which changes nothing they
-	/// keep) and their waits toward each other (unknown_bb0) cleared, then
+	/// keep) and their waits toward each other (war_peace_cooldown) cleared, then
 	/// both apply a deal of peace.
-	pub fn make_alliance_peace(cx: &mut Cx<'_>, player: i32, q: i32) {
+	pub fn ai_locked_alliance_peace(cx: &mut Cx<'_>, player: i32, q: i32) {
 		let p = player;
 		let mut deal = new_list();
 		if !cx.gs.scenario.game_setup.has_alliances() {
@@ -1860,7 +1902,7 @@ impl Player {
 		let pid = id_of(cx.gs, p);
 		let ours = alliance(cx.gs, race_of(cx.gs, p));
 		let theirs = alliance(cx.gs, race_of(cx.gs, q));
-		for r in 1..Player::COUNT as i32 {
+		for r in 1..Leader::COUNT as i32 {
 			if !in_game(cx.gs, r) {
 				continue;
 			}
@@ -1871,9 +1913,9 @@ impl Player {
 			if first == 0 && r != q && r != pid {
 				continue;
 			}
-			for s in r + 1..Player::COUNT as i32 {
+			for s in r + 1..Leader::COUNT as i32 {
 				let other_id = crate::state::player(cx.gs, s as u32).id;
-				if cx.gs.game.player_bits & bit(other_id) == 0 {
+				if cx.gs.game.active_players & bit(other_id) == 0 {
 					continue;
 				}
 				let second = alliance(cx.gs, race_of(cx.gs, s));
@@ -1886,14 +1928,14 @@ impl Player {
 				if second == 0 && s != q && s != pid {
 					continue;
 				}
-				Player::peace_value(cx.gs, r, s);
-				Player::peace_value(cx.gs, s, r);
+				Leader::ai_peace_treaty_value(cx.gs, r, s);
+				Leader::ai_peace_treaty_value(cx.gs, s, r);
 				clear(&mut deal);
 				append(&mut deal, ITEM_TREATY, TREATY_PEACE, 0);
-				player_mut(cx.gs, r as u32).unknown_bb0[s as usize] = 0;
-				player_mut(cx.gs, s as u32).unknown_bb0[r as usize] = 0;
-				Player::apply_trade(cx, r, s, &deal, &deal);
-				Player::apply_trade(cx, s, r, &deal, &deal);
+				player_mut(cx.gs, r as u32).war_peace_cooldown[s as usize] = 0;
+				player_mut(cx.gs, s as u32).war_peace_cooldown[r as usize] = 0;
+				Leader::accept_offer(cx, r, s, &deal, &deal);
+				Leader::accept_offer(cx, s, r, &deal, &deal);
 			}
 		}
 		clear(&mut deal);
@@ -1905,16 +1947,16 @@ impl Player {
 	/// without, the diplomacy screen's greeting for the screen's person and,
 	/// outside a network game, a wait before the next meeting. With an AI:
 	/// bit 2 of the contact cleared both ways (on all machines in a network
-	/// game with a person), then negotiate_with each way.
-	pub fn hold_meeting(cx: &mut Cx<'_>, player: i32, q: i32, propose: bool) {
+	/// game with a person), then ai_make_trade_deals_with each way.
+	pub fn ai_first_contact(cx: &mut Cx<'_>, player: i32, q: i32, propose: bool) {
 		let p = player;
 		let pid = id_of(cx.gs, p);
 		if human(cx.gs, q) {
 			if propose {
-				if !Player::propose(cx, p, q, 1)
+				if !Leader::ai_make_deals_with_human(cx, p, q, 1)
 					&& crate::state::player(cx.gs, p as u32).contact[q as usize] & CONTACT_NEW != 0
 				{
-					Player::warn_intruder(cx, p, q);
+					Leader::ai_border_warning(cx, p, q);
 				}
 				return;
 			}
@@ -1923,47 +1965,59 @@ impl Player {
 					.diplomacy(cx.gs, cx.es, 0, 0, pid, 1, 0, 0, None, None);
 			}
 			if !is_multiplayer(cx.gs) {
-				player_mut(cx.gs, p as u32).unknown_b30[q as usize] = MEETING_WAIT;
+				player_mut(cx.gs, p as u32).contact_cooldown[q as usize] = MEETING_WAIT;
 			}
 			return;
 		}
 		if is_multiplayer(cx.gs) && (player_is_human(cx.gs, pid) || human(cx.gs, q)) {
-			cx.ui
-				.send_diplomacy(cx.gs, cx.es, pid, q, CONTACT_MEETING as i32, 1);
-			cx.ui
-				.send_diplomacy(cx.gs, cx.es, q, pid, CONTACT_MEETING as i32, 1);
+			cx.ui.send_set_history(
+				cx.gs,
+				cx.es,
+				pid,
+				q,
+				Leader::FIRST_MEETING_PENDING as i32,
+				1,
+			);
+			cx.ui.send_set_history(
+				cx.gs,
+				cx.es,
+				q,
+				pid,
+				Leader::FIRST_MEETING_PENDING as i32,
+				1,
+			);
 		} else {
-			player_mut(cx.gs, p as u32).contact[q as usize] &= !CONTACT_MEETING;
-			player_mut(cx.gs, q as u32).contact[pid as usize] &= !CONTACT_MEETING;
+			player_mut(cx.gs, p as u32).contact[q as usize] &= !Leader::FIRST_MEETING_PENDING;
+			player_mut(cx.gs, q as u32).contact[pid as usize] &= !Leader::FIRST_MEETING_PENDING;
 		}
-		Player::negotiate_with(cx, p, q);
-		Player::negotiate_with(cx, q, pid);
+		Leader::ai_make_trade_deals_with(cx, p, q);
+		Leader::ai_make_trade_deals_with(cx, q, pid);
 	}
 
 	/// The loan it offers `other` (0x0043c9b0): a quarter of its treasury
 	/// now, for gold a turn. None while a third player keeps other from
-	/// trading with it (third_of_relation_1), while its treasury is under 16
+	/// trading with it (most_broken_deals_known_by), while its treasury is under 16
 	/// a city (and 1000 over the count of its small wonders of flag 8, as the
 	/// screen's choice asks of the person), or for a quarter under 25; else,
 	/// where other's gold makes up its markup of the sum, the deal: the lump
 	/// in `second`, the payments in `first`.
-	pub fn propose_loan(
+	pub fn ai_create_loan_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		other: i32,
 		haggle: bool,
 		by_attitude: bool,
 	) -> bool {
 		let p = player;
 		let pid = id_of(gs, p);
-		if Player::third_of_relation_1(gs, other, pid) != -1 {
+		if Leader::most_broken_deals_known_by(gs, other, pid) != -1 {
 			return false;
 		}
 		let mut reserve = (crate::state::player(gs, p as u32).city_count as u32)
 			.wrapping_mul(LOAN_RESERVE_PER_CITY) as i32;
-		let wonders = Player::count_wonders_with_small_flag(gs, p, 8, None);
+		let wonders = Leader::count_wonders_with_small_flag(gs, p, 8, None);
 		if wonders > 0 {
 			reserve = (reserve as u32).wrapping_add((1000 / wonders) as u32) as i32;
 		}
@@ -1995,27 +2049,27 @@ impl Player {
 
 	/// The right of passage it offers `other` (0x0043dab0), each side's for
 	/// the other's: none while a third player keeps other from it
-	/// (third_of_relation_3), where they may not sign one, or where its value
+	/// (most_passage_violations_known_by), where they may not sign one, or where its value
 	/// to it is under its markup of the value to other.
-	pub fn propose_passage(
+	pub fn ai_create_right_of_passage_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		other: i32,
 		haggle: bool,
 		by_attitude: bool,
 	) -> bool {
 		let p = player;
 		let pid = id_of(gs, p);
-		if Player::third_of_relation_3(gs, other, pid) != -1 {
+		if Leader::most_passage_violations_known_by(gs, other, pid) != -1 {
 			return false;
 		}
-		if !Player::can_sign_passage(gs, p, other) {
+		if !Leader::can_sign_right_of_passage_treaty(gs, p, other) {
 			return false;
 		}
-		let have = Player::passage_value(gs, p, other);
-		let theirs = Player::passage_value(gs, other, pid);
+		let have = Leader::ai_right_of_passage_value(gs, p, other);
+		let theirs = Leader::ai_right_of_passage_value(gs, other, pid);
 		if have < markup(gs, p, other, theirs, haggle, by_attitude) {
 			return false;
 		}
@@ -2027,23 +2081,23 @@ impl Player {
 	}
 
 	/// Its terms for peace with q (0x0043d610), whom it is at war with and
-	/// need not wait for (unknown_bb0): peace both ways, and of q's a city,
+	/// need not wait for (war_peace_cooldown): peace both ways, and of q's a city,
 	/// or else every tech it can research and all the gold. The city is the
 	/// one its table by landmass names for a tile's landmass, if q's and not
 	/// q's capital, else q's nearest to its own capital but q's capital;
 	/// without either capital, none.
-	pub fn peace_terms(
+	pub fn ai_give_peace_treaty_offer(
 		gs: &mut GameState,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		q: i32,
 	) -> bool {
 		let p = player;
 		if crate::state::player(gs, p as u32).at_war[q as usize] == 0 {
 			return false;
 		}
-		if crate::state::player(gs, p as u32).unknown_bb0[q as usize] > 0 {
+		if crate::state::player(gs, p as u32).war_peace_cooldown[q as usize] > 0 {
 			return false;
 		}
 		let mine = gs
@@ -2059,9 +2113,11 @@ impl Player {
 			// capital's.
 			let (mx, my) = (i32::from(gs.cities[mine].x), i32::from(gs.cities[mine].y));
 			let ty = i32::from(gs.cities[theirs].y);
-			let landmass = gs.tiles[gs.scenario.map.tile_at(gs, mx, ty)].landmass();
+			let landmass = gs.tiles[gs.scenario.map.tile_at(gs, mx, ty)].continent();
 			let held = landmass_entry(
-				crate::state::player(gs, p as u32).unknown_1608.as_deref(),
+				crate::state::player(gs, p as u32)
+					.target_city_by_landmass
+					.as_deref(),
 				i32::from(landmass),
 				-1,
 			);
@@ -2080,7 +2136,7 @@ impl Player {
 			return true;
 		}
 		for t in 0..gs.scenario.tech_count {
-			if Player::has_tech(gs, q, t) && researchable(gs, p, t) {
+			if Leader::has_tech(gs, q, t) && researchable(gs, p, t) {
 				append(first, ITEM_TECH, t, 0);
 			}
 		}
@@ -2103,13 +2159,13 @@ impl Player {
 	/// that other's markup allows, less a tenth. None where the answer is
 	/// never (0x28) or the deal has no shortfall. Resources and gold a turn
 	/// are left out where a third player keeps the two from lasting deals
-	/// (third_of_relation_1), and for the AI as other, everything else; gold
+	/// (most_broken_deals_known_by), and for the AI as other, everything else; gold
 	/// where `second` is all gold or has that kind of it.
-	pub fn make_up_deal(
+	pub fn ai_create_counter_offer(
 		cx: &mut Cx<'_>,
 		player: i32,
-		first: &mut TripleList,
-		second: &mut TripleList,
+		first: &mut OfferList,
+		second: &mut OfferList,
 		other: i32,
 		random_adjust: u32,
 		by_attitude: u32,
@@ -2119,7 +2175,7 @@ impl Player {
 		let pid = id_of(cx.gs, p);
 		let (mut shortfall, mut lasting, mut third) = (0, 0, 0);
 		let answer = if demanding {
-			Player::consider_trade(
+			Leader::ai_consider_offer(
 				cx,
 				p,
 				first,
@@ -2134,7 +2190,7 @@ impl Player {
 				&mut third,
 			)
 		} else {
-			Player::consider_trade(
+			Leader::ai_consider_offer(
 				cx,
 				other,
 				second,
@@ -2155,9 +2211,10 @@ impl Player {
 		let gs = &mut *cx.gs;
 		let (mut once, mut over_turns) = (true, true);
 		if demanding {
-			over_turns = lasting == shortfall || Player::third_of_relation_1(gs, other, pid) == -1;
+			over_turns =
+				lasting == shortfall || Leader::most_broken_deals_known_by(gs, other, pid) == -1;
 		} else {
-			once = lasting == 0 || Player::third_of_relation_1(gs, p, other) == -1;
+			once = lasting == 0 || Leader::most_broken_deals_known_by(gs, p, other) == -1;
 		}
 		let (mut all_gold, mut has_lump, mut has_a_turn) = (true, false, false);
 		for item in items(second) {
@@ -2176,7 +2233,7 @@ impl Player {
 		} else {
 			// The most whose markup by other stays within the shortfall.
 			let mut value = shortfall;
-			while Player::ai_adjust_value(
+			while Leader::ai_diplo_factor(
 				gs,
 				other,
 				pid,
@@ -2229,25 +2286,25 @@ impl Player {
 					continue;
 				}
 				let value = if strategic(gs, i) {
-					Player::strategic_value(gs, p, i, true, false)
+					Leader::ai_resource_value(gs, p, i, true, false)
 				} else {
-					Player::luxury_value(gs, p, i, true, false)
+					Leader::ai_luxury_value(gs, p, i, true, false)
 				};
 				consider(value, i, &mut good_a, &mut good_b, 0);
 			}
 		}
 		let mut sum = (good_a.0 as u32).wrapping_add(good_b.0 as u32) as i32;
 		let mut contact = -1;
-		if once && Player::can_trade_communications(gs, p, other) && sum < most {
+		if once && Leader::can_trade_communications(gs, p, other) && sum < most {
 			let mut best = 0;
-			for k in 1..Player::COUNT as i32 {
+			for k in 1..Leader::COUNT as i32 {
 				if !in_game(gs, k) || k == pid || k == other || !knows(gs, other, k) {
 					continue;
 				}
 				if has_contact(gs, p, k) {
 					continue;
 				}
-				let value = Player::communications_value(gs, p, k);
+				let value = Leader::ai_communications_value(gs, p, k);
 				if value <= best {
 					continue;
 				}
@@ -2264,11 +2321,11 @@ impl Player {
 		let (mut tech_a, mut tech_b) = ((0, -1), (0, -1));
 		if once {
 			for t in 0..gs.scenario.tech_count {
-				if !Player::has_tech(gs, other, t) || !researchable(gs, p, t) {
+				if !Leader::has_tech(gs, other, t) || !researchable(gs, p, t) {
 					continue;
 				}
-				let value = Player::tech_value(gs, p, t, false, false);
-				if !Player::would_trade_tech(gs, p, t, other) {
+				let value = Leader::ai_tech_value(gs, p, t, false, false);
+				if !Leader::tech_permissible(gs, p, t, other) {
 					continue;
 				}
 				consider(value, t, &mut tech_a, &mut tech_b, sum);
@@ -2278,9 +2335,9 @@ impl Player {
 			.wrapping_add(tech_a.0 as u32)
 			.wrapping_add(tech_b.0 as u32) as i32;
 		let mut map = -1;
-		if once && Player::can_trade_maps(gs, p, other) && sum < most {
+		if once && Leader::can_trade_maps(gs, p, other) && sum < most {
 			for sub_kind in [0, 1] {
-				let value = Player::map_value(gs, p, other, sub_kind as u8 != 0);
+				let value = Leader::ai_map_value(gs, p, other, sub_kind as u8 != 0);
 				if value <= 0
 					|| (!demanding && (value as u32).wrapping_add(sum as u32) as i32 > most)
 				{
@@ -2293,11 +2350,13 @@ impl Player {
 		}
 		let mut lump = 0;
 		if once && !all_gold && !has_lump {
-			Player::ai_add_gold(gs, other, &mut lump, &mut sum, &mut limit, demanding, false);
+			Leader::ai_sweeten_deal_with_gold(
+				gs, other, &mut lump, &mut sum, &mut limit, demanding, false,
+			);
 		}
 		let mut a_turn = 0;
 		if over_turns && !all_gold && !has_a_turn {
-			Player::ai_add_gold(
+			Leader::ai_sweeten_deal_with_gold(
 				gs,
 				other,
 				&mut a_turn,
@@ -2347,7 +2406,7 @@ impl Player {
 
 	/// Whether q's units crowd it (0x00440cc0): on the land tiles of its
 	/// territory that q's units hold, at least a unit to three of its cities.
-	pub fn crowded_by(gs: &mut GameState, player: i32, q: i32) -> bool {
+	pub fn ai_is_threatened_by(gs: &mut GameState, player: i32, q: i32) -> bool {
 		let p = player;
 		let pid = id_of(gs, p);
 		let mut units: i32 = 0;
@@ -2355,7 +2414,7 @@ impl Player {
 			let map = &gs.scenario.map;
 			let half = map.width >> 1;
 			if half == 0 {
-				divide_error("Player::crowded_by");
+				divide_error("Leader::ai_is_threatened_by");
 			}
 			let y = i / half;
 			let x = (i % half) * 2 + (y & 1);
@@ -2391,7 +2450,7 @@ impl Player {
 	/// more; with `by_attitude`, more by its hostility toward other and its
 	/// civilization's aggression, over half the map's height and width. The
 	/// original computes the share from a word of the game's random draw.
-	pub fn ai_adjust_value(
+	pub fn ai_diplo_factor(
 		gs: &mut GameState,
 		player: i32,
 		other: i32,
@@ -2409,9 +2468,9 @@ impl Player {
 		if !by_attitude {
 			return v;
 		}
-		let hostility = Player::attitude_toward(gs, p, other, false);
+		let hostility = Leader::ai_anger_at(gs, p, other, false);
 		let race = crate::state::player(gs, p as u32).race;
-		let effective = scenario::civilization(gs, race).effective_aggression(gs);
+		let effective = scenario::civilization(gs, race).aggression_level(gs);
 		let aggression = ((effective + 2) as u32).wrapping_mul(gs.game.difficulty as u32) as i32;
 		let map = &gs.scenario.map;
 		let half = (map.height as u32).wrapping_add(map.width as u32) as i32 / 2;
@@ -2420,7 +2479,7 @@ impl Player {
 			scaled = (scaled as u32).wrapping_mul(2) as i32;
 		}
 		if half == 0 || (scaled == i32::MIN && half == -1) {
-			divide_error("Player::ai_adjust_value");
+			divide_error("Leader::ai_diplo_factor");
 		}
 		let markup = ((scaled / half) as u32)
 			.wrapping_add(aggression as u32)
@@ -2434,7 +2493,7 @@ impl Player {
 	/// and one more). Where `round`, the sum's tens rounded up (a turn's
 	/// payments by a tenth less, as they count); else above 20 rounded down,
 	/// after asking whether the game is a network game.
-	pub fn ai_add_gold(
+	pub fn ai_sweeten_deal_with_gold(
 		gs: &mut GameState,
 		other: i32,
 		gold: &mut i32,
@@ -2447,17 +2506,17 @@ impl Player {
 		let available = if !a_turn {
 			crate::state::player(gs, q as u32).treasury()
 		} else if human(gs, q) {
-			(Player::compute_income(gs, q) as u32).wrapping_mul(20) as i32
+			(Leader::net_gold_per_turn(gs, q) as u32).wrapping_mul(20) as i32
 		} else {
 			let cities = crate::state::player(gs, q as u32).city_count;
-			let spare = (Player::compute_income(gs, q) as u32)
+			let spare = (Leader::net_gold_per_turn(gs, q) as u32)
 				.wrapping_sub(cities as u32)
 				.wrapping_sub(1) as i32;
 			if spare < 0 {
 				0
 			} else {
 				let city_count = crate::state::player(gs, q as u32).city_count;
-				(Player::compute_income(gs, q) as u32)
+				(Leader::net_gold_per_turn(gs, q) as u32)
 					.wrapping_sub(city_count as u32)
 					.wrapping_sub(1)
 					.wrapping_mul(20) as i32
@@ -2513,11 +2572,11 @@ impl Player {
 	/// captives in its capital where they share a landmass, a tech and gold,
 	/// at once and a turn, that make up the difference. Whether it offers
 	/// one.
-	pub fn ai_offer_peace(
+	pub fn ai_create_peace_treaty_offer(
 		gs: &mut GameState,
 		player: i32,
-		ask: &mut TripleList,
-		give: &mut TripleList,
+		ask: &mut OfferList,
+		give: &mut OfferList,
 		q: i32,
 		insist: bool,
 	) -> bool {
@@ -2527,8 +2586,8 @@ impl Player {
 			return false;
 		}
 		let pid = id_of(gs, p);
-		let mut ours = Player::peace_value(gs, p, q);
-		let mut theirs = Player::peace_value(gs, q, pid);
+		let mut ours = Leader::ai_peace_treaty_value(gs, p, q);
+		let mut theirs = Leader::ai_peace_treaty_value(gs, q, pid);
 		let capital = gs
 			.city_list
 			.object(crate::state::player(gs, q as u32).capital);
@@ -2560,11 +2619,11 @@ impl Player {
 					slot = walk.after(gs);
 				}
 			};
-		if capital.is_some() && Player::shares_landmass(gs, p, q) {
+		if capital.is_some() && Leader::shares_landmass(gs, p, q) {
 			let mut sum: i32 = 0;
 			walk_captives(gs, &mut walk_storage, &mut |gs, id| {
-				sum = (sum as u32).wrapping_add(Player::unit_value(gs, p, id) as u32) as i32;
-				sum = (sum as u32).wrapping_add(Player::unit_value(gs, q, id) as u32) as i32;
+				sum = (sum as u32).wrapping_add(Leader::ai_unit_value(gs, p, id) as u32) as i32;
+				sum = (sum as u32).wrapping_add(Leader::ai_unit_value(gs, q, id) as u32) as i32;
 			});
 			if sum > 0 && (insist || (sum as u32).wrapping_add(ours as u32) as i32 <= theirs) {
 				captives = true;
@@ -2574,9 +2633,9 @@ impl Player {
 		let mut tech = -1;
 		let mut lump = 0;
 		let mut a_turn = 0;
-		Player::tech_to_make_up(gs, p, q, &mut tech, &mut ours, &mut theirs, insist);
-		Player::ai_add_gold(gs, q, &mut lump, &mut ours, &mut theirs, insist, false);
-		Player::ai_add_gold(gs, q, &mut a_turn, &mut ours, &mut theirs, insist, true);
+		Leader::ai_sweeten_deal_with_tech(gs, p, q, &mut tech, &mut ours, &mut theirs, insist);
+		Leader::ai_sweeten_deal_with_gold(gs, q, &mut lump, &mut ours, &mut theirs, insist, false);
+		Leader::ai_sweeten_deal_with_gold(gs, q, &mut a_turn, &mut ours, &mut theirs, insist, true);
 		let (asked, offered) = (ours, theirs);
 		if if insist {
 			asked < offered

@@ -4,31 +4,31 @@
 
 use civ3_base::Fields;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::ui::EspionageState` (vtable espionage_screen_vtable, 0x0066c5e0;
-/// its surface's espionage_screen_part_vtable, 0x0066c5cc), 0x40a4 bytes.
+/// `EspionageWin` (vtable espionage_window_vtable, 0x0066c5e0;
+/// its surface's espionage_window_part_vtable, 0x0066c5cc), 0x40a4 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct EspionageState {
+pub struct EspionageWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
 	pub background: Held<Sprite>,
 	/// 0x05a0
 	#[hash(skip)]
-	pub ok_button: Embedded<Button>,
+	pub ok_button: Embedded<FlatButton>,
 	/// 0x0c74
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x1348
 	#[hash(skip)]
 	pub row_sprites: [Held<Sprite>; 3],
@@ -56,7 +56,7 @@ pub struct EspionageState {
 	pub city_count: i32,
 	/// 0x3dc8, its controls by their indexes as pixels
 	#[hash(skip)]
-	pub hit_surface: Held<Surface>,
+	pub hit_surface: Held<Buffer>,
 	/// 0x4080
 	pub hover: i32,
 	/// 0x4084
@@ -80,7 +80,7 @@ pub struct EspionageState {
 	pub open: u8,
 }
 
-impl EspionageState {
+impl EspionageWindow {
 	pub const SIZE: u32 = 0x40a4;
 
 	pub fn plain_button(&self) -> Held<Sprite> {
@@ -103,11 +103,11 @@ impl EspionageState {
 	}
 }
 
-impl WindowClass for EspionageState {
-	const CLASS: ClassId = ClassId::EspionageState;
+impl WindowClass for EspionageWindow {
+	const CLASS: ClassId = ClassId::EspionageWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let ok_button = windows.make::<Button>(es);
-		let close_button = windows.make::<Button>(es);
+		let ok_button = windows.make::<FlatButton>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let bars = std::array::from_fn(|_| windows.make::<ScrollBar>(es));
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let background = sprite();
@@ -116,7 +116,7 @@ impl WindowClass for EspionageState {
 		let button_sprites = std::array::from_fn(|_| sprite());
 		let intelligence_icons = std::array::from_fn(|_| sprite());
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background,
 			ok_button,
 			close_button,
@@ -130,7 +130,7 @@ impl WindowClass for EspionageState {
 			civs: [0; 32],
 			row_cities: [0; 13],
 			city_count: 0,
-			hit_surface: Held(es.surfaces.insert(Surface::default())),
+			hit_surface: Held(es.surfaces.insert(Buffer::default())),
 			hover: 0,
 			selected: 0,
 			target: 0,

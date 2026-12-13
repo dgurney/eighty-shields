@@ -1,7 +1,6 @@
-//! The engine's FLC decoder: open reads the file into memory and makes
-//! the tables of its frames, and decode_frame plays a direction's frames
-//! into the player's sprite up to the one asked for, through the chunk
-//! handlers, which write the pixels into jgl's sprite.
+//! `FlicAnim::load` indexes the frames in a file. `seek_anim` decodes
+//! the chunks in one direction through the requested frame, writing
+//! the result into the player's sprite.
 //!
 //! The decoder keeps the original's quirks: COLOR_64 palettes are not
 //! scaled from 6 to 8 bits, DELTA_FLI chunks are ignored, the pixels are
@@ -18,14 +17,14 @@ use civ3_base::x86::divide_error;
 
 use crate::files::{MappedFile, MappedFileRef};
 use crate::flc::{
-	ByteAt, Flc, FlcChunk, FlcData, FlcHeader, FlcPlayer, FlcRef, Palette, PaletteList, PaletteRef,
-	Sprite, with_sprite_pixels,
+	ByteAt, Civ3Palette, Civ3PaletteRef, FlcChunk, FlcData, FlcHeader, FlicAnim, FlicAnimRef,
+	FlicSprite, PaletteList, Sprite, with_sprite_pixels,
 };
 use crate::graphics::surface::delete_palette;
 use crate::state::EngineState;
 
 /// The bytes of `flc`: its copy, or its mapped file's view.
-fn data<'a>(flcs: &'a Arena<Flc>, files: &'a Arena<MappedFile>, flc: FlcRef) -> &'a [u8] {
+fn data<'a>(flcs: &'a Arena<FlicAnim>, files: &'a Arena<MappedFile>, flc: FlicAnimRef) -> &'a [u8] {
 	let f = &flcs[flc];
 	match f.data.as_ref().expect("the FLC has its data") {
 		FlcData::Copy(bytes) => bytes,
@@ -42,7 +41,7 @@ fn view(files: &Arena<MappedFile>, file: MappedFileRef) -> &[u8] {
 		.bytes()
 }
 
-/// decode_frame's direction and frame: with frame -1, frame 0 of the
+/// seek_anim's direction and frame: with frame -1, frame 0 of the
 /// direction as it is; else with a direction mask, false for a direction
 /// outside it and otherwise the count of the mask's directions below it,
 /// and without one, the direction wrapped around, which divides by zero
@@ -64,7 +63,7 @@ fn direction_of(header: &FlcHeader, direction: &mut i32, frame: &mut i32) -> boo
 		*direction = below;
 	} else {
 		if header.directions == 0 {
-			divide_error("Flc::decode_frame");
+			divide_error("FlicAnim::seek_anim");
 		}
 		*direction %= i32::from(header.directions);
 	}
@@ -73,7 +72,7 @@ fn direction_of(header: &FlcHeader, direction: &mut i32, frame: &mut i32) -> boo
 
 /// The sprite a decode writes: the player's cache's sprite `target`, or its
 /// own.
-fn target_sprite(player: &FlcPlayer, target: Option<u32>) -> &Sprite {
+fn target_sprite(player: &FlicSprite, target: Option<u32>) -> &Sprite {
 	match target {
 		Some(i) => &player.cache.as_ref().expect("a target is a cached sprite")[i as usize],
 		None => &player.sprite,
@@ -252,12 +251,12 @@ fn byte_run_lines(bytes: &[u8], at: u32, width: u32, height: u32, pixels: &mut [
 	Some(())
 }
 
-impl Flc {
+impl FlicAnim {
 	/// The constructor: the player base's, then the FLC's vtable and its
 	/// fields cleared.
 	pub fn new() -> Self {
-		let mut player = FlcPlayer::new();
-		player.vtable = civ3_base::vtable!(FLC_VTABLE);
+		let mut player = FlicSprite::new();
+		player.vtable = civ3_base::vtable!(FLIC_ANIM_VTABLE);
 		Self {
 			player,
 			load_flags: 0,
@@ -282,18 +281,18 @@ impl Flc {
 	/// The destructor (0x004c8c80): its close, then its base's, the FLC
 	/// player's, inlined: the player's vtable and release, and its sprite's
 	/// destructor.
-	pub fn destruct(es: &mut EngineState, flc: FlcRef) {
-		Flc::close(es, flc);
+	pub fn destruct(es: &mut EngineState, flc: FlicAnimRef) {
+		FlicAnim::close(es, flc);
 		let mut player = std::mem::take(&mut es.flcs[flc].player);
-		player.vtable = civ3_base::vtable!(FLC_PLAYER_VTABLE);
+		player.vtable = civ3_base::vtable!(FLIC_SPRITE_VTABLE);
 		player.destruct(es);
 		es.flcs[flc].player = player;
 	}
 
 	/// Its vtable's slot 1, the deleting destructor (0x004c8cf0): the
 	/// destructor, then the FLC freed where `free`.
-	pub fn delete_with(es: &mut EngineState, flc: FlcRef, free: bool) {
-		Flc::destruct(es, flc);
+	pub fn delete_with(es: &mut EngineState, flc: FlicAnimRef, free: bool) {
+		FlicAnim::destruct(es, flc);
 		if free {
 			es.flcs.remove(flc);
 		}
@@ -302,7 +301,7 @@ impl Flc {
 	/// The file, its data and tables, and the objects the FLC owns deleted,
 	/// and its fields cleared; the palette it loads is only forgotten. The
 	/// callers discard what the original leaves in EAX.
-	pub fn close(es: &mut EngineState, flc: FlcRef) {
+	pub fn close(es: &mut EngineState, flc: FlicAnimRef) {
 		es.flcs[flc].palette = None;
 		if let Some(file) = es.flcs[flc].file {
 			MappedFile::delete(es, file);
@@ -349,7 +348,7 @@ impl Flc {
 	}
 
 	/// Its header, at the start of its data.
-	pub fn header_of(es: &EngineState, flc: FlcRef) -> FlcHeader {
+	pub fn header_of(es: &EngineState, flc: FlicAnimRef) -> FlcHeader {
 		let at = es.flcs[flc].header.expect("the FLC has its header").0 as usize;
 		FlcHeader::read(&data(&es.flcs, &es.mapped_files, flc)[at..])
 	}
@@ -358,16 +357,16 @@ impl Flc {
 	/// sprite or the player's own; after the ring frame, the cycle starts
 	/// again at the direction's second frame. The original returns the
 	/// player's sprite.
-	pub fn next_frame(
+	pub fn next_sprite(
 		es: &mut EngineState,
-		flc: FlcRef,
-		player: &mut FlcPlayer,
+		flc: FlicAnimRef,
+		player: &mut FlicSprite,
 		target: Option<u32>,
 	) {
 		player.frame += 1;
 		let chunk = player.chunk.expect("a playing player has its chunk");
-		Flc::chunk(es, flc, chunk, player, target);
-		if player.frame as u32 == u32::from(Flc::header_of(es, flc).frames_per_direction) {
+		FlicAnim::decode_chunk(es, flc, chunk, player, target);
+		if player.frame as u32 == u32::from(FlicAnim::header_of(es, flc).frames_per_direction) {
 			player.chunk = Some(
 				first_frame(es, flc, player.direction)
 					.expect("the player's direction is one of the table's"),
@@ -381,17 +380,17 @@ impl Flc {
 
 	/// The frame cleared: the sprite's width times height of pixels, which
 	/// asks for the height first.
-	pub fn black(es: &mut EngineState, player: &mut FlcPlayer, target: Option<u32>) {
+	pub fn decode_black(es: &mut EngineState, player: &mut FlicSprite, target: Option<u32>) {
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
 		let height = es.jgl_state.sprites[sprite].height();
 		let n = (height * es.jgl_state.sprites[sprite].width()) as usize;
 		with_sprite_pixels(&mut es.jgl_state, sprite, |pixels| pixels[..n].fill(0));
-		es.jgl_state.sprites[sprite].written(1);
+		es.jgl_state.sprites[sprite].release_data(1);
 	}
 
-	/// index(directions, frames): the tables of the frames, of the counts'
+	/// setup_anim_positions(directions, frames): the tables of the frames, of the counts'
 	/// low words. Each direction has `frames` frames and the ring frame,
 	/// but for the last, whose ring frame is not looked for: `directions`
 	/// gets each one's first, and `frames` the others, the ring frames left
@@ -400,16 +399,21 @@ impl Flc {
 	/// chunk of no size that is no frame (where the original runs on past
 	/// the data, or forever), the walk ends, and the directions it did not
 	/// reach start at the data's end, where decoding finds nothing.
-	pub fn index(es: &mut EngineState, flc: FlcRef, direction_count: u32, frame_count: u32) -> u32 {
+	pub fn setup_anim_positions(
+		es: &mut EngineState,
+		flc: FlicAnimRef,
+		direction_count: u32,
+		frame_count: u32,
+	) -> u32 {
 		let directions = direction_count & 0xffff;
 		let frames = frame_count & 0xffff;
 		if es.flcs[flc].data.is_none() {
-			return Flc::NOT_LOADED;
+			return FlicAnim::NOT_LOADED;
 		}
 		let bytes = data(&es.flcs, &es.mapped_files, flc);
 		let mut firsts = vec![ByteAt::default(); directions as usize];
 		let mut others = vec![ByteAt::default(); (directions * frames) as usize];
-		let oframe1 = Flc::header_of(es, flc).oframe1;
+		let oframe1 = FlicAnim::header_of(es, flc).oframe1;
 		let mut p = oframe1;
 		let mut k = 0usize;
 		'walk: for d in 0..directions {
@@ -442,33 +446,29 @@ impl Flc {
 		let f = &mut es.flcs[flc];
 		f.directions = Some(firsts);
 		f.frames = Some(others);
-		Flc::OK
+		FlicAnim::OK
 	}
 
-	/// open(path, flags, palette, mode): the FLC file at `source` loaded
-	/// (load's flags), its frames indexed, and the FLC set up to play
-	/// itself, with Flc::cache the player's cache. The palette that the
-	/// colour chunks load is `palette`, or with Flc::own_palette_mode one of
-	/// the FLC's own (and `palette` must be none), or with Flc::from_list a
-	/// new one added to the engine's palette list. Anything that fails
-	/// closes the FLC. Every caller gives a path; without one the original
-	/// indexes the FLC loaded before again.
-	pub fn open(
+	/// Load the file and index its frames. With `CACHE`, the player keeps
+	/// each direction's first frame. Palette mode selects the supplied
+	/// palette, a private palette, or one from the engine's palette list.
+	/// A failure closes the FLC.
+	pub fn load(
 		es: &mut EngineState,
-		flc: FlcRef,
+		flc: FlicAnimRef,
 		source: &[u8],
 		open_flags: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<Civ3PaletteRef>,
 		palette_mode: u32,
 	) -> u32 {
 		let flags = open_flags;
 		let mode = palette_mode & 0xff;
 		let fail = |es: &mut EngineState, r: u32| {
-			Flc::close(es, flc);
+			FlicAnim::close(es, flc);
 			r
 		};
 		let mut palette = palette;
-		Flc::close(es, flc);
+		FlicAnim::close(es, flc);
 		if let Some(file) = es.flcs[flc].file {
 			MappedFile::delete(es, file);
 			es.flcs[flc].file = None;
@@ -479,28 +479,28 @@ impl Flc {
 			.open(&mut es.search_paths, source)
 			.is_none()
 		{
-			return fail(es, Flc::NOT_FOUND);
+			return fail(es, FlicAnim::NOT_FOUND);
 		}
-		if mode & Flc::OWN_PALETTE_MODE != 0 {
+		if mode & FlicAnim::OWN_PALETTE_MODE != 0 {
 			if palette.is_some() {
-				return fail(es, Flc::HAS_PALETTE);
+				return fail(es, FlicAnim::HAS_PALETTE);
 			}
 			let own = match es.flcs[flc].own_palette {
 				Some(own) => own,
 				None => {
-					let own = es.palettes.insert(Palette::new());
+					let own = es.palettes.insert(Civ3Palette::new());
 					es.flcs[flc].own_palette = Some(own);
 					own
 				}
 			};
 			palette = Some(own);
-			Palette::make_palette(es, own);
-		} else if mode & Flc::FROM_LIST != 0 {
+			Civ3Palette::init(es, own);
+		} else if mode & FlicAnim::FROM_LIST != 0 {
 			if let Some(own) = es.flcs[flc].own_palette {
 				delete_palette(es, own);
 				es.flcs[flc].own_palette = None;
 			}
-			// The palette list's add, which open inlines.
+			// The palette list's add, which `load` inlines.
 			es.palette_list.made = None;
 			PaletteList::add(es, 0);
 			let made = es
@@ -508,19 +508,19 @@ impl Flc {
 				.made
 				.expect("the palette list's add makes a palette");
 			palette = Some(made);
-			Palette::make_palette(es, made);
-			es.flc_list_palette = Some(made);
+			Civ3Palette::init(es, made);
+			es.flic_last_public_palette = Some(made);
 		}
 		es.flcs[flc].palette = palette;
-		let r = Flc::load(es, flc, flags);
+		let r = FlicAnim::confirm_data(es, flc, flags);
 		if r != 0 {
 			return fail(es, r);
 		}
 		if es.flcs[flc].data.is_none() {
-			return fail(es, Flc::NOT_LOADED);
+			return fail(es, FlicAnim::NOT_LOADED);
 		}
-		let header = Flc::header_of(es, flc);
-		let r = Flc::index(
+		let header = FlicAnim::header_of(es, flc);
+		let r = FlicAnim::setup_anim_positions(
 			es,
 			flc,
 			u32::from(header.directions),
@@ -530,12 +530,12 @@ impl Flc {
 			return fail(es, r);
 		}
 		let mut player = std::mem::take(&mut es.flcs[flc].player);
-		player.attach(es, Some(flc), flags & Flc::CACHE);
+		player.init(es, Some(flc), flags & FlicAnim::CACHE);
 		es.flcs[flc].player = player;
-		Flc::OK
+		FlicAnim::OK
 	}
 
-	/// decode_frame(direction, frame, player, target): the player at `frame`
+	/// seek_anim(direction, frame, player, target): the player at `frame`
 	/// of `direction`, the frames from its last decoded, or from the
 	/// direction's first if the direction changed, decoded into the
 	/// player's sprite (the first of them into `target`'s, if given). With a
@@ -544,12 +544,12 @@ impl Flc {
 	/// wraps around. The frame wraps around too; frame -1 is frame 0 of the
 	/// direction as it is given, neither masked nor wrapped. Whether there
 	/// was a header (the original returns the player's sprite, or 0).
-	pub fn decode_frame(
+	pub fn seek_anim(
 		es: &mut EngineState,
-		flc: FlcRef,
+		flc: FlicAnimRef,
 		direction_index: u32,
 		frame_index: u32,
-		player: &mut FlcPlayer,
+		player: &mut FlicSprite,
 		target: Option<u32>,
 	) -> bool {
 		let mut direction = direction_index as i32;
@@ -557,12 +557,12 @@ impl Flc {
 		if es.flcs[flc].header.is_none() {
 			return false;
 		}
-		let header = Flc::header_of(es, flc);
+		let header = FlicAnim::header_of(es, flc);
 		if !direction_of(&header, &mut direction, &mut frame) {
 			return false;
 		}
 		if header.frames_per_direction == 0 {
-			divide_error("Flc::decode_frame");
+			divide_error("FlicAnim::seek_anim");
 		}
 		let wanted = frame % i32::from(header.frames_per_direction);
 		if player.direction != direction {
@@ -574,26 +574,26 @@ impl Flc {
 			player.direction = direction;
 			player.frame = 0;
 			player.chunk = Some(chunk);
-			Flc::chunk(es, flc, chunk, player, target);
+			FlicAnim::decode_chunk(es, flc, chunk, player, target);
 			let size = size_at(data(&es.flcs, &es.mapped_files, flc), chunk.0);
 			player.chunk = Some(ByteAt(chunk.0 + size));
 		}
 		while player.frame != wanted {
-			Flc::next_frame(es, flc, player, None);
+			FlicAnim::next_sprite(es, flc, player, None);
 		}
 		true
 	}
 
-	/// chunk(chunk, player, target): one chunk decoded into `target`'s
+	/// decode_chunk(chunk, player, target): one chunk decoded into `target`'s
 	/// sprite, or the player's own; a frame's chunks one after the other.
 	/// While the player has a cache and is at the first frame of its
 	/// direction, each of the frame's chunks copies the cached sprite
 	/// instead, unless there is a target.
-	pub fn chunk(
+	pub fn decode_chunk(
 		es: &mut EngineState,
-		flc: FlcRef,
+		flc: FlicAnimRef,
 		chunk: ByteAt,
-		player: &mut FlcPlayer,
+		player: &mut FlicSprite,
 		target: Option<u32>,
 	) {
 		let Some(header) = FlcChunk::read(data(&es.flcs, &es.mapped_files, flc), chunk.0) else {
@@ -601,11 +601,13 @@ impl Flc {
 			return;
 		};
 		match header.r#type {
-			FlcChunk::COLOR_256 | FlcChunk::COLOR_64 => return Flc::color(es, flc, chunk),
-			FlcChunk::DELTA_FLC => return Flc::delta_flc(es, flc, chunk, player, target),
-			FlcChunk::BLACK => return Flc::black(es, player, target),
-			FlcChunk::BYTE_RUN => return Flc::byte_run(es, flc, chunk, player, target),
-			FlcChunk::FLI_COPY => return Flc::fli_copy(es, flc, chunk, player, target),
+			FlcChunk::COLOR_256 | FlcChunk::COLOR_64 => {
+				return FlicAnim::decode_color256(es, flc, chunk);
+			}
+			FlcChunk::DELTA_FLC => return FlicAnim::decode_ss2(es, flc, chunk, player, target),
+			FlcChunk::BLACK => return FlicAnim::decode_black(es, player, target),
+			FlcChunk::BYTE_RUN => return FlicAnim::decode_brun(es, flc, chunk, player, target),
+			FlcChunk::FLI_COPY => return FlicAnim::decode_copy(es, flc, chunk, player, target),
 			FlcChunk::FRAME => {}
 			// FLI's byte-oriented delta among them, which the decoder ignores.
 			_ => return,
@@ -613,7 +615,7 @@ impl Flc {
 		let mut sub = chunk.0 + FlcChunk::FRAME_HEADER;
 		for _ in 0..i32::from(header.count) {
 			if player.cache.is_some() && player.frame == 0 && target.is_none() {
-				let FlcPlayer {
+				let FlicSprite {
 					sprite,
 					cache,
 					direction,
@@ -622,46 +624,46 @@ impl Flc {
 				let cached = &cache.as_ref().expect("its cache")[*direction as u32 as usize];
 				sprite.copy(es, Some(cached));
 			} else {
-				Flc::chunk(es, flc, ByteAt(sub), player, target);
+				FlicAnim::decode_chunk(es, flc, ByteAt(sub), player, target);
 			}
 			sub += size_at(data(&es.flcs, &es.mapped_files, flc), sub);
 		}
 	}
 
-	/// color(chunk): a palette chunk loaded into the FLC's palette, if it has
+	/// decode_color256(chunk): a palette chunk loaded into the FLC's palette, if it has
 	/// one: its entries read, then the chunk's packets (`color_entries`),
 	/// then all of them written back, its jgl palette made first where it
 	/// has none. The original copies the entries 16 bytes at a time with
 	/// movdqu where the CPU-info library at start-up found SSE2, and by
 	/// dwords and bytes otherwise: the same bytes.
-	pub fn color(es: &mut EngineState, flc: FlcRef, chunk: ByteAt) {
+	pub fn decode_color256(es: &mut EngineState, flc: FlicAnimRef, chunk: ByteAt) {
 		let Some(palette) = es.flcs[flc].palette else {
 			return;
 		};
-		let mut entries = [0u8; Palette::ENTRIES as usize * 3];
+		let mut entries = [0u8; Civ3Palette::ENTRIES as usize * 3];
 		if let Some(colours) = es.palettes[palette].jgl_palette {
-			es.jgl_state.palettes[colours].get_entries(&mut entries, 0, Palette::ENTRIES);
+			es.jgl_state.palettes[colours].get_entries(&mut entries, 0, Civ3Palette::ENTRIES);
 		}
 		color_entries(data(&es.flcs, &es.mapped_files, flc), chunk.0, &mut entries);
 		if es.palettes[palette].jgl_palette.is_none() {
-			Palette::make_palette(es, palette);
+			Civ3Palette::init(es, palette);
 		}
 		let colours = es.palettes[palette]
 			.jgl_palette
 			.expect("the palette has its jgl palette");
-		es.jgl_state.palettes[colours].set_entries(&entries, 0, Palette::ENTRIES);
+		es.jgl_state.palettes[colours].set_entries(&entries, 0, Civ3Palette::ENTRIES);
 	}
 
-	/// delta_flc(chunk, player, target): `delta_flc_pixels`, the lines the
+	/// decode_ss2(chunk, player, target): `delta_flc_pixels`, the lines the
 	/// header's width apart.
-	pub fn delta_flc(
+	pub fn decode_ss2(
 		es: &mut EngineState,
-		flc: FlcRef,
+		flc: FlicAnimRef,
 		chunk: ByteAt,
-		player: &mut FlcPlayer,
+		player: &mut FlicSprite,
 		target: Option<u32>,
 	) {
-		let width = u32::from(Flc::header_of(es, flc).width);
+		let width = u32::from(FlicAnim::header_of(es, flc).width);
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
@@ -670,19 +672,19 @@ impl Flc {
 			delta_flc_pixels(bytes, chunk.0, width, pixels)
 		})
 		.expect("a decoded sprite has its pixels");
-		es.jgl_state.sprites[sprite].written(1);
+		es.jgl_state.sprites[sprite].release_data(1);
 	}
 
-	/// byte_run(chunk, player, target): `byte_run_pixels`, of the header's
+	/// decode_brun(chunk, player, target): `byte_run_pixels`, of the header's
 	/// width and height.
-	pub fn byte_run(
+	pub fn decode_brun(
 		es: &mut EngineState,
-		flc: FlcRef,
+		flc: FlicAnimRef,
 		chunk: ByteAt,
-		player: &mut FlcPlayer,
+		player: &mut FlicSprite,
 		target: Option<u32>,
 	) {
-		let header = Flc::header_of(es, flc);
+		let header = FlicAnim::header_of(es, flc);
 		let sprite = target_sprite(player, target)
 			.jgl_sprite
 			.expect("a decoded sprite has its jgl sprite");
@@ -697,17 +699,17 @@ impl Flc {
 			)
 		})
 		.expect("a decoded sprite has its pixels");
-		es.jgl_state.sprites[sprite].written(1);
+		es.jgl_state.sprites[sprite].release_data(1);
 	}
 
-	/// fli_copy(chunk, player, target): the chunk's bytes copied over the
+	/// decode_copy(chunk, player, target): the chunk's bytes copied over the
 	/// sprite's width times height of pixels, which asks for the height
 	/// first.
-	pub fn fli_copy(
+	pub fn decode_copy(
 		es: &mut EngineState,
-		flc: FlcRef,
+		flc: FlicAnimRef,
 		chunk: ByteAt,
-		player: &mut FlcPlayer,
+		player: &mut FlicSprite,
 		target: Option<u32>,
 	) {
 		let sprite = target_sprite(player, target)
@@ -723,34 +725,34 @@ impl Flc {
 			put_bytes(&mut pixels[..n], 0, from)
 		})
 		.expect("a decoded sprite has its pixels");
-		es.jgl_state.sprites[sprite].written(1);
+		es.jgl_state.sprites[sprite].release_data(1);
 	}
 
-	/// load(flags): the open file's bytes as the FLC's data, the file's view
-	/// itself or (with Flc::copy) a copy, and the header checked: FLC's
+	/// confirm_data(flags): the open file's bytes as the FLC's data, the file's view
+	/// itself or (with FlicAnim::COPY) a copy, and the header checked: FLC's
 	/// magic and 8 bits a pixel. A file of another creator than Civ3 is
 	/// always copied, and its copy gets the header fields of one direction
 	/// of all its frames.
-	pub fn load(es: &mut EngineState, flc: FlcRef, flags: u32) -> u32 {
+	pub fn confirm_data(es: &mut EngineState, flc: FlicAnimRef, flags: u32) -> u32 {
 		let Some(file) = es.flcs[flc].file else {
-			return Flc::NOT_LOADED;
+			return FlicAnim::NOT_LOADED;
 		};
-		// GetFileSize of the file that open measured.
+		// GetFileSize of the file that `load` measured.
 		es.flcs[flc].file_size = es.mapped_files[file].file_size;
 		es.flcs[flc].header = Some(ByteAt(0));
 		let header = FlcHeader::read(view(&es.mapped_files, file));
 		if header.magic != FlcHeader::FLC_MAGIC {
-			return Flc::NOT_FLC;
+			return FlicAnim::NOT_FLC;
 		}
 		if header.depth != 8 {
-			return Flc::NOT_8_BITS;
+			return FlicAnim::NOT_8_BITS;
 		}
 		let civ3_file = header.creator == FlcHeader::CIV3_CREATOR;
-		if civ3_file && flags & Flc::COPY == 0 {
+		if civ3_file && flags & FlicAnim::COPY == 0 {
 			let f = &mut es.flcs[flc];
 			f.data = Some(FlcData::View);
 			f.header = Some(ByteAt(0));
-			return Flc::OK;
+			return FlicAnim::OK;
 		}
 		let size = es.flcs[flc].file_size as usize;
 		let bytes = view(&es.mapped_files, file);
@@ -762,10 +764,10 @@ impl Flc {
 		es.flcs[flc].header = Some(ByteAt(0));
 		if !civ3_file {
 			let mut made = FlcHeader::read(&copy);
-			made.civ3_58 = FlcHeader::MADE_UP_58;
+			made.extension_size = FlcHeader::EXTENSION_SIZE;
 			made.frames_per_direction = made.frames;
 			made.directions = 1;
-			made.civ3_5c = 0;
+			made.extension_reserved = 0;
 			made.left = 0;
 			made.top = 0;
 			made.sprite_width = made.width;
@@ -774,13 +776,13 @@ impl Flc {
 			made.write(&mut copy);
 		}
 		es.flcs[flc].data = Some(FlcData::Copy(copy));
-		Flc::OK
+		FlicAnim::OK
 	}
 }
 
 /// The first frame of `direction`, from the directions' table, or none
 /// past it.
-fn first_frame(es: &EngineState, flc: FlcRef, direction: i32) -> Option<ByteAt> {
+fn first_frame(es: &EngineState, flc: FlicAnimRef, direction: i32) -> Option<ByteAt> {
 	es.flcs[flc]
 		.directions
 		.as_ref()
@@ -843,11 +845,14 @@ mod tests {
 		bytes.extend([16, 0, 0, 0, 0xfa, 0xf1, 0, 0]);
 		bytes.extend([0; 8]);
 		bytes.extend([0, 0, 0, 0, 4, 0, 0, 0]);
-		let flc = es.flcs.insert(Flc::new());
+		let flc = es.flcs.insert(FlicAnim::new());
 		let end = bytes.len() as u32;
 		es.flcs[flc].data = Some(FlcData::Copy(bytes));
 		es.flcs[flc].header = Some(ByteAt(0));
-		assert_eq!(Flc::index(&mut es, flc, 2, 2), Flc::OK);
+		assert_eq!(
+			FlicAnim::setup_anim_positions(&mut es, flc, 2, 2),
+			FlicAnim::OK
+		);
 		assert_eq!(
 			es.flcs[flc].directions.as_deref(),
 			Some(&[ByteAt(0x80), ByteAt(end)][..])

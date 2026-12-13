@@ -20,14 +20,14 @@ use civ3_base::{Fields, Handle, Vtable, fourcc, pointer_layout, saved, vtable};
 use civ3_core::log::fatal;
 
 use crate::city::{
-	BITMAP_BLOCK, Bitmap, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK, Citizen, City, CityBuildings,
+	BITMAP_BLOCK, Bitmap, BuildingInfo, CITIZEN_BLOCK, CITY_BUILDINGS_BLOCK, Citizen, City,
 };
 use crate::map::{CONTINENT_BLOCK, Continent};
-use crate::net::mp_object::MpObject;
+use crate::net::civ3_peer::Civ3Peer;
 use crate::palace::{PALACE_BLOCK, Palace};
-use crate::player::{CULTURE_BLOCK, Culture, ESPIONAGE_BLOCK, Espionage, Player};
+use crate::player::{CULTURE_BLOCK, Culture, ESPIONAGE_BLOCK, Espionage, Leader};
 use crate::state::{Cx, GameState};
-use crate::tutorial::{TUTORIAL_BLOCK, Tutorial};
+use crate::tutorial::{Civ3Tutorial, TUTORIAL_BLOCK};
 
 mod source_literals {
 	pub const STR_DATAIO_ERROR: &[u8] = b"DataIO Error";
@@ -505,9 +505,9 @@ pub fn delete_object<R: DataIO + ?Sized>(record: &mut R, cx: &mut Cx<'_>) {
 	record.io(cx).vtable = vtable!(DATAIO_VTABLE);
 }
 
-/// The network object's block (`crate::net::mp_object`'s mp_object_block):
+/// The network object's block (`crate::net::mp_peer`'s mp_object_block):
 /// from its step to progress_to.
-const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
+const CIV3_PEER_BLOCK: SavedRange = saved!(Civ3Peer, "turn_slice", "progress_to");
 
 /// Where a block's first field names its object: the owner and the offset
 /// of the object's start in it, the bound's offset less the range's first
@@ -530,10 +530,10 @@ fn global_object(owner: BlockOwner, at: u32) -> Option<(u32, u32, u32)> {
 	};
 	let absolute = address.wrapping_add(at);
 	let arrays = [
-		(globals::PLAYERS, Player::LAYOUT.size, Player::COUNT),
+		(globals::PLAYERS, Leader::LAYOUT.size, Leader::COUNT),
 		(globals::PALACES, Palace::LAYOUT.size, Palace::COUNT),
-		(globals::TUTORIAL, Tutorial::LAYOUT.size, 1),
-		(globals::MP_OBJECT, MpObject::LAYOUT.size, 1),
+		(globals::TUTORIAL, Civ3Tutorial::LAYOUT.size, 1),
+		(globals::CIV3_PEER, Civ3Peer::LAYOUT.size, 1),
 	];
 	arrays.into_iter().find_map(|(base, size, count)| {
 		let from = absolute.wrapping_sub(base);
@@ -573,11 +573,11 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 		transfer.block(bitmap, &BITMAP_BLOCK);
 		return true;
 	}
-	if table == vtable!(CITY_BUILDINGS_VTABLE) {
+	if table == vtable!(BUILDING_INFO_VTABLE) {
 		let (owner, at) = block_object(io, &CITY_BUILDINGS_BLOCK);
 		match owner.handle::<City>() {
 			Some(city) if at == civ3_base::original_offset!(City, "buildings") => {
-				let buildings: &mut CityBuildings = &mut gs.cities[city].buildings;
+				let buildings: &mut BuildingInfo = &mut gs.cities[city].buildings;
 				transfer.block(buildings, &CITY_BUILDINGS_BLOCK);
 			}
 			_ => unknown_object(io),
@@ -606,7 +606,7 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 		let (owner, at) = block_object(io, &CULTURE_BLOCK);
 		match global_object(owner, at) {
 			Some((globals::PLAYERS, i, at))
-				if at == civ3_base::original_offset!(Player, "culture") =>
+				if at == civ3_base::original_offset!(Leader, "culture") =>
 			{
 				let culture: &mut Culture = &mut gs.players[i as usize].culture;
 				transfer.block(culture, &CULTURE_BLOCK);
@@ -615,19 +615,19 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 		}
 		return true;
 	}
-	if table == vtable!(ESPIONAGE_BASE_VTABLE)
-		|| table == vtable!(ESPIONAGE_VTABLE_1)
-		|| table == vtable!(ESPIONAGE_VTABLE_2)
+	if table == vtable!(ESPIONAGE_VTABLE)
+		|| table == vtable!(DIPLOMAT_VTABLE)
+		|| table == vtable!(SPY_VTABLE)
 	{
 		let (owner, at) = block_object(io, &ESPIONAGE_BLOCK);
 		let espionage: &mut Espionage = match global_object(owner, at) {
 			Some((globals::PLAYERS, i, at))
-				if at == civ3_base::original_offset!(Player, "diplomat_espionage") =>
+				if at == civ3_base::original_offset!(Leader, "diplomat_espionage") =>
 			{
 				&mut gs.players[i as usize].diplomat_espionage
 			}
 			Some((globals::PLAYERS, i, at))
-				if at == civ3_base::original_offset!(Player, "spy_espionage") =>
+				if at == civ3_base::original_offset!(Leader, "spy_espionage") =>
 			{
 				&mut gs.players[i as usize].spy_espionage
 			}
@@ -646,7 +646,7 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 		}
 		return true;
 	}
-	if table == vtable!(TUTORIAL_VTABLE) {
+	if table == vtable!(CIV3_TUTORIAL_VTABLE) {
 		let (owner, at) = block_object(io, &TUTORIAL_BLOCK);
 		match global_object(owner, at) {
 			Some((globals::TUTORIAL, 0, 0)) => transfer.block(&mut gs.tutorial, &TUTORIAL_BLOCK),
@@ -654,12 +654,12 @@ pub fn transfer_object_fields(gs: &mut GameState, io: &DataIOBase, transfer: Tra
 		}
 		return true;
 	}
-	if table == vtable!(MP_OBJECT_VTABLE) {
-		let (owner, at) = block_object(io, &MP_OBJECT_BLOCK);
+	if table == vtable!(CIV3_PEER_VTABLE) {
+		let (owner, at) = block_object(io, &CIV3_PEER_BLOCK);
 		match global_object(owner, at) {
-			Some((globals::MP_OBJECT, 0, 0)) => {
-				let object: &mut MpObject = &mut gs.mp_object;
-				transfer.block(object, &MP_OBJECT_BLOCK);
+			Some((globals::CIV3_PEER, 0, 0)) => {
+				let object: &mut Civ3Peer = &mut gs.mp_peer;
+				transfer.block(object, &CIV3_PEER_BLOCK);
 			}
 			_ => unknown_object(io),
 		}

@@ -8,13 +8,13 @@
 //! original jgl.dll makes the font file again from LSANS.TTF when the font
 //! table is made; the platform loads LSANS.TTF itself and writes none.
 
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::graphics::drawing_helpers::font_set_default;
 use civ3_engine::snippets::text_param_int;
 use civ3_game::labels;
 use civ3_game::scenario::Scenario;
 
-use crate::art::interface_art::startup_load_art;
+use crate::art::interface_art::load_necessary_sprites;
 use crate::controls::button_input::button_set_default_fonts;
 use crate::controls::list_box::control_set_default_fonts;
 use crate::controls::ui_styles::ui_styles_init;
@@ -50,7 +50,7 @@ fn label_to_temp(cx: &mut UiCx<'_>, at: u32, upper: bool) {
 
 /// A font of the font table, of a size and a style (bits: 1 bold, 2
 /// italic, 4 underlined).
-fn font(cx: &UiCx<'_>, size: u32, style: u32) -> Option<DrawingFontRef> {
+fn font(cx: &UiCx<'_>, size: u32, style: u32) -> Option<FontRef> {
 	cx.ui.font_table.get(size as i32, style as i32)
 }
 
@@ -59,7 +59,7 @@ fn set_font(cx: &mut UiCx<'_>, slot: usize, size: u32, style: u32) {
 	cx.ui.fonts[slot] = font(cx, size, style);
 }
 
-fn slot_font(cx: &UiCx<'_>, slot: usize) -> Option<DrawingFontRef> {
+fn slot_font(cx: &UiCx<'_>, slot: usize) -> Option<FontRef> {
 	cx.ui.fonts[slot]
 }
 
@@ -95,7 +95,7 @@ pub fn interface_start_up(cx: &mut UiCx<'_>) {
 	label_to_temp(cx, labels::OK, true);
 	let ok = cx.es.temp_str.view().to_vec();
 	popup_set_ok_text(cx, Some(&ok));
-	startup_load_art(cx);
+	load_necessary_sprites(cx);
 	fonts_init(cx);
 }
 
@@ -110,7 +110,7 @@ pub fn fonts_init(cx: &mut UiCx<'_>) {
 	let name = cx.es.temp_str.view().to_vec();
 	let script = Scenario::resolve(&mut cx.rules(), &name, true).to_vec();
 	script_set_path(cx, Some(&script));
-	cx.ui.popup_text_flags[0] = 0xb;
+	cx.ui.popup_margin_padding = 0xb;
 	let main = cx.es.default_font;
 	control_set_default_fonts(cx, main, None, None);
 	popup_set_heading_fonts(cx, main, None, None);
@@ -149,15 +149,15 @@ pub fn fonts_init(cx: &mut UiCx<'_>) {
 	}
 	let (first, second, third) = (font(cx, 16, 0), font(cx, 16, 0), font(cx, 16, 0));
 	button_set_default_fonts(cx, second, first, third);
-	cx.ui.ui_defaults.tooltip_font = slot_font(cx, 3);
+	cx.ui.window_system.tooltip_font = slot_font(cx, 3);
 	// White, with the colour key's flag. The colours are RGB555's: the
-	// original asks jgl's IsRGB565 (slot 0xb4) for each, which answers 0
-	// (jgl's SurfaceFormat).
-	cx.ui.ui_defaults.tooltip_background = 0x80007fff;
+	// original asks `JGLSys::screen_mask` (slot 0xb4) for each, which answers 0
+	// (jgl's BufferFormat).
+	cx.ui.window_system.tooltip_background = 0x80007fff;
 	cx.es.text_back_color = 0x80000000;
 	set_font(cx, 5, 24, 0);
 	set_font(cx, 4, 20, 1);
-	cx.ui.popup_text_flags[0] = 0xf;
+	cx.ui.popup_margin_padding = 0xf;
 	font_set_default(cx.es, slot_font(cx, 8));
 	cx.ui.font_14 = font(cx, 14, 0);
 	let initial = cx.ui.window_frame_initial;

@@ -6,11 +6,11 @@
 //! block's corner and its background's, as the start-up leaves them and
 //! after the screen's fit to each of five sizes and back (`fit_city_form`);
 //! then the citizens' box of each of the save's first cities
-//! (`CityForm::place_boxes`).
+//! (`CityManagementWindow::place_boxes`).
 //! - `scenario<n>`: the scenario screen of the Scenarios folders (1) and of
 //! Conquests!' (0): its three lists' ids, names and tags, and its labels;
 //! its list box's rows, selection, preview and path after
-//! `show_screen` (which chooses the first file and loads it for its
+//! `init_list` (which chooses the first file and loads it for its
 //! description); and its paint's pixels.
 //! - `status`: the victory status's first page painted on each save, with
 //! and without the game's end, and whether its ranking scrolls.
@@ -26,7 +26,7 @@
 //! own; without CIV3_DIR the test does nothing.
 
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::WindowId;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -35,23 +35,23 @@ use crate::city::city_form_life::city_form_static_initialize;
 use crate::city::city_form_methods::luxury_list_static_initialize;
 use crate::city::governor::governor_static_initialize;
 use crate::city::saved_games::{children, load, pixels_digest, report};
-use crate::city_form::CityForm;
+use crate::city_form::CityManagementWindow;
 use crate::controls::button_input::set_class;
-use crate::controls::control_art::controls_load_art;
+use crate::controls::control_art::load_icons;
 use crate::controls::interface_start_up::fonts_init;
 use crate::controls::ui_styles::font_get;
 use crate::end_screens::VictoryScreen;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::front_end::WorldSetup;
 use crate::list_box::ListBoxBase;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::scenario_list::ScenarioScreen;
 use crate::screens::scenario_list::{ScenarioList, list_mut};
 use crate::screens::screen_fit::fit_city_form;
 use crate::screens::screen_statics as statics;
 use crate::screens::screens_start_up::centred_block_corner;
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 const CHILD_CASE: &str = "CIV3R_SCREENS_TEST_CASE";
 
@@ -126,8 +126,8 @@ fn statics(cx: &mut UiCx<'_>) {
 	statics::scenario_list_bic_initialize(cx);
 	statics::scenario_list_bix_initialize(cx);
 	statics::scenario_list_biq_initialize(cx);
-	let status = cx.ui.victory_status.id;
-	VictoryStatus::construct(cx, status);
+	let status = cx.ui.histograph_view.id;
+	HistographView::construct(cx, status);
 }
 
 /// What the game's start-up has made of the screens that the cases take by
@@ -135,13 +135,13 @@ fn statics(cx: &mut UiCx<'_>) {
 /// that they read): the main screen's window, the city screen's, the fonts
 /// and the controls' art.
 fn start_up(cx: &mut UiCx<'_>) {
-	let main = cx.ui.main_screen.id;
-	MainScreen::init(cx, main);
-	let city = cx.ui.city_form.id;
-	CityForm::init(cx, city);
+	let main = cx.ui.console.id;
+	Console::init(cx, main);
+	let city = cx.ui.city_management.id;
+	CityManagementWindow::init(cx, city);
 	fonts_init(cx);
-	controls_load_art(cx);
-	CityForm::load_art(cx, city);
+	load_icons(cx);
+	CityManagementWindow::load_resources(cx, city);
 }
 
 fn run_case(install: &Path, case: &str) {
@@ -200,9 +200,9 @@ fn scenario(cx: &mut UiCx<'_>) {
 	for scenarios in [1, 0] {
 		let id = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
 		ScenarioScreen::construct(cx, id, scenarios);
-		ScenarioScreen::load_labels(cx, id);
+		ScenarioScreen::load_text(cx, id);
 		ScenarioScreen::load_art(cx);
-		ScenarioScreen::fill_list(cx, id);
+		ScenarioScreen::load_scenarios(cx, id);
 		let tag = format!("scenario{scenarios}");
 		for (which, name) in [
 			(ScenarioList::Biq, "biq"),
@@ -224,9 +224,9 @@ fn scenario(cx: &mut UiCx<'_>) {
 			));
 		}
 		let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		Form::create(cx, id, 0, 0, w, h, None, 0, None, None, None);
-		ScenarioScreen::make_buttons(cx, id);
-		ScenarioScreen::show_screen(cx, id);
+		GraphicWindow::init(cx, id, 0, 0, w, h, None, 0, None, None, None);
+		ScenarioScreen::init_buttons(cx, id);
+		ScenarioScreen::init_list(cx, id);
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let base = cx.ui.windows.part::<ListBoxBase>(s.list.id);
 		report(&format!(
@@ -237,32 +237,32 @@ fn scenario(cx: &mut UiCx<'_>) {
 			String::from_utf8_lossy(s.path.view())
 		));
 		fill(cx, SurfaceAt::Form(id), w as u32, h as u32, 0);
-		ScenarioScreen::paint(cx, id);
+		ScenarioScreen::on_redraw(cx, id);
 		let d = pixels_digest(cx, SurfaceAt::Form(id));
 		report(&format!("{tag} paint {}", hex(d)));
-		ScenarioScreen::end_screen(cx, id);
+		ScenarioScreen::close(cx, id);
 		ScenarioScreen::destruct(cx, id);
 		cx.ui.windows.free(cx.es, id);
 	}
 }
 
 fn status(cx: &mut UiCx<'_>, save: &str) {
-	let id = cx.ui.victory_status.id;
+	let id = cx.ui.histograph_view.id;
 	for over in [0u8, 1] {
-		cx.ui.windows.part_mut::<VictoryStatus>(id).game_over = over;
-		VictoryStatus::set_up(cx, id, false);
-		let s = cx.ui.windows.part_mut::<VictoryStatus>(id);
+		cx.ui.windows.part_mut::<HistographView>(id).game_over = over;
+		HistographView::init(cx, id, false);
+		let s = cx.ui.windows.part_mut::<HistographView>(id);
 		s.game_over = over;
-		s.page = VictoryStatus::STATUS;
+		s.page = HistographView::STATUS;
 		fill(cx, SurfaceAt::Form(id), 1024, 768, 0);
-		VictoryStatus::paint(cx, id);
+		HistographView::on_redraw(cx, id);
 		let d = pixels_digest(cx, SurfaceAt::Form(id));
 		report(&format!(
 			"status {save} {over} {} scrolls {}",
 			hex(d),
 			cx.ui.victory_status_scrolls
 		));
-		VictoryStatus::reset_status(cx, id);
+		HistographView::close(cx, id);
 	}
 }
 
@@ -270,7 +270,7 @@ fn status(cx: &mut UiCx<'_>, save: &str) {
 /// constructor makes it: its form and its sprites.
 fn victory_screen(cx: &mut UiCx<'_>) -> WindowId {
 	let id = cx.ui.windows.make::<VictoryScreen>(cx.es).id;
-	Form::construct(cx, id);
+	GraphicWindow::construct(cx, id);
 	set_class(
 		cx,
 		id,
@@ -289,7 +289,7 @@ fn victory_case(cx: &mut UiCx<'_>, name: &str, kind: i32, winner: i32) {
 	let v = cx.ui.windows.part_mut::<VictoryScreen>(id);
 	v.winner = winner;
 	v.kind = kind;
-	VictoryScreen::set_up(cx, id);
+	VictoryScreen::init(cx, id);
 	let v = cx.ui.windows.part::<VictoryScreen>(id);
 	let leaders: String = v.leaders.iter().map(|p| format!("{p},")).collect();
 	report(&format!(
@@ -303,7 +303,7 @@ fn victory_case(cx: &mut UiCx<'_>, name: &str, kind: i32, winner: i32) {
 		v.last_change = t0.wrapping_sub(last_less);
 		v.next_change = t0.wrapping_add(next_more);
 		fill(cx, SurfaceAt::Form(id), 1024, 768, 0);
-		VictoryScreen::paint(cx, id);
+		VictoryScreen::on_redraw(cx, id);
 		let d = pixels_digest(cx, SurfaceAt::Form(id));
 		let v = cx.ui.windows.part::<VictoryScreen>(id);
 		report(&format!(
@@ -336,7 +336,7 @@ fn victory(cx: &mut UiCx<'_>) {
 fn world(cx: &mut UiCx<'_>) {
 	let id = cx.ui.windows.make::<WorldSetup>(cx.es).id;
 	WorldSetup::construct(cx, id);
-	Form::create(cx, id, 0, 0, 0x400, 0x300, None, 0, None, None, None);
+	GraphicWindow::init(cx, id, 0, 0, 0x400, 0x300, None, 0, None, None, None);
 	let title = font_get(cx, 0x18, 0);
 	let heading = font_get(cx, 0xe, 0);
 	let choice = font_get(cx, 0xe, 0);
@@ -366,7 +366,7 @@ fn world(cx: &mut UiCx<'_>) {
 		w.hovered = c[7];
 		fill(cx, SurfaceAt::Engine(hit.0), 0x400, 0x300, 0xff);
 		fill(cx, SurfaceAt::Form(id), 0x400, 0x300, 0);
-		WorldSetup::paint(cx, id);
+		WorldSetup::on_redraw(cx, id);
 		let d = pixels_digest(cx, SurfaceAt::Form(id));
 		let h = pixels_digest(cx, SurfaceAt::Engine(hit.0));
 		report(&format!("world {k} {} {}", hex(d), hex(h)));
@@ -378,19 +378,19 @@ fn box_text(b: &[i32; 4]) -> String {
 }
 
 fn fit(cx: &mut UiCx<'_>) {
-	let city = cx.ui.city_form.id;
+	let city = cx.ui.city_management.id;
 	let record = |cx: &mut UiCx<'_>, what: &str| {
-		let f = cx.ui.windows.part::<CityForm>(city);
+		let f = cx.ui.windows.part::<CityManagementWindow>(city);
 		let boxes = [
 			("map_box", &f.map_box),
 			("citizens_box", &f.citizens_box),
-			("unknown_687c", &f.unknown_687c),
-			("unknown_688c", &f.unknown_688c),
+			("bottom_fade_bar_box", &f.bottom_fade_bar_box),
+			("top_fade_bar_box", &f.top_fade_bar_box),
 			("improvements_box", &f.improvements_box),
-			("unknown_682c", &f.unknown_682c),
+			("luxuries_column_box", &f.luxuries_column_box),
 			("culture_box", &f.culture_box),
 			("shields_box", &f.shields_box),
-			("unknown_66dc", &f.unknown_66dc),
+			("zero_height_box", &f.zero_height_box),
 			("surplus_box", &f.surplus_box),
 			("eaten_box", &f.eaten_box),
 			("commerce_box", &f.commerce_box),
@@ -402,7 +402,7 @@ fn fit(cx: &mut UiCx<'_>) {
 			("shields_stock_box", &f.shields_stock_box),
 			("units_box", &f.units_box),
 			("pollution_box", &f.pollution_box),
-			("unknown_686c", &f.unknown_686c),
+			("lower_panel_box", &f.lower_panel_box),
 			("queue_window_box", &f.queue_window_box),
 			("previous_box", &f.previous_box),
 			("next_box", &f.next_box),
@@ -434,7 +434,7 @@ fn fit(cx: &mut UiCx<'_>) {
 			));
 		}
 		let (bx, by) = centred_block_corner(cx);
-		let (x, y) = CityForm::background_corner(cx, city);
+		let (x, y) = CityManagementWindow::background_corner(cx, city);
 		report(&format!(
 			"fit {what} corners centred_block={bx},{by} background={x},{y}"
 		));
@@ -449,7 +449,7 @@ fn fit(cx: &mut UiCx<'_>) {
 		(2560, 1440),
 	] {
 		let block_before = centred_block_corner(cx);
-		let city_before = CityForm::background_corner(cx, city);
+		let city_before = CityManagementWindow::background_corner(cx, city);
 		cx.gs.scenario.screen_width = w as i32;
 		cx.gs.scenario.screen_height = h as i32;
 		fit_city_form(cx, city, block_before, city_before, w, h);
@@ -460,18 +460,22 @@ fn fit(cx: &mut UiCx<'_>) {
 		let Some(c) = civ3_game::state::find_city(cx.gs, id) else {
 			continue;
 		};
-		cx.ui.windows.part_mut::<CityForm>(city).city = Some(c);
-		CityForm::place_boxes(cx, city);
-		let b = cx.ui.windows.part::<CityForm>(city).citizens_box;
+		cx.ui.windows.part_mut::<CityManagementWindow>(city).city = Some(c);
+		CityManagementWindow::place_boxes(cx, city);
+		let b = cx
+			.ui
+			.windows
+			.part::<CityManagementWindow>(city)
+			.citizens_box;
 		report(&format!("fit city {id} {}", box_text(&b)));
 		if id > 40 {
 			break;
 		}
 	}
-	cx.ui.windows.part_mut::<CityForm>(city).city = None;
+	cx.ui.windows.part_mut::<CityManagementWindow>(city).city = None;
 	// The screen as the other cases take it.
 	let block_before = centred_block_corner(cx);
-	let city_before = CityForm::background_corner(cx, city);
+	let city_before = CityManagementWindow::background_corner(cx, city);
 	cx.gs.scenario.screen_width = 1024;
 	cx.gs.scenario.screen_height = 768;
 	fit_city_form(cx, city, block_before, city_before, 1024, 768);

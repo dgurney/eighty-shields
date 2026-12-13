@@ -5,20 +5,20 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::terrain::Terrain;
+use civ3_game::biq::terrain::TerrainInfo;
 use civ3_game::game::clamp_int;
 use civ3_game::labels;
 use civ3_game::state::scenario;
 
 use crate::art_loader::draw_held;
-use crate::civilopedia::{CivilopediaEntry, CivilopediaMadeEntry, Entry, RecordAt};
+use crate::civilopedia::{Entry, PediaItem, PediaOwnedItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, cut_whole, draw_file, entry, form_surface, label, temp, the_civilopedia,
 	the_civilopedia_mut, window_surface,
 };
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::source_literals::{STR_CONCEPTS_LARGE, STR_CONCEPTS_SMALL, STR_NUMBER, STR_PLUS_NUMBER};
 use crate::state::UiCx;
@@ -32,7 +32,7 @@ const GRASSLAND_WITH_SHIELD: i32 = 1;
 const FRESH_WATER_LAKE: i32 = 2;
 
 /// Its name and key copied, each cut to its field.
-fn set_name_and_key(e: &mut CivilopediaEntry, name: &[u8], key: &[u8]) {
+fn set_name_and_key(e: &mut PediaItem, name: &[u8], key: &[u8]) {
 	e.name.assign(name);
 	e.name.chars[0x3f] = 0;
 	e.key.assign(key);
@@ -41,26 +41,26 @@ fn set_name_and_key(e: &mut CivilopediaEntry, name: &[u8], key: &[u8]) {
 
 /// A scenario's terrain that a made one copies, or one as constructed where
 /// the scenario has none at its index, which the original reads past.
-fn scenario_terrain(cx: &UiCx<'_>, index: u32) -> Terrain {
+fn scenario_terrain(cx: &UiCx<'_>, index: u32) -> TerrainInfo {
 	cx.gs
 		.scenario
 		.terrains
 		.as_ref()
 		.and_then(|terrains| terrains.get(index as usize))
 		.cloned()
-		.unwrap_or_else(Terrain::new)
+		.unwrap_or_else(TerrainInfo::new)
 }
 
 /// The terrain an entry's record is.
-fn terrain_of(cx: &UiCx<'_>, place: i32) -> Terrain {
+fn terrain_of(cx: &UiCx<'_>, place: i32) -> TerrainInfo {
 	match the_civilopedia(cx).entry(place).record_at() {
 		RecordAt::Terrain(own) => (**own).clone(),
 		RecordAt::Scenario(i) => scenario::terrain(cx.gs, *i).clone(),
-		_ => Terrain::new(),
+		_ => TerrainInfo::new(),
 	}
 }
 
-impl CivilopediaMadeEntry {
+impl PediaOwnedItem {
 	/// Of the TERR record's index, the entry's name the terrain's
 	/// (terrain_name); or, where `made`, an index past the scenario's, for a
 	/// record of its own: a river (0, 0 and 1 of food, shields and
@@ -70,13 +70,13 @@ impl CivilopediaMadeEntry {
 	/// constructed and no name, which the original leaves unset on the heap
 	/// (here empty).
 	pub fn terrain(cx: &mut UiCx<'_>, index: i32, made: bool) -> Entry {
-		let mut entry = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_TERRAIN_VTABLE),
-			kind: CivilopediaEntry::TERRAIN,
+		let mut entry = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_TERRAIN_VTABLE),
+			kind: PediaItem::TERRAIN,
 			record: index,
 			more_count: -1,
 			line_count: -1,
-			..CivilopediaEntry::default()
+			..PediaItem::default()
 		};
 		let record_at = if !made {
 			let t = scenario::terrain(cx.gs, index);
@@ -84,7 +84,7 @@ impl CivilopediaMadeEntry {
 			set_name_and_key(&mut entry, &name, &key);
 			RecordAt::Scenario(index)
 		} else {
-			let mut own = Box::new(Terrain::new());
+			let mut own = Box::new(TerrainInfo::new());
 			match index.wrapping_sub(cx.gs.scenario.terrain_count) {
 				RIVER => {
 					let name = label(cx, labels::RIVER).unwrap_or_default();
@@ -96,7 +96,7 @@ impl CivilopediaMadeEntry {
 				GRASSLAND_WITH_SHIELD => {
 					let name = label(cx, labels::GRASSLAND_WITH_SHIELD).unwrap_or_default();
 					set_name_and_key(&mut entry, &name, b"TERR_Grassland_with_Shield");
-					let of = scenario_terrain(cx, Terrain::GRASSLAND);
+					let of = scenario_terrain(cx, TerrainInfo::GRASSLAND);
 					own.food = clamp_int(of.food, 0, 25);
 					own.shields = clamp_int(of.shields.wrapping_add(1), 0, 25);
 					own.commerce = clamp_int(of.commerce, 0, 25);
@@ -109,7 +109,7 @@ impl CivilopediaMadeEntry {
 				FRESH_WATER_LAKE => {
 					let name = label(cx, labels::FRESH_WATER_LAKE).unwrap_or_default();
 					set_name_and_key(&mut entry, &name, b"TERR_Fresh_Water_Lake");
-					let of = scenario_terrain(cx, Terrain::COAST);
+					let of = scenario_terrain(cx, TerrainInfo::COAST);
 					own.food = clamp_int(of.food.wrapping_add(1), 0, 25);
 					own.shields = clamp_int(of.shields, 0, 25);
 					own.commerce = clamp_int(of.commerce, 0, 25);
@@ -123,17 +123,17 @@ impl CivilopediaMadeEntry {
 			}
 			RecordAt::Terrain(own)
 		};
-		Entry::CivilopediaTerrain(CivilopediaMadeEntry {
+		Entry::PediaTerrain(PediaOwnedItem {
 			entry,
 			made: u8::from(made),
 			record_at,
-			..CivilopediaMadeEntry::default()
+			..PediaOwnedItem::default()
 		})
 	}
 }
 
 impl Entry {
-	pub fn terrain_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn terrain_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let made = the_civilopedia(cx)
 			.entry(place)
@@ -158,7 +158,7 @@ impl Entry {
 			let es = &*cx.es;
 			cx.ui
 				.windows
-				.part_mut::<Form>(page.pedia)
+				.part_mut::<GraphicWindow>(page.pedia)
 				.surface
 				.set_font(es, font, None, None, None);
 		};
@@ -178,7 +178,7 @@ impl Entry {
 		};
 		let wrapped_label = |cx: &mut UiCx<'_>, offset: u32, x: i32, y: i32| {
 			let text = label(cx, offset);
-			Surface::draw_wrapped_at(cx, page.surface(), text.as_deref(), x, y, 0x1a3) as i32
+			Buffer::draw_wrapped_at(cx, page.surface(), text.as_deref(), x, y, 0x1a3) as i32
 		};
 
 		set_heading_font(cx);
@@ -272,7 +272,7 @@ impl Entry {
 		}
 	}
 
-	pub fn terrain_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn terrain_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let e = entry(cx, place);
 		let path = if e.large_picture.is_empty() {
 			STR_CONCEPTS_LARGE.get().to_vec()
@@ -283,14 +283,20 @@ impl Entry {
 		draw_file(cx, &path, target, x + 1, y + 1);
 	}
 
-	pub fn terrain_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
+	pub fn terrain_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		form: WindowId,
+	) {
 		// The picture's surface and the sprite cut of it, where the
 		// original's frame has them.
-		let mut picture = Surface::new(cx);
+		let mut picture = Buffer::new(cx);
 		let mut cut = Sprite::new();
-		// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4),
-		// which answers 0 (SurfaceFormat in jgl's surface).
-		Form::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);
+		// Green, RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4),
+		// which answers 0 (BufferFormat in jgl's surface).
+		GraphicWindow::fill_rect(cx, form, x as u32, y as u32, 0x24, 0x24, 0x800003e0);
 		picture.init(cx, 0x80, 0x80, 0, 1, 0);
 		let e = entry(cx, place);
 		let path = if e.small_picture.is_empty() {
@@ -307,8 +313,8 @@ impl Entry {
 			(y + 2) as u32,
 			None,
 		);
-		picture.release_surface(cx.es);
-		cut.release(cx.es);
+		picture.close(cx.es);
+		cut.close(cx.es);
 		cut.destruct(cx.es);
 		picture.destruct(cx);
 	}

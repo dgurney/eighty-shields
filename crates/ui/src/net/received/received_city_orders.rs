@@ -2,16 +2,18 @@
 //! production, queues and citizens (`net::received`).
 
 use civ3_game::city::{CitizenRef, City, CityRef};
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::find_city;
 
-use crate::city_form::CityForm;
-use crate::controls::window::window_refresh;
+use crate::city_form::CityManagementWindow;
+use crate::controls::window::window_redraw;
 use crate::engine::form::Window;
-use crate::net::messages::{CityCitizensMessage, ProductionMessage, QueueSetMessage};
+use crate::net::messages::{
+	CityProductionMessage, CityQueueChangeMessage, RightClickCitizenMessage,
+};
 use crate::net::received::received::player_index;
 use crate::net::received::{
-	CaptureCityMessage, ClearQueueMessage, SpaceshipChoiceMessage, spaceship_choice,
+	AcquireCityMessage, DeleteQueueAllMessage, SpaceshipPopupMessage, spaceship_choice,
 };
 use crate::state::UiCx;
 
@@ -20,10 +22,10 @@ fn citizen_of(cx: &UiCx<'_>, city: CityRef, index: i32) -> Option<CitizenRef> {
 	cx.gs.cities[city].citizens.object(index)
 }
 
-/// (0x00476d80, mp_receive_production) A city's production set where it may
+/// (0x00476d80, mp_receive_city_production) A city's production set where it may
 /// build it; the City View's list and art redrawn where it is shown, else
 /// the map.
-pub fn receive_production(cx: &mut UiCx<'_>, message: &ProductionMessage) {
+pub fn receive_city_production(cx: &mut UiCx<'_>, message: &CityProductionMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
@@ -33,26 +35,31 @@ pub fn receive_production(cx: &mut UiCx<'_>, message: &ProductionMessage) {
 	{
 		City::set_production(&mut cx.rules(), city, r#type, id, 1);
 	}
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	if Window::shown(cx, form) == 0 {
 		cx.ui.animator_mut().map_redraw = 1;
 		return;
 	}
-	let list = cx.ui.windows.part::<CityForm>(form).production_list.id;
-	crate::list_box::TaggedListBox::city_refresh(cx, list);
+	let list = cx
+		.ui
+		.windows
+		.part::<CityManagementWindow>(form)
+		.production_list
+		.id;
+	crate::list_box::ClickOnlyListBox::city_refresh(cx, list);
 	// The shown city, which the form has while it is shown.
-	if let Some(shown) = cx.ui.windows.part::<CityForm>(form).city {
+	if let Some(shown) = cx.ui.windows.part::<CityManagementWindow>(form).city {
 		let order = cx.gs.cities[shown].order;
 		if order.r#type == City::UNIT {
-			CityForm::load_unit_art(cx, form, order.id);
+			CityManagementWindow::load_unit_art(cx, form, order.id);
 		}
 	}
-	window_refresh(cx, form);
+	window_redraw(cx, form);
 }
 
-/// (0x00477500, mp_receive_queue_set) A city's queue's row set; the City
+/// (0x00477500, mp_receive_city_queue_change) A city's queue's row set; the City
 /// View told where it is shown with this machine's player's city.
-pub fn receive_queue_set(cx: &mut UiCx<'_>, message: &QueueSetMessage) {
+pub fn receive_city_queue_change(cx: &mut UiCx<'_>, message: &CityQueueChangeMessage) {
 	// The original reads the city's owner whether or not the city is found
 	// (0x00477548), through the list's null where it is not; the rewrite
 	// takes no city as no change.
@@ -63,9 +70,9 @@ pub fn receive_queue_set(cx: &mut UiCx<'_>, message: &QueueSetMessage) {
 	if i32::from(cx.gs.cities[city].owner) != cx.ui.screen_player() {
 		return;
 	}
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	if Window::shown(cx, form) != 0 {
-		CityForm::queue_changed(
+		CityManagementWindow::queue_changed(
 			cx,
 			form,
 			message.r#type,
@@ -76,21 +83,21 @@ pub fn receive_queue_set(cx: &mut UiCx<'_>, message: &QueueSetMessage) {
 	}
 }
 
-/// (0x00478350, mp_receive_city_citizens) A city's citizens changed: with
+/// (0x00478350, mp_receive_right_click_citizen) A city's citizens changed: with
 /// no citizen, a draft (no worker) or a worker made a specialist; with no
 /// worker, the citizen made of the kind; else the citizen made a
 /// specialist and the worker's tile taken over by it.
-pub fn receive_city_citizens(cx: &mut UiCx<'_>, message: &CityCitizensMessage) {
+pub fn receive_right_click_citizen(cx: &mut UiCx<'_>, message: &RightClickCitizenMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
 	let kind = message.specialist;
 	if message.citizen == -1 {
 		if message.worker == -1 {
-			City::draft(&mut cx.rules(), city);
+			City::draft_citizen(&mut cx.rules(), city);
 		} else {
 			let z = citizen_of(cx, city, message.worker);
-			City::make_specialist(cx.gs, city, z, kind);
+			City::promote_to_specialist(cx.gs, city, z, kind);
 		}
 		return;
 	}
@@ -105,7 +112,7 @@ pub fn receive_city_citizens(cx: &mut UiCx<'_>, message: &CityCitizensMessage) {
 		if kind != cx.gs.scenario.default_citizen {
 			cx.gs.citizens[z].mood = 4;
 		}
-		City::recompute_food_and_yields(cx.gs, city);
+		City::base_compute(cx.gs, city);
 		return;
 	}
 	let (Some(z), Some(other)) = (
@@ -115,15 +122,15 @@ pub fn receive_city_citizens(cx: &mut UiCx<'_>, message: &CityCitizensMessage) {
 		return;
 	};
 	let tile = i32::from(cx.gs.citizens[z].tile);
-	City::stop_working_tile(cx.gs, city, tile);
-	City::make_specialist(cx.gs, city, Some(z), message.specialist);
+	City::remove_working_tile(cx.gs, city, tile);
+	City::promote_to_specialist(cx.gs, city, Some(z), message.specialist);
 	let other_tile = i32::from(cx.gs.citizens[other].tile);
-	City::stop_working_tile(cx.gs, city, other_tile);
-	City::start_working_tile(cx.gs, city, tile);
+	City::remove_working_tile(cx.gs, city, other_tile);
+	City::add_working_tile(cx.gs, city, tile);
 }
 
-/// (0x00478c00, mp_receive_clear_queue) A city's queue emptied.
-pub fn receive_clear_queue(cx: &mut UiCx<'_>, message: &ClearQueueMessage) {
+/// (0x00478c00, mp_receive_delete_queue_all) A city's queue emptied.
+pub fn receive_delete_queue_all(cx: &mut UiCx<'_>, message: &DeleteQueueAllMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
@@ -132,10 +139,10 @@ pub fn receive_clear_queue(cx: &mut UiCx<'_>, message: &ClearQueueMessage) {
 	}
 }
 
-/// (0x0047a230, mp_receive_spaceship_choice) A choice of the spaceship
+/// (0x0047a230, mp_receive_spaceship_popup) A choice of the spaceship
 /// screen: the city shown, or the part built in it now, next or last,
 /// taken from the other city's queue or production.
-pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMessage) {
+pub fn receive_spaceship_popup(cx: &mut UiCx<'_>, message: &SpaceshipPopupMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
@@ -145,9 +152,9 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 			return;
 		}
 		let spaceship = cx.ui.spaceship_screen.id;
-		crate::advisor_spaceship::Spaceship::close_screen(cx, spaceship);
-		let screen = cx.ui.main_screen.id;
-		Window::show(cx, screen);
+		crate::advisor_spaceship::SpaceShipView::close_screen(cx, spaceship);
+		let screen = cx.ui.console.id;
+		Window::set_default_focus(cx, screen);
 		City::zoom_to(&mut cx.rules(), city, 0);
 		return;
 	}
@@ -180,7 +187,7 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 		if entry != 0 {
 			cx.gs.cities[other].queue_set(City::IMPROVEMENT, part, entry - 1, 0);
 		} else if !City::next_in_queue(&mut cx.rules(), other) {
-			City::ai_set_production(&mut cx.rules(), other, false);
+			City::ai_base_reset(&mut cx.rules(), other, false);
 			if choice != spaceship_choice::BUILD_LAST {
 				build(cx);
 				return;
@@ -190,13 +197,13 @@ pub fn receive_spaceship_choice(cx: &mut UiCx<'_>, message: &SpaceshipChoiceMess
 	build(cx);
 }
 
-/// (0x0047a530, mp_receive_capture_city) A city that converts captured by
+/// (0x0047a530, mp_receive_acquire_city) A city that converts captured by
 /// the player.
-pub fn receive_capture_city(cx: &mut UiCx<'_>, message: &CaptureCityMessage) {
+pub fn receive_acquire_city(cx: &mut UiCx<'_>, message: &AcquireCityMessage) {
 	let Some(city) = find_city(cx.gs, message.city) else {
 		return;
 	};
 	if let Some(player) = player_index(message.player) {
-		Player::do_capture_city(&mut cx.rules(), player, city, false, true);
+		Leader::do_post_acquire_city(&mut cx.rules(), player, city, false, true);
 	}
 }

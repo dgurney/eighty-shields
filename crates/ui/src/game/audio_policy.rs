@@ -6,11 +6,13 @@
 //! music, the channels the preferences turn off, and the window hooks'
 //! sounds cleared.
 
+use crate::engine::auto_sound::event;
 use civ3_base::literals::Text;
-use civ3_engine::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy, SoundWave};
-use civ3_game::audio_policy::{interface_sound_load, main_menu_music};
+use civ3_engine::audio::{Sound, SoundDevice, SoundDevicePlace, SoundProxy, Wave};
+use civ3_game::audio_policy::{apply_mixer_volumes, interface_sound_load};
+use civ3_game::game::Game;
 use civ3_game::scenario::Scenario;
-use civ3_game::state::PopupChoicesHook;
+use civ3_game::state::DialogsHook;
 use civ3_io::config::MenuMusic;
 
 use crate::engine::window_state::SystemHook;
@@ -88,10 +90,10 @@ pub fn reload_menu_music(cx: &mut UiCx<'_>) {
 		return;
 	}
 	let should_play = SoundProxy::wave_is_playing(cx.es, menu_music) != 0
-		|| (cx.ui.main_menu_shown != 0 && cx.gs.game.preferences & 8 != 0);
+		|| (cx.ui.main_menu_shown != 0 && cx.gs.game.preferences & Game::MUSIC_ON != 0);
 	SoundProxy::stop(cx.es, menu_music);
 	Sound::destruct(cx.es, menu_music);
-	cx.es.sounds[menu_music] = Sound::Proxy(SoundWave::new());
+	cx.es.sounds[menu_music] = Sound::Proxy(Wave::new());
 	SoundProxy::wave_open(cx.es, menu_music, Some(path), 0x506);
 	SoundDevice::mixer_add(cx.es, SoundDevicePlace::Wave, 0, Some(menu_music));
 	if should_play {
@@ -118,9 +120,6 @@ const SOUND_EVENT_DEFAULTS: [u8; 0x118] = {
 	table
 };
 
-/// The window hooks' event whose sound the set-up keeps.
-const KEPT_EVENT_HOOK: usize = 14;
-
 /// The sound set up: the popups' hook of their choices' sounds and the
 /// sounds' defaults, the window system's hooks (`SystemHook`: the debug
 /// trace after a key, the OK click's and the button hover's sounds), the
@@ -130,13 +129,13 @@ const KEPT_EVENT_HOOK: usize = 14;
 /// effects and channel 0 (the music) without their music, and the window
 /// hooks' sounds cleared but event 14's. 0.
 pub fn sound_set_up(cx: &mut UiCx<'_>) {
-	cx.gs.popup_choices_hook = Some(PopupChoicesHook::UnitSoundEvent);
+	cx.gs.popup_choices_hook = Some(DialogsHook::UnitSoundEvent);
 	cx.gs.popup_choices_shown.0 = SOUND_EVENT_DEFAULTS;
-	let ui = &mut cx.ui.ui_defaults;
-	ui.after_key = Some(SystemHook::DebugTrace);
-	ui.ok_click = Some(SystemHook::OkClickSoundPlay);
-	ui.button_hover = Some(SystemHook::ButtonHoverSoundPlay);
-	main_menu_music(&mut cx.rules());
+	let ui = &mut cx.ui.window_system;
+	ui.global_input_hook = Some(SystemHook::DebugTrace);
+	ui.global_ok_hook = Some(SystemHook::OkClickSoundPlay);
+	ui.global_passover_hook = Some(SystemHook::ButtonHoverSoundPlay);
+	apply_mixer_volumes(&mut cx.rules());
 	interface_sound_load(&mut cx.rules());
 	let wave = SoundDevicePlace::Wave;
 	let menu = match civ3_io::config::current().menu_music {
@@ -156,19 +155,19 @@ pub fn sound_set_up(cx: &mut UiCx<'_>) {
 	SoundProxy::wave_open(cx.es, credits_music, Some(&credits), 0x506);
 	SoundDevice::mixer_add(cx.es, wave, 0, Some(credits_music));
 	let preferences = cx.gs.game.preferences;
-	if preferences & 4 == 0 {
+	if preferences & Game::SOUND_FX_ON == 0 {
 		SoundDevice::mixer_disable(cx.es, wave, 1);
 	}
-	if preferences & 8 == 0 {
-		cx.es.sound_wave_manager.channels[0].enabled = 0;
+	if preferences & Game::MUSIC_ON == 0 {
+		cx.es.wave_device.channels[0].enabled = 0;
 	}
-	let hooks = &mut cx.ui.window_hook_defaults;
-	hooks.hook8 = 0;
-	hooks.closed_hook = None;
-	hooks.opened_hook = None;
-	hooks.hook4 = 0;
+	let hooks = &mut cx.ui.auto_sound_defaults;
+	hooks.moving_hook = 0;
+	hooks.hide_hook = None;
+	hooks.show_hook = None;
+	hooks.move_hook = 0;
 	for (k, hook) in hooks.event_hooks.iter_mut().enumerate() {
-		if k != KEPT_EVENT_HOOK {
+		if k != event::MOUSE_OVER {
 			*hook = None;
 		}
 	}

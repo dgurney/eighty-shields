@@ -87,7 +87,7 @@ fn fill_name(
 	item: Handle<NameItem>,
 	arena: Option<ArenaRef>,
 	name: Option<&[u8]>,
-	unknown_20: Word,
+	pending_metadata: Word,
 	tag: u32,
 ) {
 	if let Some(name) = name {
@@ -99,11 +99,11 @@ fn fill_name(
 		}
 		es.name_items[item].name = Some(name.to_vec());
 	}
-	let Word::Integer(unknown_8) = unknown_20 else {
-		unreachable!("a name list's unknown_20 is a number")
+	let Word::Integer(metadata) = pending_metadata else {
+		unreachable!("a name list's pending metadata is a number")
 	};
 	let item = &mut es.name_items[item];
-	item.unknown_8 = unknown_8;
+	item.metadata = metadata;
 	item.tag = tag;
 }
 
@@ -215,18 +215,18 @@ impl NameList {
 		es.name_items[item].name.as_deref()
 	}
 
-	/// An item of `name`, `id`, `unknown_20` and `tag` added, as the staged
+	/// An item of `name`, `id`, `metadata`, and `tag` added, as the staged
 	/// fields take it: add's result. Inlined in the original.
 	pub fn add_named(
 		&mut self,
 		es: &mut EngineState,
 		name: &[u8],
 		id: i32,
-		unknown_20: u32,
+		metadata: u32,
 		tag: u32,
 	) {
 		self.name = Some(name.to_vec());
-		self.unknown_20 = Word::Integer(unknown_20);
+		self.pending_metadata = Word::Integer(metadata);
 		self.tag = tag;
 		self.add(es, id);
 	}
@@ -268,10 +268,10 @@ impl NameList {
 	}
 
 	pub fn add(&mut self, es: &mut EngineState, id: i32) {
-		let (arena, unknown_20, tag) = (self.list.arena, self.unknown_20, self.tag);
+		let (arena, pending_metadata, tag) = (self.list.arena, self.pending_metadata, self.tag);
 		let name = self.name.clone();
 		list_template::add(es, &mut self.list, id as u32, |es, item| {
-			fill_name(es, item, arena, name.as_deref(), unknown_20, tag)
+			fill_name(es, item, arena, name.as_deref(), pending_metadata, tag)
 		});
 	}
 
@@ -286,7 +286,7 @@ impl NameList {
 		tag: u32,
 	) {
 		self.name = Some(text.to_vec());
-		self.unknown_20 = Word::Integer(metadata);
+		self.pending_metadata = Word::Integer(metadata);
 		self.tag = tag;
 		self.add(es, id);
 		let count = self.list.count;
@@ -372,7 +372,7 @@ mod tests {
 			"next: {} {} {} {}",
 			list.list.index,
 			shown(item.name.as_deref()),
-			item.unknown_8,
+			item.metadata,
 			item.tag
 		)
 		.unwrap();

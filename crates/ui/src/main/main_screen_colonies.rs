@@ -4,23 +4,23 @@
 use civ3_base::FixedString;
 use civ3_base::literals::source as literals;
 use civ3_engine::graphics::drawing::{as_holder, jgl_and_global};
-use civ3_engine::pcx::{Clip, Surface};
+use civ3_engine::pcx::{Buffer, Clip};
 use civ3_engine::regions::WindowId;
-use civ3_game::map::Map;
-use civ3_game::player::Player;
+use civ3_game::map::Civ3World;
+use civ3_game::player::Leader;
 use civ3_game::state::scenario;
-use civ3_jgl::surface::Surface as JglSurface;
+use civ3_jgl::surface::JglBuffer;
 
 use crate::engine::form::{SurfaceAt, Window};
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::main::main_screen::label_at;
 use crate::main::main_screen_city_site::lines_on;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::map::map_renderer::with_resource_sprite;
 use crate::state::UiCx;
 
-/// Text label offset and RGB555 box colors (the original queries IsRGB565,
+/// Text label offset and RGB555 box colors (the original queries `JGLSys::screen_mask`,
 /// which returns 0).
 const COLONY_LABEL: u32 = 0xacc;
 const NAME_BACK: u32 = 0x8000_0000;
@@ -30,11 +30,11 @@ const GOOD_RECORD: u32 = 0x444f_4f47;
 /// The pixels of `rect` on `dest` mixed with `color`, where it has a jgl
 /// surface.
 fn fill(cx: &mut UiCx<'_>, dest: SurfaceAt, rect: &Clip, color: u32, percent: i32) {
-	let Some(jgl) = dest.get(cx).jgl_surface else {
+	let Some(jgl) = dest.get(cx).jgl_buffer else {
 		return;
 	};
 	let (state, mut global) = jgl_and_global(cx.es);
-	JglSurface::tint(
+	JglBuffer::tint(
 		state,
 		jgl,
 		Some(rect),
@@ -45,17 +45,17 @@ fn fill(cx: &mut UiCx<'_>, dest: SurfaceAt, rect: &Clip, color: u32, percent: i3
 }
 
 fn style(cx: &mut UiCx<'_>, dest: SurfaceAt) {
-	dest.get(cx).set_style0(0x80007fff, 0xffffffff, 2, 2);
+	dest.get(cx).set_text_color(0x80007fff, 0xffffffff, 2, 2);
 }
 
-impl MainScreen {
+impl Console {
 	/// The colonies' labels drawn on `surface`, the map's, as the map
 	/// renderer draws it (0x004e48d0), unless the advisors are shown: of
 	/// each tile with a colony, a box of its owner's name ("Colony, " and
 	/// its formal name) over a band of its colour, a band of its tile's
 	/// resource where the owner knows its tech, framed, and a flag of the
 	/// owner's colour with the resource's icon, shaded and plain.
-	pub fn draw_colony_labels(cx: &mut UiCx<'_>, id: WindowId, surface: SurfaceAt) {
+	pub fn draw_colony_info(cx: &mut UiCx<'_>, id: WindowId, surface: SurfaceAt) {
 		let advisors = cx.ui.advisors.id;
 		if Window::shown(cx, advisors) != 0 {
 			return;
@@ -63,12 +63,12 @@ impl MainScreen {
 		let dest = surface;
 		lines_on(cx, dest);
 		let gl = &mut cx.es.opengl_renderer;
-		gl.set_opacity(0xff);
-		gl.set_color(0x8000_0000);
+		gl.set_line_alpha(0xff);
+		gl.set_line_color(0x8000_0000);
 		gl.set_line_width(1);
 		let has_tech = |cx: &UiCx<'_>, owner: i32, good: i32| {
 			let tech = scenario::resource(cx.gs, good).required_tech;
-			Player::has_tech(cx.gs, owner, tech)
+			Leader::has_tech(cx.gs, owner, tech)
 		};
 		let tile = |cx: &UiCx<'_>, i: i32| cx.gs.scenario.map.tile(cx.gs, i);
 		let count = i32::from(cx.gs.scenario.map.tile_count);
@@ -76,17 +76,17 @@ impl MainScreen {
 			if !cx.gs.tiles[tile(cx, i)].has_colony() {
 				continue;
 			}
-			let city_font = cx.ui.windows.part::<MainScreen>(id).city_font;
+			let city_font = cx.ui.windows.part::<Console>(id).city_font;
 			cx.with_surface(dest, |calls, s| {
 				s.set_font(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					city_font,
 					None,
 					None,
 					None,
 				)
 			});
-			let building = i32::from(cx.gs.tiles[tile(cx, i)].building());
+			let building = i32::from(cx.gs.tiles[tile(cx, i)].satellite_index());
 			let Some(colony) = cx.gs.colony_list.object(building) else {
 				continue;
 			};
@@ -97,7 +97,7 @@ impl MainScreen {
 			let building = &cx.gs.map_buildings[colony];
 			let owner = i32::from(building.owner());
 			let (colony_x, colony_y) = (i32::from(building.x()), i32::from(building.y()));
-			let formal = Player::civ_formal_name(&mut cx.rules(), owner);
+			let formal = Leader::civ_formal_name(&mut cx.rules(), owner);
 			owner_text.append(&formal);
 			// Resource at colony tile (16-bit coordinate indexing matches the
 			// original).
@@ -113,20 +113,20 @@ impl MainScreen {
 				let name = scenario::resource(cx.gs, good).name.view().to_vec();
 				good_text.append(&name);
 			}
-			let screen = cx.ui.main_screen.id;
-			let (px, py) = MainScreen::tile_to_point(cx, screen, colony_x, colony_y);
+			let screen = cx.ui.console.id;
+			let (px, py) = Console::tile_to_point(cx, screen, colony_x, colony_y);
 			let top = py + 10;
-			let owner_width = Surface::text_width(cx, dest, Some(owner_text.view())) as i32;
-			let good_width = Surface::text_width(cx, dest, Some(good_text.view())) as i32;
+			let owner_width = Buffer::text_width(cx, dest, Some(owner_text.view())) as i32;
+			let good_width = Buffer::text_width(cx, dest, Some(good_text.view())) as i32;
 			let wider = if good_width > owner_width {
 				&good_text
 			} else {
 				&owner_text
 			};
-			let half = Surface::text_width(cx, dest, Some(wider.view())) as i32 / 2;
+			let half = Buffer::text_width(cx, dest, Some(wider.view())) as i32 / 2;
 			let x = px;
 			// Tile width and vertical box offset (7/16 of tile height).
-			let zoom = cx.gs.scenario.map.zoomed(cx.gs);
+			let zoom = cx.gs.scenario.map.is_zoomed(cx.gs);
 			let width = if zoom { 0x40 } else { 0x80 };
 			let below = ((if zoom { 0x20 } else { 0x40 }) / 4 * 7) / 2;
 			let edge = |left: bool| if left { -half - 0x1c } else { half + 5 };
@@ -149,9 +149,9 @@ impl MainScreen {
 			style(cx, dest);
 			fill(cx, dest, &name_box, NAME_BACK, 0x32);
 			let length = owner_text.size() as i32;
-			Surface::draw_text_in_rect(cx, dest, owner_text.view(), &mut name_box, length);
+			Buffer::draw_text_in_rect(cx, dest, owner_text.view(), &mut name_box, length);
 			let owner_band = place(-half - 4, half + 4, 0xa, 0xb);
-			let color = Player::color(&mut cx.rules(), owner);
+			let color = Leader::text_dark_color(&mut cx.rules(), owner);
 			fill(cx, dest, &owner_band, color, 0x19);
 			let mut good_band = place(-half - 4, half + 4, 0xb, 0x15);
 			fill(cx, dest, &good_band, 0x8000_24a5, 0x19);
@@ -160,27 +160,27 @@ impl MainScreen {
 				&& has_tech(cx, owner, good)
 			{
 				let length = good_text.size() as i32;
-				Surface::draw_text_in_rect(cx, dest, good_text.view(), &mut good_band, length);
+				Buffer::draw_text_in_rect(cx, dest, good_text.view(), &mut good_band, length);
 			}
 			let flag_box = place(-half - 0x1c, -half - 4, 0, 0x15);
-			let color = Player::color(&mut cx.rules(), owner);
+			let color = Leader::text_dark_color(&mut cx.rules(), owner);
 			fill(cx, dest, &flag_box, color, 0x19);
 			let Some(good) = good.filter(|&good| has_tech(cx, owner, good)) else {
 				continue;
 			};
 			let mut record_slot = None;
-			Map::scenario_record(cx.gs, GOOD_RECORD, good, Some(&mut record_slot));
+			Civ3World::query_scenario_data(cx.gs, GOOD_RECORD, good, Some(&mut record_slot));
 			let Some(record) = record_slot else {
 				continue;
 			};
 			let (fx, fy) = (flag_box.left, flag_box.top);
 			let icon = scenario::resource(cx.gs, record).icon;
-			let own = SurfaceAt::Form(cx.ui.main_screen.id);
+			let own = SurfaceAt::Form(cx.ui.console.id);
 			let shade = cx.es.resource_shade.clone().unwrap_or_default();
 			with_resource_sprite(cx, icon, true, |cx, sprite| {
 				cx.with_surface(own, |calls, surface| {
-					sprite.draw_shaded_scaled(
-						civ3_engine::pcx::SurfaceOwner::es(calls),
+					sprite.draw_multi_table_dest_scaled(
+						civ3_engine::pcx::BufferOwner::es(calls),
 						Some(surface),
 						fx as u32,
 						fy as u32,

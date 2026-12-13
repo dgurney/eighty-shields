@@ -8,7 +8,7 @@ use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
 
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 /// Text\labels.txt's #LABELS that the screen shows, by their byte offset in
 /// the labels' table.
@@ -133,7 +133,7 @@ pub const CAPTURE_POINTS: u32 = 0x24000;
 /// The wonder flag of the United Nations, whose builder the diplomatic row
 /// names.
 pub const UNITED_NATIONS: u32 = 0x2000;
-// Game::unknown_340, the setup's victory conditions: the cities a player
+// Game::victory_conditions, the setup's victory conditions: the cities a player
 // may lose, the culture of a city's victory, the domination's percentages
 // of the land and of the population.
 pub const CITIES_TO_LOSE: usize = 0;
@@ -176,7 +176,7 @@ pub fn shown(cx: &mut UiCx<'_>, id: WindowId, p: i32) -> bool {
 		return true;
 	}
 	let sp = cx.ui.screen_player();
-	cx.ui.windows.part::<VictoryStatus>(id).game_over != 0
+	cx.ui.windows.part::<HistographView>(id).game_over != 0
 		|| p == sp
 		|| cx.gs.players[sp as usize].contact[p as usize] & 1 != 0
 }

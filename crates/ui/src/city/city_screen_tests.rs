@@ -2,14 +2,14 @@
 //! readable lines in `city_screen_tests/expected.txt` (with game and CRT RNGs
 //! seeded to 1):
 //!
-//! - `orders`: `CityForm::order_text` of each unit type the city can build
+//! - `orders`: `CityManagementWindow::production_string` of each unit type the city can build
 //! (City::can_build_unit, leaving out the upgradable) and each improvement
 //! it can build, with its stored and its own figures, the screen's "turn"
 //! and "turns" labels being those words.
-//! - `places`: `CityForm::citizen_place` of each of its citizens.
-//! - `centers`: the citizens' box after `CityForm::center`, the background
+//! - `places`: `CityManagementWindow::citizen_place` of each of its citizens.
+//! - `centers`: the citizens' box after `CityManagementWindow::center`, the background
 //! 1024 by 768.
-//! - `rows`: `CityForm::unit_row_at` across and around a units' box of six
+//! - `rows`: `CityManagementWindow::unit_row_at` across and around a units' box of six
 //! rows.
 //! - `reads`: the governor's settings after `Governor::read_city`, with its
 //! hover and its buttons' sprites.
@@ -40,24 +40,23 @@ use civ3_game::state::find_city;
 use crate::city::city_form_life::city_form_static_initialize;
 use crate::city::city_form_methods::luxury_list_static_initialize;
 use crate::city::governor::governor_static_initialize;
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::UiRect;
-use civ3_engine::sprites::shade_tables_make;
+use civ3_engine::sprites::load_civ3_color_tables;
 use civ3_game::scenario::Scenario;
 
 use crate::art::interface_art::{
-	cities_load_art, cities_load_icons, domestic_load_aux_icon, improvement_art_load,
-	units_load_art,
+	load_advisor_icons, load_building_icons, load_city_art, load_espionage_icons, load_unit_icons,
 };
 use crate::art::scenario_art::{CitizenArts, unit_art_load_palettes};
 use crate::city::saved_games::{children, load, pixels_digest, report};
 use crate::city::tile_yields::draw_tile_yields;
-use crate::city_form::CityForm;
+use crate::city_form::CityManagementWindow;
 use crate::controls::interface_start_up::fonts_init;
 use crate::engine::form::SurfaceAt;
 use crate::governor::Governor;
 use crate::list_box::ListBoxBase;
-use crate::map::map_renderer::load_images;
+use crate::map::map_renderer::load_sprites;
 use crate::state::UiCx;
 
 /// Saves compared, in expected-output order.
@@ -149,14 +148,19 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 	cx.es.rand.srand(1);
 	let me = crate::city::city_form_methods::screen_player(cx);
 	let mut cx = cx.reborrow();
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	let governor = cx.ui.governor.id;
 	{
-		let f = cx.ui.windows.part_mut::<CityForm>(form);
-		f.section_labels[CityForm::TURN_LABEL] = Some(b"turn".to_vec());
-		f.section_labels[CityForm::TURNS_LABEL] = Some(b"turns".to_vec());
+		let f = cx.ui.windows.part_mut::<CityManagementWindow>(form);
+		f.section_labels[CityManagementWindow::TURN_LABEL] = Some(b"turn".to_vec());
+		f.section_labels[CityManagementWindow::TURNS_LABEL] = Some(b"turns".to_vec());
 	}
-	let background = cx.ui.windows.part::<CityForm>(form).background.0;
+	let background = cx
+		.ui
+		.windows
+		.part::<CityManagementWindow>(form)
+		.background
+		.0;
 	cx.es.sprites[background].width = 1024;
 	cx.es.sprites[background].height = 768;
 
@@ -167,11 +171,12 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 	let mut id = 0;
 	while id <= cx.gs.city_list.last {
 		if let Some(city) = find_city(cx.gs, id) {
-			cx.ui.windows.part_mut::<CityForm>(form).city = Some(city);
+			cx.ui.windows.part_mut::<CityManagementWindow>(form).city = Some(city);
 			let cid = format!("c{id}");
 			let mut order = |cx: &mut UiCx<'_>, what: String, order: i32, r#type: i32| {
 				for stored in [true, false] {
-					let text = CityForm::order_text(cx, form, order, stored, r#type);
+					let text =
+						CityManagementWindow::production_string(cx, form, order, stored, r#type);
 					let mut line = format!("{cid} {what} s{} ", u8::from(stored)).into_bytes();
 					line.extend_from_slice(text.as_deref().unwrap_or(b"--"));
 					orders.line(line);
@@ -189,18 +194,25 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 			}
 			for k in 0..=cx.gs.cities[city].citizens.last {
 				if let Some(z) = cx.gs.cities[city].citizens.object(k) {
-					let place = CityForm::citizen_place(&cx, form, z).unwrap_or(-1);
+					let place = CityManagementWindow::citizen_place(&cx, form, z).unwrap_or(-1);
 					places.line(format!("{cid} z{k} {place}"));
 				}
 			}
-			CityForm::center(&mut cx, form);
-			let b = cx.ui.windows.part::<CityForm>(form).citizens_box;
+			CityManagementWindow::center(&mut cx, form);
+			let b = cx
+				.ui
+				.windows
+				.part::<CityManagementWindow>(form)
+				.citizens_box;
 			centers.line(format!("{cid} {} {} {} {}", b[0], b[1], b[2], b[3]));
-			cx.ui.windows.part_mut::<CityForm>(form).units_box = [100, 600, 100 + 0x20 * 6, 640];
+			cx.ui
+				.windows
+				.part_mut::<CityManagementWindow>(form)
+				.units_box = [100, 600, 100 + 0x20 * 6, 640];
 			let mut line = cid.clone();
 			for y in [599, 600, 620, 639, 640] {
 				for x in (96..=100 + 0x20 * 7).step_by(3) {
-					let row = CityForm::unit_row_at(&mut cx, form, x, y).unwrap_or(-1);
+					let row = CityManagementWindow::unit_row_at(&mut cx, form, x, y).unwrap_or(-1);
 					line += &format!(" {row}");
 				}
 			}
@@ -333,15 +345,15 @@ const YIELD_TILES: [(i32, i32); 9] = [
 /// surface's pixels after each.
 fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 	let city = cx.gs.city_list.object(slot)?;
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	let at = SurfaceAt::Form(form);
-	cx.ui.windows.part_mut::<CityForm>(form).city = Some(city);
-	CityForm::center(cx, form);
+	cx.ui.windows.part_mut::<CityManagementWindow>(form).city = Some(city);
+	CityManagementWindow::center(cx, form);
 	let clear = |cx: &mut UiCx<'_>| {
 		cx.with_surface(at, |calls, s| s.fill(calls.es(), 0, 0, 0x400, 0x300, 0));
 	};
 	clear(cx);
-	CityForm::draw_luxuries(cx, form);
+	CityManagementWindow::draw_luxuries(cx, form);
 	let luxuries = pixels_digest(cx, at);
 	clear(cx);
 	let food = UiRect {
@@ -350,14 +362,14 @@ fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 		right: 400,
 		bottom: 160,
 	};
-	CityForm::draw_stock(cx, form, 6, &food, 10, 2, 7 + 5 * slot, -1);
+	CityManagementWindow::draw_box(cx, form, 6, &food, 10, 2, 7 + 5 * slot, -1);
 	let shields = UiRect {
 		left: 100,
 		top: 300,
 		right: 400,
 		bottom: 380,
 	};
-	CityForm::draw_stock(cx, form, 4, &shields, 12, 3, 20 + 3 * slot, 30);
+	CityManagementWindow::draw_box(cx, form, 4, &shields, 12, 3, 20 + 3 * slot, 30);
 	let stocks = pixels_digest(cx, at);
 	clear(cx);
 	let (x, y, owner) = {
@@ -380,10 +392,10 @@ fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 		(o.r#type, o.id)
 	};
 	if r#type == City::UNIT {
-		CityForm::load_unit_animation(cx, form);
-		CityForm::draw_production_art(cx, r#type, id, Some(form));
+		CityManagementWindow::load_unit_animation(cx, form);
+		CityManagementWindow::draw_production_unit(cx, r#type, id, Some(form));
 	} else if r#type == City::IMPROVEMENT {
-		CityForm::draw_production_art(cx, r#type, id, Some(form));
+		CityManagementWindow::draw_production_unit(cx, r#type, id, Some(form));
 	}
 	let art = pixels_digest(cx, at);
 	Some(format!(
@@ -417,17 +429,17 @@ fn draw_save(install: &Path, save: &str, count: i32) -> Vec<String> {
 	unit_art_load_palettes(&mut cx);
 	let path = Scenario::resolve(&mut cx.rules(), b"Art\\ExplosionPalette.pcx", true).to_vec();
 	let mut tables = cx.gs.scenario.explosion_palette.take();
-	shade_tables_make(&mut cx, &mut tables, &path);
+	load_civ3_color_tables(&mut cx, &mut tables, &path);
 	cx.gs.scenario.explosion_palette = tables;
-	cities_load_art(&mut cx);
-	domestic_load_aux_icon(&mut cx);
-	cities_load_icons(&mut cx);
-	improvement_art_load(&mut cx, None);
-	load_images(&mut cx);
-	units_load_art(&mut cx);
-	CitizenArts::load(&mut cx);
-	let form = cx.ui.city_form.id;
-	CityForm::load_art(&mut cx, form);
+	load_city_art(&mut cx);
+	load_advisor_icons(&mut cx);
+	load_espionage_icons(&mut cx);
+	load_building_icons(&mut cx, None);
+	load_sprites(&mut cx);
+	load_unit_icons(&mut cx);
+	CitizenArts::load_resources(&mut cx);
+	let form = cx.ui.city_management.id;
+	CityManagementWindow::load_resources(&mut cx, form);
 	// The form's surface, of the screen's size and bits, in the window's
 	// making's place.
 	cx.with_surface(SurfaceAt::Form(form), |calls, s| {

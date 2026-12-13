@@ -1,77 +1,79 @@
 //! The windows' virtual calls: one function per virtual slot of `Window`, of
-//! a form's `Surface`, of a window's list part, and of the classes that add
-//! slots (`Advisor`, `DiplomacyForm`, `ListBox`, `Popup`). Each matches the
+//! a form's `Buffer`, of a window's list part, and of the classes that add
+//! slots (`AdvisorChild`, `DiplomacyWindow`, `ListBox`, `BasePopup`). Each matches the
 //! window's class and calls the definition that the class's original vtable
 //! holds in the slot: the class's own, or the nearest base's. A definition is
 //! an associated function of its class's data struct
-//! (`MainScreen::paint(cx, id)`), in the module that defines it, so calling
-//! it by name is the original's qualified call (`Form::paint()`) and
-//! calling the slot here is the virtual one (`window->paint()`).
+//! (`Console::on_redraw(cx, id)`), in the module that defines it, so calling
+//! it by name is the original's qualified call (`GraphicWindow::paint()`) and
+//! calling the slot here is the virtual one (`window->on_redraw()`).
 //!
 //! A class's override is written in the class's module and routed here, in
 //! the slot's match, to the classes whose vtables hold it.
 
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_demographics::Demographics;
 use crate::advisor_domestic::DomesticAdvisor;
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_science::ScienceAdvisor;
-use crate::advisor_spaceship::Spaceship;
+use crate::advisor_soren::SorenAdvisor;
+use crate::advisor_spaceship::SpaceShipView;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::TechTree;
-use crate::advisor_wonders::WondersScreen;
-use crate::advisors_form::AdvisorsForm;
-use crate::aerial_view::AerialView;
+use crate::advisor_tree::TechChooser;
+use crate::advisor_wonders::WonderWindow;
+use crate::advisors_form::AdvisorWindow;
+use crate::aerial_view::CityView;
 use crate::check_box::CheckBox;
-use crate::choice_grid::ChoiceGrid;
-use crate::city_form::{CityForm, CityList, CityProductionButton, ImprovementsList};
+use crate::choice_grid::SpriteBox;
+use crate::city_form::{
+	CityManagementWindow, CityWindowListBox, ImprovementList, ProductionButton,
+};
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
-use crate::controls::{Button, Control};
+use crate::context_menu::PullDown;
+use crate::controls::{BaseButton, FlatButton};
 use crate::credits::Credits;
-use crate::diplomacy_form::DiplomacyForm;
-use crate::drop_list::DropList;
+use crate::diplomacy_form::DiplomacyWindow;
+use crate::drop_list::ComboBoxListBox;
+use crate::edit_group::EditGroup;
 use crate::end_screens::{RankView, VictoryScreen};
-use crate::engine::form::{Form, ModalPoll, SurfaceAt, Window};
-use crate::engine::window::{DebugWindow, ProgressWindow};
+use crate::engine::form::{GraphicWindow, ModalPoll, SurfaceAt, Window};
+use crate::engine::window::{MultiDebug, ProgressBar};
 use crate::era_splash::EraSplash;
-use crate::file_window::FileWindow;
+use crate::file_window::AlphaSave;
 use crate::front_end::WorldSetup;
-use crate::game_menu::GameMenu;
-use crate::game_popup::{MpWaitingPopup, NoticePopup, TutorialPopup};
-use crate::gamespy_connecting::GamespyConnecting;
-use crate::gamespy_staging::GamespyStaging;
+use crate::game_menu::MainMenu;
+use crate::game_popup::{AdvisorMessagePopup, SessionBeginWaitPopup, TutorialPopup};
+use crate::gamespy_connecting::GameSpyWindow;
+use crate::gamespy_staging::NetStagingWindow;
 use crate::governor::Governor;
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame};
-use crate::history_book::HistoryBook;
-use crate::list_box::{ListBox, TaggedListBox};
-use crate::main_screen::{MainGui, MainScreen};
-use crate::mp_filters::MpFilters;
-use crate::mp_joining::MpJoining;
-use crate::mp_lobby::MpLobby;
-use crate::mp_setup_screen::MpSession;
-use crate::mp_waiting::MpWaiting;
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame};
+use crate::history_book::GreatBooksPopup;
+use crate::list_box::{ClickOnlyListBox, ListBox};
+use crate::main_screen::{Console, GameInterface};
+use crate::mp_filters::FiltersWindow;
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_lobby::NetLobbyWindow;
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::mp_waiting::LinkLossWindow;
 use crate::palace_view::PalaceView;
-use crate::picker::{PickerField, PickerPopup};
+use crate::picker::{ComboBoxListPopup, ComboBoxTopBar};
 use crate::player_setup::PlayerSetup;
-use crate::popup::{GamePopup, Popup, PopupChoices};
-use crate::preferences_screen::AudioPreferences;
-use crate::radio_list::RadioList;
+use crate::popup::{BasePopup, Dialogs, GamePopup};
+use crate::preferences_screen::PreferencesWindow;
+use crate::radio_list::RadioButton;
 use crate::replay_screen::ReplayScreen;
 use crate::scenario_list::ScenarioScreen;
-use crate::screen_statics::{RightClickMenu, TileInfo, UnusedForm};
+use crate::screen_statics::{Civ3PullDown, FinancesAdvisor, TileStatsWindow};
 use crate::screens::remaster_settings::RemasterSettingsDialog;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use crate::text_field::TextField;
-use crate::text_field_group::TextFieldGroup;
-use crate::victory_status::VictoryStatus;
+use crate::text_field::EditBox;
+use crate::victory_status::HistographView;
 use crate::windows::{ClassId, not_derived};
 use crate::wonder_splash::WonderSplash;
 
@@ -79,79 +81,81 @@ use crate::wonder_splash::WonderSplash;
 pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window => Window::delete_instance(cx, id, free),
-		ClassId::Form | ClassId::RemasterSettingsDialog => Form::delete_instance(cx, id, free),
-		ClassId::Advisor => Advisor::delete_instance(cx, id, free),
+		ClassId::GraphicWindow | ClassId::RemasterSettingsDialog => {
+			GraphicWindow::delete_instance(cx, id, free)
+		}
+		ClassId::AdvisorChild => AdvisorChild::delete_instance(cx, id, free),
 		ClassId::CultureAdvisor => CultureAdvisor::delete_instance(cx, id, free),
 		ClassId::DomesticAdvisor => DomesticAdvisor::delete_instance(cx, id, free),
 		ClassId::ForeignAdvisor => ForeignAdvisor::delete_instance(cx, id, free),
 		ClassId::MilitaryAdvisor => MilitaryAdvisor::delete_instance(cx, id, free),
-		ClassId::ScienceAdvisor => ScienceAdvisor::delete_instance(cx, id, free),
-		ClassId::TechTree => TechTree::delete_instance(cx, id, free),
+		ClassId::SorenAdvisor => SorenAdvisor::delete_instance(cx, id, free),
+		ClassId::TechChooser => TechChooser::delete_instance(cx, id, free),
 		ClassId::TradeAdvisor => TradeAdvisor::delete_instance(cx, id, free),
-		ClassId::AdvisorsForm => AdvisorsForm::delete_instance(cx, id, free),
-		ClassId::AerialView => AerialView::delete_instance(cx, id, free),
-		ClassId::AudioPreferences => AudioPreferences::delete_instance(cx, id, free),
-		ClassId::CampaignScreen => CampaignScreen::delete_instance(cx, id, free),
+		ClassId::AdvisorWindow => AdvisorWindow::delete_instance(cx, id, free),
+		ClassId::CityView => CityView::delete_instance(cx, id, free),
+		ClassId::PreferencesWindow => PreferencesWindow::delete_instance(cx, id, free),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::delete_instance(cx, id, free),
 		ClassId::CheckBox => CheckBox::delete_instance(cx, id, free),
-		ClassId::ChoiceGrid => ChoiceGrid::delete_instance(),
-		ClassId::CityForm => CityForm::delete_instance(cx, id, free),
+		ClassId::SpriteBox => SpriteBox::delete_instance(),
+		ClassId::CityManagementWindow => CityManagementWindow::delete_instance(cx, id, free),
 		ClassId::Civilopedia => Civilopedia::delete_instance(cx, id, free),
-		ClassId::ContextMenu => ContextMenu::delete_instance(cx, id, free),
-		ClassId::RightClickMenu => RightClickMenu::delete_instance(cx, id, free),
-		ClassId::Control => Control::delete_instance(cx, id, free),
-		ClassId::Button | ClassId::CommandButton => Button::delete_instance(cx, id, free),
-		ClassId::CityProductionButton => CityProductionButton::delete_instance(cx, id, free),
+		ClassId::PullDown => PullDown::delete_instance(cx, id, free),
+		ClassId::Civ3PullDown => Civ3PullDown::delete_instance(cx, id, free),
+		ClassId::BaseButton => BaseButton::delete_instance(cx, id, free),
+		ClassId::FlatButton | ClassId::CommandButton => FlatButton::delete_instance(cx, id, free),
+		ClassId::ProductionButton => ProductionButton::delete_instance(cx, id, free),
 		ClassId::Credits => Credits::delete_instance(cx, id, free),
-		ClassId::DebugWindow => DebugWindow::delete_instance(cx, id, free),
+		ClassId::MultiDebug => MultiDebug::delete_instance(cx, id, free),
 		ClassId::Demographics => Demographics::delete_instance(cx, id, free),
-		ClassId::DiplomacyForm => DiplomacyForm::delete_instance(cx, id, free),
+		ClassId::DiplomacyWindow => DiplomacyWindow::delete_instance(cx, id, free),
 		ClassId::EraSplash => EraSplash::delete_instance(cx, id, free),
-		ClassId::EspionageState => EspionageState::delete_instance(cx, id, free),
-		ClassId::FileWindow => FileWindow::delete_instance(cx, id, free),
-		ClassId::GamespyConnecting => GamespyConnecting::delete_instance(cx, id, free),
-		ClassId::GamespyStaging => GamespyStaging::delete_instance(cx, id, free),
+		ClassId::EspionageWindow => EspionageWindow::delete_instance(cx, id, free),
+		ClassId::AlphaSave => AlphaSave::delete_instance(cx, id, free),
+		ClassId::GameSpyWindow => GameSpyWindow::delete_instance(cx, id, free),
+		ClassId::NetStagingWindow => NetStagingWindow::delete_instance(cx, id, free),
 		ClassId::Governor => Governor::delete_instance(cx, id, free),
 		ClassId::HallOfFame => HallOfFame::delete_instance(cx, id, free),
 		ClassId::ListBox => ListBox::delete_instance(cx, id, free),
-		ClassId::DropList => DropList::delete_instance(cx, id, free),
-		ClassId::PopupChoices => PopupChoices::delete_instance(cx, id, free),
-		ClassId::TaggedListBox => TaggedListBox::delete_instance(cx, id, free),
-		ClassId::CityList | ClassId::ImprovementsList | ClassId::ProductionList => {
-			CityList::delete_instance(cx, id, free)
+		ClassId::ComboBoxListBox => ComboBoxListBox::delete_instance(cx, id, free),
+		ClassId::Dialogs => Dialogs::delete_instance(cx, id, free),
+		ClassId::ClickOnlyListBox => ClickOnlyListBox::delete_instance(cx, id, free),
+		ClassId::CityWindowListBox | ClassId::ImprovementList | ClassId::ProductionList => {
+			CityWindowListBox::delete_instance(cx, id, free)
 		}
-		ClassId::MainGui => MainGui::delete_instance(cx, id, free),
-		ClassId::MainScreen => MainScreen::delete_instance(cx, id, free),
-		ClassId::MpFilters => MpFilters::delete_instance(cx, id, free),
-		ClassId::MpJoining => MpJoining::delete_instance(cx, id, free),
-		ClassId::MpLobby => MpLobby::delete_instance(cx, id, free),
-		ClassId::MpSession => MpSession::delete_instance(cx, id, free),
-		ClassId::MpWaiting => MpWaiting::delete_instance(cx, id, free),
+		ClassId::GameInterface => GameInterface::delete_instance(cx, id, free),
+		ClassId::Console => Console::delete_instance(cx, id, free),
+		ClassId::FiltersWindow => FiltersWindow::delete_instance(cx, id, free),
+		ClassId::ConnectionWindow => ConnectionWindow::delete_instance(cx, id, free),
+		ClassId::NetLobbyWindow => NetLobbyWindow::delete_instance(cx, id, free),
+		ClassId::NetSetupWindow => NetSetupWindow::delete_instance(cx, id, free),
+		ClassId::LinkLossWindow => LinkLossWindow::delete_instance(cx, id, free),
 		ClassId::PalaceView => PalaceView::delete_instance(cx, id, free),
-		ClassId::PickerField => PickerField::delete_instance(cx, id, free),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::delete_instance(cx, id, free),
 		ClassId::PlayerSetup => PlayerSetup::delete_instance(cx, id, free),
-		ClassId::Popup => Popup::delete_instance(cx, id, free),
+		ClassId::BasePopup => BasePopup::delete_instance(cx, id, free),
 		ClassId::GamePopup => GamePopup::delete_instance(cx, id, free),
-		ClassId::GameMenu => GameMenu::delete_instance(cx, id, free),
-		ClassId::HistoryBook => HistoryBook::delete_instance(cx, id, free),
-		ClassId::MpWaitingPopup => MpWaitingPopup::delete_instance(cx, id, free),
-		ClassId::NoticePopup => NoticePopup::delete_instance(cx, id, free),
+		ClassId::MainMenu => MainMenu::delete_instance(cx, id, free),
+		ClassId::GreatBooksPopup => GreatBooksPopup::delete_instance(cx, id, free),
+		ClassId::SessionBeginWaitPopup => SessionBeginWaitPopup::delete_instance(cx, id, free),
+		ClassId::AdvisorMessagePopup => AdvisorMessagePopup::delete_instance(cx, id, free),
 		ClassId::TutorialPopup => TutorialPopup::delete_instance(cx, id, free),
-		ClassId::PickerPopup => PickerPopup::delete_instance(cx, id, free),
-		ClassId::ProgressWindow => ProgressWindow::delete_instance(cx, id, free),
-		ClassId::RadioList => RadioList::delete_instance(cx, id, free),
+		ClassId::ComboBoxListPopup => ComboBoxListPopup::delete_instance(cx, id, free),
+		ClassId::ProgressBar => ProgressBar::delete_instance(cx, id, free),
+		ClassId::RadioButton => RadioButton::delete_instance(cx, id, free),
 		ClassId::RankView => RankView::delete_instance(cx, id, free),
 		ClassId::ReplayScreen => ReplayScreen::delete_instance(cx, id, free),
 		ClassId::ScenarioScreen => ScenarioScreen::delete_instance(cx, id, free),
 		ClassId::ScrollBar => ScrollBar::delete_instance(cx, id, free),
-		ClassId::Spaceship => Spaceship::delete_instance(cx, id, free),
-		ClassId::TextField => TextField::delete_instance(cx, id, free),
-		ClassId::TextFieldGroup => TextFieldGroup::delete_instance(cx, id, free),
-		ClassId::TileInfo => TileInfo::delete_instance(cx, id, free),
-		ClassId::UnusedForm => UnusedForm::delete_instance(cx, id, free),
+		ClassId::SpaceShipView => SpaceShipView::delete_instance(cx, id, free),
+		ClassId::EditBox => EditBox::delete_instance(cx, id, free),
+		ClassId::EditGroup => EditGroup::delete_instance(cx, id, free),
+		ClassId::TileStatsWindow => TileStatsWindow::delete_instance(cx, id, free),
+		ClassId::FinancesAdvisor => FinancesAdvisor::delete_instance(cx, id, free),
 		ClassId::VictoryScreen => VictoryScreen::delete_instance(cx, id, free),
-		ClassId::VictoryStatus => VictoryStatus::delete_instance(cx, id, free),
+		ClassId::HistographView => HistographView::delete_instance(cx, id, free),
 		ClassId::WonderSplash => WonderSplash::delete_instance(cx, id, free),
-		ClassId::WondersScreen => WondersScreen::delete_instance(cx, id, free),
+		ClassId::WonderWindow => WonderWindow::delete_instance(cx, id, free),
 		ClassId::WorldSetup => WorldSetup::delete_instance(cx, id, free),
 	}
 }
@@ -160,1660 +164,1656 @@ pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 pub fn attach_window(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
+		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::attach_window(),
-		ClassId::Advisor => Advisor::attach_window(),
+		ClassId::AdvisorChild => AdvisorChild::attach_window(),
 		ClassId::CultureAdvisor => CultureAdvisor::attach_window(cx, id),
 		ClassId::DomesticAdvisor => DomesticAdvisor::attach_window(),
 		ClassId::ForeignAdvisor => ForeignAdvisor::attach_window(),
 		ClassId::MilitaryAdvisor => MilitaryAdvisor::attach_window(),
-		ClassId::ScienceAdvisor => ScienceAdvisor::attach_window(),
-		ClassId::TechTree => TechTree::attach_window(),
+		ClassId::SorenAdvisor => SorenAdvisor::attach_window(),
+		ClassId::TechChooser => TechChooser::attach_window(),
 		ClassId::TradeAdvisor => TradeAdvisor::attach_window(),
-		ClassId::Control => Control::attach_window(cx, id),
-		ClassId::Button | ClassId::CityProductionButton | ClassId::CommandButton => {
-			Button::attach_window(cx, id)
+		ClassId::BaseButton => BaseButton::attach_window(cx, id),
+		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
+			FlatButton::attach_window(cx, id)
 		}
-		ClassId::DiplomacyForm => DiplomacyForm::attach_window(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::attach_window(),
-		ClassId::Popup | ClassId::PickerPopup => Popup::attach_window(),
+		ClassId::DiplomacyWindow => DiplomacyWindow::attach_window(cx, id, a0),
+		ClassId::Dialogs => Dialogs::attach_window(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::attach_window(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup => GamePopup::attach_window(),
-		ClassId::UnusedForm => UnusedForm::attach_window(),
+		ClassId::FinancesAdvisor => FinancesAdvisor::attach_window(),
 	}
 }
 
-/// `Window* inherited_scroll_bar()` (slot 0x18).
-pub fn inherited_scroll_bar(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
+/// `Window* on_scroll_create()` (slot 0x18).
+pub fn on_scroll_create(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::inherited_scroll_bar(),
-		ClassId::ListBox => ListBox::inherited_scroll_bar(cx, id),
-		ClassId::DropList => DropList::inherited_scroll_bar(cx, id),
-		ClassId::PopupChoices => PopupChoices::inherited_scroll_bar(cx, id),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::inherited_scroll_bar(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_scroll_create(),
+		ClassId::ListBox => ListBox::on_scroll_create(cx, id),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scroll_create(cx, id),
+		ClassId::Dialogs => Dialogs::on_scroll_create(cx, id),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_scroll_create(cx, id),
 	}
 }
 
-/// `Window* detach_scroll_bar(Window*)` (slot 0x1c).
-pub fn detach_scroll_bar(
-	cx: &mut UiCx<'_>,
-	id: WindowId,
-	a0: Option<WindowId>,
-) -> Option<WindowId> {
+/// `Window* on_scroll_delete(Window*)` (slot 0x1c).
+pub fn on_scroll_delete(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) -> Option<WindowId> {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::detach_scroll_bar(a0),
-		ClassId::ListBox => ListBox::detach_scroll_bar(cx, id, a0),
-		ClassId::DropList => DropList::detach_scroll_bar(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::detach_scroll_bar(cx, id, a0),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::detach_scroll_bar(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_scroll_delete(a0),
+		ClassId::ListBox => ListBox::on_scroll_delete(cx, id, a0),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scroll_delete(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_scroll_delete(cx, id, a0),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_scroll_delete(cx, id, a0),
 	}
 }
 
-/// `uint32_t is_running_modal()` (slot 0x118).
-pub fn is_running_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_modal()` (slot 0x118).
+pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
+		| ClassId::GraphicWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::ContextMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::SpriteBox
+		| ClassId::PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
-		| ClassId::DebugWindow
-		| ClassId::FileWindow
+		| ClassId::MultiDebug
+		| ClassId::AlphaSave
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::PickerField
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::ScrollBar
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
+		| ClassId::EditBox
+		| ClassId::EditGroup
 		| ClassId::VictoryScreen
-		| ClassId::WorldSetup => Window::is_running_modal(),
-		ClassId::Advisor | ClassId::ScienceAdvisor | ClassId::TradeAdvisor => {
-			Advisor::is_running_modal(cx, id)
+		| ClassId::WorldSetup => Window::on_modal(),
+		ClassId::AdvisorChild | ClassId::SorenAdvisor | ClassId::TradeAdvisor => {
+			AdvisorChild::on_modal(cx, id)
 		}
-		ClassId::CultureAdvisor => CultureAdvisor::is_running_modal(cx, id),
-		ClassId::DomesticAdvisor => DomesticAdvisor::is_running_modal(cx, id),
-		ClassId::ForeignAdvisor => ForeignAdvisor::is_running_modal(cx, id),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::is_running_modal(cx, id),
-		ClassId::TechTree => TechTree::is_running_modal(cx, id),
-		ClassId::AdvisorsForm => AdvisorsForm::is_running_modal(cx, id),
-		ClassId::AerialView => AerialView::is_running_modal(cx),
-		ClassId::AudioPreferences => AudioPreferences::is_running_modal(cx, id),
-		ClassId::CampaignScreen => CampaignScreen::is_running_modal(),
-		ClassId::CityForm => CityForm::is_running_modal(cx, id),
-		ClassId::Civilopedia => Civilopedia::is_running_modal(cx),
-		ClassId::RightClickMenu => RightClickMenu::is_running_modal(cx),
-		ClassId::Credits => Credits::is_running_modal(),
-		ClassId::Demographics => Demographics::is_running_modal(cx),
-		ClassId::DiplomacyForm => DiplomacyForm::is_running_modal(cx, id),
-		ClassId::EraSplash => EraSplash::is_running_modal(cx, id),
-		ClassId::EspionageState => EspionageState::is_running_modal(cx),
-		ClassId::GamespyConnecting => GamespyConnecting::is_running_modal(cx, id),
-		ClassId::GamespyStaging => GamespyStaging::is_running_modal(),
-		ClassId::Governor => Governor::is_running_modal(cx),
-		ClassId::HallOfFame => HallOfFame::is_running_modal(cx, id),
-		ClassId::PopupChoices => PopupChoices::is_running_modal(),
-		ClassId::MpFilters => MpFilters::is_running_modal(cx),
-		ClassId::MpJoining => MpJoining::is_running_modal(cx, id),
-		ClassId::MpLobby => MpLobby::is_running_modal(cx, id),
-		ClassId::MpSession => MpSession::is_running_modal(cx, id),
-		ClassId::MpWaiting => MpWaiting::is_running_modal(cx, id),
-		ClassId::PalaceView => PalaceView::is_running_modal(cx),
-		ClassId::Popup | ClassId::PickerPopup => Popup::is_running_modal(cx, id),
+		ClassId::CultureAdvisor => CultureAdvisor::on_modal(cx, id),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_modal(cx, id),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_modal(cx, id),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_modal(cx, id),
+		ClassId::TechChooser => TechChooser::on_modal(cx, id),
+		ClassId::AdvisorWindow => AdvisorWindow::on_modal(cx, id),
+		ClassId::CityView => CityView::on_modal(cx),
+		ClassId::PreferencesWindow => PreferencesWindow::on_modal(cx, id),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_modal(),
+		ClassId::CityManagementWindow => CityManagementWindow::on_modal(cx, id),
+		ClassId::Civilopedia => Civilopedia::on_modal(cx),
+		ClassId::Civ3PullDown => Civ3PullDown::on_modal(cx),
+		ClassId::Credits => Credits::on_modal(),
+		ClassId::Demographics => Demographics::on_modal(cx),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_modal(cx, id),
+		ClassId::EraSplash => EraSplash::on_modal(cx, id),
+		ClassId::EspionageWindow => EspionageWindow::on_modal(cx),
+		ClassId::GameSpyWindow => GameSpyWindow::on_modal(cx, id),
+		ClassId::NetStagingWindow => NetStagingWindow::on_modal(),
+		ClassId::Governor => Governor::on_modal(cx),
+		ClassId::HallOfFame => HallOfFame::on_modal(cx, id),
+		ClassId::Dialogs => Dialogs::on_modal(),
+		ClassId::FiltersWindow => FiltersWindow::on_modal(cx),
+		ClassId::ConnectionWindow => ConnectionWindow::on_modal(cx, id),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_modal(cx, id),
+		ClassId::NetSetupWindow => NetSetupWindow::on_modal(cx, id),
+		ClassId::LinkLossWindow => LinkLossWindow::on_modal(cx, id),
+		ClassId::PalaceView => PalaceView::on_modal(cx),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_modal(cx, id),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::is_running_modal(cx, id),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::is_running_modal(cx),
-		ClassId::ReplayScreen => ReplayScreen::is_running_modal(cx, id),
-		ClassId::ScenarioScreen => ScenarioScreen::is_running_modal(),
-		ClassId::Spaceship => Spaceship::is_running_modal(cx),
-		ClassId::TileInfo => TileInfo::is_running_modal(cx),
-		ClassId::UnusedForm => UnusedForm::is_running_modal(),
-		ClassId::VictoryStatus => VictoryStatus::is_running_modal(cx),
-		ClassId::WonderSplash => WonderSplash::is_running_modal(cx, id),
-		ClassId::WondersScreen => WondersScreen::is_running_modal(cx),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_modal(cx, id),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_modal(cx),
+		ClassId::ReplayScreen => ReplayScreen::on_modal(cx, id),
+		ClassId::ScenarioScreen => ScenarioScreen::on_modal(),
+		ClassId::SpaceShipView => SpaceShipView::on_modal(cx),
+		ClassId::TileStatsWindow => TileStatsWindow::on_modal(cx),
+		ClassId::FinancesAdvisor => FinancesAdvisor::on_modal(),
+		ClassId::HistographView => HistographView::on_modal(cx),
+		ClassId::WonderSplash => WonderSplash::on_modal(cx, id),
+		ClassId::WonderWindow => WonderWindow::on_modal(cx),
 	}
 }
 
-/// `uint32_t input_wheel(int32_t, int32_t, int32_t)` (slot 0x64).
-pub fn input_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
+/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)` (slot 0x64).
+pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::ForeignAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
+		| ClassId::SpriteBox
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash
-		| ClassId::WorldSetup => Window::input_wheel(),
-		ClassId::CultureAdvisor => CultureAdvisor::input_wheel(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::input_wheel(cx, id, a0),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::input_wheel(cx, id, a0, a1, a2),
-		ClassId::TradeAdvisor => TradeAdvisor::input_wheel(cx, id, a0, a1, a2),
-		ClassId::AdvisorsForm => AdvisorsForm::input_wheel(cx, id, a0, a1, a2),
-		ClassId::CityForm => CityForm::input_wheel(cx, id, a0, a1, a2),
-		ClassId::RightClickMenu => RightClickMenu::input_wheel(cx, id, a0),
-		ClassId::EspionageState => EspionageState::input_wheel(cx, id, a0, a1, a2),
-		ClassId::GamespyStaging => GamespyStaging::input_wheel(),
-		ClassId::ListBox => ListBox::input_wheel(cx, id, a0, a1, a2),
-		ClassId::DropList => DropList::input_wheel(cx, id, a0, a1, a2),
-		ClassId::PopupChoices => PopupChoices::input_wheel(cx, id, a0, a1, a2),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::input_wheel(cx, id, a0, a1, a2),
-		ClassId::MainScreen => MainScreen::input_wheel(cx, id, a0),
-		ClassId::MpLobby => MpLobby::input_wheel(cx, id, a0, a1, a2),
-		ClassId::MpSession => MpSession::input_wheel(cx, id, a0, a1, a2),
-		ClassId::VictoryStatus => VictoryStatus::input_wheel(cx, id, a0, a1, a2),
-		ClassId::WondersScreen => WondersScreen::input_wheel(cx, id, a0, a1, a2),
+		| ClassId::WorldSetup => Window::on_mouse_wheel(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_wheel(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_wheel(cx, id, a0),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::TradeAdvisor => TradeAdvisor::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::AdvisorWindow => AdvisorWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::CityManagementWindow => CityManagementWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::Civ3PullDown => Civ3PullDown::on_mouse_wheel(cx, id, a0),
+		ClassId::EspionageWindow => EspionageWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::NetStagingWindow => NetStagingWindow::on_mouse_wheel(),
+		ClassId::ListBox => ListBox::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::Dialogs => Dialogs::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::Console => Console::on_mouse_wheel(cx, id, a0),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::HistographView => HistographView::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::WonderWindow => WonderWindow::on_mouse_wheel(cx, id, a0, a1, a2),
 	}
 }
 
-/// `uint32_t input_move(int32_t, int32_t, uint32_t)`.
-pub fn input_move(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
+/// `uint32_t on_mouse_move_with_flags(int32_t, int32_t, uint32_t)`.
+pub fn on_mouse_move_with_flags(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_move(cx, id, a0, a1, a2),
-		ClassId::PopupChoices => PopupChoices::input_move(cx, id, a0, a1, a2),
-		ClassId::PickerField => PickerField::input_move(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_mouse_move_with_flags(cx, id, a0, a1, a2),
+		ClassId::Dialogs => Dialogs::on_mouse_move_with_flags(cx, id, a0, a1, a2),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_mouse_move_with_flags(cx, id),
 	}
 }
 
-/// `void input_leave(int32_t, int32_t)` (slot 0x70).
-pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
+/// `void on_mouse_leave(int32_t, int32_t)` (slot 0x70).
+pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::CampaignScreen
-		| ClassId::CityForm
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::CampaignRecordWindow
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpWaiting
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ProgressWindow
+		| ClassId::ProgressBar
 		| ClassId::RankView
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_leave(),
-		ClassId::AudioPreferences => AudioPreferences::input_leave(cx, id),
-		ClassId::CheckBox => CheckBox::input_leave(cx, id, a0, a1),
-		ClassId::ChoiceGrid => ChoiceGrid::input_leave(),
-		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::input_leave(),
-		ClassId::Control => Control::input_leave(cx, id, a0, a1),
-		ClassId::Button | ClassId::CityProductionButton | ClassId::CommandButton => {
-			Button::input_leave(cx, id, a0, a1)
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_mouse_leave(),
+		ClassId::PreferencesWindow => PreferencesWindow::on_mouse_leave(cx, id),
+		ClassId::CheckBox => CheckBox::on_mouse_leave(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_mouse_leave(),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_mouse_leave(),
+		ClassId::BaseButton => BaseButton::on_mouse_leave(cx, id, a0, a1),
+		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
+			FlatButton::on_mouse_leave(cx, id, a0, a1)
 		}
-		ClassId::ListBox => ListBox::input_leave(cx, id, a0, a1),
-		ClassId::DropList => DropList::input_leave(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::input_leave(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::input_leave(cx, id, a0, a1),
-		ClassId::MainGui => MainGui::input_leave(cx, id),
-		ClassId::MpSession => MpSession::input_leave(cx, id),
-		ClassId::PickerPopup => PickerPopup::input_leave(),
-		ClassId::RadioList => RadioList::input_leave(cx, id, a0, a1),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::input_leave(cx, id),
-		ClassId::ScrollBar => ScrollBar::input_leave(cx, id),
+		ClassId::ListBox => ListBox::on_mouse_leave(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_leave(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_mouse_leave(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_leave(cx, id, a0, a1),
+		ClassId::GameInterface => GameInterface::on_mouse_leave(cx, id),
+		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_leave(cx, id),
+		ClassId::ComboBoxListPopup => ComboBoxListPopup::on_mouse_leave(),
+		ClassId::RadioButton => RadioButton::on_mouse_leave(cx, id, a0, a1),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_mouse_leave(cx, id),
+		ClassId::ScrollBar => ScrollBar::on_mouse_leave(cx, id),
 	}
 }
 
-/// `void input_key(uint32_t, uint32_t)`.
-pub fn input_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+/// `void on_key(uint32_t, uint32_t)`.
+pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
+		| ClassId::SpriteBox
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_key(cx, id, a0, a1),
-		ClassId::CityForm => CityForm::input_key(cx, id, a0, a1),
-		ClassId::DiplomacyForm => DiplomacyForm::input_key(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::input_key(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::input_key(cx, id, a0, a1),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_key(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_key(cx, id, a0, a1),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_key(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_key(cx, id, a0, a1),
+		ClassId::Console => Console::on_key(cx, id, a0, a1),
 	}
 }
 
-/// `uint32_t input_character(uint32_t)`.
-pub fn input_character(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+/// `uint32_t on_char(uint32_t)`.
+pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_character(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::input_character(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_char(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_char(cx, id, a0),
 	}
 }
 
-/// `void input_left_down(uint32_t, int32_t, int32_t, uint32_t)`.
-pub fn input_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2: i32, a3: u32) {
+/// `void on_left_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
+pub fn on_left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2: i32, a3: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_left_down(cx, id, a0, a1, a2, a3),
-		ClassId::PopupChoices => PopupChoices::input_left_down(cx, id, a0, a1, a2, a3),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_left_button_down(cx, id, a0, a1, a2, a3),
+		ClassId::Dialogs => Dialogs::on_left_button_down(cx, id, a0, a1, a2, a3),
 	}
 }
 
-/// `uint32_t input_left_up(int32_t, int32_t, uint32_t)`.
-pub fn input_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
+/// `uint32_t on_left_button_up(int32_t, int32_t, uint32_t)`.
+pub fn on_left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_left_up(cx, id, a0, a1, a2),
-		ClassId::PopupChoices => PopupChoices::input_left_up(cx, id, a0, a1, a2),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_left_button_up(cx, id, a0, a1, a2),
+		ClassId::Dialogs => Dialogs::on_left_button_up(cx, id, a0, a1, a2),
 	}
 }
 
-/// `void input_right_down(uint32_t, int32_t, int32_t, uint32_t)`.
-pub fn input_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2: i32, a3: u32) {
+/// `void on_right_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
+pub fn on_right_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2: i32, a3: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_right_down(cx, id, a0, a1, a2, a3),
-		ClassId::PopupChoices => PopupChoices::input_right_down(cx, id, a0, a1, a2, a3),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_right_button_down(cx, id, a0, a1, a2, a3),
+		ClassId::Dialogs => Dialogs::on_right_button_down(cx, id, a0, a1, a2, a3),
 	}
 }
 
-/// `uint32_t input_right_up(int32_t, int32_t, uint32_t)`.
-pub fn input_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
+/// `uint32_t on_right_button_up(int32_t, int32_t, uint32_t)`.
+pub fn on_right_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::input_right_up(cx, id, a0, a1, a2),
-		ClassId::PopupChoices => PopupChoices::input_right_up(cx, id, a0, a1, a2),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_right_button_up(cx, id, a0, a1, a2),
+		ClassId::Dialogs => Dialogs::on_right_button_up(cx, id, a0, a1, a2),
 	}
 }
 
-/// `int32_t hit_frame(int32_t, int32_t)`.
-pub fn hit_frame(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 {
+/// `int32_t on_nc_hit_test(int32_t, int32_t)`.
+pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::hit_frame(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::hit_frame(cx, id, a0, a1),
-		ClassId::Popup
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_hit_test(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_nc_hit_test(cx, id, a0, a1),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::hit_frame(cx, id, a0, a1),
+		| ClassId::ComboBoxListPopup => BasePopup::on_nc_hit_test(cx, id, a0, a1),
 	}
 }
 
-/// `void button_hovered(int32_t, uint32_t)`.
-pub fn button_hovered(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_button_passover(int32_t, uint32_t)`.
+pub fn on_button_passover(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::button_hovered(),
-		ClassId::PopupChoices => PopupChoices::button_hovered(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_button_passover(),
+		ClassId::Dialogs => Dialogs::on_button_passover(),
 	}
 }
 
-/// `uint32_t button_repeated(int32_t)`.
-pub fn button_repeated(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+/// `uint32_t on_button_pressed(int32_t)`.
+pub fn on_button_pressed(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::button_repeated(),
-		ClassId::PopupChoices => PopupChoices::button_repeated(),
-		ClassId::ScrollBar => ScrollBar::button_repeated(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_button_pressed(),
+		ClassId::Dialogs => Dialogs::on_button_pressed(),
+		ClassId::ScrollBar => ScrollBar::on_button_pressed(cx, id, a0),
 	}
 }
 
-/// `void button_released(int32_t)`.
-pub fn button_released(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_button_up(int32_t)`.
+pub fn on_button_up(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::button_released(),
-		ClassId::PopupChoices => PopupChoices::button_released(),
-	}
-}
-
-/// `void button_pressed(int32_t)`.
-pub fn button_pressed(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::button_pressed(),
-		ClassId::PopupChoices => PopupChoices::button_pressed(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_button_up(),
+		ClassId::Dialogs => Dialogs::on_button_up(),
 	}
 }
 
-/// `void button_state(int32_t, int32_t)`.
-pub fn button_state(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_button_down(int32_t)`.
+pub fn on_button_down(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::button_state(),
-		ClassId::PopupChoices => PopupChoices::button_state(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_button_down(),
+		ClassId::Dialogs => Dialogs::on_button_down(),
 	}
 }
 
-/// `uint32_t draw_button_text(Window*, const char*, int32_t)`.
-pub fn draw_button_text(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `void on_button_toggled(int32_t, int32_t)`.
+pub fn on_button_toggled(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::draw_button_text(),
-		ClassId::PopupChoices => PopupChoices::draw_button_text(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_button_toggled(),
+		ClassId::Dialogs => Dialogs::on_button_toggled(),
+	}
+}
+
+/// `uint32_t on_button_text_draw(Window*, const char*, int32_t)`.
+pub fn on_button_text_draw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_button_text_draw(),
+		ClassId::Dialogs => Dialogs::on_button_text_draw(),
 	}
 }
 
@@ -1821,3581 +1821,3581 @@ pub fn draw_button_text(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32, _a1: &mut i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
+		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::menu_to_screen(),
-		ClassId::Advisor
+		ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TradeAdvisor => Advisor::menu_to_screen(),
-		ClassId::TechTree => TechTree::menu_to_screen(cx, id),
-		ClassId::PopupChoices => PopupChoices::menu_to_screen(),
-		ClassId::Popup
+		| ClassId::SorenAdvisor
+		| ClassId::TradeAdvisor => AdvisorChild::menu_to_screen(),
+		ClassId::TechChooser => TechChooser::menu_to_screen(cx, id),
+		ClassId::Dialogs => Dialogs::menu_to_screen(),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::menu_to_screen(cx, id, a0),
-		ClassId::UnusedForm => UnusedForm::menu_to_screen(),
+		| ClassId::ComboBoxListPopup => BasePopup::menu_to_screen(cx, id, a0),
+		ClassId::FinancesAdvisor => FinancesAdvisor::menu_to_screen(),
 	}
 }
 
-/// `void advisor_screen_made()` (slot 0x184).
-pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_advisor_init()` (slot 0x184).
+pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::advisor_screen_made(),
-		ClassId::Advisor => Advisor::advisor_screen_made(cx, id),
-		ClassId::CultureAdvisor => CultureAdvisor::advisor_screen_made(cx, id),
-		ClassId::DomesticAdvisor => DomesticAdvisor::advisor_screen_made(cx, id),
-		ClassId::ForeignAdvisor => ForeignAdvisor::advisor_screen_made(cx, id),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::advisor_screen_made(cx, id),
-		ClassId::ScienceAdvisor => ScienceAdvisor::advisor_screen_made(cx, id),
-		ClassId::TechTree => TechTree::advisor_screen_made(cx, id),
-		ClassId::TradeAdvisor => TradeAdvisor::advisor_screen_made(cx, id),
-		ClassId::PopupChoices => PopupChoices::advisor_screen_made(),
-		ClassId::Popup
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_advisor_init(),
+		ClassId::AdvisorChild => AdvisorChild::on_advisor_init(cx, id),
+		ClassId::CultureAdvisor => CultureAdvisor::on_advisor_init(cx, id),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_advisor_init(cx, id),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_advisor_init(cx, id),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_advisor_init(cx, id),
+		ClassId::SorenAdvisor => SorenAdvisor::on_advisor_init(cx, id),
+		ClassId::TechChooser => TechChooser::on_advisor_init(cx, id),
+		ClassId::TradeAdvisor => TradeAdvisor::on_advisor_init(cx, id),
+		ClassId::Dialogs => Dialogs::on_advisor_init(),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::advisor_screen_made(cx, id),
-		ClassId::UnusedForm => UnusedForm::advisor_screen_made(),
+		| ClassId::ComboBoxListPopup => BasePopup::on_advisor_init(cx, id),
+		ClassId::FinancesAdvisor => FinancesAdvisor::on_advisor_init(),
 	}
 }
 
-/// `uint32_t invoke_button(int32_t)` (slot 0xd4).
-pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+/// `uint32_t on_button_clicked(int32_t)` (slot 0xd4).
+pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::SpriteBox
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
-		| ClassId::DebugWindow
-		| ClassId::DiplomacyForm
+		| ClassId::MultiDebug
+		| ClassId::DiplomacyWindow
 		| ClassId::Governor
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainScreen
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::Console
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen => Window::invoke_button(),
-		ClassId::CultureAdvisor => CultureAdvisor::invoke_button(cx, id, a0),
-		ClassId::DomesticAdvisor => DomesticAdvisor::invoke_button(cx, id, a0),
-		ClassId::ForeignAdvisor => ForeignAdvisor::invoke_button(cx, id, a0),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::invoke_button(cx, id, a0),
-		ClassId::ScienceAdvisor => ScienceAdvisor::invoke_button(cx, id, a0),
-		ClassId::TechTree => TechTree::invoke_button(cx, id, a0),
-		ClassId::TradeAdvisor => TradeAdvisor::invoke_button(cx, id, a0),
-		ClassId::AdvisorsForm => AdvisorsForm::invoke_button(cx, id, a0),
-		ClassId::AerialView => AerialView::invoke_button(cx, id, a0),
-		ClassId::AudioPreferences => AudioPreferences::invoke_button(cx, id, a0),
-		ClassId::CampaignScreen => CampaignScreen::invoke_button(cx, id, a0),
-		ClassId::CityForm => CityForm::invoke_button(cx, id, a0),
-		ClassId::Civilopedia => Civilopedia::invoke_button(cx, id, a0),
-		ClassId::Credits => Credits::invoke_button(cx, id, a0),
-		ClassId::Demographics => Demographics::invoke_button(cx, id, a0),
-		ClassId::EraSplash => EraSplash::invoke_button(cx, id, a0),
-		ClassId::EspionageState => EspionageState::invoke_button(cx, id, a0),
-		ClassId::FileWindow => FileWindow::invoke_button(cx, id, a0),
-		ClassId::GamespyConnecting => GamespyConnecting::invoke_button(cx, id, a0),
-		ClassId::GamespyStaging => GamespyStaging::invoke_button(),
-		ClassId::HallOfFame => HallOfFame::invoke_button(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::invoke_button(),
-		ClassId::MainGui => MainGui::invoke_button(cx, id, a0),
-		ClassId::MpFilters => MpFilters::invoke_button(cx, id, a0),
-		ClassId::MpJoining => MpJoining::invoke_button(cx, id, a0),
-		ClassId::MpLobby => MpLobby::invoke_button(cx, id, a0),
-		ClassId::MpSession => MpSession::invoke_button(cx, id, a0),
-		ClassId::MpWaiting => MpWaiting::invoke_button(cx, id, a0),
-		ClassId::PalaceView => PalaceView::invoke_button(cx, id, a0),
-		ClassId::PickerField => PickerField::invoke_button(cx, id, a0),
-		ClassId::PlayerSetup => PlayerSetup::invoke_button(cx, id, a0),
-		ClassId::Popup | ClassId::PickerPopup => Popup::invoke_button(cx, id, a0),
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen => Window::on_button_clicked(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_button_clicked(cx, id, a0),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_button_clicked(cx, id, a0),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_button_clicked(cx, id, a0),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_button_clicked(cx, id, a0),
+		ClassId::SorenAdvisor => SorenAdvisor::on_button_clicked(cx, id, a0),
+		ClassId::TechChooser => TechChooser::on_button_clicked(cx, id, a0),
+		ClassId::TradeAdvisor => TradeAdvisor::on_button_clicked(cx, id, a0),
+		ClassId::AdvisorWindow => AdvisorWindow::on_button_clicked(cx, id, a0),
+		ClassId::CityView => CityView::on_button_clicked(cx, id, a0),
+		ClassId::PreferencesWindow => PreferencesWindow::on_button_clicked(cx, id, a0),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_button_clicked(cx, id, a0),
+		ClassId::CityManagementWindow => CityManagementWindow::on_button_clicked(cx, id, a0),
+		ClassId::Civilopedia => Civilopedia::on_button_clicked(cx, id, a0),
+		ClassId::Credits => Credits::on_button_clicked(cx, id, a0),
+		ClassId::Demographics => Demographics::on_button_clicked(cx, id, a0),
+		ClassId::EraSplash => EraSplash::on_button_clicked(cx, id, a0),
+		ClassId::EspionageWindow => EspionageWindow::on_button_clicked(cx, id, a0),
+		ClassId::AlphaSave => AlphaSave::on_button_clicked(cx, id, a0),
+		ClassId::GameSpyWindow => GameSpyWindow::on_button_clicked(cx, id, a0),
+		ClassId::NetStagingWindow => NetStagingWindow::on_button_clicked(),
+		ClassId::HallOfFame => HallOfFame::on_button_clicked(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_button_clicked(),
+		ClassId::GameInterface => GameInterface::on_button_clicked(cx, id, a0),
+		ClassId::FiltersWindow => FiltersWindow::on_button_clicked(cx, id, a0),
+		ClassId::ConnectionWindow => ConnectionWindow::on_button_clicked(cx, id, a0),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_button_clicked(cx, id, a0),
+		ClassId::NetSetupWindow => NetSetupWindow::on_button_clicked(cx, id, a0),
+		ClassId::LinkLossWindow => LinkLossWindow::on_button_clicked(cx, id, a0),
+		ClassId::PalaceView => PalaceView::on_button_clicked(cx, id, a0),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_button_clicked(cx, id, a0),
+		ClassId::PlayerSetup => PlayerSetup::on_button_clicked(cx, id, a0),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_button_clicked(cx, id, a0),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::invoke_button(cx, id, a0),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_button_clicked(cx, id, a0),
 		ClassId::RemasterSettingsDialog => {
-			RemasterSettingsDialog::invoke_button(cx, id, a0);
+			RemasterSettingsDialog::on_button_clicked(cx, id, a0);
 			0
 		}
-		ClassId::ReplayScreen => ReplayScreen::invoke_button(cx, id, a0),
-		ClassId::ScenarioScreen => ScenarioScreen::invoke_button(cx, id, a0),
-		ClassId::ScrollBar => ScrollBar::invoke_button(cx, id, a0),
-		ClassId::Spaceship => Spaceship::invoke_button(cx, id, a0),
-		ClassId::TileInfo => TileInfo::invoke_button(cx, id, a0),
-		ClassId::VictoryStatus => VictoryStatus::invoke_button(cx, id, a0),
-		ClassId::WonderSplash => WonderSplash::invoke_button(cx, id, a0),
-		ClassId::WondersScreen => WondersScreen::invoke_button(cx, id, a0),
-		ClassId::WorldSetup => WorldSetup::invoke_button(cx, id, a0),
+		ClassId::ReplayScreen => ReplayScreen::on_button_clicked(cx, id, a0),
+		ClassId::ScenarioScreen => ScenarioScreen::on_button_clicked(cx, id, a0),
+		ClassId::ScrollBar => ScrollBar::on_button_clicked(cx, id, a0),
+		ClassId::SpaceShipView => SpaceShipView::on_button_clicked(cx, id, a0),
+		ClassId::TileStatsWindow => TileStatsWindow::on_button_clicked(cx, id, a0),
+		ClassId::HistographView => HistographView::on_button_clicked(cx, id, a0),
+		ClassId::WonderSplash => WonderSplash::on_button_clicked(cx, id, a0),
+		ClassId::WonderWindow => WonderWindow::on_button_clicked(cx, id, a0),
+		ClassId::WorldSetup => WorldSetup::on_button_clicked(cx, id, a0),
 	}
 }
 
-/// `void advance_focus()`.
-pub fn advance_focus(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void pass_dialog_focus()`.
+pub fn pass_dialog_focus(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::advance_focus(cx, id),
-		ClassId::PopupChoices => PopupChoices::advance_focus(cx, id),
-		ClassId::TextField => TextField::advance_focus(cx, id),
-		ClassId::TextFieldGroup => TextFieldGroup::advance_focus(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::pass_dialog_focus(cx, id),
+		ClassId::Dialogs => Dialogs::pass_dialog_focus(cx, id),
+		ClassId::EditBox => EditBox::pass_dialog_focus(cx, id),
+		ClassId::EditGroup => EditGroup::pass_dialog_focus(cx, id),
 	}
 }
 
-/// `uint32_t region_mouse_move(uint32_t, uint32_t, UiRect*)`.
-pub fn region_mouse_move(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_spot_move(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_move(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_mouse_move(),
-		ClassId::PopupChoices => PopupChoices::region_mouse_move(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_move(),
+		ClassId::Dialogs => Dialogs::on_spot_move(),
 	}
 }
 
-/// `void mouse_move(uint32_t, uint32_t)` (slot 0x6c).
-pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+/// `void on_mouse_move(uint32_t, uint32_t)` (slot 0x6c).
+pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::CampaignScreen
-		| ClassId::DebugWindow
+		| ClassId::GraphicWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
 		| ClassId::EraSplash
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::MpJoining
-		| ClassId::MpWaiting
-		| ClassId::PickerField
-		| ClassId::Popup
-		| ClassId::ProgressWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::ConnectionWindow
+		| ClassId::LinkLossWindow
+		| ClassId::ComboBoxTopBar
+		| ClassId::BasePopup
+		| ClassId::ProgressBar
 		| ClassId::ScenarioScreen
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::VictoryStatus => Window::mouse_move(),
-		ClassId::Advisor | ClassId::ScienceAdvisor => Advisor::mouse_move(cx, id, a0, a1),
-		ClassId::CultureAdvisor => CultureAdvisor::mouse_move(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::mouse_move(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::mouse_move(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::mouse_move(cx, id, a0, a1),
-		ClassId::TechTree => TechTree::mouse_move(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::mouse_move(cx, id, a0, a1),
-		ClassId::AdvisorsForm => AdvisorsForm::mouse_move(cx, id, a0, a1),
-		ClassId::AerialView => AerialView::mouse_move(cx, id, a0, a1),
-		ClassId::AudioPreferences => AudioPreferences::mouse_move(cx, id, a0, a1),
-		ClassId::CheckBox => CheckBox::mouse_move(cx, id, a0, a1),
-		ClassId::ChoiceGrid => ChoiceGrid::mouse_move(),
-		ClassId::CityForm => CityForm::mouse_move(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::mouse_move(cx, id, a0, a1),
-		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::mouse_move(cx, id, a0, a1),
-		ClassId::Control => Control::mouse_move(cx, id, a0, a1),
-		ClassId::Button | ClassId::CityProductionButton | ClassId::CommandButton => {
-			Button::mouse_move(cx, id, a0, a1)
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::HistographView => Window::on_mouse_move(),
+		ClassId::AdvisorChild | ClassId::SorenAdvisor => {
+			AdvisorChild::on_mouse_move(cx, id, a0, a1)
 		}
-		ClassId::Credits => Credits::mouse_move(),
-		ClassId::DiplomacyForm => DiplomacyForm::mouse_move(cx, id, a0, a1),
-		ClassId::EspionageState => EspionageState::mouse_move(cx, id, a0, a1),
-		ClassId::GamespyStaging => GamespyStaging::mouse_move(),
-		ClassId::Governor => Governor::mouse_move(cx, id, a0, a1),
-		ClassId::HallOfFame => HallOfFame::mouse_move(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::mouse_move(cx, id, a0, a1),
-		ClassId::DropList => DropList::mouse_move(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::mouse_move(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::mouse_move(cx, id, a0, a1),
-		ClassId::MainGui => MainGui::mouse_move(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::mouse_move(cx, id, a0, a1),
-		ClassId::MpFilters => MpFilters::mouse_move(cx, id, a0, a1),
-		ClassId::MpLobby => MpLobby::mouse_move(cx, id, a0, a1),
-		ClassId::MpSession => MpSession::mouse_move(cx, id, a0, a1),
-		ClassId::PalaceView => PalaceView::mouse_move(cx, id, a0, a1),
-		ClassId::PlayerSetup => PlayerSetup::mouse_move(cx, id, a0, a1),
+		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_move(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_move(cx, id, a0, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_mouse_move(cx, id, a0, a1),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_move(cx, id, a0, a1),
+		ClassId::TechChooser => TechChooser::on_mouse_move(cx, id, a0, a1),
+		ClassId::TradeAdvisor => TradeAdvisor::on_mouse_move(cx, id, a0, a1),
+		ClassId::AdvisorWindow => AdvisorWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::CityView => CityView::on_mouse_move(cx, id, a0, a1),
+		ClassId::PreferencesWindow => PreferencesWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::CheckBox => CheckBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_mouse_move(),
+		ClassId::CityManagementWindow => CityManagementWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::Civilopedia => Civilopedia::on_mouse_move(cx, id, a0, a1),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_mouse_move(cx, id, a0, a1),
+		ClassId::BaseButton => BaseButton::on_mouse_move(cx, id, a0, a1),
+		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
+			FlatButton::on_mouse_move(cx, id, a0, a1)
+		}
+		ClassId::Credits => Credits::on_mouse_move(),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::EspionageWindow => EspionageWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::NetStagingWindow => NetStagingWindow::on_mouse_move(),
+		ClassId::Governor => Governor::on_mouse_move(cx, id, a0, a1),
+		ClassId::HallOfFame => HallOfFame::on_mouse_move(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_mouse_move(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::GameInterface => GameInterface::on_mouse_move(cx, id, a0, a1),
+		ClassId::Console => Console::on_mouse_move(cx, id, a0, a1),
+		ClassId::FiltersWindow => FiltersWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::PalaceView => PalaceView::on_mouse_move(cx, id, a0, a1),
+		ClassId::PlayerSetup => PlayerSetup::on_mouse_move(cx, id, a0, a1),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::mouse_move(cx, id, a0, a1),
-		ClassId::PickerPopup => PickerPopup::mouse_move(),
-		ClassId::RadioList => RadioList::mouse_move(cx, id, a0, a1),
-		ClassId::RankView => RankView::mouse_move(cx, id, a0, a1),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::mouse_move(cx, id, a0, a1),
-		ClassId::ReplayScreen => ReplayScreen::mouse_move(cx, id, a0, a1),
-		ClassId::ScrollBar => ScrollBar::mouse_move(cx, id, a0, a1),
-		ClassId::Spaceship => Spaceship::mouse_move(cx, id, a0, a1),
-		ClassId::TextField => TextField::mouse_move(cx, id, a0, a1),
-		ClassId::UnusedForm => UnusedForm::mouse_move(),
-		ClassId::VictoryScreen => VictoryScreen::mouse_move(cx, id, a0, a1),
-		ClassId::WonderSplash => WonderSplash::mouse_move(cx, id, a0, a1),
-		ClassId::WondersScreen => WondersScreen::mouse_move(cx, id, a0, a1),
-		ClassId::WorldSetup => WorldSetup::mouse_move(cx, id, a0, a1),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_mouse_move(cx, id, a0, a1),
+		ClassId::ComboBoxListPopup => ComboBoxListPopup::on_mouse_move(),
+		ClassId::RadioButton => RadioButton::on_mouse_move(cx, id, a0, a1),
+		ClassId::RankView => RankView::on_mouse_move(cx, id, a0, a1),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_mouse_move(cx, id, a0, a1),
+		ClassId::ReplayScreen => ReplayScreen::on_mouse_move(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_mouse_move(cx, id, a0, a1),
+		ClassId::SpaceShipView => SpaceShipView::on_mouse_move(cx, id, a0, a1),
+		ClassId::EditBox => EditBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::FinancesAdvisor => FinancesAdvisor::on_mouse_move(),
+		ClassId::VictoryScreen => VictoryScreen::on_mouse_move(cx, id, a0, a1),
+		ClassId::WonderSplash => WonderSplash::on_mouse_move(cx, id, a0, a1),
+		ClassId::WonderWindow => WonderWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::WorldSetup => WorldSetup::on_mouse_move(cx, id, a0, a1),
 	}
 }
 
-/// `void alternate_mouse_move(uint32_t, uint32_t)`.
-pub fn alternate_mouse_move(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_nc_mouse_move(uint32_t, uint32_t)`.
+pub fn on_nc_mouse_move(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_mouse_move(),
-		ClassId::PopupChoices => PopupChoices::alternate_mouse_move(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_mouse_move(),
+		ClassId::Dialogs => Dialogs::on_nc_mouse_move(),
 	}
 }
 
-/// `uint32_t follow_number_link(uint32_t, int32_t)` (slot 0x160).
-pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+/// `uint32_t on_number_link_clicked(uint32_t, int32_t)` (slot 0x160).
+pub fn on_number_link_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::follow_number_link(),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::on_number_link_clicked(),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::BasePopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::follow_number_link(a0, a1),
-		ClassId::Civilopedia => Civilopedia::follow_number_link(cx, id, a1),
-		ClassId::PopupChoices => PopupChoices::follow_number_link(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::on_number_link_clicked(a0, a1),
+		ClassId::Civilopedia => Civilopedia::on_number_link_clicked(cx, id, a1),
+		ClassId::Dialogs => Dialogs::on_number_link_clicked(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::follow_number_link(cx, id, a0, a1),
-		ClassId::Spaceship => Spaceship::follow_number_link(cx, a1),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_number_link_clicked(cx, id, a0, a1),
+		ClassId::SpaceShipView => SpaceShipView::on_number_link_clicked(cx, a1),
 	}
 }
 
-/// `uint32_t follow_name_link(uint32_t, const char*)` (slot 0x164).
-pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: &[u8]) -> u32 {
+/// `uint32_t on_name_link_clicked(uint32_t, const char*)` (slot 0x164).
+pub fn on_name_link_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: &[u8]) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::follow_name_link(),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::on_name_link_clicked(),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::BasePopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::follow_name_link(a0),
-		ClassId::Civilopedia => Civilopedia::follow_name_link(cx, id, a1),
-		ClassId::PopupChoices => PopupChoices::follow_name_link(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::on_name_link_clicked(a0),
+		ClassId::Civilopedia => Civilopedia::on_name_link_clicked(cx, id, a1),
+		ClassId::Dialogs => Dialogs::on_name_link_clicked(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::follow_name_link(cx, id, a0, a1),
-		ClassId::Spaceship => Spaceship::follow_name_link(cx, a1),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_name_link_clicked(cx, id, a0, a1),
+		ClassId::SpaceShipView => SpaceShipView::on_name_link_clicked(cx, a1),
 	}
 }
 
-/// `uint32_t release_key(uint32_t)`.
-pub fn release_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+/// `uint32_t on_key_up(uint32_t)`.
+pub fn on_key_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::release_key(),
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::release_key(),
-		ClassId::PopupChoices => PopupChoices::release_key(),
-		ClassId::Popup
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_key_up(),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_key_up(),
+		ClassId::Dialogs => Dialogs::on_key_up(),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::release_key(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::on_key_up(cx, id, a0),
 	}
 }
 
-/// `uint32_t press_key(uint32_t)` (slot 0x90).
-pub fn press_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+/// `uint32_t on_key_down(uint32_t)` (slot 0x90).
+pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CityForm
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
+		| ClassId::ProgressBar
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::press_key(),
-		ClassId::CheckBox => CheckBox::press_key(cx, id, a0),
-		ClassId::ChoiceGrid => ChoiceGrid::press_key(cx, id, a0),
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::press_key(),
-		ClassId::ListBox => ListBox::press_key(cx, id, a0),
-		ClassId::DropList => DropList::press_key(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::press_key(cx, id, a0),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::press_key(cx, id, a0),
-		ClassId::Popup
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_key_down(),
+		ClassId::CheckBox => CheckBox::on_key_down(cx, id, a0),
+		ClassId::SpriteBox => SpriteBox::on_key_down(cx, id, a0),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_key_down(),
+		ClassId::ListBox => ListBox::on_key_down(cx, id, a0),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_key_down(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_key_down(cx, id, a0),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_key_down(cx, id, a0),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::press_key(cx, id, a0),
-		ClassId::RadioList => RadioList::press_key(cx, id, a0),
-		ClassId::TextField => TextField::press_key(cx, id, a0),
-		ClassId::VictoryStatus => VictoryStatus::press_key(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::on_key_down(cx, id, a0),
+		ClassId::RadioButton => RadioButton::on_key_down(cx, id, a0),
+		ClassId::EditBox => EditBox::on_key_down(cx, id, a0),
+		ClassId::HistographView => HistographView::on_key_down(cx, id, a0),
 	}
 }
 
-/// `ScrollBar* make_scroll_bar()`.
-pub fn make_scroll_bar(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
+/// `ScrollBar* on_listbox_scroll_create()`.
+pub fn on_listbox_scroll_create(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::make_scroll_bar(),
-		ClassId::FileWindow => FileWindow::make_scroll_bar(cx, id),
-		ClassId::PopupChoices => PopupChoices::make_scroll_bar(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_listbox_scroll_create(),
+		ClassId::AlphaSave => AlphaSave::on_listbox_scroll_create(cx, id),
+		ClassId::Dialogs => Dialogs::on_listbox_scroll_create(),
 	}
 }
 
-/// `Window* release_scroll_bar(Window*)`.
-pub fn release_scroll_bar(
+/// `Window* on_listbox_scroll_delete(Window*)`.
+pub fn on_listbox_scroll_delete(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
 	a0: Option<WindowId>,
 ) -> Option<WindowId> {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::release_scroll_bar(a0),
-		ClassId::FileWindow => FileWindow::release_scroll_bar(),
-		ClassId::PopupChoices => PopupChoices::release_scroll_bar(a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_listbox_scroll_delete(a0),
+		ClassId::AlphaSave => AlphaSave::on_listbox_scroll_delete(),
+		ClassId::Dialogs => Dialogs::on_listbox_scroll_delete(a0),
 	}
 }
 
-/// `uint32_t draw_control_background(Window*)`.
-pub fn draw_control_background(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_dialog_back_draw(Window*)`.
+pub fn on_dialog_back_draw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::draw_control_background(),
-		ClassId::PopupChoices => PopupChoices::draw_control_background(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_dialog_back_draw(),
+		ClassId::Dialogs => Dialogs::on_dialog_back_draw(),
 	}
 }
 
-/// `uint32_t draw_control_row(Window*, int32_t, uint32_t, UiRect*)`.
-pub fn draw_control_row(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_dialog_item_back_draw(Window*, int32_t, uint32_t, UiRect*)`.
+pub fn on_dialog_item_back_draw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::draw_control_row(),
-		ClassId::PopupChoices => PopupChoices::draw_control_row(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_dialog_item_back_draw(),
+		ClassId::Dialogs => Dialogs::on_dialog_item_back_draw(),
 	}
 }
 
-/// `uint32_t left_button_up(int32_t, int32_t)` (slot 0x74).
-pub fn left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+/// `uint32_t on_left_click(int32_t, int32_t)` (slot 0x74).
+pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
+		| ClassId::GraphicWindow
 		| ClassId::CheckBox
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::DebugWindow
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::MultiDebug
 		| ClassId::EraSplash
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::MpJoining
-		| ClassId::MpWaiting
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::ConnectionWindow
+		| ClassId::LinkLossWindow
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ScenarioScreen
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::VictoryScreen => Window::left_button_up(),
-		ClassId::Advisor => Advisor::left_button_up(cx, id, a0, a1),
-		ClassId::CultureAdvisor => CultureAdvisor::left_button_up(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::left_button_up(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::left_button_up(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::left_button_up(cx, id, a0, a1),
-		ClassId::ScienceAdvisor => ScienceAdvisor::left_button_up(cx, id, a0, a1),
-		ClassId::TechTree => TechTree::left_button_up(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::left_button_up(cx, id, a0, a1),
-		ClassId::AdvisorsForm => AdvisorsForm::left_button_up(cx, id, a0, a1),
-		ClassId::AerialView => AerialView::left_button_up(cx, id, a0, a1),
-		ClassId::AudioPreferences => {
-			AudioPreferences::left_button_up(cx, id, a0, a1);
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::VictoryScreen => Window::on_left_click(),
+		ClassId::AdvisorChild => AdvisorChild::on_left_click(cx, id, a0, a1),
+		ClassId::CultureAdvisor => CultureAdvisor::on_left_click(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_click(cx, id, a0, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_left_click(cx, id, a0, a1),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_left_click(cx, id, a0, a1),
+		ClassId::SorenAdvisor => SorenAdvisor::on_left_click(cx, id, a0, a1),
+		ClassId::TechChooser => TechChooser::on_left_click(cx, id, a0, a1),
+		ClassId::TradeAdvisor => TradeAdvisor::on_left_click(cx, id, a0, a1),
+		ClassId::AdvisorWindow => AdvisorWindow::on_left_click(cx, id, a0, a1),
+		ClassId::CityView => CityView::on_left_click(cx, id, a0, a1),
+		ClassId::PreferencesWindow => {
+			PreferencesWindow::on_left_click(cx, id, a0, a1);
 			0
 		}
-		ClassId::CampaignScreen => CampaignScreen::left_button_up(),
-		ClassId::ChoiceGrid => ChoiceGrid::left_button_up(cx, id, a0, a1),
-		ClassId::CityForm => CityForm::left_button_up(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::left_button_up(cx, id, a0, a1),
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::left_button_up(cx, id, a0, a1),
-		ClassId::Credits => Credits::left_button_up(),
-		ClassId::Demographics => Demographics::left_button_up(),
-		ClassId::DiplomacyForm => DiplomacyForm::left_button_up(cx, id, a0, a1),
-		ClassId::EspionageState => EspionageState::left_button_up(cx, id, a0, a1),
-		ClassId::GamespyStaging => GamespyStaging::left_button_up(),
-		ClassId::Governor => Governor::left_button_up(cx, id, a0, a1),
-		ClassId::HallOfFame => HallOfFame::left_button_up(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::left_button_up(cx, id, a0, a1),
-		ClassId::DropList => DropList::left_button_up(cx, id),
-		ClassId::PopupChoices => PopupChoices::left_button_up(cx, id, a0, a1),
-		ClassId::TaggedListBox | ClassId::CityList | ClassId::ProductionList => {
-			TaggedListBox::left_button_up(cx, id, a0, a1)
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_left_click(),
+		ClassId::SpriteBox => SpriteBox::on_left_click(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_left_click(cx, id, a0, a1),
+		ClassId::Civilopedia => Civilopedia::on_left_click(cx, id, a0, a1),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_left_click(cx, id, a0, a1),
+		ClassId::Credits => Credits::on_left_click(),
+		ClassId::Demographics => Demographics::on_left_click(),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_left_click(cx, id, a0, a1),
+		ClassId::EspionageWindow => EspionageWindow::on_left_click(cx, id, a0, a1),
+		ClassId::NetStagingWindow => NetStagingWindow::on_left_click(),
+		ClassId::Governor => Governor::on_left_click(cx, id, a0, a1),
+		ClassId::HallOfFame => HallOfFame::on_left_click(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_left_click(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_click(cx, id),
+		ClassId::Dialogs => Dialogs::on_left_click(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox | ClassId::CityWindowListBox | ClassId::ProductionList => {
+			ClickOnlyListBox::on_left_click(cx, id, a0, a1)
 		}
-		ClassId::ImprovementsList => ImprovementsList::left_button_up(cx, id, a0, a1),
-		ClassId::MainGui => MainGui::left_button_up(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::left_button_up(cx, id, a0, a1),
-		ClassId::MpFilters => MpFilters::left_button_up(cx, id, a0, a1),
-		ClassId::MpLobby => MpLobby::left_button_up(cx, id, a0, a1),
-		ClassId::MpSession => MpSession::left_button_up(cx, id, a0, a1),
-		ClassId::PalaceView => PalaceView::left_button_up(cx, id, a0, a1),
-		ClassId::PickerField => PickerField::left_button_up(cx, id, a0, a1),
-		ClassId::PlayerSetup => PlayerSetup::left_button_up(cx, id, a0, a1),
-		ClassId::Popup => Popup::left_button_up(),
+		ClassId::ImprovementList => ImprovementList::on_left_click(cx, id, a0, a1),
+		ClassId::GameInterface => GameInterface::on_left_click(cx, id, a0, a1),
+		ClassId::Console => Console::on_left_click(cx, id, a0, a1),
+		ClassId::FiltersWindow => FiltersWindow::on_left_click(cx, id, a0, a1),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_left_click(cx, id, a0, a1),
+		ClassId::NetSetupWindow => NetSetupWindow::on_left_click(cx, id, a0, a1),
+		ClassId::PalaceView => PalaceView::on_left_click(cx, id, a0, a1),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_left_click(cx, id, a0, a1),
+		ClassId::PlayerSetup => PlayerSetup::on_left_click(cx, id, a0, a1),
+		ClassId::BasePopup => BasePopup::on_left_click(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::left_button_up(cx, id, a0, a1),
-		ClassId::PickerPopup => PickerPopup::left_button_up(cx, id),
-		ClassId::ReplayScreen => ReplayScreen::left_button_up(cx, id, a0, a1),
-		ClassId::ScrollBar => ScrollBar::left_button_up(cx, id),
-		ClassId::UnusedForm => UnusedForm::left_button_up(),
-		ClassId::VictoryStatus => VictoryStatus::left_button_up(),
-		ClassId::WonderSplash => WonderSplash::left_button_up(cx, id, a0, a1),
-		ClassId::WondersScreen => WondersScreen::left_button_up(cx, id, a0, a1),
-		ClassId::WorldSetup => WorldSetup::left_button_up(cx, id, a0, a1),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_left_click(cx, id, a0, a1),
+		ClassId::ComboBoxListPopup => ComboBoxListPopup::on_left_click(cx, id),
+		ClassId::ReplayScreen => ReplayScreen::on_left_click(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_left_click(cx, id),
+		ClassId::FinancesAdvisor => FinancesAdvisor::on_left_click(),
+		ClassId::HistographView => HistographView::on_left_click(),
+		ClassId::WonderSplash => WonderSplash::on_left_click(cx, id, a0, a1),
+		ClassId::WonderWindow => WonderWindow::on_left_click(cx, id, a0, a1),
+		ClassId::WorldSetup => WorldSetup::on_left_click(cx, id, a0, a1),
 	}
 }
 
-/// `uint32_t left_button_down(int32_t, int32_t)` (slot 0x78).
-pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+/// `uint32_t on_left_down(int32_t, int32_t)` (slot 0x78).
+pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::CampaignScreen
-		| ClassId::CityForm
+		| ClassId::AdvisorWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
+		| ClassId::ProgressBar
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
-		| ClassId::TextFieldGroup
-		| ClassId::UnusedForm
-		| ClassId::VictoryStatus
+		| ClassId::EditGroup
+		| ClassId::FinancesAdvisor
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::left_button_down(),
-		ClassId::DomesticAdvisor => DomesticAdvisor::left_button_down(cx, id, a0, a1),
-		ClassId::AerialView => AerialView::left_button_down(),
-		ClassId::AudioPreferences => {
-			AudioPreferences::left_button_down(cx, id, a0, a1);
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_left_down(),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_down(cx, id, a0, a1),
+		ClassId::CityView => CityView::on_left_down(),
+		ClassId::PreferencesWindow => {
+			PreferencesWindow::on_left_down(cx, id, a0, a1);
 			0
 		}
-		ClassId::CheckBox => CheckBox::left_button_down(cx, id, a0, a1),
-		ClassId::ChoiceGrid => ChoiceGrid::left_button_down(cx, id, a0, a1),
-		ClassId::ContextMenu | ClassId::RightClickMenu => {
-			ContextMenu::left_button_down(cx, id, a0, a1)
-		}
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::left_button_down(cx, id, a0, a1),
-		ClassId::Credits => Credits::left_button_down(),
-		ClassId::ListBox => ListBox::left_button_down(cx, id, a0, a1),
-		ClassId::DropList => DropList::left_button_down(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::left_button_down(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::left_button_down(cx, id, a0, a1),
-		ClassId::MainGui => MainGui::left_button_down(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::left_button_down(cx, id, a0, a1),
-		ClassId::Popup
+		ClassId::CheckBox => CheckBox::on_left_down(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_left_down(cx, id, a0, a1),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_left_down(cx, id, a0, a1),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_left_down(cx, id, a0, a1),
+		ClassId::Credits => Credits::on_left_down(),
+		ClassId::ListBox => ListBox::on_left_down(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_down(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_left_down(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_left_down(cx, id, a0, a1),
+		ClassId::GameInterface => GameInterface::on_left_down(cx, id, a0, a1),
+		ClassId::Console => Console::on_left_down(cx, id, a0, a1),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::left_button_down(cx, id, a0, a1),
-		ClassId::RadioList => RadioList::left_button_down(cx, id, a0, a1),
-		ClassId::RankView => RankView::left_button_down(cx, id, a0, a1),
+		| ClassId::ComboBoxListPopup => BasePopup::on_left_down(cx, id, a0, a1),
+		ClassId::RadioButton => RadioButton::on_left_down(cx, id, a0, a1),
+		ClassId::RankView => RankView::on_left_down(cx, id, a0, a1),
 		ClassId::RemasterSettingsDialog => {
-			RemasterSettingsDialog::left_button_down(cx, id, a0, a1);
+			RemasterSettingsDialog::on_left_down(cx, id, a0, a1);
 			0
 		}
-		ClassId::ScrollBar => ScrollBar::left_button_down(cx, id, a0, a1),
-		ClassId::Spaceship => Spaceship::left_button_down(cx, id, a0, a1),
-		ClassId::TextField => TextField::left_button_down(cx, id, a0, a1),
-		ClassId::TileInfo => TileInfo::left_button_down(cx, id, a0, a1),
-		ClassId::VictoryScreen => VictoryScreen::left_button_down(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_left_down(cx, id, a0, a1),
+		ClassId::SpaceShipView => SpaceShipView::on_left_down(cx, id, a0, a1),
+		ClassId::EditBox => EditBox::on_left_down(cx, id, a0, a1),
+		ClassId::TileStatsWindow => TileStatsWindow::on_left_down(cx, id, a0, a1),
+		ClassId::VictoryScreen => VictoryScreen::on_left_down(cx, id, a0, a1),
 	}
 }
 
-/// `uint32_t left_double_click(int32_t, int32_t)` (slot 0x98).
-pub fn left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+/// `uint32_t on_left_double_click(int32_t, int32_t)` (slot 0x98).
+pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::DomesticAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CityForm
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::left_double_click(),
-		ClassId::CultureAdvisor => CultureAdvisor::left_double_click(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::left_double_click(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::left_double_click(cx, id, a0, a1),
-		ClassId::CheckBox => CheckBox::left_double_click(cx, id, a0, a1),
-		ClassId::ChoiceGrid => ChoiceGrid::left_double_click(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::left_double_click(cx, id, a0, a1),
-		ClassId::DropList => DropList::left_double_click(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::left_double_click(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::left_double_click(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::left_double_click(cx, id, a0, a1),
-		ClassId::MpLobby => MpLobby::left_double_click(cx, id, a0, a1),
-		ClassId::RadioList => RadioList::left_double_click(cx, id, a0, a1),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_left_double_click(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_left_double_click(cx, id, a0, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_left_double_click(cx, id, a0, a1),
+		ClassId::TradeAdvisor => TradeAdvisor::on_left_double_click(cx, id, a0, a1),
+		ClassId::CheckBox => CheckBox::on_left_double_click(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_left_double_click(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_left_double_click(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_double_click(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_left_double_click(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_left_double_click(cx, id, a0, a1),
+		ClassId::Console => Console::on_left_double_click(cx, id, a0, a1),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_left_double_click(cx, id, a0, a1),
+		ClassId::RadioButton => RadioButton::on_left_double_click(cx, id, a0, a1),
 	}
 }
 
-/// `uint32_t scroll_tracked(int32_t, int32_t)` (slot 0xe4).
-pub fn scroll_tracked(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+/// `uint32_t on_scrolled(int32_t, int32_t)` (slot 0xe4).
+pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::SpriteBox
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::GamespyConnecting
+		| ClassId::GameSpyWindow
 		| ClassId::Governor
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash
-		| ClassId::WorldSetup => Window::scroll_tracked(),
-		ClassId::CultureAdvisor => CultureAdvisor::scroll_tracked(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::scroll_tracked(cx, id, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::scroll_tracked(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::scroll_tracked(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::scroll_tracked(cx, id, a0, a1),
-		ClassId::AudioPreferences => AudioPreferences::scroll_tracked(cx, id, a0, a1),
-		ClassId::CityForm => CityForm::scroll_tracked(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::scroll_tracked(cx, id, a0, a1),
-		ClassId::EspionageState => EspionageState::scroll_tracked(cx, id, a0, a1),
-		ClassId::FileWindow => FileWindow::scroll_tracked(cx, id, a0, a1),
-		ClassId::GamespyStaging => GamespyStaging::scroll_tracked(cx, id, a0, a1),
-		ClassId::HallOfFame => HallOfFame::scroll_tracked(),
-		ClassId::ListBox => ListBox::scroll_tracked(cx, id, a0, a1),
-		ClassId::DropList => DropList::scroll_tracked(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::scroll_tracked(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::scroll_tracked(cx, id, a0, a1),
-		ClassId::MpLobby => MpLobby::scroll_tracked(cx, id, a0, a1),
-		ClassId::MpSession => MpSession::scroll_tracked(cx, id, a0, a1),
-		ClassId::TextField => TextField::scroll_tracked(cx, id),
-		ClassId::VictoryStatus => VictoryStatus::scroll_tracked(cx, id, a0, a1),
-		ClassId::WondersScreen => WondersScreen::scroll_tracked(cx, id, a0, a1),
+		| ClassId::WorldSetup => Window::on_scrolled(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_scrolled(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_scrolled(cx, id, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_scrolled(cx, id, a0, a1),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_scrolled(cx, id, a0, a1),
+		ClassId::TradeAdvisor => TradeAdvisor::on_scrolled(cx, id, a0, a1),
+		ClassId::PreferencesWindow => PreferencesWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::Civilopedia => Civilopedia::on_scrolled(cx, id, a0, a1),
+		ClassId::EspionageWindow => EspionageWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::AlphaSave => AlphaSave::on_scrolled(cx, id, a0, a1),
+		ClassId::NetStagingWindow => NetStagingWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::HallOfFame => HallOfFame::on_scrolled(),
+		ClassId::ListBox => ListBox::on_scrolled(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scrolled(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_scrolled(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_scrolled(cx, id, a0, a1),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::NetSetupWindow => NetSetupWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::EditBox => EditBox::on_scrolled(cx, id),
+		ClassId::HistographView => HistographView::on_scrolled(cx, id, a0, a1),
+		ClassId::WonderWindow => WonderWindow::on_scrolled(cx, id, a0, a1),
 	}
 }
 
-/// `uint32_t scroll_moved(int32_t, int32_t)` (slot 0xe8).
-pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+/// `uint32_t on_scrolling(int32_t, int32_t)` (slot 0xe8).
+pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::SpriteBox
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::GamespyConnecting
+		| ClassId::GameSpyWindow
 		| ClassId::Governor
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash
-		| ClassId::WorldSetup => Window::scroll_moved(),
-		ClassId::CultureAdvisor => CultureAdvisor::scroll_moved(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::scroll_moved(cx, id, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::scroll_moved(cx, id, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::scroll_moved(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::scroll_moved(cx, id, a0, a1),
-		ClassId::AudioPreferences => AudioPreferences::scroll_moved(cx, id, a0, a1),
-		ClassId::CityForm => CityForm::scroll_moved(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::scroll_moved(cx, id, a0, a1),
-		ClassId::EspionageState => EspionageState::scroll_moved(cx, id, a0, a1),
-		ClassId::FileWindow => FileWindow::scroll_moved(cx, id, a0, a1),
-		ClassId::GamespyStaging => GamespyStaging::scroll_moved(),
-		ClassId::HallOfFame => HallOfFame::scroll_moved(),
-		ClassId::ListBox => ListBox::scroll_moved(cx, id, a0, a1),
-		ClassId::DropList => DropList::scroll_moved(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::scroll_moved(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::scroll_moved(cx, id, a0, a1),
-		ClassId::MpLobby => MpLobby::scroll_moved(cx, id, a0, a1),
-		ClassId::MpSession => MpSession::scroll_moved(cx, id, a0, a1),
-		ClassId::TextField => TextField::scroll_moved(cx, id, a0, a1),
-		ClassId::VictoryStatus => VictoryStatus::scroll_moved(cx, id, a0, a1),
-		ClassId::WondersScreen => WondersScreen::scroll_moved(cx, id, a0, a1),
+		| ClassId::WorldSetup => Window::on_scrolling(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_scrolling(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_scrolling(cx, id, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_scrolling(cx, id, a1),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_scrolling(cx, id, a0, a1),
+		ClassId::TradeAdvisor => TradeAdvisor::on_scrolling(cx, id, a0, a1),
+		ClassId::PreferencesWindow => PreferencesWindow::on_scrolling(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_scrolling(cx, id, a0, a1),
+		ClassId::Civilopedia => Civilopedia::on_scrolling(cx, id, a0, a1),
+		ClassId::EspionageWindow => EspionageWindow::on_scrolling(cx, id, a0, a1),
+		ClassId::AlphaSave => AlphaSave::on_scrolling(cx, id, a0, a1),
+		ClassId::NetStagingWindow => NetStagingWindow::on_scrolling(),
+		ClassId::HallOfFame => HallOfFame::on_scrolling(),
+		ClassId::ListBox => ListBox::on_scrolling(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scrolling(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_scrolling(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_scrolling(cx, id, a0, a1),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_scrolling(cx, id, a0, a1),
+		ClassId::NetSetupWindow => NetSetupWindow::on_scrolling(cx, id, a0, a1),
+		ClassId::EditBox => EditBox::on_scrolling(cx, id, a0, a1),
+		ClassId::HistographView => HistographView::on_scrolling(cx, id, a0, a1),
+		ClassId::WonderWindow => WonderWindow::on_scrolling(cx, id, a0, a1),
 	}
 }
 
-/// `void list_selection_notice(int32_t, uint32_t)`.
-pub fn list_selection_notice(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_selected_with_id(int32_t, uint32_t)`.
+pub fn on_selected_with_id(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::list_selection_notice(),
-		ClassId::PopupChoices => PopupChoices::list_selection_notice(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_selected_with_id(),
+		ClassId::Dialogs => Dialogs::on_selected_with_id(),
 	}
 }
 
-/// `void list_selection(int32_t)`.
-pub fn list_selection(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+/// `void on_selected(int32_t)`.
+pub fn on_selected(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::list_selection(),
-		ClassId::FileWindow => FileWindow::list_selection(cx, id),
-		ClassId::PopupChoices => PopupChoices::list_selection(),
-		ClassId::ScenarioScreen => ScenarioScreen::list_selection(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_selected(),
+		ClassId::AlphaSave => AlphaSave::on_selected(cx, id),
+		ClassId::Dialogs => Dialogs::on_selected(),
+		ClassId::ScenarioScreen => ScenarioScreen::on_selected(cx, id, a0),
 	}
 }
 
-/// `void list_row_notice(int32_t, uint32_t)`.
-pub fn list_row_notice(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_double_clicked_with_id(int32_t, uint32_t)`.
+pub fn on_double_clicked_with_id(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::list_row_notice(),
-		ClassId::PopupChoices => PopupChoices::list_row_notice(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_double_clicked_with_id(),
+		ClassId::Dialogs => Dialogs::on_double_clicked_with_id(),
 	}
 }
 
-/// `void list_row_chosen(int32_t)`.
-pub fn list_row_chosen(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+/// `void on_double_clicked(int32_t)`.
+pub fn on_double_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::list_row_chosen(),
-		ClassId::CampaignScreen => CampaignScreen::list_row_chosen(cx, id, a0),
-		ClassId::FileWindow => FileWindow::list_row_chosen(cx, id),
-		ClassId::PopupChoices => PopupChoices::list_row_chosen(),
-		ClassId::ScenarioScreen => ScenarioScreen::list_row_chosen(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_double_clicked(),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_double_clicked(cx, id, a0),
+		ClassId::AlphaSave => AlphaSave::on_double_clicked(cx, id),
+		ClassId::Dialogs => Dialogs::on_double_clicked(),
+		ClassId::ScenarioScreen => ScenarioScreen::on_double_clicked(cx, id, a0),
 	}
 }
 
-/// `void adjust_resize(int32_t*, int32_t*, uint32_t*)`.
-pub fn adjust_resize(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_check_size(int32_t*, int32_t*, uint32_t*)`.
+pub fn on_check_size(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::adjust_resize(),
-		ClassId::PopupChoices => PopupChoices::adjust_resize(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_check_size(),
+		ClassId::Dialogs => Dialogs::on_check_size(),
 	}
 }
 
-/// `void resized(uint32_t, uint32_t)`.
-pub fn resized(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+/// `void on_resize(uint32_t, uint32_t)`.
+pub fn on_resize(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::resized(),
-		ClassId::PopupChoices => PopupChoices::resized(),
-		ClassId::ScrollBar => ScrollBar::resized(cx, id, a0, a1),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_resize(),
+		ClassId::Dialogs => Dialogs::on_resize(),
+		ClassId::ScrollBar => ScrollBar::on_resize(cx, id, a0, a1),
 	}
 }
 
-/// `bool has_drawing_surface()`.
-pub fn has_drawing_surface(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+/// `bool is_graphic_window()`.
+pub fn is_graphic_window(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::has_drawing_surface(),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::is_graphic_window(),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::has_drawing_surface(),
-		ClassId::PopupChoices => PopupChoices::has_drawing_surface(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::is_graphic_window(),
+		ClassId::Dialogs => Dialogs::is_graphic_window(),
 	}
 }
 
-/// `void draw_frame()`.
-pub fn draw_frame(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void set_rects()`.
+pub fn set_rects(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::draw_frame(cx, id),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::set_rects(cx, id),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::draw_frame(cx, id),
-		ClassId::PopupChoices => PopupChoices::draw_frame(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::set_rects(cx, id),
+		ClassId::Dialogs => Dialogs::set_rects(cx, id),
 	}
 }
 
-/// `void draw_frame_surfaces(int32_t)`.
-pub fn draw_frame_surfaces(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+/// `void on_redraw_nc(int32_t)`.
+pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::draw_frame_surfaces(cx, id, a0),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::on_redraw_nc(cx, id, a0),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::RadioList
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::draw_frame_surfaces(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::draw_frame_surfaces(cx, id, a0),
-		ClassId::Popup
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::on_redraw_nc(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_redraw_nc(cx, id, a0),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::draw_frame_surfaces(cx, id, a0),
-		ClassId::ProgressWindow => ProgressWindow::draw_frame_surfaces(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::on_redraw_nc(cx, id, a0),
+		ClassId::ProgressBar => ProgressBar::on_redraw_nc(cx, id, a0),
 	}
 }
 
-/// `void present_frame_part(Surface*, int32_t)`.
-pub fn present_frame_part(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::present_frame_part(),
-		ClassId::PopupChoices => PopupChoices::present_frame_part(),
-	}
-}
-
-/// `void paint_surface(UiRect*)`.
-pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::paint_surface(cx, id, a0),
-		ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::paint_surface(cx, id),
-		ClassId::PopupChoices => PopupChoices::paint_surface(cx, id, a0),
-	}
-}
-
-/// `void paint_frame(UiRect*, int32_t)`.
-pub fn paint_frame(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>, a1: i32) {
+/// `void on_post_redraw_nc_buffer(Surface*, int32_t)`.
+pub fn on_post_redraw_nc_buffer(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::paint_frame(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::paint_frame(cx, id, a0, a1),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_post_redraw_nc_buffer(),
+		ClassId::Dialogs => Dialogs::on_post_redraw_nc_buffer(),
 	}
 }
 
-/// `uint32_t close()` (slot 0x8).
-pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `void on_paint(UiRect*)`.
+pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>) {
 	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::on_paint(cx, id, a0),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AerialView
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::close(cx, id),
-		ClassId::AdvisorsForm => AdvisorsForm::close(cx, id),
-		ClassId::AudioPreferences => AudioPreferences::close(cx, id),
-		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::close(cx, id),
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::on_paint(cx, id),
+		ClassId::Dialogs => Dialogs::on_paint(cx, id, a0),
+	}
+}
+
+/// `void on_nc_paint(UiRect*, int32_t)`.
+pub fn on_nc_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>, a1: i32) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_paint(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_nc_paint(cx, id, a0, a1),
+	}
+}
+
+/// `uint32_t hide()` (slot 0x8).
+pub fn hide(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::CityView
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::hide(cx, id),
+		ClassId::AdvisorWindow => AdvisorWindow::hide(cx, id),
+		ClassId::PreferencesWindow => PreferencesWindow::hide(cx, id),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::hide(cx, id),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton => {
-			Control::close(cx, id);
+			BaseButton::hide(cx, id);
 			0
 		}
-		ClassId::EspionageState => EspionageState::close(cx, id),
-		ClassId::FileWindow => FileWindow::close(cx, id),
-		ClassId::PopupChoices => PopupChoices::close(cx, id),
+		ClassId::EspionageWindow => EspionageWindow::hide(cx, id),
+		ClassId::AlphaSave => AlphaSave::hide(cx, id),
+		ClassId::Dialogs => Dialogs::hide(cx, id),
 	}
 }
 
-/// `void closing()` (slot 0xf8).
-pub fn closing(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_hide()` (slot 0xf8).
+pub fn on_hide(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::BasePopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::closing(),
-		ClassId::PopupChoices => PopupChoices::closing(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_hide(),
+		ClassId::Dialogs => Dialogs::on_hide(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::TutorialPopup => GamePopup::closing(cx, id),
-		ClassId::NoticePopup => NoticePopup::closing(cx, id),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::TutorialPopup => GamePopup::on_hide(cx, id),
+		ClassId::AdvisorMessagePopup => AdvisorMessagePopup::on_hide(cx, id),
 	}
 }
 
-/// `uint32_t end_modal()` (slot 0x114).
-pub fn end_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t release_modal()` (slot 0x114).
+pub fn release_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::end_modal(cx, id),
-		ClassId::PopupChoices => PopupChoices::end_modal(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::release_modal(cx, id),
+		ClassId::Dialogs => Dialogs::release_modal(cx, id),
 	}
 }
 
-/// `void focus(Window*)` (slot 0x130).
-pub fn focus(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) {
+/// `void set_dialog_focus(Window*)` (slot 0x130).
+pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::focus(cx, id, a0),
-		ClassId::PopupChoices => PopupChoices::focus(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::set_dialog_focus(cx, id, a0),
+		ClassId::Dialogs => Dialogs::set_dialog_focus(cx, id, a0),
 	}
 }
 
-/// `uint32_t key_down(uint32_t, int32_t)` (slot 0x8c).
-pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+/// `uint32_t on_key_click(uint32_t, int32_t)` (slot 0x8c).
+pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::MilitaryAdvisor
 		| ClassId::TradeAdvisor
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::DebugWindow
+		| ClassId::SpriteBox
+		| ClassId::MultiDebug
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::PickerField
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::GameInterface
+		| ClassId::ComboBoxTopBar
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::ScenarioScreen
-		| ClassId::TextFieldGroup
-		| ClassId::UnusedForm => Window::key_down(),
-		ClassId::DomesticAdvisor => DomesticAdvisor::key_down(cx, id, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::key_down(id, a0, a1),
-		ClassId::ScienceAdvisor => ScienceAdvisor::key_down(cx, id, a1),
-		ClassId::TechTree => TechTree::key_down(cx, id, a0, a1),
-		ClassId::AdvisorsForm => AdvisorsForm::key_down(cx, id, a0, a1),
-		ClassId::AerialView => AerialView::key_down(cx, id, a1),
-		ClassId::AudioPreferences => AudioPreferences::key_down(cx, id, a1),
-		ClassId::CampaignScreen => CampaignScreen::key_down(cx, id, a0, a1),
-		ClassId::CityForm => CityForm::key_down(cx, id, a1),
-		ClassId::Civilopedia => Civilopedia::key_down(cx, id, a1),
-		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::key_down(cx, id, a0, a1),
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::key_down(),
-		ClassId::Credits => Credits::key_down(cx, id, a1),
-		ClassId::Demographics => Demographics::key_down(cx, id, a1),
-		ClassId::DiplomacyForm => DiplomacyForm::key_down(cx, id, a0, a1),
-		ClassId::EraSplash => EraSplash::key_down(cx, id, a0, a1),
-		ClassId::EspionageState => EspionageState::key_down(cx, id, a1),
-		ClassId::FileWindow => FileWindow::key_down(cx, id, a0, a1),
-		ClassId::GamespyConnecting => GamespyConnecting::key_down(cx, id, a1),
-		ClassId::GamespyStaging => GamespyStaging::key_down(),
-		ClassId::Governor => Governor::key_down(cx, id, a1),
-		ClassId::HallOfFame => HallOfFame::key_down(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::key_down(),
-		ClassId::MainScreen => MainScreen::key_down(cx, id, a0, a1),
-		ClassId::MpFilters => MpFilters::key_down(cx, id, a1),
-		ClassId::MpJoining => MpJoining::key_down(cx, id, a1),
-		ClassId::MpLobby => MpLobby::key_down(cx, id, a1),
-		ClassId::MpSession => MpSession::key_down(cx, id, a1),
-		ClassId::MpWaiting => MpWaiting::key_down(),
-		ClassId::PalaceView => PalaceView::key_down(cx, id, a0, a1),
-		ClassId::PlayerSetup => PlayerSetup::key_down(cx, id, a0, a1),
-		ClassId::Popup
+		| ClassId::EditGroup
+		| ClassId::FinancesAdvisor => Window::on_key_click(),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_key_click(cx, id, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_key_click(id, a0, a1),
+		ClassId::SorenAdvisor => SorenAdvisor::on_key_click(cx, id, a1),
+		ClassId::TechChooser => TechChooser::on_key_click(cx, id, a0, a1),
+		ClassId::AdvisorWindow => AdvisorWindow::on_key_click(cx, id, a0, a1),
+		ClassId::CityView => CityView::on_key_click(cx, id, a1),
+		ClassId::PreferencesWindow => PreferencesWindow::on_key_click(cx, id, a1),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_key_click(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_key_click(cx, id, a1),
+		ClassId::Civilopedia => Civilopedia::on_key_click(cx, id, a1),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_key_click(cx, id, a0, a1),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_key_click(),
+		ClassId::Credits => Credits::on_key_click(cx, id, a1),
+		ClassId::Demographics => Demographics::on_key_click(cx, id, a1),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_key_click(cx, id, a0, a1),
+		ClassId::EraSplash => EraSplash::on_key_click(cx, id, a0, a1),
+		ClassId::EspionageWindow => EspionageWindow::on_key_click(cx, id, a1),
+		ClassId::AlphaSave => AlphaSave::on_key_click(cx, id, a0, a1),
+		ClassId::GameSpyWindow => GameSpyWindow::on_key_click(cx, id, a1),
+		ClassId::NetStagingWindow => NetStagingWindow::on_key_click(),
+		ClassId::Governor => Governor::on_key_click(cx, id, a1),
+		ClassId::HallOfFame => HallOfFame::on_key_click(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_key_click(),
+		ClassId::Console => Console::on_key_click(cx, id, a0, a1),
+		ClassId::FiltersWindow => FiltersWindow::on_key_click(cx, id, a1),
+		ClassId::ConnectionWindow => ConnectionWindow::on_key_click(cx, id, a1),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_key_click(cx, id, a1),
+		ClassId::NetSetupWindow => NetSetupWindow::on_key_click(cx, id, a1),
+		ClassId::LinkLossWindow => LinkLossWindow::on_key_click(),
+		ClassId::PalaceView => PalaceView::on_key_click(cx, id, a0, a1),
+		ClassId::PlayerSetup => PlayerSetup::on_key_click(cx, id, a0, a1),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::key_down(cx, id, a0, a1),
-		ClassId::GameMenu => GameMenu::key_down(cx, id, a0, a1),
-		ClassId::RankView => RankView::key_down(cx, id, a0, a1),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::key_down(cx, id, a1),
-		ClassId::ReplayScreen => ReplayScreen::key_down(cx, id, a0, a1),
-		ClassId::ScrollBar => ScrollBar::key_down(cx, id, a1),
-		ClassId::Spaceship => Spaceship::key_down(cx, id, a1),
-		ClassId::TextField => TextField::key_down(cx, id, a0, a1),
-		ClassId::TileInfo => TileInfo::key_down(cx, id, a0, a1),
-		ClassId::VictoryScreen => VictoryScreen::key_down(cx, id, a0, a1),
-		ClassId::VictoryStatus => VictoryStatus::key_down(cx, id, a0, a1),
-		ClassId::WonderSplash => WonderSplash::key_down(cx, id, a1),
-		ClassId::WondersScreen => WondersScreen::key_down(cx, id, a1),
-		ClassId::WorldSetup => WorldSetup::key_down(cx, id, a0, a1),
+		| ClassId::ComboBoxListPopup => BasePopup::on_key_click(cx, id, a0, a1),
+		ClassId::MainMenu => MainMenu::on_key_click(cx, id, a0, a1),
+		ClassId::RankView => RankView::on_key_click(cx, id, a0, a1),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_key_click(cx, id, a1),
+		ClassId::ReplayScreen => ReplayScreen::on_key_click(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_key_click(cx, id, a1),
+		ClassId::SpaceShipView => SpaceShipView::on_key_click(cx, id, a1),
+		ClassId::EditBox => EditBox::on_key_click(cx, id, a0, a1),
+		ClassId::TileStatsWindow => TileStatsWindow::on_key_click(cx, id, a0, a1),
+		ClassId::VictoryScreen => VictoryScreen::on_key_click(cx, id, a0, a1),
+		ClassId::HistographView => HistographView::on_key_click(cx, id, a0, a1),
+		ClassId::WonderSplash => WonderSplash::on_key_click(cx, id, a1),
+		ClassId::WonderWindow => WonderWindow::on_key_click(cx, id, a1),
+		ClassId::WorldSetup => WorldSetup::on_key_click(cx, id, a0, a1),
 	}
 }
 
-/// `uint32_t open(uint32_t)` (slot 0x4).
-pub fn open(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+/// `uint32_t show(uint32_t)` (slot 0x4).
+pub fn show(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::open(cx, id, a0),
-		ClassId::DiplomacyForm => DiplomacyForm::open(cx, id, a0),
-		ClassId::FileWindow => FileWindow::open(cx, id),
-		ClassId::PopupChoices => PopupChoices::open(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::show(cx, id, a0),
+		ClassId::DiplomacyWindow => DiplomacyWindow::show(cx, id, a0),
+		ClassId::AlphaSave => AlphaSave::show(cx, id),
+		ClassId::Dialogs => Dialogs::show(cx, id, a0),
 	}
 }
 
-/// `void opening()` (slot 0xfc).
-pub fn opening(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_show()` (slot 0xfc).
+pub fn on_show(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::BasePopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::opening(),
-		ClassId::PopupChoices => PopupChoices::opening(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_show(),
+		ClassId::Dialogs => Dialogs::on_show(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::opening(cx, id),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_show(cx, id),
 	}
 }
 
-/// `void paint()` (slot 0x58).
-pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_redraw()` (slot 0x58).
+pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Control
-		| ClassId::PickerField
-		| ClassId::TileInfo => Window::paint(),
-		ClassId::Advisor => Advisor::paint(cx, id),
-		ClassId::CultureAdvisor => CultureAdvisor::paint(cx, id),
-		ClassId::DomesticAdvisor => DomesticAdvisor::paint(cx, id),
-		ClassId::ForeignAdvisor => ForeignAdvisor::paint(cx, id),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::paint(cx, id),
-		ClassId::ScienceAdvisor => ScienceAdvisor::paint(cx, id),
-		ClassId::TechTree => TechTree::paint(cx, id),
-		ClassId::TradeAdvisor => TradeAdvisor::paint(cx, id),
-		ClassId::AdvisorsForm => AdvisorsForm::paint(cx, id),
-		ClassId::AerialView => AerialView::paint(cx, id),
-		ClassId::AudioPreferences => AudioPreferences::paint(cx, id),
-		ClassId::CampaignScreen => CampaignScreen::paint(cx, id),
-		ClassId::CheckBox => CheckBox::paint(cx, id),
-		ClassId::ChoiceGrid => ChoiceGrid::paint(cx, id),
-		ClassId::CityForm => CityForm::paint(cx, id),
-		ClassId::Civilopedia => Civilopedia::paint(cx, id),
-		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::paint(cx, id),
-		ClassId::Button | ClassId::CommandButton => Button::paint(cx, id),
-		ClassId::CityProductionButton => CityProductionButton::paint(cx, id),
-		ClassId::Credits => Credits::paint(cx, id),
-		ClassId::DebugWindow => DebugWindow::paint(),
-		ClassId::Demographics => Demographics::paint(cx, id),
-		ClassId::DiplomacyForm => DiplomacyForm::paint(cx, id),
-		ClassId::EraSplash => EraSplash::paint(cx, id),
-		ClassId::EspionageState => EspionageState::paint(cx, id),
-		ClassId::FileWindow => FileWindow::paint(cx, id),
-		ClassId::GamespyConnecting => GamespyConnecting::paint(cx, id),
-		ClassId::GamespyStaging => GamespyStaging::paint(),
-		ClassId::Governor => Governor::paint(cx, id),
-		ClassId::HallOfFame => HallOfFame::paint(cx, id),
-		ClassId::ListBox => ListBox::paint(cx, id),
-		ClassId::DropList => DropList::paint(cx, id),
-		ClassId::PopupChoices => PopupChoices::paint(cx, id),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::paint(cx, id),
-		ClassId::MainGui => MainGui::paint(cx, id),
-		ClassId::MainScreen => MainScreen::paint(cx, id),
-		ClassId::MpFilters => MpFilters::paint(cx, id),
-		ClassId::MpJoining => MpJoining::paint(cx, id),
-		ClassId::MpLobby => MpLobby::paint(cx, id),
-		ClassId::MpSession => MpSession::paint(cx, id),
-		ClassId::MpWaiting => MpWaiting::paint(cx, id),
-		ClassId::PalaceView => PalaceView::paint(cx, id),
-		ClassId::PlayerSetup => PlayerSetup::paint(cx, id),
-		ClassId::Popup
+		| ClassId::GraphicWindow
+		| ClassId::BaseButton
+		| ClassId::ComboBoxTopBar
+		| ClassId::TileStatsWindow => Window::on_redraw(),
+		ClassId::AdvisorChild => AdvisorChild::on_redraw(cx, id),
+		ClassId::CultureAdvisor => CultureAdvisor::on_redraw(cx, id),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_redraw(cx, id),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_redraw(cx, id),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_redraw(cx, id),
+		ClassId::SorenAdvisor => SorenAdvisor::on_redraw(cx, id),
+		ClassId::TechChooser => TechChooser::on_redraw(cx, id),
+		ClassId::TradeAdvisor => TradeAdvisor::on_redraw(cx, id),
+		ClassId::AdvisorWindow => AdvisorWindow::on_redraw(cx, id),
+		ClassId::CityView => CityView::on_redraw(cx, id),
+		ClassId::PreferencesWindow => PreferencesWindow::on_redraw(cx, id),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_redraw(cx, id),
+		ClassId::CheckBox => CheckBox::on_redraw(cx, id),
+		ClassId::SpriteBox => SpriteBox::on_redraw(cx, id),
+		ClassId::CityManagementWindow => CityManagementWindow::on_redraw(cx, id),
+		ClassId::Civilopedia => Civilopedia::on_redraw(cx, id),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_redraw(cx, id),
+		ClassId::FlatButton | ClassId::CommandButton => FlatButton::on_redraw(cx, id),
+		ClassId::ProductionButton => ProductionButton::on_redraw(cx, id),
+		ClassId::Credits => Credits::on_redraw(cx, id),
+		ClassId::MultiDebug => MultiDebug::on_redraw(),
+		ClassId::Demographics => Demographics::on_redraw(cx, id),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_redraw(cx, id),
+		ClassId::EraSplash => EraSplash::on_redraw(cx, id),
+		ClassId::EspionageWindow => EspionageWindow::on_redraw(cx, id),
+		ClassId::AlphaSave => AlphaSave::on_redraw(cx, id),
+		ClassId::GameSpyWindow => GameSpyWindow::on_redraw(cx, id),
+		ClassId::NetStagingWindow => NetStagingWindow::on_redraw(),
+		ClassId::Governor => Governor::on_redraw(cx, id),
+		ClassId::HallOfFame => HallOfFame::on_redraw(cx, id),
+		ClassId::ListBox => ListBox::on_redraw(cx, id),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_redraw(cx, id),
+		ClassId::Dialogs => Dialogs::on_redraw(cx, id),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_redraw(cx, id),
+		ClassId::GameInterface => GameInterface::on_redraw(cx, id),
+		ClassId::Console => Console::on_redraw(cx, id),
+		ClassId::FiltersWindow => FiltersWindow::on_redraw(cx, id),
+		ClassId::ConnectionWindow => ConnectionWindow::on_redraw(cx, id),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_redraw(cx, id),
+		ClassId::NetSetupWindow => NetSetupWindow::on_redraw(cx, id),
+		ClassId::LinkLossWindow => LinkLossWindow::on_redraw(cx, id),
+		ClassId::PalaceView => PalaceView::on_redraw(cx, id),
+		ClassId::PlayerSetup => PlayerSetup::on_redraw(cx, id),
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::PickerPopup => Popup::paint(cx, id),
-		ClassId::TutorialPopup => TutorialPopup::paint(cx, id),
-		ClassId::ProgressWindow => ProgressWindow::paint(cx, id),
-		ClassId::RadioList => RadioList::paint(cx, id),
-		ClassId::RankView => RankView::paint(cx, id),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::paint(cx, id),
-		ClassId::ReplayScreen => ReplayScreen::paint(cx, id),
-		ClassId::ScenarioScreen => ScenarioScreen::paint(cx, id),
-		ClassId::ScrollBar => ScrollBar::paint(cx, id),
-		ClassId::Spaceship => Spaceship::paint(cx, id),
-		ClassId::TextField => TextField::paint(cx, id),
-		ClassId::TextFieldGroup => TextFieldGroup::paint(cx, id),
-		ClassId::UnusedForm => UnusedForm::paint(cx, id),
-		ClassId::VictoryScreen => VictoryScreen::paint(cx, id),
-		ClassId::VictoryStatus => VictoryStatus::paint(cx, id),
-		ClassId::WonderSplash => WonderSplash::paint(cx, id),
-		ClassId::WondersScreen => WondersScreen::paint(cx, id),
-		ClassId::WorldSetup => WorldSetup::paint(cx, id),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::ComboBoxListPopup => BasePopup::on_redraw(cx, id),
+		ClassId::TutorialPopup => TutorialPopup::on_redraw(cx, id),
+		ClassId::ProgressBar => ProgressBar::on_redraw(cx, id),
+		ClassId::RadioButton => RadioButton::on_redraw(cx, id),
+		ClassId::RankView => RankView::on_redraw(cx, id),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_redraw(cx, id),
+		ClassId::ReplayScreen => ReplayScreen::on_redraw(cx, id),
+		ClassId::ScenarioScreen => ScenarioScreen::on_redraw(cx, id),
+		ClassId::ScrollBar => ScrollBar::on_redraw(cx, id),
+		ClassId::SpaceShipView => SpaceShipView::on_redraw(cx, id),
+		ClassId::EditBox => EditBox::on_redraw(cx, id),
+		ClassId::EditGroup => EditGroup::on_redraw(cx, id),
+		ClassId::FinancesAdvisor => FinancesAdvisor::on_redraw(cx, id),
+		ClassId::VictoryScreen => VictoryScreen::on_redraw(cx, id),
+		ClassId::HistographView => HistographView::on_redraw(cx, id),
+		ClassId::WonderSplash => WonderSplash::on_redraw(cx, id),
+		ClassId::WonderWindow => WonderWindow::on_redraw(cx, id),
+		ClassId::WorldSetup => WorldSetup::on_redraw(cx, id),
 	}
 }
 
-/// `uint32_t present()` (slot 0x128).
-pub fn present(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t update()` (slot 0x128).
+pub fn update(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::present(),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::update(),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::present(cx, id),
-		ClassId::PopupChoices => PopupChoices::present(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::update(cx, id),
+		ClassId::Dialogs => Dialogs::update(cx, id),
 	}
 }
 
-/// `uint32_t refresh()` (slot 0x124).
-pub fn refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t redraw()` (slot 0x124).
+pub fn redraw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::refresh(),
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::Window => Window::redraw(),
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::refresh(cx, id),
-		ClassId::PopupChoices => PopupChoices::refresh(cx, id),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::redraw(cx, id),
+		ClassId::Dialogs => Dialogs::redraw(cx, id),
 	}
 }
 
-/// `void released()` (slot 0x10).
-pub fn released(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_lose_mouse_capture()` (slot 0x10).
+pub fn on_lose_mouse_capture(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::released(),
-		ClassId::PopupChoices => PopupChoices::released(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_lose_mouse_capture(),
+		ClassId::Dialogs => Dialogs::on_lose_mouse_capture(),
 	}
 }
 
@@ -5403,81 +5403,81 @@ pub fn released(cx: &mut UiCx<'_>, id: WindowId) {
 pub fn reset(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
+		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::reset(),
-		ClassId::Advisor => Advisor::reset(),
+		ClassId::AdvisorChild => AdvisorChild::reset(),
 		ClassId::CultureAdvisor => CultureAdvisor::reset(cx, id),
 		ClassId::DomesticAdvisor => DomesticAdvisor::reset(),
 		ClassId::ForeignAdvisor => ForeignAdvisor::reset(),
 		ClassId::MilitaryAdvisor => MilitaryAdvisor::reset(),
-		ClassId::ScienceAdvisor => ScienceAdvisor::reset(),
-		ClassId::TechTree => TechTree::reset(),
+		ClassId::SorenAdvisor => SorenAdvisor::reset(),
+		ClassId::TechChooser => TechChooser::reset(),
 		ClassId::TradeAdvisor => TradeAdvisor::reset(),
-		ClassId::Control => Control::reset(cx, id),
-		ClassId::Button | ClassId::CityProductionButton | ClassId::CommandButton => {
-			Button::reset(cx, id)
+		ClassId::BaseButton => BaseButton::close(cx, id),
+		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
+			FlatButton::reset(cx, id)
 		}
-		ClassId::DiplomacyForm => DiplomacyForm::reset(),
-		ClassId::PopupChoices => PopupChoices::reset(),
-		ClassId::Popup | ClassId::PickerPopup => Popup::reset(),
+		ClassId::DiplomacyWindow => DiplomacyWindow::reset(),
+		ClassId::Dialogs => Dialogs::reset(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::reset(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup => GamePopup::reset(),
-		ClassId::UnusedForm => UnusedForm::reset(),
+		ClassId::FinancesAdvisor => FinancesAdvisor::reset(),
 	}
 }
 
@@ -5488,87 +5488,87 @@ pub fn resize(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32, a3: u3
 			Window::resize(cx, id, a0, a1, a2);
 			0
 		}
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::resize(cx, id, a0, a1, a2, a3),
-		ClassId::PopupChoices => PopupChoices::resize(cx, id, a0, a1, a2, a3),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::resize(cx, id, a0, a1, a2, a3),
+		ClassId::Dialogs => Dialogs::resize(cx, id, a0, a1, a2, a3),
 	}
 }
 
-/// `int32_t run(uint32_t, uint32_t (*)(), Window*)` (slot 0x110).
-pub fn run(
+/// `int32_t set_modal(uint32_t, uint32_t (*)(), Window*)` (slot 0x110).
+pub fn set_modal(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
 	a0: u32,
@@ -5577,165 +5577,165 @@ pub fn run(
 ) -> i32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::run(cx, id, a0, a1, a2),
-		ClassId::PopupChoices => PopupChoices::run(cx, id, a0, a1, a2),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::set_modal(cx, id, a0, a1, a2),
+		ClassId::Dialogs => Dialogs::set_modal(cx, id, a0, a1, a2),
 	}
 }
 
-/// `void set_focus(uint32_t)` (slot 0xf0).
-pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
+/// `void on_dialog_focus(uint32_t)` (slot 0xf0).
+pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CityForm
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::set_focus(),
-		ClassId::CheckBox => CheckBox::set_focus(cx, id, a0),
-		ClassId::ChoiceGrid => ChoiceGrid::set_focus(cx, id, a0),
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::set_focus(cx, id),
-		ClassId::ListBox => ListBox::set_focus(),
-		ClassId::DropList => DropList::set_focus(),
-		ClassId::PopupChoices => PopupChoices::set_focus(cx, id, a0),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::set_focus(cx, id, a0),
-		ClassId::RadioList => RadioList::set_focus(cx, id, a0),
-		ClassId::TextField => TextField::set_focus(cx, id, a0),
-		ClassId::TextFieldGroup => TextFieldGroup::set_focus(cx, id, a0),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_dialog_focus(),
+		ClassId::CheckBox => CheckBox::on_dialog_focus(cx, id, a0),
+		ClassId::SpriteBox => SpriteBox::on_dialog_focus(cx, id, a0),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_dialog_focus(cx, id),
+		ClassId::ListBox => ListBox::on_dialog_focus(),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_dialog_focus(),
+		ClassId::Dialogs => Dialogs::on_dialog_focus(cx, id, a0),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_dialog_focus(cx, id, a0),
+		ClassId::RadioButton => RadioButton::on_dialog_focus(cx, id, a0),
+		ClassId::EditBox => EditBox::on_dialog_focus(cx, id, a0),
+		ClassId::EditGroup => EditGroup::on_dialog_focus(cx, id, a0),
 	}
 }
 
@@ -5743,2423 +5743,2432 @@ pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
 pub fn frame_extent(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
+		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::frame_extent(),
-		ClassId::Advisor | ClassId::ScienceAdvisor | ClassId::TechTree => Advisor::frame_extent(),
+		ClassId::AdvisorChild | ClassId::SorenAdvisor | ClassId::TechChooser => {
+			AdvisorChild::frame_extent()
+		}
 		ClassId::CultureAdvisor => CultureAdvisor::frame_extent(cx, id),
 		ClassId::DomesticAdvisor => DomesticAdvisor::frame_extent(cx, id),
 		ClassId::ForeignAdvisor => ForeignAdvisor::frame_extent(cx, id),
 		ClassId::MilitaryAdvisor => MilitaryAdvisor::frame_extent(cx, id),
 		ClassId::TradeAdvisor => TradeAdvisor::frame_extent(cx, id),
-		ClassId::PopupChoices => PopupChoices::frame_extent(),
-		ClassId::Popup | ClassId::PickerPopup => Popup::frame_extent(),
+		ClassId::Dialogs => Dialogs::frame_extent(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::frame_extent(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup => GamePopup::frame_extent(cx, id),
-		ClassId::UnusedForm => UnusedForm::frame_extent(),
+		ClassId::FinancesAdvisor => FinancesAdvisor::frame_extent(),
 	}
 }
 
-/// `uint32_t region_left_double_click(uint32_t, uint32_t, UiRect*)`.
-pub fn region_left_double_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_spot_left_double_click(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_left_double_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_left_double_click(),
-		ClassId::PopupChoices => PopupChoices::region_left_double_click(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_left_double_click(),
+		ClassId::Dialogs => Dialogs::on_spot_left_double_click(),
 	}
 }
 
-/// `void alternate_left_double_click(uint32_t, uint32_t)`.
-pub fn alternate_left_double_click(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_nc_left_double_click(uint32_t, uint32_t)`.
+pub fn on_nc_left_double_click(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_left_double_click(),
-		ClassId::PopupChoices => PopupChoices::alternate_left_double_click(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_left_double_click(),
+		ClassId::Dialogs => Dialogs::on_nc_left_double_click(),
 	}
 }
 
-/// `uint32_t region_left_up(uint32_t, uint32_t, UiRect*)`.
-pub fn region_left_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_spot_left_click(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_left_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_left_up(),
-		ClassId::PopupChoices => PopupChoices::region_left_up(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_left_click(),
+		ClassId::Dialogs => Dialogs::on_spot_left_click(),
 	}
 }
 
-/// `void alternate_left_up(uint32_t, uint32_t)`.
-pub fn alternate_left_up(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_nc_left_click(uint32_t, uint32_t)`.
+pub fn on_nc_left_click(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_left_up(),
-		ClassId::PopupChoices => PopupChoices::alternate_left_up(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_left_click(),
+		ClassId::Dialogs => Dialogs::on_nc_left_click(),
 	}
 }
 
-/// `uint32_t region_left_down(uint32_t, uint32_t, UiRect*)`.
-pub fn region_left_down(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_spot_left_down(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_left_down(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_left_down(),
-		ClassId::PopupChoices => PopupChoices::region_left_down(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_left_down(),
+		ClassId::Dialogs => Dialogs::on_spot_left_down(),
 	}
 }
 
-/// `void alternate_left_down(uint32_t, uint32_t)`.
-pub fn alternate_left_down(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_nc_left_down(uint32_t, uint32_t)`.
+pub fn on_nc_left_down(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_left_down(),
-		ClassId::PopupChoices => PopupChoices::alternate_left_down(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_left_down(),
+		ClassId::Dialogs => Dialogs::on_nc_left_down(),
 	}
 }
 
-/// `uint32_t region_left_released(uint32_t, uint32_t, UiRect*)`.
-pub fn region_left_released(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_spot_left_up(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_left_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_left_released(),
-		ClassId::PopupChoices => PopupChoices::region_left_released(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_left_up(),
+		ClassId::Dialogs => Dialogs::on_spot_left_up(),
 	}
 }
 
-/// `uint32_t left_released(int32_t, int32_t)`.
-pub fn left_released(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+/// `uint32_t on_left_up(int32_t, int32_t)`.
+pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::CityForm
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
-		| ClassId::Spaceship
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::left_released(),
-		ClassId::DomesticAdvisor => DomesticAdvisor::left_released(cx, id),
-		ClassId::AerialView => AerialView::left_released(),
-		ClassId::ChoiceGrid => ChoiceGrid::left_released(cx, id, a0, a1),
-		ClassId::ContextMenu | ClassId::RightClickMenu => {
-			ContextMenu::left_released(cx, id, a0, a1)
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_left_up(),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_up(cx, id),
+		ClassId::CityView => CityView::on_left_up(),
+		ClassId::SpriteBox => SpriteBox::on_left_up(cx, id, a0, a1),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_left_up(cx, id, a0, a1),
+		ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton => BaseButton::on_left_up(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_left_up(cx, id, a0, a1),
+		ClassId::GameInterface => GameInterface::on_left_up(cx, id),
+		ClassId::Console => Console::on_left_up(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_left_up(cx, id),
+		ClassId::EditBox => EditBox::on_left_up(cx, id, a0, a1),
+	}
+}
+
+/// `void on_nc_left_up(uint32_t, uint32_t)`.
+pub fn on_nc_left_up(cx: &mut UiCx<'_>, id: WindowId) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_left_up(),
+		ClassId::Dialogs => Dialogs::on_nc_left_up(),
+	}
+}
+
+/// `uint32_t on_spot_right_double_click(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_right_double_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_right_double_click(),
+		ClassId::Dialogs => Dialogs::on_spot_right_double_click(),
+	}
+}
+
+/// `void on_right_double_click(uint32_t, uint32_t)` (slot 0x9c).
+pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_right_double_click(),
+		ClassId::SpriteBox => SpriteBox::on_right_double_click(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_right_double_click(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_right_double_click(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_right_double_click(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::on_right_double_click(cx, id, a0, a1),
+	}
+}
+
+/// `void on_nc_right_double_click(uint32_t, uint32_t)`.
+pub fn on_nc_right_double_click(cx: &mut UiCx<'_>, id: WindowId) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_right_double_click(),
+		ClassId::Dialogs => Dialogs::on_nc_right_double_click(),
+	}
+}
+
+/// `uint32_t on_spot_right_click(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_right_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_right_click(),
+		ClassId::Dialogs => Dialogs::on_spot_right_click(),
+	}
+}
+
+/// `void on_right_click(uint32_t, uint32_t)`.
+pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::SorenAdvisor
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::EraSplash
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ProductionList
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::LinkLossWindow
+		| ClassId::ComboBoxTopBar
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_right_click(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_right_click(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_right_click(cx, id, a0, a1),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_right_click(cx, id, a0, a1),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_right_click(cx, id, a0, a1),
+		ClassId::TechChooser => TechChooser::on_right_click(cx, id, a0, a1),
+		ClassId::TradeAdvisor => TradeAdvisor::on_right_click(cx, id, a0, a1),
+		ClassId::AdvisorWindow => AdvisorWindow::on_right_click(cx, id, a0, a1),
+		ClassId::CityView => CityView::on_right_click(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_right_click(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_right_click(cx, id, a0, a1),
+		ClassId::BaseButton | ClassId::FlatButton | ClassId::CommandButton => {
+			BaseButton::on_right_click(cx, id)
 		}
-		ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton => Control::left_released(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::left_released(cx, id, a0, a1),
-		ClassId::MainGui => MainGui::left_released(cx, id),
-		ClassId::MainScreen => MainScreen::left_released(cx, id, a0, a1),
-		ClassId::ScrollBar => ScrollBar::left_released(cx, id),
-		ClassId::TextField => TextField::left_released(cx, id, a0, a1),
+		ClassId::ProductionButton => ProductionButton::on_right_click(cx, id, a0, a1),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_right_click(cx, id, a0, a1),
+		ClassId::EspionageWindow => EspionageWindow::on_right_click(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_right_click(cx, id, a0, a1),
+		ClassId::ImprovementList => ImprovementList::on_right_click(cx, id, a0, a1),
+		ClassId::GameInterface => GameInterface::on_right_click(cx, id),
+		ClassId::Console => Console::on_right_click(cx, id, a0, a1),
+		ClassId::NetSetupWindow => NetSetupWindow::on_right_click(cx, id, a0, a1),
+		ClassId::PalaceView => PalaceView::on_right_click(),
+		ClassId::PlayerSetup => PlayerSetup::on_right_click(cx, id, a0, a1),
+		ClassId::WonderSplash => WonderSplash::on_right_click(cx, id, a0, a1),
 	}
 }
 
-/// `void alternate_left_released(uint32_t, uint32_t)`.
-pub fn alternate_left_released(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_nc_right_click(uint32_t, uint32_t)`.
+pub fn on_nc_right_click(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_left_released(),
-		ClassId::PopupChoices => PopupChoices::alternate_left_released(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_right_click(),
+		ClassId::Dialogs => Dialogs::on_nc_right_click(),
 	}
 }
 
-/// `uint32_t region_right_double_click(uint32_t, uint32_t, UiRect*)`.
-pub fn region_right_double_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_spot_right_down(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_right_down(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_right_double_click(),
-		ClassId::PopupChoices => PopupChoices::region_right_double_click(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_right_down(),
+		ClassId::Dialogs => Dialogs::on_spot_right_down(),
 	}
 }
 
-/// `void right_double_click(uint32_t, uint32_t)` (slot 0x9c).
-pub fn right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+/// `void on_right_down(uint32_t, uint32_t)` (slot 0x84).
+pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::CityForm
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::right_double_click(),
-		ClassId::ChoiceGrid => ChoiceGrid::right_double_click(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::right_double_click(cx, id, a0, a1),
-		ClassId::DropList => DropList::right_double_click(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::right_double_click(cx, id, a0, a1),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::right_double_click(cx, id, a0, a1),
-	}
-}
-
-/// `void alternate_right_double_click(uint32_t, uint32_t)`.
-pub fn alternate_right_double_click(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_right_double_click(),
-		ClassId::PopupChoices => PopupChoices::alternate_right_double_click(),
-	}
-}
-
-/// `uint32_t region_right_up(uint32_t, uint32_t, UiRect*)`.
-pub fn region_right_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_right_up(),
-		ClassId::PopupChoices => PopupChoices::region_right_up(),
-	}
-}
-
-/// `void right_up(uint32_t, uint32_t)`.
-pub fn right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::ScienceAdvisor
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::EraSplash
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ProductionList
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpWaiting
-		| ClassId::PickerField
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::right_up(),
-		ClassId::CultureAdvisor => CultureAdvisor::right_up(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::right_up(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::right_up(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::right_up(cx, id, a0, a1),
-		ClassId::TechTree => TechTree::right_up(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::right_up(cx, id, a0, a1),
-		ClassId::AdvisorsForm => AdvisorsForm::right_up(cx, id, a0, a1),
-		ClassId::AerialView => AerialView::right_up(cx, id, a0, a1),
-		ClassId::ChoiceGrid => ChoiceGrid::right_up(cx, id, a0, a1),
-		ClassId::CityForm => CityForm::right_up(cx, id, a0, a1),
-		ClassId::Control | ClassId::Button | ClassId::CommandButton => Control::right_up(cx, id),
-		ClassId::CityProductionButton => CityProductionButton::right_up(cx, id, a0, a1),
-		ClassId::DiplomacyForm => DiplomacyForm::right_up(cx, id, a0, a1),
-		ClassId::EspionageState => EspionageState::right_up(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::right_up(cx, id, a0, a1),
-		ClassId::ImprovementsList => ImprovementsList::right_up(cx, id, a0, a1),
-		ClassId::MainGui => MainGui::right_up(cx, id),
-		ClassId::MainScreen => MainScreen::right_up(cx, id, a0, a1),
-		ClassId::MpSession => MpSession::right_up(cx, id, a0, a1),
-		ClassId::PalaceView => PalaceView::right_up(),
-		ClassId::PlayerSetup => PlayerSetup::right_up(cx, id, a0, a1),
-		ClassId::WonderSplash => WonderSplash::right_up(cx, id, a0, a1),
-	}
-}
-
-/// `void alternate_right_up(uint32_t, uint32_t)`.
-pub fn alternate_right_up(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_right_up(),
-		ClassId::PopupChoices => PopupChoices::alternate_right_up(),
-	}
-}
-
-/// `uint32_t region_right_down(uint32_t, uint32_t, UiRect*)`.
-pub fn region_right_down(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_right_down(),
-		ClassId::PopupChoices => PopupChoices::region_right_down(),
-	}
-}
-
-/// `void right_down(uint32_t, uint32_t)` (slot 0x84).
-pub fn right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::MainGui
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::right_down(),
-		ClassId::ChoiceGrid => ChoiceGrid::right_down(cx, id, a0, a1),
-		ClassId::ContextMenu | ClassId::RightClickMenu => ContextMenu::right_down(cx, id, a0, a1),
-		ClassId::Credits => Credits::right_down(),
-		ClassId::ListBox => ListBox::right_down(cx, id, a0, a1),
-		ClassId::DropList => DropList::right_down(cx, id, a0, a1),
-		ClassId::PopupChoices => PopupChoices::right_down(cx, id, a0, a1),
-		ClassId::TaggedListBox => TaggedListBox::right_down(cx, id, a0, a1),
-		ClassId::CityList | ClassId::ProductionList => CityList::right_down(cx, id, a0, a1),
-		ClassId::ImprovementsList => ImprovementsList::right_down(cx, id, a0, a1),
-		ClassId::MainScreen => MainScreen::right_down(),
-		ClassId::Spaceship => Spaceship::right_down(cx, id, a0, a1),
-		ClassId::TileInfo => TileInfo::right_down(cx, id, a0, a1),
-	}
-}
-
-/// `void alternate_right_down(uint32_t, uint32_t)`.
-pub fn alternate_right_down(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_right_down(),
-		ClassId::PopupChoices => PopupChoices::alternate_right_down(),
-	}
-}
-
-/// `uint32_t region_right_released(uint32_t, uint32_t, UiRect*)`.
-pub fn region_right_released(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::region_right_released(),
-		ClassId::PopupChoices => PopupChoices::region_right_released(),
-	}
-}
-
-/// `void right_released(uint32_t, uint32_t)`.
-pub fn right_released(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-	match cx.ui.windows.class(id) {
-		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
-		| ClassId::CultureAdvisor
-		| ClassId::DomesticAdvisor
-		| ClassId::ForeignAdvisor
-		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
-		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
-		| ClassId::CheckBox
-		| ClassId::CityForm
-		| ClassId::Civilopedia
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
-		| ClassId::CommandButton
-		| ClassId::Credits
-		| ClassId::DebugWindow
-		| ClassId::Demographics
-		| ClassId::DiplomacyForm
-		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
-		| ClassId::Governor
-		| ClassId::HallOfFame
-		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
-		| ClassId::PalaceView
-		| ClassId::PickerField
-		| ClassId::PlayerSetup
-		| ClassId::Popup
-		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
-		| ClassId::RankView
-		| ClassId::RemasterSettingsDialog
-		| ClassId::ReplayScreen
-		| ClassId::ScenarioScreen
-		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
-		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
-		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::right_released(),
-		ClassId::ChoiceGrid => ChoiceGrid::right_released(cx, id, a0, a1),
-		ClassId::ContextMenu | ClassId::RightClickMenu => {
-			ContextMenu::right_released(cx, id, a0, a1)
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_right_down(),
+		ClassId::SpriteBox => SpriteBox::on_right_down(cx, id, a0, a1),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_right_down(cx, id, a0, a1),
+		ClassId::Credits => Credits::on_right_down(),
+		ClassId::ListBox => ListBox::on_right_down(cx, id, a0, a1),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_right_down(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_right_down(cx, id, a0, a1),
+		ClassId::ClickOnlyListBox => ClickOnlyListBox::on_right_down(cx, id, a0, a1),
+		ClassId::CityWindowListBox | ClassId::ProductionList => {
+			CityWindowListBox::on_right_down(cx, id, a0, a1)
 		}
-		ClassId::PopupChoices => PopupChoices::right_released(cx, id, a0, a1),
+		ClassId::ImprovementList => ImprovementList::on_right_down(cx, id, a0, a1),
+		ClassId::Console => Console::on_right_down(),
+		ClassId::SpaceShipView => SpaceShipView::on_right_down(cx, id, a0, a1),
+		ClassId::TileStatsWindow => TileStatsWindow::on_right_down(cx, id, a0, a1),
 	}
 }
 
-/// `void alternate_right_released(uint32_t, uint32_t)`.
-pub fn alternate_right_released(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_nc_right_down(uint32_t, uint32_t)`.
+pub fn on_nc_right_down(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
-		| ClassId::Form
-		| ClassId::Advisor
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Window::alternate_right_released(),
-		ClassId::PopupChoices => PopupChoices::alternate_right_released(),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_right_down(),
+		ClassId::Dialogs => Dialogs::on_nc_right_down(),
+	}
+}
+
+/// `uint32_t on_spot_right_up(uint32_t, uint32_t, UiRect*)`.
+pub fn on_spot_right_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_spot_right_up(),
+		ClassId::Dialogs => Dialogs::on_spot_right_up(),
+	}
+}
+
+/// `void on_right_up(uint32_t, uint32_t)`.
+pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_right_up(),
+		ClassId::SpriteBox => SpriteBox::on_right_up(cx, id, a0, a1),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_right_up(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_right_up(cx, id, a0, a1),
+	}
+}
+
+/// `void on_nc_right_up(uint32_t, uint32_t)`.
+pub fn on_nc_right_up(cx: &mut UiCx<'_>, id: WindowId) {
+	match cx.ui.windows.class(id) {
+		ClassId::Window
+		| ClassId::GraphicWindow
+		| ClassId::AdvisorChild
+		| ClassId::CultureAdvisor
+		| ClassId::DomesticAdvisor
+		| ClassId::ForeignAdvisor
+		| ClassId::MilitaryAdvisor
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
+		| ClassId::TradeAdvisor
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
+		| ClassId::CheckBox
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
+		| ClassId::Civilopedia
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
+		| ClassId::CommandButton
+		| ClassId::Credits
+		| ClassId::MultiDebug
+		| ClassId::Demographics
+		| ClassId::DiplomacyWindow
+		| ClassId::EraSplash
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
+		| ClassId::Governor
+		| ClassId::HallOfFame
+		| ClassId::ListBox
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
+		| ClassId::PalaceView
+		| ClassId::ComboBoxTopBar
+		| ClassId::PlayerSetup
+		| ClassId::BasePopup
+		| ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
+		| ClassId::RankView
+		| ClassId::RemasterSettingsDialog
+		| ClassId::ReplayScreen
+		| ClassId::ScenarioScreen
+		| ClassId::ScrollBar
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
+		| ClassId::VictoryScreen
+		| ClassId::HistographView
+		| ClassId::WonderSplash
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => Window::on_nc_right_up(),
+		ClassId::Dialogs => Dialogs::on_nc_right_up(),
 	}
 }
 
 /// `void delete_owned(uint32_t)` (slot 0xc) of a form's surface.
 pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 	match cx.ui.windows.class(id) {
-		ClassId::Form | ClassId::RemasterSettingsDialog => Form::delete_owned(cx, id, free),
-		ClassId::Advisor => Advisor::delete_owned(cx, id, free),
+		ClassId::GraphicWindow | ClassId::RemasterSettingsDialog => {
+			GraphicWindow::delete_owned(cx, id, free)
+		}
+		ClassId::AdvisorChild => AdvisorChild::delete_owned(cx, id, free),
 		ClassId::CultureAdvisor => CultureAdvisor::delete_owned(cx, id, free),
 		ClassId::DomesticAdvisor => DomesticAdvisor::delete_owned(cx, id, free),
 		ClassId::ForeignAdvisor => ForeignAdvisor::delete_owned(cx, id, free),
 		ClassId::MilitaryAdvisor => MilitaryAdvisor::delete_owned(cx, id, free),
-		ClassId::ScienceAdvisor => ScienceAdvisor::delete_owned(cx, id, free),
-		ClassId::TechTree => TechTree::delete_owned(cx, id, free),
+		ClassId::SorenAdvisor => SorenAdvisor::delete_owned(cx, id, free),
+		ClassId::TechChooser => TechChooser::delete_owned(cx, id, free),
 		ClassId::TradeAdvisor => TradeAdvisor::delete_owned(cx, id, free),
-		ClassId::AdvisorsForm => AdvisorsForm::delete_owned(cx, id, free),
-		ClassId::AerialView => AerialView::delete_owned(cx, id, free),
-		ClassId::AudioPreferences => AudioPreferences::delete_owned(cx, id, free),
-		ClassId::CampaignScreen => CampaignScreen::delete_owned(cx, id, free),
+		ClassId::AdvisorWindow => AdvisorWindow::delete_owned(cx, id, free),
+		ClassId::CityView => CityView::delete_owned(cx, id, free),
+		ClassId::PreferencesWindow => PreferencesWindow::delete_owned(cx, id, free),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::delete_owned(cx, id, free),
 		ClassId::CheckBox => CheckBox::delete_owned(cx, id, free),
-		ClassId::ChoiceGrid => ChoiceGrid::delete_owned(),
-		ClassId::CityForm => CityForm::delete_owned(cx, id, free),
+		ClassId::SpriteBox => SpriteBox::delete_owned(),
+		ClassId::CityManagementWindow => CityManagementWindow::delete_owned(cx, id, free),
 		ClassId::Civilopedia => Civilopedia::delete_owned(cx, id, free),
-		ClassId::ContextMenu => ContextMenu::delete_owned(cx, id, free),
-		ClassId::RightClickMenu => RightClickMenu::delete_owned(cx, id, free),
-		ClassId::Control => Control::delete_owned(cx, id, free),
-		ClassId::Button | ClassId::CommandButton => Button::delete_owned(cx, id, free),
-		ClassId::CityProductionButton => CityProductionButton::delete_owned(cx, id, free),
+		ClassId::PullDown => PullDown::delete_owned(cx, id, free),
+		ClassId::Civ3PullDown => Civ3PullDown::delete_owned(cx, id, free),
+		ClassId::BaseButton => BaseButton::delete_owned(cx, id, free),
+		ClassId::FlatButton | ClassId::CommandButton => FlatButton::delete_owned(cx, id, free),
+		ClassId::ProductionButton => ProductionButton::delete_owned(cx, id, free),
 		ClassId::Credits => Credits::delete_owned(cx, id, free),
-		ClassId::DebugWindow => DebugWindow::delete_owned(cx, id, free),
+		ClassId::MultiDebug => MultiDebug::delete_owned(cx, id, free),
 		ClassId::Demographics => Demographics::delete_owned(cx, id, free),
-		ClassId::DiplomacyForm => DiplomacyForm::delete_owned(cx, id, free),
+		ClassId::DiplomacyWindow => DiplomacyWindow::delete_owned(cx, id, free),
 		ClassId::EraSplash => EraSplash::delete_owned(cx, id, free),
-		ClassId::EspionageState => EspionageState::delete_owned(cx, id, free),
-		ClassId::FileWindow => FileWindow::delete_owned(cx, id, free),
-		ClassId::GamespyConnecting => GamespyConnecting::delete_owned(cx, id, free),
-		ClassId::GamespyStaging => GamespyStaging::delete_owned(cx, id, free),
+		ClassId::EspionageWindow => EspionageWindow::delete_owned(cx, id, free),
+		ClassId::AlphaSave => AlphaSave::delete_owned(cx, id, free),
+		ClassId::GameSpyWindow => GameSpyWindow::delete_owned(cx, id, free),
+		ClassId::NetStagingWindow => NetStagingWindow::delete_owned(cx, id, free),
 		ClassId::Governor => Governor::delete_owned(cx, id, free),
 		ClassId::HallOfFame => HallOfFame::delete_owned(cx, id, free),
 		ClassId::ListBox => ListBox::delete_owned(cx, id, free),
-		ClassId::DropList => DropList::delete_owned(cx, id, free),
-		ClassId::PopupChoices => PopupChoices::delete_owned(cx, id, free),
-		ClassId::TaggedListBox => TaggedListBox::delete_owned(cx, id, free),
-		ClassId::CityList | ClassId::ImprovementsList | ClassId::ProductionList => {
-			CityList::delete_owned(cx, id, free)
+		ClassId::ComboBoxListBox => ComboBoxListBox::delete_owned(cx, id, free),
+		ClassId::Dialogs => Dialogs::delete_owned(cx, id, free),
+		ClassId::ClickOnlyListBox => ClickOnlyListBox::delete_owned(cx, id, free),
+		ClassId::CityWindowListBox | ClassId::ImprovementList | ClassId::ProductionList => {
+			CityWindowListBox::delete_owned(cx, id, free)
 		}
-		ClassId::MainGui => MainGui::delete_owned(cx, id, free),
-		ClassId::MainScreen => MainScreen::delete_owned(cx, id, free),
-		ClassId::MpFilters => MpFilters::delete_owned(cx, id, free),
-		ClassId::MpJoining => MpJoining::delete_owned(cx, id, free),
-		ClassId::MpLobby => MpLobby::delete_owned(cx, id, free),
-		ClassId::MpSession => MpSession::delete_owned(cx, id, free),
-		ClassId::MpWaiting => MpWaiting::delete_owned(cx, id, free),
+		ClassId::GameInterface => GameInterface::delete_owned(cx, id, free),
+		ClassId::Console => Console::delete_owned(cx, id, free),
+		ClassId::FiltersWindow => FiltersWindow::delete_owned(cx, id, free),
+		ClassId::ConnectionWindow => ConnectionWindow::delete_owned(cx, id, free),
+		ClassId::NetLobbyWindow => NetLobbyWindow::delete_owned(cx, id, free),
+		ClassId::NetSetupWindow => NetSetupWindow::delete_owned(cx, id, free),
+		ClassId::LinkLossWindow => LinkLossWindow::delete_owned(cx, id, free),
 		ClassId::PalaceView => PalaceView::delete_owned(cx, id, free),
-		ClassId::PickerField => PickerField::delete_owned(cx, id, free),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::delete_owned(cx, id, free),
 		ClassId::PlayerSetup => PlayerSetup::delete_owned(cx, id, free),
-		ClassId::Popup => Popup::delete_owned(cx, id, free),
+		ClassId::BasePopup => BasePopup::delete_owned(cx, id, free),
 		ClassId::GamePopup => GamePopup::delete_owned(cx, id, free),
-		ClassId::GameMenu => GameMenu::delete_owned(cx, id, free),
-		ClassId::HistoryBook => HistoryBook::delete_owned(cx, id, free),
-		ClassId::MpWaitingPopup => MpWaitingPopup::delete_owned(cx, id, free),
-		ClassId::NoticePopup => NoticePopup::delete_owned(cx, id, free),
+		ClassId::MainMenu => MainMenu::delete_owned(cx, id, free),
+		ClassId::GreatBooksPopup => GreatBooksPopup::delete_owned(cx, id, free),
+		ClassId::SessionBeginWaitPopup => SessionBeginWaitPopup::delete_owned(cx, id, free),
+		ClassId::AdvisorMessagePopup => AdvisorMessagePopup::delete_owned(cx, id, free),
 		ClassId::TutorialPopup => TutorialPopup::delete_owned(cx, id, free),
-		ClassId::PickerPopup => PickerPopup::delete_owned(cx, id, free),
-		ClassId::ProgressWindow => ProgressWindow::delete_owned(cx, id, free),
-		ClassId::RadioList => RadioList::delete_owned(cx, id, free),
+		ClassId::ComboBoxListPopup => ComboBoxListPopup::delete_owned(cx, id, free),
+		ClassId::ProgressBar => ProgressBar::delete_owned(cx, id, free),
+		ClassId::RadioButton => RadioButton::delete_owned(cx, id, free),
 		ClassId::RankView => RankView::delete_owned(cx, id, free),
 		ClassId::ReplayScreen => ReplayScreen::delete_owned(cx, id, free),
 		ClassId::ScenarioScreen => ScenarioScreen::delete_owned(cx, id, free),
 		ClassId::ScrollBar => ScrollBar::delete_owned(cx, id, free),
-		ClassId::Spaceship => Spaceship::delete_owned(cx, id, free),
-		ClassId::TextField => TextField::delete_owned(cx, id, free),
-		ClassId::TextFieldGroup => TextFieldGroup::delete_owned(cx, id, free),
-		ClassId::TileInfo => TileInfo::delete_owned(cx, id, free),
-		ClassId::UnusedForm => UnusedForm::delete_owned(cx, id, free),
+		ClassId::SpaceShipView => SpaceShipView::delete_owned(cx, id, free),
+		ClassId::EditBox => EditBox::delete_owned(cx, id, free),
+		ClassId::EditGroup => EditGroup::delete_owned(cx, id, free),
+		ClassId::TileStatsWindow => TileStatsWindow::delete_owned(cx, id, free),
+		ClassId::FinancesAdvisor => FinancesAdvisor::delete_owned(cx, id, free),
 		ClassId::VictoryScreen => VictoryScreen::delete_owned(cx, id, free),
-		ClassId::VictoryStatus => VictoryStatus::delete_owned(cx, id, free),
+		ClassId::HistographView => HistographView::delete_owned(cx, id, free),
 		ClassId::WonderSplash => WonderSplash::delete_owned(cx, id, free),
-		ClassId::WondersScreen => WondersScreen::delete_owned(cx, id, free),
+		ClassId::WonderWindow => WonderWindow::delete_owned(cx, id, free),
 		ClassId::WorldSetup => WorldSetup::delete_owned(cx, id, free),
-		class => not_derived(class, "Form"),
+		class => not_derived(class, "GraphicWindow"),
 	}
 }
 
 /// `uint32_t make(int32_t, int32_t, int32_t, uint32_t)` (slot 0x0) of a form's surface.
 pub fn make(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32, a3: u32) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
+		| ClassId::WonderWindow
 		| ClassId::WorldSetup => surface_make(cx, id, a0, a1, a2, a3),
-		ClassId::PopupChoices => PopupChoices::make(cx, id, a0, a1, a2, a3),
-		class => not_derived(class, "Form"),
+		ClassId::Dialogs => Dialogs::make(cx, id, a0, a1, a2, a3),
+		class => not_derived(class, "GraphicWindow"),
 	}
 }
 
 /// `uint32_t release()` (slot 0x8) of a form's surface.
 pub fn release(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
+		| ClassId::WonderWindow
 		| ClassId::WorldSetup => surface_release(cx, id),
-		ClassId::PopupChoices => PopupChoices::release(cx, id),
-		class => not_derived(class, "Form"),
+		ClassId::Dialogs => Dialogs::release(cx, id),
+		class => not_derived(class, "GraphicWindow"),
 	}
 }
 
-/// `void draw_caption(const char*, Surface*)` of a form's surface.
-pub fn draw_caption(cx: &mut UiCx<'_>, id: WindowId, _a0: &[u8], _a1: SurfaceAt) {
+/// `void on_caption_draw(const char*, Surface*)` of a form's surface.
+pub fn on_caption_draw(cx: &mut UiCx<'_>, id: WindowId, _a0: &[u8], _a1: SurfaceAt) {
 	match cx.ui.windows.class(id) {
-		ClassId::Form
-		| ClassId::Advisor
+		ClassId::GraphicWindow
+		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TechTree
+		| ClassId::SorenAdvisor
+		| ClassId::TechChooser
 		| ClassId::TradeAdvisor
-		| ClassId::AdvisorsForm
-		| ClassId::AerialView
-		| ClassId::AudioPreferences
-		| ClassId::CampaignScreen
+		| ClassId::AdvisorWindow
+		| ClassId::CityView
+		| ClassId::PreferencesWindow
+		| ClassId::CampaignRecordWindow
 		| ClassId::CheckBox
-		| ClassId::ChoiceGrid
-		| ClassId::CityForm
+		| ClassId::SpriteBox
+		| ClassId::CityManagementWindow
 		| ClassId::Civilopedia
-		| ClassId::ContextMenu
-		| ClassId::RightClickMenu
-		| ClassId::Control
-		| ClassId::Button
-		| ClassId::CityProductionButton
+		| ClassId::PullDown
+		| ClassId::Civ3PullDown
+		| ClassId::BaseButton
+		| ClassId::FlatButton
+		| ClassId::ProductionButton
 		| ClassId::CommandButton
 		| ClassId::Credits
-		| ClassId::DebugWindow
+		| ClassId::MultiDebug
 		| ClassId::Demographics
-		| ClassId::DiplomacyForm
+		| ClassId::DiplomacyWindow
 		| ClassId::EraSplash
-		| ClassId::EspionageState
-		| ClassId::FileWindow
-		| ClassId::GamespyConnecting
-		| ClassId::GamespyStaging
+		| ClassId::EspionageWindow
+		| ClassId::AlphaSave
+		| ClassId::GameSpyWindow
+		| ClassId::NetStagingWindow
 		| ClassId::Governor
 		| ClassId::HallOfFame
 		| ClassId::ListBox
-		| ClassId::DropList
-		| ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
+		| ClassId::ComboBoxListBox
+		| ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
 		| ClassId::ProductionList
-		| ClassId::MainGui
-		| ClassId::MainScreen
-		| ClassId::MpFilters
-		| ClassId::MpJoining
-		| ClassId::MpLobby
-		| ClassId::MpSession
-		| ClassId::MpWaiting
+		| ClassId::GameInterface
+		| ClassId::Console
+		| ClassId::FiltersWindow
+		| ClassId::ConnectionWindow
+		| ClassId::NetLobbyWindow
+		| ClassId::NetSetupWindow
+		| ClassId::LinkLossWindow
 		| ClassId::PalaceView
-		| ClassId::PickerField
+		| ClassId::ComboBoxTopBar
 		| ClassId::PlayerSetup
-		| ClassId::Popup
+		| ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup
-		| ClassId::ProgressWindow
-		| ClassId::RadioList
+		| ClassId::ComboBoxListPopup
+		| ClassId::ProgressBar
+		| ClassId::RadioButton
 		| ClassId::RankView
 		| ClassId::RemasterSettingsDialog
 		| ClassId::ReplayScreen
 		| ClassId::ScenarioScreen
 		| ClassId::ScrollBar
-		| ClassId::Spaceship
-		| ClassId::TextField
-		| ClassId::TextFieldGroup
-		| ClassId::TileInfo
-		| ClassId::UnusedForm
+		| ClassId::SpaceShipView
+		| ClassId::EditBox
+		| ClassId::EditGroup
+		| ClassId::TileStatsWindow
+		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::VictoryStatus
+		| ClassId::HistographView
 		| ClassId::WonderSplash
-		| ClassId::WondersScreen
-		| ClassId::WorldSetup => Form::draw_caption(),
-		ClassId::PopupChoices => PopupChoices::draw_caption(),
-		class => not_derived(class, "Form"),
+		| ClassId::WonderWindow
+		| ClassId::WorldSetup => GraphicWindow::on_caption_draw(),
+		ClassId::Dialogs => Dialogs::on_caption_draw(),
+		class => not_derived(class, "GraphicWindow"),
 	}
 }
 
-/// `void free_art()` of a window derived from `Advisor`.
-pub fn free_art(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_advisor_close()` of a window derived from `AdvisorChild`.
+pub fn on_advisor_close(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Advisor
+		ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TradeAdvisor => Advisor::free_art(),
-		ClassId::TechTree => TechTree::free_art(cx, id),
-		class => not_derived(class, "Advisor"),
+		| ClassId::SorenAdvisor
+		| ClassId::TradeAdvisor => AdvisorChild::on_advisor_close(),
+		ClassId::TechChooser => TechChooser::on_advisor_close(cx, id),
+		class => not_derived(class, "AdvisorChild"),
 	}
 }
 
-/// `void load_art()` of a window derived from `Advisor`.
-pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_advisor_reload()` of a window derived from `AdvisorChild`.
+pub fn on_advisor_reload(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Advisor
+		ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
 		| ClassId::DomesticAdvisor
 		| ClassId::ForeignAdvisor
 		| ClassId::MilitaryAdvisor
-		| ClassId::ScienceAdvisor
-		| ClassId::TradeAdvisor => Advisor::load_art(),
-		ClassId::TechTree => TechTree::load_art(cx, id),
-		class => not_derived(class, "Advisor"),
+		| ClassId::SorenAdvisor
+		| ClassId::TradeAdvisor => AdvisorChild::on_advisor_reload(),
+		ClassId::TechChooser => TechChooser::on_advisor_reload(cx, id),
+		class => not_derived(class, "AdvisorChild"),
 	}
 }
 
-/// `int32_t kind()` of a window derived from `Advisor`.
-pub fn kind(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+/// `int32_t advisor_type()` of a window derived from `AdvisorChild`.
+pub fn advisor_type(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Advisor => Advisor::kind(),
-		ClassId::CultureAdvisor => CultureAdvisor::kind(),
-		ClassId::DomesticAdvisor => DomesticAdvisor::kind(),
-		ClassId::ForeignAdvisor => ForeignAdvisor::kind(),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::kind(),
-		ClassId::ScienceAdvisor => ScienceAdvisor::kind(),
-		ClassId::TechTree => TechTree::kind(),
-		ClassId::TradeAdvisor => TradeAdvisor::kind(),
-		class => not_derived(class, "Advisor"),
+		ClassId::AdvisorChild => AdvisorChild::advisor_type(),
+		ClassId::CultureAdvisor => CultureAdvisor::advisor_type(),
+		ClassId::DomesticAdvisor => DomesticAdvisor::advisor_type(),
+		ClassId::ForeignAdvisor => ForeignAdvisor::advisor_type(),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::advisor_type(),
+		ClassId::SorenAdvisor => SorenAdvisor::advisor_type(),
+		ClassId::TechChooser => TechChooser::advisor_type(),
+		ClassId::TradeAdvisor => TradeAdvisor::advisor_type(),
+		class => not_derived(class, "AdvisorChild"),
 	}
 }
 
-/// `uint8_t may_close()` of a window derived from `Advisor`.
-pub fn may_close(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+/// `uint8_t on_advisor_hide()` of a window derived from `AdvisorChild`.
+pub fn on_advisor_hide(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 	match cx.ui.windows.class(id) {
-		ClassId::Advisor | ClassId::ScienceAdvisor => Advisor::may_close(),
-		ClassId::CultureAdvisor => CultureAdvisor::may_close(cx, id),
-		ClassId::DomesticAdvisor => DomesticAdvisor::may_close(cx, id),
-		ClassId::ForeignAdvisor => ForeignAdvisor::may_close(cx, id),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::may_close(),
-		ClassId::TechTree => TechTree::may_close(cx, id),
-		ClassId::TradeAdvisor => TradeAdvisor::may_close(),
-		class => not_derived(class, "Advisor"),
+		ClassId::AdvisorChild | ClassId::SorenAdvisor => AdvisorChild::on_advisor_hide(),
+		ClassId::CultureAdvisor => CultureAdvisor::on_advisor_hide(cx, id),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_advisor_hide(cx, id),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_advisor_hide(cx, id),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_advisor_hide(),
+		ClassId::TechChooser => TechChooser::on_advisor_hide(cx, id),
+		ClassId::TradeAdvisor => TradeAdvisor::on_advisor_hide(),
+		class => not_derived(class, "AdvisorChild"),
 	}
 }
 
-/// `uint8_t show_self()` of a window derived from `Advisor`.
-pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+/// `uint8_t on_advisor_show()` of a window derived from `AdvisorChild`.
+pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 	match cx.ui.windows.class(id) {
-		ClassId::Advisor => Advisor::show_self(cx, id),
-		ClassId::CultureAdvisor => CultureAdvisor::show_self(cx, id),
-		ClassId::DomesticAdvisor => DomesticAdvisor::show_self(cx, id),
-		ClassId::ForeignAdvisor => ForeignAdvisor::show_self(cx, id),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::show_self(cx, id),
-		ClassId::ScienceAdvisor => ScienceAdvisor::show_self(cx, id),
-		ClassId::TechTree => TechTree::show_self(cx, id),
-		ClassId::TradeAdvisor => TradeAdvisor::show_self(cx, id),
-		class => not_derived(class, "Advisor"),
+		ClassId::AdvisorChild => AdvisorChild::on_advisor_show(cx, id),
+		ClassId::CultureAdvisor => CultureAdvisor::on_advisor_show(cx, id),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_advisor_show(cx, id),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_advisor_show(cx, id),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_advisor_show(cx, id),
+		ClassId::SorenAdvisor => SorenAdvisor::on_advisor_show(cx, id),
+		ClassId::TechChooser => TechChooser::on_advisor_show(cx, id),
+		ClassId::TradeAdvisor => TradeAdvisor::on_advisor_show(cx, id),
+		class => not_derived(class, "AdvisorChild"),
 	}
 }
 
-/// `void leave(uint8_t)` of a window derived from `DiplomacyForm`.
+/// `void leave(uint8_t)` of a window derived from `DiplomacyWindow`.
 pub fn leave(cx: &mut UiCx<'_>, id: WindowId, a0: u8) {
 	match cx.ui.windows.class(id) {
-		ClassId::DiplomacyForm => DiplomacyForm::leave(cx, id, a0 != 0),
-		class => not_derived(class, "DiplomacyForm"),
+		ClassId::DiplomacyWindow => DiplomacyWindow::leave(cx, id, a0 != 0),
+		class => not_derived(class, "DiplomacyWindow"),
 	}
 }
 
 /// `void draw_row(int32_t)` of a window derived from `ListBox`.
 pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 	match cx.ui.windows.class(id) {
-		ClassId::ListBox | ClassId::DropList | ClassId::PopupChoices => {
+		ClassId::ListBox | ClassId::ComboBoxListBox | ClassId::Dialogs => {
 			ListBox::draw_row(cx, id, a0)
 		}
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::draw_row(cx, id, a0),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::draw_row(cx, id, a0),
 		class => not_derived(class, "ListBox"),
 	}
 }
 
-/// `void refresh_answer()` of a window derived from `Popup`.
-pub fn refresh_answer(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_release_modal()` of a window derived from `BasePopup`.
+pub fn on_release_modal(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::refresh_answer(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_release_modal(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::refresh_answer(cx, id),
-		class => not_derived(class, "Popup"),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_release_modal(cx, id),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `uint32_t prepare_to_show()` of a window derived from `Popup`.
-pub fn prepare_to_show(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t calculate_dimensions()` of a window derived from `BasePopup`.
+pub fn calculate_dimensions(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::prepare_to_show(cx, id),
-		class => not_derived(class, "Popup"),
+		| ClassId::ComboBoxListPopup => BasePopup::calculate_dimensions(cx, id),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `void layout_window()` of a window derived from `Popup`.
-pub fn layout_window(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_pre_window_init()` of a window derived from `BasePopup`.
+pub fn on_pre_window_init(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::layout_window(),
-		class => not_derived(class, "Popup"),
+		| ClassId::ComboBoxListPopup => BasePopup::on_pre_window_init(),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `void window_created()` of a window derived from `Popup`.
-pub fn window_created(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_post_window_init()` of a window derived from `BasePopup`.
+pub fn on_post_window_init(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::window_created(),
-		class => not_derived(class, "Popup"),
+		| ClassId::ComboBoxListPopup => BasePopup::on_post_window_init(),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `void position_buttons(int32_t*, int32_t*, uint32_t*)` of a window derived from `Popup`.
-pub fn position_buttons(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32) {
+/// `void on_adjust_button_placement(int32_t*, int32_t*, uint32_t*)` of a window derived from `BasePopup`.
+pub fn on_adjust_button_placement(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::position_buttons(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_adjust_button_placement(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::position_buttons(cx, id, a0),
-		class => not_derived(class, "Popup"),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_adjust_button_placement(cx, id, a0),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `uint32_t can_show()` of a window derived from `Popup`.
-pub fn can_show(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_exec()` of a window derived from `BasePopup`.
+pub fn on_exec(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::can_show(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_exec(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::can_show(cx, id),
-		class => not_derived(class, "Popup"),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_exec(cx, id),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `uint32_t draw_background()` of a window derived from `Popup`.
-pub fn draw_background(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+/// `uint32_t on_draw_background()` of a window derived from `BasePopup`.
+pub fn on_draw_background(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::draw_background(),
-		class => not_derived(class, "Popup"),
+		| ClassId::ComboBoxListPopup => BasePopup::on_draw_background(),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `void layout_buttons()` of a window derived from `Popup`.
-pub fn layout_buttons(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_adjust_button_width()` of a window derived from `BasePopup`.
+pub fn on_adjust_button_width(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup
+		ClassId::BasePopup
 		| ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::PickerPopup => Popup::layout_buttons(),
-		class => not_derived(class, "Popup"),
+		| ClassId::ComboBoxListPopup => BasePopup::on_adjust_button_width(),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `void finish_layout()` of a window derived from `Popup`.
-pub fn finish_layout(cx: &mut UiCx<'_>, id: WindowId) {
+/// `void on_post_calculate_dimensions()` of a window derived from `BasePopup`.
+pub fn on_post_calculate_dimensions(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::finish_layout(),
-		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::finish_layout(cx, id),
-		class => not_derived(class, "Popup"),
-	}
-}
-
-/// `void reset_contents()` of a window derived from `Popup`.
-pub fn reset_contents(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::reset_contents(),
-		ClassId::GamePopup | ClassId::GameMenu | ClassId::HistoryBook | ClassId::MpWaitingPopup => {
-			GamePopup::reset_contents(cx, id)
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => {
+			BasePopup::on_post_calculate_dimensions()
 		}
-		ClassId::NoticePopup => NoticePopup::reset_contents(cx, id),
-		ClassId::TutorialPopup => TutorialPopup::reset_contents(cx, id),
-		class => not_derived(class, "Popup"),
-	}
-}
-
-/// `void begin_contents()` of a window derived from `Popup`.
-pub fn begin_contents(cx: &mut UiCx<'_>, id: WindowId) {
-	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::begin_contents(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::begin_contents(cx, id),
-		class => not_derived(class, "Popup"),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_post_calculate_dimensions(cx, id),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `uint32_t read_directive(char*)` (slot 0x1ac) of a window derived from `Popup`.
-pub fn read_directive(cx: &mut UiCx<'_>, id: WindowId, a0: &[u8]) -> u32 {
+/// `void on_close()` of a window derived from `BasePopup`.
+pub fn on_close(cx: &mut UiCx<'_>, id: WindowId) {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => Popup::read_directive(),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_close(),
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::read_directive(cx, id, a0),
-		class => not_derived(class, "Popup"),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup => GamePopup::on_close(cx, id),
+		ClassId::AdvisorMessagePopup => AdvisorMessagePopup::on_close(cx, id),
+		ClassId::TutorialPopup => TutorialPopup::on_close(cx, id),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
-/// `int32_t set_script_text(const char*, const char*, int32_t, const char*, uint32_t, Window*)` of a window derived from `Popup`.
-pub fn set_script_text(
+/// `void on_init()` of a window derived from `BasePopup`.
+pub fn on_init(cx: &mut UiCx<'_>, id: WindowId) {
+	match cx.ui.windows.class(id) {
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_init(),
+		ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::on_init(cx, id),
+		class => not_derived(class, "BasePopup"),
+	}
+}
+
+/// `uint32_t handle_game_specific_control_lines(char*)` (slot 0x1ac) of a window derived from `BasePopup`.
+pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, a0: &[u8]) -> u32 {
+	match cx.ui.windows.class(id) {
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => {
+			BasePopup::handle_game_specific_control_lines()
+		}
+		ClassId::GamePopup
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::handle_game_specific_control_lines(cx, id, a0),
+		class => not_derived(class, "BasePopup"),
+	}
+}
+
+/// `int32_t start_popup(const char*, const char*, int32_t, const char*, uint32_t, Window*)` of a window derived from `BasePopup`.
+pub fn start_popup(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
 	a0: &[u8],
@@ -8170,16 +8179,16 @@ pub fn set_script_text(
 	a5: Option<WindowId>,
 ) -> i32 {
 	match cx.ui.windows.class(id) {
-		ClassId::Popup | ClassId::PickerPopup => {
-			Popup::set_script_text(cx, id, a0, a1, a2, a3, a4, a5)
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => {
+			BasePopup::start_popup(cx, id, a0, a1, a2, a3, a4, a5)
 		}
 		ClassId::GamePopup
-		| ClassId::GameMenu
-		| ClassId::HistoryBook
-		| ClassId::MpWaitingPopup
-		| ClassId::NoticePopup
-		| ClassId::TutorialPopup => GamePopup::set_script_text(cx, id, a0, a1, a2, a3, a4, a5),
-		class => not_derived(class, "Popup"),
+		| ClassId::MainMenu
+		| ClassId::GreatBooksPopup
+		| ClassId::SessionBeginWaitPopup
+		| ClassId::AdvisorMessagePopup
+		| ClassId::TutorialPopup => GamePopup::start_popup(cx, id, a0, a1, a2, a3, a4, a5),
+		class => not_derived(class, "BasePopup"),
 	}
 }
 
@@ -8194,31 +8203,31 @@ pub fn attach_to(
 ) -> i32 {
 	match cx.ui.windows.class(id) {
 		ClassId::CheckBox => CheckBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::ChoiceGrid => ChoiceGrid::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::SpriteBox => SpriteBox::attach_to(cx, id, a0, a1, a2, a3),
 		ClassId::ListBox => ListBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::DropList => DropList::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::PopupChoices => PopupChoices::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::TaggedListBox
-		| ClassId::CityList
-		| ClassId::ImprovementsList
-		| ClassId::ProductionList => TaggedListBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::RadioList => RadioList::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::TextFieldGroup => TextFieldGroup::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::ComboBoxListBox => ComboBoxListBox::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::Dialogs => Dialogs::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::ClickOnlyListBox
+		| ClassId::CityWindowListBox
+		| ClassId::ImprovementList
+		| ClassId::ProductionList => ClickOnlyListBox::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::RadioButton => RadioButton::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::EditGroup => EditGroup::attach_to(cx, id, a0, a1, a2, a3),
 		class => not_derived(class, "ListBoxBase"),
 	}
 }
 
 /// A form's surface's slot 0 where the class keeps the engine surface's
-/// (Surface::make, `slot_init` with a kind of 0).
+/// (Buffer::make, `init_buffer` with a kind of 0).
 fn surface_make(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32, a3: u32) -> u32 {
 	cx.with_surface(SurfaceAt::Form(id), |calls, surface| {
-		Surface::make(surface, calls, a0, a1, a2, a3)
+		Buffer::make(surface, calls, a0, a1, a2, a3)
 	})
 }
 
 /// A form's surface's slot 2 where the class keeps the engine surface's
-/// (Surface::release).
+/// (Buffer::close_buffer).
 fn surface_release(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	Surface::release(surface, cx.es)
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	Buffer::close_buffer(surface, cx.es)
 }

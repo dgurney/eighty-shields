@@ -13,22 +13,22 @@ use civ3_base::literals::Text;
 use civ3_base::literals::source::STR_TWO_TEXTS;
 use civ3_base::x86::{divide_error, ftol};
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::flc::{Flc, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::drawing::FontRef;
+use civ3_engine::flc::{FlicAnim, SpriteRef};
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::labels;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::labels as label_table;
 
 use crate::art_loader::{copy_from, draw_held, draw_sprite, release_sprite};
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
 use crate::end_screens::RankView;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::message_pump::{pump_keyboard, pump_mouse};
@@ -143,9 +143,9 @@ fn label_text(cx: &UiCx<'_>, offset: u32) -> Option<Vec<u8>> {
 }
 
 /// An FLC's frames of a direction, none without its data.
-fn frames_of(cx: &UiCx<'_>, flc: civ3_engine::flc::FlcRef) -> u32 {
+fn frames_of(cx: &UiCx<'_>, flc: civ3_engine::flc::FlicAnimRef) -> u32 {
 	if cx.es.flcs[flc].data.is_some() {
-		u32::from(Flc::header_of(cx.es, flc).frames_per_direction)
+		u32::from(FlicAnim::header_of(cx.es, flc).frames_per_direction)
 	} else {
 		0
 	}
@@ -176,7 +176,7 @@ fn sound_bulb(cx: &mut UiCx<'_>, pitch_n: i32, per: f32) {
 	let pitch = ftol(f64::from(pitch_n) * f64::from(per));
 	let sound = cx.gs.interface_sounds[BULB_SOUND as usize];
 	SoundProxy::set_pitch(cx.es, sound, pitch as u32);
-	play_sound_effect(&mut cx.rules(), BULB_SOUND);
+	play_civ_sound(&mut cx.rules(), BULB_SOUND);
 }
 
 /// A bulb of the fourteen; none past them, which a score below none
@@ -215,9 +215,9 @@ fn draw_tinted(
 		return;
 	};
 	cx.with_surface(SurfaceAt::Form(id), |calls, dest| {
-		let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+		let es = civ3_engine::pcx::BufferOwner::es(calls);
 		let mut lent = std::mem::take(&mut es.sprites[sprite]);
-		lent.draw_tinted(es, Some(dest), x as u32, y as u32, tint.to_bits(), None, 0);
+		lent.draw_translucent(es, Some(dest), x as u32, y as u32, tint.to_bits(), None, 0);
 		es.sprites[sprite] = lent;
 	});
 }
@@ -228,7 +228,7 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 	cx.es.temp_str.data_mut()[0] = 0;
 	let title = label_text(cx, title_at);
 	let screen = cx.ui.screen_player();
-	let name = Player::leader_name(&mut cx.rules(), screen);
+	let name = Leader::leader_name(&mut cx.rules(), screen);
 	let text = sprintf(
 		STR_TWO_TEXTS,
 		&[Arg::Text(Some(&name)), Arg::Text(title.as_deref())],
@@ -236,7 +236,7 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 	cx.es.temp_str.assign(&text);
 	let text = cx.es.temp_str.view().to_vec();
 	let length = text.len() as i32;
-	Surface::draw_text_centered(
+	Buffer::draw_text_centered(
 		cx,
 		SurfaceAt::Form(id),
 		&text,
@@ -252,7 +252,7 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 /// draws.
 fn draw_warrior(cx: &mut UiCx<'_>, id: WindowId, k: u32, frame: i32) {
 	let mut player = std::mem::take(&mut rank_mut(cx, id).players[k as usize]);
-	if player.decode(cx.es, 0, frame as u32, None) {
+	if player.seek_anim(cx.es, 0, frame as u32, None) {
 		draw_held(
 			cx,
 			&mut player.sprite,
@@ -268,7 +268,7 @@ fn draw_warrior(cx: &mut UiCx<'_>, id: WindowId, k: u32, frame: i32) {
 /// What the three phases share: the heading's font and line, whose bottom
 /// the bulbs' rows are counted from; the rows' font; the banner's column.
 struct Rows {
-	/// The heading's bottom, Surface::draw_text_fit's.
+	/// The heading's bottom, Buffer::draw_text_fit's.
 	top: i32,
 	/// A row's: the banner's.
 	height: i32,
@@ -278,7 +278,7 @@ struct Rows {
 
 fn lay_out(cx: &mut UiCx<'_>, id: WindowId) -> Rows {
 	let heading = label_text(cx, labels::RANK_VIEW_HEADING);
-	let top = Surface::draw_text_fit(
+	let top = Buffer::draw_text_fit(
 		cx,
 		SurfaceAt::Form(id),
 		heading.as_deref(),
@@ -301,17 +301,17 @@ fn banner_x(cx: &UiCx<'_>, id: WindowId) -> i32 {
 }
 
 fn set_font(cx: &mut UiCx<'_>, id: WindowId, size: i32) {
-	let font: Option<DrawingFontRef> = font_get(cx, size, 0);
+	let font: Option<FontRef> = font_get(cx, size, 0);
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
 
 /// The draw's still at the reading `reading` (the round's still), by the
-/// ms since the phase began (RankView::paint, 0x005897d4): only in the
+/// ms since the phase began (RankView::on_redraw, 0x005897d4): only in the
 /// result's phase (0x005897d6), and there once the warrior's frames are
 /// over (RankView::draw_result, 0x0058a552, signed), within the blink's
 /// cycle (0x0058a35b) its steady parts: the bulb off from the end of its
@@ -350,21 +350,21 @@ impl RankView {
 	/// that fails; the banner's two, the bulbs) and its FLCs opened with
 	/// their players. Its locals: the surface each picture is read into,
 	/// and the window's rectangle.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
+		let mut surface = Buffer::new(cx);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		surface.init(cx, sw as u32, sh as u32, 0, 1, 0);
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]| {
 			let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 		};
 		// The read picture's size, its height asked first.
-		let size = |cx: &UiCx<'_>, surface: &Surface| -> (u32, u32) {
-			let Some(jgl) = surface.jgl_surface else {
+		let size = |cx: &UiCx<'_>, surface: &Buffer| -> (u32, u32) {
+			let Some(jgl) = surface.jgl_buffer else {
 				return (0, 0);
 			};
 			let h = cx.es.jgl_state.surfaces[jgl].height();
-			let w = match surface.jgl_surface {
+			let w = match surface.jgl_buffer {
 				Some(jgl) => cx.es.jgl_state.surfaces[jgl].width(),
 				None => 0,
 			};
@@ -386,7 +386,7 @@ impl RankView {
 			right: left + w as i32,
 			bottom: top + h as i32,
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) == 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) == 0 {
 			read(cx, &mut surface, RANK_VIEW_ART[BANNER_ART].get());
 			let mut k = 0;
 			let mut y = 1;
@@ -412,16 +412,16 @@ impl RankView {
 				let sprite = rank(cx, id).bulbs[k].0;
 				copy_from(cx, sprite, &mut surface, 0, 0, w as i32, h as i32, 1, 1);
 			}
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 			for k in 0..4 {
 				let flc = rank(cx, id).flcs[k].0;
 				let path =
 					Scenario::resolve(&mut cx.rules(), RANK_VIEW_ART[FLC_ART + k].get(), true)
 						.to_vec();
 				let flags = cx.es.flcs[flc].load_flags;
-				Flc::open(cx.es, flc, &path, flags, None, 1);
+				FlicAnim::load(cx.es, flc, &path, flags, None, 1);
 				let mut player = std::mem::take(&mut rank_mut(cx, id).players[k]);
-				player.attach(cx.es, Some(flc), 0);
+				player.init(cx.es, Some(flc), 0);
 				rank_mut(cx, id).players[k] = player;
 			}
 			let v = rank_mut(cx, id);
@@ -436,8 +436,8 @@ impl RankView {
 	/// again and its art let go of.
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 		let invocation = civ3_window::begin_round_loop();
-		RankView::set_up(cx, id);
-		Window::show(cx, id);
+		RankView::init(cx, id);
+		Window::set_default_focus(cx, id);
 		let v = rank_mut(cx, id);
 		v.bulb_sounded = -1;
 		v.phase = 0;
@@ -445,7 +445,7 @@ impl RankView {
 		v.victory_sounded = 0;
 		v.smash_sounded = 0;
 		v.result_sounded = 0;
-		window_open(cx, id, 0);
+		window_show(cx, id, 0);
 		// Each phase until its draw or the input ends it, all until Escape
 		// does.
 		if rank(cx, id).closed == 0 {
@@ -454,8 +454,8 @@ impl RankView {
 				v.phase_done = 0;
 				v.phase_started = civ3_core::timer::milliseconds();
 				while rank(cx, id).phase_done == 0 && rank(cx, id).closed == 0 {
-					dispatch::refresh(cx, id);
-					dispatch::present(cx, id);
+					dispatch::redraw(cx, id);
+					dispatch::update(cx, id);
 					pump_mouse(cx);
 					pump_keyboard(cx);
 					// The only change from the original, which goes round
@@ -478,8 +478,8 @@ impl RankView {
 				}
 			}
 		}
-		let main = cx.ui.main_screen.id;
-		Window::show(cx, main);
+		let main = cx.ui.console.id;
+		Window::set_default_focus(cx, main);
 		let (background, banners, bulbs, flcs) = {
 			let v = rank(cx, id);
 			(v.background.0, v.banners, v.bulbs, v.flcs)
@@ -492,24 +492,24 @@ impl RankView {
 			release_sprite(cx, b.0);
 		}
 		for (k, flc) in flcs.iter().enumerate() {
-			Flc::close(cx.es, flc.0);
+			FlicAnim::close(cx.es, flc.0);
 			let mut player = std::mem::take(&mut rank_mut(cx, id).players[k]);
-			player.release(cx.es);
+			player.close(cx.es);
 			rank_mut(cx, id).players[k] = player;
 		}
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// Its paint (slot 0x58): the background and the title, the phase's
 	/// draw, and the close box, lit under the mouse.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = rank(cx, id).background.0;
 		draw_at(cx, Some(background), id, 0, 0);
 		let title = label_text(cx, labels::RANK_VIEW_TITLE);
 		let font = font_get(cx, TITLE_FONT, 0);
 		if let Some(title) = title {
 			let length = civ3_base::text::cstr::len(&title) as i32;
-			Surface::draw_text_centered_at_with_font(
+			Buffer::draw_text_centered_at_with_font(
 				cx,
 				SurfaceAt::Form(id),
 				font,
@@ -542,7 +542,7 @@ impl RankView {
 		let k = ftol((f64::from(elapsed % WAIT_CYCLE) * f64::from(WAIT_BULBS_A_MS)).floor());
 		set_font(cx, id, HEADING_FONT);
 		let heading = label_text(cx, labels::RANK_VIEW_HEADING);
-		Surface::draw_text_fit(
+		Buffer::draw_text_fit(
 			cx,
 			SurfaceAt::Form(id),
 			heading.as_deref(),
@@ -673,7 +673,7 @@ impl RankView {
 		draw_warrior(cx, id, RankView::SMASH, frame);
 		if rank(cx, id).smash_sounded == 0 {
 			rank_mut(cx, id).smash_sounded = 1;
-			play_sound_effect(&mut cx.rules(), SMASH_SOUND);
+			play_civ_sound(&mut cx.rules(), SMASH_SOUND);
 		}
 	}
 
@@ -749,21 +749,21 @@ impl RankView {
 			draw_warrior(cx, id, RankView::DEATH, frame);
 			if rank(cx, id).result_sounded == 0 {
 				rank_mut(cx, id).result_sounded = 1;
-				play_sound_effect(&mut cx.rules(), DEATH_SOUND);
+				play_civ_sound(&mut cx.rules(), DEATH_SOUND);
 			}
 		} else if lit >= CHEERS_FROM {
 			let frame = frame_of(cx, RankView::VICTORY, RankView::VICTORY);
 			draw_warrior(cx, id, RankView::VICTORY, frame);
 			if rank(cx, id).victory_sounded == 0 {
 				rank_mut(cx, id).victory_sounded = 1;
-				play_sound_effect(&mut cx.rules(), VICTORY_SOUND);
+				play_civ_sound(&mut cx.rules(), VICTORY_SOUND);
 			}
 		} else {
 			let frame = frame_of(cx, RankView::SCRATCH, RankView::SCRATCH);
 			draw_warrior(cx, id, RankView::SCRATCH, frame);
 			if rank(cx, id).result_sounded == 0 {
 				rank_mut(cx, id).result_sounded = 1;
-				play_sound_effect(&mut cx.rules(), SCRATCH_SOUND);
+				play_civ_sound(&mut cx.rules(), SCRATCH_SOUND);
 			}
 		}
 	}

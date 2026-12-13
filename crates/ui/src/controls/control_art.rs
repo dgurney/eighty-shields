@@ -4,7 +4,7 @@
 
 use civ3_base::FixedString;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceRef};
+use civ3_engine::pcx::{Buffer, BufferRef};
 use civ3_engine::regions::WindowId;
 use civ3_engine::unit_art::UnitArt;
 use civ3_game::engine::graphics::unit_art::UnitArtRules;
@@ -56,7 +56,7 @@ fn cut(cx: &mut UiCx<'_>, art: &mut Art, sprite: SpriteRef, x: i32, y: i32, w: i
 }
 
 /// The centre of the frame copied into a surface of its own.
-fn centre(cx: &mut UiCx<'_>, art: &mut Art, into: SurfaceRef, x: i32, y: i32, w: i32, h: i32) {
+fn centre(cx: &mut UiCx<'_>, art: &mut Art, into: BufferRef, x: i32, y: i32, w: i32, h: i32) {
 	cx.engine(|calls, _| {
 		calls.with_surface(into, |calls, s| {
 			s.init(calls, w as u32, h as u32, 0, 1, 0);
@@ -92,7 +92,7 @@ mod piece {
 
 /// (0x00549d10) The controls' frames' three styles, the popups' frame and
 /// the progress bars' frame.
-pub fn popup_load_art(cx: &mut UiCx<'_>) {
+pub fn load_box_sprites(cx: &mut UiCx<'_>) {
 	// The pictures' surface; the picture of a style's background is made
 	// and ended for each style.
 	let mut art = Art::new(cx);
@@ -140,9 +140,9 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 				.expect("a frame's corner cut from a picture");
 			let palette = cx.es.jgl_state.sprites[corner].palette();
 			let jgl = cx.es.surfaces[background]
-				.jgl_surface
+				.jgl_buffer
 				.expect("a background made");
-			civ3_jgl::surface::Surface::set_palette(&mut cx.es.jgl_state, jgl, palette);
+			civ3_jgl::surface::JglBuffer::set_current_palette(&mut cx.es.jgl_state, jgl, palette);
 			let table = cx.ui.control_styles[k];
 			let frame = &mut cx.es.surface_frames[table];
 			frame.corners = std::array::from_fn(|which| Some(p(which)));
@@ -150,14 +150,14 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 			frame.vertical = [Some(p(piece::LEFT)), Some(p(piece::RIGHT))];
 			let corner_pixel = {
 				let mut surface = std::mem::take(&mut cx.es.surfaces[background]);
-				let pixel = surface.pixel(cx.es, 0, 0);
+				let pixel = surface.get_pixel(cx.es, 0, 0);
 				cx.es.surfaces[background] = surface;
 				pixel
 			};
 			if corner_pixel == 0xff {
 				cx.es.surface_frames[table].background = None;
 				let mut surface = std::mem::take(&mut cx.es.surfaces[background]);
-				surface.release_surface(cx.es);
+				surface.close(cx.es);
 				cx.es.surfaces[background] = surface;
 			} else {
 				cx.es.surface_frames[table].background = Some(background);
@@ -234,7 +234,7 @@ pub fn popup_load_art(cx: &mut UiCx<'_>) {
 
 /// (0x0054a550) The city screen's icons, the exit and round buttons, the
 /// drop lists' arrows, the scroll bars and sliders, and the exit box.
-pub fn controls_load_art(cx: &mut UiCx<'_>) {
+pub fn load_icons(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
 	// The city screen's icons of an airport and a harbour, and of barracks.
 	load(
@@ -404,7 +404,7 @@ pub fn controls_load_art(cx: &mut UiCx<'_>) {
 /// (colour 0xfb) on the row above it and on the column left of it (the
 /// last mark of each, else 0); then the units' ovals and the mark of a
 /// tile worked by another city; then the animator's cursor's animation.
-pub fn cursors_load_art(cx: &mut UiCx<'_>) {
+pub fn load_cursors(cx: &mut UiCx<'_>) {
 	let mut art = Art::new(cx);
 	load(
 		cx,
@@ -413,7 +413,7 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 		|ui| &mut ui.loaded_cursor_pcx,
 		|cx, art| {
 			let marked = |cx: &mut UiCx<'_>, art: &mut Art, x: i32, y: i32| {
-				art.surface().pixel(cx.es, x as u32, y as u32) == 0xfb
+				art.surface().get_pixel(cx.es, x as u32, y as u32) == 0xfb
 			};
 			for k in 0..CURSORS {
 				let x = 1 + 0x21 * k as i32;
@@ -445,7 +445,7 @@ pub fn cursors_load_art(cx: &mut UiCx<'_>) {
 	art.end(cx);
 }
 
-/// `Animator::load_cursor`: the animator's marker (an animation of the
+/// `ConsoleRender::load_cursor`: the animator's marker (an animation of the
 /// main screen's animator) loaded from the cursor's INI, with its sounds.
 pub fn animator_load_cursor(cx: &mut UiCx<'_>) {
 	crate::map::animator::with_marker(cx, |cx, marker| {
@@ -468,13 +468,13 @@ pub fn popup_paint_background(cx: &mut UiCx<'_>, form: WindowId, text: &[u8], su
 		window.flags,
 	);
 	cx.with_surface(surface, |calls, s| {
-		s.set_style0(
+		s.set_text_color(
 			colors[0] as u32,
 			colors[1] as u32,
 			colors[2] as u32,
 			colors[3] as u32,
 		);
-		let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+		let es = civ3_engine::pcx::BufferOwner::es(calls);
 		s.set_font(es, font, None, None, None);
 		s.set_clip(es, Some(&bounds));
 	});
@@ -482,7 +482,7 @@ pub fn popup_paint_background(cx: &mut UiCx<'_>, form: WindowId, text: &[u8], su
 	let text = civ3_base::text::cstr::view(text);
 	let length = text.len() as i32;
 	if flags & 0x10000 != 0 {
-		<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
+		<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
 			cx,
 			surface,
 			text,
@@ -490,7 +490,7 @@ pub fn popup_paint_background(cx: &mut UiCx<'_>, form: WindowId, text: &[u8], su
 			length,
 		);
 	} else if flags & 0x40000 != 0 {
-		<Surface as SurfaceTextAlignment>::draw_text_right_in_rect(
+		<Buffer as SurfaceTextAlignment>::draw_text_right_in_rect(
 			cx,
 			surface,
 			text,
@@ -498,7 +498,7 @@ pub fn popup_paint_background(cx: &mut UiCx<'_>, form: WindowId, text: &[u8], su
 			length,
 		);
 	} else {
-		<Surface as SurfaceTextFlow>::draw_text_in_rect(cx, surface, text, &mut bounds, length);
+		<Buffer as SurfaceTextFlow>::draw_text_in_rect(cx, surface, text, &mut bounds, length);
 	}
 	reset_clip(cx, surface);
 }

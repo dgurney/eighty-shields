@@ -144,12 +144,12 @@ live in generational `Arena<T>` pools on their owner state and are referenced
 via `Copy` handles (`Handle<T>`, aliased as `UnitRef`, `CityRef`, `WindowId`,
 etc.). Freed slots are reused LIFO for deterministic handle reuse.
 
-- **Deferred deletion:** `IdList` preserves exact slot layouts and free lists.
-  Deleted objects are removed from their `IdList` and queued on
+- **Deferred deletion:** `TrashArray` preserves exact slot layouts and free lists.
+  Deleted objects are removed from their `TrashArray` and queued on
   `gs.deferred_deletions` while remaining readable in their arena until
   `deferred_deletions_flush`, preserving code that inspects a unit right after
   death.
-- **Re-entrancy rule:** methods take state + handle (`City::grow(cx, city)`).
+- **Re-entrancy rule:** methods take state + handle (`City::base_growth(cx, city)`).
   Never hold an `&mut` borrow into an arena across any call that takes state or
   context — copy what you need, call, then re-fetch. Modal popups and message
   pumps routinely re-enter both UI handlers and game rules.
@@ -170,9 +170,9 @@ etc.). Freed slots are reused LIFO for deterministic handle reuse.
 | `Interface`, `Network` | `civ3-game` | `InterfaceState` (`civ3-ui`); `testing::Headless` (`civ3-game`) | Queries, popups, animations, turn/UI notifications, multiplayer senders |
 | `DataIO` | `civ3-game` | Game record keys; `TheConsoleRecord`, `TheForeignRecord` (`civ3-ui`) | Virtual `.SAV` record serialization |
 | `ArtPaths` | `civ3-engine` | `ScenarioPaths` (`civ3-game`) | Scenario-aware unit art INI resolution |
-| `SurfaceOwner`, `TimerSink` | `civ3-engine` | `UiCx`, `EngineCalls` (`civ3-ui`); `Statics`/`NoSink` | Flushing timer ticks and resizing owning windows on surface changes |
+| `BufferOwner`, `TimerSink` | `civ3-engine` | `UiCx`, `EngineCalls` (`civ3-ui`); `Statics`/`NoSink` | Flushing timer ticks and resizing owning windows on surface changes |
 | `EventSink` (`: civ3_window::Game`) | `civ3-jgl` | `UiCx` (`civ3-ui`) | Host window events, screen surface lifecycle, value/state hashes, overlay view |
-| `EngineSurface`, `PaletteHolder`, `Holders` | `civ3-jgl` | `civ3-engine` | Linking JGL objects back to engine wrappers |
+| `EngineBuffer`, `PaletteHolder`, `Holders` | `civ3-jgl` | `civ3-engine` | Linking JGL objects back to engine wrappers |
 
 ### Window system and UI dispatch
 
@@ -261,7 +261,7 @@ changes only via the `resize <w> <h>` script step.
 
 ### Path-search memos
 
-`TradeNet::set_unit_path` installs host-side memos (`EnemyScanMemo`,
+`PathManager::compute_path` installs host-side memos (`EnemyScanMemo`,
 `PathTileMemo`, `FrontierIndex`) for the read-only exploration phase to avoid
 redundant neighbour scans and tile queries. Results are bit-identical to the
 unmemoized search and are cross-checked against full computation in

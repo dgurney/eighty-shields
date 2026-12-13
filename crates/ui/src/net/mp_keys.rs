@@ -1,31 +1,34 @@
-//! The main screen's keys in a network game, which MainScreen::on_key
+//! The main screen's keys in a network game, which Console::handle_key_click
 //! hands to the network object once it finds the game is one: most of a
 //! unit's orders sent as commands to the other players rather than
 //! issued, the turn's end sent to the host, and the network game's own
 //! keys (the chat, the pause, the save and the run of the orders).
 
 use civ3_base::literals::source as literals;
+use civ3_engine::animation::Animation;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::regions::WindowId;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::net::message::{MessageKind, TO_HOST};
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, find_unit, scenario};
 use civ3_game::unit::animation_queue as mp;
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::civilopedia::Civilopedia;
-use crate::controls::window::{window_close, window_open, window_refresh};
+use crate::controls::window::{window_hide, window_redraw, window_show};
 use crate::engine::form::Window;
-use crate::game_popup::NoticePopup;
-use crate::main_screen::{MainGui, MainScreen};
-use crate::net::messages::RunGameMessage;
+use crate::game_popup::AdvisorMessagePopup;
+use crate::main_screen::{Console, GameInterface};
+use crate::net::messages::MoveAutomatedUnitsMessage;
+use crate::net::mp_setup;
 use crate::net::poll::{game_type, made, send_message_to_all, send_to};
-use crate::net::session_messages::{ChatMessage, EndTurnMessage};
-use crate::popup::{GamePopup, Popup};
-use crate::screen_statics::RightClickMenu;
+use crate::net::session_messages::{DialogMessage, EndTurnMessage};
+use crate::popup::{BasePopup, GamePopup};
+use crate::screen_statics::Civ3PullDown;
 use crate::state::UiCx;
 
 const STR_MP_DIALOG: &[u8] = b"MP_DIALOG";
@@ -37,22 +40,6 @@ const CTRL_BIT: u32 = 0x20000;
 /// press of it clears first (Game::debug_bits).
 const NETWORK_CLEARED: u32 = 0x0c;
 const DEBUG_ESC: u32 = 1;
-/// The AI's strategies of a unit's type that its keys tell apart
-/// (UnitType::ai_strategies' bits: 12 a settler's, 13 the one that builds
-/// a city with its animation, 14 a worker's [guess: from the keys'
-/// commands]).
-const SETTLER_STRATEGY: u32 = 12;
-const FOUNDER_STRATEGY: u32 = 13;
-const WORKER_STRATEGY: u32 = 14;
-/// A unit's type's class of air units (UnitType::unit_class), whose keys
-/// issue its air missions.
-const AIR_CLASS: i32 = 2;
-/// The ability of a unit to carry one more (unit_has_ability's 0x12) where
-/// its owner has a wonder of the small flag 4 [guess: the Magellan's-like
-/// bonus], as the original's `l` reads it.
-const EXTRA_CAPACITY_ABILITY: i32 = 0x12;
-/// A city's founding's animation, as mp_queue_build_city queues it.
-const BUILD_CITY_ANIMATION: i32 = 0xc;
 /// VK_SHIFT.
 const SHIFT_KEY: u32 = 0x10;
 
@@ -89,56 +76,55 @@ fn unit_class(cx: &UiCx<'_>, u: UnitRef) -> i32 {
 	scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class
 }
 
-/// The selected unit's command sent to the others (mp_send_unit_command).
+/// The selected unit's command sent to the others (mp_send_unit_action).
 fn send_command(cx: &mut UiCx<'_>, command: u32) {
 	if let Some(u) = current_unit(cx) {
 		let id = cx.gs.units[u].id;
-		crate::net::senders::send_unit_command(cx, id, command);
+		crate::net::senders::send_unit_action(cx, id, command);
 	}
 }
 
 /// The command issued at once on the main screen.
 fn issue(cx: &mut UiCx<'_>, command: u32, unit: Option<UnitRef>) {
-	let screen = cx.ui.main_screen.id;
-	MainScreen::issue_command(cx, screen, command, unit);
+	let screen = cx.ui.console.id;
+	Console::issue_command(cx, screen, command, unit);
 }
 
 /// The turn's end sent to the host, as mp_send_end_turn sends it, where
-/// this machine's player may end it: in its turn, or always in a game of
-/// type 0. The Enter key's (`enter`) asks Shift or no unit selected too,
-/// once the first test holds.
+/// this machine's player may end it. In simultaneous moves games the player
+/// can end the turn at any time. Enter also requires Shift or no selection.
 fn end_turn(cx: &mut UiCx<'_>, enter: bool) {
-	let r#type = game_type(cx);
-	let turn_begun = cx.gs.mp_object.turn_begun != 0;
-	if !turn_begun && r#type != 0 {
+	let mode = game_type(cx);
+	let turn_begun = cx.gs.mp_peer.turn_begun != 0;
+	if !turn_begun && mode != mp_setup::SIMULTANEOUS_MOVES {
 		return;
 	}
 	if enter && !shift_down(cx) && current_unit(cx).is_some() {
 		return;
 	}
-	if !((r#type != 2 && turn_begun) || r#type == 0) {
+	if !((mode != mp_setup::TURNLESS && turn_begun) || mode == mp_setup::SIMULTANEOUS_MOVES) {
 		return;
 	}
-	let mp = &cx.gs.mp_object;
-	if mp.waiting != 0 || mp.step - mp.end_turn_step <= 2 {
+	let mp = &cx.gs.mp_peer;
+	if mp.waiting != 0 || mp.turn_slice - mp.end_turn_slice <= 2 {
 		return;
 	}
-	cx.gs.mp_object.turn_begun = 0;
+	cx.gs.mp_peer.turn_begun = 0;
 	let mut message = made::<EndTurnMessage>(cx, MessageKind::EndTurn);
 	message.player = screen_player(cx);
 	send_to(cx, TO_HOST, &mut message);
-	cx.gs.mp_object.end_turn_step = cx.gs.mp_object.step;
-	if game_type(cx) == 1 {
-		let screen = cx.ui.main_screen.id;
-		MainScreen::select_unit(cx, screen, None, 0);
+	cx.gs.mp_peer.end_turn_slice = cx.gs.mp_peer.turn_slice;
+	if game_type(cx) == mp_setup::TURN_BASED {
+		let screen = cx.ui.console.id;
+		Console::set_active_unit(cx, screen, None, 0);
 	}
 }
 
 /// The Civilopedia's first entry of the kind 0xd shown.
 fn civilopedia(cx: &mut UiCx<'_>) {
 	let pedia = cx.ui.civilopedia.id;
-	let entry = Civilopedia::linked_entry(cx.ui, pedia, 0, 0xd);
-	Civilopedia::show_entry(cx, pedia, entry, true);
+	let entry = Civilopedia::entry_index(cx.ui, pedia, 0, 0xd);
+	Civilopedia::view_entry(cx, pedia, entry, true);
 }
 
 /// The screen player's capital.
@@ -171,47 +157,47 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 		});
 	}
 	let menu = cx.ui.right_click_menu.id;
-	if shift_down(cx) && cx.ui.windows.part::<RightClickMenu>(menu).scroll.split != 0 {
-		RightClickMenu::flip_scroll(cx, menu);
+	if shift_down(cx) && cx.ui.windows.part::<Civ3PullDown>(menu).scroll.split != 0 {
+		Civ3PullDown::flip_scroll(cx, menu);
 	}
-	let screen = cx.ui.main_screen.id;
-	let gui = cx.ui.main_gui();
+	let screen = cx.ui.console.id;
+	let gui = cx.ui.game_interface();
 	if vk == 0x1b {
 		if is_multiplayer(cx.gs) {
 			cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 		}
 		if cx.gs.game.debug_bits & DEBUG_ESC != DEBUG_ESC {
-			window_refresh(cx, screen);
-			window_refresh(cx, gui);
-			MainScreen::cancel(cx, screen);
+			window_redraw(cx, screen);
+			window_redraw(cx, gui);
+			Console::cancel(cx, screen);
 			return;
 		}
 		cx.gs.game.debug_bits &= !DEBUG_ESC;
-		window_refresh(cx, screen);
+		window_redraw(cx, screen);
 		return;
 	}
-	if cx.gs.mp_object.steps_since_reset < 2 {
+	if cx.gs.mp_peer.turn_slices_since_reset < 2 {
 		return;
 	}
 	let mut direction = 0;
 	match vk {
 		0x08 => {
-			let control = cx.ui.windows.part::<MainGui>(gui).units_control;
-			MainGui::toggle_units_control(cx, gui, control ^ 1);
+			let control = cx.ui.windows.part::<GameInterface>(gui).units_control;
+			GameInterface::toggle_units_control(cx, gui, control ^ 1);
 		}
 		0x0d => {
-			let notice = cx.ui.notice_popup.id;
+			let notice = cx.ui.advisor_message_popup.id;
 			if Window::shown(cx, notice) != 0 {
 				stop_notice_timer(cx, notice);
-				window_close(cx, notice);
+				window_hide(cx, notice);
 				if let Some(companion) = cx.ui.windows.window(notice).companion {
-					crate::dispatch::close(cx, companion);
+					crate::dispatch::hide(cx, companion);
 				}
-				cx.ui.windows.part_mut::<NoticePopup>(notice).flags |= 1;
+				cx.ui.windows.part_mut::<AdvisorMessagePopup>(notice).flags |= 1;
 			} else {
 				let active = crate::popup::popup::popup_form(cx);
 				if Window::shown(cx, active) != 0 {
-					Popup::reset_popup(cx, active);
+					BasePopup::reset_popup(cx, active);
 				} else {
 					end_turn(cx, true);
 				}
@@ -230,37 +216,37 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 		0x27 | 0x66 => direction = 2,
 		0x28 | 0x62 => direction = 4,
 		0x2e => {
-			if cx.ui.windows.part::<MainGui>(gui).open != 0 {
-				MainGui::close_gui(cx, gui, 0);
+			if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
+				GameInterface::hide_interface(cx, gui, 0);
 			} else {
-				let g = cx.ui.windows.part::<MainGui>(gui);
+				let g = cx.ui.windows.part::<GameInterface>(gui);
 				let panels = [
 					g.civilopedia_button.id,
 					g.menu_button.id,
 					g.advisors_button.id,
 				];
 				for panel in panels {
-					crate::dispatch::open(cx, panel, 0);
+					crate::dispatch::show(cx, panel, 0);
 				}
-				if cx.ui.windows.part::<MainGui>(gui).open == 0 {
-					cx.ui.windows.part_mut::<MainGui>(gui).open = 1;
-					crate::dispatch::refresh(cx, gui);
+				if cx.ui.windows.part::<GameInterface>(gui).open == 0 {
+					cx.ui.windows.part_mut::<GameInterface>(gui).open = 1;
+					crate::dispatch::redraw(cx, gui);
 				} else {
-					window_open(cx, gui, 0);
+					window_show(cx, gui, 0);
 				}
 			}
 		}
 		0x70..=0x75 => {
 			let advisors = cx.ui.advisors.id;
-			AdvisorsForm::open_advisor(cx, advisors, vk - 0x70);
+			AdvisorWindow::open_advisor(cx, advisors, vk - 0x70);
 		}
 		0x76 => {
 			let wonders = cx.ui.wonders_screen.id;
-			crate::advisor_wonders::WondersScreen::show(cx, wonders);
+			crate::advisor_wonders::WonderWindow::show(cx, wonders);
 		}
 		0x77 => {
-			let status = cx.ui.victory_status.id;
-			crate::victory_status::VictoryStatus::show(cx, status);
+			let status = cx.ui.histograph_view.id;
+			crate::victory_status::HistographView::show(cx, status);
 		}
 		0x78 => {
 			let palace = cx.ui.palace_view.id;
@@ -269,7 +255,7 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 		}
 		0x79 => {
 			let spaceship = cx.ui.spaceship_screen.id;
-			crate::advisor_spaceship::Spaceship::update(cx, spaceship, 0);
+			crate::advisor_spaceship::SpaceShipView::update(cx, spaceship, 0);
 		}
 		0x7a => {
 			let demographics = cx.ui.demographics.id;
@@ -280,16 +266,16 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 	characters(cx, character, ctrl, screen, gui);
 	if direction > 0 {
 		let u = current_unit(cx);
-		crate::net::senders::send_battle(cx, u, direction);
+		crate::net::senders::send_move_unit(cx, u, direction);
 	}
 }
 
 /// The notice popup's timer stopped.
 fn stop_notice_timer(cx: &mut UiCx<'_>, notice: WindowId) {
 	cx.engine(|calls, ui| {
-		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+		let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 		ui.windows
-			.part_mut::<NoticePopup>(notice)
+			.part_mut::<AdvisorMessagePopup>(notice)
 			.timer
 			.stop(graphics, calls);
 	});
@@ -300,8 +286,8 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 	let cur = current_unit(cx);
 	match character as u8 {
 		b' ' => {
-			if MainScreen::end_mode(cx, screen) != 0 {
-				MainScreen::set_mode(cx, screen, 0, -1);
+			if Console::end_mode(cx, screen) != 0 {
+				Console::set_mode(cx, screen, 0, -1);
 				cx.ui.animator_mut().map_redraw = 1;
 			}
 			if current_unit(cx).is_some() {
@@ -312,17 +298,17 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'+' | b'=' | b'-' | b'_' => {
 			let up = character == i32::from(b'+') || character == i32::from(b'=');
-			let s = cx.ui.windows.part_mut::<MainScreen>(screen);
+			let s = cx.ui.windows.part_mut::<Console>(screen);
 			let speed = s.scroll_speed + if up { 1 } else { -1 };
 			s.scroll_speed = speed.clamp(0, 2);
 		}
-		b',' => MainScreen::zoom_key(cx, screen, 1, 0),
-		b'.' => MainScreen::zoom_key(cx, screen, 0, 0),
-		b'<' => MainScreen::zoom_key(cx, screen, 1, 1),
-		b'>' => MainScreen::zoom_key(cx, screen, 0, 1),
+		b',' => Console::zoom_key(cx, screen, 1, 0),
+		b'.' => Console::zoom_key(cx, screen, 0, 0),
+		b'<' => Console::zoom_key(cx, screen, 1, 1),
+		b'>' => Console::zoom_key(cx, screen, 0, 1),
 		b'A' => {
 			if let Some(u) = cur
-				&& strategy(cx, u, SETTLER_STRATEGY)
+				&& strategy(cx, u, UnitPrototype::TERRAFORM)
 			{
 				send_command(cx, if ctrl { 0x2000_2000 } else { 0x4000_0800 });
 			}
@@ -336,21 +322,24 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				return;
 			};
 			let strategies = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies;
-			if (strategies >> FOUNDER_STRATEGY) & 1 != 0 {
+			if (strategies >> UnitPrototype::SETTLE) & 1 != 0 {
 				let tile = tile_of(cx, u);
 				if cx.gs.tiles[tile].has_city() {
-					send_command(cx, 0x2000_1000);
+					send_command(cx, UnitPrototype::JOIN_CITY_ACTION);
 				} else if crate::net::mp_screens::may_act(cx)
-					&& cx.gs.mp_object.paused == 0
-					&& cx.gs.mp_object.steps_since_reset > 3
+					&& cx.gs.mp_peer.paused == 0
+					&& cx.gs.mp_peer.turn_slices_since_reset > 3
 					&& !mp::animation_queued(cx.gs, cx.gs.units[u].id)
-					&& Unit::can_perform_command(&mut cx.rules(), u, 0x2000_0002)
-				{
+					&& Unit::can_perform_action(
+						&mut cx.rules(),
+						u,
+						UnitPrototype::BUILD_CITY_ACTION,
+					) {
 					let now = civ3_core::timer::milliseconds();
-					crate::net::mp_queries::queue_animation(
+					crate::net::mp_queries::add_animation(
 						cx,
 						Some(u),
-						BUILD_CITY_ANIMATION,
+						Animation::BUILD,
 						-1,
 						0,
 						0,
@@ -361,21 +350,21 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 						-1,
 					);
 				}
-			} else if (strategies >> SETTLER_STRATEGY) & 1 != 0 {
+			} else if (strategies >> UnitPrototype::TERRAFORM) & 1 != 0 {
 				let tile = tile_of(cx, u);
 				let command = if cx.gs.tiles[tile].has_city() {
-					0x2000_1000
+					UnitPrototype::JOIN_CITY_ACTION
 				} else {
-					0x2000_0001
+					UnitPrototype::BUILD_COLONY_ACTION
 				};
 				send_command(cx, command);
-			} else if (strategies >> WORKER_STRATEGY) & 1 != 0 {
-				send_command(cx, 0x1000_0040);
-			} else if unit_class(cx, u) == AIR_CLASS {
+			} else if (strategies >> UnitPrototype::LEADER_STRATEGY) & 1 != 0 {
+				send_command(cx, UnitPrototype::BUILD_ARMY_ACTION);
+			} else if unit_class(cx, u) == UnitPrototype::AIR {
 				issue(
 					cx,
 					if character == i32::from(b'b') {
-						0x3000_0001
+						UnitPrototype::BOMBING_MISSION
 					} else {
 						0x4000_1000
 					},
@@ -385,7 +374,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				issue(
 					cx,
 					if character == i32::from(b'b') {
-						0x1000_0010
+						UnitPrototype::BOMBARD_ACTION
 					} else {
 						0x4000_0002
 					},
@@ -402,7 +391,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				return;
 			};
 			let tile = &cx.gs.tiles[tile_of(cx, u)];
-			if tile.has_pollution_or_craters(0) {
+			if tile.can_be_cleaned_up(0) {
 				send_command(cx, 0x2000_0400);
 			} else if tile.terrain_type() as u32 == 7 {
 				send_command(cx, 0x2000_0080);
@@ -411,9 +400,9 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			}
 		}
 		b'D' => {
-			if ctrl || cur.is_none_or(|u| !strategy(cx, u, SETTLER_STRATEGY)) {
-				let form = cx.ui.diplomacy_form.id;
-				crate::diplomacy_form::DiplomacyForm::do_diplomacy(
+			if ctrl || cur.is_none_or(|u| !strategy(cx, u, UnitPrototype::TERRAFORM)) {
+				let form = cx.ui.diplomacy_window.id;
+				crate::diplomacy_form::DiplomacyWindow::start_diplomacy(
 					cx, form, -1, 0, -1, 1, 0, 0, None, None,
 				);
 			} else {
@@ -422,13 +411,13 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'E' => {
 			if capital(cx).is_some() {
-				let espionage = cx.ui.espionage_screen.id;
-				crate::advisor_espionage::EspionageState::open_on(cx, espionage, -1);
+				let espionage = cx.ui.espionage_window.id;
+				crate::advisor_espionage::EspionageWindow::open_on(cx, espionage, -1);
 			}
 		}
 		b'F' => {
 			if let Some(u) = cur
-				&& strategy(cx, u, SETTLER_STRATEGY)
+				&& strategy(cx, u, UnitPrototype::TERRAFORM)
 			{
 				send_command(cx, 0x4000_0080);
 			}
@@ -437,17 +426,17 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			if ctrl {
 				issue(cx, 0x4000_8000, None);
 			} else {
-				MainScreen::confirm_revolution(cx, screen);
+				Console::confirm_revolution(cx, screen);
 			}
 		}
 		b'H' | b'h' => {
 			if ctrl {
 				if cur.is_some() {
-					send_command(cx, 0x1000_0080);
+					send_command(cx, UnitPrototype::HURRY_PRODUCTION_ACTION);
 				}
 			} else if let Some(city) = capital(cx) {
 				let (x, y) = (cx.gs.cities[city].x, cx.gs.cities[city].y);
-				MainScreen::center_on(cx, screen, i32::from(x), i32::from(y), 0, 0);
+				Console::center_on(cx, screen, i32::from(x), i32::from(y), 0, 0);
 			}
 		}
 		b'I' => {
@@ -455,17 +444,17 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				send_command(cx, if ctrl { 0x4000_4000 } else { 0x4000_0400 });
 			}
 		}
-		b'L' => MainScreen::cities_popup(cx, screen),
+		b'L' => Console::locate_city(cx, screen),
 		b'M' => {
 			if ctrl {
-				MainScreen::toggle_clean_map(cx, screen);
+				Console::toggle_clean_map(cx, screen);
 			} else {
-				MainScreen::m_key(cx, screen);
+				Console::m_key(cx, screen);
 			}
 		}
 		b'N' => {
 			if ctrl {
-				MainScreen::clean_map_popup(cx, screen);
+				Console::set_map_clean_prefs(cx, screen);
 			} else {
 				issue(cx, 0x4001_0000, None);
 			}
@@ -474,17 +463,17 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let Some(u) = cur else {
 				return;
 			};
-			if strategy(cx, u, SETTLER_STRATEGY) {
+			if strategy(cx, u, UnitPrototype::TERRAFORM) {
 				send_command(cx, 0x4000_0200);
-			} else if unit_class(cx, u) == AIR_CLASS {
+			} else if unit_class(cx, u) == UnitPrototype::AIR {
 				issue(cx, 0x4000_2000, None);
 			} else {
-				send_command(cx, 0x1000_0008);
+				send_command(cx, UnitPrototype::PILLAGE_ACTION);
 			}
 		}
 		b'Q' => {
 			if ctrl {
-				MainScreen::leave(cx, screen);
+				Console::leave(cx, screen);
 			}
 		}
 		b'R' => {
@@ -493,8 +482,8 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 					issue(cx, 0x4000_0010, None);
 				}
 			} else if let Some(u) = cur {
-				if unit_class(cx, u) == AIR_CLASS {
-					issue(cx, 0x3000_0008, None);
+				if unit_class(cx, u) == UnitPrototype::AIR {
+					issue(cx, UnitPrototype::REBASE_MISSION, None);
 				} else {
 					send_command(cx, 0x2000_0008);
 				}
@@ -502,12 +491,12 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'S' => {
 			if cur.is_some() {
-				send_command(cx, 0x1000_0200);
+				send_command(cx, UnitPrototype::RESCUE_CAPTIVE_ACTION);
 			}
 		}
 		b'T' => {
 			if cur.is_some() {
-				issue(cx, 0x1000_0004, None);
+				issue(cx, UnitPrototype::AIRLIFT_ACTION, None);
 			}
 		}
 		b'U' => {
@@ -518,31 +507,31 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'W' => {
 			if let Some(u) = cur
-				&& strategy(cx, u, SETTLER_STRATEGY)
+				&& strategy(cx, u, UnitPrototype::TERRAFORM)
 			{
 				send_command(cx, 0x4000_0100);
 			}
 		}
-		b'X' => MainGui::log_jump(cx, gui),
+		b'X' => GameInterface::goto_next_event(cx, gui),
 		b'Y' => {
 			if cur.is_some() {
-				send_command(cx, 0x4000_0001);
+				send_command(cx, UnitPrototype::SENTRY_ENEMY_ONLY_ACTION);
 			}
 		}
-		b'Z' | b'z' => MainScreen::toggle_zoom(cx, screen),
-		b'[' => MainScreen::bracket_key(cx, screen, 1, 0),
-		b']' => MainScreen::bracket_key(cx, screen, 0, 0),
-		b'{' => MainScreen::bracket_key(cx, screen, 1, 1),
-		b'}' => MainScreen::bracket_key(cx, screen, 0, 1),
+		b'Z' | b'z' => Console::toggle_zoom(cx, screen),
+		b'[' => Console::bracket_key(cx, screen, 1, 0),
+		b']' => Console::bracket_key(cx, screen, 0, 0),
+		b'{' => Console::bracket_key(cx, screen, 1, 1),
+		b'}' => Console::bracket_key(cx, screen, 0, 1),
 		b'`' | b'~' => chat(cx),
 		b'a' => {
 			let Some(u) = cur else {
 				return;
 			};
-			if strategy(cx, u, SETTLER_STRATEGY) {
+			if strategy(cx, u, UnitPrototype::TERRAFORM) {
 				send_command(cx, 0x2000_0800);
 			} else {
-				issue(cx, 0x1000_0020, None);
+				issue(cx, UnitPrototype::AIRDROP_ACTION, None);
 			}
 		}
 		b'c' => {
@@ -550,15 +539,15 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 				civilopedia(cx);
 			} else if let Some(u) = cur {
 				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-				MainScreen::center_on(cx, screen, x, y, 0, 0);
+				Console::center_on(cx, screen, x, y, 0, 0);
 			}
 		}
 		b'd' => {
 			if let Some(u) = cur
-				&& MainScreen::confirm_disband(cx, screen, u) != 0
+				&& Console::confirm_disband(cx, screen, u) != 0
 			{
 				let id = cx.gs.units[u].id;
-				crate::net::senders::send_unit_command(cx, id, 8);
+				crate::net::senders::send_unit_action(cx, id, 8);
 			}
 		}
 		b'e' => {
@@ -574,7 +563,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		b'g' => {
 			if ctrl {
 				crate::map::map_renderer::toggle_grid(cx);
-				window_refresh(cx, screen);
+				window_redraw(cx, screen);
 			} else if cur.is_some() {
 				issue(cx, 0x10, None);
 			}
@@ -586,7 +575,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'j' | b'x' => {
 			if let Some(cur) = cur {
-				MainScreen::group_move(cx, screen, cur, u8::from(ctrl));
+				Console::group_move(cx, screen, cur, u8::from(ctrl));
 			}
 		}
 		b'k' | b'l' => {
@@ -596,22 +585,22 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let r#type = cx.gs.units[u].r#type;
 			let mut capacity = scenario::unit_type(cx.gs, r#type).capacity;
 			let owner = cx.gs.units[u].owner;
-			if Unit::has_ability(cx.gs, u, EXTRA_CAPACITY_ABILITY)
-				&& Player::count_wonders_with_small_flag(cx.gs, owner, 4, None) > 0
+			if Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32)
+				&& Leader::count_wonders_with_small_flag(cx.gs, owner, 4, None) > 0
 			{
 				capacity =
 					(scenario::unit_type(cx.gs, r#type).capacity as u32).wrapping_add(1) as i32;
 			}
-			if capacity < 1 || Unit::has_ability(cx.gs, u, EXTRA_CAPACITY_ABILITY) {
-				issue(cx, 0x1000_0001, Some(u));
+			if capacity < 1 || Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32) {
+				issue(cx, UnitPrototype::LOAD_ACTION, Some(u));
 			} else {
-				send_command(cx, 0x1000_0002);
+				send_command(cx, UnitPrototype::UNLOAD_ACTION);
 			}
 		}
 		b'm' => {
 			if ctrl {
-				let menu = cx.ui.game_menu.id;
-				crate::game_menu::GameMenu::show(cx, menu);
+				let menu = cx.ui.main_menu.id;
+				crate::game_menu::MainMenu::show(cx, menu);
 			} else if cur.is_some() {
 				send_command(cx, 0x2000_0020);
 			}
@@ -619,7 +608,7 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		b'n' => {
 			if ctrl {
 				if let Some(u) = cur
-					&& strategy(cx, u, SETTLER_STRATEGY)
+					&& strategy(cx, u, UnitPrototype::TERRAFORM)
 				{
 					send_command(cx, 0x4000_0020);
 				}
@@ -634,18 +623,18 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'p' => {
 			if ctrl {
-				MainScreen::preferences(cx, screen);
+				Console::preferences(cx, screen);
 			} else if let Some(u) = cur {
-				if unit_class(cx, u) == AIR_CLASS {
-					issue(cx, 0x3000_0010, None);
+				if unit_class(cx, u) == UnitPrototype::AIR {
+					issue(cx, UnitPrototype::PRECISION_STRIKE_MISSION, None);
 				} else {
-					send_command(cx, 0x1000_0020);
+					send_command(cx, UnitPrototype::AIRDROP_ACTION);
 				}
 			}
 		}
 		b'q' => {
 			if ctrl {
-				MainScreen::retire(cx);
+				Console::retire(cx);
 			}
 		}
 		b'r' => {
@@ -658,8 +647,8 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			let Some(u) = cur else {
 				return;
 			};
-			if unit_class(cx, u) == AIR_CLASS {
-				issue(cx, 0x3000_0002, None);
+			if unit_class(cx, u) == UnitPrototype::AIR {
+				issue(cx, UnitPrototype::RECON_MISSION, None);
 				return;
 			}
 			let tile = tile_of(cx, u);
@@ -670,9 +659,9 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 			if ctrl {
 				crate::net::senders::save_game(cx);
 			} else if let Some(u) = cur
-				&& unit_class(cx, u) == AIR_CLASS
+				&& unit_class(cx, u) == UnitPrototype::AIR
 			{
-				send_command(cx, 0x3000_0004);
+				send_command(cx, UnitPrototype::AIR_SUPERIORITY_MISSION);
 			}
 		}
 		b't' => {
@@ -683,32 +672,36 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		b'u' => {
 			if !ctrl {
 				if cur.is_some() {
-					send_command(cx, 0x1000_0100);
+					send_command(cx, UnitPrototype::UPGRADE_ACTION);
 				}
 				return;
 			}
 			// The run of the player's orders asked of the others, once a
-			// turn, as mp_run_game asks it.
+			// turn, as mp_move_automated_units asks it.
 			let me = screen_player(cx);
 			let sent = cx
 				.gs
-				.mp_object
+				.mp_peer
 				.run_sent
 				.get(me as u32 as usize)
 				.is_some_and(|&sent| sent != 0);
-			if (game_type(cx) == 0 || game_type(cx) == 1) && !sent {
-				let mut message = made::<RunGameMessage>(cx, MessageKind::RunGame);
+			if (game_type(cx) == mp_setup::SIMULTANEOUS_MOVES
+				|| game_type(cx) == mp_setup::TURN_BASED)
+				&& !sent
+			{
+				let mut message =
+					made::<MoveAutomatedUnitsMessage>(cx, MessageKind::MoveAutomatedUnits);
 				message.player = me;
 				// The head's time overwritten with the player's mark
 				// (0x0046b466).
-				message.head.time = ((screen_player(cx) * 5 + 0x20d) * 2) as u32;
+				message.head.turn_slice_elapsed_ms = ((screen_player(cx) * 5 + 0x20d) * 2) as u32;
 				send_message_to_all(cx, &mut message);
-				if let Some(sent) = cx.gs.mp_object.run_sent.get_mut(me as u32 as usize) {
+				if let Some(sent) = cx.gs.mp_peer.run_sent.get_mut(me as u32 as usize) {
 					*sent = 1;
 				}
 			}
 		}
-		b'w' => crate::net::mp_screens::unit_wait(cx),
+		b'w' => crate::net::mp_screens::get_next_unit(cx),
 		b'y' if cur.is_some() => {
 			send_command(cx, 0x40);
 		}
@@ -716,13 +709,13 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 	}
 }
 
-/// (0x00472410, mp_chat) The chat's line asked on a popup of the heap
+/// (0x00472410, mp_dialog) The chat's line asked on a popup of the heap
 /// (`mp_popup`) and sent to the machine of each player in the game that
 /// is marked.
 pub fn chat(cx: &mut UiCx<'_>) {
 	// The field takes this many characters, so the line fits the message.
 	const LINE_LIMIT: i32 = 200;
-	if cx.gs.mp_object.game_end_running != 0 {
+	if cx.gs.mp_peer.game_end_running != 0 {
 		return;
 	}
 	let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
@@ -730,7 +723,7 @@ pub fn chat(cx: &mut UiCx<'_>) {
 	cx.ui.mp_popup = Some(popup);
 	cx.es.entered_text[0].data_mut()[0] = 0;
 	let script = cx.ui.script_path.view().to_vec();
-	Popup::form_set_text(
+	BasePopup::form_set_text(
 		cx,
 		popup,
 		&script,
@@ -740,9 +733,9 @@ pub fn chat(cx: &mut UiCx<'_>) {
 		0x44,
 		None,
 	);
-	if Popup::show(cx, popup, 0, None) == 0 && cx.es.entered_text[0].data()[0] != 0 {
+	if BasePopup::exec(cx, popup, 0, None) == 0 && cx.es.entered_text[0].data()[0] != 0 {
 		let line = cx.es.entered_text[0].view().to_vec();
-		let mut in_game = cx.gs.game.player_bits;
+		let mut in_game = cx.gs.game.active_players;
 		for slot in 1..=mp_player::MACHINES as i32 {
 			// The slot's place among players 1 to 8 in the game, from 1,
 			// and whether the slot's player is in it.
@@ -759,7 +752,7 @@ pub fn chat(cx: &mut UiCx<'_>) {
 				}
 				place += 1;
 			}
-			if !listed || cx.gs.mp_object.player_marks[place] == 0 {
+			if !listed || cx.gs.mp_peer.player_marks[place] == 0 {
 				continue;
 			}
 			let machine = cx.ui.net.machine_of(slot);
@@ -770,11 +763,11 @@ pub fn chat(cx: &mut UiCx<'_>) {
 				continue;
 			}
 			let player = screen_player(cx);
-			let mut message = made::<ChatMessage>(cx, MessageKind::Chat);
+			let mut message = made::<DialogMessage>(cx, MessageKind::Dialog);
 			message.text.assign(&line);
 			message.player = player;
 			send_to(cx, machine, &mut message);
-			in_game = cx.gs.game.player_bits;
+			in_game = cx.gs.game.active_players;
 		}
 	}
 	crate::dispatch::delete_instance(cx, popup, true);
@@ -788,7 +781,6 @@ pub fn chat(cx: &mut UiCx<'_>) {
 /// (mp_send_upgrade_all), else done (player_upgrade_all). The `U` key's in
 /// a network game.
 pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
-	const UPGRADE_COMMAND: u32 = 0x1000_0100;
 	let form = crate::popup::popup::popup_form(cx);
 	let self_id = cx.gs.players[player as u32 as usize].id;
 	// The player's units of the type that can upgrade, by the unit list's
@@ -801,7 +793,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 		let unit = &cx.gs.units[u];
 		if unit.owner == self_id
 			&& unit.r#type == r#type
-			&& Unit::can_perform_command(&mut cx.rules(), u, UPGRADE_COMMAND)
+			&& Unit::can_perform_action(&mut cx.rules(), u, UnitPrototype::UPGRADE_ACTION)
 		{
 			upgradable.push(u);
 		}
@@ -813,48 +805,48 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 		cost = cost.wrapping_add(Unit::upgrade_cost(cx.gs, u) as u32);
 	}
 	let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
-	let not_now = if is_multiplayer(cx.gs) {
-		Popup::NOT_NOW
+	let nonblocking = if is_multiplayer(cx.gs) {
+		BasePopup::NONBLOCKING
 	} else {
 		0
 	};
 	let script = cx.ui.script_path.view().to_vec();
 	if count == 0 {
 		text_param_string(cx.es, 0, &name, -1, -1);
-		Popup::form_set_text(
+		BasePopup::form_set_text(
 			cx,
 			form,
 			&script,
 			literals::STR_NO_UNITS_TO_UPGRADE_ALL,
 			-1,
 			None,
-			not_now,
+			nonblocking,
 			None,
 		);
-		Popup::show(cx, form, 0, None);
+		BasePopup::exec(cx, form, 0, None);
 		return;
 	}
 	let p = &cx.gs.players[player as u32 as usize];
 	if cost as i32 > (p.gold_rest as u32).wrapping_add(p.gold_key as u32) as i32 {
 		text_param_int(cx.es, 0, cost as i32);
-		crate::dispatch::set_script_text(
+		crate::dispatch::start_popup(
 			cx,
 			form,
 			&script,
 			literals::STR_NO_GOLD_TO_UPGRADE_ALL,
 			-1,
 			None,
-			not_now,
+			nonblocking,
 			None,
 		);
-		Popup::show(cx, form, 0, None);
+		BasePopup::exec(cx, form, 0, None);
 		return;
 	}
 	crate::main::main_screen::frame_popup(cx, |cx, popup| {
 		text_param_string(cx.es, 0, &name, -1, -1);
 		text_param_int(cx.es, 0, count);
 		text_param_int(cx.es, 1, cost as i32);
-		crate::dispatch::set_script_text(
+		crate::dispatch::start_popup(
 			cx,
 			popup,
 			&script,
@@ -864,7 +856,7 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			0,
 			None,
 		);
-		if Popup::show(cx, popup, 0, None) == 0 {
+		if BasePopup::exec(cx, popup, 0, None) == 0 {
 			if is_multiplayer(cx.gs) {
 				crate::net::senders::send_upgrade_all(cx, self_id, r#type);
 			} else {

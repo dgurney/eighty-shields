@@ -6,14 +6,14 @@
 //! context beside it.
 
 use civ3_base::x86::divide_error;
-use civ3_engine::flc::{Flc, FlcPlayer};
-use civ3_engine::pcx::Surface;
+use civ3_engine::flc::{FlicAnim, FlicSprite};
+use civ3_engine::pcx::Buffer;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{player, scenario};
 
 use crate::art_loader::draw_held;
 use crate::engine::form::SurfaceAt;
-use crate::leader_art::LeaderArt;
+use crate::leader_art::CivHead;
 use crate::state::UiCx;
 
 /// The frame at `percent` (kept in 4 to 96) of `last`.
@@ -41,26 +41,26 @@ fn rest_frame(frame: i32) -> i32 {
 	frame
 }
 
-impl LeaderArt {
+impl CivHead {
 	/// The constructor (0x004c8050): its surface, animations and their
 	/// players.
 	pub fn construct(&mut self, cx: &mut UiCx<'_>) {
-		self.vtable = LeaderArt::CLASS_VTABLE;
-		self.surface = Surface::new(cx);
-		cx.es.flcs[self.forward.0] = Flc::new();
-		self.forward_player = FlcPlayer::new();
-		cx.es.flcs[self.backward.0] = Flc::new();
-		self.backward_player = FlcPlayer::new();
+		self.vtable = CivHead::CLASS_VTABLE;
+		self.surface = Buffer::new(cx);
+		cx.es.flcs[self.forward.0] = FlicAnim::new();
+		self.forward_player = FlicSprite::new();
+		cx.es.flcs[self.backward.0] = FlicAnim::new();
+		self.backward_player = FlicSprite::new();
 	}
 
 	/// The destructor (0x004c80f0): the players and animations, the
 	/// backward ones first, then the surface.
 	pub fn destruct(&mut self, cx: &mut UiCx<'_>) {
-		self.vtable = LeaderArt::CLASS_VTABLE;
+		self.vtable = CivHead::CLASS_VTABLE;
 		self.backward_player.destruct(cx.es);
-		Flc::destruct(cx.es, self.backward.0);
+		FlicAnim::destruct(cx.es, self.backward.0);
 		self.forward_player.destruct(cx.es);
-		Flc::destruct(cx.es, self.forward.0);
+		FlicAnim::destruct(cx.es, self.forward.0);
 		self.surface.destruct(cx);
 	}
 
@@ -69,46 +69,46 @@ impl LeaderArt {
 	/// a civilization if `is_civilization`, else a player, whose
 	/// civilization and era pick the files; `era` other than -1 picks the
 	/// era's files of the civilization `who`.
-	pub fn load(&mut self, cx: &mut UiCx<'_>, who: i32, is_civilization: bool, era: i32) {
-		let (forward_name, backward_name) = LeaderArt::files(cx, who, is_civilization, era);
+	pub fn init(&mut self, cx: &mut UiCx<'_>, who: i32, is_civilization: bool, era: i32) {
+		let (forward_name, backward_name) = CivHead::civ_flics(cx, who, is_civilization, era);
 		for (flc, name, forward) in [
 			(self.forward.0, forward_name, true),
 			(self.backward.0, backward_name, false),
 		] {
 			let path = Scenario::resolve(&mut cx.rules(), &name, true).to_vec();
 			let flags = cx.es.flcs[flc].load_flags;
-			Flc::open(cx.es, flc, &path, flags, None, 1);
+			FlicAnim::load(cx.es, flc, &path, flags, None, 1);
 			let player = if forward {
 				&mut self.forward_player
 			} else {
 				&mut self.backward_player
 			};
-			player.attach(cx.es, Some(flc), 0);
+			player.init(cx.es, Some(flc), 0);
 		}
 		let count = if cx.es.flcs[self.forward.0].data.is_some() {
-			let header = Flc::header_of(cx.es, self.forward.0);
+			let header = FlicAnim::header_of(cx.es, self.forward.0);
 			u32::from(header.frames_per_direction).wrapping_mul(u32::from(header.directions)) as i32
 		} else {
 			0
 		};
 		self.frame_count = count;
-		self.pending_mood = -1;
+		self.pending_happy_percent = -1;
 		let middle = count / 2;
 		self.frame = middle;
 		self.rest_around(rest_frame(middle), (count as u32).wrapping_sub(1) as i32);
 		self.forward_shown = 1;
 		self.reacting = 0;
-		self.hold = -1;
-		self.forward_player.decode(cx.es, 0, middle as u32, None);
+		self.rests_remaining = -1;
+		self.forward_player.seek_anim(cx.es, 0, middle as u32, None);
 		let backward = (self.frame_count as u32)
 			.wrapping_sub(self.frame as u32)
 			.wrapping_sub(1);
-		self.backward_player.decode(cx.es, 0, backward, None);
+		self.backward_player.seek_anim(cx.es, 0, backward, None);
 	}
 
 	/// (0x004c8470) The names of a leader's forward and backward
 	/// animations, in the RACE record, by load's arguments.
-	pub fn files(
+	pub fn civ_flics(
 		cx: &mut UiCx<'_>,
 		who: i32,
 		is_civilization: bool,
@@ -135,9 +135,9 @@ impl LeaderArt {
 
 	/// (0x004c8400) The head moved on by the time since `since` and drawn
 	/// to `surface`; the time now, for the next call.
-	pub fn draw(&mut self, cx: &mut UiCx<'_>, since: u32, surface: SurfaceAt) -> u32 {
+	pub fn animate_head(&mut self, cx: &mut UiCx<'_>, since: u32, surface: SurfaceAt) -> u32 {
 		let now = civ3_core::timer::milliseconds();
-		self.advance(cx, now.wrapping_sub(since) as i32);
+		self.inc_time(cx, now.wrapping_sub(since) as i32);
 		let palette = cx.ui.window_palette;
 		let player = if self.forward_shown != 0 {
 			&mut self.forward_player
@@ -150,7 +150,7 @@ impl LeaderArt {
 
 	/// (0x004c8590) The time since the last step forgotten.
 	pub fn reset(&mut self) {
-		self.elapsed = 0;
+		self.elapsed_ms = 0;
 	}
 
 	/// (0x004c85a0) `ms` more passed: once more than a step's time has
@@ -159,32 +159,32 @@ impl LeaderArt {
 	/// the pending mood, then picks a new target by a random draw: from an
 	/// end of its sway to around the middle, else to either end. Then the
 	/// frame moves one towards the target and its side's player decodes it.
-	pub fn advance(&mut self, cx: &mut UiCx<'_>, ms: i32) {
-		self.elapsed = self.elapsed.wrapping_add(ms as u32);
-		let away = (self.target as u32).wrapping_sub(self.frame as u32) as i32;
+	pub fn inc_time(&mut self, cx: &mut UiCx<'_>, ms: i32) {
+		self.elapsed_ms = self.elapsed_ms.wrapping_add(ms as u32);
+		let away = (self.target_frame as u32).wrapping_sub(self.frame as u32) as i32;
 		// The original's absolute value, which leaves INT_MIN as it is.
 		let distance = away.wrapping_abs();
-		if self.elapsed <= if distance <= 10 { 100 } else { 50 } {
+		if self.elapsed_ms <= if distance <= 10 { 100 } else { 50 } {
 			return;
 		}
-		if self.frame == self.target {
+		if self.frame == self.target_frame {
 			if self.reacting != 0 {
 				self.reacting = 0;
-				self.hold = 4;
-			} else if self.hold > 0 {
-				self.hold -= 1;
-			} else if self.hold == 0 {
-				if self.pending_mood >= 0 {
+				self.rests_remaining = 4;
+			} else if self.rests_remaining > 0 {
+				self.rests_remaining -= 1;
+			} else if self.rests_remaining == 0 {
+				if self.pending_happy_percent >= 0 {
 					let last = (self.frame_count as u32).wrapping_sub(1) as i32;
-					self.target = rest_frame(frame_at(
+					self.target_frame = rest_frame(frame_at(
 						last,
-						100u32.wrapping_sub(self.pending_mood as u32) as i32,
+						100u32.wrapping_sub(self.pending_happy_percent as u32) as i32,
 					));
-					self.pending_mood = -1;
-					self.set_low((self.target as u32).wrapping_sub(5) as i32);
-					self.set_high((self.target as u32).wrapping_add(5) as i32);
+					self.pending_happy_percent = -1;
+					self.set_low((self.target_frame as u32).wrapping_sub(5) as i32);
+					self.set_high((self.target_frame as u32).wrapping_add(5) as i32);
 				}
-				self.hold = -1;
+				self.rests_remaining = -1;
 			}
 			// A random 16-bit offset within the sway's range.
 			let draw = |cx: &mut UiCx<'_>, high: i32, low: i32| -> u32 {
@@ -194,25 +194,26 @@ impl LeaderArt {
 				}
 				((cx.es.rand.rand() as i32 % span as i32) as u32) & 0xffff
 			};
-			let half = ((self.high as u32).wrapping_sub(self.low as u32) as i32 / 2) as u32;
-			if self.target == self.high {
-				let r = draw(cx, self.high, self.low);
-				self.target = r.wrapping_sub(half).wrapping_add(self.low as u32) as i32;
-			} else if self.target == self.low {
-				let r = draw(cx, self.high, self.low);
-				self.target = r.wrapping_add(self.low as u32).wrapping_add(half) as i32;
+			let half =
+				((self.high_frame as u32).wrapping_sub(self.low_frame as u32) as i32 / 2) as u32;
+			if self.target_frame == self.high_frame {
+				let r = draw(cx, self.high_frame, self.low_frame);
+				self.target_frame = r.wrapping_sub(half).wrapping_add(self.low_frame as u32) as i32;
+			} else if self.target_frame == self.low_frame {
+				let r = draw(cx, self.high_frame, self.low_frame);
+				self.target_frame = r.wrapping_add(self.low_frame as u32).wrapping_add(half) as i32;
 			} else {
-				self.target = if cx.es.rand.rand() & 1 != 0 {
-					self.low
+				self.target_frame = if cx.es.rand.rand() & 1 != 0 {
+					self.low_frame
 				} else {
-					self.high
+					self.high_frame
 				};
 			}
 		}
-		if self.frame < self.target {
+		if self.frame < self.target_frame {
 			self.forward_shown = 1;
 			self.frame = (self.frame as u32).wrapping_add(1) as i32;
-		} else if self.frame > self.target {
+		} else if self.frame > self.target_frame {
 			self.forward_shown = 0;
 			self.frame = (self.frame as u32).wrapping_sub(1) as i32;
 		}
@@ -225,73 +226,76 @@ impl LeaderArt {
 		};
 		if self.forward_shown != 0 {
 			let frame = within(self.frame) as u32;
-			self.forward_player.decode(cx.es, 0, frame, None);
+			self.forward_player.seek_anim(cx.es, 0, frame, None);
 		} else {
 			let back = (self.frame_count as u32)
 				.wrapping_sub(self.frame as u32)
 				.wrapping_sub(1) as i32;
 			let frame = within(back) as u32;
-			self.backward_player.decode(cx.es, 0, frame, None);
+			self.backward_player.seek_anim(cx.es, 0, frame, None);
 		}
-		self.elapsed = 0;
+		self.elapsed_ms = 0;
 	}
 
 	/// (0x004c8880) The head's mood, 0 to 100: its target is the frame as
 	/// far from the last as the mood is from 0 (kept 4% from either end),
 	/// and it sways up to 5 frames around it.
-	pub fn set_mood(&mut self, mood: i32) {
+	pub fn set_happy_percent(&mut self, happy_percent: i32) {
 		let last = (self.frame_count as u32).wrapping_sub(1) as i32;
-		let frame = rest_frame(frame_at(last, 100u32.wrapping_sub(mood as u32) as i32));
-		self.pending_mood = -1;
+		let frame = rest_frame(frame_at(
+			last,
+			100u32.wrapping_sub(happy_percent as u32) as i32,
+		));
+		self.pending_happy_percent = -1;
 		self.rest_around(frame, last);
 	}
 
 	/// (0x004c8980) Both animations closed.
-	pub fn close(&mut self, cx: &mut UiCx<'_>) {
-		Flc::close(cx.es, self.forward.0);
-		Flc::close(cx.es, self.backward.0);
+	pub fn unload_flics(&mut self, cx: &mut UiCx<'_>) {
+		FlicAnim::close(cx.es, self.forward.0);
+		FlicAnim::close(cx.es, self.backward.0);
 	}
 
 	/// (0x004c89a0) A reaction, unless one is under way: the target moved a
 	/// tenth of the animation towards its start, to go back to where it was
 	/// after four rests.
-	pub fn mood_up(&mut self) {
-		self.react(-10, "leader_art_mood_up");
+	pub fn quick_smile(&mut self) {
+		self.react(-10, "civ_head_quick_smile");
 	}
 
 	/// (0x004c8ad0) The same towards its end.
-	pub fn mood_down(&mut self) {
-		self.react(10, "leader_art_mood_down");
+	pub fn quick_frown(&mut self) {
+		self.react(10, "civ_head_quick_frown");
 	}
 
 	/// (0x004c8d10) The sway's low end, not below 0, moving the high one
 	/// where they would cross.
 	pub fn set_low(&mut self, frame: i32) {
-		self.low = frame.max(0);
-		if self.high < self.low {
-			self.high = self.low;
+		self.low_frame = frame.max(0);
+		if self.high_frame < self.low_frame {
+			self.high_frame = self.low_frame;
 		}
 	}
 
 	/// (0x004c8d40) The high end, not past the last frame.
 	pub fn set_high(&mut self, frame: i32) {
 		let last = (self.frame_count as u32).wrapping_sub(1) as i32;
-		self.high = last.min(frame);
-		if self.low > self.high {
-			self.low = self.high;
+		self.high_frame = last.min(frame);
+		if self.low_frame > self.high_frame {
+			self.low_frame = self.high_frame;
 		}
 	}
 
 	/// The target frame and the idle sway's bounds (5 frames either way,
 	/// kept in 0 to `last`).
 	fn rest_around(&mut self, frame: i32, last: i32) {
-		self.target = frame;
+		self.target_frame = frame;
 		let below = (frame as u32).wrapping_sub(5) as i32;
 		let above = (frame as u32).wrapping_add(5) as i32;
-		self.low = below.max(0);
-		self.high = last.min(above);
-		if self.low > self.high {
-			self.low = self.high;
+		self.low_frame = below.max(0);
+		self.high_frame = last.min(above);
+		if self.low_frame > self.high_frame {
+			self.low_frame = self.high_frame;
 		}
 	}
 
@@ -302,18 +306,18 @@ impl LeaderArt {
 			return;
 		}
 		let last = (self.frame_count as u32).wrapping_sub(1) as i32;
-		let scaled = (self.target as u32).wrapping_mul(100) as i32;
+		let scaled = (self.target_frame as u32).wrapping_mul(100) as i32;
 		if last == 0 || (scaled == i32::MIN && last == -1) {
 			divide_error(function);
 		}
 		let percent = scaled / last;
-		self.pending_mood = -1;
+		self.pending_happy_percent = -1;
 		let frame = rest_frame(frame_at(
 			last,
 			(percent as u32).wrapping_add(by as u32) as i32,
 		));
 		self.rest_around(frame, last);
-		self.pending_mood = 100u32.wrapping_sub(percent as u32) as i32;
+		self.pending_happy_percent = 100u32.wrapping_sub(percent as u32) as i32;
 		self.reacting = 1;
 	}
 }

@@ -2,15 +2,16 @@
 //! a window's key and pointer methods, which keep which window holds the
 //! pressed button, and the window that takes the input.
 
+use crate::engine::auto_sound::event;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::timer::Word;
-use civ3_engine::ui::map::regions::{rect_contains, region_map_at, region_map_hover};
+use civ3_engine::ui::map::regions::{rect_contains, spot_check, spot_on_move};
 
 use crate::dispatch;
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::window::event_sink::{TimerAt, reset_timer};
-use crate::map::regions::region_map_hide_tip;
+use crate::map::regions::spot_hide_tip;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -21,30 +22,30 @@ mod source_literals {
 const NO_DOUBLE_CLICK: u32 = 0x200;
 
 /// The window of a press: put at the top, given its parent's focus, and
-/// kept as the one that holds the pointer (the alternate's if
-/// `alternate`).
-fn press(cx: &mut UiCx<'_>, window: WindowId, alternate: bool) {
+/// kept as the one that holds the pointer (the nonclient's if
+/// `nonclient`).
+fn press(cx: &mut UiCx<'_>, window: WindowId, nonclient: bool) {
 	Window::register_window(cx, window);
 	if let Some(parent) = cx.ui.windows.window(window).parent {
-		dispatch::focus(cx, parent, Some(window));
+		dispatch::set_dialog_focus(cx, parent, Some(window));
 	}
-	let state = &mut cx.ui.ui_defaults;
-	if alternate {
-		state.secondary_hovered_window = Some(window);
-		state.hovered_window = None;
+	let state = &mut cx.ui.window_system;
+	if nonclient {
+		state.nc_internal_capture = Some(window);
+		state.internal_capture = None;
 	} else {
-		state.hovered_window = Some(window);
-		state.secondary_hovered_window = None;
+		state.internal_capture = Some(window);
+		state.nc_internal_capture = None;
 	}
 }
 
 /// The window that held the pointer, which a release forgets; whether the
 /// release at (x, y) is inside the client area of `window`, which held it.
 fn released_inside(cx: &mut UiCx<'_>, window: WindowId, x: i32, y: i32) -> bool {
-	let state = &mut cx.ui.ui_defaults;
-	let holder = state.hovered_window.or(state.secondary_hovered_window);
-	state.secondary_hovered_window = None;
-	state.hovered_window = None;
+	let state = &mut cx.ui.window_system;
+	let holder = state.internal_capture.or(state.nc_internal_capture);
+	state.nc_internal_capture = None;
+	state.internal_capture = None;
 	if holder != Some(window) {
 		return false;
 	}
@@ -71,10 +72,10 @@ impl Window {
 	/// manager, which is never made.
 	pub fn route_key(cx: &mut UiCx<'_>, id: WindowId, key: u32, down: u32) -> u32 {
 		if down == 0 {
-			return Window::key_up(cx, id, key);
+			return Window::key_up_event(cx, id, key);
 		}
 		cx.ui.window_last_key = key;
-		Window::raw_key_down(cx, id, key)
+		Window::key_down_event(cx, id, key)
 	}
 }
 
@@ -100,11 +101,11 @@ impl Window {
 		let cursor = cx.ui.typed_keys_cursor as usize;
 		cx.ui.typed_keys[cursor] = ch;
 		if !key_sequence_differs(cx, source_literals::STR_MDEBUG) {
-			let debug = cx.ui.debug_window.id;
+			let debug = cx.ui.multi_debug.id;
 			if Window::shown(cx, debug) != 0 {
-				crate::controls::window::window_close(cx, debug);
+				crate::controls::window::window_hide(cx, debug);
 			} else {
-				crate::controls::window::window_open(cx, debug, 0);
+				crate::controls::window::window_show(cx, debug, 0);
 			}
 		}
 		let next = cx.ui.typed_keys_cursor + 1;
@@ -113,37 +114,37 @@ impl Window {
 		let window = cx.ui.windows.window(id);
 		for bar in [window.scroll_v, window.scroll_h].into_iter().flatten() {
 			let last = cx.ui.window_last_key as i32;
-			if dispatch::key_down(cx, bar, signed_ch, last) != 0 {
+			if dispatch::on_key_click(cx, bar, signed_ch, last) != 0 {
 				return;
 			}
 		}
 		let last = cx.ui.window_last_key;
-		Window::dispatch_key_down(cx, id, signed_ch, last);
+		Window::key_click_event(cx, id, signed_ch, last);
 	}
 
 	/// The pointer's move over the window (the body at 0x00605790 that this
 	/// entry jumps to): a disabled window (flag 0x200000) or one in a modal
-	/// loop's pause (style 8) ignores it. The alternate move goes to slot
+	/// loop's pause (style 8) ignores it. The nonclient move goes to slot
 	/// 0xa0; the primary one to the hit region's handler (slot 0x50, which
 	/// the region's hover follows) or, where none takes it, slot 0x6c (the
 	/// window's callback at +0x238, which would come first, is never set).
 	/// Each notifies its hook.
-	pub fn route_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32) {
+	pub fn mouse_move_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, nonclient: u32) {
 		let w = cx.ui.windows.window(id);
 		if w.flags & 0x200000 != 0 || w.style & 8 != 0 {
 			return;
 		}
-		if alternate != 0 {
-			dispatch::alternate_mouse_move(cx, id);
-			notify(cx, id, 15);
+		if nonclient != 0 {
+			dispatch::on_nc_mouse_move(cx, id);
+			notify(cx, id, event::NC_MOUSE_MOVE);
 			return;
 		}
-		cx.ui.ui_defaults.handling = Some(id);
-		let hit = region_map_at(&cx.ui.windows.window(id).regions, x as i32, y as i32);
+		cx.ui.window_system.event_window = Some(id);
+		let hit = spot_check(&cx.ui.windows.window(id).regions, x as i32, y as i32);
 		let handled = if let Some(hit) = hit {
-			let handled = dispatch::region_mouse_move(cx, id) != 0;
+			let handled = dispatch::on_spot_move(cx, id) != 0;
 			let tick_object = TimerAt::Regions(id).tick_object(cx);
-			region_map_hover(
+			spot_on_move(
 				cx,
 				|cx| &mut cx.ui.windows.window_mut(id).regions,
 				|cx| {
@@ -157,13 +158,13 @@ impl Window {
 			);
 			handled
 		} else {
-			region_map_hide_tip(cx, id);
+			spot_hide_tip(cx, id);
 			false
 		};
 		if !handled {
-			dispatch::mouse_move(cx, id, x, y);
+			dispatch::on_mouse_move(cx, id, x, y);
 		}
-		notify(cx, id, 2);
+		notify(cx, id, event::MOUSE_MOVE);
 	}
 
 	/// The left button pressed on the window (a double click first where
@@ -178,43 +179,48 @@ impl Window {
 		twice: u32,
 		x: u32,
 		y: u32,
-		alternate: u32,
+		nonclient: u32,
 	) {
-		let alternate = alternate != 0;
-		press(cx, id, alternate);
-		cx.ui.ui_defaults.left_pressed = 1;
+		let nonclient = nonclient != 0;
+		press(cx, id, nonclient);
+		cx.ui.window_system.internal_capture_which = 1;
 		if twice != 0 && cx.ui.windows.window(id).flags & NO_DOUBLE_CLICK == 0 {
-			Window::dispatch_left_double_click(cx, id, x, y, alternate);
+			Window::left_double_click_event(cx, id, x, y, nonclient);
 		}
-		if dispatch::has_drawing_surface(cx, id) {
-			let surface = &cx.ui.windows.part::<Form>(id).surface;
-			if let Some(hit) = region_map_at(&surface.link_spots, x as i32, y as i32) {
+		if dispatch::is_graphic_window(cx, id) {
+			let surface = &cx.ui.windows.part::<GraphicWindow>(id).surface;
+			if let Some(hit) = spot_check(&surface.link_spots, x as i32, y as i32) {
 				let index = hit.id;
 				let target = surface.link_targets[index as usize];
 				let continue_click = if target == -1 {
 					let name = surface.link_names[index as usize].clone();
-					dispatch::follow_name_link(cx, id, index, name.as_deref().unwrap_or_default())
+					dispatch::on_name_link_clicked(
+						cx,
+						id,
+						index,
+						name.as_deref().unwrap_or_default(),
+					)
 				} else {
-					dispatch::follow_number_link(cx, id, index, target)
+					dispatch::on_number_link_clicked(cx, id, index, target)
 				};
 				if continue_click == 0 {
 					return;
 				}
 			}
 		}
-		Window::dispatch_left_down(cx, id, x, y, alternate);
+		Window::left_down_event(cx, id, x, y, nonclient);
 	}
 
 	/// The left button released: the window that held the pointer gets its
 	/// release where it is inside its client area, and a shown window its
 	/// slot's other release.
-	pub fn route_left_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32) {
-		let alternate = alternate != 0;
+	pub fn route_left_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, nonclient: u32) {
+		let nonclient = nonclient != 0;
 		if released_inside(cx, id, x as i32, y as i32) {
-			Window::dispatch_left_up(cx, id, x, y, alternate);
+			Window::left_click_event(cx, id, x, y, nonclient);
 		}
 		if Window::shown(cx, id) != 0 {
-			Window::dispatch_left_released(cx, id, x, y, alternate);
+			Window::left_up_event(cx, id, x, y, nonclient);
 		}
 	}
 
@@ -225,40 +231,40 @@ impl Window {
 		twice: u32,
 		x: u32,
 		y: u32,
-		alternate: u32,
+		nonclient: u32,
 	) {
-		let alternate = alternate != 0;
-		press(cx, id, alternate);
-		cx.ui.ui_defaults.left_pressed = 0;
+		let nonclient = nonclient != 0;
+		press(cx, id, nonclient);
+		cx.ui.window_system.internal_capture_which = 0;
 		if twice != 0 && cx.ui.windows.window(id).flags & NO_DOUBLE_CLICK == 0 {
-			Window::dispatch_right_double_click(cx, id, x, y, alternate);
+			Window::right_double_click_event(cx, id, x, y, nonclient);
 		}
-		Window::dispatch_right_down(cx, id, x, y, alternate);
+		Window::right_down_event(cx, id, x, y, nonclient);
 	}
 
 	/// The right button released: as the left's, with the other release
 	/// always.
-	pub fn route_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, alternate: u32) {
-		let alternate = alternate != 0;
+	pub fn route_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, nonclient: u32) {
+		let nonclient = nonclient != 0;
 		if released_inside(cx, id, x as i32, y as i32) {
-			Window::dispatch_right_up(cx, id, x, y, alternate);
+			Window::right_click_event(cx, id, x, y, nonclient);
 		}
-		Window::dispatch_right_released(cx, id, x, y, alternate);
+		Window::right_up_event(cx, id, x, y, nonclient);
 	}
 }
 
 /// The window that takes the input: the modal window's (the running
 /// popup's while one runs), else the one that holds it or the shown one;
-/// kept at ui_defaults+0x74, and given as its drawing owner where that is
+/// kept at window_system+0x74, and given as its drawing owner where that is
 /// shown.
 pub fn engine_input_target(cx: &mut UiCx<'_>) -> Option<WindowId> {
-	let state = &cx.ui.ui_defaults;
+	let state = &cx.ui.window_system;
 	let target = if state.modal_window.is_some() {
 		cx.ui.popup_running.or(state.modal_window)
 	} else {
-		state.keyboard_focus.or(state.fallback_input)
+		state.key_capture.or(state.default_focus_window)
 	};
-	cx.ui.ui_defaults.current_input_target = target;
+	cx.ui.window_system.original_input = target;
 	let target = target?;
 	let owner = cx.ui.windows.window(target).routing_root?;
 	(Window::shown(cx, owner) != 0).then_some(owner)

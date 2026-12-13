@@ -128,7 +128,14 @@ Useful env vars:
 
 - **Save loads (`civ3-game` `save::load_tests`):** loads and resaves every
   committed save headlessly, checking value-dump and resaved-file digests
-  against `crates/game/src/save/load_tests/expected.txt`.
+  against `crates/game/src/save/load_tests/expected.txt`. The dump includes
+  field paths, so renaming a field can change its digest. Check the game-state
+  hash, unwalked count, and resaved bytes separately. Compare the old and new
+  dumps in order before updating a digest to make sure only paths changed.
+- **Multiplayer messages (`civ3-ui`):** the save test records each added and
+  removed dump line in
+  `crates/ui/src/net/received/received/save_tests/expected.txt`. Check the
+  values as well as the paths when reviewing a change.
 
 ## Browser smoke test
 

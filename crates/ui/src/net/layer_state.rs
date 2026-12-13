@@ -114,7 +114,7 @@ pub fn slot_add(cx: &mut UiCx<'_>, name: &[u8], id: PlayerId, word: u32) {
 
 /// (0x00495ab0, mp_local_player_slot) This machine's record
 /// (`mp_player::local_slot`): the screen player's where the network object
-/// finds no machine's (`MpObject::unknown_1c`), else the first of 1 to 8
+/// finds no machine's (`Civ3Peer::use_network_player_id`), else the first of 1 to 8
 /// whose id is this machine's, or 0. The original calls the layer's getter
 /// of this machine's id for each record (0x00495ad1), which only reads it.
 pub fn local_player_slot(cx: &mut UiCx<'_>) -> i32 {
@@ -150,7 +150,7 @@ pub fn message_send(cx: &mut UiCx<'_>, to: i32, head: &mut MessageHead, body: &[
 	head.to = to;
 	head.send_flags = flags;
 	let net = &cx.ui.net;
-	head.to_id = match to {
+	head.peer_id = match to {
 		TO_ALL => 0,
 		TO_HOST => net.mp_host_id,
 		TO_SELF => net.mp_local_id,

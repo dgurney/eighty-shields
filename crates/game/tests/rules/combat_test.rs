@@ -1,12 +1,12 @@
 //! The combat rules.
 
+use civ3_game::battle_manager::BattleManager;
 use civ3_game::biq::building::Building;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{Citizen, City, CityRef, find_citizen};
-use civ3_game::fighter::Fighter;
 use civ3_game::interface::Interface;
 use civ3_game::map::map::{city_at, neighbor_offset};
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::unit::{Unit, UnitRef};
@@ -42,13 +42,13 @@ fn count_units_if(gs: &GameState, mut pred: impl FnMut(&GameState, UnitRef) -> b
 		.count() as i32
 }
 
-fn find_unit_type_if(gs: &GameState, mut pred: impl FnMut(&UnitType) -> bool) -> i32 {
+fn find_unit_type_if(gs: &GameState, mut pred: impl FnMut(&UnitPrototype) -> bool) -> i32 {
 	(0..gs.scenario.unit_type_count)
 		.find(|&i| pred(scenario::unit_type(gs, i)))
 		.unwrap_or(-1)
 }
 
-fn player_gold(p: &Player) -> i32 {
+fn player_gold(p: &Leader) -> i32 {
 	(p.gold_key as u32).wrapping_add(p.gold_rest as u32) as i32
 }
 
@@ -56,7 +56,7 @@ fn unit_hp(gs: &GameState, u: UnitRef) -> i32 {
 	Unit::max_hit_points(gs, u) - gs.units[u].damage
 }
 
-fn type_of(gs: &GameState, u: UnitRef) -> &UnitType {
+fn type_of(gs: &GameState, u: UnitRef) -> &UnitPrototype {
 	scenario::unit_type(gs, gs.units[u].r#type)
 }
 
@@ -98,8 +98,8 @@ fn disable_animations(h: &mut Harness) {
 }
 
 fn pick_bystander(gs: &GameState, exclude_a: i32, exclude_b: i32) -> i32 {
-	let bits = gs.game.player_bits;
-	for pid in 1..Player::COUNT as i32 {
+	let bits = gs.game.active_players;
+	for pid in 1..Leader::COUNT as i32 {
 		if bits & (1 << pid) == 0 || pid == exclude_a || pid == exclude_b {
 			continue;
 		}
@@ -108,7 +108,7 @@ fn pick_bystander(gs: &GameState, exclude_a: i32, exclude_b: i32) -> i32 {
 		}
 		return pid;
 	}
-	for pid in 1..Player::COUNT as i32 {
+	for pid in 1..Leader::COUNT as i32 {
 		if bits & (1 << pid) != 0 && pid != exclude_a && pid != exclude_b {
 			return pid;
 		}
@@ -124,7 +124,7 @@ fn spawn(
 	y: i32,
 	occupied_ok: u8,
 ) -> Option<UnitRef> {
-	Player::spawn_unit(
+	Leader::spawn_unit(
 		&mut h.cx(),
 		player,
 		r#type,
@@ -139,7 +139,7 @@ fn spawn(
 }
 
 fn defender_at(h: &mut Harness, x: i32, y: i32) -> Option<UnitRef> {
-	Fighter::choose_defender(&mut h.cx(), x, y)
+	BattleManager::best_defender(&mut h.cx(), x, y)
 }
 
 fn set_war(h: &mut Harness, a: i32, b: i32) {
@@ -225,8 +225,8 @@ fn fighting(gs: &GameState, u: UnitRef) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Target preference comparators (prefer_defender, prefer_attacker,
-// prefer_weaker_defender).
+// 1. Target preference comparators (is_best_defensive_unit, is_best_offensive_unit,
+// is_worst_defensive_unit).
 // ---------------------------------------------------------------------------
 fn test_prefer_comparators(h: &mut Harness) {
 	h.load_save("saves/rome_unit_actions.SAV");
@@ -234,7 +234,7 @@ fn test_prefer_comparators(h: &mut Harness) {
 	let knight = find_unit_if(gs, |gs, u| {
 		gs.units[u].owner == 1
 			&& fighting(gs, u)
-			&& !Unit::has_ability(gs, u, UnitType::ARMY as i32)
+			&& !Unit::has_ability(gs, u, UnitPrototype::ARMY as i32)
 	})
 	.unwrap();
 	let rifle = find_unit_if(gs, |gs, u| {
@@ -253,7 +253,7 @@ fn test_prefer_comparators(h: &mut Harness) {
 	let (rifle, worker) = (rifle.unwrap(), worker.unwrap());
 
 	// Spawn a king-flagged unit if one exists in scenario rules, otherwise reuse a unit.
-	let king_type = find_unit_type_if(&h.gs, |t| t.abilities & (1 << UnitType::KING) != 0);
+	let king_type = find_unit_type_if(&h.gs, |t| t.abilities & (1 << UnitPrototype::KING) != 0);
 	let mut king = None;
 	if king_type >= 0 {
 		let (kx, ky) = xy(&h.gs, knight);
@@ -262,11 +262,11 @@ fn test_prefer_comparators(h: &mut Harness) {
 	let none_u = None;
 	let k = |v: Option<bool>| v.map_or(-1, i32::from);
 
-	// prefer_defender: higher strength, equal strength tie-breakers, positive flag, king last.
+	// is_best_defensive_unit breaks ties at equal strength and puts the king last.
 	{
 		h.set_game_rng(SEED_A);
 		let gs = &mut *h.gs;
-		let f = Fighter::prefer_defender;
+		let f = BattleManager::is_best_defensive_unit;
 		let r = Record::new()
 			.add("vs_none_pos", f(gs, knight, 10, none_u, 0, true))
 			.add("vs_none_zero_pos", f(gs, worker, 0, none_u, 0, true))
@@ -287,11 +287,11 @@ fn test_prefer_comparators(h: &mut Harness) {
 		h.check("prefer_defender_matrix", r);
 	}
 
-	// prefer_attacker: higher strength, equal strength tie-breakers, positive flag.
+	// is_best_offensive_unit: higher strength, equal strength tie-breakers, positive flag.
 	{
 		h.set_game_rng(SEED_A);
 		let gs = &mut *h.gs;
-		let f = Fighter::prefer_attacker;
+		let f = BattleManager::is_best_offensive_unit;
 		let r = Record::new()
 			.add("vs_none_pos", f(gs, knight, 10, none_u, 0, true))
 			.add("vs_none_zero_pos", f(gs, worker, 0, none_u, 0, true))
@@ -304,11 +304,11 @@ fn test_prefer_comparators(h: &mut Harness) {
 		h.check("prefer_attacker_matrix", r);
 	}
 
-	// prefer_weaker_defender: lower strength, tie-breakers, king handling.
+	// is_worst_defensive_unit: lower strength, tie-breakers, king handling.
 	{
 		h.set_game_rng(SEED_A);
 		let gs = &mut *h.gs;
-		let f = Fighter::prefer_weaker_defender;
+		let f = BattleManager::is_worst_defensive_unit;
 		let r = Record::new()
 			.add("vs_none_pos", f(gs, knight, 10, none_u, 0, true))
 			.add("vs_none_zero_pos", f(gs, worker, 0, none_u, 0, true))
@@ -343,17 +343,17 @@ fn test_defender_selection(h: &mut Harness) {
 	let land_u = find_unit_if(gs, |gs, u| {
 		gs.units[u].owner == 1
 			&& xy(gs, u) == (rx, ry)
-			&& class_of(gs, u) == UnitType::LAND
+			&& class_of(gs, u) == UnitPrototype::LAND
 			&& Unit::defence_strength(gs, u) > 0
 	});
 	let air_u = find_unit_if(gs, |gs, u| {
-		gs.units[u].owner == 1 && class_of(gs, u) == UnitType::AIR
+		gs.units[u].owner == 1 && class_of(gs, u) == UnitPrototype::AIR
 	});
 	let sea_u = find_unit_if(gs, |gs, u| {
-		gs.units[u].owner == 1 && class_of(gs, u) == UnitType::SEA
+		gs.units[u].owner == 1 && class_of(gs, u) == UnitPrototype::SEA
 	});
 	let enemy_sea = find_unit_if(gs, |gs, u| {
-		gs.units[u].owner > 1 && class_of(gs, u) == UnitType::SEA
+		gs.units[u].owner > 1 && class_of(gs, u) == UnitPrototype::SEA
 	});
 	h.require(
 		land_u.is_some() && air_u.is_some() && sea_u.is_some() && enemy_sea.is_some(),
@@ -366,19 +366,19 @@ fn test_defender_selection(h: &mut Harness) {
 		enemy_sea.unwrap(),
 	);
 
-	// can_defend across unit classes, tiles, zero HP, and army membership.
+	// test_defender across unit classes, tiles, zero HP, and army membership.
 	{
 		h.set_game_rng(SEED_A);
 		let saved_dmg = h.gs.units[land_u].damage;
 		let (sx, sy) = xy(&h.gs, sea_u);
 		let cx = &mut h.cx();
-		let land_on_land = Fighter::can_defend(cx, land_u, rx, ry);
-		let land_on_water = Fighter::can_defend(cx, land_u, sx, sy);
-		let sea_on_water = Fighter::can_defend(cx, sea_u, sx, sy);
-		let sea_on_city = Fighter::can_defend(cx, sea_u, rx, ry);
-		let air_in_city = Fighter::can_defend(cx, air_u, rx, ry);
+		let land_on_land = BattleManager::test_defender(cx, land_u, rx, ry);
+		let land_on_water = BattleManager::test_defender(cx, land_u, sx, sy);
+		let sea_on_water = BattleManager::test_defender(cx, sea_u, sx, sy);
+		let sea_on_city = BattleManager::test_defender(cx, sea_u, rx, ry);
+		let air_in_city = BattleManager::test_defender(cx, air_u, rx, ry);
 		cx.gs.units[land_u].damage = Unit::max_hit_points(cx.gs, land_u);
-		let land_dead = Fighter::can_defend(cx, land_u, rx, ry);
+		let land_dead = BattleManager::test_defender(cx, land_u, rx, ry);
 		cx.gs.units[land_u].damage = saved_dmg;
 
 		let r = Record::new()
@@ -392,17 +392,17 @@ fn test_defender_selection(h: &mut Harness) {
 		h.check("can_defend_cases", r);
 	}
 
-	// choose_defender & choose_weakest_defender on Rome's multi-unit stack and off-map.
+	// best_defender & worst_defender on Rome's multi-unit stack and off-map.
 	{
 		h.set_game_rng(SEED_A);
 		let (ex, ey) = xy(&h.gs, enemy_sea);
 		let cx = &mut h.cx();
-		let best = Fighter::choose_defender(cx, rx, ry);
-		let weakest = Fighter::choose_weakest_defender(cx, rx, ry);
-		let offmap_best = Fighter::choose_defender(cx, -1, -1);
-		let offmap_weak = Fighter::choose_weakest_defender(cx, -1, -1);
-		let sea_best = Fighter::choose_defender(cx, ex, ey);
-		let sea_weak = Fighter::choose_weakest_defender(cx, ex, ey);
+		let best = BattleManager::best_defender(cx, rx, ry);
+		let weakest = BattleManager::worst_defender(cx, rx, ry);
+		let offmap_best = BattleManager::best_defender(cx, -1, -1);
+		let offmap_weak = BattleManager::worst_defender(cx, -1, -1);
+		let sea_best = BattleManager::best_defender(cx, ex, ey);
+		let sea_weak = BattleManager::worst_defender(cx, ex, ey);
 
 		let gs = &*h.gs;
 		let ty = |u: Option<UnitRef>| u.map_or(-1, |u| gs.units[u].r#type);
@@ -422,23 +422,25 @@ fn test_defender_selection(h: &mut Harness) {
 		h.check("choose_defender_and_weakest", r);
 	}
 
-	// bombard_defender (non-lethal vs lethal land/sea) and air_bombard_targets.
+	// best_artillery_defender (non-lethal vs lethal land/sea) and num_enemies.
 	{
 		h.set_game_rng(SEED_A);
 		let bomber = find_unit_if(&h.gs, |gs, u| {
 			let t = type_of(gs, u);
-			gs.units[u].owner == 1 && t.unit_class == UnitType::AIR && t.bombard_strength > 0
+			gs.units[u].owner == 1 && t.unit_class == UnitPrototype::AIR && t.bombard_strength > 0
 		});
 		h.require(bomber.is_some(), "Roman bomber present");
 		let bomber = bomber.unwrap();
 		let gs = &mut *h.gs;
 		let (ex, ey) = xy(gs, enemy_sea);
 		let (eo, bo) = (gs.units[enemy_sea].owner, gs.units[bomber].owner);
-		let bd_normal = Fighter::bombard_defender(gs, enemy_sea, rx, ry, eo, false, false);
-		let bd_lethal = Fighter::bombard_defender(gs, enemy_sea, rx, ry, eo, true, true);
-		let bd_sea = Fighter::bombard_defender(gs, bomber, ex, ey, bo, false, false);
-		let air_targets_rome = Fighter::air_bombard_targets(gs, enemy_sea, rx, ry);
-		let air_targets_sea = Fighter::air_bombard_targets(gs, bomber, ex, ey);
+		let bd_normal =
+			BattleManager::best_artillery_defender(gs, enemy_sea, rx, ry, eo, false, false);
+		let bd_lethal =
+			BattleManager::best_artillery_defender(gs, enemy_sea, rx, ry, eo, true, true);
+		let bd_sea = BattleManager::best_artillery_defender(gs, bomber, ex, ey, bo, false, false);
+		let air_targets_rome = BattleManager::num_enemies(gs, enemy_sea, rx, ry);
+		let air_targets_sea = BattleManager::num_enemies(gs, bomber, ex, ey);
 
 		let ty = |u: Option<UnitRef>| u.map_or(-1, |u| gs.units[u].r#type);
 		let r = Record::new()
@@ -457,11 +459,11 @@ fn test_defender_selection(h: &mut Harness) {
 		let saved_prefs = h.gs.game.preferences;
 		h.gs.game.preferences = 0xffff_ffff;
 		let cx = &mut h.cx();
-		let own_all_on = Fighter::shows_battle(cx, land_u, enemy_sea, false);
-		let own_always = Fighter::shows_battle(cx, land_u, enemy_sea, true);
+		let own_all_on = BattleManager::shows_battle(cx, land_u, enemy_sea, false);
+		let own_always = BattleManager::shows_battle(cx, land_u, enemy_sea, true);
 		cx.gs.game.preferences = 0;
-		let own_all_off = Fighter::shows_battle(cx, land_u, enemy_sea, false);
-		let own_off_always = Fighter::shows_battle(cx, land_u, enemy_sea, true);
+		let own_all_off = BattleManager::shows_battle(cx, land_u, enemy_sea, false);
+		let own_off_always = BattleManager::shows_battle(cx, land_u, enemy_sea, true);
 		cx.gs.game.preferences = saved_prefs;
 
 		let r = Record::new()
@@ -511,15 +513,15 @@ fn test_defensive_bombard(h: &mut Harness) {
 	{
 		h.set_game_rng(SEED_A);
 		let gs = &mut *h.gs;
-		let picked = Fighter::defensive_bombarder(gs, marauder, defender);
+		let picked = BattleManager::best_defensive_shot_artillery(gs, marauder, defender);
 		// Already-bombarded (0x40) is skipped.
 		gs.units[def_cat].status |= 0x40;
-		let skipped_used = Fighter::defensive_bombarder(gs, marauder, defender);
+		let skipped_used = BattleManager::best_defensive_shot_artillery(gs, marauder, defender);
 		gs.units[def_cat].status &= !0x40;
 		// Attacker at 1 HP cannot be defensively bombarded.
 		let saved_dmg = gs.units[marauder].damage;
 		gs.units[marauder].damage = Unit::max_hit_points(gs, marauder) - 1;
-		let skipped_1hp = Fighter::defensive_bombarder(gs, marauder, defender);
+		let skipped_1hp = BattleManager::best_defensive_shot_artillery(gs, marauder, defender);
 		gs.units[marauder].damage = saved_dmg;
 
 		let r = Record::new()
@@ -551,7 +553,7 @@ fn test_defensive_bombard(h: &mut Harness) {
 		// A hit brings the attacker to 1 HP -> aggression.
 		gs.units[att].damage = Unit::max_hit_points(gs, att) - 2;
 		gs.game.random.state = s;
-		Fighter::defensive_bombard_damage(gs, dcat, att);
+		BattleManager::defensive_artillery_attack(gs, dcat, att);
 
 		let r = Record::new()
 			.add("att_hp", unit_hp(gs, att))
@@ -589,7 +591,7 @@ fn test_begin_and_opponent(h: &mut Harness) {
 	let ((_, marauder, dir), def) = (staged.unwrap(), def.unwrap());
 
 	let fighter_record = |gs: &GameState| {
-		let f = &gs.scenario.fighter;
+		let f = &gs.scenario.battle_manager;
 		let id = |u: Option<UnitRef>| u.map_or(-1, |u| gs.units[u].id);
 		(
 			id(f.attacker),
@@ -600,9 +602,9 @@ fn test_begin_and_opponent(h: &mut Harness) {
 	};
 	{
 		h.set_game_rng(SEED_A);
-		Fighter::begin(&mut h.cx(), marauder, dir, None);
+		BattleManager::initialize_battle(&mut h.cx(), marauder, dir, None);
 		let (a, d, ar, dr) = fighter_record(&h.gs);
-		let f = &h.gs.scenario.fighter;
+		let f = &h.gs.scenario.battle_manager;
 		let r = Record::new()
 			.add("att_id", a)
 			.add("def_id", d)
@@ -616,7 +618,7 @@ fn test_begin_and_opponent(h: &mut Harness) {
 
 	{
 		h.set_game_rng(SEED_A);
-		Fighter::begin_against(&mut h.cx(), marauder, def, dir);
+		BattleManager::initialize_battle_mp(&mut h.cx(), marauder, def, dir);
 		let (a, d, ar, dr) = fighter_record(&h.gs);
 		let r = Record::new()
 			.add("att_id", a)
@@ -631,10 +633,10 @@ fn test_begin_and_opponent(h: &mut Harness) {
 	{
 		h.set_game_rng(SEED_A);
 		let gs = &mut *h.gs;
-		let set_ret = Unit::set_opponent(gs, marauder, Some(def));
-		let got = Unit::opponent(gs, marauder);
-		let clear_ret = Unit::set_opponent(gs, marauder, None);
-		let cleared = Unit::opponent(gs, marauder);
+		let set_ret = Unit::set_enemy(gs, marauder, Some(def));
+		let got = Unit::enemy(gs, marauder);
+		let clear_ret = Unit::set_enemy(gs, marauder, None);
+		let cleared = Unit::enemy(gs, marauder);
 
 		let r = Record::new()
 			.add("set_ret", set_ret)
@@ -661,7 +663,7 @@ fn test_army_fighter(h: &mut Harness) {
 		gs.units[u].owner == 1
 			&& xy(gs, u) == (rx, ry)
 			&& fighting(gs, u)
-			&& !Unit::has_ability(gs, u, UnitType::ARMY as i32)
+			&& !Unit::has_ability(gs, u, UnitPrototype::ARMY as i32)
 	};
 	let u1 = find_unit_if(gs, member).unwrap();
 	let u2 = find_unit_if(gs, |gs, u| {
@@ -687,8 +689,8 @@ fn test_army_fighter(h: &mut Harness) {
 	let army = spawn(h, 1, army_type, rx, ry, 1);
 	h.require(army.is_some(), "Spawned army");
 	let army = army.unwrap();
-	Unit::load(&mut h.cx(), u1, army);
-	Unit::load(&mut h.cx(), u2, army);
+	Unit::board_transport(&mut h.cx(), u1, army);
+	Unit::board_transport(&mut h.cx(), u2, army);
 
 	let max_hp = Unit::max_hit_points(&h.gs, army);
 	{
@@ -770,7 +772,7 @@ fn test_score_kill(h: &mut Harness) {
 			let o = gs.units[u].owner;
 			o > 1
 				&& Unit::attack_strength(gs, u) > 0
-				&& class_of(gs, u) == UnitType::LAND
+				&& class_of(gs, u) == UnitPrototype::LAND
 				&& (leader_type < 0
 					|| gs.players[o as usize].unit_type_counts.as_ref().unwrap()
 						[leader_type as usize]
@@ -779,7 +781,7 @@ fn test_score_kill(h: &mut Harness) {
 		let victim = find_unit_if(gs, |gs, u| {
 			gs.units[u].owner == 1
 				&& Unit::attack_strength(gs, u) > 0
-				&& class_of(gs, u) == UnitType::LAND
+				&& class_of(gs, u) == UnitPrototype::LAND
 		});
 		h.require(
 			enemy.is_some() && victim.is_some(),
@@ -889,7 +891,7 @@ fn test_fight_and_after_win(h: &mut Harness) {
 
 		h.set_game_rng(s);
 		h.set_crt_rng(s);
-		let won = Fighter::fight(&mut h.cx(), marauder, dir, None);
+		let won = BattleManager::attack(&mut h.cx(), marauder, dir, None);
 		let alive_att = find_unit(&h.gs, mid);
 		let (ax, ay) = city_xy(&h.gs, arbela);
 		let after = match alive_att {
@@ -929,7 +931,7 @@ fn test_fight_and_after_win(h: &mut Harness) {
 		}
 		h.require(empty_dir >= 1, "Adjacent empty tile found");
 		h.set_game_rng(SEED_A);
-		let won = Fighter::fight(&mut h.cx(), marauder, empty_dir, None);
+		let won = BattleManager::attack(&mut h.cx(), marauder, empty_dir, None);
 		let r = Record::new().add("won", won).hex("rng", h.game_rng());
 		h.check("fight_empty_tile", r);
 	}
@@ -952,8 +954,8 @@ fn test_army_attacker_switch(h: &mut Harness) {
 		"An army with two Warriors stands beside the city",
 	);
 	let army = army.unwrap();
-	Unit::load(&mut h.cx(), first.unwrap(), army);
-	Unit::load(&mut h.cx(), second.unwrap(), army);
+	Unit::board_transport(&mut h.cx(), first.unwrap(), army);
+	Unit::board_transport(&mut h.cx(), second.unwrap(), army);
 	let target_owner = owner(&h.gs, target);
 	set_war(h, 1, target_owner);
 	const SHOW_BATTLES: u32 = 0x400;
@@ -964,7 +966,7 @@ fn test_army_attacker_switch(h: &mut Harness) {
 	// attackers. Round the virtual duration to a tenth of a second
 	// because earlier tests can leave the clock at another frame phase.
 	let start = civ3_core::clock::now_us();
-	let won = Fighter::fight(&mut h.cx(), army, direction, None);
+	let won = BattleManager::attack(&mut h.cx(), army, direction, None);
 	let elapsed_tenths = (civ3_core::clock::now_us() - start + 50_000) / 100_000;
 	let r = Record::new()
 		.add("won", won)
@@ -992,17 +994,17 @@ fn test_eval_tile_vulnerability(h: &mut Harness) {
 	{
 		h.set_game_rng(SEED_A);
 		let (ax, ay) = city_xy(&h.gs, arbela);
-		let v_full = Fighter::eval_tile_vulnerability(&mut h.cx(), marauder, ax, ay);
+		let v_full = BattleManager::attack_odds(&mut h.cx(), marauder, ax, ay);
 		let saved_dmg = h.gs.units[marauder].damage;
 		h.gs.units[marauder].damage = Unit::max_hit_points(&h.gs, marauder) - 1;
-		let v_1hp = Fighter::eval_tile_vulnerability(&mut h.cx(), marauder, ax, ay);
+		let v_1hp = BattleManager::attack_odds(&mut h.cx(), marauder, ax, ay);
 		h.gs.units[marauder].damage = saved_dmg;
 
 		// Add defensive bombarder to Arbela -> reduces effective attacker HP by 1.
 		let (aowner, ctype) = (owner(&h.gs, arbela), h.gs.units[catapult].r#type);
 		let dcat = spawn(h, aowner, ctype, ax, ay, 1);
 		h.require(dcat.is_some(), "Defensive catapult spawned");
-		let v_with_dbomb = Fighter::eval_tile_vulnerability(&mut h.cx(), marauder, ax, ay);
+		let v_with_dbomb = BattleManager::attack_odds(&mut h.cx(), marauder, ax, ay);
 
 		// Empty tile -> 1024.
 		let mut v_empty = -1;
@@ -1010,7 +1012,7 @@ fn test_eval_tile_vulnerability(h: &mut Harness) {
 		for d in 1..=8 {
 			let (nx, ny) = neighbor(&h.gs, mx, my, d);
 			if h.gs.scenario.map.in_bounds(nx, ny) && defender_at(h, nx, ny).is_none() {
-				v_empty = Fighter::eval_tile_vulnerability(&mut h.cx(), marauder, nx, ny);
+				v_empty = BattleManager::attack_odds(&mut h.cx(), marauder, nx, ny);
 				break;
 			}
 		}
@@ -1037,7 +1039,7 @@ fn test_eval_tile_vulnerability(h: &mut Harness) {
 			if gs.units[u].owner <= 1 || Unit::defence_strength(gs, u) <= 0 {
 				continue;
 			}
-			if class_of(gs, u) != UnitType::LAND {
+			if class_of(gs, u) != UnitPrototype::LAND {
 				continue;
 			}
 			let (ux, uy, uo) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
@@ -1051,7 +1053,7 @@ fn test_eval_tile_vulnerability(h: &mut Harness) {
 		let elite_src = find_unit_if(&h.gs, |gs, u| {
 			gs.units[u].owner == 1
 				&& fighting(gs, u)
-				&& !Unit::has_ability(gs, u, UnitType::ARMY as i32)
+				&& !Unit::has_ability(gs, u, UnitPrototype::ARMY as i32)
 		});
 		h.require(
 			rome.is_some() && enemy.is_some() && elite_src.is_some(),
@@ -1074,13 +1076,13 @@ fn test_eval_tile_vulnerability(h: &mut Harness) {
 		for _ in 0..4 {
 			let mem = spawn(h, 1, etype, rx, ry, 3).unwrap();
 			h.gs.units[mem].experience = 3;
-			Unit::load(&mut h.cx(), mem, big_army);
+			Unit::board_transport(&mut h.cx(), mem, big_army);
 		}
 		h.require(unit_hp(&h.gs, big_army) > 16, "Army has > 16 HP");
 		h.set_game_rng(SEED_A);
 		let (ex, ey) = xy(&h.gs, enemy);
-		let v_army_atk = Fighter::eval_tile_vulnerability(&mut h.cx(), big_army, ex, ey);
-		let v_army_def = Fighter::eval_tile_vulnerability(&mut h.cx(), enemy, rx, ry);
+		let v_army_atk = BattleManager::attack_odds(&mut h.cx(), big_army, ex, ey);
+		let v_army_def = BattleManager::attack_odds(&mut h.cx(), enemy, rx, ry);
 		let r = Record::new()
 			.add("army_hp", unit_hp(&h.gs, big_army))
 			.add("v_army_atk", v_army_atk)
@@ -1092,17 +1094,17 @@ fn test_eval_tile_vulnerability(h: &mut Harness) {
 
 fn is_ranged_bombarder(gs: &GameState, u: UnitRef) -> bool {
 	let t = type_of(gs, u);
-	t.unit_class == UnitType::LAND
+	t.unit_class == UnitPrototype::LAND
 		&& t.bombard_strength > 0
 		&& t.bombard_range > 0
 		&& t.rate_of_fire > 0
 }
 
 // ---------------------------------------------------------------------------
-// 10. Bombardment suite: bombard_roll, collateral_damage, bombard_city,
-// bombard_tile, missile_bombard, special_bombard, check_bombard_target,
+// 10. Bombardment suite: bombard_destroy_attack, collateral_damage, city_artillery,
+// artillery_attack, cruise_attack, charm_attack, valid_artillery_target,
 // prepare_bombard, bombard_direction, bombard, cruise_missile,
-// auto_bombard, city_takes_special_bombard, city_stops_stealth_attack.
+// auto_bombard, city_has_charm_barrier, city_stops_stealth_attack.
 // ---------------------------------------------------------------------------
 fn test_bombardment(h: &mut Harness) {
 	// 10a. Catapult bombardment on huns_fall_of_rome_battles.SAV.
@@ -1122,13 +1124,13 @@ fn test_bombardment(h: &mut Harness) {
 
 		h.set_game_rng(SEED_A);
 		let cx = &mut h.cx();
-		let roll_null = Fighter::bombard_roll(cx.gs, None, ax, ay);
-		let roll_zero = Fighter::bombard_roll(cx.gs, Some(non_bomb), ax, ay);
-		let roll_cat1 = Fighter::bombard_roll(cx.gs, Some(cat), ax, ay);
-		let roll_cat2 = Fighter::bombard_roll(cx.gs, Some(cat), ax, ay);
-		let target_ok = Unit::check_bombard_target(cx.gs, cat, ax, ay);
+		let roll_null = BattleManager::bombard_destroy_attack(cx.gs, None, ax, ay);
+		let roll_zero = BattleManager::bombard_destroy_attack(cx.gs, Some(non_bomb), ax, ay);
+		let roll_cat1 = BattleManager::bombard_destroy_attack(cx.gs, Some(cat), ax, ay);
+		let roll_cat2 = BattleManager::bombard_destroy_attack(cx.gs, Some(cat), ax, ay);
+		let target_ok = Unit::valid_artillery_target(cx.gs, cat, ax, ay);
 		let bdir = Unit::bombard_direction(cx, cat, ax, ay);
-		let invalid_kind = Fighter::bombard_city(cx, cat, arbela, 99, 0);
+		let invalid_kind = BattleManager::city_artillery(cx, cat, arbela, 99, 0);
 
 		let r = Record::new()
 			.add("roll_null", roll_null)
@@ -1142,7 +1144,8 @@ fn test_bombardment(h: &mut Harness) {
 		h.check("bombard_roll_and_queries", r);
 	}
 
-	// 10b. bombard_city (population & buildings) and bombard_tile / units::bombard / auto_bombard.
+	// 10b. city_artillery covers population and buildings. Unit::bombard and
+	// Unit::ai_do_auto_bombard also exercise artillery_attack.
 	{
 		h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		disable_animations(h);
@@ -1169,10 +1172,10 @@ fn test_bombardment(h: &mut Harness) {
 		let (ax, ay) = city_xy(&h.gs, arbela);
 		h.set_game_rng(SEED_B);
 		let cx = &mut h.cx();
-		let pop_res = Fighter::bombard_city(cx, cat, arbela, 0, 2);
+		let pop_res = BattleManager::city_artillery(cx, cat, arbela, 0, 2);
 		let pop_after = cx.gs.cities[arbela].population.size;
-		let bld_res = Fighter::bombard_city(cx, cat, arbela, 1, 2);
-		let collat = Fighter::collateral_damage(cx, cat, def);
+		let bld_res = BattleManager::city_artillery(cx, cat, arbela, 1, 2);
+		let collat = BattleManager::collateral_damage(cx, cat, def);
 		let prep = Unit::prepare_bombard(cx, cat, ax, ay);
 		Unit::bombard(cx, cat, ax, ay);
 		let def_hp_after = unit_hp(cx.gs, def);
@@ -1206,21 +1209,21 @@ fn test_bombardment(h: &mut Harness) {
 		let (ax, ay) = city_xy(&h.gs, arbela);
 		h.gs.units[cat].bombard_x = ax;
 		h.gs.units[cat].bombard_y = ay;
-		h.gs.units[cat].state = 0x17;
+		h.gs.units[cat].orders = 0x17;
 		h.set_game_rng(SEED_A);
-		Unit::auto_bombard_turn(&mut h.cx(), cat);
+		Unit::ai_do_auto_bombard(&mut h.cx(), cat);
 		let status_war = h.gs.units[cat].status;
 		let rng_war = h.game_rng();
 
 		// At peace -> auto_bombard clears state to 0.
 		h.gs.players[1].at_war[aowner as usize] = 0;
 		h.gs.units[cat].status &= !4;
-		h.gs.units[cat].state = 0x17;
-		Unit::auto_bombard_turn(&mut h.cx(), cat);
+		h.gs.units[cat].orders = 0x17;
+		Unit::ai_do_auto_bombard(&mut h.cx(), cat);
 
 		let r = Record::new()
 			.add("war_attacked", status_war & 4 != 0)
-			.add("peace_state", h.gs.units[cat].state)
+			.add("peace_state", h.gs.units[cat].orders)
 			.hex("rng_war", rng_war)
 			.hex("rng_end", h.game_rng());
 		h.check("unit_auto_bombard_war_and_peace", r);
@@ -1231,14 +1234,14 @@ fn test_bombardment(h: &mut Harness) {
 		h.load_save("saves/rome_air_missile_strikes.SAV");
 		disable_animations(h);
 		let staged = find_or_stage_adjacent_siege(h, 1, |gs, u| {
-			Unit::has_ability(gs, u, UnitType::CRUISE_MISSILE as i32)
+			Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32)
 		});
 		h.require(
 			staged.is_some(),
 			"Enemy city and adjacent Roman cruise missile staged",
 		);
 		let (wash, cm, _) = staged.unwrap();
-		// Put at war so confirm_war never prompts a dialog.
+		// Put at war so act_of_aggression never prompts a dialog.
 		let wowner = owner(&h.gs, wash);
 		set_war(h, 1, wowner);
 		let bystander = pick_bystander(&h.gs, 1, wowner);
@@ -1268,7 +1271,7 @@ fn test_bombardment(h: &mut Harness) {
 		h.check("cruise_missile_and_missile_bombard", r);
 	}
 
-	// 10e. fighter_special_bombard, city_takes_special_bombard, and
+	// 10e. fighter_charm_bombard, city_has_charm_barrier, and
 	// city_stops_stealth_attack.
 	{
 		h.load_save("saves/huns_fall_of_rome_battles.SAV");
@@ -1280,15 +1283,15 @@ fn test_bombardment(h: &mut Harness) {
 		let bystander = pick_bystander(&h.gs, 1, aowner);
 		h.ui.set_screen_player(bystander);
 
-		let takes_spec = City::takes_special_bombard(&h.gs, arbela);
+		let charm_barrier = City::has_charm_barrier(&h.gs, arbela);
 		let stops_stealth = City::stops_stealth_attack(&h.gs, arbela);
 		let (ax, ay) = city_xy(&h.gs, arbela);
 		let def = defender_at(h, ax, ay);
 
-		// Special bombard against Arbela (city branch) and against an enemy
+		// Charm bombardment against Arbela (city branch) and against an enemy
 		// unit outside a city (stack branch).
 		h.set_game_rng(SEED_A);
-		Fighter::special_bombard(&mut h.cx(), cat, dir);
+		BattleManager::charm_attack(&mut h.cx(), cat, dir);
 		let rng_city = h.game_rng();
 
 		// Find an empty land neighbour of catapult and spawn a visible enemy land unit there.
@@ -1303,17 +1306,17 @@ fn test_bombardment(h: &mut Harness) {
 		let field_foe = spawn(h, aowner, dtype, ox, oy, 1);
 		h.require(field_foe.is_some(), "Spawned enemy land unit");
 		let field_foe = field_foe.unwrap();
-		h.gs.units[field_foe].unknown_1ed = 0;
+		h.gs.units[field_foe].charmed = 0;
 		h.set_game_rng(SEED_C);
-		Fighter::special_bombard(&mut h.cx(), cat, open_dir);
+		BattleManager::charm_attack(&mut h.cx(), cat, open_dir);
 
 		let r = Record::new()
-			.add("takes_spec", takes_spec)
+			.add("charm_barrier", charm_barrier)
 			.add("stops_stealth", stops_stealth)
 			.hex("rng_city", rng_city)
-			.add("field_flag", h.gs.units[field_foe].unknown_1ed)
+			.add("charmed", h.gs.units[field_foe].charmed)
 			.hex("rng_field", h.game_rng());
-		h.check("special_bombard_and_city_queries", r);
+		h.check("charm_bombard_and_city_queries", r);
 	}
 }
 
@@ -1330,11 +1333,11 @@ fn test_air_combat_and_missions(h: &mut Harness) {
 		let gs = &*h.gs;
 		let fighter_u = find_unit_if(gs, |gs, u| {
 			let t = type_of(gs, u);
-			gs.units[u].owner > 1 && t.unit_class == UnitType::AIR && t.attack > 0
+			gs.units[u].owner > 1 && t.unit_class == UnitPrototype::AIR && t.attack > 0
 		});
 		let bomber_u = find_unit_if(gs, |gs, u| {
 			let t = type_of(gs, u);
-			gs.units[u].owner == 1 && t.unit_class == UnitType::AIR && t.bombard_strength > 0
+			gs.units[u].owner == 1 && t.unit_class == UnitPrototype::AIR && t.bombard_strength > 0
 		});
 		h.require(
 			fighter_u.is_some() && bomber_u.is_some(),
@@ -1348,7 +1351,7 @@ fn test_air_combat_and_missions(h: &mut Harness) {
 		let (fid, bid) = (h.gs.units[fighter_u].id, h.gs.units[bomber_u].id);
 		let (tx, ty) = xy(&h.gs, fighter_u);
 		h.set_game_rng(s);
-		Fighter::air_combat(&mut h.cx(), fighter_u, bomber_u, tx, ty);
+		BattleManager::air_attack(&mut h.cx(), fighter_u, bomber_u, tx, ty);
 		let gs = &*h.gs;
 		let f_after = find_unit(gs, fid);
 		let b_after = find_unit(gs, bid);
@@ -1378,7 +1381,7 @@ fn test_air_combat_and_missions(h: &mut Harness) {
 		});
 		let bomber = find_unit_if(gs, |gs, u| {
 			let t = type_of(gs, u);
-			gs.units[u].owner == 1 && t.unit_class == UnitType::AIR && t.bombard_strength > 0
+			gs.units[u].owner == 1 && t.unit_class == UnitPrototype::AIR && t.bombard_strength > 0
 		});
 		h.require(
 			wash.is_some() && bomber.is_some(),
@@ -1410,7 +1413,7 @@ fn test_air_combat_and_missions(h: &mut Harness) {
 		let gs = &*h.gs;
 		let wash = find_city_if(gs, |gs, c| owner(gs, c) != 1);
 		let stealth = find_unit_if(gs, |gs, u| {
-			gs.units[u].owner == 1 && Unit::has_ability(gs, u, UnitType::STEALTH as i32)
+			gs.units[u].owner == 1 && Unit::has_ability(gs, u, UnitPrototype::STEALTH as i32)
 		});
 		h.require(
 			wash.is_some() && stealth.is_some(),
@@ -1420,13 +1423,13 @@ fn test_air_combat_and_missions(h: &mut Harness) {
 		let (wx, wy) = city_xy(&h.gs, wash);
 
 		h.set_game_rng(SEED_A);
-		let can_ps_rome = Unit::can_precision_strike(&h.gs, stealth);
-		Unit::air_recon(&mut h.cx(), stealth, wx, wy);
+		let can_ps_rome = Unit::can_precision_bomb(&h.gs, stealth);
+		Unit::recon_on(&mut h.cx(), stealth, wx, wy);
 		let s = &h.gs.units[stealth];
 		let recon_set = s.status & 0x2000 != 0 || (s.recon_x == wx && s.recon_y == wy);
 		let t_wash = tile_at(&h.gs, wx, wy);
 		let vis_during = h.gs.tiles[t_wash].visible_by_recon;
-		Unit::clear_air_recon(&mut h.cx(), stealth);
+		Unit::recon_off(&mut h.cx(), stealth);
 		let vis_after = h.gs.tiles[t_wash].visible_by_recon;
 
 		// Precision strike against Washington (at war so no dialog).
@@ -1435,7 +1438,7 @@ fn test_air_combat_and_missions(h: &mut Harness) {
 		h.gs.units[stealth].moves_used = 0;
 		let pop_before = h.gs.cities[wash].population.size;
 		h.set_game_rng(SEED_B);
-		Unit::precision_strike(&mut h.cx(), stealth, wx, wy);
+		Unit::precision_bomb(&mut h.cx(), stealth, wx, wy);
 
 		let s = &h.gs.units[stealth];
 		let r = Record::new()
@@ -1469,7 +1472,7 @@ fn test_nuclear(h: &mut Harness) {
 			"Washington and Roman ICBM present",
 		);
 		let (wash, icbm) = (wash.unwrap(), icbm.unwrap());
-		// Put at war so prepare_nuke's confirm_war returns true without modal dialog.
+		// Put at war so prepare_nuke's act_of_aggression returns true without modal dialog.
 		let wowner = owner(&h.gs, wash);
 		set_war(h, 1, wowner);
 
@@ -1534,7 +1537,7 @@ fn test_nuclear(h: &mut Harness) {
 		disable_animations(h);
 		let wash = find_city_if(&h.gs, |gs, c| {
 			owner(gs, c) > 1
-				&& Player::count_wonders_with_small_flag(gs, owner(gs, c), 0x40, None) > 0
+				&& Leader::count_wonders_with_small_flag(gs, owner(gs, c), 0x40, None) > 0
 		});
 		let icbm = find_unit_if(&h.gs, is_icbm);
 		h.require(
@@ -1573,7 +1576,7 @@ fn test_zone_of_control(h: &mut Harness) {
 		h.load_save("saves/rome_unit_actions.SAV");
 		disable_animations(h);
 		let staged = find_or_stage_adjacent_siege(h, 1, |gs, u| {
-			fighting(gs, u) && class_of(gs, u) == UnitType::LAND
+			fighting(gs, u) && class_of(gs, u) == UnitPrototype::LAND
 		});
 		h.require(
 			staged.is_some(),
@@ -1588,7 +1591,7 @@ fn test_zone_of_control(h: &mut Harness) {
 		// Ensure Washington has a ZoC-capable defender (spawn an enemy army
 		// or ZoC land unit in Washington).
 		let zoc_type = find_unit_type_if(&h.gs, |t| {
-			t.unit_class == UnitType::LAND && t.zone_of_control != 0 && t.attack > 0
+			t.unit_class == UnitPrototype::LAND && t.zone_of_control != 0 && t.attack > 0
 		});
 		h.require(zoc_type >= 0, "ZoC land unit type exists");
 		let (wx, wy) = city_xy(&h.gs, wash);
@@ -1616,7 +1619,7 @@ fn test_zone_of_control(h: &mut Harness) {
 
 		let hp_before = unit_hp(&h.gs, armor);
 		h.set_game_rng(s);
-		Fighter::apply_zone_of_control(&mut h.cx(), armor, ax, ay, to_x, to_y);
+		BattleManager::zone_of_control_fire(&mut h.cx(), armor, ax, ay, to_x, to_y);
 		let r = Record::new()
 			.add("hp_before", hp_before)
 			.add("hp_after", unit_hp(&h.gs, armor))
@@ -1634,7 +1637,7 @@ fn test_zone_of_control(h: &mut Harness) {
 		let land_u = find_unit_if(gs, |gs, u| {
 			gs.units[u].owner == 1
 				&& Unit::defence_strength(gs, u) > 0
-				&& class_of(gs, u) == UnitType::LAND
+				&& class_of(gs, u) == UnitPrototype::LAND
 		});
 		h.require(
 			worker.is_some() && land_u.is_some(),
@@ -1644,9 +1647,9 @@ fn test_zone_of_control(h: &mut Harness) {
 		h.gs.units[land_u].damage = Unit::max_hit_points(&h.gs, land_u) - 1;
 		h.set_game_rng(SEED_A);
 		let (wx, wy) = xy(&h.gs, worker);
-		Fighter::apply_zone_of_control(&mut h.cx(), worker, wx, wy, wx + 1, wy + 1);
+		BattleManager::zone_of_control_fire(&mut h.cx(), worker, wx, wy, wx + 1, wy + 1);
 		let (lx, ly) = xy(&h.gs, land_u);
-		Fighter::apply_zone_of_control(&mut h.cx(), land_u, lx, ly, lx + 1, ly + 1);
+		BattleManager::zone_of_control_fire(&mut h.cx(), land_u, lx, ly, lx + 1, ly + 1);
 		let r = Record::new()
 			.add("land_hp", unit_hp(&h.gs, land_u))
 			.hex("rng", h.game_rng());
@@ -1655,8 +1658,8 @@ fn test_zone_of_control(h: &mut Harness) {
 }
 
 // ---------------------------------------------------------------------------
-// 14. Post-battle city fates: capture_city, do_capture_city,
-// raze_captured_city, choose_capital, lose_spaceship, capture_citizens,
+// 14. Post-battle city fates: acquire_city, do_post_acquire_city,
+// raze_city, ai_find_new_capital, lose_spaceship, conquer_citizens,
 // citizen_set_owner, citizen_set_resisting, city_raze,
 // city_remove_population, city_sell_improvement, city_set_shields,
 // city_destroy_building, city_despawn_sea_and_air_units.
@@ -1677,7 +1680,7 @@ fn test_city_capture_and_raze(h: &mut Harness) {
 		let pop_before = h.gs.cities[target].population.size;
 
 		h.set_game_rng(SEED_A);
-		let cap_ret = Player::do_capture_city(&mut h.cx(), 1, target, true, false);
+		let cap_ret = Leader::do_post_acquire_city(&mut h.cx(), 1, target, true, false);
 		let mut resisting = 0;
 		let mut first_c = None;
 		let citizens = &h.gs.cities[target].citizens;
@@ -1731,7 +1734,7 @@ fn test_city_capture_and_raze(h: &mut Harness) {
 		let gold_before = player_gold(&h.gs.players[1]);
 		let pop_before = h.gs.cities[rome_city].population.size;
 		h.set_game_rng(SEED_A);
-		let raid_ret = Player::capture_city(&mut h.cx(), 0, rome_city, Some(barb), true, false);
+		let raid_ret = Leader::acquire_city(&mut h.cx(), 0, rome_city, Some(barb), true, false);
 		let r = Record::new()
 			.add("raid_ret", raid_ret)
 			.add("owner_still", h.gs.cities[rome_city].owner)
@@ -1767,7 +1770,7 @@ fn test_city_capture_and_raze(h: &mut Harness) {
 		let taker_units_before = takers(&h.gs);
 
 		h.set_game_rng(SEED_A);
-		Player::raze_captured_city(&mut h.cx(), taker_id, victim);
+		Leader::raze_city(&mut h.cx(), taker_id, victim);
 		let city_gone = find_city(&h.gs, cid).is_none();
 		let taker_units_after = takers(&h.gs);
 
@@ -1801,10 +1804,10 @@ fn test_city_capture_and_raze(h: &mut Harness) {
 		// open a human popup.
 		h.ui.set_screen_player(2);
 		h.set_game_rng(SEED_A);
-		Player::lose_spaceship(&mut h.cx(), 1, 3);
+		Leader::lose_spaceship(&mut h.cx(), 1, 3);
 		let parts_after = parts(&h.gs);
 
-		Player::choose_capital(&mut h.cx(), 1, old_cap);
+		Leader::ai_find_new_capital(&mut h.cx(), 1, old_cap);
 		let new_cap_id = h.gs.players[1].capital;
 
 		let r = Record::new()
@@ -1852,21 +1855,21 @@ fn test_city_capture_and_raze(h: &mut Harness) {
 
 		// Add improvement back and destroy it with city_destroy_building.
 		City::add_or_remove_improvement(&mut h.cx(), rome, owned_b, 1, 0);
-		let destroyed_b = City::destroy_building(&mut h.cx(), rome, 2);
+		let destroyed_b = City::destroy_random_improvement(&mut h.cx(), rome, 2);
 
-		// remove_population on a size>=2 city (grow Rome first if needed).
+		// decrease_population on a size>=2 city (grow Rome first if needed).
 		if h.gs.cities[rome].population.size < 3 {
 			City::add_population(&mut h.gs, rome, 2, -1);
 		}
 		let pop_before = h.gs.cities[rome].population.size;
-		let removed = City::remove_population(&mut h.cx(), rome, 1, -1, false);
+		let removed = City::decrease_population(&mut h.cx(), rome, 1, -1, false);
 		let pop_after = h.gs.cities[rome].population.size;
 
 		// despawn_sea_and_air_units clears air units in Rome.
 		let (rx, ry) = city_xy(&h.gs, rome);
 		let air = |gs: &GameState| {
 			count_units_if(gs, |gs, u| {
-				xy(gs, u) == (rx, ry) && class_of(gs, u) == UnitType::AIR
+				xy(gs, u) == (rx, ry) && class_of(gs, u) == UnitPrototype::AIR
 			})
 		};
 		let air_before = air(&h.gs);
@@ -1900,7 +1903,7 @@ fn test_naval_enslavement(h: &mut Harness) {
 		let victim = find_unit_if(gs, |gs, u| {
 			let (x, y) = xy(gs, u);
 			gs.units[u].owner == 1
-				&& class_of(gs, u) == UnitType::SEA
+				&& class_of(gs, u) == UnitPrototype::SEA
 				&& gs.tiles[tile_at(gs, x, y)].is_water()
 		});
 		h.require(
@@ -1923,7 +1926,7 @@ fn test_naval_enslavement(h: &mut Harness) {
 				continue;
 			}
 			let tile = &gs.tiles[tile_at(gs, x, y)];
-			if !tile.is_water() || tile.unit != -1 {
+			if !tile.is_water() || tile.stack_index != -1 {
 				continue;
 			}
 			winner = spawn(h, OWNER_ID, privateer, x, y, 3);
@@ -1994,7 +1997,7 @@ fn test_leader_rolls(h: &mut Harness) {
 		);
 		let approach = &h.gs.tiles[tile_at(&h.gs, 30, 54)];
 		h.require(
-			!approach.is_water() && approach.unit == -1 && !approach.has_city(),
+			!approach.is_water() && approach.stack_index == -1 && !approach.has_city(),
 			"The tile outside Madrid is clear land",
 		);
 		// The debug creator at 0x004e6cb0 places both land units in
@@ -2008,7 +2011,7 @@ fn test_leader_rolls(h: &mut Harness) {
 			"The fighters are adjacent",
 		);
 		let (warrior, opponent) = (warrior.unwrap(), opponent.unwrap());
-		Player::declare_war(&mut h.cx(), SPAIN, AMERICA, 0);
+		Leader::declare_war(&mut h.cx(), SPAIN, AMERICA, 0);
 		let leader = h.gs.scenario.rules.battle_created_unit;
 		let counts = |gs: &GameState| {
 			gs.players[SPAIN as usize]
@@ -2033,7 +2036,7 @@ fn test_leader_rolls(h: &mut Harness) {
 			// a scenario could place in the city before play.
 			City::add_or_remove_improvement(&mut h.cx(), madrid, epic, 1, 1);
 		}
-		let has_epic = Player::count_wonders_with_small_flag(&h.gs, SPAIN, 1, None) > 0;
+		let has_epic = Leader::count_wonders_with_small_flag(&h.gs, SPAIN, 1, None) > 0;
 		h.require(
 			has_epic == heroic_epic,
 			"Only the cases with the Epic get its bonus",
@@ -2066,7 +2069,7 @@ fn spawn_galley_near(h: &mut Harness, owner_id: i32, target: UnitRef) -> Option<
 			continue;
 		}
 		let tile = &gs.tiles[tile_at(gs, x, y)];
-		if !tile.is_water() || tile.unit != -1 {
+		if !tile.is_water() || tile.stack_index != -1 {
 			continue;
 		}
 		// The debug unit creator calls this spawn at 0x004e6cb0.
@@ -2093,7 +2096,7 @@ fn test_naval_flag_capture(h: &mut Harness) {
 			(Some(v), Some(c)) => {
 				let (vx, vy) = xy(gs, v);
 				gs.units[c].container == gs.units[v].id
-					&& gs.units[c].captive_race != -1
+					&& gs.units[c].princess_race != -1
 					&& gs.tiles[tile_at(gs, vx, vy)].is_water()
 					&& gs.units[v].owner != WINNER_ID as i32
 			}
@@ -2106,12 +2109,12 @@ fn test_naval_flag_capture(h: &mut Harness) {
 			"The original Middle Ages game enables naval flag capture",
 		);
 		let victim_owner = h.gs.units[victim].owner;
-		Player::declare_war(&mut h.cx(), WINNER_ID as i32, victim_owner, 0);
+		Leader::declare_war(&mut h.cx(), WINNER_ID as i32, victim_owner, 0);
 		let ship_type = h.gs.units[victim].r#type;
 		let captive_type = h.gs.units[captive].r#type;
-		let captive_race = h.gs.units[captive].captive_race;
+		let captive_race = h.gs.units[captive].princess_race;
 		h.require(
-			scenario::unit_type(&h.gs, ship_type).unit_class == UnitType::SEA,
+			scenario::unit_type(&h.gs, ship_type).unit_class == UnitPrototype::SEA,
 			"The Galley is a sea unit",
 		);
 		// PRTO reads the unit actions and enslavement result (0x005e54b0).
@@ -2120,14 +2123,14 @@ fn test_naval_flag_capture(h: &mut Harness) {
 		let at = ship_type as u32 as usize;
 		let actions = RuleEdits::new(h);
 		let special =
-			scenario::unit_type(&h.gs, ship_type).actions[UnitType::SPECIAL_ACTIONS as usize];
+			scenario::unit_type(&h.gs, ship_type).actions[UnitPrototype::SPECIAL_ACTIONS as usize];
 		actions.set(
 			h,
 			move |gs| {
 				&mut gs.scenario.unit_types.as_mut().unwrap()[at].actions
-					[UnitType::SPECIAL_ACTIONS as usize]
+					[UnitPrototype::SPECIAL_ACTIONS as usize]
 			},
-			special | 0x1004_0000,
+			special | UnitPrototype::ENSLAVE_ACTION,
 		);
 		let result = RuleEdits::new(h);
 		result.set(
@@ -2164,7 +2167,7 @@ fn test_naval_flag_capture(h: &mut Harness) {
 				if u.r#type == ship_type {
 					totals.ships += 1;
 				}
-				if u.r#type != captive_type || u.captive_race != captive_race {
+				if u.r#type != captive_type || u.princess_race != captive_race {
 					continue;
 				}
 				totals.flags += 1;
@@ -2216,7 +2219,7 @@ fn test_return_flag_from_sunk_transport(h: &mut Harness) {
 		(Some(g), Some(c)) => {
 			let (gx, gy) = xy(gs, g);
 			gs.units[c].container == gs.units[g].id
-				&& gs.units[c].captive_race != -1
+				&& gs.units[c].princess_race != -1
 				&& gs.tiles[tile_at(gs, gx, gy)].is_water()
 				&& gs.scenario.game_setup.capture_any_flag != 0
 		}
@@ -2224,8 +2227,8 @@ fn test_return_flag_from_sunk_transport(h: &mut Harness) {
 	};
 	h.require(ok, "The saved Galley carries a relic bearer at sea");
 	let (galley, carrier) = (galley.unwrap(), carrier.unwrap());
-	let flag_type = i32::from(h.gs.units[carrier].captive_type);
-	let race = h.gs.units[carrier].captive_race;
+	let flag_type = i32::from(h.gs.units[carrier].princess_type);
+	let race = h.gs.units[carrier].princess_race;
 	let flag_owner = i32::from(scenario::civilization(&h.gs, i32::from(race)).player(&h.gs) as i8);
 	h.require(
 		flag_owner > 0,
@@ -2252,7 +2255,7 @@ fn test_return_flag_from_sunk_transport(h: &mut Harness) {
 		gowner != franks,
 		"The Frankish ship can attack the German transport",
 	);
-	Player::declare_war(&mut h.cx(), 3, gowner, 0);
+	Leader::declare_war(&mut h.cx(), 3, gowner, 0);
 	h.require(
 		h.gs.players[3].at_war[gowner as usize] != 0,
 		"The original declaration puts the ships at war",
@@ -2287,7 +2290,7 @@ fn test_return_flag_from_sunk_transport(h: &mut Harness) {
 	h.set_game_rng(1);
 	h.set_crt_rng(SEED_A);
 	let initial = count_home_flags(&h.gs);
-	let won = Fighter::fight(&mut h.cx(), attacker, direction, None);
+	let won = BattleManager::attack(&mut h.cx(), attacker, direction, None);
 	let name = String::from_utf8_lossy(h.gs.cities[capital].name.view()).into_owned();
 	let r = Record::new()
 		.add("won", won)

@@ -3,24 +3,21 @@
 use civ3_base::x86::divide_error;
 use civ3_engine::animation::Animation;
 
-use crate::biq::unit_type::UnitType;
-use crate::fighter::Fighter;
+use crate::battle_manager::BattleManager;
+use crate::biq::unit_type::UnitPrototype;
 use crate::game::clamp_int;
 use crate::map::map::{first_unit_at, neighbor_direction, neighbor_offset};
 use crate::map::occupancy::holder_at;
 use crate::net::multiplayer::is_multiplayer;
-use crate::path_finder::PathFinder;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::source_literals::{DIRECTION_NEXT, DIRECTION_PREVIOUS};
 use crate::state::map::tile_at;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, player, scenario};
+use crate::target_finder::TargetFinder;
 use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef, find_unit, units};
 
-/// The status bit of a unit that has bombarded defensively this turn, which
-/// keeps it from another.
-const BOMBARDED: u32 = 0x40;
 const MOST_HIT_POINTS: i32 = 9999;
 /// The debug bits (Game::debug_bits) that a network game clears, and the
 /// one that shows everything.
@@ -53,12 +50,12 @@ fn strength(gs: &mut GameState, u: UnitRef, attacking: bool) -> i32 {
 	let container = gs.units[u].container;
 	let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 	if let Some(army) = gs.unit_list.object(container)
-		&& Unit::has_ability(gs, army, UnitType::ARMY as i32)
+		&& Unit::has_ability(gs, army, UnitPrototype::ARMY as i32)
 	{
 		fortified = Unit::fortification_bonus(gs, army);
-	} else if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitType::LAND
+	} else if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::LAND
 		&& !is_water(gs, ux, uy)
-		&& gs.units[u].state == Unit::FORTIFIED
+		&& gs.units[u].orders == Unit::FORTIFIED
 		&& Unit::moves_left(gs, u) > 0
 	{
 		fortified = gs.scenario.rules.fortification_defence_bonus;
@@ -78,9 +75,9 @@ fn prefers(
 	best_s: i32,
 ) -> bool {
 	if attacking {
-		Fighter::prefer_attacker(gs, u, s, best, best_s, true)
+		BattleManager::is_best_offensive_unit(gs, u, s, best, best_s, true)
 	} else {
-		Fighter::prefer_defender(gs, u, s, best, best_s, true)
+		BattleManager::is_best_defensive_unit(gs, u, s, best, best_s, true)
 	}
 }
 
@@ -96,7 +93,7 @@ fn screen_sees(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {
 		return true;
 	}
 	let (ux, uy) = (gs.units[u].x, gs.units[u].y);
-	if Player::sees_tile(gs, screen, ux, uy) {
+	if Leader::sees_tile(gs, screen, ux, uy) {
 		return true;
 	}
 	if Unit::owner_on_military_map_of(gs, u, screen) {
@@ -112,18 +109,18 @@ fn screen_sees(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {
 	(first | t.visible[1] | t.visible[2] | t.visible_by_recon) & 1 << (id & 31) != 0
 }
 
-impl Fighter {
-	pub fn defensive_bombard_damage(gs: &mut GameState, bombarder: UnitRef, attacker: UnitRef) {
-		let chance = Fighter::odds(gs, bombarder, attacker, true, true);
+impl BattleManager {
+	pub fn defensive_artillery_attack(gs: &mut GameState, bombarder: UnitRef, attacker: UnitRef) {
+		let chance = BattleManager::defender_ratio(gs, bombarder, attacker, true, true);
 		if gs.game.random.draw(0x400) >= chance {
 			let damage = gs.units[attacker].damage + 1;
 			gs.units[attacker].damage = if damage < 0 { 0 } else { damage };
 			if hit_points_left(gs, attacker) == 1 {
 				let (owner, other) = (gs.units[bombarder].owner, gs.units[attacker].owner);
-				Player::count_aggression(gs, owner, other, 1);
+				Leader::count_aggression(gs, owner, other, 1);
 			}
 		}
-		gs.units[bombarder].status |= BOMBARDED;
+		gs.units[bombarder].status |= Unit::DEFENSIVE_BOMBARD_USED;
 	}
 }
 
@@ -140,7 +137,7 @@ impl Unit {
 		attacking: bool,
 	) -> Option<UnitRef> {
 		let u = unit;
-		if !Unit::has_ability(gs, u, UnitType::ARMY as i32) {
+		if !Unit::has_ability(gs, u, UnitPrototype::ARMY as i32) {
 			return Some(u);
 		}
 		let mut count_slot = 0;
@@ -154,7 +151,7 @@ impl Unit {
 			if let Some(v) = gs.unit_list.object(slot)
 				&& gs.units[v].container == uid
 			{
-				members = members + Unit::carried_count(gs, v) + 1;
+				members = members + Unit::current_cargo(gs, v) + 1;
 			}
 			let at = count_slot;
 			slot = gs.tile_units.get(at, &mut count_slot);
@@ -242,14 +239,14 @@ impl Unit {
 			y = cx.gs.scenario.map.wrap_y(uy + step_y);
 			if !is_water(cx.gs, x, y)
 				&& !cx.gs.tiles[tile_at(cx.gs, x, y)].has_goody_hut(0)
-				&& Unit::can_pass_between(cx, u, ux, uy, x, y, false) == 0
+				&& Unit::cannot_get_to(cx, u, ux, uy, x, y, false) == 0
 			{
 				let holder = holder_at(cx.gs, x, y, -1, true);
 				let owner = cx.gs.units[u].owner;
 				if holder == -1 || holder == owner {
 					let id = cx.gs.units[u].id;
 					let path =
-						PathFinder::find(cx.gs, RETREAT_SEARCH, x, y, owner, id, 1, 2, 0, false);
+						TargetFinder::find(cx.gs, RETREAT_SEARCH, x, y, owner, id, 1, 2, 0, false);
 					if path < 0 {
 						found = true;
 						break;
@@ -277,11 +274,17 @@ impl Unit {
 		}
 
 		if screen_sees(cx, u, x, y) {
-			cx.gs.units[u].animation.queued_kind = Animation::IDLE;
-			if Unit::has_ability(cx.gs, u, UnitType::ARMY as i32)
+			cx.gs.units[u]
+				.animation
+				.status
+				.set_required_animation(Animation::IDLE);
+			if Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32)
 				&& let Some(top) = find_unit(&cx.gs.unit_list, cx.gs.units[u].army_top_defender)
 			{
-				cx.gs.units[top].animation.queued_kind = Animation::IDLE;
+				cx.gs.units[top]
+					.animation
+					.status
+					.set_required_animation(Animation::IDLE);
 			}
 			let (from_x, from_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let facing = cx.gs.units[u].animation.holds_art;
@@ -300,10 +303,10 @@ impl Unit {
 					.scenario
 					.map
 					.neighbor_index(from_x, from_y, x, y, NEIGHBOURS);
-				Unit::animate_move(cx, u, from_x, from_y, step, u8::from(facing != 0), 0);
+				Unit::draw_move(cx, u, from_x, from_y, step, u8::from(facing != 0), 0);
 			}
 		}
-		Unit::set_state(cx, u, 0);
+		Unit::set_orders(cx, u, Unit::NO_ORDERS);
 		Unit::r#move(cx, u, x, y);
 		true
 	}

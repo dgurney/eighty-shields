@@ -2,12 +2,12 @@
 //! network game (`crate::player::player_turn`), which the game poll hands
 //! on once the screens are free (`civ3_ui::net::poll`): the meetings the
 //! AIs ask for (`mp_meetings`, at the network object's
-//! MpObject::meetings_at) and the deal one offers (`mp_pending_deal`,
-//! MpObject::pending_deal_at).
+//! Civ3Peer::meetings_at) and the deal one offers (`mp_pending_deal`,
+//! Civ3Peer::pending_deal_at).
 
 use civ3_base::Fields;
 
-use crate::player::TripleList;
+use crate::player::OfferList;
 
 /// By the AI's id, whether it asks for a meeting (bytes), and from 0xc the
 /// meeting's kind (dwords, which the bytes past 12 players overlap): the
@@ -51,7 +51,7 @@ pub struct MpPendingDeal {
 	/// 0x12
 	pub their_proposal: u8,
 	/// 0x14
-	pub our_offers: TripleList,
+	pub our_offers: OfferList,
 	/// 0x24
-	pub their_offers: TripleList,
+	pub their_offers: OfferList,
 }

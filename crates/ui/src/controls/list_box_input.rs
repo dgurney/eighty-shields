@@ -3,6 +3,7 @@
 //! (0x00617540), with the row and, in `list_box_shown_row`, the row's
 //! place among those shown.
 
+use crate::engine::auto_sound::event;
 use civ3_base::x86::checked_div;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::regions::{UiRect, WindowId};
@@ -13,7 +14,7 @@ use civ3_window::input::{is_key_down, key, key_to_char};
 use crate::controls::list_box::list_box_selected_id;
 use crate::controls::list_box_draw::{draw_background, draw_frame_lines};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_helpers::{reset_clip, surface_bounds};
 use crate::list_box::{ListBox, ListBoxBase};
 use crate::state::UiCx;
@@ -75,7 +76,7 @@ fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
 
 /// The events of the box are the parent's to handle.
 fn dispatch_to_parent(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.ui_defaults.handling = cx.ui.windows.window(id).parent;
+	cx.ui.window_system.event_window = cx.ui.windows.window(id).parent;
 }
 
 /// Each mark of the rows from the cursor's next on, `n` of them, set to
@@ -85,7 +86,7 @@ fn mark_next(cx: &mut UiCx<'_>, id: WindowId, n: i32, on: u32) {
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		rows.list.advance(&cx.es.name_nodes);
 		let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
-		cx.es.name_items[item].unknown_8 = on;
+		cx.es.name_items[item].metadata = on;
 	}
 }
 
@@ -118,7 +119,7 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	} else {
 		b.part.hovered_row = row;
 		if b.look & 1 != 0 {
-			ListBox::select_row(cx, form, row, 1);
+			ListBox::set_selected_pos(cx, form, row, 1);
 		}
 		let hovered = cx.ui.windows.part::<ListBoxBase>(form).hovered_row;
 		if hovered == old {
@@ -130,7 +131,7 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 		let hovered = cx.ui.windows.part::<ListBoxBase>(form).hovered_row;
 		draw_row(cx, form, hovered);
 	}
-	Form::blit(cx, form);
+	GraphicWindow::blit(cx, form);
 }
 
 /// A press of the mouse at (`x`, `y`) (0x00616b30): the row under it
@@ -157,7 +158,7 @@ pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	if row >= b.part.rows.list.count {
 		return;
 	}
-	if b.unknown_0c != 0 && row != b.part.selected {
+	if b.multi_select != 0 && row != b.part.selected {
 		if !is_key_down(cx, key::CONTROL) {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 			rows.seek(cx.es, -1);
@@ -179,15 +180,15 @@ pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 			rows.seek(cx.es, row);
 			let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
-			let mark = &mut cx.es.name_items[item].unknown_8;
+			let mark = &mut cx.es.name_items[item].metadata;
 			*mark = u32::from(*mark == 0);
 		}
 	}
-	ListBox::select_row(cx, form, row, 1);
+	ListBox::set_selected_pos(cx, form, row, 1);
 	if cx.ui.windows.part::<ListBoxBase>(form).flags & ListBoxBase::TELLS_PARENT != 0
 		&& let Some(parent) = cx.ui.windows.window(form).parent
 	{
-		dispatch::invoke_button(cx, parent, -1);
+		dispatch::on_button_clicked(cx, parent, -1);
 	}
 }
 
@@ -200,7 +201,7 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 	let Some(parent) = cx.ui.windows.window(form).parent else {
 		return;
 	};
-	cx.ui.ui_defaults.handling = Some(parent);
+	cx.ui.window_system.event_window = Some(parent);
 	let b = cx.ui.windows.part_mut::<ListBox>(form);
 	if b.part.columns == 1 && b.top >= 0 {
 		b.shown = 0;
@@ -221,12 +222,12 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 	reset_clip(cx, SurfaceAt::Form(form));
 	let hook = cx.ui.windows.part::<ListBox>(form).draw_row_background;
 	let hooked = hook.is_some_and(|hook| hook.call(cx, form, 0, 0, None) != 0);
-	if !hooked && dispatch::draw_control_background(cx, parent) == 0 {
+	if !hooked && dispatch::on_dialog_back_draw(cx, parent) == 0 {
 		draw_background(cx, form);
 	}
 	let mut rect: UiRect = surface_bounds(cx, SurfaceAt::Form(form)).unwrap_or_default();
 	let p = cx.ui.windows.part::<ListBoxBase>(form);
-	let (count, light, dark) = (p.unknown_b8, p.frame_colors[0], p.frame_colors[1]);
+	let (count, light, dark) = (p.frame_width, p.frame_colors[0], p.frame_colors[1]);
 	draw_frame_lines(cx, form, &mut rect, count, light, dark);
 	if cx.ui.windows.part::<ListBoxBase>(form).rows.list.count == 0 {
 		return;
@@ -379,7 +380,7 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 				});
 				if first == letter || first == lower {
 					let index = rows.list.index;
-					ListBox::select_row(cx, form, index, 1);
+					ListBox::set_selected_pos(cx, form, index, 1);
 					return 1;
 				}
 			}
@@ -400,16 +401,16 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 	}
 	if let Some(parent) = cx.ui.windows.window(form).parent {
 		let id = list_box_selected_id(cx, form);
-		dispatch::list_selection(cx, parent, id);
+		dispatch::on_selected(cx, parent, id);
 	}
 	if let Some(parent) = cx.ui.windows.window(form).parent
-		&& let Some(hook) = cx.ui.windows.window(parent).event_hooks[32]
+		&& let Some(hook) = cx.ui.windows.window(parent).event_hooks[event::SELECTED]
 	{
 		SoundProxy::play(cx.es, hook);
 	}
 	if cx.ui.windows.part::<ListBox>(form).top != old_top {
 		cx.ui.windows.part_mut::<ListBoxBase>(form).hovered_row = -1;
-		dispatch::refresh(cx, form);
+		dispatch::redraw(cx, form);
 		return 1;
 	}
 	if old != cx.ui.windows.part::<ListBoxBase>(form).selected {
@@ -417,6 +418,6 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 		let selected = cx.ui.windows.part::<ListBoxBase>(form).selected;
 		draw_row(cx, form, selected);
 	}
-	Form::blit(cx, form);
+	GraphicWindow::blit(cx, form);
 	1
 }

@@ -1,5 +1,5 @@
 //! The campaigns' record's vector of entries (`hall_of_fame`'s
-//! CampaignEntries, MSVC 6's std::vector<CampaignEntry>) and the record's
+//! GameRecords, MSVC 6's std::vector<GameRecord>) and the record's
 //! and an entry's DataIO slots. The vector's members and the algorithms
 //! they use are the library's, an entry 0x348 bytes: its copy assignment
 //! (the version, the three names as strcpy copies them and the fields
@@ -18,8 +18,8 @@ use civ3_base::{record_code, vtable};
 use crate::engine::dataio::{BlockOwner, DataIOBase, rest};
 use crate::engine::saved_fields::{read_saved_record, write_saved_record};
 use crate::hall_of_fame::{
-	CAMPAIGN_ENTRY_FIELDS, CAMPAIGN_ENTRY_NAMES, CAMPAIGN_ENTRY_VERSION, CAMPAIGN_RECORD_COUNT,
-	CAMPAIGN_RECORD_FIRST, CampaignEntries, CampaignEntry, CampaignRecord,
+	CAMPAIGN_RECORD_COUNT, CAMPAIGN_RECORD_VERSION, CampaignRecord, GAME_RECORD_FIELDS,
+	GAME_RECORD_NAMES, GAME_RECORD_VERSION, GameRecord, GameRecords,
 };
 use crate::source_literals::STR_GMRC;
 
@@ -32,21 +32,21 @@ const LEAST_ENTRY_BYTES: usize = 8 + 4 + 8 + 0x120;
 // original's strcpy runs on through them: their bytes from the name's
 // offset (0x20) to the entry's end, which no gap interrupts.
 const MEMBERS_FIRST: u32 = 0x20;
-const MEMBERS_END: u32 = CampaignEntry::SIZE;
+const MEMBERS_END: u32 = GameRecord::SIZE;
 const NAME_AT: u32 = 0x20;
 const CIVILIZATION_NAME_AT: u32 = 0x140;
 const DIFFICULTY_NAME_AT: u32 = 0x244;
 
-fn members(e: &CampaignEntry) -> Vec<u8> {
+fn members(e: &GameRecord) -> Vec<u8> {
 	let mut out = vec![0u8; (MEMBERS_END - MEMBERS_FIRST) as usize];
 	save_range(e, MEMBERS_FIRST, MEMBERS_END, &mut out);
 	out
 }
 
-fn assign_fields(to: &mut CampaignEntry, from: &CampaignEntry) {
+fn assign_fields(to: &mut GameRecord, from: &GameRecord) {
 	to.campaign = from.campaign;
 	to.score = from.score;
-	to.unknown_12c = from.unknown_12c;
+	to.reserved = from.reserved;
 	to.civilization = from.civilization;
 	to.difficulty = from.difficulty;
 	to.victory = from.victory;
@@ -59,7 +59,7 @@ fn assign_fields(to: &mut CampaignEntry, from: &CampaignEntry) {
 /// first NUL: the bytes the members' own copies write after it. The
 /// original's goes on past the entry into the heap beside it; this stops at
 /// the entry's end, the last name then the source's, without a NUL.
-fn copy_name(dst: &mut CampaignEntry, src: &CampaignEntry, first: u32) {
+fn copy_name(dst: &mut GameRecord, src: &GameRecord, first: u32) {
 	let from = members(src);
 	let mut to = members(dst);
 	for i in (first - MEMBERS_FIRST) as usize..to.len() {
@@ -72,7 +72,7 @@ fn copy_name(dst: &mut CampaignEntry, src: &CampaignEntry, first: u32) {
 	load_range(dst, MEMBERS_FIRST, MEMBERS_END, &to);
 }
 
-fn assign(dst: &mut CampaignEntry, src: &CampaignEntry) {
+fn assign(dst: &mut GameRecord, src: &GameRecord) {
 	dst.version = src.version;
 	copy_name(dst, src, NAME_AT);
 	assign_fields(dst, src);
@@ -82,7 +82,7 @@ fn assign(dst: &mut CampaignEntry, src: &CampaignEntry) {
 
 /// The entries from `first` to `last` of one vector assigned to those from
 /// `to` on (std::copy): where the copies end.
-fn copy_range(v: &mut [CampaignEntry], first: usize, last: usize, to: usize) -> usize {
+fn copy_range(v: &mut [GameRecord], first: usize, last: usize, to: usize) -> usize {
 	let mut to = to;
 	for k in first..last {
 		let src = v[k].clone();
@@ -93,7 +93,7 @@ fn copy_range(v: &mut [CampaignEntry], first: usize, last: usize, to: usize) -> 
 }
 
 /// std::copy_backward within one vector: where the copies start.
-fn copy_back(v: &mut [CampaignEntry], first: usize, last: usize, to: usize) -> usize {
+fn copy_back(v: &mut [GameRecord], first: usize, last: usize, to: usize) -> usize {
 	let (mut last, mut to) = (last, to);
 	while last != first {
 		last -= 1;
@@ -104,7 +104,7 @@ fn copy_back(v: &mut [CampaignEntry], first: usize, last: usize, to: usize) -> u
 	to
 }
 
-fn fill(v: &mut [CampaignEntry], value: &CampaignEntry) {
+fn fill(v: &mut [GameRecord], value: &GameRecord) {
 	for e in v {
 		assign(e, value);
 	}
@@ -115,62 +115,62 @@ fn fill(v: &mut [CampaignEntry], value: &CampaignEntry) {
 /// sets and the copies take into each entry; nothing reads an entry's
 /// (DataIO's code only sets it, on a failure, and the records keep none of
 /// the DataIO), so this one's is no error.
-fn temporary() -> CampaignEntry {
-	let mut e = CampaignEntry::new();
+fn temporary() -> GameRecord {
+	let mut e = GameRecord::new();
 	e.io.last_error = 0;
 	e
 }
 
 /// The record's entry `i`, the vector's.
-fn entry(record: &mut CampaignRecord, i: i32) -> &mut CampaignEntry {
+fn entry(record: &mut CampaignRecord, i: i32) -> &mut GameRecord {
 	&mut record.entries.first[i as usize]
 }
 
-impl CampaignEntry {
+impl GameRecord {
 	/// An entry: "GMRC", cleared.
 	pub fn new() -> Self {
-		let mut e = CampaignEntry {
+		let mut e = GameRecord {
 			io: DataIOBase::new(),
-			..CampaignEntry::default()
+			..GameRecord::default()
 		};
-		e.io.vtable = vtable!(CAMPAIGN_ENTRY_VTABLE);
+		e.io.vtable = vtable!(GAME_RECORD_VTABLE);
 		e.io.fourcc = record_code(STR_GMRC, true);
-		e.clear();
+		e.init();
 		e
 	}
 
 	/// Its copy (the vector's): the DataIO's fields after the vtable, then
 	/// the entry's own, whole.
-	pub fn copy(src: &CampaignEntry) -> Self {
+	pub fn copy(src: &GameRecord) -> Self {
 		let mut e = src.clone();
-		e.io.vtable = vtable!(CAMPAIGN_ENTRY_VTABLE);
+		e.io.vtable = vtable!(GAME_RECORD_VTABLE);
 		e
 	}
 
 	/// An entry's write (DataIO's slot 8): its version's block (the write
 	/// sets it 1), its fields' from its name to its race, and its names'.
-	pub fn write(&mut self, bytes: &mut [u8]) -> u32 {
+	pub fn write_data(&mut self, bytes: &mut [u8]) -> u32 {
 		self.version = 1;
 		let mut io = self.io;
 		let mut n = write_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			&*self,
-			&CAMPAIGN_ENTRY_VERSION,
+			&GAME_RECORD_VERSION,
 			bytes,
 		);
 		n += write_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			&*self,
-			&CAMPAIGN_ENTRY_FIELDS,
+			&GAME_RECORD_FIELDS,
 			&mut bytes[n as usize..],
 		);
 		n += write_saved_record(
 			&mut io,
 			BlockOwner::Frame,
 			&*self,
-			&CAMPAIGN_ENTRY_NAMES,
+			&GAME_RECORD_NAMES,
 			&mut bytes[n as usize..],
 		);
 		self.io = io;
@@ -178,29 +178,27 @@ impl CampaignEntry {
 	}
 
 	/// Its size (slot 0x10): the names' only from version 1.
-	pub fn record_size(&mut self) -> u32 {
+	pub fn total_data_size(&mut self) -> u32 {
 		self.io
-			.set_block_of(BlockOwner::Frame, &CAMPAIGN_ENTRY_VERSION);
+			.set_block_of(BlockOwner::Frame, &GAME_RECORD_VERSION);
 		let mut n = self.io.block_record_size();
-		self.io
-			.set_block_of(BlockOwner::Frame, &CAMPAIGN_ENTRY_FIELDS);
+		self.io.set_block_of(BlockOwner::Frame, &GAME_RECORD_FIELDS);
 		n += self.io.block_record_size();
 		if self.version >= 1 {
-			self.io
-				.set_block_of(BlockOwner::Frame, &CAMPAIGN_ENTRY_NAMES);
+			self.io.set_block_of(BlockOwner::Frame, &GAME_RECORD_NAMES);
 			n += self.io.block_record_size();
 		}
 		n
 	}
 
 	/// Cleared: its names empty, its fields 0, its version 1.
-	pub fn clear(&mut self) {
+	pub fn init(&mut self) {
 		self.name.data_mut().fill(0);
 		self.civilization_name.data_mut().fill(0);
 		self.difficulty_name.data_mut().fill(0);
 		self.campaign = 0;
 		self.score = 0;
-		self.unknown_12c = 0;
+		self.reserved = 0;
 		self.civilization = 0;
 		self.difficulty = 0;
 		self.victory = 0;
@@ -209,7 +207,7 @@ impl CampaignEntry {
 	}
 
 	/// Its copy assignment.
-	pub fn assign(&mut self, from: &CampaignEntry) {
+	pub fn assign(&mut self, from: &GameRecord) {
 		assign(self, from);
 	}
 
@@ -233,12 +231,12 @@ impl CampaignEntry {
 	}
 }
 
-impl CampaignEntries {
+impl GameRecords {
 	/// Empty, as the record's constructor inlines it. The vector's
 	/// allocator, an empty class's byte that nothing reads, is 0 (the
 	/// original copies a byte of its frame that nothing writes).
 	pub fn new() -> Self {
-		CampaignEntries {
+		GameRecords {
 			allocator: 0,
 			first: Vec::new(),
 			end: 0,
@@ -270,7 +268,7 @@ impl CampaignEntries {
 	/// before pos, the n copies and those after it built there, the old ones
 	/// destroyed and their block freed; else the entries moved up by n and
 	/// the copies assigned and built where the move leaves room.
-	pub fn insert(&mut self, pos: usize, n: u32, value: &CampaignEntry) {
+	pub fn insert(&mut self, pos: usize, n: u32, value: &GameRecord) {
 		let last = self.first.len();
 		let count_n = n as usize;
 		if self.end.wrapping_sub(last as u32) < n {
@@ -279,30 +277,29 @@ impl CampaignEntries {
 			// bytes), counted without the original's wrap, is not made, and
 			// the vector stays as it is.
 			let wanted = u64::from(if self.end != 0 && n < old { old } else { n }) + u64::from(old);
-			if wanted * u64::from(CampaignEntry::SIZE) > 0xffff_ffe0 {
+			if wanted * u64::from(GameRecord::SIZE) > 0xffff_ffe0 {
 				return;
 			}
 			let total = (if self.end != 0 && n < old { old } else { n }).wrapping_add(old) as i32;
 			let mut block = Vec::with_capacity(total.max(0) as usize);
-			block.extend(self.first[..pos].iter().map(CampaignEntry::copy));
-			block.extend((0..count_n).map(|_| CampaignEntry::copy(value)));
-			block.extend(self.first[pos..].iter().map(CampaignEntry::copy));
+			block.extend(self.first[..pos].iter().map(GameRecord::copy));
+			block.extend((0..count_n).map(|_| GameRecord::copy(value)));
+			block.extend(self.first[pos..].iter().map(GameRecord::copy));
 			self.first = block;
 			self.end = total as u32;
 		} else if ((last - pos) as u32) < n {
 			// The entries from pos built past the last, then copies of the
 			// value built between, then the old places assigned.
-			let moved: Vec<CampaignEntry> =
-				self.first[pos..].iter().map(CampaignEntry::copy).collect();
+			let moved: Vec<GameRecord> = self.first[pos..].iter().map(GameRecord::copy).collect();
 			let built = n - (last - pos) as u32;
 			self.first
-				.extend((0..built).map(|_| CampaignEntry::copy(value)));
+				.extend((0..built).map(|_| GameRecord::copy(value)));
 			self.first.extend(moved);
 			fill(&mut self.first[pos..last], value);
 		} else if n != 0 {
-			let built: Vec<CampaignEntry> = self.first[last - count_n..last]
+			let built: Vec<GameRecord> = self.first[last - count_n..last]
 				.iter()
-				.map(CampaignEntry::copy)
+				.map(GameRecord::copy)
 				.collect();
 			self.first.extend(built);
 			copy_back(&mut self.first, pos, last - count_n, last);
@@ -322,7 +319,7 @@ impl CampaignEntries {
 
 	/// resize(n, value): copies of `value` added at the end, as insert's, or
 	/// the entries past n erased.
-	pub fn resize(&mut self, n: u32, value: &CampaignEntry) {
+	pub fn resize(&mut self, n: u32, value: &GameRecord) {
 		let size = self.size() as u32;
 		if size < n {
 			let last = self.first.len();
@@ -337,7 +334,7 @@ impl CampaignEntries {
 	pub fn reset(&mut self) {
 		let last = self.first.len();
 		self.erase(0, last);
-		self.resize(CampaignEntries::LEAST, &temporary());
+		self.resize(GameRecords::LEAST, &temporary());
 	}
 }
 
@@ -345,16 +342,16 @@ impl CampaignRecord {
 	/// The record cleared: its entries reset, its dwords 0.
 	pub fn clear(&mut self) {
 		self.entries.reset();
-		self.unknown_1c = 0;
+		self.record_version = 0;
 		self.count = 0;
 	}
 
 	/// Its two dwords' blocks' records, then its entries' in use, through
 	/// their vtables. Each returns the record's bytes.
-	pub fn write(&mut self, bytes: &mut [u8]) -> u32 {
+	pub fn write_data(&mut self, bytes: &mut [u8]) -> u32 {
 		let mut io = self.io;
 		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
-		let mut n = write_saved_record(&mut io, owner, &*self, &CAMPAIGN_RECORD_FIRST, bytes);
+		let mut n = write_saved_record(&mut io, owner, &*self, &CAMPAIGN_RECORD_VERSION, bytes);
 		n += write_saved_record(
 			&mut io,
 			owner,
@@ -364,17 +361,17 @@ impl CampaignRecord {
 		);
 		self.io = io;
 		for i in 0..self.count {
-			n += entry(self, i).write(&mut bytes[n as usize..]);
+			n += entry(self, i).write_data(&mut bytes[n as usize..]);
 		}
 		n
 	}
 
 	/// The read makes the vector its count and ten more entries long first,
 	/// of cleared ones.
-	pub fn read(&mut self, bytes: &[u8]) -> u32 {
+	pub fn read_data(&mut self, bytes: &[u8]) -> u32 {
 		let mut io = self.io;
 		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
-		let mut n = read_saved_record(&mut io, owner, self, &CAMPAIGN_RECORD_FIRST, bytes);
+		let mut n = read_saved_record(&mut io, owner, self, &CAMPAIGN_RECORD_VERSION, bytes);
 		n = n.wrapping_add(read_saved_record(
 			&mut io,
 			owner,
@@ -410,7 +407,7 @@ impl CampaignRecord {
 				self.count = i;
 				break;
 			}
-			let read = entry(self, i).read(rest(bytes, n));
+			let read = entry(self, i).read_data(rest(bytes, n));
 			if read == 0 {
 				self.count = i;
 				break;
@@ -420,14 +417,14 @@ impl CampaignRecord {
 		n
 	}
 
-	pub fn record_size(&mut self) -> u32 {
+	pub fn total_data_size(&mut self) -> u32 {
 		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
-		self.io.set_block_of(owner, &CAMPAIGN_RECORD_FIRST);
+		self.io.set_block_of(owner, &CAMPAIGN_RECORD_VERSION);
 		let mut n = self.io.block_record_size();
 		self.io.set_block_of(owner, &CAMPAIGN_RECORD_COUNT);
 		n += self.io.block_record_size();
 		for i in 0..self.count {
-			n += entry(self, i).record_size();
+			n += entry(self, i).total_data_size();
 		}
 		n
 	}
@@ -441,14 +438,14 @@ impl CampaignRecord {
 }
 
 /// std::fill of the entries.
-pub fn campaign_entries_fill(entries: &mut [CampaignEntry], value: &CampaignEntry) {
+pub fn campaign_entries_fill(entries: &mut [GameRecord], value: &GameRecord) {
 	fill(entries, value);
 }
 
 /// std::copy_backward within one vector's entries, by index: where the copies
 /// start.
 pub fn campaign_entries_copy_backward(
-	entries: &mut [CampaignEntry],
+	entries: &mut [GameRecord],
 	first: usize,
 	last: usize,
 	to: usize,
@@ -457,7 +454,7 @@ pub fn campaign_entries_copy_backward(
 }
 
 /// std::copy of the entries `from` to `to`: the entries copied.
-pub fn campaign_entries_copy(from: &[CampaignEntry], to: &mut [CampaignEntry]) -> usize {
+pub fn campaign_entries_copy(from: &[GameRecord], to: &mut [GameRecord]) -> usize {
 	for (k, src) in from.iter().enumerate() {
 		assign(&mut to[k], src);
 	}

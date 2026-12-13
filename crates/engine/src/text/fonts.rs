@@ -1,35 +1,35 @@
 //! The engine's font objects, which hold jgl's, the eight style rows of
 //! the font table, and the global font's start-up and exit. The fonts are
 //! the engine state's (`EngineState::fonts`), named by handle; jgl writes
-//! a font's metrics into its fields from +4 (`DrawingFont::holder`).
+//! a font's metrics into its fields from +4 (`Font::holder`).
 
 use civ3_base::text::cstr;
 use civ3_base::x86::checked_div;
-use civ3_jgl::font::{Font, FontHolderId, FontRef};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::font::{FontHolderId, JglFont, JglFontRef};
+use civ3_jgl::graphsy::JglSystem;
 use civ3_jgl::object::Holders;
 use civ3_jgl::palette::{PaletteHolder, PaletteHolderId};
-use civ3_jgl::sprite::{SpriteHolderId, SpriteRef};
-use civ3_jgl::surface::{EngineSurface, EngineSurfaceId};
+use civ3_jgl::sprite::{JglSpriteRef, SpriteHolderId};
+use civ3_jgl::surface::{EngineBuffer, EngineBufferId};
 
-use crate::drawing::{DrawingFont, DrawingFontRef, DrawingFontTable};
+use crate::drawing::{Font, FontFamily, FontRef};
 use crate::state::EngineState;
 
 /// The engine's fonts as jgl's font's destructor finds its holder (the
 /// font's +4) to clear: a font's deletion reaches no other holder.
-pub struct FontHolders<'a>(pub &'a mut civ3_base::Arena<DrawingFont>);
+pub struct FontHolders<'a>(pub &'a mut civ3_base::Arena<Font>);
 
 impl Holders for FontHolders<'_> {
-	fn engine_surface(&mut self, _id: EngineSurfaceId) -> Option<&mut dyn EngineSurface> {
+	fn engine_surface(&mut self, _id: EngineBufferId) -> Option<&mut dyn EngineBuffer> {
 		None
 	}
 	fn palette_holder(&mut self, _id: PaletteHolderId) -> Option<&mut dyn PaletteHolder> {
 		None
 	}
-	fn font_holder(&mut self, id: FontHolderId) -> Option<&mut Option<FontRef>> {
+	fn font_holder(&mut self, id: FontHolderId) -> Option<&mut Option<JglFontRef>> {
 		self.0.get_mut(id.cast()).map(|font| &mut font.jgl_font)
 	}
-	fn sprite_holder(&mut self, _id: SpriteHolderId) -> Option<&mut Option<SpriteRef>> {
+	fn sprite_holder(&mut self, _id: SpriteHolderId) -> Option<&mut Option<JglSpriteRef>> {
 		None
 	}
 }
@@ -38,26 +38,26 @@ mod source_literals {
 	pub const FONT_DEFAULT_NAME: &[u8] = b"Times New Roman";
 }
 
-impl DrawingFont {
+impl Font {
 	/// The constructor: its vtable, no jgl font.
 	pub fn new() -> Self {
-		DrawingFont {
-			vtable: DrawingFont::CLASS_VTABLE,
+		Font {
+			vtable: Font::CLASS_VTABLE,
 			jgl_font: None,
-			..DrawingFont::default()
+			..Font::default()
 		}
 	}
 
-	/// The destructor: `release`.
-	pub fn destruct(es: &mut EngineState, font: DrawingFontRef) {
-		DrawingFont::release(es, font);
+	/// The destructor: `close`.
+	pub fn destruct(es: &mut EngineState, font: FontRef) {
+		Font::close(es, font);
 	}
 
 	/// Its jgl font destroyed, whose destructor clears the font's pointer to
 	/// it, and its metrics cleared.
-	pub fn release(es: &mut EngineState, font: DrawingFontRef) {
+	pub fn close(es: &mut EngineState, font: FontRef) {
 		if let Some(jgl_font) = es.fonts[font].jgl_font {
-			Graphsy::destroy_font(
+			JglSystem::delete_font_data(
 				&mut es.jgl_state,
 				&mut FontHolders(&mut es.fonts),
 				Some(jgl_font),
@@ -74,17 +74,11 @@ impl DrawingFont {
 	/// A jgl font made for it (its fields from +4 the holder jgl is given),
 	/// and made of `name`, `size` and `style`, which writes its metrics into
 	/// the font: 0, or an error.
-	pub fn create(
-		es: &mut EngineState,
-		font: DrawingFontRef,
-		name: &[u8],
-		size: u32,
-		style: u32,
-	) -> u32 {
-		DrawingFont::release(es, font);
+	pub fn init(es: &mut EngineState, font: FontRef, name: &[u8], size: u32, style: u32) -> u32 {
+		Font::close(es, font);
 		let made = make_jgl_font(es, font);
 		let mut holder = es.fonts[font].holder();
-		let result = Font::make_font(
+		let result = JglFont::init(
 			&mut es.jgl_state,
 			made,
 			name,
@@ -96,19 +90,19 @@ impl DrawingFont {
 		result
 	}
 
-	/// As `create`, the font file at `path` installed first.
-	pub fn create_file(
+	/// As `init`, the font file at `path` installed first.
+	pub fn init_from_file(
 		es: &mut EngineState,
-		font: DrawingFontRef,
+		font: FontRef,
 		path: &[u8],
 		name: &[u8],
 		size: u32,
 		style: u32,
 	) -> u32 {
-		DrawingFont::release(es, font);
+		Font::close(es, font);
 		let made = make_jgl_font(es, font);
 		let mut holder = es.fonts[font].holder();
-		let result = Font::load_font(
+		let result = JglFont::init_from_file(
 			&mut es.jgl_state,
 			made,
 			path,
@@ -122,22 +116,17 @@ impl DrawingFont {
 	}
 
 	/// The width of `text` to its NUL, or 0 without a jgl font.
-	pub fn text_width(es: &mut EngineState, font: DrawingFontRef, text: &[u8]) -> u32 {
+	pub fn width(es: &mut EngineState, font: FontRef, text: &[u8]) -> u32 {
 		let Some(jgl_font) = es.fonts[font].jgl_font else {
 			return 0;
 		};
 		let text = cstr::view(text);
-		Font::text_width(&mut es.jgl_state, jgl_font, text, text.len() as u32)
+		JglFont::width(&mut es.jgl_state, jgl_font, text, text.len() as u32)
 	}
 
 	/// The width of `count` bytes of `text`, or of its text to a NUL among
 	/// them; or 0 without a jgl font.
-	pub fn text_width_n(
-		es: &mut EngineState,
-		font: DrawingFontRef,
-		text: &[u8],
-		mut count: i32,
-	) -> u32 {
+	pub fn width_n(es: &mut EngineState, font: FontRef, text: &[u8], mut count: i32) -> u32 {
 		let Some(jgl_font) = es.fonts[font].jgl_font else {
 			return 0;
 		};
@@ -150,7 +139,7 @@ impl DrawingFont {
 				None => {}
 			}
 		}
-		Font::text_width(&mut es.jgl_state, jgl_font, text, count as u32)
+		JglFont::width(&mut es.jgl_state, jgl_font, text, count as u32)
 	}
 
 	/// Where the line of `text` that fits `width_left` wraps, of its first
@@ -161,9 +150,9 @@ impl DrawingFont {
 	/// used; `width_left` 0 where it wraps. A word's space is looked for
 	/// past the remaining bytes' end by one, as the original's memchr does,
 	/// up to the text's end.
-	pub fn wrap_text(
+	pub fn find_line_break(
 		es: &mut EngineState,
-		font: DrawingFontRef,
+		font: FontRef,
 		text: &[u8],
 		width_left: &mut i32,
 		mut remaining: u32,
@@ -185,7 +174,7 @@ impl DrawingFont {
 				break;
 			};
 			let space = next + found;
-			let width = DrawingFont::text_width_n(es, font, &text[at..], (space - at) as i32);
+			let width = Font::width_n(es, font, &text[at..], (space - at) as i32);
 			available = (available as u32).wrapping_sub(width) as i32;
 			if available < 0 {
 				*width_left = 0;
@@ -197,7 +186,7 @@ impl DrawingFont {
 			remaining = (at + remaining as usize - space) as u32;
 			at = space;
 		}
-		let width = DrawingFont::text_width_n(es, font, &text[at..], remaining as i32);
+		let width = Font::width_n(es, font, &text[at..], remaining as i32);
 		available = (available as u32).wrapping_sub(width) as i32;
 		if available >= 0 {
 			*text_flow_used += (*width_left as u32).wrapping_sub(available as u32) as i32;
@@ -213,9 +202,9 @@ impl DrawingFont {
 
 	/// The fonts destroyed, the last first, and freed (their vector
 	/// deleting destructor).
-	pub fn delete_all(es: &mut EngineState, fonts: &[DrawingFontRef]) {
+	pub fn delete_all(es: &mut EngineState, fonts: &[FontRef]) {
 		for &font in fonts.iter().rev() {
-			DrawingFont::destruct(es, font);
+			Font::destruct(es, font);
 		}
 		for &font in fonts {
 			es.fonts.remove(font);
@@ -223,22 +212,21 @@ impl DrawingFont {
 	}
 }
 
-/// `the_jgl()->make_font(&font->jgl_font)`: a jgl font of the font's, whose
-/// holder is the font, kept in it.
-fn make_jgl_font(es: &mut EngineState, font: DrawingFontRef) -> civ3_jgl::font::FontRef {
-	let made = Graphsy::make_font(&mut es.jgl_state, Some(font.cast()));
+/// The holder passed to JGL points back to the engine font that owns it.
+fn make_jgl_font(es: &mut EngineState, font: FontRef) -> civ3_jgl::font::JglFontRef {
+	let made = JglSystem::get_font_data(&mut es.jgl_state, Some(font.cast()));
 	es.fonts[font].jgl_font = made;
 	made.expect("jgl makes a font")
 }
 
-impl DrawingFontTable {
+impl FontFamily {
 	/// The constructor: its vtable, no fonts.
 	pub fn new() -> Self {
-		DrawingFontTable {
-			vtable: DrawingFontTable::CLASS_VTABLE,
+		FontFamily {
+			vtable: FontFamily::CLASS_VTABLE,
 			count: 0,
 			fonts: None,
-			..DrawingFontTable::default()
+			..FontFamily::default()
 		}
 	}
 
@@ -250,7 +238,7 @@ impl DrawingFontTable {
 	/// Its fonts deleted.
 	pub fn release(&mut self, es: &mut EngineState) {
 		if let Some(fonts) = self.fonts.take() {
-			DrawingFont::delete_all(es, &fonts);
+			Font::delete_all(es, &fonts);
 		}
 	}
 
@@ -276,12 +264,12 @@ impl DrawingFontTable {
 		let count = checked_div(
 			(high as u32).wrapping_sub(low as u32) as i32,
 			step,
-			"DrawingFontTable::create",
+			"FontFamily::create",
 		) + 1;
 		self.count = count;
 		// new[] of 8 styles of each size.
-		let fonts: Vec<DrawingFontRef> = (0..(count as u32).wrapping_mul(8))
-			.map(|_| es.fonts.insert(DrawingFont::new()))
+		let fonts: Vec<FontRef> = (0..(count as u32).wrapping_mul(8))
+			.map(|_| es.fonts.insert(Font::new()))
 			.collect();
 		let fonts = self.fonts.insert(fonts).clone();
 		for style in 0..8u32 {
@@ -291,10 +279,8 @@ impl DrawingFontTable {
 				let font =
 					fonts[(count as u32).wrapping_mul(style).wrapping_add(i) as i32 as usize];
 				let result = match path {
-					Some(path) => {
-						DrawingFont::create_file(es, font, path, name, size as u32, style)
-					}
-					None => DrawingFont::create(es, font, name, size as u32, style),
+					Some(path) => Font::init_from_file(es, font, path, name, size as u32, style),
+					None => Font::init(es, font, name, size as u32, style),
 				};
 				if result != 0 {
 					return result;
@@ -310,11 +296,11 @@ impl DrawingFontTable {
 	/// clamps the size's index to the count, one past the row's last, and
 	/// the style to 256, so that it can answer an address past the fonts,
 	/// which its callers then read: here none.
-	pub fn get(&self, size: i32, style: i32) -> Option<DrawingFontRef> {
+	pub fn get(&self, size: i32, style: i32) -> Option<FontRef> {
 		let mut index = checked_div(
 			(size as u32).wrapping_sub(self.minimum as u32) as i32,
 			self.step,
-			"DrawingFontTable::get",
+			"FontFamily::get",
 		);
 		let mut style = style;
 		if style < 0 {
@@ -340,22 +326,22 @@ impl DrawingFontTable {
 /// The fonts' start: jgl's measuring context opened and `font` (the global
 /// font) made the default, made of Times New Roman 12 where it has no jgl
 /// font yet: 0, or an error; 3 for no font.
-pub fn fonts_initialize(es: &mut EngineState, font: Option<DrawingFontRef>) -> u32 {
+pub fn font_init_class(es: &mut EngineState, font: Option<FontRef>) -> u32 {
 	let Some(font) = font else {
 		return 3;
 	};
-	fonts_shutdown(es);
-	Graphsy::initialize_fonts(&mut es.jgl_state);
+	font_close_class(es);
+	JglSystem::init_font_system(&mut es.jgl_state);
 	es.default_font = Some(font);
 	if es.fonts[font].jgl_font.is_none() {
-		return DrawingFont::create(es, font, source_literals::FONT_DEFAULT_NAME, 12, 0);
+		return Font::init(es, font, source_literals::FONT_DEFAULT_NAME, 12, 0);
 	}
 	0
 }
 
-pub fn fonts_shutdown(es: &mut EngineState) {
+pub fn font_close_class(es: &mut EngineState) {
 	if es.jgl.is_some() {
-		Graphsy::shutdown_fonts(&mut es.jgl_state);
+		JglSystem::close_font_system(&mut es.jgl_state);
 	}
 	es.default_font = None;
 }
@@ -366,9 +352,9 @@ pub fn font_global_initialize(es: &mut EngineState) {
 }
 
 /// The global font (`EngineState::font_global`) constructed in its place.
-pub fn font_global_construct(es: &mut EngineState) -> DrawingFontRef {
+pub fn font_global_construct(es: &mut EngineState) -> FontRef {
 	let font = es.font_global;
-	es.fonts[font] = DrawingFont::new();
+	es.fonts[font] = Font::new();
 	font
 }
 
@@ -378,7 +364,7 @@ pub fn font_global_register(es: &mut EngineState) {
 
 pub fn font_global_destruct(es: &mut EngineState) {
 	let font = es.font_global;
-	DrawingFont::destruct(es, font);
+	Font::destruct(es, font);
 }
 
 #[cfg(test)]
@@ -388,16 +374,14 @@ mod tests {
 	#[test]
 	fn the_table_answers_its_nearest_font() {
 		let mut es = EngineState::new();
-		let fonts: Vec<_> = (0..16)
-			.map(|_| es.fonts.insert(DrawingFont::new()))
-			.collect();
-		let table = DrawingFontTable {
+		let fonts: Vec<_> = (0..16).map(|_| es.fonts.insert(Font::new())).collect();
+		let table = FontFamily {
 			count: 2,
 			step: 4,
 			minimum: 8,
 			maximum: 12,
 			fonts: Some(fonts.clone()),
-			..DrawingFontTable::new()
+			..FontFamily::new()
 		};
 		assert_eq!(table.get(8, 0), Some(fonts[0]));
 		assert_eq!(table.get(12, 1), Some(fonts[3]));

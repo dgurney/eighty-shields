@@ -4,14 +4,14 @@
 //! concepts'.
 
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
 use civ3_game::state::scenario;
 
 use crate::art_loader::draw_held;
 use crate::civilopedia::civilopedia_techs::tech_picture;
-use crate::civilopedia::{CivilopediaEntry, Entry, RecordAt};
+use crate::civilopedia::{Entry, PediaItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, allow_by, cut_whole, entry, form_surface, label, record_at, small_ground,
 	the_civilopedia, window_surface,
@@ -25,7 +25,7 @@ fn required_tech(cx: &UiCx<'_>, place: i32) -> i32 {
 }
 
 impl Entry {
-	pub fn government_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn government_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let record = entry(cx, place).record;
 		if let Some(at) = page::the_civilopedia_mut(cx)
@@ -48,7 +48,7 @@ impl Entry {
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, tech_y);
 		let tech = required_tech(cx, place);
-		let tech_link = the_civilopedia(cx).link(CivilopediaEntry::TECH, tech);
+		let tech_link = the_civilopedia(cx).link(PediaItem::TECH, tech);
 		if let Some(at) = tech_link {
 			page.draw_link(cx, at, 0xf2, tech_y, 0);
 			page.add_link(cx, at, 0xf2, tech_y);
@@ -85,12 +85,12 @@ impl Entry {
 		}
 	}
 
-	pub fn government_link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn government_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		let tech = scenario::government(cx.gs, record_at(cx, place)).required_tech;
-		allow_by(cx, place, CivilopediaEntry::TECH, tech);
+		allow_by(cx, place, PediaItem::TECH, tech);
 	}
 
-	pub fn government_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn government_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		// The surface and sprite of the entry's own file, and below them
 		// those of the picture that stands for it, where the original's frame
 		// has them. Each ends at the end of its block, a sprite before its
@@ -99,7 +99,7 @@ impl Entry {
 		let draw = |cx: &mut UiCx<'_>, picture: &mut Sprite| {
 			draw_held(cx, picture, target, (x + 1) as u32, (y + 1) as u32, None);
 		};
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut sprite = Sprite::new();
 		surface.init(cx, 0x80, 0x80, 0, 1, 0);
 		let large = entry(cx, place).large_picture;
@@ -113,12 +113,12 @@ impl Entry {
 			tech_picture(cx, tech, other);
 			let mut lent = std::mem::take(&mut cx.es.sprites[other]);
 			draw(cx, &mut lent);
-			lent.release(cx.es);
+			lent.close(cx.es);
 			lent.destruct(cx.es);
 			cx.es.sprites.remove(other);
 		} else {
 			// The concepts'.
-			let mut other_surface = Surface::new(cx);
+			let mut other_surface = Buffer::new(cx);
 			let mut other_sprite = Sprite::new();
 			other_surface.init(cx, 0x80, 0x80, 0, 1, 0);
 			cut_whole(
@@ -128,8 +128,8 @@ impl Entry {
 				STR_CONCEPTS_LARGE.get(),
 			);
 			draw(cx, &mut other_sprite);
-			other_surface.release_surface(cx.es);
-			other_sprite.release(cx.es);
+			other_surface.close(cx.es);
+			other_sprite.close(cx.es);
 			other_sprite.destruct(cx.es);
 			other_surface.destruct(cx);
 		}
@@ -137,7 +137,13 @@ impl Entry {
 		surface.destruct(cx);
 	}
 
-	pub fn government_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, window: WindowId) {
+	pub fn government_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		window: WindowId,
+	) {
 		// The surface and sprite of a file's picture, where the original's
 		// frame has them.
 		let target: SurfaceAt = window_surface(window);
@@ -145,7 +151,7 @@ impl Entry {
 			draw_held(cx, picture, target, (x + 2) as u32, (y + 2) as u32, None);
 		};
 		small_ground(cx, window, x, y, 0x80005dd7);
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut sprite = Sprite::new();
 		surface.init(cx, 0x80, 0x80, 0, 1, 0);
 		let small = entry(cx, place).small_picture;
@@ -164,8 +170,8 @@ impl Entry {
 		} else {
 			cut_whole(cx, &mut surface, &mut sprite, STR_CONCEPTS_SMALL.get());
 			draw(cx, &mut sprite);
-			surface.release_surface(cx.es);
-			sprite.release(cx.es);
+			surface.close(cx.es);
+			sprite.close(cx.es);
 		}
 		sprite.destruct(cx.es);
 		surface.destruct(cx);

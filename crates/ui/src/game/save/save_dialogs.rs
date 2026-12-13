@@ -8,17 +8,17 @@ use civ3_base::literals::source::{STR_LATEST_SAVE, STR_WINDOWS_FILE_BOX};
 use civ3_base::text::cstr;
 use civ3_engine::files::search_path_set_folder;
 use civ3_engine::snippets::{text_param_int, text_param_string};
-use civ3_game::audio_policy::map_music_next_track;
-use civ3_game::dates::date_append_text;
+use civ3_game::audio_policy::update_build_music;
+use civ3_game::dates::append_current_date;
 use civ3_game::interface::{FileWindowEnd, Interface, Popup as RulesPopup, PopupKind, Screen};
 use civ3_game::net::multiplayer::{is_multiplayer, is_multiplayer_host};
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::prefs;
 use civ3_game::save::load;
 use civ3_game::save::save::load_game;
 use civ3_game::scenario::Scenario;
 
-use crate::engine::file_dialog::FileDialog;
+use crate::engine::file_dialog::FileBox;
 use crate::engine::window::message_pump::flush_paint_messages;
 use crate::state::UiCx;
 
@@ -73,7 +73,7 @@ fn windows_file_box(cx: &mut UiCx<'_>) -> bool {
 /// network game's AI turn there.
 fn popup_text(cx: &mut UiCx<'_>, popup: &mut RulesPopup, key: &[u8]) {
 	let flags = if is_multiplayer(cx.gs) {
-		RulesPopup::NOT_NOW
+		RulesPopup::NONBLOCKING
 	} else {
 		0
 	};
@@ -83,7 +83,7 @@ fn popup_text(cx: &mut UiCx<'_>, popup: &mut RulesPopup, key: &[u8]) {
 /// Whether the game's file window can show: over the main screen, in a
 /// game.
 fn window_can_show(cx: &UiCx<'_>) -> bool {
-	cx.ui.shown(Screen::Main) && cx.ui.in_game(cx.gs)
+	cx.ui.shown(Screen::Console) && cx.ui.in_game(cx.gs)
 }
 
 fn screen_player(cx: &UiCx<'_>) -> i32 {
@@ -109,8 +109,8 @@ fn put_at_most(to: &mut FixedString<PATH_SIZE>, from: &[u8], n: usize) {
 /// <civilization>, <date>.SAV. 0 with the file's path in `out`, or 1 where
 /// the player cancels. The second argument, the buffer's size, nothing
 /// reads.
-pub fn save_file_dialog(cx: &mut UiCx<'_>, out: &mut [u8]) -> bool {
-	let mut dialog = FileDialog::new();
+pub fn get_save_name(cx: &mut UiCx<'_>, out: &mut [u8]) -> bool {
+	let mut dialog = FileBox::new();
 	cx.ui.file_window_open(cx.gs, cx.es);
 	if window_can_show(cx) {
 		cx.ui.file_window_create(cx.gs, cx.es, SAVE_GAME_LABEL);
@@ -119,16 +119,16 @@ pub fn save_file_dialog(cx: &mut UiCx<'_>, out: &mut [u8]) -> bool {
 	// <date>.SAV.
 	cx.es.temp_str.assign(b"saves\\");
 	let player = screen_player(cx);
-	let leader = Player::leader_name(&mut cx.rules(), player);
+	let leader = Leader::leader_name(&mut cx.rules(), player);
 	temp_append(cx, &leader);
 	temp_append(cx, b" ");
 	let of_the = label(cx, OF_THE_LABEL);
 	temp_append(cx, &of_the);
 	temp_append(cx, b" ");
-	let noun = Player::civ_noun(&mut cx.rules(), player);
+	let noun = Leader::civ_noun(&mut cx.rules(), player);
 	temp_append(cx, &noun);
 	temp_append(cx, b", ");
-	date_append_text(&mut cx.rules());
+	append_current_date(&mut cx.rules());
 	temp_append(cx, b".");
 	let ext = extension(cx);
 	temp_append(cx, &ext);
@@ -187,7 +187,7 @@ fn loaded_texts(cx: &mut UiCx<'_>) {
 	let date = label(cx, DATE_LABEL);
 	cx.es.temp_str.assign(&date);
 	temp_append(cx, b" ");
-	date_append_text(&mut cx.rules());
+	append_current_date(&mut cx.rules());
 	let temp = cx.es.temp_str.view().to_vec();
 	text_param_string(cx.es, 4, &temp, NONE, NONE);
 	let difficulty = cx.gs.game.difficulty;
@@ -197,11 +197,11 @@ fn loaded_texts(cx: &mut UiCx<'_>) {
 		.to_vec();
 	text_param_string(cx.es, 0, &name, NONE, NONE);
 	let player = screen_player(cx);
-	let title = Player::leader_title(&mut cx.rules(), player);
+	let title = Leader::leader_title(&mut cx.rules(), player);
 	text_param_string(cx.es, 1, &title, -1, -1);
-	let leader = Player::leader_name(&mut cx.rules(), player);
+	let leader = Leader::leader_name(&mut cx.rules(), player);
 	text_param_string(cx.es, 2, &leader, -1, -1);
-	let noun = Player::civ_noun(&mut cx.rules(), player);
+	let noun = Leader::civ_noun(&mut cx.rules(), player);
 	text_param_string(cx.es, 3, &noun, -1, -1);
 }
 
@@ -210,7 +210,7 @@ fn loaded_texts(cx: &mut UiCx<'_>) {
 /// loaded, its result told in a popup: load_game's result, or 1 where the
 /// player cancels.
 pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
-	let mut dialog = FileDialog::new();
+	let mut dialog = FileBox::new();
 	let mut chosen = FixedString::<PATH_SIZE>::new();
 	cx.ui.file_window_open(cx.gs, cx.es);
 	let mut popup = RulesPopup::new(&mut cx.rules(), PopupKind::Shared);
@@ -274,7 +274,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 			prefs::write_string(cx.gs, STR_LATEST_SAVE, latest);
 		}
 		folder_before = cx.gs.saved_search_folder.view().to_vec();
-		if is_multiplayer(cx.gs) && cx.gs.mp_object.running == 0 {
+		if is_multiplayer(cx.gs) && cx.gs.mp_peer.running == 0 {
 			cx.ui.net.mp_setup.load_path.assign(&name);
 			cx.ui.send_session_setup(cx.gs, cx.es);
 			if let Some(path) = path.as_deref_mut() {
@@ -336,7 +336,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 			cx.ui.end_busy(cx.gs, cx.es);
 			flush_paint_messages(cx);
 		}
-		map_music_next_track(&mut cx.rules());
+		update_build_music(&mut cx.rules());
 	}
 	flush_paint_messages(cx);
 	cx.ui.file_window_close(cx.gs, cx.es, FileWindowEnd::Loaded);

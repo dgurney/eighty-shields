@@ -1,24 +1,26 @@
-//! What a unit command does (MainScreen::issue_command) and the upgrade
+//! What a unit command does (Console::issue_command) and the upgrade
 //! of all the screen player's units of a type.
 
 use civ3_base::literals::source as literals;
+use civ3_engine::animation::Animation;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::biq::worker_job::TerraformImprovement;
 use civ3_game::interface::{Network, Popup as RulesPopup};
 use civ3_game::map::map::city_at;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_unit, map, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
 use crate::dispatch;
 use crate::main::main_screen::frame_popup;
-use crate::main_screen::MainScreen;
-use crate::popup::Popup;
+use crate::main_screen::Console;
+use crate::popup::BasePopup;
 use crate::state::UiCx;
 
-/// MainScreen::mode values for tile-targeting commands.
+/// Console::mode values for tile-targeting commands.
 const GOTO_MODE: i32 = 1;
 const AIRDROP_MODE: i32 = 4;
 const BOMBARD_MODE: i32 = 6;
@@ -26,65 +28,60 @@ const AIRLIFT_MODE: i32 = 8;
 const GROUP_GOTO_MODE: i32 = 0x12;
 const TELEPORT_MODE: i32 = 0x16;
 
-/// Worker job parameters: job index, Unit::State, and Animation::Kind (0 =
-/// none).
+/// Building a railroad requests ROAD immediately. Building a road leaves
+/// the current animation alone.
 #[derive(Clone, Copy)]
 struct Job {
 	job: i32,
-	state: i32,
 	animation: i32,
 }
 
-// Worker jobs by UnitType::worker_actions bit.
+impl Job {
+	const fn orders(self) -> i32 {
+		Unit::orders_for_job(self.job)
+	}
+}
+
 const ROAD: Job = Job {
-	job: 3,
-	state: 5,
-	animation: 0,
+	job: TerraformImprovement::ROAD,
+	animation: Animation::BLANK,
 };
 const RAILROAD: Job = Job {
-	job: 4,
-	state: 6,
-	animation: 0xd,
+	job: TerraformImprovement::RAILROAD,
+	animation: Animation::ROAD,
 };
 const FORTRESS: Job = Job {
-	job: 2,
-	state: 4,
-	animation: 0,
+	job: TerraformImprovement::FORTRESS,
+	animation: Animation::BLANK,
 };
 const BARRICADE: Job = Job {
-	job: 0xc,
-	state: 0xe,
-	animation: 0,
+	job: TerraformImprovement::BARRICADE,
+	animation: Animation::BLANK,
 };
 const MINE: Job = Job {
-	job: 0,
-	state: 2,
-	animation: 0xe,
+	job: TerraformImprovement::MINE,
+	animation: Animation::MINE,
 };
 const CLEAR_FOREST: Job = Job {
-	job: 6,
-	state: 8,
-	animation: 0x11,
+	job: TerraformImprovement::CLEAR_FOREST,
+	animation: Animation::FOREST,
 };
-const CLEAR_JUNGLE: Job = Job {
-	job: 7,
-	state: 9,
-	animation: 0x10,
+const CLEAR_WETLANDS: Job = Job {
+	job: TerraformImprovement::CLEAR_WETLANDS,
+	animation: Animation::JUNGLE,
 };
 const PLANT_FOREST: Job = Job {
-	job: 5,
-	state: 7,
-	animation: 0,
+	job: TerraformImprovement::PLANT_FOREST,
+	animation: Animation::BLANK,
 };
 const CLEAR_POLLUTION: Job = Job {
-	job: 8,
-	state: 0xa,
-	animation: 0,
+	job: TerraformImprovement::CLEAR_DAMAGE,
+	animation: Animation::BLANK,
 };
 
 const NONE: u32 = 0xffff_ffff;
 
-impl MainScreen {
+impl Console {
 	/// What the unit command `command` does for `u`, or for none the
 	/// selected unit (0x004daa70, C3X's Main_Screen_Form_issue_command):
 	/// nothing in a network game for a unit whose 0x248 names one or that a
@@ -97,80 +94,78 @@ impl MainScreen {
 		let selected = cx
 			.ui
 			.windows
-			.part::<MainScreen>(id)
+			.part::<Console>(id)
 			.current_unit_holder
 			.current_unit;
 		let Some(u) = u.or(selected) else {
 			return 1;
 		};
 		if is_multiplayer(cx.gs) {
-			let opponent = cx.gs.units[u].opponent;
+			let opponent = cx.gs.units[u].battle.enemy_id;
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			if find_unit(cx.gs, opponent).is_some()
-				|| cx.ui.check_current_combat(cx.gs, cx.es, x, y)
+				|| cx.ui.check_for_battles_in_tile(cx.gs, cx.es, x, y)
 			{
 				return 0;
 			}
 		}
-		if !Unit::can_perform_command(&mut cx.rules(), u, command) {
+		if !Unit::can_perform_action(&mut cx.rules(), u, command) {
 			return 0;
 		}
-		let can = |cx: &mut UiCx<'_>, command: u32| {
-			Unit::can_perform_command(&mut cx.rules(), u, command)
-		};
-		let mine_screen = |cx: &UiCx<'_>| {
-			cx.gs.units[u].owner == cx.ui.windows.part::<MainScreen>(id).screen_player
-		};
-		let set_mode = |cx: &mut UiCx<'_>, mode: i32| MainScreen::set_mode(cx, id, mode, -1);
+		let can =
+			|cx: &mut UiCx<'_>, command: u32| Unit::can_perform_action(&mut cx.rules(), u, command);
+		let mine_screen =
+			|cx: &UiCx<'_>| cx.gs.units[u].owner == cx.ui.windows.part::<Console>(id).screen_player;
+		let set_mode = |cx: &mut UiCx<'_>, mode: i32| Console::set_mode(cx, id, mode, -1);
 		let job = |cx: &mut UiCx<'_>, j: Job| {
 			let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
-			Player::can_do_worker_job(&mut cx.rules(), owner, j.job, x, y, true)
+			Leader::can_terraform(&mut cx.rules(), owner, j.job, x, y, true)
 		};
 		let begin = |cx: &mut UiCx<'_>, j: Job| {
 			let shown = cx
 				.ui
 				.windows
-				.part::<MainScreen>(id)
+				.part::<Console>(id)
 				.unit_on_screen(cx.gs, u, 0, 0);
 			let a = &mut cx.gs.units[u].animation;
-			if j.animation != 0 && shown && a.holds_art != 0 {
-				a.queued_kind = j.animation;
-				a.direction = a.playing_direction;
+			if j.animation != Animation::BLANK && shown && a.holds_art != 0 {
+				a.status.set_required_animation(j.animation);
+				a.status.required_direction = a.status.current_direction;
 			}
-			Unit::set_state(&mut cx.rules(), u, j.state);
+			Unit::set_orders(&mut cx.rules(), u, j.orders());
 		};
 		match command >> 28 {
-			UnitType::ORDERS => match command {
+			UnitPrototype::ORDERS => match command {
 				1 => {
 					Unit::skip_turn(cx.gs, u);
 					1
 				}
 				2 => {
 					if !is_multiplayer(cx.gs) {
-						MainScreen::select_unit(cx, id, None, 0);
+						Console::set_active_unit(cx, id, None, 0);
 					}
 					1
 				}
 				4 => {
-					MainScreen::fortify(cx, id, u);
+					Console::fortify(cx, id, u);
 					1
 				}
 				8 => {
-					if is_multiplayer(cx.gs) || MainScreen::confirm_disband(cx, id, u) != 0 {
+					if is_multiplayer(cx.gs) || Console::confirm_disband(cx, id, u) != 0 {
 						Unit::disband(&mut cx.rules(), u);
 					}
 					1
 				}
 				0x10 => {
 					// Reset pathfinder cache so goto searches fresh.
-					let net = &mut cx.gs.trade_net;
+					let net = &mut cx.gs.path_manager;
 					net.key_x = -1;
 					net.key_y = -1;
 					net.key_unit = None;
 					net.key_player = -1;
 					net.key_flags = 0;
 					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					let s = cx.ui.windows.part_mut::<MainScreen>(id);
+					let s = cx.ui.windows.part_mut::<Console>(id);
 					s.drag = [x, y, x, y];
 					let mode = if s.joining != 0 {
 						GROUP_GOTO_MODE
@@ -179,47 +174,46 @@ impl MainScreen {
 					};
 					s.dragging = 1;
 					set_mode(cx, mode);
-					let s = cx.ui.windows.part_mut::<MainScreen>(id);
+					let s = cx.ui.windows.part_mut::<Console>(id);
 					s.goto_shown =
 						u8::from(s.current_unit_holder.current_unit.is_some() && s.mode == mode);
 					1
 				}
 				0x20 => {
-					Unit::set_state(&mut cx.rules(), u, Unit::EXPLORE);
+					Unit::set_orders(&mut cx.rules(), u, Unit::EXPLORE);
 					1
 				}
 				0x40 => {
-					// Sentry: set status bit 7, then fortify.
-					cx.gs.units[u].status |= 0x80;
-					MainScreen::issue_command(cx, id, 4, Some(u));
+					cx.gs.units[u].status |= Unit::SENTRY_ANY;
+					Console::issue_command(cx, id, 4, Some(u));
 					1
 				}
 				_ => 0,
 			},
-			UnitType::SPECIAL_ACTIONS => match command {
-				0x10000001 => {
-					MainScreen::load(cx, u);
+			UnitPrototype::SPECIAL_ACTIONS => match command {
+				UnitPrototype::LOAD_ACTION => {
+					Console::load(cx, u);
 					1
 				}
-				0x10000002 => {
+				UnitPrototype::UNLOAD_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
 					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					Unit::disembark_passengers(&mut cx.rules(), u, x, y);
+					Unit::unload_transport(&mut cx.rules(), u, x, y);
 					if mine_screen(cx) {
-						let gui = cx.ui.main_gui();
-						dispatch::refresh(cx, gui);
+						let gui = cx.ui.game_interface();
+						dispatch::redraw(cx, gui);
 					}
 					1
 				}
-				0x10000004 => {
+				UnitPrototype::AIRLIFT_ACTION => {
 					if can(cx, command) {
 						set_mode(cx, AIRLIFT_MODE);
 					}
 					1
 				}
-				0x10000008 => {
+				UnitPrototype::PILLAGE_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
@@ -230,41 +224,41 @@ impl MainScreen {
 					}
 					1
 				}
-				0x10000010 => {
+				UnitPrototype::BOMBARD_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
-					if Unit::has_ability(cx.gs, u, 0x14) {
+					if Unit::has_ability(cx.gs, u, UnitPrototype::INFINITE_BOMBARD_RANGE as i32) {
 						set_mode(cx, BOMBARD_MODE);
 					} else {
 						let range = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_range;
 						let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						MainScreen::set_mode_range(cx, id, BOMBARD_MODE, range, x, y);
+						Console::set_mode_range(cx, id, BOMBARD_MODE, range, x, y);
 					}
 					1
 				}
-				0x10000020 => {
+				UnitPrototype::AIRDROP_ACTION => {
 					if can(cx, command) {
 						let range =
 							scenario::unit_type(cx.gs, cx.gs.units[u].r#type).operational_range;
 						let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-						MainScreen::set_mode_range(cx, id, AIRDROP_MODE, range, x, y);
+						Console::set_mode_range(cx, id, AIRDROP_MODE, range, x, y);
 					}
 					1
 				}
-				0x10000040 => {
+				UnitPrototype::BUILD_ARMY_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
-					let army = Unit::form_army(&mut cx.rules(), u);
+					let army = Unit::create_army(&mut cx.rules(), u);
 					if let Some(army) = army
 						&& cx.gs.units[u].owner == cx.ui.screen_player()
 					{
-						MainScreen::select_unit(cx, id, Some(army), 0);
+						Console::set_active_unit(cx, id, Some(army), 0);
 					}
 					1
 				}
-				0x10000080 => {
+				UnitPrototype::HURRY_PRODUCTION_ACTION => {
 					if can(cx, command)
 						&& city_at(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y).is_some()
 					{
@@ -272,13 +266,13 @@ impl MainScreen {
 					}
 					1
 				}
-				0x10000100 => {
+				UnitPrototype::UPGRADE_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
 					if mine_screen(cx)
 						&& !is_multiplayer(cx.gs)
-						&& MainScreen::confirm_upgrade(cx, u) == 0
+						&& Console::confirm_upgrade(cx, u) == 0
 					{
 						return 1;
 					}
@@ -289,66 +283,67 @@ impl MainScreen {
 						&& cx.ui.screen_player() == cx.gs.units[upgraded].owner
 						&& !is_multiplayer(cx.gs)
 					{
-						MainScreen::select_unit(cx, id, Some(upgraded), 0);
+						Console::set_active_unit(cx, id, Some(upgraded), 0);
 					}
 					1
 				}
-				0x10000200 => {
+				UnitPrototype::RESCUE_CAPTIVE_ACTION => {
 					if can(cx, command) {
-						Unit::rescue_captive(&mut cx.rules(), u);
+						Unit::capture_flag(&mut cx.rules(), u);
 					}
 					1
 				}
-				0x10008000 => {
+				UnitPrototype::TELEPORT_ACTION => {
 					if can(cx, command) {
 						set_mode(cx, TELEPORT_MODE);
 					}
 					1
 				}
-				0x10100000 => {
+				UnitPrototype::SACRIFICE_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
-					if is_multiplayer(cx.gs) || MainScreen::confirm_sacrifice(cx, id, u) {
-						Unit::sacrifice(&mut cx.rules(), u);
+					if is_multiplayer(cx.gs) || Console::confirm_sacrifice(cx, id, u) {
+						Unit::sacrifice_myself(&mut cx.rules(), u);
 					}
 					1
 				}
-				0x10200000 => {
+				UnitPrototype::SCIENTIFIC_GOLDEN_AGE_ACTION => {
 					if can(cx, command) {
-						Unit::start_science_age(&mut cx.rules(), u);
+						Unit::increase_science(&mut cx.rules(), u);
 					}
 					1
 				}
 				_ => 0,
 			},
-			UnitType::WORKER_ACTIONS => match command {
-				0x20000001 => {
+			UnitPrototype::WORKER_ACTIONS => match command {
+				UnitPrototype::BUILD_COLONY_ACTION => {
 					let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 					if can(cx, command)
-						&& civ3_game::map::Map::colony_blocked(cx.gs, x, y, owner) == 0
+						&& civ3_game::map::Civ3World::colony_blocked(cx.gs, x, y, owner) == 0
 					{
 						Unit::build_colony(&mut cx.rules(), u);
 					}
 					1
 				}
-				0x20000002 => {
+				UnitPrototype::BUILD_CITY_ACTION => {
 					let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 					if can(cx, command)
-						&& civ3_game::map::Map::city_site_blocked(cx.gs, x, y, owner, true) == 0
+						&& civ3_game::map::Civ3World::city_site_blocked(cx.gs, x, y, owner, true)
+							== 0
 						&& (is_multiplayer(cx.gs) || {
 							let territory =
 								i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].territory());
-							Unit::confirm_war(&mut cx.rules(), u, territory, true)
+							Unit::act_of_aggression(&mut cx.rules(), u, territory, true)
 						}) {
 						if mine_screen(cx) {
-							civ3_game::audio_policy::map_music_next_track(&mut cx.rules());
+							civ3_game::audio_policy::update_build_music(&mut cx.rules());
 						}
-						MainScreen::found_city(cx, id);
+						Console::found_city(cx, id);
 					}
 					// Every attempt at founding a city counts toward tutorial
 					// achievements.
-					if mine_screen(cx) && !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
+					if mine_screen(cx) && !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
 						cx.gs.tutorial.given[5] += 1;
 					}
 					1
@@ -357,7 +352,7 @@ impl MainScreen {
 					if can(cx, command) && job(cx, ROAD) {
 						begin(cx, ROAD);
 						if mine_screen(cx) {
-							civ3_game::audio_policy::map_music_next_track(&mut cx.rules());
+							civ3_game::audio_policy::update_build_music(&mut cx.rules());
 						}
 					}
 					1
@@ -371,10 +366,10 @@ impl MainScreen {
 				0x20000010 => {
 					if can(cx, command) {
 						if job(cx, FORTRESS) {
-							Unit::set_state(&mut cx.rules(), u, FORTRESS.state);
+							Unit::set_orders(&mut cx.rules(), u, FORTRESS.orders());
 						}
 					} else if can(cx, 0x20010000) && job(cx, BARRICADE) {
-						Unit::set_state(&mut cx.rules(), u, BARRICADE.state);
+						Unit::set_orders(&mut cx.rules(), u, BARRICADE.orders());
 					}
 					1
 				}
@@ -385,7 +380,7 @@ impl MainScreen {
 					1
 				}
 				0x20000040 => {
-					MainScreen::irrigate(cx, id, u);
+					Console::irrigate(cx, id, u);
 					1
 				}
 				0x20000080 => {
@@ -395,97 +390,97 @@ impl MainScreen {
 					1
 				}
 				0x20000100 => {
-					if can(cx, command) && job(cx, CLEAR_JUNGLE) {
-						begin(cx, CLEAR_JUNGLE);
+					if can(cx, command) && job(cx, CLEAR_WETLANDS) {
+						begin(cx, CLEAR_WETLANDS);
 					}
 					1
 				}
 				0x20000200 => {
 					if can(cx, command) && job(cx, PLANT_FOREST) {
-						Unit::set_state(&mut cx.rules(), u, PLANT_FOREST.state);
+						Unit::set_orders(&mut cx.rules(), u, PLANT_FOREST.orders());
 					}
 					1
 				}
 				0x20000400 => {
 					if can(cx, command) && job(cx, CLEAR_POLLUTION) {
-						Unit::set_state(&mut cx.rules(), u, CLEAR_POLLUTION.state);
+						Unit::set_orders(&mut cx.rules(), u, CLEAR_POLLUTION.orders());
 					}
 					1
 				}
 				0x20000800 => {
-					MainScreen::automate(cx, u);
+					Console::automate(cx, u);
 					1
 				}
-				0x20001000 => {
-					MainScreen::join_city(cx, u);
+				UnitPrototype::JOIN_CITY_ACTION => {
+					Console::join_city(cx, u);
 					1
 				}
 				0x20002000 => {
-					MainScreen::build_airfield(cx, u);
+					Console::build_airfield(cx, u);
 					1
 				}
 				0x20004000 => {
-					MainScreen::build_radar_tower(cx, u);
+					Console::build_radar_tower(cx, u);
 					1
 				}
 				0x20008000 => {
-					MainScreen::build_outpost(cx, u);
+					Console::build_outpost(cx, u);
 					1
 				}
 				0x20010000 => {
-					MainScreen::build_barricade(cx, u);
+					Console::build_barricade(cx, u);
 					1
 				}
 				_ => 0,
 			},
-			UnitType::AIR_MISSIONS => match command {
-				0x30000001 => {
-					MainScreen::bombing(cx, id, u);
+			UnitPrototype::AIR_MISSIONS => match command {
+				UnitPrototype::BOMBING_MISSION => {
+					Console::bombing(cx, id, u);
 					1
 				}
-				0x30000002 => {
-					MainScreen::recon(cx, id, u);
+				UnitPrototype::RECON_MISSION => {
+					Console::recon(cx, id, u);
 					1
 				}
-				0x30000004 => {
-					MainScreen::intercept(cx, u);
+				UnitPrototype::AIR_SUPERIORITY_MISSION => {
+					Console::intercept(cx, u);
 					1
 				}
-				0x30000008 => {
-					MainScreen::rebase(cx, id, u);
+				UnitPrototype::REBASE_MISSION => {
+					Console::rebase(cx, id, u);
 					1
 				}
-				0x30000010 => {
-					MainScreen::precision_strike(cx, id, u);
+				UnitPrototype::PRECISION_STRIKE_MISSION => {
+					Console::precision_strike(cx, id, u);
 					1
 				}
 				_ => 0,
 			},
-			UnitType::ACTIONS_MIX => {
+			UnitPrototype::ACTIONS_MIX => {
 				let order: fn(&mut UiCx<'_>, WindowId, UnitRef) = match command {
-					0x40000001 => MainScreen::sentry_wait,
-					0x40000002 => MainScreen::auto_bombard,
+					UnitPrototype::SENTRY_ENEMY_ONLY_ACTION => Console::sentry_enemy_only,
+					0x40000002 => Console::auto_bombard,
 					0x40000004 => {
 						// Build colony at target tile (mode 0x13).
 						if can(cx, command) {
-							MainScreen::job_to_tile(cx, id, Some(u), 0x13);
+							Console::road_or_colony_to(cx, id, Some(u), Unit::COLONY);
 						}
 						return 1;
 					}
-					0x40000008 => MainScreen::road_to_tile,
-					0x40000010 => MainScreen::railroad_to_tile,
-					0x40000020 => MainScreen::auto_trade_routes,
-					0x40000040 => MainScreen::auto_irrigate,
-					0x40000080 => MainScreen::auto_clear_forest,
-					0x40000100 => MainScreen::auto_clear_swamp,
-					0x40000200 => MainScreen::auto_clear_pollution,
-					0x40000400 => MainScreen::auto_city_actions,
-					0x40000800 => MainScreen::auto_save_tiles,
-					0x40001000 => MainScreen::auto_air_bombard,
-					0x40002000 => MainScreen::auto_precision_strike,
-					0x40004000 => MainScreen::auto_save_city_tiles,
-					0x40008000 => MainScreen::go_to_city,
-					0x40010000 => MainScreen::rename_unit,
+					0x40000008 => Console::road_to_tile,
+					0x40000010 => Console::railroad_to_tile,
+					0x40000020 => Console::auto_build_trade_network,
+					0x40000040 => Console::auto_irrigate_city,
+					0x40000080 => Console::auto_clear_forest,
+					0x40000100 => Console::auto_clear_jungle,
+					0x40000200 => Console::auto_clear_pollution,
+					0x40000400 => Console::automate_this_city_only,
+					0x40000800 => Console::automate_no_altering,
+					0x40001000 => Console::auto_air_bombard,
+					0x40002000 => Console::auto_precision_strike,
+					0x40004000 => Console::automate_no_altering_this_city_only,
+					0x40008000 => Console::go_to_city,
+					0x40010000 => Console::rename_unit,
 					_ => return 0,
 				};
 				order(cx, id, u);
@@ -510,11 +505,11 @@ impl MainScreen {
 		let each = |cx: &mut UiCx<'_>, f: &mut dyn FnMut(&mut UiCx<'_>, UnitRef)| {
 			let mut unit_id = 0;
 			while unit_id <= cx.gs.unit_list.last {
-				let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
+				let screen_player = cx.ui.windows.part::<Console>(id).screen_player;
 				if let Some(u) = find_unit(cx.gs, unit_id)
 					&& cx.gs.units[u].owner == screen_player
 					&& cx.gs.units[u].r#type == r#type
-					&& Unit::can_perform_command(&mut cx.rules(), u, 0x10000100)
+					&& Unit::can_perform_action(&mut cx.rules(), u, UnitPrototype::UPGRADE_ACTION)
 				{
 					f(cx, u);
 				}
@@ -529,13 +524,13 @@ impl MainScreen {
 		});
 		let tell = |cx: &mut UiCx<'_>, key: &[u8]| {
 			let flags = if is_multiplayer(cx.gs) {
-				RulesPopup::NOT_NOW
+				RulesPopup::NONBLOCKING
 			} else {
 				0
 			};
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(cx, form, &script, key, NONE as i32, None, flags, None);
-			Popup::show(cx, form, 0, None);
+			BasePopup::form_set_text(cx, form, &script, key, NONE as i32, None, flags, None);
+			BasePopup::exec(cx, form, 0, None);
 		};
 		let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 		if count == 0 {
@@ -543,7 +538,7 @@ impl MainScreen {
 			tell(cx, literals::STR_NO_UNITS_TO_UPGRADE_ALL);
 			return;
 		}
-		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let screen_player = cx.ui.windows.part::<Console>(id).screen_player;
 		let owner = &cx.gs.players[screen_player as usize];
 		if cost as i32 > owner.gold_rest + owner.gold_key {
 			text_param_int(cx.es, 0, cost as i32);
@@ -555,7 +550,7 @@ impl MainScreen {
 			text_param_int(cx.es, 0, count);
 			text_param_int(cx.es, 1, cost as i32);
 			let script = cx.ui.script_path.view().to_vec();
-			dispatch::set_script_text(
+			dispatch::start_popup(
 				cx,
 				popup,
 				&script,
@@ -565,17 +560,17 @@ impl MainScreen {
 				0,
 				None,
 			);
-			if Popup::show(cx, popup, 0, None) == 0 {
+			if BasePopup::exec(cx, popup, 0, None) == 0 {
 				each(cx, &mut |cx, u| {
 					let selected = cx
 						.ui
 						.windows
-						.part::<MainScreen>(id)
+						.part::<Console>(id)
 						.current_unit_holder
 						.current_unit;
 					if Some(u) == selected && !is_multiplayer(cx.gs) {
 						let upgraded = Unit::upgrade(&mut cx.rules(), u, false);
-						MainScreen::select_unit(cx, id, upgraded, 0);
+						Console::set_active_unit(cx, id, upgraded, 0);
 					} else {
 						Unit::upgrade(&mut cx.rules(), u, false);
 					}

@@ -1,11 +1,11 @@
-//! The advisors' words on their screens (AdvisorWords::advice's,
+//! The advisors' words on their screens (AdvisorAi::next_message's,
 //! `crate::advisors::advisors`): each advisor's next word by its count of
 //! words said, from the script's sections, with the parameters its
 //! screen's helpers set.
 
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_game::game::clamp_int;
-use civ3_game::player::{Espionage, Player};
+use civ3_game::player::{Espionage, Leader};
 use civ3_game::state::{GameState, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
@@ -15,7 +15,7 @@ use crate::advisor_military::MilitaryAdvisor;
 use crate::advisor_trade::TradeAdvisor;
 use crate::advisors::advisor_base::screen_player;
 use crate::advisors::advisors::{advisor_say_script, advisor_say_skipping};
-use crate::advisors::{AdvisorWords, WordAt};
+use crate::advisors::{AdvisorAi, AdvisorMessageAt};
 use crate::state::UiCx;
 
 mod source_literals {
@@ -53,9 +53,9 @@ mod source_literals {
 use source_literals::*;
 
 /// A section said, its lines' conditions walked; whether it opened. The
-/// line's parse position and AdvisorsForm::evaluate's two results are the
+/// line's parse position and AdvisorWindow::evaluate's two results are the
 /// function's frame's.
-fn say(cx: &mut UiCx<'_>, name: &[u8], text: WordAt) -> bool {
+fn say(cx: &mut UiCx<'_>, name: &[u8], text: AdvisorMessageAt) -> bool {
 	let mut line = Vec::new();
 	let mut value = 0;
 	let mut other = 0;
@@ -68,7 +68,7 @@ fn param_text(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
 
 /// Whether a player's id is among the game's players.
 fn in_game(gs: &GameState, p: usize) -> bool {
-	gs.game.player_bits & civ3_base::x86::bit(gs.players[p].id) != 0
+	gs.game.active_players & civ3_base::x86::bit(gs.players[p].id) != 0
 }
 
 /// A unit's weight in the military advisor's rank: its attack by its hit
@@ -85,7 +85,7 @@ fn military_weight(gs: &mut GameState, u: UnitRef) -> i32 {
 	attack * hp * 3 + bombard + fortified * 2
 }
 
-impl AdvisorWords {
+impl AdvisorAi {
 	/// The domestic advisor's word (0x004292f0), by its count: 0 the
 	/// player's rank (DOMESTICADVICERANK), not where a city of the domestic
 	/// advisor's list has its word; 1 that city's growth
@@ -93,18 +93,18 @@ impl AdvisorWords {
 	/// its lines skipped as script_line_skip says); 3 the anarchy's turns
 	/// left (DOMESTICADVICEANARCHY). Whether a word was said: the rank's
 	/// where the section is missing too.
-	pub fn domestic_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
+	pub fn parse_domestic_message(cx: &mut UiCx<'_>, text: AdvisorMessageAt) -> bool {
 		let domestic = cx.ui.domestic_advisor.id;
-		match cx.ui.advisor_words.said[0] {
+		match cx.ui.advisor_ai.message_index[0] {
 			0 => {
-				if DomesticAdvisor::city_advice(cx, domestic) {
+				if DomesticAdvisor::city_size_advice(cx, domestic) {
 					return false;
 				}
 				say(cx, STR_DOMESTICADVICERANK, text);
 				true
 			}
 			1 => {
-				let city = DomesticAdvisor::city_advice(cx, domestic);
+				let city = DomesticAdvisor::city_size_advice(cx, domestic);
 				if city {
 					say(cx, STR_DOMESTICADVICECITYSIZE, text);
 				}
@@ -137,7 +137,7 @@ impl AdvisorWords {
 	/// (TRADEADVICEWEHAVENOTHING), each where its helper finds one; 5 always
 	/// TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
 	/// Whether a word was said.
-	pub fn trade_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
+	pub fn parse_trade_message(cx: &mut UiCx<'_>, text: AdvisorMessageAt) -> bool {
 		let _trade = cx.ui.trade_advisor.id;
 		let word = |cx: &mut UiCx<'_>, found: bool, name: &[u8]| {
 			if found {
@@ -145,13 +145,13 @@ impl AdvisorWords {
 			}
 			found
 		};
-		match cx.ui.advisor_words.said[1] {
+		match cx.ui.advisor_ai.message_index[1] {
 			1 => {
-				let found = TradeAdvisor::more_advice(cx);
+				let found = TradeAdvisor::more_resource(cx);
 				word(cx, found, STR_TRADEADVICEMORE)
 			}
 			2 => {
-				let found = TradeAdvisor::route_advice(cx);
+				let found = TradeAdvisor::establish_route(cx);
 				word(cx, found, STR_TRADEADVICEROUTE)
 			}
 			3 => {
@@ -175,14 +175,14 @@ impl AdvisorWords {
 	/// civilization's culture compares (CULTURALADVICEOPINION), 4 a wonder
 	/// (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
 	/// arts (CULTURALADVICEARTS). Whether a word was said.
-	pub fn culture_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
+	pub fn parse_cultural_message(cx: &mut UiCx<'_>, text: AdvisorMessageAt) -> bool {
 		let word = |cx: &mut UiCx<'_>, found: bool, name: &[u8]| {
 			if found {
 				say(cx, name, text);
 			}
 			found
 		};
-		match cx.ui.advisor_words.said[4] {
+		match cx.ui.advisor_ai.message_index[4] {
 			2 => {
 				let found = CultureAdvisor::improvement_advice(cx);
 				word(cx, found, STR_CULTURALADVICEIMPROVEMENT)
@@ -212,13 +212,13 @@ impl AdvisorWords {
 	/// 2 where it researches nothing, the tech it would choose
 	/// (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
 	/// said: the ranks' where their section is missing too.
-	pub fn science_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
+	pub fn parse_science_message(cx: &mut UiCx<'_>, text: AdvisorMessageAt) -> bool {
 		let me = screen_player(cx) as usize;
 		let skipping = |cx: &mut UiCx<'_>, name: &[u8]| {
 			advisor_say_skipping(cx, name, text);
 			true
 		};
-		match cx.ui.advisor_words.said[5] {
+		match cx.ui.advisor_ai.message_index[5] {
 			0 => {
 				let (mut ahead, mut behind) = (0, 0);
 				for p in 1..32 {
@@ -226,7 +226,7 @@ impl AdvisorWords {
 						continue;
 					}
 					let mine = &cx.gs.players[me];
-					if mine.contact[p] & Player::HAS_CONTACT == 0 {
+					if mine.contact[p] & Leader::HAS_CONTACT == 0 {
 						continue;
 					}
 					if mine.tech_count < cx.gs.players[p].tech_count {
@@ -257,7 +257,7 @@ impl AdvisorWords {
 				if cx.gs.players[me].research != -1 {
 					return false;
 				}
-				let tech = Player::choose_research(cx.gs, me as i32, false);
+				let tech = Leader::ai_choose_new_tech(cx.gs, me as i32, false);
 				if tech == -1 || tech == cx.gs.scenario.tech_count {
 					return false;
 				}
@@ -283,14 +283,14 @@ impl AdvisorWords {
 	/// in the game it has met has a capital and none of its spies
 	/// (MILITARYADVICEMOLE). Whether a word was said: where its section is
 	/// missing too.
-	pub fn military_advice(cx: &mut UiCx<'_>, text: WordAt) -> bool {
+	pub fn parse_military_message(cx: &mut UiCx<'_>, text: AdvisorMessageAt) -> bool {
 		let me = screen_player(cx);
 		let military = cx.ui.military_advisor.id;
 		let skipping = |cx: &mut UiCx<'_>, name: &[u8]| {
 			advisor_say_skipping(cx, name, text);
 			true
 		};
-		match cx.ui.advisor_words.said[2] {
+		match cx.ui.advisor_ai.message_index[2] {
 			0 => {
 				let shown = MilitaryAdvisor::player_shown(cx, military);
 				if shown == -1
@@ -323,13 +323,13 @@ impl AdvisorWords {
 			}
 			1 => {
 				let cities = cx.gs.players[me as usize].city_count;
-				if Player::compute_income(cx.gs, me) <= cities {
+				if Leader::net_gold_per_turn(cx.gs, me) <= cities {
 					let government = cx.gs.players[me as usize].government;
-					if Player::units_maintenance(cx.gs, me, government) > 0 {
+					if Leader::unit_support_cost(cx.gs, me, government) > 0 {
 						return skipping(cx, STR_MILITARYADVICESUPPORT_TOO_COSTLY);
 					}
 				}
-				let best = Player::best_unit(cx.gs, me);
+				let best = Leader::ai_best_military_land_unit(cx.gs, me);
 				if best == -1 {
 					return skipping(cx, STR_MILITARYADVICESUPPORT_NOTENOUGHUNITS);
 				}
@@ -338,7 +338,7 @@ impl AdvisorWords {
 				skipping(cx, STR_MILITARYADVICESUPPORT_NOTENOUGHUNITS_BESTUNIT)
 			}
 			2 => {
-				let Some((city, tribe_index)) = Player::city_for_message(cx.gs, me, -1) else {
+				let Some((city, tribe_index)) = Leader::city_for_message(cx.gs, me, -1) else {
 					return false;
 				};
 				// A tribe's name is a city name of the barbarians'
@@ -355,7 +355,7 @@ impl AdvisorWords {
 				skipping(cx, STR_MILITARYADVICEBARBARIANS)
 			}
 			3 => {
-				if Espionage::can_run_mission(cx.gs, me, 1) == 0 {
+				if Espionage::is_available(cx.gs, me, 1) == 0 {
 					return false;
 				}
 				// The ESPN record of the spy's planting (4): whether the spy's
@@ -368,7 +368,7 @@ impl AdvisorWords {
 				let mine = &cx.gs.players[me as usize];
 				let target = (1..32).any(|p| {
 					in_game(cx.gs, p)
-						&& mine.contact[p] & Player::HAS_CONTACT != 0
+						&& mine.contact[p] & Leader::HAS_CONTACT != 0
 						&& mine.spy[p] == 0
 						&& cx.gs.players[p].capital != -1
 				});

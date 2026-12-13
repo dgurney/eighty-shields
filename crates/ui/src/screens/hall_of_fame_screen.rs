@@ -16,26 +16,26 @@ use civ3_base::crt::streams::{at_eof, fopen};
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::state::scenario;
 
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{Art, cut_from, draw_sprite};
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
-use crate::engine::window::window_host::window_set_host;
+use crate::engine::window::window_host::set_main_window;
 use crate::hall_of_fame_screen::{HallOfFame, HallRect, HighScore, HighScoreList, HighScoreRef};
 use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
@@ -83,7 +83,7 @@ const CHECK_LABEL_X: i32 = 0x282;
 const CHECK_LABEL_Y: i32 = 0x67;
 
 /// The colours, RGB555's with a solid colour's top bit: the originals ask
-/// jgl's IsRGB565 (slot 0xb4) before each and compose the 555 values, which
+/// `JGLSys::screen_mask` (slot 0xb4) before each and compose the 555 values, which
 /// it answers for every surface; the last two heads take color_from_rgb's
 /// instead.
 const BLACK: u32 = 0x80000000;
@@ -131,26 +131,26 @@ fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 fn style(cx: &mut UiCx<'_>, id: WindowId, color: u32) {
 	SurfaceAt::Form(id)
 		.get(cx)
-		.set_style0(color, 0xffffffff, 2, 2);
+		.set_text_color(color, 0xffffffff, 2, 2);
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>) {
 	let es: &civ3_engine::state::EngineState = cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
 
-fn font(cx: &UiCx<'_>, size: u32, style_bits: u32) -> Option<DrawingFontRef> {
+fn font(cx: &UiCx<'_>, size: u32, style_bits: u32) -> Option<FontRef> {
 	font_get(cx, size as i32, style_bits as i32)
 }
 
 /// temp_str drawn at (x, y), in the surface's font or in `with`.
 fn draw_temp(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let text = temp(cx);
-	Surface::draw_text(
+	Buffer::draw_text(
 		cx,
 		SurfaceAt::Form(id),
 		&text,
@@ -159,9 +159,9 @@ fn draw_temp(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		text.len() as i32,
 	);
 }
-fn draw_temp_with(cx: &mut UiCx<'_>, id: WindowId, with: Option<DrawingFontRef>, x: i32, y: i32) {
+fn draw_temp_with(cx: &mut UiCx<'_>, id: WindowId, with: Option<FontRef>, x: i32, y: i32) {
 	let text = temp(cx);
-	Surface::draw_text_at(
+	Buffer::draw_text_at(
 		cx,
 		SurfaceAt::Form(id),
 		with,
@@ -173,13 +173,13 @@ fn draw_temp_with(cx: &mut UiCx<'_>, id: WindowId, with: Option<DrawingFontRef>,
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 /// The form closed as its button, its key and its corner close it.
 fn close(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::end_modal(cx, id);
-	dispatch::close(cx, id);
+	dispatch::release_modal(cx, id);
+	dispatch::hide(cx, id);
 }
 
 /// A black form over the whole screen, made before the Hall of Fame's so it
@@ -192,10 +192,10 @@ fn cover_screen(cx: &mut UiCx<'_>) -> Option<WindowId> {
 	if sw == WIDTH && sh == HEIGHT {
 		return None;
 	}
-	let cover = cx.ui.windows.make::<Form>(cx.es).id;
-	Form::construct(cx, cover);
-	let main_screen = cx.ui.main_screen.id;
-	Form::create(
+	let cover = cx.ui.windows.make::<GraphicWindow>(cx.es).id;
+	GraphicWindow::construct(cx, cover);
+	let main_screen = cx.ui.console.id;
+	GraphicWindow::init(
 		cx,
 		cover,
 		0,
@@ -208,13 +208,13 @@ fn cover_screen(cx: &mut UiCx<'_>) -> Option<WindowId> {
 		None,
 		None,
 	);
-	Form::clear(cx, cover, BLACK);
-	window_open(cx, cover, 0);
+	GraphicWindow::fill(cx, cover, BLACK);
+	window_show(cx, cover, 0);
 	Some(cover)
 }
 
 fn sound(cx: &mut UiCx<'_>, effect: u32) {
-	civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), effect);
+	civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), effect);
 }
 
 /// Which of the Hall of Fame's two lists.
@@ -464,7 +464,7 @@ impl HighScoreList {
 	pub fn insert(cx: &mut UiCx<'_>, id: WindowId, at: ListAt, from: &HighScore) {
 		let mut node = HighScore::new();
 		// strcpy of the name. One of 0x100 bytes without a NUL, from an
-		// edited file's name of 0x100 bytes or more (read_scores), runs the
+		// edited file's name of 0x100 bytes or more (read_and_sort_scores), runs the
 		// original's on into the numbers after it to their first zero byte,
 		// and the copies below write them again: the whole field stays.
 		if from.name.size() < FixedString::<0x100>::CAPACITY {
@@ -546,7 +546,11 @@ impl HallOfFame {
 	/// The form's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(HALL_OF_FAME_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(HALL_OF_FAME_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -555,15 +559,15 @@ impl HallOfFame {
 	/// Its constructor, its members': its form, its background and its two
 	/// unused sprites, its button, its lists of scores and its scroll bar.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		HallOfFame::set_class(cx, id);
 		let h = hall(cx, id);
-		let sprites = [h.background.0, h.unused_1e00.0, h.unused_1e2c.0];
+		let sprites = [h.background.0, h.unused_sprites[0].0, h.unused_sprites[1].0];
 		let (button, bar) = (h.button.id, h.scroll_bar.id);
 		for sprite in sprites {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
-		Button::construct(cx, button);
+		FlatButton::construct(cx, button);
 		let h = hall_mut(cx, id);
 		h.scores = HighScoreList::new();
 		h.shown = HighScoreList::new();
@@ -574,35 +578,35 @@ impl HallOfFame {
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		HallOfFame::set_class(cx, id);
 		let h = hall(cx, id);
-		let sprites = [h.background.0, h.unused_1e00.0, h.unused_1e2c.0];
+		let sprites = [h.background.0, h.unused_sprites[0].0, h.unused_sprites[1].0];
 		let (button, bar) = (h.button.id, h.scroll_bar.id);
 		ScrollBar::destruct(cx, bar);
 		HighScoreList::destruct(cx, id, ListAt::Shown);
 		HighScoreList::destruct(cx, id, ListAt::Scores);
-		Button::destruct(cx, button);
+		FlatButton::destruct(cx, button);
 		for sprite in sprites.into_iter().rev() {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 			lent.destruct(cx.es);
 			cx.es.sprites[sprite] = lent;
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The Hall of Fame's set-up: the background, the form made in the
 	/// middle of the screen and shown over the main screen, its labels, its
 	/// button, the boxes of the civilizations' names and of the heads, the
 	/// order by score and the scores read; 1.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let mut surface = Surface::new(cx);
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		let art = Art::resolve(cx, STR_HALL_OF_FAME_BACKGROUND);
-		surface.read_pcx(cx, &art, None, 0, 0x100, 2);
+		surface.load_pcx(cx, &art, None, 0, 0x100, 2);
 		let background = hall(cx, id).background.0;
 		cut_from(cx, background, &surface, 0, 0, WIDTH, HEIGHT, 1, 1);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		let (left, top) = ((sw - WIDTH) / 2, (sh - HEIGHT) / 2);
-		let main_screen = cx.ui.main_screen.id;
-		Form::create(
+		let main_screen = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			left,
@@ -615,10 +619,10 @@ impl HallOfFame {
 			None,
 			None,
 		);
-		window_set_host(cx, Some(id));
-		Window::show(cx, id);
-		window_set_host(cx, Some(main_screen));
-		Window::show(cx, main_screen);
+		set_main_window(cx, Some(id));
+		Window::set_default_focus(cx, id);
+		set_main_window(cx, Some(main_screen));
+		Window::set_default_focus(cx, main_screen);
 		// Becoming the host moved the form to the screen's corner, which is
 		// only its middle on a screen of the form's size.
 		Window::r#move(cx, id, left as u32, top as u32);
@@ -635,7 +639,7 @@ impl HallOfFame {
 			}
 		}
 		reader.close();
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		let h = hall_mut(cx, id);
 		h.all_checked = 0;
 		h.cleared = 0;
@@ -645,8 +649,8 @@ impl HallOfFame {
 			let s = &cx.es.sprites[close_sprites[0]];
 			(s.width, s.height)
 		};
-		Button::create_button(cx, button, None, 0, BUTTON_X, BUTTON_Y, w, ht, Some(id), 0);
-		let b = cx.ui.windows.part_mut::<Button>(button);
+		FlatButton::create_button(cx, button, None, 0, BUTTON_X, BUTTON_Y, w, ht, Some(id), 0);
+		let b = cx.ui.windows.part_mut::<FlatButton>(button);
 		for k in 0..3 {
 			b.images[k] = Some(close_sprites[k]);
 		}
@@ -654,7 +658,7 @@ impl HallOfFame {
 		for k in 0..civilization_count(cx) - 1 {
 			let left = civilization_x(k);
 			let name = scenario::civilization(cx.gs, k + 1).noun(cx.es).to_vec();
-			let right = Surface::text_width(cx, part, Some(&name)) as i32 + left;
+			let right = Buffer::text_width(cx, part, Some(&name)) as i32 + left;
 			// The boxes past the 32 of an edited scenario's records, which
 			// the original writes over the fields after them, are kept
 			// nowhere.
@@ -666,9 +670,9 @@ impl HallOfFame {
 			}
 		}
 		for k in 0..HallOfFame::HEAD_COUNT {
-			let h = Surface::baseline_height(cx, part) as i32;
+			let h = Buffer::baseline_height(cx, part) as i32;
 			let text = label(cx, id, HallOfFame::FIRST_HEAD + k);
-			let w = Surface::text_width(cx, part, Some(&text)) as i32;
+			let w = Buffer::text_width(cx, part, Some(&text)) as i32;
 			let head = &mut hall_mut(cx, id).heads[k as usize];
 			head.left = HEAD_X[k as usize];
 			head.top = HEADS_Y;
@@ -686,7 +690,7 @@ impl HallOfFame {
 		set(&mut h.close_box, 0x2da, 0x16, 0x34c, 0x66);
 		h.column = 0;
 		h.reversed = 0;
-		HallOfFame::read_scores(cx, id);
+		HallOfFame::read_and_sort_scores(cx, id);
 		reader.destruct();
 		surface.destruct(cx);
 		true
@@ -697,25 +701,25 @@ impl HallOfFame {
 	/// larger than the form.
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 		let cover = cover_screen(cx);
-		HallOfFame::set_up(cx, id);
-		window_open(cx, id, 0);
+		HallOfFame::init(cx, id);
+		window_show(cx, id, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		if let Some(cover) = cover {
-			Form::destruct(cx, cover);
+			GraphicWindow::destruct(cx, cover);
 			cx.ui.windows.free(cx.es, cover);
 		}
 	}
 
-	/// `void paint()`, slot 0x58: white, the background, the title and the
+	/// `void on_redraw()`, slot 0x58: white, the background, the title and the
 	/// check box, the civilizations, the table and the button.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 		cx.with_surface(SurfaceAt::Form(id), |calls, surface| {
-			lines.init(civ3_engine::pcx::SurfaceOwner::es(calls), Some(surface));
+			lines.set_draw_surface(civ3_engine::pcx::BufferOwner::es(calls), Some(surface));
 		});
 		cx.es.opengl_renderer = lines;
-		Form::clear(cx, id, WHITE);
+		GraphicWindow::fill(cx, id, WHITE);
 		let background = hall(cx, id).background.0;
 		draw_sprite(cx, background, SurfaceAt::Form(id), 0, 0, None);
 		HallOfFame::draw_title(cx, id);
@@ -723,7 +727,7 @@ impl HallOfFame {
 		HallOfFame::draw_table(cx, id);
 		// The original's tail jump to the button's draw.
 		let button = hall(cx, id).button.id;
-		dispatch::refresh(cx, button);
+		dispatch::redraw(cx, button);
 	}
 
 	/// The title with the check box (checked where all_checked) and its
@@ -742,7 +746,7 @@ impl HallOfFame {
 		};
 		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
+		Buffer::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
 		let check = cx.ui.check_box_sprites[if hall(cx, id).all_checked != 0 { 2 } else { 0 }];
 		draw_sprite(
 			cx,
@@ -834,15 +838,15 @@ impl HallOfFame {
 		s: &HighScore,
 		rank: i32,
 		y: i32,
-		rows_font: Option<DrawingFontRef>,
+		rows_font: Option<FontRef>,
 	) {
 		let gl = &mut cx.es.opengl_renderer;
-		gl.set_opacity(0x80);
+		gl.set_line_alpha(0x80);
 		gl.set_line_width(6);
 		let civ = scenario::civilization(cx.gs, s.race);
-		let colour = civ.civ_color(cx.es, civ.unique_colour);
+		let colour = civ.color(cx.es, civ.unique_colour);
 		let gl = &mut cx.es.opengl_renderer;
-		gl.set_color(colour);
+		gl.set_line_color(colour);
 		for below in [-6, 0, 6, 0xc] {
 			gl.draw_line(0xb2, y + below, 0x34a, y + below);
 		}
@@ -855,7 +859,7 @@ impl HallOfFame {
 		draw_temp_with(cx, id, rows_font, HEAD_X[0], text_y);
 		to_temp(cx, &s.name_text());
 		let text = temp(cx);
-		Surface::draw_wrapped_at(
+		Buffer::draw_wrapped_at(
 			cx,
 			SurfaceAt::Form(id),
 			Some(&text),
@@ -1086,7 +1090,7 @@ impl HallOfFame {
 		if hall(cx, id).close_box.contains(x, y) {
 			sound(cx, 1);
 			close(cx, id);
-			Form::reset_form(cx, id);
+			GraphicWindow::close(cx, id);
 			return;
 		}
 		if !hall(cx, id).check_box.contains(x, y) {
@@ -1106,7 +1110,7 @@ impl HallOfFame {
 	/// The Hall of Fame's lists emptied, and the file's lines read into the
 	/// first, by score, up to the end of the file (which stays open, as the
 	/// original never closes it).
-	pub fn read_scores(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn read_and_sort_scores(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut entry = HighScore::new();
 		let mut name_storage = FixedString::<0x104>::new();
 		let mut race = 0i32;
@@ -1220,7 +1224,7 @@ fn read_score(
 	scan::white_at_end(f);
 }
 
-/// A text drawn at (x, y) in the surface's font (Surface::draw_text): its
+/// A text drawn at (x, y) in the surface's font (Buffer::draw_text): its
 /// result, or x for none.
 pub fn surface_draw_string(
 	cx: &mut UiCx<'_>,
@@ -1233,7 +1237,7 @@ pub fn surface_draw_string(
 		return x as u32;
 	};
 	let length = cstr::len(text) as i32;
-	Surface::draw_text(cx, at, text, x as u32, y as u32, length)
+	Buffer::draw_text(cx, at, text, x as u32, y as u32, length)
 }
 
 /// `from` copied to `to` (cdecl) with the German letters spelt out (ß, ä, ö

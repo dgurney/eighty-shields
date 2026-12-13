@@ -1,4 +1,4 @@
-//! The Great History Book (`crate::history_book::HistoryBook`): its
+//! The Great History Book (`crate::history_book::GreatBooksPopup`): its
 //! texts' and picture's load at each game's start, its start, its showing
 //! and its five pages.
 //!
@@ -12,16 +12,16 @@ use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
 use civ3_engine::files::TextReader;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::city::city_queries::count_bits;
 use civ3_game::engine::dataio::BlockOwner;
-use civ3_game::game::Date;
-use civ3_game::player::Player;
+use civ3_game::game::GameDate;
+use civ3_game::player::Leader;
 
 use crate::art_loader::{Art, cut_from};
-use crate::history_book::{HistoryBook, HistoryRank};
-use crate::popup::Popup;
+use crate::history_book::{GreatBooksPopup, HistoryRank};
+use crate::popup::BasePopup;
 use crate::state::UiCx;
 
 mod source_literals {
@@ -46,12 +46,12 @@ const PICTURE_Y: i32 = 1;
 const PICTURE_WIDTH: i32 = 0x32;
 const PICTURE_HEIGHT: i32 = 0x26;
 
-fn book<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a HistoryBook {
-	cx.ui.windows.part::<HistoryBook>(id)
+fn book<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a GreatBooksPopup {
+	cx.ui.windows.part::<GreatBooksPopup>(id)
 }
 
-fn book_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut HistoryBook {
-	cx.ui.windows.part_mut::<HistoryBook>(id)
+fn book_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GreatBooksPopup {
+	cx.ui.windows.part_mut::<GreatBooksPopup>(id)
 }
 
 /// A line's text copied into a new block (strlen + 1) in its slot, where
@@ -106,7 +106,7 @@ fn draw_entry(cx: &mut UiCx<'_>, id: WindowId, texts: Texts, n: i32) -> i32 {
 /// again where the first answer is within eight, as the original's min
 /// does.
 fn ranked(cx: &UiCx<'_>) -> i32 {
-	let players = || count_bits(cx.gs.game.player_bits) as i32;
+	let players = || count_bits(cx.gs.game.active_players) as i32;
 	if players() - 1 > 8 {
 		return 8;
 	}
@@ -116,7 +116,7 @@ fn ranked(cx: &UiCx<'_>) -> i32 {
 /// A date of the frame brought to the game's turn: its year, 1 for the
 /// year 0.
 fn year_now(cx: &UiCx<'_>) -> i32 {
-	let mut now = Date::new(cx.gs, BlockOwner::Frame, 0);
+	let mut now = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 	now.set_turn(cx.gs, cx.gs.game.turn);
 	if now.year != 0 { now.year } else { 1 }
 }
@@ -136,33 +136,33 @@ fn rank_page(
 	value_of: impl Fn(&mut UiCx<'_>, i32) -> i32,
 ) {
 	let mut ranking = Vec::new();
-	for k in 1..Player::COUNT as i32 {
+	for k in 1..Leader::COUNT as i32 {
 		let p = &cx.gs.players[k as usize];
-		if cx.gs.game.player_bits & 1u32 << (p.id as u32 & 31) == 0 {
+		if cx.gs.game.active_players & 1u32 << (p.id as u32 & 31) == 0 {
 			continue;
 		}
 		let value = value_of(cx, k);
 		ranking.push(HistoryRank { player: k, value });
 	}
-	qsort(&mut ranking, history_book_compare_ranks);
+	qsort(&mut ranking, great_books_compare_ranks);
 	let n = ranking.len().min(8);
 	for i in 0..n {
 		let r = ranking[i];
 		if r.player <= 0 {
 			continue;
 		}
-		let noun = Player::civ_noun(&mut cx.rules(), r.player);
+		let noun = Leader::civ_noun(&mut cx.rules(), r.player);
 		let rank = book(cx, id).ranks[i].clone().unwrap_or_default();
 		let mut text = Vec::with_capacity(noun.len() + rank.len() + 2);
 		text.extend_from_slice(cstr::view(&rank));
 		text.extend_from_slice(STR_SPACE.get());
-		let noun = Player::civ_noun(&mut cx.rules(), r.player);
+		let noun = Leader::civ_noun(&mut cx.rules(), r.player);
 		text.extend_from_slice(cstr::view(&noun));
 		lines[i] = Some(text);
 	}
 }
 
-impl HistoryBook {
+impl GreatBooksPopup {
 	/// Great Books.txt (resolved through the scenario) read where it is not
 	/// the file last read: its three sections into the historians, titles
 	/// and ranks (each line's text a new block, the old one freed). 3 where
@@ -170,7 +170,7 @@ impl HistoryBook {
 	/// HISTORY_RANK, with the historians' and titles' texts freed. Else the
 	/// picture read where its file is not the one last read, and 0.
 	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		reader.init(LINE_SIZE);
 		let result = 'load: {
@@ -180,7 +180,7 @@ impl HistoryBook {
 				if reader.open(cx.es, Some(&text), Some(STR_HISTORIAN)) {
 					break 'load 3;
 				}
-				for k in 0..HistoryBook::HISTORIAN_COUNT as usize {
+				for k in 0..GreatBooksPopup::HISTORIAN_COUNT as usize {
 					take_line(&mut reader, &mut book_mut(cx, id).historians[k].text);
 				}
 				if reader.open(cx.es, Some(&text), Some(STR_BOOK_TITLE)) {
@@ -188,7 +188,7 @@ impl HistoryBook {
 					free_texts(cx, id, Texts::Titles);
 					break 'load 3;
 				}
-				for k in 0..HistoryBook::TITLE_COUNT as usize {
+				for k in 0..GreatBooksPopup::TITLE_COUNT as usize {
 					take_line(&mut reader, &mut book_mut(cx, id).titles[k].text);
 				}
 				if reader.open(cx.es, Some(&text), Some(STR_HISTORY_RANK)) {
@@ -196,7 +196,7 @@ impl HistoryBook {
 					free_texts(cx, id, Texts::Titles);
 					break 'load 3;
 				}
-				for k in 0..HistoryBook::RANK_COUNT as usize {
+				for k in 0..GreatBooksPopup::RANK_COUNT as usize {
 					take_line(&mut reader, &mut book_mut(cx, id).ranks[k]);
 				}
 				reader.close();
@@ -204,7 +204,7 @@ impl HistoryBook {
 			let art = Art::resolve(cx, STR_HISTORY_BOOK_ART);
 			if !same_ignoring_case(cstr::view(&art), book(cx, id).picture_path.view()) {
 				book_mut(cx, id).picture_path.assign(cstr::view(&art));
-				surface.read_pcx(cx, &art, None, 0, 0x100, 2);
+				surface.load_pcx(cx, &art, None, 0, 0x100, 2);
 				let picture = book(cx, id).picture.0;
 				cut_from(
 					cx,
@@ -217,7 +217,7 @@ impl HistoryBook {
 					1,
 					1,
 				);
-				surface.release_surface(cx.es);
+				surface.close(cx.es);
 			}
 			0
 		};
@@ -226,7 +226,7 @@ impl HistoryBook {
 		result
 	}
 
-	/// The years from the book's last showing (HistoryBook::year) to now's
+	/// The years from the book's last showing (GreatBooksPopup::year) to now's
 	/// date's (0 is 1).
 	pub fn years(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 		let year = year_now(cx);
@@ -236,15 +236,15 @@ impl HistoryBook {
 	/// The book of a turn: every 1000 years before the screen player's era
 	/// 2, every 500 from it.
 	pub fn turn(cx: &mut UiCx<'_>, id: WindowId, era: i32) {
-		if era < 2 && HistoryBook::years(cx, id) >= 1000 {
-			HistoryBook::show(cx, id);
+		if era < 2 && GreatBooksPopup::years(cx, id) >= 1000 {
+			GreatBooksPopup::show(cx, id);
 		}
-		if era >= 2 && HistoryBook::years(cx, id) >= 500 {
-			HistoryBook::show(cx, id);
+		if era >= 2 && GreatBooksPopup::years(cx, id) >= 500 {
+			GreatBooksPopup::show(cx, id);
 		}
 	}
 
-	/// At a game's start (game_loop): the year of the turn's date (1 for
+	/// At a game's start (control_game): the year of the turn's date (1 for
 	/// the year 0), from which the book's years count, and the book's start
 	/// bit.
 	pub fn start(cx: &mut UiCx<'_>, id: WindowId) {
@@ -270,9 +270,9 @@ impl HistoryBook {
 			cx,
 			id,
 			Texts::Historians,
-			HistoryBook::HISTORIAN_COUNT as i32,
+			GreatBooksPopup::HISTORIAN_COUNT as i32,
 		);
-		let title = draw_entry(cx, id, Texts::Titles, HistoryBook::TITLE_COUNT as i32);
+		let title = draw_entry(cx, id, Texts::Titles, GreatBooksPopup::TITLE_COUNT as i32);
 		if let Some(text) = book(cx, id).historians[historian as usize].text.clone() {
 			text_param_string(cx.es, 0, &text, NONE, NONE);
 		}
@@ -280,11 +280,11 @@ impl HistoryBook {
 			text_param_string(cx.es, 1, &text, NONE, NONE);
 		}
 		match title {
-			0 => HistoryBook::rank_wealth(cx, id, &mut lines),
-			1 => HistoryBook::rank_power(cx, id, &mut lines),
-			2 => HistoryBook::rank_techs(cx, id, &mut lines),
-			3 => HistoryBook::rank_happiness(cx, id, &mut lines),
-			4 => HistoryBook::rank_cities(cx, id, &mut lines),
+			0 => GreatBooksPopup::rank_wealth(cx, id, &mut lines),
+			1 => GreatBooksPopup::rank_power(cx, id, &mut lines),
+			2 => GreatBooksPopup::rank_techs(cx, id, &mut lines),
+			3 => GreatBooksPopup::rank_happiness(cx, id, &mut lines),
+			4 => GreatBooksPopup::rank_cities(cx, id, &mut lines),
 			_ => {}
 		}
 		let mut shown = 0;
@@ -295,7 +295,7 @@ impl HistoryBook {
 			shown += 1;
 		}
 		let script = Art::resolve(cx, STR_GREAT_BOOKS_SCRIPT);
-		Popup::form_set_text(cx, id, &script, STR_GREAT_HISTORY_BOOK, -1, None, 0, None);
+		BasePopup::form_set_text(cx, id, &script, STR_GREAT_HISTORY_BOOK, -1, None, 0, None);
 		// The script's lines of the ranks past those shown dropped: its
 		// text's ten lines after the title and the book's are the eight
 		// ranks', from the line of the first one not shown. Where the text
@@ -303,20 +303,20 @@ impl HistoryBook {
 		let es: &civ3_engine::state::EngineState = cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Popup>(id)
+			.part_mut::<BasePopup>(id)
 			.texts
 			.seek(es, shown + 2);
 		for _ in 0..8 - shown {
-			let popup = cx.ui.windows.part_mut::<Popup>(id);
+			let popup = cx.ui.windows.part_mut::<BasePopup>(id);
 			if popup.texts.list.first.is_some() {
 				popup.texts.remove_cursor(cx.es);
 			}
 		}
 		let picture = book(cx, id).picture.0;
-		cx.ui.windows.part_mut::<Popup>(id).picture = Some(picture);
+		cx.ui.windows.part_mut::<BasePopup>(id).picture = Some(picture);
 		cx.ui.windows.window_mut(id).title_indent = cx.es.sprites[picture].width;
-		Popup::show(cx, id, 0, None);
-		HistoryBook::free_lines(&mut lines);
+		BasePopup::exec(cx, id, 0, None);
+		GreatBooksPopup::free_lines(&mut lines);
 		let year = year_now(cx);
 		book_mut(cx, id).year = year;
 		0
@@ -331,7 +331,7 @@ impl HistoryBook {
 
 	/// The pages: the civilizations in the game (but the barbarians)
 	/// ranked by the page's measure, by treasury, by power
-	/// (Player::unknown_24), by techs known, by happiness and by cities.
+	/// (Leader::power_rank), by techs known, by happiness and by cities.
 	pub fn rank_wealth(cx: &mut UiCx<'_>, id: WindowId, lines: &mut [Option<Vec<u8>>; 8]) {
 		rank_page(cx, id, lines, |cx, k| {
 			let p = &cx.gs.players[k as usize];
@@ -340,7 +340,7 @@ impl HistoryBook {
 	}
 
 	pub fn rank_power(cx: &mut UiCx<'_>, id: WindowId, lines: &mut [Option<Vec<u8>>; 8]) {
-		rank_page(cx, id, lines, |cx, k| cx.gs.players[k as usize].unknown_24);
+		rank_page(cx, id, lines, |cx, k| cx.gs.players[k as usize].power_rank);
 	}
 
 	pub fn rank_techs(cx: &mut UiCx<'_>, id: WindowId, lines: &mut [Option<Vec<u8>>; 8]) {
@@ -348,7 +348,7 @@ impl HistoryBook {
 	}
 
 	pub fn rank_happiness(cx: &mut UiCx<'_>, id: WindowId, lines: &mut [Option<Vec<u8>>; 8]) {
-		rank_page(cx, id, lines, |cx, k| Player::happiness(cx.gs, k));
+		rank_page(cx, id, lines, |cx, k| Leader::happiness(cx.gs, k));
 	}
 
 	pub fn rank_cities(cx: &mut UiCx<'_>, id: WindowId, lines: &mut [Option<Vec<u8>>; 8]) {
@@ -357,7 +357,7 @@ impl HistoryBook {
 }
 
 /// qsort's order of the ranks (cdecl): the greater value first.
-pub fn history_book_compare_ranks(a: &HistoryRank, b: &HistoryRank) -> i32 {
+pub fn great_books_compare_ranks(a: &HistoryRank, b: &HistoryRank) -> i32 {
 	if a.value > b.value {
 		return -1;
 	}

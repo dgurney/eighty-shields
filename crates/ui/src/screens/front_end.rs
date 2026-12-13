@@ -15,21 +15,22 @@ use civ3_base::literals::source::{
 use civ3_base::text::cstr;
 use civ3_base::x86::ftol;
 use civ3_engine::audio::{SoundDevice, SoundDevicePlace, SoundProxy, sound_open_device};
-use civ3_engine::drawing::DrawingFont;
+use civ3_engine::drawing::Font;
 use civ3_engine::files::{TextReader, text_open, text_read_line};
 use civ3_engine::flc::{ByteAt, Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_fields::text_read_field;
-use civ3_game::audio_policy::{main_menu_music, play_sound_effect};
-use civ3_game::biq::civilization::Civilization;
-use civ3_game::engine::text::text_fields::labels_load;
+use civ3_game::audio_policy::{apply_mixer_volumes, play_civ_sound};
+use civ3_game::biq::civilization::GameRace;
+use civ3_game::engine::text::text_fields::init_new_labels;
+use civ3_game::game::Game;
 use civ3_game::interface::Network;
 use civ3_game::prefs;
-use civ3_game::replay::Replay;
+use civ3_game::replay::ReplaySystem;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario as records;
-use civ3_game::tutorial::Tutorial;
+use civ3_game::tutorial::Civ3Tutorial;
 
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_domestic::DomesticAdvisor;
@@ -37,35 +38,37 @@ use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
 use crate::advisor_trade::TradeAdvisor;
 use crate::art_loader::{Art, copy_from, cut_from, draw_sprite};
-use crate::controls::Button;
-use crate::controls::control_art::popup_load_art;
-use crate::controls::picker::{combo_set_buttons, combo_set_topbar};
+use crate::controls::FlatButton;
+use crate::controls::control_art::load_box_sprites;
+use crate::controls::picker::{
+	combo_set_default_button_sprites, combo_set_default_top_bar_sprites,
+};
 use crate::controls::ui_styles::{font_get, ui_styles_init};
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::credits::Credits;
 use crate::dispatch;
-use crate::engine::form::{BackgroundHook, Form, SurfaceAt, Window};
+use crate::engine::form::{BackgroundHook, GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::front_end::WorldSetup;
 use crate::game::save::save_dialogs::load_game_dialog;
-use crate::hall_of_fame_screen::CampaignScreen;
+use crate::hall_of_fame_screen::CampaignRecordWindow;
 use crate::main::main_screen_view::input_resume;
-use crate::main_screen::{MainGui, MainScreen};
+use crate::main_screen::{Console, GameInterface};
 use crate::mp::mp_lobby::{mp_session_address_copy, read_net_name};
 use crate::mp::mp_setup_start::mp_setup_screen;
-use crate::mp_lobby::MpLobby;
-use crate::mp_setup_screen::MpSession;
-use crate::net::layer::{host_begin, host_session};
+use crate::mp_lobby::NetLobbyWindow;
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::net::layer::{host_begin, host_game};
 use crate::net::mp_setup;
 use crate::net::setup::setup_resets::game_type_reset;
 use crate::net::state::clear_slots;
 use crate::player_setup::PlayerSetup;
-use crate::popup::Popup;
+use crate::popup::BasePopup;
 use crate::popup::popup_reset::close_popups;
 use crate::screens::main_menu::main_menu_choose;
 use crate::source_literals::{STR_DASH, STR_LOCATION};
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::Held;
 
 mod source_literals {
@@ -134,8 +137,8 @@ fn screen_size(cx: &UiCx<'_>) -> (i32, i32) {
 
 /// The width and height of a frame's surface's image (its jgl surface's),
 /// 0 without one.
-fn image_size(cx: &UiCx<'_>, surface: &Surface) -> (i32, i32) {
-	match surface.jgl_surface {
+fn image_size(cx: &UiCx<'_>, surface: &Buffer) -> (i32, i32) {
+	match surface.jgl_buffer {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
 			(image.width() as i32, image.height() as i32)
@@ -149,13 +152,13 @@ fn sprite_size(cx: &UiCx<'_>, sprite: SpriteRef) -> (i32, i32) {
 	(s.width, s.height)
 }
 
-/// The text the global reader's parse position (prefs_value) points at, to
+/// The text the global reader's parse position (prefs_line_cursor) points at, to
 /// its NUL.
 fn prefs_text(cx: &UiCx<'_>) -> Vec<u8> {
 	let ByteAt(at) = cx
 		.es
-		.prefs_value
-		.expect("the start-up's statics point prefs_value into the reader's line");
+		.prefs_line_cursor
+		.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 	let line = cx
 		.es
 		.text_reader
@@ -168,11 +171,11 @@ fn prefs_text(cx: &UiCx<'_>) -> Vec<u8> {
 /// An engine surface of the arena (a window's own surface held by value)
 /// made of the screen's size and filled with colour 0xff: the setup
 /// screens' hit maps.
-fn make_hit_map(cx: &mut UiCx<'_>, hit_map: civ3_engine::pcx::SurfaceRef) {
+fn make_hit_map(cx: &mut UiCx<'_>, hit_map: civ3_engine::pcx::BufferRef) {
 	let (w, h) = screen_size(cx);
 	cx.with_surface(SurfaceAt::Engine(hit_map), |calls, s| {
 		s.init(calls, w as u32, h as u32, 8, 1, 0);
-		s.fill(SurfaceOwner::es(calls), 0, 0, w as u32, h as u32, 0xff);
+		s.fill(BufferOwner::es(calls), 0, 0, w as u32, h as u32, 0xff);
 	});
 }
 
@@ -188,12 +191,12 @@ fn setup_button(
 	tooltip: &[u8],
 ) {
 	let (w, h) = sprite_size(cx, pictures[0]);
-	Button::create_button(cx, control, None, id, x, 0x2da, w, h, Some(parent), 0);
-	let b = cx.ui.windows.part_mut::<Button>(control);
+	FlatButton::create_button(cx, control, None, id, x, 0x2da, w, h, Some(parent), 0);
+	let b = cx.ui.windows.part_mut::<FlatButton>(control);
 	for k in 0..3 {
 		b.images[k] = Some(pictures[k]);
 	}
-	Button::set_tooltip(cx, control, Some(tooltip));
+	FlatButton::set_bubble_text(cx, control, Some(tooltip));
 }
 
 impl WorldSetup {
@@ -214,24 +217,24 @@ impl WorldSetup {
 	/// settings (the last game's actual ones for a new game, `new_game`);
 	/// its Continue and Back buttons; and the seed's field, its colours by
 	/// the screen's pixel format. The world is not read.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) {
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) {
 		// The pictures' surface, the window's rectangle and the seed's
 		// digits, where the original's frame has them.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		WorldSetup::load_art_on(cx, id, new_game, &mut surface);
 		surface.destruct(cx);
 	}
 
-	fn load_art_on(cx: &mut UiCx<'_>, id: WindowId, new_game: u8, surface: &mut Surface) {
+	fn load_art_on(cx: &mut UiCx<'_>, id: WindowId, new_game: u8, surface: &mut Buffer) {
 		let mut digits = FixedString::<12>::new();
 		let (screen_w, screen_h) = screen_size(cx);
 		surface.init(cx, screen_w as u32, screen_h as u32, 0, 1, 0);
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]| {
 			let path = Art::resolve(cx, name);
-			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 		};
 		let cut = |cx: &mut UiCx<'_>,
-		           surface: &mut Surface,
+		           surface: &mut Buffer,
 		           sprite: Held<Sprite>,
 		           x: i32,
 		           y: i32,
@@ -254,7 +257,7 @@ impl WorldSetup {
 			right: bw + left,
 			bottom: bh + top,
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
 			return;
 		}
 		// The landmass and water's nine large pictures (three by three),
@@ -348,7 +351,7 @@ impl WorldSetup {
 				}
 			}
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		let title = font_get(cx, 0x18, 0);
 		let heading = font_get(cx, 0xe, 0);
 		let choice = font_get(cx, 0xe, 0);
@@ -402,7 +405,7 @@ impl WorldSetup {
 		let tip = w.ok_tip.view().to_vec();
 		let sprites = cx.ui.ok_button_sprites;
 		setup_button(cx, id, ok, 0, 0x3c0, sprites, &tip);
-		dispatch::close(cx, ok);
+		dispatch::hide(cx, ok);
 		let tip = label(cx, civ3_game::labels::BACK);
 		let w = WorldSetup::world_setup_mut(cx, id);
 		w.back_tip.data_mut()[0] = 0;
@@ -410,7 +413,7 @@ impl WorldSetup {
 		let tip = w.back_tip.view().to_vec();
 		let sprites = cx.ui.close_button_sprites;
 		setup_button(cx, id, back, -1, 0x3de, sprites, &tip);
-		dispatch::close(cx, back);
+		dispatch::hide(cx, back);
 		// The seed's field: as wide as 11 W's, after "Enter Seed: ", with
 		// the new game's seed (its name, or its number where the name is
 		// "0"), or "0" for a scenario's.
@@ -418,10 +421,10 @@ impl WorldSetup {
 		let font = WorldSetup::world_setup(cx, id)
 			.heading_font
 			.expect("the font table has the headings' font");
-		let w = DrawingFont::text_width(cx.es, font, STR_WIDEST_LETTER) as i32;
+		let w = Font::width(cx.es, font, STR_WIDEST_LETTER) as i32;
 		let enter = label(cx, civ3_game::labels::ENTER_SEED);
-		let x = DrawingFont::text_width(cx.es, font, &enter) as i32;
-		TextField::create(
+		let x = Font::width(cx.es, font, &enter) as i32;
+		EditBox::init(
 			cx,
 			seed,
 			(x + 0x267) as u32,
@@ -440,32 +443,32 @@ impl WorldSetup {
 				text = digits.view().to_vec();
 			}
 		}
-		TextField::set_text(cx, seed, Some(&mut text));
-		TextField::set_limit(cx, seed, 10);
-		// The field's colours, RGB555's (the original asks jgl's IsRGB565,
+		EditBox::set_text(cx, seed, Some(&mut text));
+		EditBox::set_text_limit(cx, seed, 10);
+		// The field's colours, RGB555's (the original asks `JGLSys::screen_mask`,
 		// slot 0xb4, for each, even black, which answers 0), and its text's
 		// style and font.
-		let field = cx.ui.windows.part_mut::<TextField>(seed);
+		let field = cx.ui.windows.part_mut::<EditBox>(seed);
 		field.background = 0x80007fdb_u32 as i32;
 		SurfaceAt::Form(seed)
 			.get(cx)
-			.set_style0(0x80000000, !0, 2, 2);
-		let field = cx.ui.windows.part_mut::<TextField>(seed);
+			.set_text_color(0x80000000, !0, 2, 2);
+		let field = cx.ui.windows.part_mut::<EditBox>(seed);
 		field.frame_dark = 0x800056b2_u32 as i32;
 		field.frame_light = 0x800056b2_u32 as i32;
 		field.selected_text = 0x80000000_u32 as i32;
 		field.selected_background = 0x80005b36_u32 as i32;
-		dispatch::set_focus(cx, seed, 1);
-		cx.ui.windows.part_mut::<TextField>(seed).padding = 4;
+		dispatch::on_dialog_focus(cx, seed, 1);
+		cx.ui.windows.part_mut::<EditBox>(seed).padding = 4;
 		let heading = WorldSetup::world_setup(cx, id).heading_font;
 		let es: &civ3_engine::state::EngineState = cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Form>(seed)
+			.part_mut::<GraphicWindow>(seed)
 			.surface
 			.set_font(es, heading, None, None, None);
-		dispatch::open(cx, seed, 0);
-		dispatch::refresh(cx, seed);
+		dispatch::show(cx, seed, 0);
+		dispatch::redraw(cx, seed);
 	}
 
 	/// The world setup screen run (0x005dcd50): its art and window for the
@@ -476,15 +479,15 @@ impl WorldSetup {
 	/// none, a hash of it (h * 33 + c); a random world size (5) drawn from
 	/// rand; and each choice, clamped, made the world's. Its art released;
 	/// it returns its result (-1 cancelled).
-	pub fn run_setup(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) -> i32 {
-		WorldSetup::load_art(cx, id, new_game);
-		window_open(cx, id, 0);
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) -> i32 {
+		WorldSetup::init(cx, id, new_game);
+		window_show(cx, id, 0);
 		let w = WorldSetup::world_setup(cx, id);
 		let (ok, back) = (w.ok_button.id, w.back_button.id);
-		dispatch::open(cx, ok, 0);
-		dispatch::open(cx, back, 0);
+		dispatch::show(cx, ok, 0);
+		dispatch::show(cx, back, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		let w = WorldSetup::world_setup(cx, id).clone();
 		let settings = &mut cx.gs.new_game;
 		settings.aridity = w.aridity;
@@ -497,7 +500,7 @@ impl WorldSetup {
 		let text = cx
 			.ui
 			.windows
-			.part::<TextField>(w.seed_field.id)
+			.part::<EditBox>(w.seed_field.id)
 			.text
 			.clone()
 			.expect("the seed's field has its text");
@@ -533,15 +536,15 @@ impl WorldSetup {
 	fn spot_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let hit_map = WorldSetup::world_setup(cx, id).hit_map.0;
 		let mut lent = std::mem::take(&mut cx.es.surfaces[hit_map]);
-		let spot = lent.pixel(cx.es, x as u32, y as u32);
+		let spot = lent.get_pixel(cx.es, x as u32, y as u32);
 		cx.es.surfaces[hit_map] = lent;
 		spot
 	}
 
 	fn finish(cx: &mut UiCx<'_>, id: WindowId, result: i32, sound: u32) {
 		WorldSetup::world_setup_mut(cx, id).result = result;
-		play_sound_effect(&mut cx.rules(), sound);
-		dispatch::close(cx, id);
+		play_civ_sound(&mut cx.rules(), sound);
+		dispatch::hide(cx, id);
 	}
 
 	/// The mouse (its vtable's 0x6c): the spot under it kept, with the
@@ -558,7 +561,7 @@ impl WorldSetup {
 		if hovered == before {
 			return;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// A click (its vtable's 0x74): a world size's or the barbarians'
@@ -570,7 +573,7 @@ impl WorldSetup {
 		let spot = WorldSetup::spot_at(cx, id, x, y) as i32;
 		WorldSetup::world_setup_mut(cx, id).hovered = spot;
 		let sound = |cx: &mut UiCx<'_>, s: u32| {
-			play_sound_effect(&mut cx.rules(), s);
+			play_civ_sound(&mut cx.rules(), s);
 		};
 		if spot < S::SPOT_BARBARIANS {
 			WorldSetup::world_setup_mut(cx, id).world_size = spot;
@@ -631,7 +634,7 @@ impl WorldSetup {
 		} else {
 			WorldSetup::world_setup_mut(cx, id).hovered = -1;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// A key (its vtable's 0x8c): Return accepts (0) and Escape cancels
@@ -676,23 +679,23 @@ impl PlayerSetup {
 	/// civilizations listed; its Continue, Back, Description and Game
 	/// Limits buttons; a scenario's human leader [guess] and turn limit;
 	/// and the chosen civilization's leader animated.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) {
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) {
 		// The pictures' surface and the window's rectangle, where the
 		// original's frame has them.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		PlayerSetup::load_art_on(cx, id, new_game, &mut surface);
 		surface.destruct(cx);
 	}
 
-	fn load_art_on(cx: &mut UiCx<'_>, id: WindowId, new_game: u8, surface: &mut Surface) {
+	fn load_art_on(cx: &mut UiCx<'_>, id: WindowId, new_game: u8, surface: &mut Buffer) {
 		let (screen_w, screen_h) = screen_size(cx);
 		surface.init(cx, screen_w as u32, screen_h as u32, 0, 1, 0);
-		let read = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]| {
+		let read = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]| {
 			let path = Art::resolve(cx, name);
-			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 		};
 		let cut = |cx: &mut UiCx<'_>,
-		           surface: &mut Surface,
+		           surface: &mut Buffer,
 		           sprite: SpriteRef,
 		           x: i32,
 		           y: i32,
@@ -700,7 +703,7 @@ impl PlayerSetup {
 		           h: i32| {
 			copy_from(cx, sprite, surface, x, y, w, h, 1, 1);
 		};
-		let whole = |cx: &mut UiCx<'_>, surface: &mut Surface, sprite: SpriteRef| {
+		let whole = |cx: &mut UiCx<'_>, surface: &mut Buffer, sprite: SpriteRef| {
 			let (w, h) = image_size(cx, surface);
 			cut(cx, surface, sprite, 0, 0, w, h);
 		};
@@ -718,7 +721,7 @@ impl PlayerSetup {
 			right: bw + left,
 			bottom: bh + top,
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
 			return;
 		}
 		// The leader's frame, the description box's three parts and the
@@ -752,7 +755,7 @@ impl PlayerSetup {
 				0x5a,
 			);
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		let fonts = [
 			font_get(cx, 0x18, 0),
 			font_get(cx, 0x10, 0),
@@ -814,7 +817,7 @@ impl PlayerSetup {
 		cx.with_surface(SurfaceAt::Engine(leader_surface), |calls, s| {
 			s.init(calls, 0xc8, 0xf0, 0, 1, 0)
 		});
-		PlayerSetup::list_civs(cx, id, new_game);
+		PlayerSetup::init_opponents(cx, id, new_game);
 		// Its Continue and Back buttons, their tooltips through temp_str.
 		let button = |cx: &mut UiCx<'_>,
 		              control: WindowId,
@@ -835,8 +838,11 @@ impl PlayerSetup {
 			tooltip.assign(&temp);
 			let tip = tooltip.view().to_vec();
 			setup_button(cx, id, control, button_id, x, pictures, &tip);
-			cx.ui.windows.part_mut::<Button>(control).unknown_630 = 0;
-			dispatch::close(cx, control);
+			cx.ui
+				.windows
+				.part_mut::<FlatButton>(control)
+				.tooltip_delay_ms = 0;
+			dispatch::hide(cx, control);
 		};
 		let p = PlayerSetup::player_setup(cx, id);
 		let (ok, back, description, limits) = (
@@ -866,7 +872,7 @@ impl PlayerSetup {
 					.map(|sprite| sprite.0);
 				let (w, h) = sprite_size(cx, boxes[0]);
 				let text = label(cx, text);
-				Button::create_button(
+				FlatButton::create_button(
 					cx,
 					control,
 					Some(&text),
@@ -878,7 +884,7 @@ impl PlayerSetup {
 					Some(id),
 					0,
 				);
-				let b = cx.ui.windows.part_mut::<Button>(control);
+				let b = cx.ui.windows.part_mut::<FlatButton>(control);
 				for k in 0..3 {
 					b.images[k] = Some(boxes[k]);
 				}
@@ -886,11 +892,11 @@ impl PlayerSetup {
 				let es: &civ3_engine::state::EngineState = cx.es;
 				cx.ui
 					.windows
-					.part_mut::<Form>(control)
+					.part_mut::<GraphicWindow>(control)
 					.surface
 					.set_font(es, main_font, None, None, None);
-				dispatch::refresh(cx, control);
-				dispatch::close(cx, control);
+				dispatch::redraw(cx, control);
+				dispatch::hide(cx, control);
 			};
 		text_button(cx, description, 1, 0x181, civ3_game::labels::DESCRIPTION);
 		text_button(cx, limits, 2, 0x1a9, 0x8c);
@@ -919,7 +925,7 @@ impl PlayerSetup {
 			let limit = setup.turn_limit;
 			PlayerSetup::player_setup_mut(cx, id).turn_limit = limit;
 		}
-		PlayerSetup::read_rules(cx, id);
+		PlayerSetup::setup_scenario_game_rules(cx, id);
 		// The chosen civilization's leader, animated, but for random (the
 		// count).
 		let civilization = PlayerSetup::player_setup(cx, id).civilization;
@@ -930,12 +936,12 @@ impl PlayerSetup {
 				cx.ui.player_setup_leader_mood,
 			);
 			let mut art = PlayerSetup::player_setup(cx, id).leader.clone();
-			art.load(cx, civilization, true, era);
+			art.init(cx, civilization, true, era);
 			art.reset();
-			art.set_mood(mood);
+			art.set_happy_percent(mood);
 			PlayerSetup::player_setup_mut(cx, id).leader = art;
 		}
-		PlayerSetup::fill_lists(cx, id);
+		PlayerSetup::init_opponent_combo_boxes(cx, id);
 	}
 }
 
@@ -946,12 +952,12 @@ impl PlayerSetup {
 /// title's background, its three buttons and their alpha, the OK and close
 /// buttons' states (and the popups' table of them), the check boxes'
 /// states; the controls' styles and sizes [guess]; the popups' own art
-/// (popup_load_art); and the combo boxes' top bar and buttons. A failed
+/// (load_box_sprites); and the combo boxes' top bar and buttons. A failed
 /// read of the background or a combo box's picture ends it.
-pub fn title_load_art(cx: &mut UiCx<'_>) {
+pub fn load_interface(cx: &mut UiCx<'_>) {
 	// The pictures' surface and the combo boxes' three sprites, where the
 	// original's frame has them.
-	let mut surface = Surface::new(cx);
+	let mut surface = Buffer::new(cx);
 	title_load_art_on(cx, &mut surface);
 	surface.destruct(cx);
 }
@@ -995,13 +1001,13 @@ fn changed(cx: &mut UiCx<'_>, name: &[u8], loaded: Loaded) -> Option<Vec<u8>> {
 	Some(path)
 }
 
-fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
+fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Buffer) {
 	cx.ui.popup_background_hook = Some(BackgroundHook::PopupPaintBackground);
-	let read = |cx: &mut UiCx<'_>, into: &mut Surface, path: &[u8]| {
-		into.read_pcx(cx, path, None, 0, 0x100, 2)
+	let read = |cx: &mut UiCx<'_>, into: &mut Buffer, path: &[u8]| {
+		into.load_pcx(cx, path, None, 0, 0x100, 2)
 	};
 	let cut = |cx: &mut UiCx<'_>,
-	           surface: &Surface,
+	           surface: &Buffer,
 	           sprite: SpriteRef,
 	           x: i32,
 	           y: i32,
@@ -1020,7 +1026,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		if failed != 0 {
 			return;
 		}
-		cx.ui.popup_13dc[0] = Some(SurfaceAt::Engine(background));
+		cx.ui.popup_backgrounds[0] = Some(SurfaceAt::Engine(background));
 	}
 	// The title's background, whole.
 	if let Some(path) = changed(cx, STR_TITLE_BACKGROUND, Loaded::TitleBackground) {
@@ -1028,7 +1034,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		let (w, h) = image_size(cx, surface);
 		let title = cx.ui.title_background_sprite;
 		cut(cx, surface, title, 0, 0, w, h, 0);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	}
 	// Its three buttons, side by side, and their alpha.
 	if let Some(path) = changed(cx, STR_TITLE_BUTTONS, Loaded::TitleButtons) {
@@ -1038,13 +1044,13 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 			let button = cx.ui.title_button_sprites[k as usize];
 			cut(cx, surface, button, w / 3 * k, 0, 0x27, 0x27, 0);
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	}
 	if let Some(path) = changed(cx, STR_TITLE_ALPHA, Loaded::TitleAlpha) {
 		read(cx, surface, &path);
 		let alpha = cx.ui.title_button_sprites[3];
 		cut(cx, surface, alpha, 0, 0, 0x26, 0x26, 0);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	}
 	// The popups' and the buttons' first row of art, the states' fills,
 	// from the control styles.
@@ -1082,7 +1088,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 				cx.ui.popup_button_images[1][k] = Some(close[k]);
 			}
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	}
 	// The check boxes' three states.
 	if let Some(path) = changed(cx, STR_CHECK_BOXES, Loaded::CheckBoxes) {
@@ -1094,13 +1100,13 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		for k in 0..3 {
 			cx.ui.check_box_images[k] = Some(boxes[k]);
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	}
-	popup_load_art(cx);
+	load_box_sprites(cx);
 	// The combo boxes' top bar and buttons, three sprites each made on the
 	// heap and handed over (a failed read ends it all).
 	let combo = |cx: &mut UiCx<'_>,
-	             surface: &mut Surface,
+	             surface: &mut Buffer,
 	             name: &[u8],
 	             loaded: Loaded,
 	             at: fn(i32, i32) -> [i32; 4],
@@ -1120,7 +1126,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 			cut(cx, surface, sprite, x, y, w, sh, 1);
 		}
 		take(cx, &parts);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		true
 	};
 	if !combo(
@@ -1129,7 +1135,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		STR_COMBO_TOPBAR,
 		Loaded::ComboTopbar,
 		|k, h| [1 + 0x55 * k, 0, 0x54, h],
-		combo_set_topbar,
+		combo_set_default_top_bar_sprites,
 	) {
 		return;
 	}
@@ -1139,7 +1145,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 		STR_COMBO_BUTTONS,
 		Loaded::ComboButtons,
 		|k, _| [1 + 0x14 * k, 1, 0x13, 0x14],
-		combo_set_buttons,
+		combo_set_default_button_sprites,
 	);
 }
 
@@ -1150,7 +1156,7 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Surface) {
 /// others clamp the new game's settings into the map's world, a random
 /// world size (5) drawn from rand. Whether it was cancelled (the world
 /// setup, or the setup without the screen).
-pub fn main_menu_new_game(cx: &mut UiCx<'_>, mode: i32) -> bool {
+pub fn map_menu(cx: &mut UiCx<'_>, mode: i32) -> bool {
 	// The world setup screen's slot, where the original's frame has it:
 	// each pass makes the screen over what the last one left there.
 	let mut slot: Option<WindowId> = None;
@@ -1165,9 +1171,9 @@ fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowI
 	// Translate Random from the shared preferences only once. After Back,
 	// the same number can be a civilization chosen in this scenario.
 	let roster_size = cx.gs.scenario.civilization_count;
-	if mode == 3 && roster_size > Civilization::LEGACY_LIMIT {
+	if mode == 3 && roster_size > GameRace::LEGACY_LIMIT {
 		for civ in &mut cx.gs.new_game.factions {
-			if *civ == Civilization::LEGACY_LIMIT {
+			if *civ == GameRace::LEGACY_LIMIT {
 				*civ = roster_size;
 			}
 		}
@@ -1178,7 +1184,7 @@ fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowI
 		if interactive {
 			let screen = *slot.get_or_insert_with(|| cx.ui.windows.make::<WorldSetup>(cx.es).id);
 			WorldSetup::construct(cx, screen);
-			let result = WorldSetup::run_setup(cx, screen, u8::from(mode == 0));
+			let result = WorldSetup::show(cx, screen, u8::from(mode == 0));
 			WorldSetup::destruct(cx, screen);
 			if result == -1 {
 				return true;
@@ -1199,7 +1205,7 @@ fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowI
 			world.age = settings.age.clamp(0, 3);
 			world.world_size = size;
 		}
-		if civ3_game::new_game::set_up(&mut cx.rules(), mode) == 0 {
+		if civ3_game::new_game::config_game(&mut cx.rules(), mode) == 0 {
 			return false;
 		}
 		if !interactive {
@@ -1208,11 +1214,11 @@ fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowI
 	}
 }
 
-impl CampaignScreen {
+impl CampaignRecordWindow {
 	/// Whether the Conquests screen's choice can be played: its scenario's
 	/// file (campaign_path, at its 0x1aa8) opens for reading.
 	pub fn chosen(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		let path = cx.ui.windows.part::<CampaignScreen>(id).next_path;
+		let path = cx.ui.windows.part::<CampaignRecordWindow>(id).next_path;
 		let Some(file) = fopen(path.view(), STR_RB.get()) else {
 			return false;
 		};
@@ -1230,7 +1236,7 @@ pub fn draw_version_line(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	let safe = civ3_window::display::safe_area();
 	let font = cx.ui.font_table.get(0xc, 0);
 	let line = cx.ui.version_line.view().to_vec();
-	Surface::draw_text_at(
+	Buffer::draw_text_at(
 		cx,
 		surface,
 		font,
@@ -1316,7 +1322,7 @@ fn fade(cx: &mut UiCx<'_>, sound: civ3_engine::audio::SoundRef, ms: u32) {
 /// preferences (7), a network game (8: its type, the session or lobby, or
 /// a hotseat or e-mail game's names) and the credits (9). It returns the
 /// game's quit code.
-pub fn game_start(cx: &mut UiCx<'_>, quick: u8) -> i32 {
+pub fn top_menu(cx: &mut UiCx<'_>, quick: u8) -> i32 {
 	// The popup of the choice of the default rules, where the original's
 	// frame has it: made over what its last showing left in its slot.
 	let mut rules_popup: Option<WindowId> = None;
@@ -1340,11 +1346,11 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 	};
 	let grand = prefs_int(cx, STR_GRAND_CHOICE, 0) == 0xd5b;
 	let form = crate::popup::popup::popup_form(cx);
-	let screen = cx.ui.main_screen.id;
-	Form::clear(cx, screen, 0x80000000);
+	let screen = cx.ui.console.id;
+	GraphicWindow::fill(cx, screen, 0x80000000);
 	prefs::read_setup(&mut cx.rules(), 0);
 	volumes(cx);
-	Replay::clear(cx.gs);
+	ReplaySystem::clear_list(cx.gs);
 	cx.ui.list_part_image_defaults.flags &= !4;
 	ui_styles_init(cx);
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
@@ -1364,12 +1370,12 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			.unwrap_or_default();
 		civ3_io::cp1252::copy_bounded(cx.ui.version_remark.data_mut(), &field);
 	}
-	Scenario::set_up(&mut cx.rules());
-	labels_load(&mut cx.rules());
+	Scenario::reset(&mut cx.rules());
+	init_new_labels(&mut cx.rules());
 	let surface = SurfaceAt::Form(screen);
 	let (music, credits_track) = (cx.gs.menu_music, cx.gs.credits_music);
 	'menu: loop {
-		cx.ui.windows.part_mut::<MainScreen>(screen).loading = 0;
+		cx.ui.windows.part_mut::<Console>(screen).loading = 0;
 		close_popups(cx, false);
 		prefs::read_setup(&mut cx.rules(), 0);
 		if cx.gs.new_game.top_menu == 0 && cx.gs.new_game.seed == 0 {
@@ -1390,9 +1396,10 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			((screen_h - title_h) / 2) as u32,
 			None,
 		);
-		// White and black, RGB555's: the original asks jgl's IsRGB565
+		// White and black, RGB555's: the original asks `JGLSys::screen_mask`
 		// (slot 0xb4) for each, which answers 0.
-		let style = |cx: &mut UiCx<'_>, colour: u32| surface.get(cx).set_style0(colour, none, 2, 2);
+		let style =
+			|cx: &mut UiCx<'_>, colour: u32| surface.get(cx).set_text_color(colour, none, 2, 2);
 		style(cx, 0x80007fff);
 		draw_version_line(cx, surface);
 		style(cx, 0x80007fff);
@@ -1406,10 +1413,10 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 		] {
 			let font = cx.ui.font_table.get(0xa, 0);
 			let text = label(cx, line);
-			y = Surface::draw_text_lines(cx, surface, font, &text, x, y, 0x400) as i32;
+			y = Buffer::draw_text_lines(cx, surface, font, &text, x, y, 0x400) as i32;
 		}
 		style(cx, 0x80000000);
-		Form::blit(cx, screen);
+		GraphicWindow::blit(cx, screen);
 		// The choice: a quick start where asked (2), a game being joined
 		// [guess] (8), else the menu's.
 		let choice;
@@ -1423,11 +1430,11 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			cx.ui.main_menu_choice = none as i32;
 			cx.ui.main_menu_shown = 1;
 			cx.ui.keys_off = 0;
-			if cx.gs.new_game.preferences & 8 != 0 {
+			if cx.gs.new_game.preferences & Game::MUSIC_ON != 0 {
 				if playing(cx, credits_track) {
 					fade(cx, credits_track, 0x7d0);
 				}
-				main_menu_music(&mut cx.rules());
+				apply_mixer_volumes(&mut cx.rules());
 				SoundProxy::wave_play(cx.es, music);
 			}
 			main_menu_choose(cx);
@@ -1438,15 +1445,15 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			}
 		}
 		if choice == 8 && !civ3_net::AVAILABLE {
-			Popup::clear_choices(cx, form, 0, 0);
-			Popup::set_title(cx, form, Some(b"Multiplayer"));
-			Popup::add_text(
+			BasePopup::clear_choices(cx, form, 0, 0);
+			BasePopup::set_title(cx, form, Some(b"Multiplayer"));
+			BasePopup::add_text(
 				cx,
 				form,
 				Some(b"^Multiplayer is unavailable in the browser."),
 				false,
 			);
-			Popup::show(cx, form, 0, None);
+			BasePopup::exec(cx, form, 0, None);
 			continue;
 		}
 		cx.gs.new_game.top_menu = choice;
@@ -1463,20 +1470,20 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 		MilitaryAdvisor::reset_for_game(cx, ids.2);
 		ForeignAdvisor::reset_for_game(cx, ids.3);
 		CultureAdvisor::reset_for_game(cx, ids.4);
-		Tutorial::set_on(&mut cx.rules(), false);
+		Civ3Tutorial::set_active(&mut cx.rules(), false);
 		let load_default = |cx: &mut UiCx<'_>, with_third: bool| {
 			Scenario::load_default(&mut cx.rules(), with_third) != 0
 		};
 		// A scenario's choices (five words of -1) and its load.
 		let load_scenario = |cx: &mut UiCx<'_>, path: Option<&[u8]>, flag: u32| {
 			let choices = [-1i32; 5].map(|c| c as u32);
-			Scenario::load(&mut cx.rules(), path, None, &choices, flag) != 0
+			Scenario::load_custom(&mut cx.rules(), path, None, &choices, flag) != 0
 		};
 		let mp_end = |cx: &mut UiCx<'_>| {
 			Network::host_end(cx.ui, cx.gs, cx.es);
 		};
-		let session = cx.ui.mp_session.id;
-		let clear_player_records = |cx: &mut UiCx<'_>| MpSession::clear_player_records(cx);
+		let session = cx.ui.net_setup_window.id;
+		let clear_player_records = |cx: &mut UiCx<'_>| NetSetupWindow::initialize_players(cx);
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		let message = |cx: &mut UiCx<'_>, r: i32| {
@@ -1487,7 +1494,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				STR_MP_BAD_VERSION,
 			];
 			let script = cx.ui.script_path.view().to_vec();
-			Popup::form_set_text(
+			BasePopup::form_set_text(
 				cx,
 				form,
 				&script,
@@ -1497,13 +1504,13 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				0,
 				None,
 			);
-			Popup::show(cx, form, 0, None);
+			BasePopup::exec(cx, form, 0, None);
 		};
 		// Whether the menu shows again (the choice came back to it), or
 		// ends with the game it started.
 		let mut again = false;
 		match choice {
-			0 => again = load_default(cx, true) || main_menu_new_game(cx, 0),
+			0 => again = load_default(cx, true) || map_menu(cx, 0),
 			1 => {
 				if grand {
 					let popup = *rules_popup.get_or_insert_with(|| {
@@ -1511,31 +1518,31 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					});
 					crate::popup::GamePopup::construct(cx, popup);
 					let script = cx.ui.script_path.view().to_vec();
-					Popup::set_text_key(cx, popup, &script, STR_CHOOSE_DEFAULT, -1, None, 0);
-					let r = Popup::show(cx, popup, 0, None) as u32;
+					BasePopup::set_text_key(cx, popup, &script, STR_CHOOSE_DEFAULT, -1, None, 0);
+					let r = BasePopup::exec(cx, popup, 0, None) as u32;
 					cx.gs.scenario.rules_kind = if r != 0 { 2 } else { 1 };
 					crate::popup::GamePopup::destruct(cx, popup);
 				}
-				again = load_default(cx, true) || main_menu_new_game(cx, 1);
+				again = load_default(cx, true) || map_menu(cx, 1);
 			}
 			2 => {
 				cx.gs.new_game.seed = 0;
 				let s = &cx.gs.scenario;
 				let rules = s.rules_kind;
 				let same = s.loaded != 0 && rules != 0 && s.default_rules_kind == rules;
-				let gui = cx.ui.main_gui();
-				MainGui::log_begin_progress(cx, gui, if same { 0x23 } else { 0x16 }, 1, None);
-				again = load_default(cx, false) || main_menu_new_game(cx, 2);
-				let gui = cx.ui.main_gui();
-				let progress = cx.ui.windows.part::<MainGui>(gui).progress.id;
-				if cx.ui.windows.part::<MainGui>(gui).progress_open != 0
+				let gui = cx.ui.game_interface();
+				GameInterface::begin_progress(cx, gui, if same { 0x23 } else { 0x16 }, 1, None);
+				again = load_default(cx, false) || map_menu(cx, 2);
+				let gui = cx.ui.game_interface();
+				let progress = cx.ui.windows.part::<GameInterface>(gui).progress.id;
+				if cx.ui.windows.part::<GameInterface>(gui).progress_open != 0
 					|| Window::shown(cx, progress) != 0
 				{
-					let cursor = cx.ui.windows.part::<MainGui>(gui).saved_cursor;
+					let cursor = cx.ui.windows.part::<GameInterface>(gui).saved_cursor;
 					civ3_window::input::set_cursor(cursor);
-					cx.ui.windows.part_mut::<MainGui>(gui).progress_open = 0;
+					cx.ui.windows.part_mut::<GameInterface>(gui).progress_open = 0;
 				}
-				Form::reset_form(cx, progress);
+				GraphicWindow::close(cx, progress);
 			}
 			3 => {
 				again = load_game_dialog(cx, None) != 0;
@@ -1549,23 +1556,27 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					SoundProxy::wave_play(cx.es, music);
 				}
 			}
-			4 => again = load_scenario(cx, None, 0) || main_menu_new_game(cx, 3),
-			5 => again = load_scenario(cx, None, 1) || main_menu_new_game(cx, 3),
+			4 => again = load_scenario(cx, None, 0) || map_menu(cx, 3),
+			5 => again = load_scenario(cx, None, 1) || map_menu(cx, 3),
 			6 => {
-				let campaigns = cx.ui.campaign_screen.id;
+				let campaigns = cx.ui.campaign_record_window.id;
 				if load_default(cx, false)
-					|| CampaignScreen::show(cx, campaigns, 1) as u32 != 1
-					|| !CampaignScreen::chosen(cx, campaigns)
+					|| CampaignRecordWindow::show(cx, campaigns, 1) as u32 != 1
+					|| !CampaignRecordWindow::chosen(cx, campaigns)
 				{
 					again = true;
 				} else {
-					let path = cx.ui.windows.part::<CampaignScreen>(campaigns).next_path;
-					again = load_scenario(cx, Some(path.view()), 0) || main_menu_new_game(cx, 3);
+					let path = cx
+						.ui
+						.windows
+						.part::<CampaignRecordWindow>(campaigns)
+						.next_path;
+					again = load_scenario(cx, Some(path.view()), 0) || map_menu(cx, 3);
 				}
 			}
 			7 => {
 				cx.ui.main_menu_shown = 1;
-				MainScreen::preferences(cx, screen);
+				Console::preferences(cx, screen);
 				cx.ui.main_menu_shown = 0;
 				again = true;
 			}
@@ -1586,12 +1597,12 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					cx.gs.sound_system = system;
 					cx.ui.sound_opened = 1;
 				}
-				cx.ui.unknown_00b64a00 = 0;
+				cx.ui.network_setup_reset_word = 0;
 				game_type_reset(cx, true);
-				MpSession::reset_session(cx, session);
+				NetSetupWindow::initialize(cx, session);
 				clear_player_records(cx);
-				cx.ui.net.mp_players_state.reset();
-				crate::net::mp_object::reset(cx);
+				cx.ui.net.host.initialize();
+				crate::net::civ3_peer::initialize(cx);
 				load_default(cx, false);
 				cx.gs.scenario.map.civ_count = mp_setup::SLOTS as i32;
 				clear_slots(&mut cx.ui.net);
@@ -1603,7 +1614,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					// The game's type: on the Internet or a LAN (Location 1,
 					// 0), hotseat (3) or by e-mail (4).
 					let script = cx.ui.script_path.view().to_vec();
-					Popup::form_set_text(
+					BasePopup::form_set_text(
 						cx,
 						form,
 						&script,
@@ -1613,7 +1624,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						0x40,
 						None,
 					);
-					let r = Popup::show(cx, form, 0, None);
+					let r = BasePopup::exec(cx, form, 0, None);
 					if !(0..=3).contains(&r) {
 						if cx.gs.quit_game != 0 {
 							return cx.gs.quit_game;
@@ -1647,16 +1658,16 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					if cx.ui.net.mp_join_direct != 0 {
 						clear_player_records(cx);
 						let name = cx.ui.net.mp_join_name.view().to_vec();
-						host_session(cx, &name, &address);
+						host_game(cx, &name, &address);
 						cx.ui.net.mp_setup.game_type = cx.ui.net.mp_join_type;
 					} else {
 						let name = cx.ui.net.mp_join_name;
-						let s = cx.ui.windows.part_mut::<MpSession>(session);
+						let s = cx.ui.windows.part_mut::<NetSetupWindow>(session);
 						s.session_name.assign(name.view());
 						s.session_name_flag = 0;
 						s.session_joining = 1;
 					}
-					let r = MpSession::run_session(cx, session);
+					let r = NetSetupWindow::show(cx, session);
 					if r == 0 {
 						mp_end(cx);
 						clear_player_records(cx);
@@ -1675,8 +1686,8 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				// The lobby, or a hotseat or e-mail game's names (the
 				// player's net name and "'s_Game" after it).
 				let lobby = if cx.ui.mp_email_chosen == 0 && cx.ui.mp_hotseat_chosen == 0 {
-					let lobby = cx.ui.mp_lobby.id;
-					MpLobby::run_screen(cx, lobby)
+					let lobby = cx.ui.net_lobby.id;
+					NetLobbyWindow::run_screen(cx, lobby)
 				} else {
 					game_name.data_mut()[0] = 0;
 					player_name.data_mut()[0] = 0;
@@ -1695,7 +1706,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					// field of 0x100.
 					mp_session_address_copy(cx, game_name.view());
 					clear_player_records(cx);
-					host_session(cx, player_name.view(), game_name.view());
+					host_game(cx, player_name.view(), game_name.view());
 					2
 				};
 				bl = lobby != 0;
@@ -1706,8 +1717,11 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					// reporting's end, never come: the lobby gives them only
 					// where GameSpy's peer is connected, which the dropped
 					// SDK's never is.
-					cx.ui.windows.part_mut::<MpSession>(session).session_joining = 0;
-					let r = MpSession::run_session(cx, session);
+					cx.ui
+						.windows
+						.part_mut::<NetSetupWindow>(session)
+						.session_joining = 0;
+					let r = NetSetupWindow::show(cx, session);
 					bl = r == 1;
 					if (2..=5).contains(&r) {
 						message(cx, r);
@@ -1733,12 +1747,12 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 				if playing(cx, music) {
 					fade(cx, music, 0x7d0);
 				}
-				if cx.gs.new_game.preferences & 8 != 0 {
+				if cx.gs.new_game.preferences & Game::MUSIC_ON != 0 {
 					volumes(cx);
 					SoundProxy::wave_play(cx.es, credits_track);
 				}
 				let credits = cx.ui.credits.id;
-				Credits::run_credits(cx, credits);
+				Credits::show(cx, credits);
 				if playing(cx, credits_track) {
 					fade(cx, credits_track, 0x7d0);
 				}
@@ -1747,7 +1761,7 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			_ => {}
 		}
 		if !again {
-			if cx.gs.quit_game == 0 && cx.gs.new_game.preferences & 8 != 0 {
+			if cx.gs.quit_game == 0 && cx.gs.new_game.preferences & Game::MUSIC_ON != 0 {
 				fade(cx, music, 0x1388);
 			}
 			return cx.gs.quit_game;

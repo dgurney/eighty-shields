@@ -2,19 +2,20 @@
 //! menu of a city.
 
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::biq::worker_job::TerraformImprovement;
 use civ3_game::city::{City, CityRef};
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::scenario;
-use civ3_game::unit::UnitRef;
+use civ3_game::unit::{Unit, UnitRef};
 
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
+use crate::context_menu::PullDown;
 use crate::engine::form::Window;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::popup::popup::popup_form;
-use crate::screen_statics::RightClickMenu;
+use crate::screen_statics::Civ3PullDown;
 use crate::state::UiCx;
 
 /// The worker job's tech (TFRM's 3: a road, 4: a railroad).
@@ -22,7 +23,7 @@ fn job_tech(cx: &UiCx<'_>, job: i32) -> i32 {
 	scenario::record(cx.gs.scenario.worker_jobs.as_deref(), job).required_tech
 }
 
-impl MainScreen {
+impl Console {
 	/// A worker's job to a tile (0x004e2c30): the mode of a road (0x11, its
 	/// cursor 2), a railroad (0x12, cursor 3) or a colony that either leads
 	/// to (0x13, cursor 0xe), where `u`'s type and its owner's techs and
@@ -30,14 +31,14 @@ impl MainScreen {
 	/// where it is off the map. A worker by the AI's strategy (bit 12) does
 	/// every job; else the road's and railroad's by the type's worker
 	/// actions.
-	pub fn job_to_tile(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>, mode: i32) {
+	pub fn road_or_colony_to(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>, orders: i32) {
 		popup_form(cx);
 		let Some(u) = u else {
 			return;
 		};
 		let r#type = scenario::unit_type(cx.gs, cx.gs.units[u].r#type);
-		let worker = (r#type.ai_strategies >> 12) & 1 != 0;
-		let actions = r#type.actions[UnitType::WORKER_ACTIONS as usize];
+		let worker = (r#type.ai_strategies >> UnitPrototype::TERRAFORM) & 1 != 0;
+		let actions = r#type.actions[UnitPrototype::WORKER_ACTIONS as usize];
 		let railroad = worker || (actions >> 3) & 1 != 0;
 		let road = worker || (actions >> 2) & 1 != 0;
 		if !railroad && !road {
@@ -46,34 +47,35 @@ impl MainScreen {
 		let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
 		let can = |cx: &mut UiCx<'_>, job: i32| {
 			let tech = job_tech(cx, job);
-			Player::has_tech(cx.gs, owner, tech)
-				&& Player::has_resources_for_job(cx.gs, owner, job, x, y)
+			Leader::has_tech(cx.gs, owner, tech)
+				&& Leader::has_terraforming_resources_at(cx.gs, owner, job, x, y)
 		};
-		let cursor = match mode {
-			0x11 => {
-				if !road || !can(cx, 3) {
+		let cursor = match orders {
+			Unit::ROAD_TO => {
+				if !road || !can(cx, TerraformImprovement::ROAD) {
 					return;
 				}
 				2
 			}
-			0x12 => {
-				if !railroad || !can(cx, 4) {
+			Unit::RAILROAD_TO => {
+				if !railroad || !can(cx, TerraformImprovement::RAILROAD) {
 					return;
 				}
 				3
 			}
-			0x13 => {
+			Unit::COLONY => {
 				if !worker {
 					return;
 				}
-				if !can(cx, 3) && !can(cx, 4) {
+				if !can(cx, TerraformImprovement::ROAD) && !can(cx, TerraformImprovement::RAILROAD)
+				{
 					return;
 				}
 				0xe
 			}
 			_ => return,
 		};
-		MainScreen::set_mode(cx, id, cursor, -1);
+		Console::set_mode(cx, id, cursor, -1);
 	}
 
 	/// The production menu of `city` at (sx, sy) on the screen, on the
@@ -85,20 +87,16 @@ impl MainScreen {
 		let menu = cx.ui.right_click_menu.id;
 		crate::city::city_production_menu::city_production_menu(cx, city, menu);
 		Window::to_screen(cx, id, &mut px, &mut py);
-		let count = cx.ui.windows.part::<ContextMenu>(menu).count;
+		let count = cx.ui.windows.part::<PullDown>(menu).count;
 		if count > 0x16 {
-			ContextMenu::split(cx, menu, 0, count - 1, 0x16);
+			PullDown::split(cx, menu, 0, count - 1, 0x16);
 		}
-		ContextMenu::run_at(cx, menu, px, py, None);
-		let chosen = ContextMenu::chosen(cx, menu);
+		PullDown::show(cx, menu, px, py, None);
+		let chosen = PullDown::selected(cx, menu);
 		let item = (0..0x100)
 			.contains(&chosen)
-			.then(|| cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id);
-		cx.ui
-			.windows
-			.part_mut::<RightClickMenu>(menu)
-			.scroll
-			.reset();
+			.then(|| cx.ui.windows.part::<PullDown>(menu).items[chosen as usize].id);
+		cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll.reset();
 		let Some(item) = item.filter(|&item| item >= 0) else {
 			return;
 		};
@@ -110,10 +108,10 @@ impl MainScreen {
 			2
 		};
 		if is_multiplayer(cx.gs) {
-			crate::net::senders::send_production(cx, city, kind, record);
+			crate::net::senders::send_city_production(cx, city, kind, record);
 			return;
 		}
 		City::set_production(&mut cx.rules(), city, kind, record, 1);
-		cx.ui.windows.part_mut::<MainScreen>(id).animator.map_redraw = 1;
+		cx.ui.windows.part_mut::<Console>(id).render.map_redraw = 1;
 	}
 }

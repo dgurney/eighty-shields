@@ -117,27 +117,27 @@ clear 18 state=0 auto=0 status=5c target=-1,-1 city=-1 escd=-1
 clear 20 state=0 auto=0 status=3d target=-1,-1 city=-1 escd=-1
 clear 22 state=0 auto=0 status=1c target=-1,-1 city=-1 escd=-1
 clear 23 state=0 auto=0 status=7f target=-1,-1 city=-1 escd=-1
-escorters 0 3,11,19,
-escorters 1 21,
-escorters 2 
-escorters 3 13,
-escorters 4 
-escorters 5 
-escorters 6 
-escorters 7 
-escorters 8 
-escorters 9 
-escorters 10 
-escorters 11 
-escorters 12 
-escorters 13 
-escorters 14 
-escorters 15 
-escorters 16 
-escorters 17 
-escorters 18 
-escorters 19 
-escorters 20 
-escorters 21 
-escorters 22 
-escorters 23 
+protectors 0 ids=3,11,19,
+protectors 1 ids=21,
+protectors 2 ids=
+protectors 3 ids=13,
+protectors 4 ids=
+protectors 5 ids=
+protectors 6 ids=
+protectors 7 ids=
+protectors 8 ids=
+protectors 9 ids=
+protectors 10 ids=
+protectors 11 ids=
+protectors 12 ids=
+protectors 13 ids=
+protectors 14 ids=
+protectors 15 ids=
+protectors 16 ids=
+protectors 17 ids=
+protectors 18 ids=
+protectors 19 ids=
+protectors 20 ids=
+protectors 21 ids=
+protectors 22 ids=
+protectors 23 ids=

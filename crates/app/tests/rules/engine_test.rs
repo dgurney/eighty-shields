@@ -9,30 +9,30 @@ use civ3_engine::audio::SoundDevicePlace;
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_engine::timer::Word;
 use civ3_game::biq::building::Building;
-use civ3_game::biq::flavor::Flavors;
+use civ3_game::biq::flavor::GameFlavor;
 use civ3_game::engine::dataio::DataIO;
 use civ3_game::game::DateAt;
 use civ3_game::map::map::city_at;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, find_unit, scenario};
 use civ3_game::unit::Unit;
-use civ3_ui::controls::Control;
+use civ3_ui::controls::BaseButton;
 use civ3_ui::dispatch;
 use civ3_ui::engine::form::Window;
-use civ3_ui::main_screen::{MainGui, MainScreen};
-use civ3_ui::popup::Popup;
-use civ3_ui::popup::PopupChoices;
+use civ3_ui::main_screen::{Console, GameInterface};
+use civ3_ui::popup::BasePopup;
+use civ3_ui::popup::Dialogs;
 use civ3_ui::popup::popup::popup_form;
 use civ3_ui::scroll_bar::ScrollBar;
-use civ3_ui::victory_status::VictoryStatus;
+use civ3_ui::victory_status::HistographView;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
 const SEED: u32 = 0x2468_ace1;
 
 fn screen_player(h: &Harness) -> i32 {
-	let main = h.ui.main_screen.id;
-	h.ui.windows.part::<MainScreen>(main).screen_player
+	let main = h.ui.console.id;
+	h.ui.windows.part::<Console>(main).screen_player
 }
 
 /// The AI's dispatcher (0x004611f0) gives a unit it may sacrifice state
@@ -57,7 +57,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	let captive = captive.unwrap();
 	let owner_id = h.gs.units[captive].owner;
 	h.require(
-		Player::knows_tech_with_flags(&h.gs, owner_id, 0x100000),
+		Leader::has_tech_flag(&h.gs, owner_id, 0x100000),
 		"The captive's owner knows Ritual Sacrifice",
 	);
 
@@ -69,7 +69,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	let game = &h.gs.game;
 	let ai_id = (1..32).find(|&i| {
 		let bit = 1u32 << i;
-		game.player_bits & bit != 0
+		game.active_players & bit != 0
 			&& game.human_players & bit == 0
 			&& h.gs.players[i as usize].race != captive_race
 	});
@@ -87,9 +87,9 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	let sacrifice = sacrifice.unwrap();
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	Player::unlock_technology(&mut h.cx(), ai_id, sacrifice, false, 1, false);
+	Leader::tech_achieved(&mut h.cx(), ai_id, sacrifice, false, 1, false);
 	h.require(
-		Player::knows_tech_with_flags(&h.gs, ai_id, 0x100000),
+		Leader::has_tech_flag(&h.gs, ai_id, 0x100000),
 		"The AI knows Ritual Sacrifice",
 	);
 	let beside = (0..=h.gs.unit_list.last)
@@ -102,7 +102,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	let beside = beside.unwrap();
 	let (x, y) = (h.gs.units[beside].x, h.gs.units[beside].y);
 	let r#type = h.gs.units[captive].r#type;
-	let field = Player::spawn_unit(&mut h.cx(), ai_id, r#type, x, y, -1, -1, 1, 0, captive_race);
+	let field = Leader::spawn_unit(&mut h.cx(), ai_id, r#type, x, y, -1, -1, 1, 0, captive_race);
 	h.require(
 		field.is_some(),
 		"The capture's spawn makes the AI's captive in the field",
@@ -111,7 +111,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
 	let id = h.gs.units[field].id;
-	let dead = Unit::ai_dispatch(&mut h.cx(), field);
+	let dead = Unit::ai_move(&mut h.cx(), field);
 	let after = find_unit(&h.gs, id);
 	let mut r = Record::new()
 		.add("ai", ai_id)
@@ -119,7 +119,7 @@ fn test_sacrifice_wait(h: &mut Harness) {
 		.add("exists", after.is_some());
 	if let Some(after) = after {
 		let u = &h.gs.units[after];
-		r = r.add("state", u.state).add("x", u.x).add("y", u.y);
+		r = r.add("state", u.orders).add("x", u.x).add("y", u.y);
 	}
 	let r = r.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
 	h.check_in(
@@ -256,7 +256,7 @@ fn test_flavor_counts(h: &mut Harness) {
 		h.gs.scenario
 			.flavors
 			.as_deref()
-			.is_some_and(|f| f.count == Flavors::DEFAULT_RELATION_COUNT),
+			.is_some_and(|f| f.count == GameFlavor::DEFAULT_RELATION_COUNT),
 		"The saved rules have seven flavours",
 	);
 	let saved_path: &[u8] = br"C:\Civ3\Conquests\rule-flavors-saved.bin";
@@ -277,7 +277,7 @@ fn test_flavor_counts(h: &mut Harness) {
 		fwrite(&body, 1, body.len() as u32, &mut out);
 		fclose(out);
 		let mut input = open_flavor_file(h, path, b"rb");
-		Flavors::read(&mut h.cx(), &mut input);
+		GameFlavor::read(&mut h.cx(), &mut input);
 		fclose(input);
 	};
 	// Six flavours: the erase of the reset's seventh destroys it
@@ -306,12 +306,12 @@ fn test_flavor_counts(h: &mut Harness) {
 		"read_more_than_seven",
 		r,
 	);
-	Flavors::reset(&mut h.cx());
+	GameFlavor::reset(&mut h.cx());
 	let r = describe_flavors(h);
 	h.check_in("flavor_vector_erase", "0x0052dcc0", "reset_after_nine", r);
 
 	let mut file = open_flavor_file(h, saved_path, b"rb");
-	Flavors::read(&mut h.cx(), &mut file);
+	GameFlavor::read(&mut h.cx(), &mut file);
 	fclose(file);
 	let r = describe_flavors(h);
 	h.check("restored", r);
@@ -326,16 +326,16 @@ fn word_integer(word: Word) -> u32 {
 }
 
 /// The Histograph's ranking page shows its scroll bar (0x00545950, as in
-/// the scenario group's VictoryStatus::wheel case). A press held on its
+/// the scenario group's HistographView::wheel case). A press held on its
 /// down arrow starts the arrow's repeat at its delay (Control::press, a
 /// window timer); the first tick, event 1, restarts it at the repeat
 /// interval through EngineTimer::set_method (0x0060b9ea in
 /// Button::timer_event); later ticks press the arrow again (slot 0x78).
 fn test_scroll_arrow_repeat(h: &mut Harness) {
 	h.load_save("saves/middle_ages_histograph.SAV");
-	let screen = h.ui.victory_status.id;
-	h.ui.windows.part_mut::<VictoryStatus>(screen).game_over = 1;
-	VictoryStatus::set_up(&mut h.ui_cx(), screen, false);
+	let screen = h.ui.histograph_view.id;
+	h.ui.windows.part_mut::<HistographView>(screen).game_over = 1;
+	HistographView::init(&mut h.ui_cx(), screen, false);
 	let history = &h.gs.history;
 	h.require(
 		history.first.is_some() && history.last.is_some(),
@@ -344,21 +344,21 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 	let from = history.turns[history.first.unwrap()].turn;
 	let to = history.turns[history.last.unwrap()].turn;
 	{
-		let s = h.ui.windows.part_mut::<VictoryStatus>(screen);
+		let s = h.ui.windows.part_mut::<HistographView>(screen);
 		s.range_from = from;
 		s.range_to = to;
 	}
-	civ3_ui::controls::window::window_open(&mut h.ui_cx(), screen, 0);
-	VictoryStatus::on_key(&mut h.ui_cx(), screen, i32::from(b's'), 0x53);
-	VictoryStatus::paint(&mut h.ui_cx(), screen);
-	let bar = h.ui.windows.part::<VictoryStatus>(screen).scroll_bar.id;
+	civ3_ui::controls::window::window_show(&mut h.ui_cx(), screen, 0);
+	HistographView::on_key(&mut h.ui_cx(), screen, i32::from(b's'), 0x53);
+	HistographView::on_redraw(&mut h.ui_cx(), screen);
+	let bar = h.ui.windows.part::<HistographView>(screen).scroll_bar.id;
 	let shown = Window::shown(&mut h.ui_cx(), bar) != 0;
 	h.require(shown, "The ranking scrollbar is shown");
 	let arrow = h.ui.windows.part::<ScrollBar>(bar).last.id;
 	let record = |h: &Harness| {
-		let control = h.ui.windows.part::<Control>(arrow);
+		let control = h.ui.windows.part::<BaseButton>(arrow);
 		let timer = &control.repeat_timer;
-		let s = h.ui.windows.part::<VictoryStatus>(screen);
+		let s = h.ui.windows.part::<HistographView>(screen);
 		Record::new()
 			.add("pressed", control.pressed)
 			.add("delay", control.repeat_delay)
@@ -368,10 +368,10 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 			.add("thumb", h.ui.windows.part::<ScrollBar>(bar).position)
 			.add("top", s.scroll)
 	};
-	Control::press(&mut h.ui_cx(), arrow);
+	BaseButton::press(&mut h.ui_cx(), arrow);
 	let r = record(h);
 	h.check_in("button_press", "0x0060b400", "arrow_held", r);
-	civ3_ui::controls::Button::timer_event(&mut h.ui_cx(), arrow, 1);
+	civ3_ui::controls::FlatButton::timer_callback(&mut h.ui_cx(), arrow, 1);
 	let r = record(h);
 	h.check_in(
 		"timer_set_method",
@@ -379,7 +379,7 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 		"first_tick_restarts_repeat",
 		r,
 	);
-	civ3_ui::controls::Button::timer_event(&mut h.ui_cx(), arrow, 2);
+	civ3_ui::controls::FlatButton::timer_callback(&mut h.ui_cx(), arrow, 2);
 	let r = record(h);
 	h.check_in(
 		"button_timer_event",
@@ -387,19 +387,19 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 		"repeat_tick_presses_again",
 		r,
 	);
-	Control::button_up(&mut h.ui_cx(), arrow);
+	BaseButton::button_up(&mut h.ui_cx(), arrow);
 	let r = record(h);
 	h.check_in("button_release", "0x0060b530", "arrow_released", r);
 
-	dispatch::close(&mut h.ui_cx(), screen);
+	dispatch::hide(&mut h.ui_cx(), screen);
 }
 
 /// Sound Effects ticked again in a cancelled Preferences dialog
-/// (AudioPreferences::close_prefs, 0x00588536) disables mixer channel 1.
+/// (PreferencesWindow::close_prefs, 0x00588536) disables mixer channel 1.
 /// With effects off at start-up the channel is disabled (0x005375ff);
 /// ticking the box enables it. SoundDevice::mixer_disable (0x005f9480)
 /// unloads each member through slot 0x14 (0x005f94d0). The animations'
-/// AMBs that it would release (SoundAmb::unload) are not members here: the
+/// AMBs that it would release (Ambience::unload) are not members here: the
 /// rule runner's AMB opens do not leave one in the channel, so its members
 /// are the game's waves.
 fn test_effects_channel_off(h: &mut Harness) {
@@ -407,7 +407,7 @@ fn test_effects_channel_off(h: &mut Harness) {
 	let wave = SoundDevicePlace::Wave;
 	let members = |h: &Harness| {
 		let mut n = 0;
-		let mut at = h.es.sound_wave_manager.channels[1].first;
+		let mut at = h.es.wave_device.channels[1].first;
 		while let Some(m) = at {
 			let member = &h.es.sound_members[m];
 			if member.sound.is_none() {
@@ -441,8 +441,8 @@ fn test_effects_channel_off(h: &mut Harness) {
 }
 
 /// A popup without an owner is made with window style 1 (framed,
-/// `civ3_ui::popup::popup`'s popup_show), so a press on its frame hits its
-/// caption: Popup::hit_test (0x00613871) asks Window::hit_frame
+/// `civ3_ui::popup::popup`'s BasePopup::exec), so a press on its frame hits its
+/// caption: Popup::hit_test (0x00613871) asks Window::on_nc_hit_test
 /// (0x00608770), which answers 2; WindowEventSink::left_down (0x0063049c)
 /// starts the drag, and each move goes to Window::drag (0x0063032c) until
 /// the release. Escape then cancels it.
@@ -452,23 +452,23 @@ fn test_popup_drag(h: &mut Harness) {
 	let cx = &mut cx;
 	let popup = popup_form(cx);
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(
+	dispatch::start_popup(
 		cx,
 		popup,
 		&script,
 		b"EDITORUNIT",
 		-1,
 		None,
-		Popup::CANCEL,
+		BasePopup::CANCEL,
 		None,
 	);
-	let choices = Popup::choices(cx, popup);
-	PopupChoices::add_choice(cx, choices, Some(b"Warrior\0"), 0);
-	Popup::set_position(cx, popup, 200, 200);
+	let choices = BasePopup::choices(cx, popup);
+	Dialogs::add_choice(cx, choices, Some(b"Warrior\0"), 0);
+	BasePopup::set_position(cx, popup, 200, 200);
 	crate::harness::queue_steps(
 		"mouse down 260 201; move 300 260; move 340 300; mouse up 340 300; key ESCAPE",
 	);
-	let result = Popup::show(cx, popup, 0, None);
+	let result = BasePopup::exec(cx, popup, 0, None);
 	let shown = Window::shown(cx, popup) != 0;
 	let w = cx.ui.windows.window(popup);
 	let r = Record::new()
@@ -481,22 +481,22 @@ fn test_popup_drag(h: &mut Harness) {
 	h.check_in("window_drag", "0x006094b0", "popup_frame_dragged", r);
 }
 
-/// A travelers' report (MainScreen::wonder_started, 0x004dd514) shows its
+/// A travelers' report (Console::show_traveler_report, 0x004dd514) shows its
 /// summary as a notice with the Culture Advisor's action (0x00585a10) and
-/// saves the text parameters (MainGui::show_notice, 0x0055661d); Escape
+/// saves the text parameters (GameInterface::show_advisor_message, 0x0055661d); Escape
 /// ends the notice's loop. A popup between fills the parameters again. The
 /// players' panel's click (0x00555cc0) restores them (text_params_restore,
-/// 0x00555d52) only where the notice's advisor (MainGui+0x57c) is below 6
+/// 0x00555d52) only where the notice's advisor (GameInterface+0x57c) is below 6
 /// (0x00555cd8); the GUI's constructor sets 6 (0x00558b36) and the notice
 /// leaves it, so the click restores nothing.
 fn test_notice_restore(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
-	let screen = h.ui.main_screen.id;
-	let gui = h.ui.main_gui();
+	let screen = h.ui.console.id;
+	let gui = h.ui.game_interface();
 	let me = screen_player(h);
 	let rival = (1..32).find(|&i| {
 		i != me
-			&& h.gs.game.player_bits & (1u32 << i) != 0
+			&& h.gs.game.active_players & (1u32 << i) != 0
 			&& h.gs.players[me as usize].contact[i as usize] & 1 != 0
 	});
 	h.require(rival.is_some(), "The screen player has met a rival");
@@ -522,8 +522,8 @@ fn test_notice_restore(h: &mut Harness) {
 		.add(&format!("{prefix}target"), link.target)
 	};
 	h.queue_input("key ESCAPE");
-	MainScreen::wonder_started(&mut h.ui_cx(), screen, rival, wonder);
-	let g = h.ui.windows.part::<MainGui>(gui);
+	Console::show_traveler_report(&mut h.ui_cx(), screen, rival, wonder);
+	let g = h.ui.windows.part::<GameInterface>(gui);
 	let shown = Record::new()
 		.add("rival", rival)
 		.add("wonder", wonder)
@@ -542,8 +542,8 @@ fn test_notice_restore(h: &mut Harness) {
 	// Another popup's parameters in between.
 	text_param_string(&mut h.es, 0, b"Intervening", -1, -1);
 	text_param_string(&mut h.es, 1, b"Intervening", -1, -1);
-	MainGui::click_players_panel(&mut h.ui_cx(), gui, 2, 760);
-	let g = h.ui.windows.part::<MainGui>(gui);
+	GameInterface::click_players_panel(&mut h.ui_cx(), gui, 2, 760);
+	let g = h.ui.windows.part::<GameInterface>(gui);
 	let clicked = Record::new()
 		.add("notice", g.notice.is_some())
 		.add("notice_shown", g.notice_shown);
@@ -558,12 +558,7 @@ fn test_notice_restore(h: &mut Harness) {
 }
 
 pub const TESTS: &[TestEntry] = &[
-	rule_test!(
-		"engine",
-		"unit_ai_dispatch",
-		"0x004611f0",
-		test_sacrifice_wait
-	),
+	rule_test!("engine", "unit_ai_move", "0x004611f0", test_sacrifice_wait),
 	rule_test!("engine", "city_read", "0x004bbed0", test_old_founding_date),
 	rule_test!("engine", "flavors_read", "0x0052d2c0", test_flavor_counts),
 	rule_test!(

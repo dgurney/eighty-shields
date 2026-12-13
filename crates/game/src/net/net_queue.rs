@@ -1,9 +1,9 @@
 //! The network game's queue of held messages (FNetQueue, by its read's
 //! error text at 0x00685250), the network object's `queue` at
-//! mp_object+0x216c: the messages that the poll (0x00468b70) takes from the
+//! mp_peer+0x216c: the messages that the poll (0x00468b70) takes from the
 //! layer and does not act on at once, kept in the order they are to be
 //! handled until the step that their heads name, when the poll takes them
-//! back one by one (net_queue_take) and hands them to their handlers
+//! back one by one (net_queue_get) and hands them to their handlers
 //! (0x0046f8b0). A saved game holds it: it is a DataIO ("NETQ",
 //! 0x00483fb0), whose vtable (0x006672fc) writes and reads the messages
 //! themselves rather than a block of its fields.
@@ -51,7 +51,7 @@ pub struct NetQueue {
 	#[hash(skip)]
 	pub head: Option<QueueNodeRef>,
 	/// 0x20, where the methods last left their walk of the queue: the node
-	/// that net_queue_next_of_kind finds and net_queue_current reads.
+	/// that net_queue_search finds and net_queue_peek reads.
 	#[hash(skip)]
 	pub cursor: Option<QueueNodeRef>,
 	/// The queue's nodes, which only it points to.
@@ -92,10 +92,10 @@ fn kind_of(m: &[u8]) -> u32 {
 fn from_of(m: &[u8]) -> u32 {
 	save_load::<i32>(m, 0x10) as u32
 }
-fn due_step_of(m: &[u8]) -> u32 {
+fn due_turn_slice_of(m: &[u8]) -> u32 {
 	save_load(m, 0x28)
 }
-fn time_of(m: &[u8]) -> u32 {
+fn turn_slice_elapsed_ms(m: &[u8]) -> u32 {
 	save_load(m, 0x2c)
 }
 
@@ -117,13 +117,13 @@ fn new_message(size: u32) -> Option<Vec<u8>> {
 /// own units and cities do not replace [guess: the reason].
 fn queue_saves(step: i32, m: &[u8]) -> bool {
 	let soonest = (step as u32).wrapping_add(2);
-	if due_step_of(m) > soonest {
+	if due_turn_slice_of(m) > soonest {
 		return true;
 	}
 	let kind = kind_of(m);
-	kind == MessageKind::UnitMoved as u32
-		|| kind == MessageKind::Unit as u32
-		|| kind == MessageKind::City as u32
+	kind == MessageKind::UnitUpkeep as u32
+		|| kind == MessageKind::AiAction as u32
+		|| kind == MessageKind::CityUpkeep as u32
 }
 
 impl NetQueue {
@@ -155,11 +155,11 @@ impl NetQueue {
 		}
 	}
 
-	/// (0x00484420, net_queue_write) The count, then each message that a save
+	/// (0x00484420, net_queue_write_data) The count, then each message that a save
 	/// keeps (queue_saves), whole, to `bytes`; it returns the bytes written.
-	pub fn write(gs: &mut GameState, bytes: &mut [u8]) -> u32 {
-		let step = gs.mp_object.step;
-		let q = &mut gs.mp_object.queue;
+	pub fn write_data(gs: &mut GameState, bytes: &mut [u8]) -> u32 {
+		let step = gs.mp_peer.turn_slice;
+		let q = &mut gs.mp_peer.queue;
 		// The count first, then the messages after it, and the count again as
 		// the copy counted them.
 		let mut count = 0u32;
@@ -185,11 +185,11 @@ impl NetQueue {
 		at
 	}
 
-	/// (0x00484520, net_queue_record_size) The bytes NetQueue::write writes.
-	pub fn record_size(gs: &mut GameState) -> u32 {
-		let step = gs.mp_object.step;
+	/// (0x00484520, net_queue_total_data_size) The bytes NetQueue::write_data writes.
+	pub fn total_data_size(gs: &mut GameState) -> u32 {
+		let step = gs.mp_peer.turn_slice;
 		let mut size = NetQueue::COUNT_SIZE;
-		gs.mp_object.queue.walk(|m| {
+		gs.mp_peer.queue.walk(|m| {
 			if queue_saves(step, m) {
 				size = size.wrapping_add(size_of(m));
 			}
@@ -204,9 +204,9 @@ impl NetQueue {
 		self.io.vtable = vtable!(DATAIO_VTABLE);
 	}
 
-	/// (0x00484010, net_queue_clear) Every node freed, the queue left empty;
+	/// (0x00484010, net_queue_clear_all) Every node freed, the queue left empty;
 	/// their messages are not freed, and leak.
-	pub fn clear(&mut self) {
+	pub fn clear_all(&mut self) {
 		while let Some(node) = self.head {
 			self.cursor = self.nodes[node].next;
 			self.nodes.remove(node);
@@ -215,7 +215,7 @@ impl NetQueue {
 	}
 
 	/// (0x00484040, net_queue_add) `message` kept in its place: after those due
-	/// at an earlier step (the head's due_step), of those due at the same step
+	/// at an earlier step (the head's due_turn_slice), of those due at the same step
 	/// after those sent earlier in theirs (`time`), then by kind, then by sender.
 	/// Each comparison is the original's own, unsigned, and each pass compares
 	/// only the field before it again, not all of them: of the same time, by
@@ -229,8 +229,8 @@ impl NetQueue {
 	/// first. What it gives back is what the original's paths leave in eax.
 	pub fn add(&mut self, message: Vec<u8>) -> Added {
 		let (m_due, m_time, m_kind, m_from) = (
-			due_step_of(&message),
-			time_of(&message),
+			due_turn_slice_of(&message),
+			turn_slice_elapsed_ms(&message),
 			kind_of(&message),
 			from_of(&message),
 		);
@@ -255,7 +255,12 @@ impl NetQueue {
 		// head of zeros, where the original reads through its null.
 		let msg = |q: &NetQueue, n: QueueNodeRef| -> (u32, u32, u32, u32) {
 			let m = q.nodes[n].message.as_deref().unwrap_or(&[]);
-			(due_step_of(m), time_of(m), kind_of(m), from_of(m))
+			(
+				due_turn_slice_of(m),
+				turn_slice_elapsed_ms(m),
+				kind_of(m),
+				from_of(m),
+			)
 		};
 		let first = |q: &NetQueue| msg(q, q.head.expect("the queue's first node"));
 		let step_on = |q: &mut NetQueue, before: &mut Option<QueueNodeRef>| {
@@ -363,18 +368,18 @@ impl NetQueue {
 		Added::Sender(m_from)
 	}
 
-	/// (0x00484260, net_queue_take) The first message if it is due at `step`,
+	/// (0x00484260, net_queue_get) The first message if it is due at `step`,
 	/// its node freed, else none (0); the caller releases the message
 	/// (0x0046911c). Those before it that were due at an earlier step are dropped
 	/// on the way, their nodes freed and their messages neither handled nor
 	/// freed; a node without a message stops the walk. The cursor is left at
 	/// the node freed last.
-	pub fn take(&mut self, step: u32) -> Option<Vec<u8>> {
+	pub fn get(&mut self, step: u32) -> Option<Vec<u8>> {
 		self.cursor = self.head;
 		self.head?;
 		while let Some(n) = self.head {
 			match self.nodes[n].message.as_deref() {
-				Some(m) if due_step_of(m) < step => {}
+				Some(m) if due_turn_slice_of(m) < step => {}
 				_ => break,
 			}
 			self.head = self.nodes[n].next;
@@ -385,7 +390,7 @@ impl NetQueue {
 		}
 		let n = self.head?;
 		match self.nodes[n].message.as_deref() {
-			Some(m) if due_step_of(m) == step => {}
+			Some(m) if due_turn_slice_of(m) == step => {}
 			_ => return None,
 		}
 		self.head = self.nodes[n].next;
@@ -399,7 +404,7 @@ impl NetQueue {
 	}
 
 	/// (0x004842e0, net_queue_read) The queue read from `bytes`, as
-	/// NetQueue::write wrote it: the count, then the messages one after
+	/// NetQueue::write_data wrote it: the count, then the messages one after
 	/// another, each copied into a block of its own, the old nodes left as
 	/// they are. It returns the bytes read: 4 for a count of none, which
 	/// leaves the queue as it was. A message whose block cannot be had ends
@@ -408,7 +413,7 @@ impl NetQueue {
 	/// does not hold its head or runs past the save's end, and the first
 	/// message as the others, where the original copies from past the
 	/// save's buffer, or into the null of a first block refused.
-	pub fn read_bytes(&mut self, bytes: &[u8]) -> u32 {
+	pub fn read_data(&mut self, bytes: &[u8]) -> u32 {
 		// Each message's size, the first dword of its head.
 		let size_at = |at: u32| save_load::<u32>(bytes, at);
 		// The message at `at` of `size` bytes, where the save holds it whole
@@ -451,12 +456,12 @@ impl NetQueue {
 		at
 	}
 
-	/// (0x00484580, net_queue_next_of_kind) The cursor moved on to the next node
+	/// (0x00484580, net_queue_search) The cursor moved on to the next node
 	/// whose message is of `kind`, or to the queue's end; its eax that message,
 	/// or none. Its callers' walks (mp_forget_city, the senders' search for a
 	/// step) set the cursor to the first node before them, so it is a node of
-	/// the queue, though take leaves it at the node it freed.
-	pub fn next_of_kind(&mut self, kind: MessageKind) -> Option<&[u8]> {
+	/// the queue, though get leaves it at the node it freed.
+	pub fn search(&mut self, kind: MessageKind) -> Option<&[u8]> {
 		self.cursor?;
 		loop {
 			let at = self.cursor.expect("the cursor's node");
@@ -470,9 +475,9 @@ impl NetQueue {
 		}
 	}
 
-	/// (0x004845b0, net_queue_current) The cursor's message, or none; the
-	/// cursor is a node of the queue, as next_of_kind's.
-	pub fn current(&mut self) -> Option<&[u8]> {
+	/// (0x004845b0, net_queue_peek) The cursor's message, or none; the
+	/// cursor is a node of the queue, as search's.
+	pub fn peek(&mut self) -> Option<&[u8]> {
 		let at = self.cursor?;
 		self.nodes[at].message.as_deref()
 	}

@@ -6,7 +6,7 @@ use civ3_base::crt::CrtFile;
 use civ3_base::fourcc;
 use civ3_base::x86::bit;
 
-use crate::biq::civilization::Civilization;
+use crate::biq::civilization::GameRace;
 use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
@@ -77,7 +77,7 @@ impl GameState {
 	}
 
 	pub fn unit_available_to(&self, unit: i32, civ: i32) -> bool {
-		let mask = if civ >= Civilization::LEGACY_LIMIT
+		let mask = if civ >= GameRace::LEGACY_LIMIT
 			&& let Some(extra) = &self.expanded_civs
 		{
 			extra.unit_masks[unit as usize]
@@ -88,23 +88,23 @@ impl GameState {
 	}
 
 	pub(crate) fn civ_in_play(&self, civ: i32) -> u32 {
-		let mask = if civ >= Civilization::LEGACY_LIMIT
+		let mask = if civ >= GameRace::LEGACY_LIMIT
 			&& let Some(extra) = &self.expanded_civs
 		{
 			extra.in_play
 		} else {
-			self.game.races
+			self.game.active_races
 		};
 		mask & bit(civ)
 	}
 
 	pub fn set_civ_in_play(&mut self, civ: i32, active: bool) {
-		let mask = if civ >= Civilization::LEGACY_LIMIT
+		let mask = if civ >= GameRace::LEGACY_LIMIT
 			&& let Some(extra) = &mut self.expanded_civs
 		{
 			&mut extra.in_play
 		} else {
-			&mut self.game.races
+			&mut self.game.active_races
 		};
 		if active {
 			*mask |= bit(civ);

@@ -16,11 +16,11 @@ use civ3_game::state::GameState;
 use civ3_game::testing::rules::{self, Front};
 use civ3_game::turn_loop::game_prepare_start;
 use civ3_game::win_main::flavors;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 use civ3_ui::engine::engine_start::engine_start;
 use civ3_ui::engine::window::message_pump::game_prepare_screens;
-use civ3_ui::map_view::MapView;
-use civ3_ui::screens::front_end::main_menu_new_game;
+use civ3_ui::map_view::MiniMap;
+use civ3_ui::screens::front_end::map_menu;
 use civ3_ui::state::{InterfaceState, UiCx};
 
 use civ3_app::game_start::{
@@ -80,13 +80,13 @@ fn init_engine_and_scenario(cx: &mut UiCx<'_>) {
 		.window_graphics()
 		.expect("the engine's start made the graphics object");
 	assert_eq!(
-		Graphsy::set_mode(cx, graphics, 1024, 768, 16),
+		JglSystem::init_display_quick(cx, graphics, 1024, 768, 16),
 		0,
 		"window_graphics::set_mode failed"
 	);
 	cx.es.text_palette = Some(cx.es.static_palette);
 	cx.es.color_key = 0x8000_7c1f;
-	Graphsy::start(cx);
+	JglSystem::show_app(cx);
 	let _rect = UiRect {
 		left: 0,
 		top: 0,
@@ -171,12 +171,12 @@ impl Front for Interfaced {
 	/// refresh territory borders (city capture, culture expansion,
 	/// founding, razing) have them.
 	fn loaded(h: &mut Harness) {
-		let gui = h.ui.main_gui();
-		MapView::lay_out(&mut h.ui_cx(), gui, 160, 120, 0);
+		let gui = h.ui.game_interface();
+		MiniMap::init(&mut h.ui_cx(), gui, 160, 120, 0);
 	}
 
 	fn main_menu_new_game(h: &mut Harness) -> bool {
-		main_menu_new_game(&mut h.ui_cx(), 2)
+		map_menu(&mut h.ui_cx(), 2)
 	}
 
 	/// Every modal loop starts with game_prepare_screens (0x00626a20, from

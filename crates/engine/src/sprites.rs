@@ -11,5 +11,5 @@ pub use crate::graphics::palette_list::{
 	sprite_global_destruct, sprite_global_initialize, sprite_global_register,
 };
 pub use crate::graphics::radio_sprites::engine_radio_sprites_shutdown;
-pub use crate::graphics::shade_tables::shade_tables_make;
+pub use crate::graphics::shade_tables::load_civ3_color_tables;
 pub use crate::graphics::snippet_sprites::*;

@@ -4,13 +4,13 @@
 
 use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::UiRect;
-use civ3_engine::ui::map::regions::region_map_add;
+use civ3_engine::ui::map::regions::spot_add;
 use civ3_engine::ui::name_list::NameList;
 use civ3_window::dialog::{Buttons, Icon};
 
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::{SurfaceTextAlignment, byte, text_count, valid_font};
 use crate::engine::text::text_markup::{SurfaceTextMarkup, tail};
 use crate::engine::text::text_run::SurfaceTextRun;
@@ -72,25 +72,25 @@ fn wrapped(
 		cx.ui.text_flow.used = 0;
 		let line = tail(text, at);
 		let length = cstr::len(line) as u32;
-		let next = Surface::wrap_text(cx, surface, line, &mut available, length);
+		let next = Buffer::wrap_text(cx, surface, line, &mut available, length);
 		let count = next.map_or(length, |n| n as u32);
 		let (ux, uy) = (x as u32, y as u32);
 		match alignment {
 			Alignment::Left => {
-				cx.es.last_text_x = Surface::draw_text(cx, surface, line, ux, uy, count as i32);
+				cx.es.last_text_x = Buffer::draw_text(cx, surface, line, ux, uy, count as i32);
 			}
 			Alignment::Centred => {
-				Surface::draw_text_centered(cx, surface, line, ux, uy, width as u32, count as i32);
+				Buffer::draw_text_centered(cx, surface, line, ux, uy, width as u32, count as i32);
 			}
 			Alignment::Right => {
-				Surface::draw_text_right(cx, surface, line, ux, uy, count as i32);
+				Buffer::draw_text_right(cx, surface, line, ux, uy, count as i32);
 			}
 		}
 		{
 			let s = surface.get(cx);
 			s.lines = s.lines.wrapping_add(1);
 		}
-		y = y.wrapping_add(Surface::line_height(cx, surface) as i32);
+		y = y.wrapping_add(Buffer::line_height(cx, surface) as i32);
 		let pending = surface.get(cx).pending_indent;
 		if alignment != Alignment::Centred && pending != 0 {
 			width -= pending;
@@ -230,7 +230,7 @@ pub trait SurfaceTextFlow {
 	) -> u32;
 }
 
-impl SurfaceTextFlow for Surface {
+impl SurfaceTextFlow for Buffer {
 	fn draw_text_in(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
@@ -248,7 +248,7 @@ impl SurfaceTextFlow for Surface {
 			right: x.wrapping_add(width) as i32,
 			bottom: y.wrapping_add(height) as i32,
 		};
-		Surface::draw_text_in_rect(cx, surface, text, &mut rect, length)
+		Buffer::draw_text_in_rect(cx, surface, text, &mut rect, length)
 	}
 
 	fn draw_text_in_rect(
@@ -271,11 +271,11 @@ impl SurfaceTextFlow for Surface {
 			right,
 			bottom,
 		} = *rect;
-		let width = Surface::text_width(cx, surface, Some(text)) as i32;
+		let width = Buffer::text_width(cx, surface, Some(text)) as i32;
 		let x = left + (right - left - width) / 2;
-		let height = Surface::baseline_height(cx, surface) as i32;
+		let height = Buffer::baseline_height(cx, surface) as i32;
 		let y = top + (bottom - top - height) / 2;
-		Surface::render_text_run(cx, surface, text, x, y, count)
+		Buffer::render_text_run(cx, surface, text, x, y, count)
 	}
 
 	fn draw_wrapped_text(
@@ -401,7 +401,7 @@ impl SurfaceTextFlow for Surface {
 		flow.y = 0;
 		flow.used = 0;
 		flow.width = width;
-		Surface::append_text_measure(cx, surface, text)
+		Buffer::append_text_measure(cx, surface, text)
 	}
 
 	fn append_text_measure(cx: &mut UiCx<'_>, surface: SurfaceAt, text: Option<&[u8]>) -> u32 {
@@ -423,9 +423,9 @@ impl SurfaceTextFlow for Surface {
 			let mut available = cx.ui.text_flow.width - cx.ui.text_flow.used;
 			let line = tail(text, at);
 			let length = cstr::len(line) as u32;
-			match Surface::wrap_text(cx, surface, line, &mut available, length) {
+			match Buffer::wrap_text(cx, surface, line, &mut available, length) {
 				None => {
-					let space = Surface::text_width(cx, surface, Some(STR_SPACE.get())) as i32;
+					let space = Buffer::text_width(cx, surface, Some(STR_SPACE.get())) as i32;
 					cx.ui.text_flow.used += space;
 					break;
 				}
@@ -435,7 +435,7 @@ impl SurfaceTextFlow for Surface {
 				let s = surface.get(cx);
 				s.lines = s.lines.wrapping_add(1);
 			}
-			let height = Surface::line_height(cx, surface) as i32;
+			let height = Buffer::line_height(cx, surface) as i32;
 			cx.ui.text_flow.used = 0;
 			cx.ui.text_flow.y += height;
 			let pending = surface.get(cx).pending_indent;
@@ -449,7 +449,7 @@ impl SurfaceTextFlow for Surface {
 
 	fn end_text_measure(cx: &mut UiCx<'_>, surface: SurfaceAt) -> u32 {
 		if cx.ui.text_flow.used != 0 {
-			let height = Surface::line_height(cx, surface) as i32;
+			let height = Buffer::line_height(cx, surface) as i32;
 			cx.ui.text_flow.y += height;
 			let s = surface.get(cx);
 			s.lines = s.lines.wrapping_add(1);
@@ -479,7 +479,7 @@ impl SurfaceTextFlow for Surface {
 		flow.width = width;
 		surface.get(cx).tag = 0;
 		cx.ui.text_flow_buffer.assign(b"");
-		Surface::append_text_flow(cx, surface, text)
+		Buffer::append_text_flow(cx, surface, text)
 	}
 
 	fn append_text_flow(cx: &mut UiCx<'_>, surface: SurfaceAt, text: Option<&[u8]>) -> u32 {
@@ -494,14 +494,14 @@ impl SurfaceTextFlow for Surface {
 		loop {
 			if !cx.ui.text_flow_buffer.is_empty() {
 				cx.ui.text_flow_buffer.append(STR_SPACE.get());
-				let space = Surface::text_width(cx, surface, Some(STR_SPACE.get())) as i32;
+				let space = Buffer::text_width(cx, surface, Some(STR_SPACE.get())) as i32;
 				cx.ui.text_flow.used += space;
 			}
 			let line = tail(text, at);
 			let next = if cx.ui.text_flow.used < cx.ui.text_flow.width {
 				let mut available = cx.ui.text_flow.width - cx.ui.text_flow.used;
 				let length = cstr::len(line) as u32;
-				Surface::wrap_text(cx, surface, line, &mut available, length)
+				Buffer::wrap_text(cx, surface, line, &mut available, length)
 			} else {
 				Some(0)
 			};
@@ -513,14 +513,14 @@ impl SurfaceTextFlow for Surface {
 			cx.ui.text_flow_buffer.append(&line[..n]);
 			let buffer = cx.ui.text_flow_buffer.view().to_vec();
 			let (fx, fy) = (cx.ui.text_flow.x as u32, cx.ui.text_flow.y as u32);
-			Surface::draw_text(cx, surface, &buffer, fx, fy, buffer.len() as i32);
+			Buffer::draw_text(cx, surface, &buffer, fx, fy, buffer.len() as i32);
 			cx.ui.text_flow_buffer.assign(b"");
 			cx.ui.text_flow.used = 0;
 			{
 				let s = surface.get(cx);
 				s.lines = s.lines.wrapping_add(1);
 			}
-			let height = Surface::line_height(cx, surface) as i32;
+			let height = Buffer::line_height(cx, surface) as i32;
 			cx.ui.text_flow.y += height;
 			let pending = surface.get(cx).pending_indent;
 			if pending != 0 {
@@ -537,8 +537,8 @@ impl SurfaceTextFlow for Surface {
 		if !cx.ui.text_flow_buffer.is_empty() {
 			let buffer = cx.ui.text_flow_buffer.view().to_vec();
 			let (fx, fy) = (cx.ui.text_flow.x as u32, cx.ui.text_flow.y as u32);
-			Surface::draw_text(cx, surface, &buffer, fx, fy, buffer.len() as i32);
-			let height = Surface::line_height(cx, surface) as i32;
+			Buffer::draw_text(cx, surface, &buffer, fx, fy, buffer.len() as i32);
+			let height = Buffer::line_height(cx, surface) as i32;
 			cx.ui.text_flow.y += height;
 			let s = surface.get(cx);
 			s.lines = s.lines.wrapping_add(1);
@@ -577,7 +577,7 @@ impl SurfaceTextFlow for Surface {
 			}
 			list.list
 				.current(&cx.es.name_nodes)
-				.map_or(0, |item| cx.es.name_items[item].unknown_8)
+				.map_or(0, |item| cx.es.name_items[item].metadata)
 		};
 		let text_now = |cx: &UiCx<'_>, list: &NameList| -> Option<Vec<u8>> {
 			list.cursor_name(cx.es).map(<[u8]>::to_vec)
@@ -585,12 +585,12 @@ impl SurfaceTextFlow for Surface {
 		let begin = |cx: &mut UiCx<'_>, list: &NameList, kind: u32, y: &mut i32| {
 			let text = match kind {
 				3 => {
-					*y += Surface::line_height(cx, surface) as i32;
+					*y += Buffer::line_height(cx, surface) as i32;
 					None
 				}
 				2 => {
 					let own = text_now(cx, list);
-					*y = Surface::draw_text_fit(
+					*y = Buffer::draw_text_fit(
 						cx,
 						surface,
 						own.as_deref(),
@@ -602,14 +602,14 @@ impl SurfaceTextFlow for Surface {
 				}
 				_ => text_now(cx, list),
 			};
-			Surface::begin_text_flow(cx, surface, text.as_deref(), x as i32, *y, width as i32);
+			Buffer::begin_text_flow(cx, surface, text.as_deref(), x as i32, *y, width as i32);
 		};
 		let first_kind = kind_now(cx, list);
 		begin(cx, list, first_kind, &mut y);
 		while list.list.index < list.list.count - 1 {
 			let height = surface
 				.get(cx)
-				.jgl_surface
+				.jgl_buffer
 				.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].height() as i32);
 			if y > height {
 				break;
@@ -617,15 +617,15 @@ impl SurfaceTextFlow for Surface {
 			list.next(cx.es);
 			let kind = kind_now(cx, list);
 			if list.list.first.is_some() && kind != 0 {
-				let ended = Surface::end_text_flow(cx, surface) as i32;
+				let ended = Buffer::end_text_flow(cx, surface) as i32;
 				y = y.max(ended);
 				begin(cx, list, kind, &mut y);
 			} else {
 				let text = text_now(cx, list);
-				Surface::append_text_flow(cx, surface, text.as_deref());
+				Buffer::append_text_flow(cx, surface, text.as_deref());
 			}
 		}
-		let ended = Surface::end_text_flow(cx, surface) as i32;
+		let ended = Buffer::end_text_flow(cx, surface) as i32;
 		ended.max(y) as u32
 	}
 
@@ -655,13 +655,13 @@ impl SurfaceTextFlow for Surface {
 		let (es, ui) = (&mut *cx.es, &mut *cx.ui);
 		let s = match surface {
 			SurfaceAt::Engine(s) => &mut es.surfaces[s],
-			SurfaceAt::Form(form) => &mut ui.windows.part_mut::<Form>(form).surface,
+			SurfaceAt::Form(form) => &mut ui.windows.part_mut::<GraphicWindow>(form).surface,
 		};
 		let mut spots = std::mem::take(&mut s.dropdown_spots);
-		let result = region_map_add(es, &mut spots, id, detail, x, y, width, height, None);
+		let result = spot_add(es, &mut spots, id, detail, x, y, width, height, None);
 		let s = match surface {
 			SurfaceAt::Engine(s) => &mut es.surfaces[s],
-			SurfaceAt::Form(form) => &mut ui.windows.part_mut::<Form>(form).surface,
+			SurfaceAt::Form(form) => &mut ui.windows.part_mut::<GraphicWindow>(form).surface,
 		};
 		s.dropdown_spots = spots;
 		result as u32

@@ -1,7 +1,7 @@
 //! Air interception combat and the AI's estimate of a tile's
 //! vulnerability.
 
-use crate::fighter::Fighter;
+use crate::battle_manager::BattleManager;
 use crate::net::multiplayer::{is_multiplayer, is_multiplayer_host};
 use crate::state::{Cx, GameState, player};
 use crate::unit::{Unit, UnitRef};
@@ -49,19 +49,19 @@ fn series(hits: i32, losses: i32, chance: i32) -> i32 {
 	total as i32
 }
 
-impl Fighter {
+impl BattleManager {
 	/// Attacker's win probability against (x, y)'s defender out of 1024.
-	pub fn eval_tile_vulnerability(cx: &mut Cx<'_>, attacker: UnitRef, x: i32, y: i32) -> i32 {
+	pub fn attack_odds(cx: &mut Cx<'_>, attacker: UnitRef, x: i32, y: i32) -> i32 {
 		let (ax, ay) = (cx.gs.units[attacker].x, cx.gs.units[attacker].y);
-		let f = &mut cx.gs.scenario.fighter;
+		let f = &mut cx.gs.scenario.battle_manager;
 		f.attack_direction = -1;
 		f.attacker_x = ax;
 		f.attacker_y = ay;
 		f.defender_x = x;
 		f.defender_y = y;
 		f.attacker = Some(attacker);
-		let defender = Fighter::choose_defender(cx, x, y);
-		cx.gs.scenario.fighter.defender = defender;
+		let defender = BattleManager::best_defender(cx, x, y);
+		cx.gs.scenario.battle_manager.defender = defender;
 		let Some(defender) = defender else {
 			return 1024;
 		};
@@ -69,10 +69,12 @@ impl Fighter {
 		let gs = &mut *cx.gs;
 		let mut defending = hit_points(gs, defender);
 		let mut attacking = hit_points(gs, attacker);
-		let chance = Fighter::odds(gs, attacker, defender, false, false);
-		let bombarder = Fighter::defensive_bombarder(gs, attacker, defender);
+		let chance = BattleManager::defender_ratio(gs, attacker, defender, false, false);
+		let bombarder = BattleManager::best_defensive_shot_artillery(gs, attacker, defender);
 		let bombard_damage = match bombarder {
-			Some(b) if 1024 - Fighter::odds(gs, b, attacker, true, true) >= 512 => 1,
+			Some(b) if 1024 - BattleManager::defender_ratio(gs, b, attacker, true, true) >= 512 => {
+				1
+			}
 			_ => 0,
 		};
 		attacking = (attacking - bombard_damage).max(1);
@@ -92,7 +94,7 @@ impl Fighter {
 	}
 
 	/// Air interception combat and aftermath.
-	pub fn air_combat(cx: &mut Cx<'_>, interceptor: UnitRef, bomber: UnitRef, x: i32, y: i32) {
+	pub fn air_attack(cx: &mut Cx<'_>, interceptor: UnitRef, bomber: UnitRef, x: i32, y: i32) {
 		if Unit::attack_strength(cx.gs, interceptor) == 0
 			&& Unit::defence_strength(cx.gs, bomber) == 0
 		{
@@ -100,7 +102,7 @@ impl Fighter {
 		}
 		let won;
 		loop {
-			let chance = Fighter::odds(cx.gs, interceptor, bomber, false, true);
+			let chance = BattleManager::defender_ratio(cx.gs, interceptor, bomber, false, true);
 			let roll = cx.gs.game.random.draw(1024);
 			if roll < chance {
 				if hit(cx.gs, interceptor) {
@@ -114,9 +116,9 @@ impl Fighter {
 		}
 		if !is_multiplayer(cx.gs) {
 			if cx.ui.watches(cx.gs, x, y, bomber) {
-				Unit::animate_air_combat(cx, bomber, x, y, interceptor, won);
+				Unit::draw_interception(cx, bomber, x, y, interceptor, won);
 			}
-			Fighter::finish_air_combat(cx, interceptor, bomber, won);
+			BattleManager::post_draw_air_attack(cx, interceptor, bomber, won);
 			return;
 		}
 		let owner = cx.gs.units[interceptor].owner;
@@ -131,7 +133,7 @@ impl Fighter {
 			}
 		}
 		let (interceptor_id, bomber_id) = (cx.gs.units[interceptor].id, cx.gs.units[bomber].id);
-		cx.ui.send_unit_action(
+		cx.ui.send_animation(
 			cx.gs,
 			cx.es,
 			interceptor_id,
@@ -146,7 +148,7 @@ impl Fighter {
 		);
 	}
 
-	pub fn finish_air_combat(
+	pub fn post_draw_air_attack(
 		cx: &mut Cx<'_>,
 		interceptor: UnitRef,
 		bomber: UnitRef,
@@ -180,9 +182,9 @@ impl Fighter {
 		let killer = cx.gs.units[winner].owner;
 		if is_multiplayer(cx.gs) {
 			let id = cx.gs.units[loser].id;
-			cx.ui.despawn(cx.gs, cx.es, id, killer, 0, 1, 0, 0);
+			cx.ui.send_kill_unit(cx.gs, cx.es, id, killer, 0, 1, 0, 0);
 		} else {
-			Unit::despawn(cx, loser, killer, false, true, false, false, false, false);
+			Unit::kill(cx, loser, killer, false, true, false, false, false, false);
 		}
 	}
 }

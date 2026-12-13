@@ -5,7 +5,7 @@
 use civ3_base::literals::source::FLOAT_HALF;
 use civ3_engine::animation::Animation;
 use civ3_engine::unit_art::UnitArt;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::engine::graphics::unit_art::AnimationAt;
 use civ3_game::state::find_unit;
 use civ3_game::unit::{Unit, UnitRef};
@@ -24,7 +24,7 @@ pub trait UnitArtSteps {
 	/// with an id and its art held, an army's best defender where the unit
 	/// is an army that is not dead (its id dropped where the list has no
 	/// such unit holding its art) and each animation of `animations` that
-	/// holds its art, each stepped by its slot 4 (Animation::update).
+	/// holds its art, each stepped by its slot 4 (Animation::advance_time).
 	fn step_animations(
 		cx: &mut UiCx<'_>,
 		seconds_bits: u32,
@@ -55,7 +55,7 @@ impl UnitArtSteps for UnitArt {
 		art.set_step_bits(bits);
 		let step = cx.es.unit_art.step_bits();
 		with_marker(cx, |cx, marker| {
-			Animation::update(cx, marker, step);
+			Animation::advance_time(cx, marker, step);
 		});
 		for i in 0..count {
 			let u = units[i as usize].expect("an animated unit");
@@ -64,9 +64,9 @@ impl UnitArtSteps for UnitArt {
 			}
 			if cx.gs.units[u].animation.holds_art != 0 {
 				let step = cx.es.unit_art.step_bits();
-				Animation::update(cx, AnimationAt::Unit(u), step);
+				Animation::advance_time(cx, AnimationAt::Unit(u), step);
 			}
-			if !Unit::has_ability(cx.gs, u, UnitType::ARMY as i32) {
+			if !Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32) {
 				continue;
 			}
 			let left = Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage;
@@ -80,7 +80,7 @@ impl UnitArtSteps for UnitArt {
 			match find_unit(cx.gs, top) {
 				Some(defender) if cx.gs.units[defender].animation.holds_art != 0 => {
 					let step = cx.es.unit_art.step_bits();
-					Animation::update(cx, AnimationAt::Unit(defender), step);
+					Animation::advance_time(cx, AnimationAt::Unit(defender), step);
 				}
 				_ => cx.gs.units[u].army_top_defender = -1,
 			}
@@ -88,7 +88,7 @@ impl UnitArtSteps for UnitArt {
 		for &at in animations {
 			if holds_art(cx, at) {
 				let step = cx.es.unit_art.step_bits();
-				Animation::update(cx, at, step);
+				Animation::advance_time(cx, at, step);
 			}
 		}
 	}

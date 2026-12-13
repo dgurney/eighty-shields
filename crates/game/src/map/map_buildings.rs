@@ -6,13 +6,13 @@
 //! player's address where it makes one, and the owner's sight through its
 //! address; here both are the player's index.
 
-use crate::id_list::{DeferredDeletions, IdList, ListItem, deferred_delete};
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, Tile, TileRef};
-use crate::player::Player;
+use crate::map::{Civ3World, Tile, TileRef};
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::state::{Cx, GameState, player_mut, scenario};
 use crate::tile::{MapBuilding, MapBuildingRef};
-use crate::trade_net::TradeNet;
+use crate::trash_array::{DeferredDeletions, ListItem, TrashArray, deferred_delete};
 
 // The tile's overlay bits of the roads, the airfield, the radar tower and the
 // outpost (Tile::overlays).
@@ -44,14 +44,14 @@ fn neighbour(gs: &GameState, k: i32, x: i32, y: i32) -> (i32, i32) {
 /// The owner's sight of a tile taken away where none of its buildings sees
 /// it.
 fn unsee(cx: &mut Cx<'_>, owner: i32, x: i32, y: i32) {
-	if !Player::building_sees_tile(cx.gs, owner, x, y, false) {
-		Player::unsee_by_buildings(cx, owner, x, y);
+	if !Leader::satellite_spot_check(cx.gs, owner, x, y, false) {
+		Leader::unsee_by_buildings(cx, owner, x, y);
 	}
 }
 
 /// The building's slot of its list freed: its object handed to the deferred
 /// deletion and the slot put first on the free list.
-fn free_slot(deferred: &mut DeferredDeletions, list: &mut IdList<MapBuildingRef>, id: i32) {
+fn free_slot(deferred: &mut DeferredDeletions, list: &mut TrashArray<MapBuildingRef>, id: i32) {
 	let last = list.last;
 	let free_head = list.free_head;
 	let Some(slots) = list.slots.as_mut() else {
@@ -99,14 +99,14 @@ fn building_fields(gs: &GameState, b: MapBuildingRef) -> (i32, i32, i32, i32) {
 fn airbase_gone(cx: &mut Cx<'_>, b: MapBuildingRef, recompute: bool) {
 	let (owner, x, y, id) = building_fields(cx.gs, b);
 	let t = tile_at(cx.gs, x, y);
-	cx.gs.tiles[t].set_building(-1);
+	cx.gs.tiles[t].set_satellite_index(-1);
 	player_mut(cx.gs, owner as u32).airbase_count -= 1;
 	cx.gs.game.airbase_count -= 1;
 	free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.airbase_list, id);
 	let t = tile_at(cx.gs, x, y);
 	clear_overlay(cx, t, AIRFIELD_BIT, x, y);
 	if recompute {
-		TradeNet::recompute_resources(cx, false);
+		PathManager::recompute_all_trade(cx, false);
 	}
 	for k in 0..COLONY_TILES {
 		let (nx, ny) = neighbour(cx.gs, k, x, y);
@@ -120,7 +120,7 @@ fn airbase_gone(cx: &mut Cx<'_>, b: MapBuildingRef, recompute: bool) {
 /// The tile's building id of the new one.
 fn set_building(gs: &mut GameState, x: i32, y: i32, id: i32) {
 	let t = tile_for_building(gs, x, y);
-	gs.tiles[t].set_building(id as i16);
+	gs.tiles[t].set_satellite_index(id as i16);
 }
 
 fn tile_for_building(gs: &GameState, x: i32, y: i32) -> TileRef {
@@ -129,7 +129,7 @@ fn tile_for_building(gs: &GameState, x: i32, y: i32) -> TileRef {
 	map.tile(gs, index as i32)
 }
 
-/// The makers' new object in its list (id_list::insert), constructed by
+/// The makers' new object in its list (trash_array::insert), constructed by
 /// `construct` in the arena of the map's buildings.
 macro_rules! insert {
 	($gs:expr, $list:ident, $id:expr, $construct:path) => {{
@@ -170,7 +170,7 @@ fn around(cx: &mut Cx<'_>, tiles: i32, x: i32, y: i32, mut f: impl FnMut(&mut Cx
 		let (dx, dy) = neighbor_offset(k);
 		let map = &cx.gs.scenario.map;
 		let mut nx = dx + x;
-		if map.wrap_flags & Map::WRAPS_X != 0 {
+		if map.wrap_flags & Civ3World::WRAPS_X != 0 {
 			nx = if nx < 0 {
 				nx + map.width
 			} else if nx >= map.width {
@@ -180,7 +180,7 @@ fn around(cx: &mut Cx<'_>, tiles: i32, x: i32, y: i32, mut f: impl FnMut(&mut Cx
 			};
 		}
 		let mut ny = dy + y;
-		if map.wrap_flags & Map::WRAPS_Y != 0 {
+		if map.wrap_flags & Civ3World::WRAPS_Y != 0 {
 			ny = if ny < 0 {
 				ny + map.height
 			} else if ny >= map.height {
@@ -207,14 +207,14 @@ fn outpost_rings(gs: &GameState, terrain: &dyn Fn(&GameState) -> i32) -> (i32, i
 	(rings_x, rings_y)
 }
 
-impl Player {
+impl Leader {
 	/// The player's new airbase, radar tower or outpost at (x, y): none where the
 	/// tile has one already or where `id` names one of its list; else put in its
 	/// list at `id`, or in a new slot for -1, the tile's building, the owner's and
 	/// the game's counts one more, and the object placed (its own method: the
 	/// overlay bit, the owner's sight and, for an airbase with `recompute`, the
 	/// trade net's resources). The airbase's maker returns it.
-	pub fn add_airbase(
+	pub fn init_airbase(
 		cx: &mut Cx<'_>,
 		player: i32,
 		x: i32,
@@ -236,7 +236,7 @@ impl Player {
 		Some(obj)
 	}
 
-	pub fn add_radar_tower(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, id: i32) {
+	pub fn init_radar_tower(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, id: i32) {
 		let mut id = id;
 		let gs = &mut *cx.gs;
 		if gs.tiles[tile_for_building(gs, x, y)].has_radar(0) {
@@ -252,7 +252,7 @@ impl Player {
 		MapBuilding::place_radar_tower(cx, obj, id, x, y, owner);
 	}
 
-	pub fn add_outpost(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, id: i32) {
+	pub fn init_outpost(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, id: i32) {
 		let mut id = id;
 		let gs = &mut *cx.gs;
 		if gs.tiles[tile_for_building(gs, x, y)].has_outpost(0) {
@@ -268,11 +268,11 @@ impl Player {
 		MapBuilding::place_outpost(cx, obj, id, x, y, owner);
 	}
 
-	/// The player's colony at (x, y) (player_add_colony), as add_airbase makes
+	/// The player's colony at (x, y) (player_add_colony), as init_airbase makes
 	/// an airbase, where the tile has none: its place in its list, the counts
 	/// of the owner and the game, the tile's building, and the colony placed
 	/// by place_colony.
-	pub fn add_colony(
+	pub fn init_colony(
 		cx: &mut Cx<'_>,
 		player: i32,
 		x: i32,
@@ -297,11 +297,11 @@ impl Player {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// A victory location at (x, y) of the list's slot `id` (or the first free
 	/// for -1, none where `id` holds one), counted and given to the tile; it,
 	/// or none.
-	pub fn add_victory_location(
+	pub fn init_victory_location(
 		gs: &mut GameState,
 		x: i32,
 		y: i32,
@@ -325,23 +325,23 @@ impl Map {
 
 	/// The radar tower's removal at (x, y), where the tile has one and its list
 	/// the building its id names.
-	pub fn remove_radar_tower(cx: &mut Cx<'_>, x: i32, y: i32) {
+	pub fn clear_tower(cx: &mut Cx<'_>, x: i32, y: i32) {
 		let gs = &*cx.gs;
 		if !gs.tiles[tile_at(gs, x, y)].has_radar(0) {
 			return;
 		}
-		let id = gs.tiles[tile_at(gs, x, y)].building();
+		let id = gs.tiles[tile_at(gs, x, y)].satellite_index();
 		if let Some(b) = gs.radar_tower_list.object(i32::from(id)) {
 			MapBuilding::remove_radar_tower(cx, b);
 		}
 	}
 
-	pub fn remove_outpost(cx: &mut Cx<'_>, x: i32, y: i32) {
+	pub fn clear_outpost(cx: &mut Cx<'_>, x: i32, y: i32) {
 		let gs = &*cx.gs;
 		if !gs.tiles[tile_at(gs, x, y)].has_outpost(0) {
 			return;
 		}
-		let id = gs.tiles[tile_at(gs, x, y)].building();
+		let id = gs.tiles[tile_at(gs, x, y)].satellite_index();
 		if let Some(b) = gs.outpost_list.object(i32::from(id)) {
 			MapBuilding::remove_outpost(cx, b);
 		}
@@ -363,24 +363,24 @@ impl MapBuilding {
 	pub fn remove_colony(cx: &mut Cx<'_>, building: MapBuildingRef, recompute: bool) {
 		let (owner, x, y, id) = building_fields(cx.gs, building);
 		let t = tile_at(cx.gs, x, y);
-		cx.gs.tiles[t].set_building(-1);
+		cx.gs.tiles[t].set_satellite_index(-1);
 		player_mut(cx.gs, owner as u32).colony_count -= 1;
 		cx.gs.game.colony_count -= 1;
 		free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.colony_list, id);
 		let road_tech =
 			scenario::record(cx.gs.scenario.worker_jobs.as_deref(), ROAD_JOB).required_tech;
-		if !Player::has_tech(cx.gs, owner, road_tech) {
+		if !Leader::has_tech(cx.gs, owner, road_tech) {
 			let t = tile_at(cx.gs, x, y);
 			clear_overlay(cx, t, ROAD_BIT, x, y);
 		}
 		let railroad_tech =
 			scenario::record(cx.gs.scenario.worker_jobs.as_deref(), RAILROAD_JOB).required_tech;
-		if !Player::has_tech(cx.gs, owner, railroad_tech) {
+		if !Leader::has_tech(cx.gs, owner, railroad_tech) {
 			let t = tile_at(cx.gs, x, y);
 			clear_overlay(cx, t, RAILROAD_BIT, x, y);
 		}
 		if recompute {
-			TradeNet::recompute_resources(cx, false);
+			PathManager::recompute_all_trade(cx, false);
 		}
 		for k in 0..COLONY_TILES {
 			let (nx, ny) = neighbour(cx.gs, k, x, y);
@@ -406,7 +406,7 @@ impl MapBuilding {
 		player_mut(cx.gs, player as u32).airbase_count += 1;
 		// The owner's byte written as a dword.
 		cx.gs.map_buildings[building].owner_word = i32::from(player as u8);
-		TradeNet::recompute_resources(cx, false);
+		PathManager::recompute_all_trade(cx, false);
 		for k in 0..COLONY_TILES {
 			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
@@ -415,7 +415,7 @@ impl MapBuilding {
 			if !map.in_bounds(nx, ny) {
 				continue;
 			}
-			Player::see_by_buildings(cx, player, nx, ny);
+			Leader::see_by_buildings(cx, player, nx, ny);
 			unsee(cx, old, nx, ny);
 		}
 	}
@@ -425,7 +425,7 @@ impl MapBuilding {
 	pub fn remove_radar_tower(cx: &mut Cx<'_>, building: MapBuildingRef) {
 		let (owner, x, y, id) = building_fields(cx.gs, building);
 		let t = tile_at(cx.gs, x, y);
-		cx.gs.tiles[t].set_building(-1);
+		cx.gs.tiles[t].set_satellite_index(-1);
 		player_mut(cx.gs, owner as u32).radar_tower_count -= 1;
 		cx.gs.game.radar_tower_count -= 1;
 		free_slot(
@@ -450,12 +450,12 @@ impl MapBuilding {
 				}
 				let gs = &*cx.gs;
 				let t = &gs.tiles[tile_at(gs, nx, ny)];
-				if t.has_radar(0) && gs.tiles[tile_at(gs, nx, ny)].building_owner(gs) == owner {
+				if t.has_radar(0) && gs.tiles[tile_at(gs, nx, ny)].satellite_owner(gs) == owner {
 					covered = true;
 				}
 			}
 			if !covered {
-				Player::clear_radar_cover(cx.gs, owner, tx, ty);
+				Leader::clear_tower_combat_bonus(cx.gs, owner, tx, ty);
 			}
 			unsee(cx, owner, tx, ty);
 		}
@@ -465,7 +465,7 @@ impl MapBuilding {
 	pub fn remove_outpost(cx: &mut Cx<'_>, building: MapBuildingRef) {
 		let (owner, x, y, id) = building_fields(cx.gs, building);
 		let t = tile_at(cx.gs, x, y);
-		cx.gs.tiles[t].set_building(-1);
+		cx.gs.tiles[t].set_satellite_index(-1);
 		player_mut(cx.gs, owner as u32).outpost_count -= 1;
 		cx.gs.game.outpost_count -= 1;
 		free_slot(&mut cx.gs.deferred_deletions, &mut cx.gs.outpost_list, id);
@@ -535,10 +535,10 @@ impl MapBuilding {
 			i32::from(by),
 		);
 		if recompute {
-			TradeNet::recompute_resources(cx, false);
+			PathManager::recompute_all_trade(cx, false);
 		}
 		around(cx, COLONY_TILES, x, y, |cx, nx, ny| {
-			Player::see_by_buildings(cx, owner, nx, ny);
+			Leader::see_by_buildings(cx, owner, nx, ny);
 		});
 	}
 
@@ -561,10 +561,10 @@ impl MapBuilding {
 		let t = inline_tile(cx.gs, x, y);
 		Tile::set_flags(cx, t, 0, AIRFIELD_BIT, -1, -1);
 		if recompute {
-			TradeNet::recompute_resources(cx, false);
+			PathManager::recompute_all_trade(cx, false);
 		}
 		around(cx, COLONY_TILES, x, y, |cx, nx, ny| {
-			Player::see_by_buildings(cx, owner, nx, ny);
+			Leader::see_by_buildings(cx, owner, nx, ny);
 		});
 	}
 
@@ -598,7 +598,7 @@ impl MapBuilding {
 			(2 * rings_x + 3) * (2 * rings_y + 3),
 			x,
 			y,
-			|cx, nx, ny| Player::see_by_buildings(cx, owner, nx, ny),
+			|cx, nx, ny| Leader::see_by_buildings(cx, owner, nx, ny),
 		);
 	}
 
@@ -616,8 +616,8 @@ impl MapBuilding {
 		let t = inline_tile(cx.gs, x, y);
 		Tile::set_flags(cx, t, 0, RADAR_BIT, -1, -1);
 		around(cx, RADAR_TILES, x, y, |cx, nx, ny| {
-			Player::set_radar_cover(cx.gs, owner, nx, ny);
-			Player::see_by_buildings(cx, owner, nx, ny);
+			Leader::set_tower_combat_bonus(cx.gs, owner, nx, ny);
+			Leader::see_by_buildings(cx, owner, nx, ny);
 		});
 	}
 

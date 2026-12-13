@@ -8,23 +8,24 @@
 //! The original keeps the offsets that neighbor_offset gives and the length
 //! that the path search gives in its frame; here they are locals.
 
+use crate::biq::tech::Tech;
 use std::collections::HashMap;
 
 use civ3_base::x86::{bit, checked_div, ftol};
 
-use crate::biq::unit_type::UnitType;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::unit_type::UnitPrototype;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::city::{City, CityRef};
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::count_units_at;
-use crate::map::{Map, Tile, TileRef, wrap_coord};
+use crate::map::{Civ3World, Tile, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::source_literals as game_literals;
 use crate::state::game::player_is_human;
 use crate::state::{Cx, GameState, find_city, find_unit, scenario};
-use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 use super::ai_units::landmass_tiles;
@@ -34,30 +35,15 @@ const FLOAT_1_COMMERCE: f32 = 1.0;
 const FLOAT_4_IRRIGATION: f32 = 4.0;
 const FLOAT_4_MINING: f32 = 4.0;
 
-// The TFRM jobs (biq::WorkerJob) and the unit's state for a job.
-const JOB_MINE: i32 = WorkerJob::MINE;
-const JOB_IRRIGATE: i32 = WorkerJob::IRRIGATION;
-const JOB_FORTRESS: i32 = WorkerJob::FORTRESS;
-const JOB_ROAD: i32 = WorkerJob::ROAD;
-const JOB_RAILROAD: i32 = WorkerJob::RAILROAD;
-const JOB_CLEAN: i32 = WorkerJob::CLEAR_DAMAGE;
-const JOB_RADAR_TOWER: i32 = WorkerJob::RADAR_TOWER;
-const JOB_BARRICADE: i32 = WorkerJob::BARRICADE;
-const fn job_state(job: i32) -> i32 {
-	job + 2
-}
-// The unit's states that the terraformers set (Unit's states): fortified,
-// on the go-to, building a road or railroad to its target, a road to a
-// resource, irrigation toward fresh water [guess], waiting in the city
-// [guess], and waiting.
-const STATE_FORTIFY: i32 = 1;
-const STATE_GOTO: i32 = 0x10;
-const STATE_ROAD_TO: i32 = 0x11;
-const STATE_RAILROAD_TO: i32 = 0x12;
-const STATE_ROAD_TO_STRATEGIC: i32 = 0x13;
-const STATE_IRRIGATE_TO: i32 = 0x14;
-const STATE_STAY: i32 = 0x18;
-const STATE_WAIT: i32 = 0x1d;
+// The TFRM jobs (biq::TerraformImprovement) and their unit orders.
+const JOB_MINE: i32 = TerraformImprovement::MINE;
+const JOB_IRRIGATE: i32 = TerraformImprovement::IRRIGATION;
+const JOB_FORTRESS: i32 = TerraformImprovement::FORTRESS;
+const JOB_ROAD: i32 = TerraformImprovement::ROAD;
+const JOB_RAILROAD: i32 = TerraformImprovement::RAILROAD;
+const JOB_CLEAN: i32 = TerraformImprovement::CLEAR_DAMAGE;
+const JOB_RADAR_TOWER: i32 = TerraformImprovement::RADAR_TOWER;
+const JOB_BARRICADE: i32 = TerraformImprovement::BARRICADE;
 // The worker actions (PRTO actions[2]) by which a unit may do a job, as
 // the city's instruction asks for them.
 const CAN_ROAD: u32 = 1 << 2;
@@ -73,24 +59,18 @@ const CAN_BARRICADE: u32 = 1 << 16;
 const AREA: i32 = 21;
 // The flags of the enemy scan of the workers.
 const SCAN_WORKER: i32 = 0x31;
-// The flag of a tech under which irrigation needs no fresh water
-// [guess: Electricity's], and that of the city's food surplus below which
-// its workers irrigate toward water.
-const TECH_FLAG_IRRIGATION: u32 = 2;
+// Below this food surplus workers irrigate toward water.
 const FOOD_SURPLUS_LOW: i32 = 2;
-// The path search's flags (trade_net::set_unit_path): to go, to measure a
+// The path search's flags (PathManager::compute_path): to go, to measure a
 // road, to measure a route along roads.
 const PATH_GO: u32 = 1;
 const PATH_ROAD: u32 = 0x21;
 const PATH_ROUTE: u32 = 0x41;
-// The status bit of an automated worker's that it may change terrain
-// [guess: the person's "don't change terrain"].
-const STATUS_KEEP_TERRAIN: u32 = 1 << 4;
 
 fn human(gs: &GameState, q: i32) -> bool {
 	player_is_human(gs, gs.players[q as usize].id)
 }
-fn in_map(map: &Map, x: i32, y: i32) -> bool {
+fn in_map(map: &Civ3World, x: i32, y: i32) -> bool {
 	x >= 0 && x < map.width && y >= 0 && y < map.height
 }
 // The value the original pushes for a worker's freedom to change terrain:
@@ -116,7 +96,7 @@ fn unit_xy(gs: &GameState, u: UnitRef) -> (i32, i32) {
 /// The enemy scan of the workers, whose found unit no caller asks for.
 fn enemy_near(gs: &mut GameState, player: i32, x: i32, y: i32, at_war_only: bool) -> bool {
 	let mut found = 0;
-	Player::find_enemy_near(
+	Leader::ai_check_for_enemy(
 		gs,
 		player,
 		x as u32,
@@ -134,14 +114,14 @@ fn enemy_near(gs: &mut GameState, player: i32, x: i32, y: i32, at_war_only: bool
 
 impl City {
 	/// The tile of the city's area (its index 1 to 20) that a worker should
-	/// go to (slot 0x40), or 0: one with a job (instruct_worker) that no more
+	/// go to (slot 0x40), or 0: one with a job (ai_terraform_mission) that no more
 	/// than one other worker of the owner works or is bound for and no enemy
 	/// is near, the first with pollution at once, else the best by its
 	/// irrigation, mining and road (map's values of them) and, for an
 	/// airfield, the defence its terrain gives over the radar towers near
 	/// it; irrigation away from fresh water counts twice where the owner may
 	/// irrigate so.
-	pub fn best_worker_tile(
+	pub fn ai_base_terraform(
 		cx: &mut Cx<'_>,
 		city: CityRef,
 		unit: Option<UnitRef>,
@@ -150,7 +130,7 @@ impl City {
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let mut best = 0;
 		let mut choice = 0;
-		let mut workers_at = Player::worker_counts(owner);
+		let mut workers_at = Leader::worker_counts(owner);
 		for i in 1..AREA {
 			let (mut dx, mut dy) = neighbor_offset(i);
 			let (cx0, cy0) = city_xy(cx.gs, city);
@@ -167,33 +147,33 @@ impl City {
 			if enemy_near(cx.gs, city_owner, x, y, true) {
 				continue;
 			}
-			let job = City::instruct_worker(cx, city, x, y, exact, unit);
+			let job = City::ai_terraform_mission(cx, city, x, y, exact, unit);
 			if job == 0 {
 				continue;
 			}
-			if job == job_state(JOB_CLEAN) {
+			if job == Unit::orders_for_job(JOB_CLEAN) {
 				return i;
 			}
 			let map = &cx.gs.scenario.map;
 			let index = map.tile_index(x, y);
 			let mut kind = terrain_kind(cx.gs, map.tile(cx.gs, index));
-			let to = cx.gs.tiles[map.tile(cx.gs, index)].terrain_rule_70(cx.gs);
-			if to != -1 && City::terraform_pays(cx.gs, x, y, kind, to, exact as u8 != 0) {
+			let to = cx.gs.tiles[map.tile(cx.gs, index)].terrain_after_worker_job(cx.gs);
+			if to != -1 && City::ai_change_terrain(cx.gs, x, y, kind, to, exact as u8 != 0) {
 				kind = to;
 			}
-			let irrigate = City::prefers_irrigation(cx, city, x, y, exact);
+			let irrigate = City::ai_good_for_irrigation(cx, city, x, y, exact);
 			let gs = &mut *cx.gs;
 			let map = &gs.scenario.map;
 			let mine = !irrigate && gs.tiles[map.tile(gs, index)].mining_bonus(gs) > 0;
 			let mut v = 0;
-			if job == job_state(JOB_RADAR_TOWER) {
+			if job == Unit::orders_for_job(JOB_RADAR_TOWER) {
 				let mut defence = scenario::terrain(gs, kind).defence_bonus + 1000;
 				if gs.tiles[map.tile(gs, index)].has_river() {
 					defence += gs.scenario.rules.river_defence_bonus;
 				}
 				let mut radars = 1;
-				let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
-				let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
+				let wraps_x = map.wrap_flags & Civ3World::WRAPS_X != 0;
+				let wraps_y = map.wrap_flags & Civ3World::WRAPS_Y != 0;
 				for k in 0..0x51 {
 					(dx, dy) = neighbor_offset(k);
 					let rx = wrap_coord(x + dx, map.width, wraps_x);
@@ -204,34 +184,35 @@ impl City {
 					if !gs.tiles[tile_at(gs, rx, ry)].has_radar(0) {
 						continue;
 					}
-					if gs.tiles[tile_at(gs, rx, ry)].building_owner(gs)
+					if gs.tiles[tile_at(gs, rx, ry)].satellite_owner(gs)
 						!= i32::from(gs.cities[city].owner)
 					{
 						continue;
 					}
 					radars += if k < 0x31 { 4 } else { 1 };
 				}
-				v = checked_div(defence, radars, "City::best_worker_tile");
+				v = checked_div(defence, radars, "City::ai_base_terraform");
 			}
 			let weighted = |yield_: i32, first: f32, second: f32, base: i32| {
 				let weight = f64::from(yield_) * f64::from(first) * f64::from(second);
 				ftol(weight + f64::from(base))
 			};
-			let food = Map::food_yield_at(cx.gs, x, y, owner, i32::from(irrigate), Some(city));
+			let food =
+				Civ3World::food_yield_at(cx.gs, x, y, owner, i32::from(irrigate), Some(city));
 			v = weighted(food, FLOAT_4_IRRIGATION, game_literals::FLOAT_1_4, v);
 			let shields =
-				Map::shield_yield_at(cx.gs, x, y, kind, owner, i32::from(mine), Some(city));
+				Civ3World::shield_yield_at(cx.gs, x, y, kind, owner, i32::from(mine), Some(city));
 			v = weighted(shields, FLOAT_4_MINING, game_literals::FLOAT_1_1, v);
-			let commerce = Map::commerce_yield_at(cx.gs, x, y, owner, 1, Some(city));
+			let commerce = Civ3World::commerce_yield_at(cx.gs, x, y, owner, 1, Some(city));
 			v = weighted(commerce, FLOAT_1_COMMERCE, 1.0, v);
 			let (cx0, cy0) = city_xy(cx.gs, city);
 			if irrigate
-				&& !Map::near_fresh_water(cx.gs, cx0, cy0, true)
-				&& (Map::near_fresh_water(cx.gs, x, y, true)
-					|| Player::knows_tech_with_flags(
+				&& !Civ3World::adjacent_to_fresh_water(cx.gs, cx0, cy0, true)
+				&& (Civ3World::adjacent_to_fresh_water(cx.gs, x, y, true)
+					|| Leader::has_tech_flag(
 						cx.gs,
 						i32::from(cx.gs.cities[city].owner),
-						TECH_FLAG_IRRIGATION,
+						Tech::IRRIGATION_ANYWHERE,
 					)) {
 				v = v + v;
 			}
@@ -247,9 +228,9 @@ impl City {
 	/// as the unit's state (job + 2), or 0 for none: by the unit's type's
 	/// worker actions (all for no unit), an AI's radar tower, the
 	/// pollution's clean-up, a change of terrain that pays, a road, a
-	/// railroad, and irrigation or a mine by prefers_irrigation, a draw of 1
+	/// railroad, and irrigation or a mine by ai_good_for_irrigation, a draw of 1
 	/// in 3 where it can do either and has neither.
-	pub fn instruct_worker(
+	pub fn ai_terraform_mission(
 		cx: &mut Cx<'_>,
 		city: CityRef,
 		x: i32,
@@ -260,7 +241,7 @@ impl City {
 		let actions = match unit {
 			Some(u) => {
 				scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions
-					[UnitType::WORKER_ACTIONS as usize]
+					[UnitPrototype::WORKER_ACTIONS as usize]
 			}
 			None => !0,
 		};
@@ -282,7 +263,7 @@ impl City {
 		let owner = i32::from(cx.gs.cities[city].owner);
 		let job = |cx: &mut Cx<'_>, j: i32| {
 			let player = i32::from(cx.gs.cities[city].owner);
-			Player::can_do_worker_job(cx, player, j, x, y, false)
+			Leader::can_terraform(cx, player, j, x, y, false)
 		};
 		if !human(cx.gs, owner) && can(CAN_RADAR_TOWER) {
 			let gs = &mut *cx.gs;
@@ -291,7 +272,7 @@ impl City {
 				&& gs.tiles[tile_at(gs, cx0, cy0)].radar_cover & bit(owner) != 0
 			{
 				skip = true;
-			} else if gs.tiles[tile(gs)].has_building() {
+			} else if gs.tiles[tile(gs)].has_satellite() {
 				skip = true;
 			} else {
 				let o = i32::from(gs.cities[city].owner);
@@ -300,18 +281,15 @@ impl City {
 				}
 			}
 			if !skip && job(cx, JOB_RADAR_TOWER) {
-				return job_state(JOB_RADAR_TOWER);
+				return Unit::orders_for_job(JOB_RADAR_TOWER);
 			}
 		}
-		if can(CAN_CLEAN)
-			&& cx.gs.tiles[tile(cx.gs)].has_pollution_or_craters(0)
-			&& job(cx, JOB_CLEAN)
-		{
-			return job_state(JOB_CLEAN);
+		if can(CAN_CLEAN) && cx.gs.tiles[tile(cx.gs)].can_be_cleaned_up(0) && job(cx, JOB_CLEAN) {
+			return Unit::orders_for_job(JOB_CLEAN);
 		}
 		let kind = terrain_kind(cx.gs, tile(cx.gs));
-		let to = cx.gs.tiles[tile(cx.gs)].terrain_rule_70(cx.gs);
-		if to != -1 && City::terraform_pays(cx.gs, x, y, kind, to, exact as u8 != 0) {
+		let to = cx.gs.tiles[tile(cx.gs)].terrain_after_worker_job(cx.gs);
+		if to != -1 && City::ai_change_terrain(cx.gs, x, y, kind, to, exact as u8 != 0) {
 			let may = if kind == Tile::FOREST {
 				can(CAN_CLEAR_FOREST)
 			} else if (Tile::JUNGLE..=Tile::MARSH).contains(&kind) {
@@ -321,14 +299,14 @@ impl City {
 			};
 			let change = scenario::terrain(cx.gs, kind).worker_job;
 			if job(cx, change) && may {
-				return job_state(change);
+				return Unit::orders_for_job(change);
 			}
 		}
 		if job(cx, JOB_ROAD) && can(CAN_ROAD) {
-			return job_state(JOB_ROAD);
+			return Unit::orders_for_job(JOB_ROAD);
 		}
 		if job(cx, JOB_RAILROAD) && can(CAN_RAILROAD) {
-			return job_state(JOB_RAILROAD);
+			return Unit::orders_for_job(JOB_RAILROAD);
 		}
 		let t = tile(cx.gs);
 		let irrigable = job(cx, JOB_IRRIGATE) && can(CAN_IRRIGATE);
@@ -340,23 +318,31 @@ impl City {
 			return 0;
 		}
 		if (irrigable || irrigated) && (minable || mined) {
-			if City::prefers_irrigation(cx, city, x, y, exact) {
+			if City::ai_good_for_irrigation(cx, city, x, y, exact) {
 				return if irrigated {
 					0
 				} else {
-					job_state(JOB_IRRIGATE)
+					Unit::orders_for_job(JOB_IRRIGATE)
 				};
 			}
-			return if mined { 0 } else { job_state(JOB_MINE) };
+			return if mined {
+				0
+			} else {
+				Unit::orders_for_job(JOB_MINE)
+			};
 		}
 		let draw = cx.gs.game.random.draw(3) & 0xffff;
 		if irrigable {
 			if draw & 1 != 0 || !minable {
-				return job_state(JOB_IRRIGATE);
+				return Unit::orders_for_job(JOB_IRRIGATE);
 			}
-			return job_state(JOB_MINE);
+			return Unit::orders_for_job(JOB_MINE);
 		}
-		if minable { job_state(JOB_MINE) } else { 0 }
+		if minable {
+			Unit::orders_for_job(JOB_MINE)
+		} else {
+			0
+		}
 	}
 
 	/// Whether changing a tile's terrain from `kind` to `to` pays: with
@@ -365,7 +351,7 @@ impl City {
 	/// grassland's extra shield from feature 16) beats what it yields now (as
 	/// the tile's methods give it), or equals it with more food and
 	/// irrigation; else where it doubles it.
-	pub fn terraform_pays(
+	pub fn ai_change_terrain(
 		gs: &mut GameState,
 		x: i32,
 		y: i32,
@@ -377,7 +363,7 @@ impl City {
 		let index = map.tile_index(x, y);
 		let tile = || &gs.tiles[map.tile(gs, index)];
 		let t = tile();
-		let mut grassland_shield = i32::from(kind == Tile::GRASSLAND && tile().has_feature_16());
+		let mut grassland_shield = i32::from(kind == Tile::GRASSLAND && tile().has_bonus_shield());
 		let mining = t.mining_bonus(gs);
 		let best = if t.irrigation_bonus(gs) > mining {
 			t.irrigation_bonus(gs)
@@ -389,7 +375,7 @@ impl City {
 		let mut sum = t.base_shields(gs) + best;
 		sum += now;
 		now = t.base_food(gs) + sum + grassland_shield;
-		grassland_shield = i32::from(to == Tile::GRASSLAND && tile().has_feature_16());
+		grassland_shield = i32::from(to == Tile::GRASSLAND && tile().has_bonus_shield());
 		let r = scenario::terrain(gs, to);
 		let irrigation = r.irrigation_bonus;
 		let better = if irrigation > r.mining_bonus {
@@ -418,14 +404,20 @@ impl City {
 	/// government's tile penalty, the food that a citizen eats and the
 	/// tile's diagonal neighbours, whose own choice on a tile of even y it
 	/// asks again. `kind` is not read.
-	pub fn prefers_irrigation(cx: &mut Cx<'_>, city: CityRef, x: i32, y: i32, exact: u32) -> bool {
+	pub fn ai_good_for_irrigation(
+		cx: &mut Cx<'_>,
+		city: CityRef,
+		x: i32,
+		y: i32,
+		exact: u32,
+	) -> bool {
 		let t = tile_at(cx.gs, x, y);
 		let mut irrigation =
 			ftol(f64::from(cx.gs.tiles[t].irrigation_bonus(cx.gs)) * f64::from(FLOAT_4_IRRIGATION));
 		let mut food_extra = irrigation;
 		let owner = cx.gs.cities[city].owner;
 		if !cx.gs.tiles[t].has_irrigation(0)
-			&& !Player::can_do_worker_job(cx, i32::from(owner), JOB_IRRIGATE, x, y, false)
+			&& !Leader::can_terraform(cx, i32::from(owner), JOB_IRRIGATE, x, y, false)
 		{
 			food_extra = 0;
 			irrigation = 0;
@@ -467,7 +459,7 @@ impl City {
 			shields += good.shields;
 		}
 		if terrain_kind(gs, tile_at(gs, x, y)) == Tile::GRASSLAND
-			&& gs.tiles[tile_at(gs, x, y)].has_feature_16()
+			&& gs.tiles[tile_at(gs, x, y)].has_bonus_shield()
 		{
 			shields += 1;
 		}
@@ -495,8 +487,8 @@ impl City {
 		}
 		let mut agree = 0;
 		let map = &gs.scenario.map;
-		let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
-		let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
+		let wraps_x = map.wrap_flags & Civ3World::WRAPS_X != 0;
+		let wraps_y = map.wrap_flags & Civ3World::WRAPS_Y != 0;
 		let (width, height) = (map.width, map.height);
 		let diagonal_dx = civ3_base::literals::source::DIAGONAL_DX.get();
 		let diagonal_dy = civ3_base::literals::source::DIAGONAL_DY.get();
@@ -507,11 +499,11 @@ impl City {
 				continue;
 			}
 			let mut there = terrain_kind(cx.gs, tile_at(cx.gs, nx, ny));
-			let to = cx.gs.tiles[tile_at(cx.gs, nx, ny)].terrain_rule_70(cx.gs);
-			if to != -1 && City::terraform_pays(cx.gs, nx, ny, there, to, exact as u8 != 0) {
+			let to = cx.gs.tiles[tile_at(cx.gs, nx, ny)].terrain_after_worker_job(cx.gs);
+			if to != -1 && City::ai_change_terrain(cx.gs, nx, ny, there, to, exact as u8 != 0) {
 				there = to;
 			}
-			if City::prefers_irrigation(cx, city, nx, ny, exact) {
+			if City::ai_good_for_irrigation(cx, city, nx, ny, exact) {
 				agree += 1;
 			}
 		}
@@ -532,14 +524,14 @@ fn worker_tiles(gs: &GameState, player: i32) -> impl Iterator<Item = (i32, i32)>
 		.flat_map(|u| {
 			let here = (u.x, u.y);
 			let goal = (u.goto_x, u.goto_y);
-			let going = u.state == STATE_GOTO || (0x16..=0x19).contains(&u.state);
+			let going = u.orders == Unit::GO_TO || (0x16..=0x19).contains(&u.orders);
 			std::iter::once(here).chain((going && goal != here).then_some(goal))
 		})
 }
 
-impl Player {
+impl Leader {
 	/// Its terraformers on (x, y) or bound for it by the go-to.
-	pub fn workers_at(gs: &GameState, player: i32, x: i32, y: i32) -> i32 {
+	pub fn ai_num_workers_at_or_going_to(gs: &GameState, player: i32, x: i32, y: i32) -> i32 {
 		worker_tiles(gs, player).filter(|&p| p == (x, y)).count() as i32
 	}
 
@@ -561,7 +553,12 @@ impl Player {
 
 	/// Its terraformers, or units of worker action 2 [guess: road], building
 	/// a route to (x, y) (states 0x11 to 0x13 and 0x15).
-	pub fn route_workers_to(gs: &mut GameState, player: i32, x: i32, y: i32) -> i32 {
+	pub fn ai_num_workers_road_rail_colony_to(
+		gs: &mut GameState,
+		player: i32,
+		x: i32,
+		y: i32,
+	) -> i32 {
 		let id = gs.players[player as usize].id;
 		let mut n = 0;
 		let mut i = 0;
@@ -572,10 +569,10 @@ impl Player {
 				let unit = &gs.units[u];
 				let t = scenario::unit_type(gs, unit.r#type);
 				if t.ai_strategies & (1 << 12) != 0 || t.actions[2] & CAN_ROAD != 0 {
-					let s = unit.state;
-					if (s == STATE_ROAD_TO
-						|| s == STATE_RAILROAD_TO
-						|| s == STATE_ROAD_TO_STRATEGIC
+					let s = unit.orders;
+					if (s == Unit::ROAD_TO
+						|| s == Unit::RAILROAD_TO
+						|| s == Unit::COLONY
 						|| s == 0x15)
 						&& unit.goto_x == x
 						&& unit.goto_y == y
@@ -591,7 +588,7 @@ impl Player {
 
 	/// Its terraformers building a road or railroad (states 0x11, 0x12,
 	/// 0x15) to a city of `owner` on the landmass.
-	pub fn route_workers_to_city_on(
+	pub fn ai_num_workers_road_rail_to_whom(
 		gs: &mut GameState,
 		player: i32,
 		owner: u32,
@@ -606,13 +603,13 @@ impl Player {
 				if unit.owner == id
 					&& scenario::unit_type(gs, unit.r#type).ai_strategies & (1 << 12) != 0
 				{
-					let s = unit.state;
-					if (s == STATE_ROAD_TO || s == STATE_RAILROAD_TO || s == 0x15)
+					let s = unit.orders;
+					if (s == Unit::ROAD_TO || s == Unit::RAILROAD_TO || s == 0x15)
 						&& let Some(city) = city_at(gs, unit.goto_x, unit.goto_y)
 						&& u32::from(gs.cities[city].owner) == owner
 					{
 						let (x, y) = city_xy(gs, city);
-						if i32::from(gs.tiles[tile_at(gs, x, y)].landmass()) == landmass {
+						if i32::from(gs.tiles[tile_at(gs, x, y)].continent()) == landmass {
 							n += 1;
 						}
 					}
@@ -634,18 +631,18 @@ struct Worker {
 }
 
 impl Worker {
-	fn escortee_none(self, cx: &mut Cx<'_>) {
-		Unit::set_escortee(cx, self.u, -1);
+	fn no_protected_unit(self, cx: &mut Cx<'_>) {
+		Unit::set_protected_unit(cx, self.u, -1);
 	}
-	fn state(self, cx: &mut Cx<'_>, s: i32) {
-		Unit::set_state(cx, self.u, s);
+	fn set_orders(self, cx: &mut Cx<'_>, orders: i32) {
+		Unit::set_orders(cx, self.u, orders);
 	}
 	fn orders(self, cx: &mut Cx<'_>) -> bool {
-		Unit::carry_out_orders(cx, self.u)
+		Unit::ai_action(cx, self.u)
 	}
 	/// Its orders carried out, or kept: whether it had its turn.
 	fn kept(self, cx: &mut Cx<'_>) -> bool {
-		self.orders(cx) || cx.gs.units[self.u].state != 0
+		self.orders(cx) || cx.gs.units[self.u].orders != Unit::NO_ORDERS
 	}
 	fn path(
 		self,
@@ -657,7 +654,7 @@ impl Worker {
 		flags: u32,
 		len: Option<&mut i32>,
 	) -> i32 {
-		TradeNet::set_unit_path(cx, x0, y0, x1, y1, Some(self.u), self.owner, flags, len)
+		PathManager::compute_path(cx, x0, y0, x1, y1, Some(self.u), self.owner, flags, len)
 	}
 	fn from_unit(
 		self,
@@ -677,32 +674,32 @@ impl Worker {
 		u32::from(gs.tiles[tile_at(gs, x, y)].territory()) == gs.units[self.u].owner as u32
 	}
 	fn go_to(self, cx: &mut Cx<'_>, x: i32, y: i32) {
-		self.escortee_none(cx);
-		self.state(cx, STATE_GOTO);
+		self.no_protected_unit(cx);
+		self.set_orders(cx, Unit::GO_TO);
 		cx.gs.units[self.u].goto_x = x;
 		cx.gs.units[self.u].goto_y = y;
 	}
 	/// Its job's state, its city's or none, toward (x, y): the go-to's
 	/// target set after the state.
 	fn route(self, cx: &mut Cx<'_>, ai_city: i32, s: i32, x: i32, y: i32) {
-		cx.gs.units[self.u].ai_city = ai_city;
-		self.escortee_none(cx);
-		self.state(cx, s);
+		cx.gs.units[self.u].worker_city_id = ai_city;
+		self.no_protected_unit(cx);
+		self.set_orders(cx, s);
 		cx.gs.units[self.u].goto_x = x;
 		cx.gs.units[self.u].goto_y = y;
 	}
 	fn job_tech(self, gs: &GameState, job: i32) -> bool {
-		Player::has_tech(
+		Leader::has_tech(
 			gs,
 			self.owner,
 			scenario::record(gs.scenario.worker_jobs.as_deref(), job).required_tech,
 		)
 	}
 	fn job_resources(self, gs: &mut GameState, job: i32, x: i32, y: i32) -> bool {
-		Player::has_resources_for_job(gs, self.owner, job, x, y)
+		Leader::has_terraforming_resources_at(gs, self.owner, job, x, y)
 	}
 	fn job_here(self, cx: &mut Cx<'_>, job: i32, x: i32, y: i32) -> bool {
-		Player::can_do_worker_job(cx, self.owner, job, x, y, false)
+		Leader::can_terraform(cx, self.owner, job, x, y, false)
 	}
 	fn may_road(self, gs: &mut GameState, city: CityRef, rail_too: bool) -> bool {
 		let (cx, cy) = city_xy(gs, city);
@@ -714,9 +711,9 @@ impl Worker {
 	fn rail_or_road(self, gs: &mut GameState, city: CityRef) -> i32 {
 		let (cx, cy) = city_xy(gs, city);
 		if self.job_tech(gs, JOB_RAILROAD) && self.job_resources(gs, JOB_RAILROAD, cx, cy) {
-			STATE_RAILROAD_TO
+			Unit::RAILROAD_TO
 		} else {
-			STATE_ROAD_TO
+			Unit::ROAD_TO
 		}
 	}
 	fn visible_resource(self, gs: &GameState, x: i32, y: i32) -> i32 {
@@ -733,17 +730,17 @@ impl Worker {
 }
 
 /// neighbor_offset's n-th tile around (x, y), wrapped as the map wraps.
-fn neighbour(map: &Map, n: i32, x: i32, y: i32) -> (i32, i32) {
+fn neighbour(map: &Civ3World, n: i32, x: i32, y: i32) -> (i32, i32) {
 	let (dx, dy) = neighbor_offset(n);
 	(
-		wrap_coord(dx + x, map.width, map.wrap_flags & Map::WRAPS_X != 0),
-		wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0),
+		wrap_coord(dx + x, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0),
+		wrap_coord(dy + y, map.height, map.wrap_flags & Civ3World::WRAPS_Y != 0),
 	)
 }
 
 /// The tile of the city's offset `n`, wrapped, and its coordinates' low
 /// words.
-fn city_tile(map: &Map, city: (i32, i32), n: i32) -> (i32, i32, i32, i32) {
+fn city_tile(map: &Civ3World, city: (i32, i32), n: i32) -> (i32, i32, i32, i32) {
 	let (dx, dy) = neighbor_offset(n);
 	let wx = map.wrap_x(city.0 + dx);
 	let wy = map.wrap_y(city.1 + dy);
@@ -752,7 +749,7 @@ fn city_tile(map: &Map, city: (i32, i32), n: i32) -> (i32, i32, i32, i32) {
 
 impl Unit {
 	/// The terraformers' move function (strategy bit 12), for the AI's
-	/// workers and a person's automated ones. Its city is its `ai_city`, or
+	/// workers and a person's automated ones. Its city is its `worker_city_id`, or
 	/// the nearest of its owner's on its landmass. In turn it tries: to flee
 	/// an enemy near (or, an AI's far from its cities, to disband); a road
 	/// from its city to a tradable resource the city lacks in the city's
@@ -768,19 +765,19 @@ impl Unit {
 	/// road to a tradable resource; staying; a barricade [guess] where the
 	/// land has feature 23 and units; a road or railroad on any tile; and
 	/// last to go to its city and join it (an AI's), or to fortify.
-	pub fn ai_move_terraformer(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_terraform_move(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let mut length = 0;
 		let owner = cx.gs.units[u].owner;
 		let (ux, uy) = unit_xy(cx.gs, u);
-		let home = cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass();
+		let home = cx.gs.tiles[tile_at(cx.gs, ux, uy)].continent();
 		let w = Worker { u, owner, home };
 
 		// An enemy near: an AI's worker outside its territory, far from its
 		// cities, disbands; else it waits and fortifies. The original pushes
 		// its `sete cl` over what has_ability left in the rest of ecx, which
 		// the scan does not read.
-		let defends = Unit::has_ability(cx.gs, u, UnitType::HIDDEN_NATIONALITY as i32);
+		let defends = Unit::has_ability(cx.gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32);
 		let without = !defends;
 		if enemy_near(cx.gs, owner, ux, uy, without) {
 			if !human(cx.gs, owner) && !w.territory(cx.gs, ux, uy) {
@@ -796,31 +793,31 @@ impl Unit {
 					return;
 				}
 			}
-			Unit::set_escortee(cx, u, -1);
-			w.state(cx, STATE_WAIT);
+			Unit::set_protected_unit(cx, u, -1);
+			w.set_orders(cx, Unit::GO_TO_NEAREST_CITY);
 			if w.kept(cx) {
-				cx.gs.units[u].ai_city = -1;
+				cx.gs.units[u].worker_city_id = -1;
 				return;
 			}
-			cx.gs.units[u].ai_city = -1;
-			w.escortee_none(cx);
-			w.state(cx, STATE_FORTIFY);
+			cx.gs.units[u].worker_city_id = -1;
+			w.no_protected_unit(cx);
+			w.set_orders(cx, Unit::FORTIFIED);
 			return;
 		}
-		let city = match find_city(cx.gs, cx.gs.units[u].ai_city) {
+		let city = match find_city(cx.gs, cx.gs.units[u].worker_city_id) {
 			Some(city) => city,
 			None => {
 				let unit_owner = cx.gs.units[u].owner;
 				match nearest_city(cx.gs, ux, uy, unit_owner, i32::from(home), -1, -1, None) {
 					Some(city) => city,
 					None => {
-						cx.gs.units[u].ai_city = -1;
+						cx.gs.units[u].worker_city_id = -1;
 						if human(cx.gs, owner)
 							|| cx.gs.players[cx.gs.units[u].owner as usize].city_count < 1
 						{
-							cx.gs.units[u].ai_city = -1;
-							w.escortee_none(cx);
-							w.state(cx, STATE_FORTIFY);
+							cx.gs.units[u].worker_city_id = -1;
+							w.no_protected_unit(cx);
+							w.set_orders(cx, Unit::FORTIFIED);
 							return;
 						}
 						Unit::disband(cx, u);
@@ -849,14 +846,14 @@ impl Unit {
 			if !map.in_bounds(x, y) {
 				continue;
 			}
-			if gs.tiles[tile_at(gs, x, y)].landmass() != home {
+			if gs.tiles[tile_at(gs, x, y)].continent() != home {
 				continue;
 			}
 			if u32::from(gs.tiles[map.tile_at(gs, wx, wy)].territory()) != gs.units[u].owner as u32
 			{
 				continue;
 			}
-			if TradeNet::tile_connected(cx.gs, city, x, y) {
+			if PathManager::is_city_connected_to(cx.gs, city, x, y) {
 				continue;
 			}
 			let gs = &mut *cx.gs;
@@ -868,7 +865,7 @@ impl Unit {
 			{
 				continue;
 			}
-			if Player::route_workers_to(cx.gs, owner, x, y) != 0 {
+			if Leader::ai_num_workers_road_rail_colony_to(cx.gs, owner, x, y) != 0 {
 				continue;
 			}
 			if w.path(cx, city_x, city_y, x, y, PATH_ROAD, Some(&mut length)) > 0 && length < best {
@@ -887,15 +884,15 @@ impl Unit {
 				let gs = &mut *cx.gs;
 				let s = if w.job_tech(gs, JOB_RAILROAD) && w.job_resources(gs, JOB_RAILROAD, bx, by)
 				{
-					STATE_RAILROAD_TO
+					Unit::RAILROAD_TO
 				} else {
-					STATE_ROAD_TO
+					Unit::ROAD_TO
 				};
 				w.route(cx, city_id, s, city_x, city_y);
 				return;
 			}
 			let (ux, uy) = unit_xy(cx.gs, u);
-			if TradeNet::tile_connected(cx.gs, city, ux, uy)
+			if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
 				&& w.from_unit(cx, bx, by, PATH_ROUTE, None) > 0
 			{
 				let s = w.rail_or_road(cx.gs, city);
@@ -903,7 +900,7 @@ impl Unit {
 				return;
 			}
 			if !is_multiplayer(cx.gs) && w.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
-				cx.gs.units[u].ai_city = city_id;
+				cx.gs.units[u].worker_city_id = city_id;
 				w.go_to(cx, city_x, city_y);
 				return;
 			}
@@ -911,26 +908,26 @@ impl Unit {
 
 		// Irrigation toward water for a city short of food, where irrigation
 		// needs water and the worker may change terrain.
-		if !Player::knows_tech_with_flags(cx.gs, owner, TECH_FLAG_IRRIGATION)
+		if !Leader::has_tech_flag(cx.gs, owner, Tech::IRRIGATION_ANYWHERE)
 			&& cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] < FOOD_SURPLUS_LOW
 			&& City::requires_improvement_to_grow(cx.gs, city) == -1
-			&& !Map::near_fresh_water(cx.gs, city_x, city_y, true)
-			&& cx.gs.units[u].status & STATUS_KEEP_TERRAIN == 0
+			&& !Civ3World::adjacent_to_fresh_water(cx.gs, city_x, city_y, true)
+			&& cx.gs.units[u].status & Unit::NO_ALTERING == 0
 		{
-			let was = cx.gs.units[u].ai_city;
-			cx.gs.units[u].ai_city = city_id;
-			w.escortee_none(cx);
-			w.state(cx, STATE_IRRIGATE_TO);
+			let was = cx.gs.units[u].worker_city_id;
+			cx.gs.units[u].worker_city_id = city_id;
+			w.no_protected_unit(cx);
+			w.set_orders(cx, Unit::IRRIGATE);
 			if w.kept(cx) {
 				return;
 			}
-			cx.gs.units[u].ai_city = was;
+			cx.gs.units[u].worker_city_id = was;
 		}
-		if City::has_polluted_tile(cx.gs, city) {
-			w.escortee_none(cx);
-			w.state(cx, STATE_STAY);
+		if City::ai_is_polluted(cx.gs, city) {
+			w.no_protected_unit(cx);
+			w.set_orders(cx, Unit::CLEAR_POLLUTION);
 			if w.kept(cx) {
-				cx.gs.units[u].ai_city = -1;
+				cx.gs.units[u].worker_city_id = -1;
 				return;
 			}
 		}
@@ -938,7 +935,7 @@ impl Unit {
 		// The city's best tile, unless it is a free one of no pollution that
 		// the city cannot work yet.
 		let flag = terrain_flag(cx.gs, u);
-		let mine = City::best_worker_tile(cx, city, Some(u), flag);
+		let mine = City::ai_base_terraform(cx, city, Some(u), flag);
 		let mut skip = false;
 		if mine != 0 {
 			let (wx, wy, x, y) = city_tile(&cx.gs.scenario.map, (city_x, city_y), mine);
@@ -946,27 +943,27 @@ impl Unit {
 				let map = &cx.gs.scenario.map;
 				let index = map.tile_index(wx, wy);
 				let t = &cx.gs.tiles[map.tile(cx.gs, index)];
-				if t.city_area == -1 && !t.has_pollution_or_craters(0) {
+				if t.city_area == -1 && !t.can_be_cleaned_up(0) {
 					let size = cx.gs.cities[city].population.size;
 					let capital = cx.gs.players[cx.gs.cities[city].owner as usize].capital;
 					let flag = terrain_flag(cx.gs, u);
-					let workable = City::tiles_without_jobs(cx, city, flag);
+					let workable = City::ai_terraformed_squares(cx, city, flag);
 					if i32::from(city_id == capital) + 1 + size < workable {
 						skip = true;
 					}
 				}
 				if !skip {
 					if w.at(cx.gs, x, y) {
-						cx.gs.units[u].ai_city = city_id;
-						w.escortee_none(cx);
+						cx.gs.units[u].worker_city_id = city_id;
+						w.no_protected_unit(cx);
 						let (ux, uy) = unit_xy(cx.gs, u);
 						let flag = terrain_flag(cx.gs, u);
-						let s = City::instruct_worker(cx, city, ux, uy, flag, None);
-						w.state(cx, s);
+						let s = City::ai_terraform_mission(cx, city, ux, uy, flag, None);
+						w.set_orders(cx, s);
 						return;
 					}
 					if w.from_unit(cx, x, y, PATH_GO, None) > 0 {
-						cx.gs.units[u].ai_city = city_id;
+						cx.gs.units[u].worker_city_id = city_id;
 						w.go_to(cx, x, y);
 						return;
 					}
@@ -985,14 +982,14 @@ impl Unit {
 			}
 			let tx = x & 0xffff;
 			let ty = y & 0xffff;
-			if TradeNet::tile_connected(cx.gs, city, tx, ty) {
+			if PathManager::is_city_connected_to(cx.gs, city, tx, ty) {
 				return false;
 			}
 			let r = w.visible_resource(cx.gs, x, y);
 			if r == -1 || !scenario::resource(cx.gs, r).is_tradable() {
 				return false;
 			}
-			if Player::route_workers_to(cx.gs, owner, tx, ty) != 0 {
+			if Leader::ai_num_workers_road_rail_colony_to(cx.gs, owner, tx, ty) != 0 {
 				return false;
 			}
 			if w.path(cx, city_x, city_y, tx, ty, PATH_ROAD, Some(&mut length)) <= 0 {
@@ -1010,22 +1007,22 @@ impl Unit {
 		});
 		if in_map(&cx.gs.scenario.map, bx, by) && w.may_road(cx.gs, city, true) {
 			let (ux, uy) = unit_xy(cx.gs, u);
-			if TradeNet::tile_connected(cx.gs, city, ux, uy)
+			if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
 				&& w.from_unit(cx, bx, by, PATH_ROUTE, None) > 0
 			{
 				let gs = &mut *cx.gs;
 				let s = if w.job_tech(gs, JOB_RAILROAD)
 					&& w.job_resources(gs, JOB_RAILROAD, city_x, city_y)
 				{
-					STATE_RAILROAD_TO
+					Unit::RAILROAD_TO
 				} else {
-					STATE_ROAD_TO
+					Unit::ROAD_TO
 				};
 				w.route(cx, -1, s, bx, by);
 				return;
 			}
 			if w.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
-				cx.gs.units[u].ai_city = city_id;
+				cx.gs.units[u].worker_city_id = city_id;
 				w.go_to(cx, city_x, city_y);
 				return;
 			}
@@ -1049,7 +1046,7 @@ impl Unit {
 			};
 			let gs = &mut *cx.gs;
 			let (ox, oy) = city_xy(gs, other);
-			if gs.tiles[tile_at(gs, ox, oy)].landmass() != home {
+			if gs.tiles[tile_at(gs, ox, oy)].continent() != home {
 				continue;
 			}
 			if other == city || u32::from(gs.cities[other].owner) != gs.units[u].owner as u32 {
@@ -1058,7 +1055,7 @@ impl Unit {
 			if connected_city(gs, city) == connected_city(gs, other) {
 				continue;
 			}
-			if Player::route_workers_to(cx.gs, owner, ox, oy) != 0 {
+			if Leader::ai_num_workers_road_rail_colony_to(cx.gs, owner, ox, oy) != 0 {
 				continue;
 			}
 			if w.path(cx, city_x, city_y, ox, oy, PATH_ROAD, Some(&mut length)) > 0 && length < best
@@ -1077,7 +1074,7 @@ impl Unit {
 				};
 				let gs = &mut *cx.gs;
 				let (ox, oy) = city_xy(gs, other);
-				if gs.tiles[tile_at(gs, ox, oy)].landmass() != home {
+				if gs.tiles[tile_at(gs, ox, oy)].continent() != home {
 					continue;
 				}
 				if other == city || u32::from(gs.cities[other].owner) == gs.units[u].owner as u32 {
@@ -1102,10 +1099,12 @@ impl Unit {
 				}
 				let a = find_city(gs, gs.players[theirs as usize].capital);
 				let b = find_city(gs, ours.capital);
-				if gs.trade_net.connected(gs, b, a, -1) {
+				if gs.path_manager.are_cities_connected(gs, b, a, -1) {
 					continue;
 				}
-				if Player::route_workers_to_city_on(cx.gs, owner, theirs, i32::from(home)) != 0 {
+				if Leader::ai_num_workers_road_rail_to_whom(cx.gs, owner, theirs, i32::from(home))
+					!= 0
+				{
 					continue;
 				}
 				if w.path(cx, city_x, city_y, ox, oy, PATH_ROUTE, Some(&mut length)) > 0
@@ -1121,22 +1120,22 @@ impl Unit {
 		{
 			let (tx, ty) = city_xy(cx.gs, target);
 			let (ux, uy) = unit_xy(cx.gs, u);
-			if TradeNet::tile_connected(cx.gs, city, ux, uy)
+			if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
 				&& w.from_unit(cx, tx, ty, PATH_ROUTE, None) > 0
 			{
 				let gs = &mut *cx.gs;
 				let s = if w.job_tech(gs, JOB_RAILROAD)
 					&& w.job_resources(gs, JOB_RAILROAD, city_x, city_y)
 				{
-					STATE_RAILROAD_TO
+					Unit::RAILROAD_TO
 				} else {
-					STATE_ROAD_TO
+					Unit::ROAD_TO
 				};
 				w.route(cx, -1, s, tx, ty);
 				return;
 			}
 			if w.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
-				cx.gs.units[u].ai_city = city_id;
+				cx.gs.units[u].worker_city_id = city_id;
 				w.go_to(cx, city_x, city_y);
 				return;
 			}
@@ -1159,17 +1158,17 @@ impl Unit {
 				continue;
 			}
 			let (ox, oy) = city_xy(cx.gs, other);
-			if cx.gs.tiles[tile_at(cx.gs, ox, oy)].landmass() != home {
+			if cx.gs.tiles[tile_at(cx.gs, ox, oy)].continent() != home {
 				continue;
 			}
 			if other == city {
 				continue;
 			}
-			if City::supported_units(cx.gs, other) >= 3 {
+			if City::ai_num_workers(cx.gs, other) >= 3 {
 				continue;
 			}
 			let flag = terrain_flag(cx.gs, u);
-			let n = City::best_worker_tile(cx, other, Some(u), flag);
+			let n = City::ai_base_terraform(cx, other, Some(u), flag);
 			if n == 0 {
 				continue;
 			}
@@ -1181,10 +1180,10 @@ impl Unit {
 				let map = &cx.gs.scenario.map;
 				let index = map.tile_index(wx, wy);
 				let t = &cx.gs.tiles[map.tile(cx.gs, index)];
-				if t.city_area == -1 && !t.has_pollution_or_craters(0) {
+				if t.city_area == -1 && !t.can_be_cleaned_up(0) {
 					let size = cx.gs.cities[other].population.size;
 					let flag = terrain_flag(cx.gs, u);
-					if size <= City::tiles_without_jobs(cx, other, flag) {
+					if size <= City::ai_terraformed_squares(cx, other, flag) {
 						continue;
 					}
 				}
@@ -1192,7 +1191,7 @@ impl Unit {
 			if w.from_unit(cx, x, y, PATH_ROAD, Some(&mut length)) <= 0 {
 				continue;
 			}
-			let len = (City::supported_units(cx.gs, other) + 1) * length;
+			let len = (City::ai_num_workers(cx.gs, other) + 1) * length;
 			length = len;
 			if len < best {
 				bx = x;
@@ -1202,7 +1201,7 @@ impl Unit {
 			}
 		}
 		if let Some(target) = target {
-			cx.gs.units[u].ai_city = cx.gs.cities[target].id;
+			cx.gs.units[u].worker_city_id = cx.gs.cities[target].id;
 			w.go_to(cx, bx, by);
 			return;
 		}
@@ -1227,7 +1226,7 @@ impl Unit {
 				}
 				let tx = x & 0xffff;
 				let ty = y & 0xffff;
-				if Map::colony_blocked(cx.gs, tx, ty, cx.gs.units[u].owner) as u32 != 0 {
+				if Civ3World::colony_blocked(cx.gs, tx, ty, cx.gs.units[u].owner) as u32 != 0 {
 					return false;
 				}
 				let r = w.visible_resource(cx.gs, x, y);
@@ -1237,7 +1236,7 @@ impl Unit {
 				{
 					return false;
 				}
-				if Player::route_workers_to(cx.gs, owner, tx, ty) != 0 {
+				if Leader::ai_num_workers_road_rail_colony_to(cx.gs, owner, tx, ty) != 0 {
 					return false;
 				}
 				if w.path(cx, city_x, city_y, tx, ty, PATH_ROAD, Some(&mut length)) > 0
@@ -1255,14 +1254,14 @@ impl Unit {
 					|| Unit::can_build_railroad_at(cx.gs, u, city_x, city_y))
 			{
 				let (ux, uy) = unit_xy(cx.gs, u);
-				if TradeNet::tile_connected(cx.gs, city, ux, uy)
+				if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
 					&& w.from_unit(cx, bx, by, PATH_ROUTE, None) > 0
 				{
-					w.route(cx, city_id, STATE_ROAD_TO_STRATEGIC, bx, by);
+					w.route(cx, city_id, Unit::COLONY, bx, by);
 					return;
 				}
 				if w.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
-					cx.gs.units[u].ai_city = city_id;
+					cx.gs.units[u].worker_city_id = city_id;
 					w.go_to(cx, city_x, city_y);
 					return;
 				}
@@ -1273,24 +1272,24 @@ impl Unit {
 		// city few units.
 		if mine != 0
 			&& (cx.gs.players[cx.gs.units[u].owner as usize].city_count == 1
-				|| City::supported_units(cx.gs, city)
-					< i32::from(cx.gs.units[u].ai_city == city_id) + 3)
+				|| City::ai_num_workers(cx.gs, city)
+					< i32::from(cx.gs.units[u].worker_city_id == city_id) + 3)
 		{
 			let (nx, ny) = neighbour(&cx.gs.scenario.map, mine, city_x, city_y);
 			let x = nx & 0xffff;
 			let y = ny & 0xffff;
 			if x < cx.gs.scenario.map.width && y < cx.gs.scenario.map.height {
 				if w.at(cx.gs, x, y) {
-					cx.gs.units[u].ai_city = city_id;
-					w.escortee_none(cx);
+					cx.gs.units[u].worker_city_id = city_id;
+					w.no_protected_unit(cx);
 					let (ux, uy) = unit_xy(cx.gs, u);
 					let flag = terrain_flag(cx.gs, u);
-					let s = City::instruct_worker(cx, city, ux, uy, flag, None);
-					w.state(cx, s);
+					let s = City::ai_terraform_mission(cx, city, ux, uy, flag, None);
+					w.set_orders(cx, s);
 					return;
 				}
 				if w.from_unit(cx, x, y, PATH_GO, None) > 0 {
-					cx.gs.units[u].ai_city = city_id;
+					cx.gs.units[u].worker_city_id = city_id;
 					w.go_to(cx, x, y);
 					return;
 				}
@@ -1304,12 +1303,12 @@ impl Unit {
 			best = 9999;
 			bx = -1;
 			by = -1;
-			let mut workers_at = Player::worker_counts(owner);
+			let mut workers_at = Leader::worker_counts(owner);
 			w.each_tile(cx, &mut |cx, x, y| {
 				if !w.territory(cx.gs, x, y) {
 					return false;
 				}
-				if cx.gs.tiles[tile_at(cx.gs, x, y)].has_building() {
+				if cx.gs.tiles[tile_at(cx.gs, x, y)].has_satellite() {
 					return false;
 				}
 				let o = cx.gs.units[u].owner;
@@ -1348,11 +1347,11 @@ impl Unit {
 					if !gs.tiles[tile_at(gs, nx, ny)].has_radar(0) {
 						continue;
 					}
-					if gs.tiles[tile_at(gs, nx, ny)].building_owner(gs) == gs.units[u].owner {
+					if gs.tiles[tile_at(gs, nx, ny)].satellite_owner(gs) == gs.units[u].owner {
 						radars += if k < 0x31 { 4 } else { 1 };
 					}
 				}
-				let v = checked_div(defence, radars, "Unit::ai_move_terraformer");
+				let v = checked_div(defence, radars, "Unit::ai_terraform_move");
 				if value > v {
 					return false;
 				}
@@ -1372,10 +1371,10 @@ impl Unit {
 				false
 			});
 			if in_map(&cx.gs.scenario.map, bx, by) {
-				cx.gs.units[u].ai_city = -1;
+				cx.gs.units[u].worker_city_id = -1;
 				if w.at(cx.gs, bx, by) {
-					w.escortee_none(cx);
-					w.state(cx, job_state(JOB_RADAR_TOWER));
+					w.no_protected_unit(cx);
+					w.set_orders(cx, Unit::orders_for_job(JOB_RADAR_TOWER));
 					return;
 				}
 				w.go_to(cx, bx, by);
@@ -1395,14 +1394,14 @@ impl Unit {
 				}
 				let tx = x & 0xffff;
 				let ty = y & 0xffff;
-				if Map::colony_blocked(cx.gs, tx, ty, cx.gs.units[u].owner) as u32 != 0 {
+				if Civ3World::colony_blocked(cx.gs, tx, ty, cx.gs.units[u].owner) as u32 != 0 {
 					return false;
 				}
 				let r = w.visible_resource(cx.gs, x, y);
 				if r == -1 || !scenario::resource(cx.gs, r).is_tradable() {
 					return false;
 				}
-				if Player::route_workers_to(cx.gs, owner, tx, ty) != 0 {
+				if Leader::ai_num_workers_road_rail_colony_to(cx.gs, owner, tx, ty) != 0 {
 					return false;
 				}
 				if w.path(cx, city_x, city_y, tx, ty, PATH_ROAD, Some(&mut length)) <= 0 {
@@ -1420,24 +1419,24 @@ impl Unit {
 			});
 			if in_map(&cx.gs.scenario.map, bx, by) && w.may_road(cx.gs, city, true) {
 				let (ux, uy) = unit_xy(cx.gs, u);
-				if TradeNet::tile_connected(cx.gs, city, ux, uy)
+				if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
 					&& w.from_unit(cx, bx, by, PATH_ROUTE, None) > 0
 				{
-					w.route(cx, city_id, STATE_ROAD_TO_STRATEGIC, bx, by);
+					w.route(cx, city_id, Unit::COLONY, bx, by);
 					return;
 				}
 				if w.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
-					cx.gs.units[u].ai_city = city_id;
+					cx.gs.units[u].worker_city_id = city_id;
 					w.go_to(cx, city_x, city_y);
 					return;
 				}
 			}
 		}
 
-		w.escortee_none(cx);
-		w.state(cx, STATE_STAY);
+		w.no_protected_unit(cx);
+		w.set_orders(cx, Unit::CLEAR_POLLUTION);
 		if w.kept(cx) {
-			cx.gs.units[u].ai_city = -1;
+			cx.gs.units[u].worker_city_id = -1;
 			return;
 		}
 
@@ -1445,7 +1444,7 @@ impl Unit {
 		// or a fortress, the nearest, less where workers are at work
 		// already.
 		let worker_actions = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[2];
-		let mut workers_at = Player::worker_counts(owner);
+		let mut workers_at = Leader::worker_counts(owner);
 		best = 9999;
 		bx = -1;
 		by = -1;
@@ -1486,10 +1485,10 @@ impl Unit {
 			false
 		});
 		if in_map(&cx.gs.scenario.map, bx, by) {
-			cx.gs.units[u].ai_city = -1;
-			w.escortee_none(cx);
+			cx.gs.units[u].worker_city_id = -1;
+			w.no_protected_unit(cx);
 			if !w.at(cx.gs, bx, by) {
-				w.state(cx, STATE_GOTO);
+				w.set_orders(cx, Unit::GO_TO);
 				cx.gs.units[u].goto_y = by;
 				cx.gs.units[u].goto_x = bx;
 				return;
@@ -1497,9 +1496,9 @@ impl Unit {
 			if w.job_here(cx, JOB_BARRICADE, bx, by)
 				&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).actions[2] & CAN_BARRICADE != 0
 			{
-				w.state(cx, job_state(JOB_BARRICADE));
+				w.set_orders(cx, Unit::orders_for_job(JOB_BARRICADE));
 			} else {
-				w.state(cx, job_state(JOB_FORTRESS));
+				w.set_orders(cx, Unit::orders_for_job(JOB_FORTRESS));
 			}
 			return;
 		}
@@ -1543,19 +1542,19 @@ impl Unit {
 		if in_map(&cx.gs.scenario.map, bx, by) {
 			if w.at(cx.gs, bx, by) {
 				let rail = w.job_here(cx, JOB_RAILROAD, last_x & 0xffff, last_y & 0xffff);
-				cx.gs.units[u].ai_city = -1;
-				w.escortee_none(cx);
-				w.state(
+				cx.gs.units[u].worker_city_id = -1;
+				w.no_protected_unit(cx);
+				w.set_orders(
 					cx,
 					if rail {
-						job_state(JOB_RAILROAD)
+						Unit::orders_for_job(JOB_RAILROAD)
 					} else {
-						job_state(JOB_ROAD)
+						Unit::orders_for_job(JOB_ROAD)
 					},
 				);
 				return;
 			}
-			cx.gs.units[u].ai_city = -1;
+			cx.gs.units[u].worker_city_id = -1;
 			w.go_to(cx, bx, by);
 			return;
 		}
@@ -1571,23 +1570,23 @@ impl Unit {
 				Unit::disband(cx, u);
 				return;
 			}
-			cx.gs.units[u].ai_city = -1;
+			cx.gs.units[u].worker_city_id = -1;
 		} else {
 			if w.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
-				cx.gs.units[u].ai_city = city_id;
+				cx.gs.units[u].worker_city_id = city_id;
 				w.go_to(cx, city_x, city_y);
 				return;
 			}
-			w.escortee_none(cx);
-			w.state(cx, STATE_WAIT);
+			w.no_protected_unit(cx);
+			w.set_orders(cx, Unit::GO_TO_NEAREST_CITY);
 			if w.kept(cx) {
-				cx.gs.units[u].ai_city = -1;
+				cx.gs.units[u].worker_city_id = -1;
 				return;
 			}
-			cx.gs.units[u].ai_city = -1;
+			cx.gs.units[u].worker_city_id = -1;
 		}
-		w.escortee_none(cx);
-		w.state(cx, STATE_FORTIFY);
+		w.no_protected_unit(cx);
+		w.set_orders(cx, Unit::FORTIFIED);
 		Unit::skip_turn(cx.gs, u);
 	}
 }

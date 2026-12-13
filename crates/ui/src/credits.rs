@@ -1,15 +1,15 @@
 //! The credits' screen.
 
 use civ3_base::{F32, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::EngineTimer;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// `civ3::CreditsEntry`, 0xb0 bytes: an entry of the credits, two lines
@@ -34,7 +34,7 @@ pub struct CreditsEntry {
 /// run, the last first.
 #[derive(Clone, Debug)]
 pub struct Credits {
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, background and "$bink"/"$mss" logos, sprites of the heap
 	pub sprites: [Option<SpriteRef>; 4],
 	/// 0x0584, timeGetTime of last tick
@@ -51,7 +51,7 @@ pub struct Credits {
 	/// 0x0598
 	pub entries: Option<Box<CreditsEntry>>,
 	/// 0x059c
-	pub button_59c: Embedded<Button>,
+	pub exit_button: Embedded<FlatButton>,
 	/// 0x0c70, scroll offset in pixels (initial 0x54)
 	pub scrolled: i32,
 	/// 0x0c74, number of lines in stack
@@ -68,15 +68,15 @@ pub struct Credits {
 	/// 0x1494
 	pub entry_shown: i32,
 	/// 0x1498, scroll background
-	pub sprite_1498: Held<Sprite>,
+	pub scroll_background: Held<Sprite>,
 	/// 0x14c4
-	pub form_14c4: Embedded<Form>,
+	pub unused_form: Embedded<GraphicWindow>,
 	/// 0x1a38
-	pub scroll_font: Option<DrawingFontRef>,
+	pub scroll_font: Option<FontRef>,
 	/// 0x1a3c
-	pub surface_1a3c: Held<Surface>,
+	pub unused_surface: Held<Buffer>,
 	/// 0x1cf4
-	pub button_1cf4: Embedded<Button>,
+	pub unused_button: Embedded<FlatButton>,
 	/// 0x23c8
 	pub timer: EngineTimer,
 }
@@ -88,11 +88,11 @@ impl Credits {
 impl WindowClass for Credits {
 	const CLASS: ClassId = ClassId::Credits;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let button_59c = windows.make::<Button>(es);
-		let form_14c4 = windows.make::<Form>(es);
-		let button_1cf4 = windows.make::<Button>(es);
+		let exit_button = windows.make::<FlatButton>(es);
+		let unused_form = windows.make::<GraphicWindow>(es);
+		let unused_button = windows.make::<FlatButton>(es);
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			sprites: [None; 4],
 			ticked: 0,
 			step_time: 0,
@@ -101,7 +101,7 @@ impl WindowClass for Credits {
 			done: 0,
 			pad0a: [0; 0x598 - 0x595],
 			entries: None,
-			button_59c,
+			exit_button,
 			scrolled: 0,
 			count: 0,
 			stack: Box::new(std::array::from_fn(|_| None)),
@@ -110,21 +110,25 @@ impl WindowClass for Credits {
 			max_line_width: 0,
 			started: 0,
 			entry_shown: 0,
-			sprite_1498: Held(es.sprites.insert(Sprite::default())),
-			form_14c4,
+			scroll_background: Held(es.sprites.insert(Sprite::default())),
+			unused_form,
 			scroll_font: None,
-			surface_1a3c: Held(es.surfaces.insert(Surface::default())),
-			button_1cf4,
+			unused_surface: Held(es.surfaces.insert(Buffer::default())),
+			unused_button,
 			timer: EngineTimer::default(),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
 		self.form.embedded(out);
-		out.extend([self.button_59c.id, self.form_14c4.id, self.button_1cf4.id]);
+		out.extend([
+			self.exit_button.id,
+			self.unused_form.id,
+			self.unused_button.id,
+		]);
 	}
 	fn dropped(&self, es: &mut EngineState) {
 		self.form.dropped(es);
-		es.sprites.remove(self.sprite_1498.0);
-		es.surfaces.remove(self.surface_1a3c.0);
+		es.sprites.remove(self.scroll_background.0);
+		es.surfaces.remove(self.unused_surface.0);
 	}
 }

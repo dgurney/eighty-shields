@@ -10,28 +10,28 @@
 //! domestic advisor's sliders do: one raised past it lowers the other.
 
 use civ3_base::literals::source::STR_WINDOWS_FILE_BOX;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_io::config::{EdgeScroll, MenuMusic, RemasterSettings};
 
 use crate::art_loader::draw_sprite;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_box::list_part_set_fonts;
-use crate::controls::picker::picker_field_height;
+use crate::controls::picker::combo_top_bar_height;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::window::WindowFrameMetrics;
 use crate::engine::window::window_skin::window_frame_set_defaults;
 use crate::game::audio_policy::{available_menu_music, reload_menu_music};
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::picker::{Picker, PickerClass, PickerRef};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
 use crate::popup::popup::{form_height, form_width};
 use crate::state::UiCx;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
@@ -126,10 +126,10 @@ impl Row {
 		self.y + (self.h - item_h) / 2
 	}
 
-	/// Where text goes to sit centred as Surface::draw_text_in_rect centres
+	/// Where text goes to sit centred as Buffer::draw_text_in_rect centres
 	/// it, which is how the picker's field places its choice, so a label
 	/// lines up with the text in the field beside it.
-	fn text_y(self, cx: &UiCx<'_>, font: DrawingFontRef) -> i32 {
+	fn text_y(self, cx: &UiCx<'_>, font: FontRef) -> i32 {
 		self.centred(cx.es.fonts[font].baseline_height)
 	}
 }
@@ -139,14 +139,14 @@ impl Row {
 /// rows they are laid out in. The rates' choices are in tenths.
 #[derive(Clone, Debug)]
 pub struct RemasterSettingsDialog {
-	pub form: Form,
-	pub science_picker: PickerRef,
-	pub luxury_picker: PickerRef,
-	pub scale_picker: PickerRef,
-	pub menu_music_picker: PickerRef,
-	pub edge_scroll_picker: PickerRef,
-	pub ok_button: Embedded<Button>,
-	pub cancel_button: Embedded<Button>,
+	pub form: GraphicWindow,
+	pub science_picker: ComboBoxRef,
+	pub luxury_picker: ComboBoxRef,
+	pub scale_picker: ComboBoxRef,
+	pub menu_music_picker: ComboBoxRef,
+	pub edge_scroll_picker: ComboBoxRef,
+	pub ok_button: Embedded<FlatButton>,
+	pub cancel_button: Embedded<FlatButton>,
 	pub scale_options: Vec<ScaleOption>,
 	pub menu_music_options: Vec<MenuMusicOption>,
 	pub edge_scroll_options: Vec<EdgeScrollOption>,
@@ -175,11 +175,11 @@ pub struct RemasterSettingsDialog {
 	pub client_h: i32,
 }
 
-/// `civ3::ui::RemasterPicker`, the remaster's settings dialog's picker
+/// `civ3::ui::RemasterComboBox`, the remaster's settings dialog's picker
 /// (`crate::picker`): the dialog it tells of a choice, and the setting the
 /// choice goes to.
 #[derive(Clone, Debug, Default)]
-pub struct RemasterPicker {
+pub struct RemasterComboBox {
 	pub owner: Option<WindowId>,
 	pub setting: Option<PickerSetting>,
 }
@@ -192,14 +192,14 @@ fn dialog_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut RemasterSetting
 	cx.ui.windows.part_mut::<RemasterSettingsDialog>(id)
 }
 
-fn picker_fields<'a>(cx: &'a mut UiCx<'_>, picker: PickerRef) -> &'a mut RemasterPicker {
+fn picker_fields<'a>(cx: &'a mut UiCx<'_>, picker: ComboBoxRef) -> &'a mut RemasterComboBox {
 	match &mut cx.ui.windows.pickers[picker].class {
-		PickerClass::RemasterPicker(own) => own,
+		ComboBoxClass::RemasterComboBox(own) => own,
 		_ => panic!("{picker:?} is no remaster settings picker"),
 	}
 }
 
-fn font(cx: &UiCx<'_>, size: i32) -> DrawingFontRef {
+fn font(cx: &UiCx<'_>, size: i32) -> FontRef {
 	font_get(cx, size, 0).expect("the interface's fonts are made")
 }
 
@@ -221,7 +221,7 @@ fn edge_scroll_drop_height(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	drop_height(cx, dialog(cx, id).edge_scroll_options.len() as i32)
 }
 
-fn pickers(cx: &UiCx<'_>, id: WindowId) -> [PickerRef; 5] {
+fn pickers(cx: &UiCx<'_>, id: WindowId) -> [ComboBoxRef; 5] {
 	let d = dialog(cx, id);
 	[
 		d.science_picker,
@@ -249,10 +249,10 @@ fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	-1
 }
 
-fn open_picker(cx: &UiCx<'_>, id: WindowId) -> Option<PickerRef> {
+fn open_picker(cx: &UiCx<'_>, id: WindowId) -> Option<ComboBoxRef> {
 	pickers(cx, id)
 		.into_iter()
-		.find(|&picker| cx.ui.windows.pickers[picker].picker.flags & Picker::OPEN != 0)
+		.find(|&picker| cx.ui.windows.pickers[picker].picker.flags & ComboBox::OPEN != 0)
 }
 
 fn picker_open(cx: &UiCx<'_>, id: WindowId) -> bool {
@@ -261,7 +261,7 @@ fn picker_open(cx: &UiCx<'_>, id: WindowId) -> bool {
 
 fn close_picker(cx: &mut UiCx<'_>, id: WindowId) {
 	if let Some(picker) = open_picker(cx, id) {
-		Picker::close(cx, picker);
+		ComboBox::hide_list_box(cx, picker);
 	}
 }
 
@@ -275,7 +275,7 @@ impl RemasterSettingsDialog {
 	/// so the gaps look even whatever their heights.
 	fn lay_out(cx: &mut UiCx<'_>, id: WindowId) {
 		let box_h = cx.es.sprites[cx.ui.check_box_sprites[0]].height;
-		let picker_h = picker_field_height(cx);
+		let picker_h = combo_top_bar_height(cx);
 		let note_line = cx.es.fonts[font(cx, 12)].line_height;
 		let ok_h = cx.es.sprites[cx.ui.ok_button_sprites[0]].height;
 		let scale_drop_h = scale_drop_height(cx, id);
@@ -452,7 +452,7 @@ impl RemasterSettingsDialog {
 		let own = picker_fields(cx, picker);
 		own.owner = Some(id);
 		own.setting = Some(setting);
-		let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+		let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(drop);
 		base.rows.clear_names(cx.es);
 		base.selected = 0;
@@ -460,26 +460,26 @@ impl RemasterSettingsDialog {
 		list.top = 0;
 		list.lines = 0;
 		for (i, label) in labels.iter().enumerate() {
-			Picker::add(cx, picker, Some(label), i as i32);
+			ComboBox::add_item(cx, picker, Some(label), i as i32);
 		}
 		let drop_h = drop_height(cx, labels.len() as i32) as u32;
 		let f = font_get(cx, 14, 0);
 		cx.ui.windows.pickers[picker].picker.list_font = f;
-		let y = row.centred(picker_field_height(cx));
-		Picker::create(cx, picker, PICKER_X, y, PICKER_W, drop_h, Some(id), 0);
+		let y = row.centred(combo_top_bar_height(cx));
+		ComboBox::init(cx, picker, PICKER_X, y, PICKER_W, drop_h, Some(id), 0);
 		list_part_set_fonts(cx, drop, f, None, None);
-		let field = cx.ui.windows.pickers[picker].picker.field.id;
+		let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 		let es = &*cx.es;
-		let surface = &mut cx.ui.windows.part_mut::<Form>(field).surface;
-		surface.set_style0(
+		let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(field).surface;
+		surface.set_text_color(
 			if enabled { COLOR_INK } else { COLOR_MUTED },
 			NO_SHADOW,
 			2,
 			2,
 		);
 		surface.set_font(es, f, None, None, None);
-		Picker::enable(cx, picker, u8::from(enabled));
-		Picker::reset(cx, picker);
+		ComboBox::enable(cx, picker, u8::from(enabled));
+		ComboBox::show(cx, picker);
 	}
 
 	fn setup_pickers(cx: &mut UiCx<'_>, id: WindowId) {
@@ -543,7 +543,7 @@ impl RemasterSettingsDialog {
 		if *other + tenths > RATES_WHOLE {
 			*other = RATES_WHOLE - tenths;
 			let other = *other;
-			Picker::select(cx, other_picker, other);
+			ComboBox::set_selected_id(cx, other_picker, other);
 		}
 	}
 
@@ -561,11 +561,14 @@ impl RemasterSettingsDialog {
 			(img.width, img.height)
 		};
 		let y = dialog(cx, id).button_y;
-		Button::create_button(cx, button, None, button_id, x, y, w, h, Some(id), 0);
-		cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
-		Button::set_tooltip(cx, button, Some(tip));
-		cx.ui.windows.part_mut::<Button>(button).unknown_630 = 0;
-		dispatch::close(cx, button);
+		FlatButton::create_button(cx, button, None, button_id, x, y, w, h, Some(id), 0);
+		cx.ui.windows.part_mut::<FlatButton>(button).images = sprites.map(Some);
+		FlatButton::set_bubble_text(cx, button, Some(tip));
+		cx.ui
+			.windows
+			.part_mut::<FlatButton>(button)
+			.tooltip_delay_ms = 0;
+		dispatch::hide(cx, button);
 	}
 
 	fn run_dialog(cx: &mut UiCx<'_>, id: WindowId) {
@@ -589,7 +592,7 @@ impl RemasterSettingsDialog {
 		}
 		const TITLE: &[u8] = b"Remaster Settings";
 		let client_h = dialog(cx, id).client_h;
-		if Form::create(
+		if GraphicWindow::init(
 			cx,
 			id,
 			0,
@@ -627,8 +630,8 @@ impl RemasterSettingsDialog {
 			b"Cancel",
 		);
 
-		play_sound_effect(&mut cx.rules(), SOUND_POPUP_OPEN);
-		window_open(cx, id, 0);
+		play_civ_sound(&mut cx.rules(), SOUND_POPUP_OPEN);
+		window_show(cx, id, 0);
 		let (
 			science_picker,
 			luxury_picker,
@@ -657,28 +660,28 @@ impl RemasterSettingsDialog {
 				d.edge_scroll_choice,
 			)
 		};
-		Picker::select(cx, science_picker, science_choice);
-		Picker::select(cx, luxury_picker, luxury_choice);
-		Picker::select(cx, scale_picker, scale_choice);
+		ComboBox::set_selected_id(cx, science_picker, science_choice);
+		ComboBox::set_selected_id(cx, luxury_picker, luxury_choice);
+		ComboBox::set_selected_id(cx, scale_picker, scale_choice);
 		if menu_music_shown {
-			Picker::select(cx, menu_music_picker, menu_music_choice);
+			ComboBox::set_selected_id(cx, menu_music_picker, menu_music_choice);
 		}
-		Picker::select(cx, edge_scroll_picker, edge_scroll_choice);
-		dispatch::open(cx, ok, 0);
-		dispatch::open(cx, cancel, 0);
-		dispatch::run(cx, id, 0, None, None);
+		ComboBox::set_selected_id(cx, edge_scroll_picker, edge_scroll_choice);
+		dispatch::show(cx, ok, 0);
+		dispatch::show(cx, cancel, 0);
+		dispatch::set_modal(cx, id, 0, None, None);
 
 		close_picker(cx, id);
-		Picker::close_field(cx, science_picker);
-		Picker::close_field(cx, luxury_picker);
-		Picker::close_field(cx, scale_picker);
+		ComboBox::hide(cx, science_picker);
+		ComboBox::hide(cx, luxury_picker);
+		ComboBox::hide(cx, scale_picker);
 		if menu_music_shown {
-			Picker::close_field(cx, menu_music_picker);
+			ComboBox::hide(cx, menu_music_picker);
 		}
-		Picker::close_field(cx, edge_scroll_picker);
+		ComboBox::hide(cx, edge_scroll_picker);
 		dispatch::reset(cx, ok);
 		dispatch::reset(cx, cancel);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 
 		let d = dialog(cx, id);
 		if !d.accepted {
@@ -721,18 +724,18 @@ impl RemasterSettingsDialog {
 		civ3_window::display::apply_settings();
 	}
 
-	/// `uint32_t is_running_modal()`, slot 0x118: the network polled. 1.
-	pub fn is_running_modal(cx: &mut UiCx<'_>) -> u32 {
+	/// `uint32_t on_modal()`, slot 0x118: the network polled. 1.
+	pub fn on_modal(cx: &mut UiCx<'_>) -> u32 {
 		crate::net::poll::poll(cx);
 		1
 	}
 
-	/// `void paint()`, slot 0x58: the popup's background tiled, the
+	/// `void on_redraw()`, slot 0x58: the popup's background tiled, the
 	/// starting rates' labels and their note, each box shown and its label,
 	/// and the scale's label and its note where it is fixed.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
-		let drawing = cx.ui.windows.part::<Form>(id).surface.jgl_surface;
+		let drawing = cx.ui.windows.part::<GraphicWindow>(id).surface.jgl_buffer;
 		let (w, h) = match drawing {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
@@ -746,14 +749,13 @@ impl RemasterSettingsDialog {
 		});
 		let body = font(cx, 14);
 		let note = font(cx, 12);
-		let draw_text =
-			|cx: &mut UiCx<'_>, f: DrawingFontRef, col: u32, text: &[u8], x: i32, y: i32| {
-				let es: &EngineState = cx.es;
-				let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-				surface.set_style0(col, NO_SHADOW, 2, 2);
-				surface.set_font(es, Some(f), None, None, None);
-				Surface::draw_text(cx, at, text, x as u32, y as u32, text.len() as i32);
-			};
+		let draw_text = |cx: &mut UiCx<'_>, f: FontRef, col: u32, text: &[u8], x: i32, y: i32| {
+			let es: &EngineState = cx.es;
+			let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+			surface.set_text_color(col, NO_SHADOW, 2, 2);
+			surface.set_font(es, Some(f), None, None, None);
+			Buffer::draw_text(cx, at, text, x as u32, y as u32, text.len() as i32);
+		};
 		for i in 0..BOX_COUNT {
 			let d = dialog(cx, id);
 			if !d.shown[i] {
@@ -824,10 +826,10 @@ impl RemasterSettingsDialog {
 		draw_text(cx, body, COLOR_INK, b"Edge Scroll", PAD_X, edge_scroll_y);
 	}
 
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c: the box under the
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: the box under the
 	/// mouse lit, its sound as it comes onto one, while no picker's list is
 	/// open.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		if picker_open(cx, id) {
 			return;
 		}
@@ -836,65 +838,65 @@ impl RemasterSettingsDialog {
 			return;
 		}
 		dialog_mut(cx, id).hovered_box = b;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
-	/// `void input_leave(int32_t, int32_t)`, slot 0x70: no box lit.
-	pub fn input_leave(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70: no box lit.
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId) {
 		if dialog(cx, id).hovered_box != -1 {
 			dialog_mut(cx, id).hovered_box = -1;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 	}
 
-	/// `uint32_t left_button_down(int32_t, int32_t)`, slot 0x78: a
+	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78: a
 	/// picker's open list closed, or the box under the mouse checked or not.
 	/// 0.
-	pub fn left_button_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		if picker_open(cx, id) {
 			close_picker(cx, id);
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			return;
 		}
 		let b = box_at(cx, id, x, y);
 		if b != -1 {
 			let d = dialog_mut(cx, id);
 			d.checked[b as usize] = !d.checked[b as usize];
-			play_sound_effect(&mut cx.rules(), SOUND_CHECKBOX);
-			dispatch::refresh(cx, id);
+			play_civ_sound(&mut cx.rules(), SOUND_CHECKBOX);
+			dispatch::redraw(cx, id);
 		}
 	}
 
-	/// `uint32_t invoke_button(int32_t)`, slot 0xd4: OK or Cancel, the
+	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4: OK or Cancel, the
 	/// choices accepted or not, its sound, and the popup closed. 0.
-	pub fn invoke_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button != CMD_OK && button != CMD_CANCEL {
 			return;
 		}
 		let accepted = button == CMD_OK;
 		dialog_mut(cx, id).accepted = accepted;
-		play_sound_effect(
+		play_civ_sound(
 			&mut cx.rules(),
 			if accepted { SOUND_ACCEPT } else { SOUND_CANCEL },
 		);
 		close_picker(cx, id);
-		dispatch::close(cx, id);
+		dispatch::hide(cx, id);
 	}
 
-	/// `uint32_t key_down(uint32_t, int32_t)`, slot 0x8c: Escape closes
+	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c: Escape closes
 	/// a picker's open list, else cancels; Return accepts. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key as u32 == KEY_ESCAPE {
 			if picker_open(cx, id) {
 				close_picker(cx, id);
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 				return 1;
 			}
-			RemasterSettingsDialog::invoke_button(cx, id, CMD_CANCEL);
+			RemasterSettingsDialog::on_button_clicked(cx, id, CMD_CANCEL);
 			return 1;
 		}
 		if key as u32 == KEY_RETURN {
-			RemasterSettingsDialog::invoke_button(cx, id, CMD_OK);
+			RemasterSettingsDialog::on_button_clicked(cx, id, CMD_OK);
 			return 1;
 		}
 		1
@@ -903,17 +905,17 @@ impl RemasterSettingsDialog {
 	/// Its constructor: its form's, then its members' (its pickers and its
 	/// buttons) and their initial values.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		let (ok, cancel) = {
 			let d = dialog(cx, id);
 			(d.ok_button.id, d.cancel_button.id)
 		};
 		for picker in pickers(cx, id) {
-			Picker::construct(cx, picker);
-			*picker_fields(cx, picker) = RemasterPicker::default();
+			ComboBox::construct(cx, picker);
+			*picker_fields(cx, picker) = RemasterComboBox::default();
 		}
-		Button::construct(cx, ok);
-		Button::construct(cx, cancel);
+		FlatButton::construct(cx, ok);
+		FlatButton::construct(cx, cancel);
 		let d = dialog_mut(cx, id);
 		d.scale_options = Vec::new();
 		d.menu_music_options = Vec::new();
@@ -949,31 +951,32 @@ impl RemasterSettingsDialog {
 			let d = dialog(cx, id);
 			(d.ok_button.id, d.cancel_button.id)
 		};
-		Button::destruct(cx, cancel);
-		Button::destruct(cx, ok);
+		FlatButton::destruct(cx, cancel);
+		FlatButton::destruct(cx, ok);
 		for picker in pickers(cx, id).into_iter().rev() {
-			Picker::destruct(cx, picker);
+			ComboBox::destruct(cx, picker);
 		}
 		let d = dialog_mut(cx, id);
 		d.scale_options = Vec::new();
 		d.menu_music_options = Vec::new();
 		d.edge_scroll_options = Vec::new();
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 }
 
 impl WindowClass for RemasterSettingsDialog {
 	const CLASS: ClassId = ClassId::RemasterSettingsDialog;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let mut picker = || windows.make_picker(es, PickerClass::RemasterPicker(Box::default()));
+		let form = GraphicWindow::zeroed(windows, es);
+		let mut picker =
+			|| windows.make_picker(es, ComboBoxClass::RemasterComboBox(Box::default()));
 		let science_picker = picker();
 		let luxury_picker = picker();
 		let scale_picker = picker();
 		let menu_music_picker = picker();
 		let edge_scroll_picker = picker();
-		let ok_button = windows.make::<Button>(es);
-		let cancel_button = windows.make::<Button>(es);
+		let ok_button = windows.make::<FlatButton>(es);
+		let cancel_button = windows.make::<FlatButton>(es);
 		Self {
 			form,
 			science_picker,
@@ -1020,20 +1023,20 @@ impl WindowClass for RemasterSettingsDialog {
 	}
 }
 
-impl RemasterPicker {
+impl RemasterComboBox {
 	/// Its open (slot 0): where it is enabled, the click's sound and its
 	/// choices opened.
-	pub fn open_choices(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
+	pub fn open_choices(cx: &mut UiCx<'_>, picker: ComboBoxRef) -> u32 {
 		if cx.ui.windows.pickers[picker].picker.enabled == 0 {
 			return 0;
 		}
-		Picker::open_with_sound(cx, picker)
+		ComboBox::show_list_box_with_sound(cx, picker)
 	}
 
 	/// Its choice (slot 8): its setting's choice kept where one is chosen,
 	/// the choice's sound, and the popup redrawn.
-	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
-		let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+	pub fn choice_changed(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 		let own = picker_fields(cx, picker).clone();
 		if chosen >= 0
 			&& let Some(setting) = own.setting
@@ -1051,11 +1054,11 @@ impl RemasterPicker {
 				}
 			}
 		}
-		play_sound_effect(&mut cx.rules(), SOUND_PICK);
+		play_civ_sound(&mut cx.rules(), SOUND_PICK);
 		let owner = own
 			.owner
 			.expect("a remaster settings picker knows its dialog");
-		dispatch::refresh(cx, owner);
+		dispatch::redraw(cx, owner);
 	}
 }
 

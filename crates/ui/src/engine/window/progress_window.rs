@@ -4,14 +4,14 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::image_strings::ANSI_EMPTY;
 use civ3_base::x86::ftol;
 use civ3_base::{F64, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::drawing::FontRef;
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
-use crate::engine::window::ProgressWindow;
+use crate::engine::window::ProgressBar;
 use crate::engine::window::frame_draw::SurfaceSpriteFrame;
 use crate::engine::window::message_pump;
 use crate::engine::window::window_helpers::{
@@ -31,37 +31,37 @@ fn height_at(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	surface_height(cx, SurfaceAt::Form(id))
 }
 
-impl ProgressWindow {
+impl ProgressBar {
 	/// The constructor: its form, no frame, no progress, an empty area.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PROGRESS_WINDOW_VTABLE);
+		GraphicWindow::construct(cx, id);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PROGRESS_BAR_VTABLE);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.surface_vtable
-			.vtable = civ3_base::vtable!(PROGRESS_WINDOW_SURFACE_VTABLE);
-		cx.ui.windows.part_mut::<ProgressWindow>(id).frame = None;
-		ProgressWindow::reset_progress(cx, id);
-		cx.ui.windows.part_mut::<ProgressWindow>(id).area = UiRect::default();
+			.buffer_vtable
+			.vtable = civ3_base::vtable!(PROGRESS_BAR_SURFACE_VTABLE);
+		cx.ui.windows.part_mut::<ProgressBar>(id).frame = None;
+		ProgressBar::reset_progress(cx, id);
+		cx.ui.windows.part_mut::<ProgressBar>(id).area = UiRect::default();
 	}
 
 	/// The destructor: its class's, then its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PROGRESS_WINDOW_VTABLE);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PROGRESS_BAR_VTABLE);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.surface_vtable
-			.vtable = civ3_base::vtable!(PROGRESS_WINDOW_SURFACE_VTABLE);
-		Form::destruct(cx, id);
+			.buffer_vtable
+			.vtable = civ3_base::vtable!(PROGRESS_BAR_SURFACE_VTABLE);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		ProgressWindow::destruct(cx, id);
+		ProgressBar::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -70,14 +70,14 @@ impl ProgressWindow {
 	/// `void delete_owned(uint32_t)`: the surface's, which jumps to the
 	/// window's.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		ProgressWindow::delete_instance(cx, id, free);
+		ProgressBar::delete_instance(cx, id, free);
 	}
 }
 
-impl ProgressWindow {
+impl ProgressBar {
 	/// No steps done of none, and the default label.
 	pub fn reset_progress(cx: &mut UiCx<'_>, id: WindowId) {
-		let window = cx.ui.windows.part_mut::<ProgressWindow>(id);
+		let window = cx.ui.windows.part_mut::<ProgressBar>(id);
 		window.label.assign(ANSI_EMPTY.get());
 		window.scale = F64::new(0.0);
 		window.steps_done = 0;
@@ -96,13 +96,13 @@ impl ProgressWindow {
 		rect: Option<&mut UiRect>,
 		parent: Option<WindowId>,
 		steps: i32,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 	) {
-		ProgressWindow::reset_progress(cx, id);
-		Form::set_rect(cx, id, rect, None, 0x20, parent, None, None);
+		ProgressBar::reset_progress(cx, id);
+		GraphicWindow::set_rect(cx, id, rect, None, 0x20, parent, None, None);
 		let bounds = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
 		let area = bounds.inflated(!1u32, !1u32);
-		let window = cx.ui.windows.part_mut::<ProgressWindow>(id);
+		let window = cx.ui.windows.part_mut::<ProgressBar>(id);
 		window.area = area;
 		let width = area.right - area.left;
 		window.steps = steps;
@@ -110,13 +110,13 @@ impl ProgressWindow {
 		let es = &*cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_font(es, font, None, None, None);
 	}
 
 	pub fn draw_progress_frame(cx: &mut UiCx<'_>, id: WindowId, part: i32) {
-		Window::draw_frame_surfaces(cx, id, part);
+		Window::on_redraw_nc(cx, id, part);
 	}
 
 	/// Steps done, and the label replaced where one is given (at most 0x7f
@@ -124,7 +124,7 @@ impl ProgressWindow {
 	/// drawn and the paint messages pumped where the bar reaches past its
 	/// start or the label changed.
 	pub fn step(cx: &mut UiCx<'_>, id: WindowId, steps: i32, label: Option<&[u8]>) -> u32 {
-		let window = cx.ui.windows.part_mut::<ProgressWindow>(id);
+		let window = cx.ui.windows.part_mut::<ProgressBar>(id);
 		let done = (window.steps_done + steps).min(window.steps);
 		window.steps_done = done;
 		let end = ftol(f64::from(done) * window.scale.get());
@@ -136,7 +136,7 @@ impl ProgressWindow {
 		if end == 0 && label.is_none() {
 			return 0;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 		Window::frame_surface(cx, id, !0u32);
 		message_pump::pump_paint_step(cx)
 	}
@@ -145,19 +145,19 @@ impl ProgressWindow {
 	/// in the text's colour, and past it in the bar's.
 	pub fn paint_progress(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		if let Some(art) = cx.ui.windows.part::<ProgressWindow>(id).frame {
+		if let Some(art) = cx.ui.windows.part::<ProgressBar>(id).frame {
 			let rect = surface_bounds(cx, surface);
-			Surface::draw_sprite_frame(cx, surface, rect.as_ref(), Some(art));
+			Buffer::draw_sprite_frame(cx, surface, rect.as_ref(), Some(art));
 		} else {
-			let colour = cx.ui.windows.part::<ProgressWindow>(id).background_colour;
-			Form::clear(cx, id, colour);
+			let colour = cx.ui.windows.part::<ProgressBar>(id).background_colour;
+			GraphicWindow::fill(cx, id, colour);
 		}
-		let window = cx.ui.windows.part::<ProgressWindow>(id);
+		let window = cx.ui.windows.part::<ProgressBar>(id);
 		let mut bar = window.area;
 		bar.right = window.bar_end;
 		let bar_colour = window.bar_colour;
-		Form::fill_area(cx, id, &mut bar, bar_colour);
-		let window = cx.ui.windows.part::<ProgressWindow>(id);
+		GraphicWindow::fill_area(cx, id, &mut bar, bar_colour);
+		let window = cx.ui.windows.part::<ProgressBar>(id);
 		let mut percent = FixedString::<16>::new();
 		let text = if window.label.is_empty() {
 			let steps = window.steps;
@@ -174,14 +174,14 @@ impl ProgressWindow {
 			window.label.view().to_vec()
 		};
 		let label = |cx: &mut UiCx<'_>, width: u32, height: u32| {
-			let line = Surface::baseline_height(cx, surface);
+			let line = Buffer::baseline_height(cx, surface);
 			let y = (height - line) as i32 / 2;
-			Surface::draw_text_centered(cx, surface, &text, 0, y as u32, width, text.len() as i32);
+			Buffer::draw_text_centered(cx, surface, &text, 0, y as u32, width, text.len() as i32);
 		};
-		let text_colour = cx.ui.windows.part::<ProgressWindow>(id).text_colour;
+		let text_colour = cx.ui.windows.part::<ProgressBar>(id).text_colour;
 		cx.with_surface(surface, |calls, s| {
 			s.set_clip(calls.es(), Some(&bar));
-			s.set_style0(text_colour, !0u32, 2, 2);
+			s.set_text_color(text_colour, !0u32, 2, 2);
 		});
 		let (width, height) = (width_at(cx, id), height_at(cx, id));
 		label(cx, width, height);
@@ -195,7 +195,7 @@ impl ProgressWindow {
 		};
 		cx.with_surface(surface, |calls, s| {
 			s.set_clip(calls.es(), Some(&rest));
-			s.set_style0(bar_colour, !0u32, 2, 2);
+			s.set_text_color(bar_colour, !0u32, 2, 2);
 		});
 		let (width, height) = (width_at(cx, id), height_at(cx, id));
 		label(cx, width, height);

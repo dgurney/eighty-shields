@@ -2,7 +2,7 @@
 //! the line object. The movie player is the interface's.
 
 use civ3_base::{F32, Fields, Handle, Vtable};
-use civ3_jgl::font::{FontHolder, FontRef as JglFontRef};
+use civ3_jgl::font::{FontHolder, JglFontRef};
 
 #[derive(Fields, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BitmapQuad {
@@ -32,7 +32,7 @@ impl Default for BitmapInfo {
 /// (`civ3_jgl::font::FontHolder`): jgl writes its metrics there.
 #[derive(Fields, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[save(none)]
-pub struct DrawingFont {
+pub struct Font {
 	pub vtable: Vtable,
 	#[hash(skip)]
 	pub jgl_font: Option<JglFontRef>,
@@ -46,9 +46,9 @@ pub struct DrawingFont {
 	pub ascent: i32,
 	pub descent: i32,
 }
-pub type DrawingFontRef = Handle<DrawingFont>;
+pub type FontRef = Handle<Font>;
 
-impl DrawingFont {
+impl Font {
 	/// Its fields from +4, as jgl's font holder, which jgl's font is given.
 	pub fn holder(&self) -> FontHolder {
 		FontHolder {
@@ -76,7 +76,7 @@ impl DrawingFont {
 
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct DrawingFontTable {
+pub struct FontFamily {
 	pub vtable: Vtable,
 	pub count: i32,
 	pub step: i32,
@@ -85,12 +85,12 @@ pub struct DrawingFontTable {
 	/// Its fonts, by size and style, which it owns: in the engine state's
 	/// arena of fonts.
 	#[hash(skip)]
-	pub fonts: Option<Vec<DrawingFontRef>>,
+	pub fonts: Option<Vec<FontRef>>,
 }
 
 #[derive(Fields, Clone, Copy, Debug, Default)]
 #[save(none)]
-pub struct LineRenderer {
+pub struct GlSystem {
 	pub vtable: Vtable,
 	pub nt_dib_order: u8,
 	pub active: u8,
@@ -107,16 +107,16 @@ mod tests {
 
 	#[test]
 	fn holder_round_trip() {
-		let font = DrawingFont {
+		let font = Font {
 			extra_height: -1,
 			line_height: 14,
 			baseline_height: 10,
 			internal_leading: 2,
 			ascent: 11,
 			descent: 3,
-			..DrawingFont::default()
+			..Font::default()
 		};
-		let mut other = DrawingFont::default();
+		let mut other = Font::default();
 		other.set_holder(&font.holder());
 		assert_eq!(other, font);
 	}

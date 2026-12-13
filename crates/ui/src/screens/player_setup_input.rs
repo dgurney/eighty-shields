@@ -7,22 +7,23 @@ use civ3_base::literals::source::STR_ZERO;
 use civ3_base::text::cstr;
 use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::WindowId;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::state::scenario;
 
 use crate::art_loader::draw_sprite;
 use crate::civilopedia::Civilopedia;
 use crate::dispatch;
+use crate::edit_group::EditGroupState;
 use crate::engine::form::SurfaceAt;
 use crate::engine::window::window_helpers::surface_height;
 use crate::list_box::{ListBox, ListBoxBase};
 use crate::main::main_screen::frame_popup;
-use crate::picker::{Picker, PickerRef};
-use crate::player_setup::{PlayerSetup, PlayerSetupPicker};
+use crate::picker::{ComboBox, ComboBoxRef};
+use crate::player_setup::{PlayerSetup, PlayerSetupComboBox};
 use crate::popup::popup::popup_form;
-use crate::popup::{Popup, PopupChoices};
+use crate::popup::{BasePopup, Dialogs};
 use crate::screens::player_setup::{
 	civ_name, civ_of, civilization_count, difficulty_count, has_human_leader, label, leader_at,
 	picker, picker_fields, picker_fonts, players, set_civ_of, setup, setup_mut,
@@ -30,7 +31,6 @@ use crate::screens::player_setup::{
 use crate::screens::player_setup_draw::{CHANGE_PAGE, player_setup_all_rules};
 use crate::source_literals::*;
 use crate::state::UiCx;
-use crate::text_field_group::TextFieldGroupState;
 
 mod source_literals {
 	pub const STR_END_GAME_LIMITS: &[u8] = b"END_GAME_LIMITS";
@@ -55,23 +55,23 @@ const PEDIA_CIVILIZATION: i32 = 0xc;
 const PEDIA_CIVILIZATIONS: i32 = 0xd;
 
 fn sound(cx: &mut UiCx<'_>, s: u32) {
-	play_sound_effect(&mut cx.rules(), s);
+	play_civ_sound(&mut cx.rules(), s);
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 fn finish(cx: &mut UiCx<'_>, id: WindowId, result: i32, s: u32) {
 	setup_mut(cx, id).result = result;
 	sound(cx, s);
-	dispatch::close(cx, id);
+	dispatch::hide(cx, id);
 }
 
 fn spot_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let map = setup(cx, id).hit_map.0;
 	cx.with_surface(SurfaceAt::Engine(map), |calls, s| {
-		s.pixel(calls.es(), x as u32, y as u32)
+		s.get_pixel(calls.es(), x as u32, y as u32)
 	}) as i32
 }
 
@@ -82,13 +82,13 @@ fn close_open_picker(cx: &mut UiCx<'_>, screen: WindowId) {
 		return;
 	}
 	let p = picker(cx, screen, open);
-	Picker::close(cx, p);
+	ComboBox::hide_list_box(cx, p);
 	let p = picker(cx, screen, setup(cx, screen).open_picker);
-	Picker::reset(cx, p);
+	ComboBox::show(cx, p);
 	let k = setup(cx, screen).open_picker;
 	let civ = civ_of(cx, screen, k);
 	let p = picker(cx, screen, k);
-	Picker::select(cx, p, civ);
+	ComboBox::set_selected_id(cx, p, civ);
 	setup_mut(cx, screen).open_picker = -1;
 }
 
@@ -97,15 +97,14 @@ fn close_open_picker(cx: &mut UiCx<'_>, screen: WindowId) {
 fn show_civilization(cx: &mut UiCx<'_>, civ: i32) {
 	let pedia = cx.ui.civilopedia.id;
 	let link = if civ < civilization_count(cx) {
-		Civilopedia::linked_entry(cx.ui, pedia, civ, PEDIA_CIVILIZATION)
+		Civilopedia::entry_index(cx.ui, pedia, civ, PEDIA_CIVILIZATION)
 	} else {
-		Civilopedia::linked_entry(cx.ui, pedia, 1, PEDIA_CIVILIZATIONS)
+		Civilopedia::entry_index(cx.ui, pedia, 1, PEDIA_CIVILIZATIONS)
 	};
-	Civilopedia::show_entry(cx, pedia, link, true);
+	Civilopedia::view_entry(cx, pedia, link, true);
 }
 
-/// The custom leader's names and gender cleared, its unknown_b4 set (as
-/// its defaults have it).
+/// Restore the same marker as the custom leader defaults when clearing the names.
 fn clear_custom_leader(cx: &mut UiCx<'_>, id: WindowId) {
 	let l = &mut setup_mut(cx, id).custom_leader;
 	l.adjective.data_mut()[0] = 0;
@@ -114,12 +113,12 @@ fn clear_custom_leader(cx: &mut UiCx<'_>, id: WindowId) {
 	l.noun.data_mut()[0] = 0;
 	l.leader_title.data_mut()[0] = 0;
 	l.gender = 0;
-	l.unknown_b4 = 1;
+	l.custom_leader_marker = 1;
 }
 
 fn select(cx: &mut UiCx<'_>, id: WindowId, k: i32, civ: i32) {
 	let p = picker(cx, id, k);
-	Picker::select(cx, p, civ);
+	ComboBox::set_selected_id(cx, p, civ);
 }
 
 /// Whether the scenario fixes other player `k`.
@@ -186,9 +185,9 @@ impl PlayerSetup {
 					cx.ui.player_setup_leader_mood,
 				);
 				let mut art = setup(cx, id).leader.clone();
-				art.load(cx, civilization, true, era);
+				art.init(cx, civilization, true, era);
 				art.reset();
-				art.set_mood(mood);
+				art.set_happy_percent(mood);
 				setup_mut(cx, id).leader = art;
 			}
 			let mut fixed_count = 0;
@@ -210,7 +209,7 @@ impl PlayerSetup {
 				select(cx, id, k, random);
 			}
 		} else if spot == count + 1 {
-			PlayerSetup::name_leader(cx, id);
+			PlayerSetup::set_custom_leader(cx, id);
 			sound(cx, SOUND_CHOICE);
 		} else if spot < d + count + 2 {
 			sound(cx, SOUND_CHOICE);
@@ -294,7 +293,7 @@ impl PlayerSetup {
 	/// The custom leader's names and gender in the game's popup, from the
 	/// chosen civilization's where it has none (0x00584c70). The five
 	/// names' texts, which the popup's fields start from, are its locals.
-	pub fn name_leader(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn set_custom_leader(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut name_at = FixedString::<32>::new();
 		let mut title_at = FixedString::<24>::new();
 		let mut formal_at = FixedString::<40>::new();
@@ -304,19 +303,19 @@ impl PlayerSetup {
 		let count = civilization_count(cx);
 		let pressed = setup(cx, id).custom_leader_buttons[2].0;
 		draw_sprite(cx, pressed, SurfaceAt::Form(id), 0x1a0, 0x11b, None);
-		PlayerSetup::draw_leader_title(cx, id, count);
+		PlayerSetup::write_leader_info(cx, id, count);
 		sound(cx, SOUND_PEDIA);
 		let script = cx.ui.script_path.view().to_vec();
 		let gender;
 		loop {
-			dispatch::set_script_text(
+			dispatch::start_popup(
 				cx,
 				popup,
 				&script,
 				STR_CUSTOMNAMES,
 				-1,
 				None,
-				Popup::CANCEL | 0x4,
+				BasePopup::CANCEL | 0x4,
 				None,
 			);
 			// Each name the custom leader's, else (but for random) the
@@ -381,22 +380,22 @@ impl PlayerSetup {
 				title_at.assign(l.leader_title.view());
 				l.gender
 			};
-			let choices = Popup::choices(cx, popup);
+			let choices = BasePopup::choices(cx, popup);
 			let field = |cx: &mut UiCx<'_>, label_at: u32, text: &[u8], size: u32| {
 				let caption = label(cx, label_at);
-				TextFieldGroupState::add(cx, choices, caption.as_deref(), Some(text), size);
+				EditGroupState::add_edit(cx, choices, caption.as_deref(), Some(text), size);
 			};
 			field(cx, 0x388, name_at.view(), 0x14);
 			field(cx, 0x38c, formal_at.view(), 0x14);
 			field(cx, 0x390, noun_at.view(), 0x14);
 			field(cx, 0x394, adjective_at.view(), 0xf);
 			field(cx, 0x3ec, title_at.view(), 0x17);
-			if Popup::show(cx, popup, 0, None) < 0 {
+			if BasePopup::exec(cx, popup, 0, None) < 0 {
 				return;
 			}
 			// [guess] The script's reset button, which clears the names and
 			// asks again.
-			if cx.ui.windows.part::<Popup>(popup).unknown_1fd8 == 0 {
+			if cx.ui.windows.part::<BasePopup>(popup).answer_button == 0 {
 				gender = g;
 				break;
 			}
@@ -433,14 +432,14 @@ impl PlayerSetup {
 		}
 		let name = setup(cx, id).custom_leader.leader_name.view().to_vec();
 		text_param_string(cx.es, 0, &name, -1, -1);
-		dispatch::set_script_text(cx, popup, &script, STR_CUSTOMGENDER, -1, None, 0, None);
-		let choices = Popup::choices(cx, popup);
+		dispatch::start_popup(cx, popup, &script, STR_CUSTOMGENDER, -1, None, 0, None);
+		let choices = BasePopup::choices(cx, popup);
 		let female = label(cx, 0x41c);
-		PopupChoices::add_choice(cx, choices, female.as_deref(), 0);
+		Dialogs::add_choice(cx, choices, female.as_deref(), 0);
 		let male = label(cx, 0x420);
-		PopupChoices::add_choice(cx, choices, male.as_deref(), 1);
-		cx.ui.windows.part_mut::<Popup>(popup).preset = gender;
-		let chosen = Popup::show(cx, popup, 0, None);
+		Dialogs::add_choice(cx, choices, male.as_deref(), 1);
+		cx.ui.windows.part_mut::<BasePopup>(popup).preset = gender;
+		let chosen = BasePopup::exec(cx, popup, 0, None);
 		setup_mut(cx, id).custom_leader.gender = chosen;
 	}
 }
@@ -585,9 +584,9 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 			} else {
 				STR_END_GAME_LIMITS_SCENARIO
 			};
-			dispatch::set_script_text(cx, form, &script, key, -1, None, Popup::CANCEL, None);
-			cx.ui.windows.part_mut::<Popup>(form).preset = choice;
-			let picked = Popup::show(cx, form, 0, None);
+			dispatch::start_popup(cx, form, &script, key, -1, None, BasePopup::CANCEL, None);
+			cx.ui.windows.part_mut::<BasePopup>(form).preset = choice;
+			let picked = BasePopup::exec(cx, form, 0, None);
 			if !defaults(cx) || picked as u32 > 0xd {
 				break;
 			}
@@ -595,14 +594,14 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 			limit_key_at.assign(limit.key);
 			let caption = label(cx, limit.label).unwrap_or_default();
 			limit_label_at.assign(cstr::view(&caption));
-			dispatch::set_script_text(
+			dispatch::start_popup(
 				cx,
 				entry,
 				&script,
 				limit_key_at.view(),
 				-1,
 				None,
-				Popup::CANCEL | 0x4,
+				BasePopup::CANCEL | 0x4,
 				None,
 			);
 			choice = picked;
@@ -610,9 +609,9 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 			let v = value(cx, id, picked);
 			write_decimal(cx.es.temp_str.data_mut(), v);
 			let text = cx.es.temp_str.view().to_vec();
-			let choices = Popup::choices(cx, entry);
-			TextFieldGroupState::add(cx, choices, Some(limit_label_at.view()), Some(&text), 0x14);
-			if Popup::show(cx, entry, 0, None) as u32 != 0 {
+			let choices = BasePopup::choices(cx, entry);
+			EditGroupState::add_edit(cx, choices, Some(limit_label_at.view()), Some(&text), 0x14);
+			if BasePopup::exec(cx, entry, 0, None) as u32 != 0 {
 				continue;
 			}
 			let typed = cx.es.entered_text[0].view().to_vec();
@@ -637,11 +636,11 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 	});
 }
 
-impl PlayerSetupPicker {
+impl PlayerSetupComboBox {
 	/// A picker's slot 0 (0x005852f0): its choices made anew (its own,
 	/// none, random and the civilizations no other player has), the open
 	/// picker closed, and it opened.
-	pub fn open_picker(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn open_picker(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		let (screen, player, x, y, width) = {
 			let own = picker_fields(cx, picker);
 			(
@@ -664,7 +663,7 @@ impl PlayerSetupPicker {
 			taken |= cx.gs.civ_bit(civ_of(cx, screen, k));
 		}
 		// Its list emptied.
-		let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+		let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(drop);
 		base.rows.clear_names(cx.es);
 		base.selected = 0;
@@ -673,7 +672,7 @@ impl PlayerSetupPicker {
 		list.lines = 0;
 		let own = |cx: &UiCx<'_>| civ_of(cx, screen, player);
 		let add = |cx: &mut UiCx<'_>, text: Option<Vec<u8>>, id: i32| {
-			Picker::add(cx, picker, text.as_deref(), id);
+			ComboBox::add_item(cx, picker, text.as_deref(), id);
 		};
 		// Its own first (none, random or a civilization), then none, random
 		// and each civilization that no one has and is playable, but its
@@ -708,7 +707,7 @@ impl PlayerSetupPicker {
 			k += 1;
 		}
 		// As high as its rows of 19, up to 0x156, below its field.
-		let field = cx.ui.windows.pickers[picker].picker.field.id;
+		let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 		let field_height = |cx: &mut UiCx<'_>| surface_height(cx, SurfaceAt::Form(field)) as i32;
 		let lines = 19 * rows;
 		let first = field_height(cx);
@@ -718,20 +717,20 @@ impl PlayerSetupPicker {
 		} else {
 			field_height(cx) + 0x156
 		};
-		Picker::create(cx, picker, x, y, width, height as u32, Some(screen), 0);
+		ComboBox::init(cx, picker, x, y, width, height as u32, Some(screen), 0);
 		picker_fonts(cx, picker);
 		close_open_picker(cx, screen);
 		setup_mut(cx, screen).open_picker = player;
-		Picker::open_list(cx, picker);
-		Picker::reset(cx, picker);
+		ComboBox::show_list_box(cx, picker);
+		ComboBox::show(cx, picker);
 		let civ = own(cx);
-		Picker::select(cx, picker, civ);
+		ComboBox::set_selected_id(cx, picker, civ);
 		sound(cx, SOUND_PICKER);
 	}
 
 	/// Its slot 8, a choice (0x005856a0): the player's civilization, a
 	/// refresh of the screen.
-	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn choice_changed(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		let (screen, player) = {
 			let own = picker_fields(cx, picker);
 			(
@@ -739,12 +738,12 @@ impl PlayerSetupPicker {
 				own.player,
 			)
 		};
-		let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+		let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 		if chosen != civ_of(cx, screen, player) && chosen != -1 {
 			set_civ_of(cx, screen, player, chosen);
 			refresh(cx, screen);
 		}
 		sound(cx, SOUND_CHOICE);
-		Picker::reset(cx, picker);
+		ComboBox::show(cx, picker);
 	}
 }

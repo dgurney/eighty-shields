@@ -7,7 +7,7 @@
 //! (`InterfaceState::exit_destroyers`), as the engine's and the game's
 //! register with theirs, and `run_exit_destroyers` runs them last first.
 
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 
 use crate::engine::form::SurfaceAt;
 use crate::state::UiCx;
@@ -18,35 +18,35 @@ use crate::state::UiCx;
 pub enum ExitDestroyer {
 	EngineDestructSurfaceA,
 	EngineDestructSurfaceB,
-	DebugWindowDestroy,
+	MultiDebugDestroy,
 	EngineCursorSpriteDestroy,
 	/// One of the interface's art statics (`art::art_statics`).
 	Art(crate::art::art_statics::ArtStatic),
 	/// One of the screens' statics (`screens::screen_statics`).
 	Screen(crate::screens::screen_statics::ScreenStatic),
 	FontTableStaticDestroy,
-	FileBrowserFolderIconDestroy,
-	FileBrowserFileIconDestroy,
-	FileBrowserUpIconDestroy,
-	CityFormStaticDestroy,
+	FileWindowFolderIconDestroy,
+	FileWindowFileIconDestroy,
+	FileWindowUpIconDestroy,
+	CityManagementWindowStaticDestroy,
 	LuxuryListStaticDestroy,
 	GovernorStaticDestroy,
-	TechTreeStaticDestruct,
-	AerialViewStaticDestruct,
-	GamespyConnectingStaticDestroy,
-	GamespyStagingStaticDestroy,
-	MpFiltersStaticDestroy,
-	MpJoiningStaticDestroy,
-	MpLobbyStaticDestroy,
-	MpWaitingStaticDestroy,
-	MpSessionStaticDestroy,
+	TechChooserStaticDestruct,
+	CityViewStaticDestruct,
+	GameSpyWindowStaticDestroy,
+	NetStagingWindowStaticDestroy,
+	FiltersWindowStaticDestroy,
+	ConnectionWindowStaticDestroy,
+	NetLobbyWindowStaticDestroy,
+	LinkLossWindowStaticDestroy,
+	NetSetupWindowStaticDestroy,
 	MpEmptyStaticDestroy,
 	MpPlayerRecordsStaticDestroy,
 	MpSessionGameDestroy,
-	AdvisorWordsDestroy,
+	AdvisorAiDestroy,
 	CursorSpritesDestroy,
 	CitizenArtDestroy,
-	VictoryStatusDestroy,
+	HistographViewDestroy,
 	PreferencesDestroy,
 	/// The network layer's queue of received messages (0x0049b060).
 	ReceivedDestroy,
@@ -59,7 +59,7 @@ impl ExitDestroyer {
 		match self {
 			ExitDestroyer::EngineDestructSurfaceA => engine_destruct_surface_a(cx),
 			ExitDestroyer::EngineDestructSurfaceB => engine_destruct_surface_b(cx),
-			ExitDestroyer::DebugWindowDestroy => {
+			ExitDestroyer::MultiDebugDestroy => {
 				crate::engine::window::debug_window::debug_window_destroy(cx)
 			}
 			ExitDestroyer::EngineCursorSpriteDestroy => {
@@ -72,16 +72,16 @@ impl ExitDestroyer {
 			ExitDestroyer::FontTableStaticDestroy => {
 				crate::art::interface_art::font_table_static_destroy(cx)
 			}
-			ExitDestroyer::FileBrowserFolderIconDestroy => {
+			ExitDestroyer::FileWindowFolderIconDestroy => {
 				crate::controls::file_browser_setup::file_browser_folder_icon_destroy(cx);
 			}
-			ExitDestroyer::FileBrowserFileIconDestroy => {
+			ExitDestroyer::FileWindowFileIconDestroy => {
 				crate::controls::file_browser_setup::file_browser_file_icon_destroy(cx);
 			}
-			ExitDestroyer::FileBrowserUpIconDestroy => {
+			ExitDestroyer::FileWindowUpIconDestroy => {
 				crate::controls::file_browser_setup::file_browser_up_icon_destroy(cx);
 			}
-			ExitDestroyer::CityFormStaticDestroy => {
+			ExitDestroyer::CityManagementWindowStaticDestroy => {
 				crate::city::city_form_life::city_form_static_destroy(cx);
 			}
 			ExitDestroyer::LuxuryListStaticDestroy => {
@@ -90,29 +90,31 @@ impl ExitDestroyer {
 			ExitDestroyer::GovernorStaticDestroy => {
 				crate::city::governor::governor_static_destroy(cx);
 			}
-			ExitDestroyer::TechTreeStaticDestruct => {
+			ExitDestroyer::TechChooserStaticDestruct => {
 				crate::screens::screen_statics::tech_tree_static_destruct(cx);
 			}
-			ExitDestroyer::AerialViewStaticDestruct => {
+			ExitDestroyer::CityViewStaticDestruct => {
 				crate::city::aerial_view::aerial_view_static_destruct(cx);
 			}
-			ExitDestroyer::GamespyConnectingStaticDestroy => {
+			ExitDestroyer::GameSpyWindowStaticDestroy => {
 				crate::mp::gamespy_connecting::gamespy_connecting_static_destroy(cx);
 			}
-			ExitDestroyer::GamespyStagingStaticDestroy => {
+			ExitDestroyer::NetStagingWindowStaticDestroy => {
 				crate::mp::gamespy_staging::gamespy_staging_static_destroy(cx);
 			}
-			ExitDestroyer::MpFiltersStaticDestroy => {
+			ExitDestroyer::FiltersWindowStaticDestroy => {
 				crate::mp::mp_filters::mp_filters_static_destroy(cx);
 			}
-			ExitDestroyer::MpJoiningStaticDestroy => {
+			ExitDestroyer::ConnectionWindowStaticDestroy => {
 				crate::mp::mp_joining::mp_joining_static_destroy(cx);
 			}
-			ExitDestroyer::MpLobbyStaticDestroy => crate::mp::mp_lobby::mp_lobby_static_destroy(cx),
-			ExitDestroyer::MpWaitingStaticDestroy => {
+			ExitDestroyer::NetLobbyWindowStaticDestroy => {
+				crate::mp::mp_lobby::mp_lobby_static_destroy(cx)
+			}
+			ExitDestroyer::LinkLossWindowStaticDestroy => {
 				crate::mp::mp_waiting::mp_waiting_static_destroy(cx);
 			}
-			ExitDestroyer::MpSessionStaticDestroy => {
+			ExitDestroyer::NetSetupWindowStaticDestroy => {
 				crate::mp::mp_setup_session::mp_session_static_destroy(cx);
 			}
 			ExitDestroyer::MpEmptyStaticDestroy => {
@@ -122,8 +124,8 @@ impl ExitDestroyer {
 				crate::mp::mp_setup_session::mp_player_records_static_destroy();
 			}
 			ExitDestroyer::MpSessionGameDestroy => crate::mp::mp_lobby::mp_session_game_destroy(cx),
-			ExitDestroyer::AdvisorWordsDestroy => {
-				crate::screens::interface_statics::advisor_words_destroy(cx);
+			ExitDestroyer::AdvisorAiDestroy => {
+				crate::screens::interface_statics::advisor_ai_destroy(cx);
 			}
 			ExitDestroyer::CursorSpritesDestroy => {
 				crate::screens::interface_statics::cursor_sprites_destroy(cx);
@@ -131,7 +133,7 @@ impl ExitDestroyer {
 			ExitDestroyer::CitizenArtDestroy => {
 				crate::screens::interface_statics::citizen_art_destroy(cx);
 			}
-			ExitDestroyer::VictoryStatusDestroy => {
+			ExitDestroyer::HistographViewDestroy => {
 				crate::screens::interface_statics::victory_status_destroy(cx);
 			}
 			ExitDestroyer::PreferencesDestroy => {
@@ -173,8 +175,8 @@ pub fn engine_init_hook(cx: &mut UiCx<'_>) {
 pub fn engine_construct_surface_a(cx: &mut UiCx<'_>) {
 	let pending = cx.ui.window_pending_surface;
 	cx.engine(|calls, _| {
-		let surface = Surface::new(calls);
-		civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[pending] = surface;
+		let surface = Buffer::new(calls);
+		civ3_engine::pcx::BufferOwner::es(calls).surfaces[pending] = surface;
 	});
 }
 
@@ -182,8 +184,8 @@ pub fn engine_construct_surface_a(cx: &mut UiCx<'_>) {
 pub fn engine_construct_surface_b(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.window_screen_surface;
 	cx.engine(|calls, _| {
-		let surface = Surface::new(calls);
-		civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[screen] = surface;
+		let surface = Buffer::new(calls);
+		civ3_engine::pcx::BufferOwner::es(calls).surfaces[screen] = surface;
 	});
 }
 

@@ -2,7 +2,7 @@
 //! one block, and the start-up sets the other.
 
 use civ3_base::Fields;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 
 /// `civ3::ListPartImageDefaults` (list_image_defaults), 0x48 bytes of the
 /// image's data.
@@ -56,8 +56,8 @@ pub struct ListPartLiveDefaults {
 	pub margin: u32,
 	/// 0x0c, list_font_defaults
 	#[hash(skip)]
-	pub fonts: [Option<DrawingFontRef>; 3],
+	pub fonts: [Option<FontRef>; 3],
 	pub frame_colors: [u32; 2],
-	pub unknown_b8: u32,
+	pub frame_width: u32,
 	pub focus_color: i32,
 }

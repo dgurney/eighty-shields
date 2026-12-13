@@ -3,16 +3,15 @@
 
 use civ3_base::literals::source as literals;
 use civ3_engine::regions::WindowId;
-use civ3_game::map::Map;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::map::Civ3World;
 use civ3_game::map::map::{neighbor_index_of_offset, neighbor_offset};
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::unit::Unit;
 
 use crate::engine::form::SurfaceAt;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
-
-const BUILD_CITY: u32 = 0x20000002;
 
 // Center tile + 8 inner ring + 12 outer ring.
 const SITE_TILES: i32 = 21;
@@ -26,25 +25,25 @@ fn away(v: i32) -> i32 {
 }
 
 /// The line object made ready to draw on the main screen's own surface
-/// (LineRenderer::init).
+/// (GlSystem::set_draw_surface).
 pub(crate) fn lines_on(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	cx.with_surface(surface, |calls, s| {
-		let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+		let es = civ3_engine::pcx::BufferOwner::es(calls);
 		let mut lines = std::mem::take(&mut es.opengl_renderer);
-		lines.init(es, Some(s));
+		lines.set_draw_surface(es, Some(s));
 		es.opengl_renderer = lines;
 	});
 }
 
-impl MainScreen {
+impl Console {
 	/// 0x004dd800: the site of a city that the selected unit (which can
 	/// found one) would found, at the tile its drag ends on (none where the
 	/// screen player has not explored that tile), or at its own where the
 	/// drag ends off the map; its border's sides worked out anew where the
 	/// unit or the tile changed, and drawn in the owner's colour at half
 	/// opacity along the tiles' boundaries.
-	pub fn draw_city_site(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = cx.ui.windows.part::<MainScreen>(id);
+	pub fn draw_city_radius_lines(cx: &mut UiCx<'_>, id: WindowId) {
+		let s = cx.ui.windows.part::<Console>(id);
 		if s.city_site_drawn != 0 {
 			return;
 		}
@@ -52,40 +51,40 @@ impl MainScreen {
 			.current_unit_holder
 			.current_unit
 			.expect("the city site is of the selected unit");
-		let site = if Unit::can_perform_command(&mut cx.rules(), unit, BUILD_CITY) {
-			let s = cx.ui.windows.part::<MainScreen>(id);
-			let (tx, ty) = (s.drag[2], s.drag[3]);
-			if cx.gs.scenario.map.in_bounds(tx, ty) {
-				let viewer = s.screen_player;
-				let t = cx.gs.scenario.map.tile_at(cx.gs, tx, ty);
-				let seer = cx.gs.players[viewer as usize].id as u32;
-				(cx.gs.tiles[t].explored & (1u32 << (seer & 31)) != 0).then_some((tx, ty))
+		let site =
+			if Unit::can_perform_action(&mut cx.rules(), unit, UnitPrototype::BUILD_CITY_ACTION) {
+				let s = cx.ui.windows.part::<Console>(id);
+				let (tx, ty) = (s.drag[2], s.drag[3]);
+				if cx.gs.scenario.map.in_bounds(tx, ty) {
+					let viewer = s.screen_player;
+					let t = cx.gs.scenario.map.tile_at(cx.gs, tx, ty);
+					let seer = cx.gs.players[viewer as usize].id as u32;
+					(cx.gs.tiles[t].explored & (1u32 << (seer & 31)) != 0).then_some((tx, ty))
+				} else {
+					Some((cx.gs.units[unit].x, cx.gs.units[unit].y))
+				}
 			} else {
-				Some((cx.gs.units[unit].x, cx.gs.units[unit].y))
-			}
-		} else {
-			None
-		};
+				None
+			};
 		lines_on(cx, SurfaceAt::Form(id));
 		let owner = cx.gs.units[unit].owner;
-		let colour = Player::civ_color(&mut cx.rules(), owner);
+		let colour = Leader::color(&mut cx.rules(), owner);
 		let lines = &mut cx.es.opengl_renderer;
-		lines.set_color(colour);
+		lines.set_line_color(colour);
 		lines.set_line_width(2);
-		lines.set_opacity(0x80);
+		lines.set_line_alpha(0x80);
 		if let Some((x, y)) = site.filter(|&(x, y)| cx.gs.scenario.map.in_bounds(x, y)) {
 			let unit_id = cx.gs.units[unit].id;
-			let s = cx.ui.windows.part::<MainScreen>(id);
+			let s = cx.ui.windows.part::<Console>(id);
 			if s.site_unit != unit_id || s.site_x != x || s.site_y != y {
 				let screen_player = s.screen_player;
-				let s = cx.ui.windows.part_mut::<MainScreen>(id);
+				let s = cx.ui.windows.part_mut::<Console>(id);
 				s.site_unit = unit_id;
 				s.site_x = x;
 				s.site_y = y;
 				s.site_sides = [[0; 4]; 21];
-				if Map::city_site_blocked(cx.gs, x, y, screen_player, true) == 0 {
-					cx.ui.windows.part_mut::<MainScreen>(id).site_sides =
-						site_sides(cx, x, y, owner);
+				if Civ3World::city_site_blocked(cx.gs, x, y, screen_player, true) == 0 {
+					cx.ui.windows.part_mut::<Console>(id).site_sides = site_sides(cx, x, y, owner);
 				}
 			}
 			// Draw border edges along tile boundaries (the original's unused
@@ -106,12 +105,12 @@ impl MainScreen {
 					if !map.in_bounds(map.wrap_x(ox + sx), map.wrap_y(oy + sy)) {
 						continue;
 					}
-					if cx.ui.windows.part::<MainScreen>(id).site_sides[k as usize][j] == 0 {
+					if cx.ui.windows.part::<Console>(id).site_sides[k as usize][j] == 0 {
 						continue;
 					}
-					let screen = cx.ui.main_screen.id;
-					let (point_x, point_y) = MainScreen::tile_to_point(cx, screen, sx, sy);
-					let zoom = cx.gs.scenario.map.zoomed(cx.gs);
+					let screen = cx.ui.console.id;
+					let (point_x, point_y) = Console::tile_to_point(cx, screen, sx, sy);
+					let zoom = cx.gs.scenario.map.is_zoomed(cx.gs);
 					let across = (if zoom { 0x40 } else { 0x80 }) >> 1;
 					let down = (if zoom { 0x20 } else { 0x40 }) >> 1;
 					let (px, py) = (point_x + across, point_y + down);
@@ -121,9 +120,9 @@ impl MainScreen {
 				}
 			}
 		}
-		let s = cx.ui.windows.part_mut::<MainScreen>(id);
+		let s = cx.ui.windows.part_mut::<Console>(id);
 		s.city_site_drawn = 1;
-		s.animator.present_all = 1;
+		s.render.present_all = 1;
 	}
 }
 
@@ -146,13 +145,21 @@ fn site_sides(cx: &UiCx<'_>, x: i32, y: i32, owner: i32) -> [[u8; 4]; 21] {
 			return true;
 		}
 		let hole = neighbor_index_of_offset(away(dx), away(dy), 9);
-		Map::hole_owner(cx.gs, tx, ty, hole, owner) == owner
+		Civ3World::calculate_fuzzy_territory(cx.gs, tx, ty, hole, owner) == owner
 	};
 	let map = &cx.gs.scenario.map;
 	for (k, tile_sides) in (0..SITE_TILES).zip(&mut sides) {
 		let (dx, dy) = neighbor_offset(k);
 		let (nx, ny) = (map.wrap_x(dx + x), map.wrap_y(dy + y));
-		if !map.in_bounds(nx, ny) || !would_be(k, nx, ny, Map::claimant_at(cx.gs, nx, ny), dx, dy) {
+		if !map.in_bounds(nx, ny)
+			|| !would_be(
+				k,
+				nx,
+				ny,
+				Civ3World::owned_by_adjacent_city(cx.gs, nx, ny),
+				dx,
+				dy,
+			) {
 			continue;
 		}
 		for (j, side) in tile_sides.iter_mut().enumerate() {
@@ -161,7 +168,7 @@ fn site_sides(cx: &UiCx<'_>, x: i32, y: i32, owner: i32) -> [[u8; 4]; 21] {
 			if !map.in_bounds(mx, my) {
 				continue;
 			}
-			let claimant = Map::claimant_at(cx.gs, mx, my);
+			let claimant = Civ3World::owned_by_adjacent_city(cx.gs, mx, my);
 			let n = map.neighbor_index(x, y, mx, my, 0x31);
 			let (dx, dy) = neighbor_offset(n);
 			if !would_be(n, mx, my, claimant, dx, dy) {

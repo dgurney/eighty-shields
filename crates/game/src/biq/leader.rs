@@ -1,5 +1,5 @@
 //! The scenario's LEAD records, its players as the scenario sets them up.
-//! The game's players are another structure (`crate::player::Player`),
+//! The game's players are another structure (`crate::player::Leader`),
 //! which the scenario's start from. Their constructor, reset, reader,
 //! write and the setters of their starting units' and techs' counts.
 
@@ -25,7 +25,7 @@ pub struct StartUnit {
 /// copies of them), and freed with the record. Reset leaves `unread`.
 #[derive(Fields, Clone, Default, PartialEq)]
 #[layout(size = 0x6c)]
-pub struct Leader {
+pub struct LeaderInfo {
 	/// 0x00, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x04
@@ -61,14 +61,14 @@ pub struct Leader {
 	/// 0x60, 0 where the record ends before it or any field from difficulty on
 	pub skip_first_turn: i32,
 	/// 0x64, 1 from reset, 0 before the reader reads it; below 1, difficulty 6 is -2
-	pub unknown_64: i32,
+	pub record_version: i32,
 	/// 0x68, 0 where the record ends before it
 	pub start_embassies: u8,
 }
 
 /// The starting units and techs after the record's other fields, as many as
 /// their counts.
-impl Visit for Leader {
+impl Visit for LeaderInfo {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -84,11 +84,11 @@ impl Visit for Leader {
 	}
 }
 
-impl Leader {
+impl LeaderInfo {
 	pub const TAG: u32 = fourcc(b"LEAD");
 
 	/// Reset's difficulty and civ, and the difficulty of a record whose
-	/// unknown_64 is below 1 that the reader turns into the first.
+	/// record_version is below 1 that the reader turns into the first.
 	pub const DEFAULT_DIFFICULTY: i32 = -2;
 	pub const DEFAULT_CIV: i32 = -3;
 	pub const OLD_DEFAULT_DIFFICULTY: i32 = 6;
@@ -125,7 +125,7 @@ impl Leader {
 		self.color = 0;
 		self.skip_first_turn = 0;
 		self.start_embassies = 0;
-		self.unknown_64 = 1;
+		self.record_version = 1;
 	}
 
 	/// set_start_tech_count(n): the techs freed, and n allocated, each -1.
@@ -147,14 +147,14 @@ impl Leader {
 		}
 	}
 
-	/// assign(other): its fields copied from other's but unknown_64 (the
+	/// assign(other): its fields copied from other's but record_version (the
 	/// name at most 39 characters, NUL-ended; the start cash clamped to 0
 	/// to 1000000 and the colour to 0 to 32, as clamp_int and the setters
 	/// do) and its arrays made anew of other's counts, as the setters make
 	/// them: the units' counts clamped to 1 to 25. Where an array the count
 	/// asks for is not there (its allocation failed), its entries are
 	/// skipped rather than read or written through null.
-	pub fn assign(&mut self, o: &Leader) {
+	pub fn assign(&mut self, o: &LeaderInfo) {
 		self.unread = o.unread;
 		self.custom_civ_data = o.custom_civ_data;
 		self.human = o.human;
@@ -189,10 +189,10 @@ impl Leader {
 	/// reallocated from their counts in the file as the setters do, the
 	/// group from the difficulty to skip_first_turn, which clears the latter
 	/// if it stops early, and start_embassies, cleared where the record ends
-	/// before it. A record whose unknown_64 is below 1, as the reader clears
+	/// before it. A record whose record_version is below 1, as the reader clears
 	/// it before reading, gets the default difficulty for 6.
 	pub fn read(&mut self, f: &mut CrtFile) {
-		self.unknown_64 = 0;
+		self.record_version = 0;
 		let mut r = RecordReader::new(f, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.custom_civ_data) && r.field_of(&mut self.human);
@@ -226,11 +226,11 @@ impl Leader {
 		{
 			self.skip_first_turn = 0;
 		}
-		r.field_of(&mut self.unknown_64);
+		r.field_of(&mut self.record_version);
 		if !r.field_of(&mut self.start_embassies) {
 			self.start_embassies = 0;
 		}
-		if self.unknown_64 < 1 && self.difficulty == Self::OLD_DEFAULT_DIFFICULTY {
+		if self.record_version < 1 && self.difficulty == Self::OLD_DEFAULT_DIFFICULTY {
 			self.difficulty = Self::DEFAULT_DIFFICULTY;
 		}
 		self.unread = r.left();
@@ -269,7 +269,7 @@ impl Leader {
 		w.one_field(&self.civ);
 		w.one_field(&self.color);
 		w.one_field(&self.skip_first_turn);
-		w.one_field(&self.unknown_64);
+		w.one_field(&self.record_version);
 		w.one_field(&self.start_embassies);
 		w.finish();
 	}
@@ -282,7 +282,7 @@ mod tests {
 	#[test]
 	fn layout() {
 		crate::engine::check_layout::<StartUnit>(0x8, &[("count", 0x0), ("unit_type", 0x4)]);
-		crate::engine::check_layout::<Leader>(
+		crate::engine::check_layout::<LeaderInfo>(
 			0x6c,
 			&[
 				("unread", 0x00),
@@ -301,7 +301,7 @@ mod tests {
 				("civ", 0x58),
 				("color", 0x5c),
 				("skip_first_turn", 0x60),
-				("unknown_64", 0x64),
+				("record_version", 0x64),
 				("start_embassies", 0x68),
 			],
 		);

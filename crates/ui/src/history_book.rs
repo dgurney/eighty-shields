@@ -14,12 +14,12 @@ use civ3_engine::state::EngineState;
 use crate::popup::GamePopup;
 use crate::windows::{ClassId, Held, WindowClass, Windows};
 
-/// `civ3::HistoryBookEntry`, 8 bytes: a historian or a title: its text (a
+/// `civ3::GreatBooksPopupEntry`, 8 bytes: a historian or a title: its text (a
 /// block of operator new, or none) and whether a book has used it (none, 0,
 /// from its constructor).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct HistoryBookEntry {
+pub struct GreatBooksPopupEntry {
 	/// 0x0
 	#[hash(skip)]
 	pub text: Option<Vec<u8>>,
@@ -39,20 +39,20 @@ pub struct HistoryRank {
 	pub value: i32,
 }
 
-/// `civ3::HistoryBook` (vtable history_book_vtable, 0x0066d028; its
-/// surface's history_book_part_vtable, 0x0066d010), 0x2990 bytes.
+/// `GreatBooksPopup` (vtable great_books_popup_vtable, 0x0066d028; its
+/// surface's great_books_popup_part_vtable, 0x0066d010), 0x2990 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct HistoryBook {
+pub struct GreatBooksPopup {
 	#[hash(skip)]
 	pub game_popup: GamePopup,
 	/// 0x26b4, bit 0 once a game has started (history_book_start)
 	pub started: u8,
 	pub pad0: [u8; 3],
 	/// 0x26b8, HISTORIAN's lines
-	pub historians: [HistoryBookEntry; 11],
+	pub historians: [GreatBooksPopupEntry; 11],
 	/// 0x2710, BOOK_TITLE's lines, a page's each
-	pub titles: [HistoryBookEntry; 5],
+	pub titles: [GreatBooksPopupEntry; 5],
 	/// 0x2738, HISTORY_RANK's lines (blocks of operator new, or none)
 	#[hash(skip)]
 	pub ranks: [Option<Vec<u8>>; 8],
@@ -67,15 +67,15 @@ pub struct HistoryBook {
 	pub text_path: FixedString<0x104>,
 }
 
-impl HistoryBook {
+impl GreatBooksPopup {
 	pub const SIZE: u32 = 0x2990;
 	pub const HISTORIAN_COUNT: u32 = 11;
 	pub const TITLE_COUNT: u32 = 5;
 	pub const RANK_COUNT: u32 = 8;
 }
 
-impl WindowClass for HistoryBook {
-	const CLASS: ClassId = ClassId::HistoryBook;
+impl WindowClass for GreatBooksPopup {
+	const CLASS: ClassId = ClassId::GreatBooksPopup;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
 			game_popup: GamePopup::zeroed(windows, es),

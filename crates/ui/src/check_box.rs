@@ -12,7 +12,7 @@ use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::list_box::ListBoxBase;
 use crate::windows::{Class, ClassId, WindowClass, Windows, not_derived};
 
@@ -57,7 +57,7 @@ impl CheckBoxState {
 	pub fn of(windows: &Windows, id: WindowId) -> &CheckBoxState {
 		match &windows[id].class {
 			Class::CheckBox(part) => &part.state,
-			Class::PopupChoices(choices) => &choices.check_box_storage,
+			Class::Dialogs(choices) => &choices.check_box_storage,
 			class => not_derived(class.id(), "CheckBoxState"),
 		}
 	}
@@ -66,7 +66,7 @@ impl CheckBoxState {
 	pub fn of_mut(windows: &mut Windows, id: WindowId) -> &mut CheckBoxState {
 		match &mut windows[id].class {
 			Class::CheckBox(part) => &mut part.state,
-			Class::PopupChoices(choices) => &mut choices.check_box_storage,
+			Class::Dialogs(choices) => &mut choices.check_box_storage,
 			class => not_derived(class.id(), "CheckBoxState"),
 		}
 	}
@@ -79,7 +79,7 @@ impl CheckBoxState {
 #[save(none)]
 pub struct CheckBox {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	#[hash(skip)]
 	pub part: ListBoxBase,
@@ -95,7 +95,7 @@ impl WindowClass for CheckBox {
 	const CLASS: ClassId = ClassId::CheckBox;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			part: ListBoxBase::zeroed(es),
 			..Self::default()
 		}

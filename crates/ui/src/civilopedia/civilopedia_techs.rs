@@ -7,22 +7,22 @@ use civ3_base::literals::source::{STR_ELLIPSIS, STR_PEDIA_ICONS, STR_PEDIA_ICONS
 use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario;
 
-use crate::advisor_tree::TechTree;
+use crate::advisor_tree::TechChooser;
 use crate::art_loader::draw_held;
-use crate::civilopedia::{CivilopediaEntry, Entry, RecordAt};
+use crate::civilopedia::{Entry, PediaItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, allow_by, entry, form_surface, label, record_at, small_ground, temp,
 	the_civilopedia, the_civilopedia_mut, window_surface,
 };
 use crate::controls::scroll_bar::scroll_bar_defaults_large;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::popup::error_message::error_message;
@@ -45,15 +45,15 @@ const ADVANCE_TOPS: [[i32; 4]; 5] = [
 /// none for the others'.
 fn row_label(kind: i32) -> Option<u32> {
 	match kind {
-		CivilopediaEntry::BONUS_RESOURCE
-		| CivilopediaEntry::LUXURY_RESOURCE
-		| CivilopediaEntry::STRATEGIC_RESOURCE => Some(labels::RESOURCES),
-		CivilopediaEntry::GOVERNMENT => Some(labels::GOVTS),
-		CivilopediaEntry::IMPROVEMENT => Some(labels::CITY_IMPS),
-		CivilopediaEntry::WORKER_JOB => Some(labels::ACTIONS),
-		CivilopediaEntry::UNIT => Some(labels::UNITS_SECTION),
-		CivilopediaEntry::GREAT_WONDER => Some(labels::GR_WONDERS),
-		CivilopediaEntry::SMALL_WONDER => Some(labels::SM_WONDERS),
+		PediaItem::BONUS_RESOURCE | PediaItem::LUXURY_RESOURCE | PediaItem::STRATEGIC_RESOURCE => {
+			Some(labels::RESOURCES)
+		}
+		PediaItem::GOVERNMENT => Some(labels::GOVTS),
+		PediaItem::IMPROVEMENT => Some(labels::CITY_IMPS),
+		PediaItem::WORKER_JOB => Some(labels::ACTIONS),
+		PediaItem::UNIT => Some(labels::UNITS_SECTION),
+		PediaItem::GREAT_WONDER => Some(labels::GR_WONDERS),
+		PediaItem::SMALL_WONDER => Some(labels::SM_WONDERS),
 		_ => None,
 	}
 }
@@ -63,7 +63,7 @@ fn row_label(kind: i32) -> Option<u32> {
 pub fn tech_icon(cx: &UiCx<'_>, tech: i32) -> Option<SpriteRef> {
 	cx.ui
 		.windows
-		.part::<TechTree>(cx.ui.tech_tree.id)
+		.part::<TechChooser>(cx.ui.tech_chooser.id)
 		.icons
 		.as_ref()
 		.and_then(|icons| icons.get(tech as u32 as usize))
@@ -71,7 +71,7 @@ pub fn tech_icon(cx: &UiCx<'_>, tech: i32) -> Option<SpriteRef> {
 }
 
 impl Entry {
-	pub fn tech_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn tech_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let (rows_bar, columns_bar) = {
 			let pedia = the_civilopedia(cx);
@@ -84,8 +84,8 @@ impl Entry {
 		page.head(cx, place, 0x80002108, 0x43);
 		page.read_texts(cx, place);
 		if Page::describes(cx, place) {
-			dispatch::close(cx, rows_bar);
-			dispatch::close(cx, columns_bar);
+			dispatch::hide(cx, rows_bar);
+			dispatch::hide(cx, columns_bar);
 			the_civilopedia_mut(cx).page_scrolled = 0;
 			page.more_paragraphs(cx, place, 0x36);
 			return;
@@ -97,7 +97,7 @@ impl Entry {
 			.map(|linked| (linked, entry(cx, linked).kind))
 			.collect();
 		let kind_of = |n: usize| allowed.get(n).map(|&(_, kind)| kind);
-		let is_tech = |&(_, kind): &(i32, i32)| kind == CivilopediaEntry::TECH;
+		let is_tech = |&(_, kind): &(i32, i32)| kind == PediaItem::TECH;
 
 		// The techs it requires, in the box of as many.
 		let required = tech.prerequisites.iter().take_while(|&&t| t != -1).count();
@@ -108,7 +108,7 @@ impl Entry {
 			let box_ = the_civilopedia(cx).advance_boxes[(4 - required) * 2].0;
 			page.draw_sprite(cx, box_, 0x6e, 0x108);
 			for (k, &prerequisite) in tech.prerequisites[..required].iter().enumerate() {
-				if let Some(at) = the_civilopedia(cx).link(CivilopediaEntry::TECH, prerequisite) {
+				if let Some(at) = the_civilopedia(cx).link(PediaItem::TECH, prerequisite) {
 					page.link_at(cx, at, 0x7d, ADVANCE_TOPS[required][k] - 0x66, 3);
 				}
 			}
@@ -117,7 +117,7 @@ impl Entry {
 		// The techs it allows, the first run of them in its list: in the box
 		// of as many, or more than four as their names, each a link.
 		if let Some(text) = label(cx, labels::ALLOWS_HEADING) {
-			Surface::draw_text_right_with_font(
+			Buffer::draw_text_right_with_font(
 				cx,
 				page.surface(),
 				heading,
@@ -143,7 +143,7 @@ impl Entry {
 				);
 				cx.es.temp_str.assign(&text);
 				let text = temp(cx);
-				y = Surface::draw_wrapped_right(cx, page.surface(), Some(&text), 0x1f4, y, 0x85)
+				y = Buffer::draw_wrapped_right(cx, page.surface(), Some(&text), 0x1f4, y, 0x85)
 					as i32;
 			}
 		} else if count != 0 {
@@ -153,7 +153,7 @@ impl Entry {
 				page.link_at(cx, linked, 0x16e, ADVANCE_TOPS[count][k] - 0x66, 4);
 			}
 		}
-		CivilopediaEntry::tech_draw_link(cx, place, 0xf5, 0x162, 5);
+		PediaItem::tech_draw_link(cx, place, 0xf5, 0x162, 5);
 
 		// The rest of what it allows: a row per run of a kind, three rows of
 		// four at a time, which the two scroll bars move.
@@ -175,13 +175,13 @@ impl Entry {
 			if rows > 3 {
 				scroll_bar_defaults_large(cx);
 				ScrollBar::set_range(cx, rows_bar, 0, rows - 3);
-				dispatch::open(cx, rows_bar, 0);
+				dispatch::show(cx, rows_bar, 0);
 				the_civilopedia_mut(cx).row = 0;
 			}
 			if widest > 4 {
 				scroll_bar_defaults_large(cx);
 				ScrollBar::set_range(cx, columns_bar, 0, widest - 4);
-				dispatch::open(cx, columns_bar, 0);
+				dispatch::show(cx, columns_bar, 0);
 				the_civilopedia_mut(cx).column = 0;
 			}
 			the_civilopedia_mut(cx).page_scrolled = 1;
@@ -241,17 +241,17 @@ impl Entry {
 		}
 	}
 
-	pub fn tech_link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn tech_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		let prerequisites = scenario::tech(cx.gs, record_at(cx, place)).prerequisites;
 		for required in prerequisites {
 			if required == -1 {
 				return;
 			}
-			allow_by(cx, place, CivilopediaEntry::TECH, required);
+			allow_by(cx, place, PediaItem::TECH, required);
 		}
 	}
 
-	pub fn tech_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn tech_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		// The picture's sprite, where the original's frame has it, an entry
 		// of the engine's sprites while it is drawn.
 		let picture = cx.es.sprites.insert(Sprite::new());
@@ -260,12 +260,12 @@ impl Entry {
 		let target = form_surface(cx);
 		let mut lent = std::mem::take(&mut cx.es.sprites[picture]);
 		draw_held(cx, &mut lent, target, (x + 1) as u32, (y + 1) as u32, None);
-		lent.release(cx.es);
+		lent.close(cx.es);
 		lent.destruct(cx.es);
 		cx.es.sprites.remove(picture);
 	}
 
-	pub fn tech_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
+	pub fn tech_display_small_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
 		small_ground(cx, form, x, y, 0x80004210);
 		let record = entry(cx, place).record;
 		if let Some(icon) = tech_icon(cx, record) {
@@ -282,19 +282,19 @@ impl Entry {
 
 	/// Slot 0x14, its page left: the two scroll bars closed and the rows
 	/// back at their start.
-	pub fn tech_leave_page(cx: &mut UiCx<'_>) {
+	pub fn tech_hide(cx: &mut UiCx<'_>) {
 		let row_bar = the_civilopedia(cx).row_scroll.id;
-		dispatch::close(cx, row_bar);
+		dispatch::hide(cx, row_bar);
 		the_civilopedia_mut(cx).row = 0;
 		let column_bar = the_civilopedia(cx).column_scroll.id;
-		dispatch::close(cx, column_bar);
+		dispatch::hide(cx, column_bar);
 		let pedia = the_civilopedia_mut(cx);
 		pedia.column = 0;
 		pedia.page_scrolled = 0;
 	}
 }
 
-impl CivilopediaEntry {
+impl PediaItem {
 	/// A tech's small picture at (x, y) of the page and its name, by style:
 	/// beside the picture with its cost under it (1) or alone (2), under the
 	/// picture to its right (3) or its left (4), cut with an ellipsis where
@@ -308,7 +308,7 @@ impl CivilopediaEntry {
 			let es = &*cx.es;
 			cx.ui
 				.windows
-				.part_mut::<Form>(page.pedia)
+				.part_mut::<GraphicWindow>(page.pedia)
 				.surface
 				.set_font(es, font, None, None, None);
 		};
@@ -327,10 +327,10 @@ impl CivilopediaEntry {
 			}
 		};
 		let pedia = page.pedia;
-		Entry::draw_icon(cx, place, x, y, pedia);
+		Entry::display_small_icon(cx, place, x, y, pedia);
 		match style {
 			1 => {
-				let default = cx.ui.windows.part::<Form>(pedia).surface.fonts[0]
+				let default = cx.ui.windows.part::<GraphicWindow>(pedia).surface.fonts[0]
 					.expect("a surface has its default font");
 				let top = (0x21
 					- cx.es.fonts[default].baseline_height
@@ -387,7 +387,7 @@ impl CivilopediaEntry {
 /// past the file's end is an empty line, where the original resolves the
 /// null line.
 pub fn tech_picture(cx: &mut UiCx<'_>, tech: i32, sprite: SpriteRef) {
-	let mut surface = Surface::new(cx);
+	let mut surface = Buffer::new(cx);
 	let key = scenario::tech(cx.gs, tech).civilopedia.view().to_vec();
 	cx.es.temp_str.assign(&key);
 	cx.es.temp_str.append(STR_LARGE);
@@ -400,11 +400,11 @@ pub fn tech_picture(cx: &mut UiCx<'_>, tech: i32, sprite: SpriteRef) {
 			.map(<[u8]>::to_vec)
 			.unwrap_or_default();
 		let path = resolve(cx, &line);
-		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+		surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 		let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-		lent.copy_surface(cx.es, Some(&mut surface), 0, 0, 0x80, 0x80, 1, 1);
+		lent.extract_private_palette(cx.es, Some(&mut surface), 0, 0, 0x80, 0x80, 1, 1);
 		cx.es.sprites[sprite] = lent;
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	} else {
 		const NONE: u32 = 0xffffffff;
 		let icons = resolve(cx, STR_PEDIA_ICONS);

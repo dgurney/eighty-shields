@@ -2,47 +2,48 @@
 //! and pickers' choices.
 
 use civ3_base::literals::source::{STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_ELLIPSIS, STR_NONE};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::biq::civilization::Civilization;
+use civ3_game::biq::civilization::GameRace;
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::scenario::Scenario;
 
-use crate::controls::Button;
-use crate::controls::window::window_open;
+use crate::controls::FlatButton;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::libs::gamespy;
 use crate::mp::{
 	clear_choices, copy_cut, cut, label, local_slot, picker_field_font, read_art, release_sprite,
 	seek_rows, session, set_font, set_images, set_screen_text, text_width,
 };
-use crate::mp_joining::MpJoining;
-use crate::mp_setup_screen::{MpSession, MpSetupSlot};
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_setup_screen::{NetSetupComboBox, NetSetupWindow};
 use crate::net::layer_state::layer_local_id;
-use crate::picker::{Picker, PickerRef};
+use crate::net::mp_setup;
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::popup::popup_reset::close_popups;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{STR_LOBBY_BUTTONS, STR_MP_CONNECT_FAILED};
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::Held;
 
 const STR_ESPIONAGE_PARTS2: &[u8] = b"art\\Espionage\\x_espionage parts2.pcx";
 const STR_MP_SETUP_BACKGROUND: &[u8] = b"art\\Multiplayer\\x_setup background.pcx";
 
 /// A choice added to a picker of the screen.
-fn add(cx: &mut UiCx<'_>, picker: PickerRef, text: &[u8], id: i32) {
-	Picker::add(cx, picker, Some(text), id);
+fn add(cx: &mut UiCx<'_>, picker: ComboBoxRef, text: &[u8], id: i32) {
+	ComboBox::add_item(cx, picker, Some(text), id);
 }
 
 /// The local player's row marked (`own_row`), as the run and the reset
 /// place it, mp_local_player_slot asked twice, inlined: nothing where the
 /// first finds none or the slot is none.
 fn place_own_row(cx: &mut UiCx<'_>, id: WindowId) {
-	let slot = if cx.gs.mp_object.unknown_1c == 0 {
+	let slot = if cx.gs.mp_peer.use_network_player_id == 0 {
 		cx.ui.screen_player()
 	} else {
 		let local = layer_local_id(cx);
@@ -66,9 +67,9 @@ fn place_own_row(cx: &mut UiCx<'_>, id: WindowId) {
 	let row = local_slot(cx);
 	session(cx, id).own_row = UiRect {
 		left: 0x3c9,
-		top: 0x56 + MpSession::ROW_HEIGHT * row,
+		top: 0x56 + NetSetupWindow::ROW_HEIGHT * row,
 		right: 0x3e1,
-		bottom: 0x56 + MpSession::ROW_HEIGHT * row + 0x17,
+		bottom: 0x56 + NetSetupWindow::ROW_HEIGHT * row + 0x17,
 	};
 }
 
@@ -80,49 +81,49 @@ fn make_ready_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 			let s = session(cx, id);
 			(s.ready_buttons[k as usize].id, s.ready_sprites)
 		};
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			button,
 			None,
 			k,
 			0x3a7,
-			0x9c + MpSession::ROW_HEIGHT * (k - 1),
+			0x9c + NetSetupWindow::ROW_HEIGHT * (k - 1),
 			0x18,
 			0x17,
 			Some(id),
 			0,
 		);
 		set_images(cx, button, sprites.map(|s| s.0));
-		dispatch::close(cx, button);
+		dispatch::hide(cx, button);
 	}
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// Its art (0x00485a90): the background, the ready buttons' and others'
 	/// images, and Game Limits' from the Civilopedia's description box, read
 	/// into a surface where the original's frame has it.
-	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
+	pub fn initialize_art(cx: &mut UiCx<'_>, id: WindowId) {
+		let mut surface = Buffer::new(cx);
 		read_art(cx, &mut surface, STR_MP_SETUP_BACKGROUND, 2);
 		let (mut width, mut height) = (0, 0);
-		if let Some(jgl) = surface.jgl_surface {
+		if let Some(jgl) = surface.jgl_buffer {
 			height = cx.es.jgl_state.surfaces[jgl].height() as i32;
-			if let Some(jgl) = surface.jgl_surface {
+			if let Some(jgl) = surface.jgl_buffer {
 				width = cx.es.jgl_state.surfaces[jgl].width() as i32;
 			}
 		}
-		let (background, ready, sprites_25898, sprites_2591c, limits) = {
+		let (background, ready, ready_marks, player_numbers, limits) = {
 			let s = session(cx, id);
 			(
 				s.background,
 				s.ready_sprites,
-				s.unknown_sprites_25898,
-				s.unknown_sprites_2591c,
+				s.ready_mark_sprites,
+				s.player_number_sprites,
 				s.limits_sprites,
 			)
 		};
 		cut(cx, &surface, background, 0, 0, width, height);
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		read_art(cx, &mut surface, STR_LOBBY_BUTTONS, 2);
 		let cut_at = |cx: &mut UiCx<'_>, sprite: Held<_>, x: i32, y: i32| {
 			cut(cx, &surface, sprite, x, y, 0x18, 0x17);
@@ -130,19 +131,19 @@ impl MpSession {
 		cut_at(cx, ready[0], 0, 0xbc);
 		cut_at(cx, ready[1], 0, 0xec);
 		cut_at(cx, ready[2], 0x19, 0xec);
-		cut_at(cx, sprites_25898[0], 0, 0xbc);
-		cut_at(cx, sprites_25898[1], 0, 0xd4);
-		cut_at(cx, sprites_25898[2], 0x19, 0xd4);
-		cut_at(cx, sprites_2591c[0], 0, 0xbc);
-		surface.release_surface(cx.es);
+		cut_at(cx, ready_marks[0], 0, 0xbc);
+		cut_at(cx, ready_marks[1], 0, 0xd4);
+		cut_at(cx, ready_marks[2], 0x19, 0xd4);
+		cut_at(cx, player_numbers[0], 0, 0xbc);
+		surface.close(cx.es);
 		read_art(cx, &mut surface, STR_ESPIONAGE_PARTS2, 2);
-		cut(cx, &surface, sprites_2591c[2], 0, 0, 0x18, 0x17);
-		cut(cx, &surface, sprites_2591c[1], 0, 0x19, 0x18, 0x17);
+		cut(cx, &surface, player_numbers[2], 0, 0, 0x18, 0x17);
+		cut(cx, &surface, player_numbers[1], 0, 0x19, 0x18, 0x17);
 		read_art(cx, &mut surface, STR_CIVILOPEDIA_DESCRIPTION_BOX, 1);
 		for (k, sprite) in limits.into_iter().enumerate() {
 			copy_cut(cx, &mut surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 		surface.destruct(cx);
 	}
 
@@ -162,7 +163,7 @@ impl MpSession {
 	/// On joining, other slots can already have the host's new IDs.
 	pub(crate) fn change_roster(cx: &mut UiCx<'_>, id: WindowId, previous: i32) {
 		let count = cx.gs.scenario.civilization_count;
-		if previous.max(count) <= Civilization::LEGACY_LIMIT {
+		if previous.max(count) <= GameRace::LEGACY_LIMIT {
 			return;
 		}
 		let local = local_slot(cx);
@@ -173,12 +174,12 @@ impl MpSession {
 				session(cx, id).set_owes_record(slot as usize);
 			}
 		}
-		MpSession::fill_civs(cx, id);
+		NetSetupWindow::initialize_civ_combo_boxes(cx, id);
 	}
 
 	/// The civilizations' pickers' choices (0x0048f5c0): every
 	/// civilization's noun, random's last, the random one chosen.
-	pub fn fill_civs(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn initialize_civ_combo_boxes(cx: &mut UiCx<'_>, id: WindowId) {
 		for k in 0..8 {
 			let slot = session(cx, id).civs[k as usize].picker;
 			clear_choices(cx, slot);
@@ -199,31 +200,31 @@ impl MpSession {
 			let random = label(cx, 0x478);
 			let text = set_screen_text(cx, id, &random);
 			add(cx, slot, &text, civ);
-			Picker::create(
+			ComboBox::init(
 				cx,
 				slot,
 				0x2ae,
-				0x78 + MpSession::ROW_HEIGHT * k,
+				0x78 + NetSetupWindow::ROW_HEIGHT * k,
 				0xea,
 				0x12c,
 				Some(id),
 				0,
 			);
 			picker_field_font(cx, slot, 0xe);
-			MpSetupSlot::set_id(&mut cx.ui.windows, slot, MpSetupSlot::FIRST_CIV + k);
+			NetSetupComboBox::set_id(&mut cx.ui.windows, slot, NetSetupComboBox::FIRST_CIV + k);
 			// The rows' cursor on random's (the civilizations' count),
 			// inlined.
 			let count = cx.gs.scenario.civilization_count;
 			seek_rows(cx, slot, count);
-			Picker::reset(cx, slot);
+			ComboBox::show(cx, slot);
 			let count = cx.gs.scenario.civilization_count;
-			Picker::select(cx, slot, count);
+			ComboBox::set_selected_id(cx, slot, count);
 		}
 	}
 
 	/// The game's settings' pickers' choices (0x0048ac90), with the players'
 	/// and the defaults.
-	pub fn fill_settings(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn initialize_combo_boxes(cx: &mut UiCx<'_>, id: WindowId) {
 		let setting = |cx: &mut UiCx<'_>, k: i32| session(cx, id).settings[k as usize].picker;
 		for k in 0..11 {
 			let slot = setting(cx, k);
@@ -241,7 +242,7 @@ impl MpSession {
 			if choice != 2 {
 				add_label(
 					cx,
-					MpSetupSlot::GAME_TYPE,
+					NetSetupComboBox::GAME_TYPE,
 					0x1e8 + 4 * choice as u32,
 					choice,
 				);
@@ -250,7 +251,7 @@ impl MpSession {
 		for choice in 0..4 {
 			add_label(
 				cx,
-				MpSetupSlot::GAME_MODE,
+				NetSetupComboBox::GAME_MODE,
 				0x198 + 4 * choice as u32,
 				choice,
 			);
@@ -258,13 +259,13 @@ impl MpSession {
 		for choice in 0..3 {
 			add_label(
 				cx,
-				MpSetupSlot::TURN_TIMER,
+				NetSetupComboBox::TURN_TIMER,
 				0xc4 + 4 * choice as u32,
 				choice,
 			);
 		}
-		if cx.ui.net.mp_setup.game_type != 2 {
-			add_label(cx, MpSetupSlot::TURN_TIMER, 0x1e0, 3);
+		if cx.ui.net.mp_setup.game_type != mp_setup::TURNLESS {
+			add_label(cx, NetSetupComboBox::TURN_TIMER, 0x1e0, 3);
 		}
 		// The world's sizes, by their records' names, and random (0x884)
 		// last.
@@ -278,7 +279,7 @@ impl MpSession {
 					.to_vec()
 			};
 			let text = set_screen_text(cx, id, &name);
-			let slot = setting(cx, MpSetupSlot::WORLD_SIZE);
+			let slot = setting(cx, NetSetupComboBox::WORLD_SIZE);
 			add(cx, slot, &text, k);
 		}
 		for k in -1..=4i32 {
@@ -287,27 +288,27 @@ impl MpSession {
 			} else {
 				0x81c_u32.wrapping_add(4u32.wrapping_mul(k as u32))
 			};
-			add_label(cx, MpSetupSlot::BARBARIANS, offset, k + 1);
+			add_label(cx, NetSetupComboBox::BARBARIANS, offset, k + 1);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x844 - 4 * k as u32 };
-			add_label(cx, MpSetupSlot::LAND_MASS, offset, k);
+			add_label(cx, NetSetupComboBox::LAND_MASS, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x830 + 4 * k as u32 };
-			add_label(cx, MpSetupSlot::WATER, offset, k);
+			add_label(cx, NetSetupComboBox::WATER, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x84c + 4 * k as u32 };
-			add_label(cx, MpSetupSlot::CLIMATE, offset, k);
+			add_label(cx, NetSetupComboBox::CLIMATE, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x864 - 4 * k as u32 };
-			add_label(cx, MpSetupSlot::TEMPERATURE, offset, k);
+			add_label(cx, NetSetupComboBox::TEMPERATURE, offset, k);
 		}
 		for k in 0..=3 {
 			let offset = if k == 3 { 0x884 } else { 0x86c + 4 * k as u32 };
-			add_label(cx, MpSetupSlot::AGE, offset, k);
+			add_label(cx, NetSetupComboBox::AGE, offset, k);
 		}
 		// The scenario's difficulties, by their records' names.
 		let mut k = 0;
@@ -317,29 +318,29 @@ impl MpSession {
 				.view()
 				.to_vec();
 			let text = set_screen_text(cx, id, &name);
-			let slot = setting(cx, MpSetupSlot::DIFFICULTY);
+			let slot = setting(cx, NetSetupComboBox::DIFFICULTY);
 			add(cx, slot, &text, k);
 			k += 1;
 		}
 		for k in 0..11 {
 			let slot = setting(cx, k);
-			Picker::create(cx, slot, 0x2c, 0xaa + 0x2d * k, 0x112, 0x96, Some(id), 0);
+			ComboBox::init(cx, slot, 0x2c, 0xaa + 0x2d * k, 0x112, 0x96, Some(id), 0);
 			picker_field_font(cx, slot, 0xe);
-			MpSetupSlot::set_id(&mut cx.ui.windows, slot, k);
-			Picker::reset(cx, slot);
+			NetSetupComboBox::set_id(&mut cx.ui.windows, slot, k);
+			ComboBox::show(cx, slot);
 		}
-		MpSession::fill_players(cx, id);
+		NetSetupWindow::reinitialize_player_combo_boxes(cx, id);
 		const CHOSEN: [i32; 11] = [0, 0, 1, 2, 1, 1, 1, 1, 1, 1, 2];
 		for (k, choice) in CHOSEN.into_iter().enumerate() {
 			let slot = setting(cx, k as i32);
-			Picker::select(cx, slot, choice);
+			ComboBox::set_selected_id(cx, slot, choice);
 		}
 	}
 
 	/// The players' slots' pickers' choices (0x0048b340, whose argument
 	/// nothing reads): open, closed, the AI, and in a hotseat or e-mail game
 	/// the record's leader or "Add Human Player".
-	pub fn fill_players(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn reinitialize_player_combo_boxes(cx: &mut UiCx<'_>, id: WindowId) {
 		// Whether the name fits the field with the ellipsis after it.
 		let fits = |cx: &mut UiCx<'_>| {
 			let room = 0xfb - text_width(cx, id, STR_ELLIPSIS);
@@ -385,21 +386,21 @@ impl MpSession {
 				let text = session(cx, id).text.view().to_vec();
 				add(cx, slot, &text, mp_player::PERSON);
 			}
-			Picker::create(
+			ComboBox::init(
 				cx,
 				slot,
 				0x194,
-				0x78 + MpSession::ROW_HEIGHT * k,
+				0x78 + NetSetupWindow::ROW_HEIGHT * k,
 				0x111,
 				0x82,
 				Some(id),
 				0,
 			);
 			picker_field_font(cx, slot, 0xe);
-			MpSetupSlot::set_id(&mut cx.ui.windows, slot, MpSetupSlot::FIRST_PLAYER + k);
-			Picker::reset(cx, slot);
+			NetSetupComboBox::set_id(&mut cx.ui.windows, slot, NetSetupComboBox::FIRST_PLAYER + k);
+			ComboBox::show(cx, slot);
 			let kind = cx.ui.net.record(k as u32 + 1).kind;
-			Picker::select(cx, slot, kind);
+			ComboBox::set_selected_id(cx, slot, kind);
 		}
 	}
 
@@ -407,24 +408,24 @@ impl MpSession {
 	/// chat's field, the scroll bars, the messages emptied, Game* Limits,
 	/// the host's rules, a join's connect (0 where it fails, after its
 	/// popup), a mode's victory rule and the close box. 1, or 0.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn initialize_variables(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		let s = session(cx, id);
-		s.unknown_73f50 = -1;
-		s.unknown_73f44 = -1;
+		s.hovered_number_row = -1;
+		s.hovered_rule = -1;
 		s.countdown_seconds = -1;
 		s.custom_rules = 0;
 		s.redraw = 0;
 		s.result = 0;
 		s.from_save = 0;
 		s.sends_scenario = 0;
-		s.unknown_62100 = 0;
-		s.unknown_62101 = 0;
-		s.unknown_62102 = 0;
-		s.unknown_62103 = 0;
+		s.ready_hovered = 0;
+		s.launch_hovered = 0;
+		s.leader_name_hovered = 0;
+		s.own_number_hovered = 0;
 		s.counting_down = 0;
-		s.unknown_ccd = 1;
+		s.use_random_map = 1;
 		s.setup_changed = 0;
-		s.unknown_6210f = 0;
+		s.session_name_hovered = 0;
 		s.leaving = 0;
 		s.setup_load_path.data_mut()[0] = 0;
 		const RECTS: [[i32; 4]; 5] = [
@@ -435,7 +436,7 @@ impl MpSession {
 			[0x2a, 0x74, 0x13d, 0x90],
 		];
 		for (k, [left, top, right, bottom]) in RECTS.into_iter().enumerate() {
-			s.unknown_rects[k] = UiRect {
+			s.hit_boxes[k] = UiRect {
 				left,
 				top,
 				right,
@@ -445,7 +446,7 @@ impl MpSession {
 		s.own_row = UiRect::default();
 		for k in 0..=8 {
 			if k != 8 {
-				let top = 0x78 + MpSession::ROW_HEIGHT * k as i32;
+				let top = 0x78 + NetSetupWindow::ROW_HEIGHT * k as i32;
 				s.number_spots[k] = UiRect {
 					left: 0x172,
 					top,
@@ -466,47 +467,47 @@ impl MpSession {
 			session(cx, id).joined[1] = 1;
 		}
 		// The chat's field across the foot of the screen, in the RGB555
-		// colours that the original picks after asking jgl (IsRGB565).
+		// colours that the original picks after asking jgl (`JGLSys::screen_mask`).
 		let field = session(cx, id).chat_field.id;
-		TextField::create(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
-		TextField::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
-		TextField::set_limit(cx, field, 0x104);
-		let f = cx.ui.windows.part_mut::<TextField>(field);
+		EditBox::init(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
+		EditBox::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
+		EditBox::set_text_limit(cx, field, 0x104);
+		let f = cx.ui.windows.part_mut::<EditBox>(field);
 		f.background = 0x80007fdb_u32 as i32;
-		f.form.surface.set_style0(0x80000000, !0, 2, 2);
+		f.form.surface.set_text_color(0x80000000, !0, 2, 2);
 		f.frame_dark = 0x800056b2_u32 as i32;
 		f.frame_light = 0x800056b2_u32 as i32;
 		f.selected_text = 0x80000000_u32 as i32;
 		f.selected_background = 0x80005b36_u32 as i32;
-		dispatch::set_focus(cx, field, 1);
-		cx.ui.windows.part_mut::<TextField>(field).padding = 4;
+		dispatch::on_dialog_focus(cx, field, 1);
+		cx.ui.windows.part_mut::<EditBox>(field).padding = 4;
 		set_font(cx, field, 0x10);
-		dispatch::open(cx, field, 0);
-		dispatch::refresh(cx, field);
+		dispatch::show(cx, field, 0);
+		dispatch::redraw(cx, field);
 		// The messages' and the rules' scroll bars.
 		let (messages_bar, rules_bar) = {
 			let s = session(cx, id);
 			(s.messages_bar.id, s.rules_bar.id)
 		};
 		ScrollBar::create(cx, messages_bar, 0x3d0, 0x260, 0x16, 0x5e, Some(id), 0, 0);
-		dispatch::close(cx, messages_bar);
+		dispatch::hide(cx, messages_bar);
 		session(cx, id).rules_scroll = 0;
 		ScrollBar::create(cx, rules_bar, 0x3d0, 0x1c6, 0x16, 0x82, Some(id), 1, 0);
 		ScrollBar::set_range(cx, rules_bar, 0, 4);
 		let scroll = session(cx, id).rules_scroll;
 		ScrollBar::set_position(cx, rules_bar, scroll);
-		dispatch::open(cx, rules_bar, 0);
+		dispatch::show(cx, rules_bar, 0);
 		for k in 1..=mp_player::MACHINES {
 			session(cx, id).owes_files[k as usize] = 0;
 			cx.ui.net.record_mut(k).player = k as i32;
 		}
 		let s = session(cx, id);
-		for k in 0..MpSession::MESSAGES_COUNT as usize {
+		for k in 0..NetSetupWindow::MESSAGES_COUNT as usize {
 			s.messages[k].data_mut()[0] = 0;
 			s.message_colors[k] = 0;
 			s.message_lines[k] = -1;
 		}
-		s.unknown_73f3c = -1;
+		s.open_picker_id = -1;
 		s.countdown_began = -1;
 		s.first_message = 0;
 		s.last_message = 0;
@@ -518,7 +519,7 @@ impl MpSession {
 			(image.width, image.height)
 		};
 		let text = label(cx, 0x8c);
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			limits,
 			Some(&text),
@@ -532,9 +533,9 @@ impl MpSession {
 		);
 		set_images(cx, limits, sprites.map(|s| s.0));
 		set_font(cx, limits, 0xe);
-		dispatch::refresh(cx, limits);
-		dispatch::close(cx, limits);
-		dispatch::open(cx, limits, 0);
+		dispatch::redraw(cx, limits);
+		dispatch::hide(cx, limits);
+		dispatch::show(cx, limits, 0);
 		// The host's rules: the new game's, or the scenario's where it has
 		// rules or victory conditions of its own, the victory's bits apart.
 		if is_multiplayer_host(cx.gs) {
@@ -563,16 +564,16 @@ impl MpSession {
 			}
 		}
 		if session(cx, id).session_joining != 0 {
-			let joining = cx.ui.mp_connecting.id;
+			let joining = cx.ui.connection_window.id;
 			let joined = if cx.ui.net.mp_join_pending != 0 {
 				let (name, connect) = (cx.ui.net.mp_join_name, cx.ui.net.mp_join_connect);
-				MpJoining::connect_direct(cx, joining, name.view(), connect.view())
+				ConnectionWindow::show_ip(cx, joining, name.view(), connect.view())
 			} else {
 				let (name, flag) = {
 					let s = session(cx, id);
 					(s.session_name, s.session_name_flag)
 				};
-				MpJoining::run_address(cx, joining, name.view(), flag as u32)
+				ConnectionWindow::run_address(cx, joining, name.view(), flag as u32)
 			};
 			// The join's names forgotten: the name cleared, nothing
 			// appended to the connection's (the original's strcat of "").
@@ -592,7 +593,7 @@ impl MpSession {
 				let script = cx.ui.script_path.view().to_vec();
 				// The game popup's own slot, called explicitly rather than
 				// virtually.
-				GamePopup::set_script_text(
+				GamePopup::start_popup(
 					cx,
 					popup,
 					&script,
@@ -602,7 +603,7 @@ impl MpSession {
 					0,
 					None,
 				);
-				Popup::show(cx, popup, 0, None);
+				BasePopup::exec(cx, popup, 0, None);
 				forget(cx);
 				GamePopup::destruct(cx, popup);
 				cx.ui.windows.free(cx.es, popup);
@@ -622,23 +623,23 @@ impl MpSession {
 		}
 		// The close box.
 		let close = session(cx, id).close_button.id;
-		Button::create_button(cx, close, None, 0x11, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, close, None, 0x11, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
 		set_images(cx, close, sprites);
 		let text = label(cx, 0x6f0);
 		let text = set_screen_text(cx, id, &text);
-		Button::set_tooltip(cx, close, Some(&text));
-		dispatch::close(cx, close);
+		FlatButton::set_bubble_text(cx, close, Some(&text));
+		dispatch::hide(cx, close);
 		1
 	}
 
 	/// Its reset (0x004858f0): the screen made and filled.
-	pub fn reset_session(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-		MpSession::load_art(cx, id);
+	pub fn initialize(cx: &mut UiCx<'_>, id: WindowId) -> bool {
+		NetSetupWindow::initialize_art(cx, id);
 		let x = (cx.gs.scenario.screen_width - 0x400) / 2;
 		let y = (cx.gs.scenario.screen_height - 0x300) / 2;
-		let main = cx.ui.main_screen.id;
-		Form::create(
+		let main = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			x,
@@ -651,16 +652,16 @@ impl MpSession {
 			None,
 			None,
 		);
-		if MpSession::set_up(cx, id) == 0 {
+		if NetSetupWindow::initialize_variables(cx, id) == 0 {
 			return false;
 		}
 		if is_multiplayer_host(cx.gs) {
-			MpSession::fill_settings(cx, id);
+			NetSetupWindow::initialize_combo_boxes(cx, id);
 		}
 		if is_multiplayer_host(cx.gs) {
 			make_ready_buttons(cx, id);
 		}
-		MpSession::fill_civs(cx, id);
+		NetSetupWindow::initialize_civ_combo_boxes(cx, id);
 		place_own_row(cx, id);
 		true
 	}
@@ -669,20 +670,20 @@ impl MpSession {
 	/// choices kept: the new game's rules, the preferences' setup, the
 	/// network object's type and timer; then a join forgotten, and the game
 	/// reset where it was not started. The run's result.
-	pub fn run_session(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		cx.ui.net.mp_setup.turn_timer = cx.gs.mp_object.turn_timer;
-		cx.ui.net.mp_setup.game_type = cx.gs.mp_object.game_type;
-		civ3_game::new_game::reset(&mut cx.rules());
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+		cx.ui.net.mp_setup.turn_timer = cx.gs.mp_peer.turn_timer;
+		cx.ui.net.mp_setup.game_type = cx.gs.mp_peer.game_type;
+		civ3_game::new_game::reset_game(&mut cx.rules());
 		if cx.ui.mp_email_chosen != 0 {
-			cx.ui.net.mp_setup.game_type = 4;
+			cx.ui.net.mp_setup.game_type = mp_setup::EMAIL;
 		} else if cx.ui.mp_hotseat_chosen != 0 {
-			cx.ui.net.mp_setup.game_type = 3;
+			cx.ui.net.mp_setup.game_type = mp_setup::HOTSEAT;
 		}
-		MpSession::load_art(cx, id);
+		NetSetupWindow::initialize_art(cx, id);
 		let y = (cx.gs.scenario.screen_height - 0x300) / 2;
 		let x = (cx.gs.scenario.screen_width - 0x400) / 2;
-		let main = cx.ui.main_screen.id;
-		Form::create(
+		let main = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			x,
@@ -695,15 +696,15 @@ impl MpSession {
 			None,
 			None,
 		);
-		if MpSession::set_up(cx, id) == 0 {
+		if NetSetupWindow::initialize_variables(cx, id) == 0 {
 			return session(cx, id).result;
 		}
 		if is_multiplayer_host(cx.gs) {
-			MpSession::fill_settings(cx, id);
-			MpSession::make_ready_buttons(cx, id);
+			NetSetupWindow::initialize_combo_boxes(cx, id);
+			NetSetupWindow::make_ready_buttons(cx, id);
 		}
-		MpSession::fill_civs(cx, id);
-		MpSession::place_own_row(cx, id);
+		NetSetupWindow::initialize_civ_combo_boxes(cx, id);
+		NetSetupWindow::place_own_row(cx, id);
 		if is_multiplayer_host(cx.gs) {
 			session(cx, id).hosting = 1;
 		}
@@ -712,8 +713,8 @@ impl MpSession {
 		// slot too [what: why the third].
 		let mode = cx.ui.net.mp_setup.game_rules;
 		if (1..=3).contains(&mode) {
-			let slot = session(cx, id).settings[MpSetupSlot::GAME_MODE as usize].picker;
-			Picker::select(cx, slot, mode);
+			let slot = session(cx, id).settings[NetSetupComboBox::GAME_MODE as usize].picker;
+			ComboBox::set_selected_id(cx, slot, mode);
 			// The original calls slot 0x08 of the pickers' vtables as a
 			// window's close: their choice's notice.
 			crate::controls::picker_classes::choice_changed(cx, slot);
@@ -722,13 +723,13 @@ impl MpSession {
 				crate::controls::picker_classes::choice_changed(cx, third);
 			}
 		}
-		window_open(cx, id, 0);
-		dispatch::open(cx, id, 0);
+		window_show(cx, id, 0);
+		dispatch::show(cx, id, 0);
 		let close = session(cx, id).close_button.id;
-		dispatch::open(cx, close, 0);
+		dispatch::show(cx, close, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
-		dispatch::close(cx, id);
+		dispatch::set_modal(cx, id, 0, None, None);
+		dispatch::hide(cx, id);
 		let background = session(cx, id).background;
 		release_sprite(cx, background);
 		cx.gs.new_game.rules = cx.ui.net.mp_setup.rules & !0x20000;
@@ -738,16 +739,16 @@ impl MpSession {
 		} else {
 			civ3_game::prefs::write_setup(&mut cx.rules());
 		}
-		cx.gs.mp_object.game_type = cx.ui.net.mp_setup.game_type;
-		cx.gs.mp_object.turn_timer = cx.ui.net.mp_setup.turn_timer;
+		cx.gs.mp_peer.game_type = cx.ui.net.mp_setup.game_type;
+		cx.gs.mp_peer.turn_timer = cx.ui.net.mp_setup.turn_timer;
 		cx.ui.net.mp_setup.ai_patrol = u32::from(cx.gs.game.ai_patrol);
 		let peer = cx.ui.gamespy_peer;
 		if peer != 0 {
 			gamespy::peer_shutdown(cx);
-			let lobby = cx.ui.mp_lobby.id;
+			let lobby = cx.ui.net_lobby.id;
 			cx.ui
 				.windows
-				.part_mut::<crate::mp_lobby::MpLobby>(lobby)
+				.part_mut::<crate::mp_lobby::NetLobbyWindow>(lobby)
 				.gamespy_tried = 0;
 			cx.ui.gamespy_peer = 0;
 		}
@@ -760,12 +761,12 @@ impl MpSession {
 		session(cx, id).session_joining = 0;
 		if result != 1 {
 			Scenario::load_default(&mut cx.rules(), false);
-			civ3_game::new_game::reset(&mut cx.rules());
-			crate::net::mp_object::reset(cx);
-			let main = cx.ui.main_screen.id;
+			civ3_game::new_game::reset_game(&mut cx.rules());
+			crate::net::civ3_peer::initialize(cx);
+			let main = cx.ui.console.id;
 			cx.ui
 				.windows
-				.part_mut::<crate::main_screen::MainScreen>(main)
+				.part_mut::<crate::main_screen::Console>(main)
 				.loading = 0;
 		}
 		session(cx, id).result

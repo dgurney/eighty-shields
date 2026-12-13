@@ -4,17 +4,17 @@
 
 use civ3_base::{Fields, FixedString, Vtable};
 
-/// The dialog (vtable file_dialog_vtable).
+/// The dialog (vtable file_box_vtable).
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct FileDialog {
+pub struct FileBox {
 	pub vtable: Vtable,
 	/// 0x004, the file chosen, its whole path, or the one to start at
 	pub file: FixedString<0x104>,
 	/// 0x108, the file's name and extension, or the one to start at
 	pub title: FixedString<0x104>,
 	/// 0x20c, cleared by the constructor, read by nothing else
-	pub unknown_20c: [u8; 0x104],
+	pub unused_path_buffer: [u8; 0x104],
 	/// 0x310, pairs of a description and its patterns, an empty string
 	/// after them
 	pub filter: FixedString<0x104>,
@@ -27,13 +27,13 @@ pub struct FileDialog {
 	pub folder: FixedString<0x104>,
 }
 
-impl Default for FileDialog {
+impl Default for FileBox {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
 			file: FixedString::new(),
 			title: FixedString::new(),
-			unknown_20c: [0; 0x104],
+			unused_path_buffer: [0; 0x104],
 			filter: FixedString::new(),
 			filter_end: 0,
 			extension: FixedString::new(),

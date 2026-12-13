@@ -9,17 +9,17 @@ use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::EngineTimer;
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-/// `civ3::TextField` (vtable edit_field_vtable, 0x00667188; its surface's
-/// edit_field_surface_vtable, 0x00667170).
+/// `EditBox` (vtable edit_box_vtable, 0x00667188; its surface's
+/// edit_box_surface_vtable, 0x00667170).
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct TextField {
+pub struct EditBox {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
 	pub scroll_bar: Embedded<ScrollBar>,
@@ -52,7 +52,7 @@ pub struct TextField {
 	pub padding: i32,
 	/// 0x1960, the last key's modifiers: 1 Shift, 2 Ctrl
 	pub modifiers: u32,
-	/// 0x1964, TextField's flags
+	/// 0x1964, EditBox's flags
 	pub flags: u32,
 	/// 0x1968, where the selection starts, the caret where there is none
 	pub selection: i32,
@@ -64,19 +64,19 @@ pub struct TextField {
 	pub blink_timer: EngineTimer,
 }
 
-impl TextField {
+impl EditBox {
 	pub const SIZE: u32 = 0x19a4;
 	/// Its slot of its refresh.
 	pub const REDRAW: u32 = 0x124;
 
-	// TextField::Flag
+	// EditBox::Flag
 	/// Tab from its parent's last control goes on in the parent's own
 	/// parent (the text field group's fields).
 	pub const TAB_OUT: u32 = 0x1;
 	/// Its text is shown as asterisks.
 	pub const MASKED: u32 = 0x2;
 
-	// TextField::Modifier
+	// EditBox::Modifier
 	pub const SHIFT: u32 = 0x1;
 	pub const CONTROL: u32 = 0x2;
 
@@ -101,12 +101,12 @@ impl TextField {
 	}
 }
 
-impl WindowClass for TextField {
-	const CLASS: ClassId = ClassId::TextField;
+impl WindowClass for EditBox {
+	const CLASS: ClassId = ClassId::EditBox;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		let scroll_bar = windows.make::<ScrollBar>(es);
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			scroll_bar,
 			text: None,
 			changed: 0,

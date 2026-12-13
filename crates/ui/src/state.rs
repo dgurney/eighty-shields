@@ -6,86 +6,86 @@ pub mod window_close;
 
 use civ3_base::literals::Text;
 use civ3_base::{Arena, FixedString, Vtable};
-use civ3_engine::drawing::{DrawingFontRef, DrawingFontTable};
-use civ3_engine::flc::{PaletteRef, Sprite, SpriteRef};
+use civ3_engine::drawing::{FontFamily, FontRef};
+use civ3_engine::flc::{Civ3PaletteRef, Sprite, SpriteRef};
 use civ3_engine::frame::{SurfaceFrame, SurfaceFrameRef};
-use civ3_engine::pcx::{Surface, SurfaceOwner, SurfaceRef};
+use civ3_engine::pcx::{Buffer, BufferOwner, BufferRef};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::{ButtonArt, EngineState};
 use civ3_engine::timer::TimerSink;
 use civ3_engine::ui::name_list::NameList;
 use civ3_game::state::{Cx, GameState};
-use civ3_jgl::graphsy::GraphsyRef;
+use civ3_jgl::graphsy::JglSystemRef;
 
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_demographics::Demographics;
 use crate::advisor_domestic::DomesticAdvisor;
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_science::ScienceAdvisor;
-use crate::advisor_spaceship::Spaceship;
+use crate::advisor_soren::SorenAdvisor;
+use crate::advisor_spaceship::SpaceShipView;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::TechTree;
-use crate::advisor_wonders::WondersScreen;
-use crate::advisors::AdvisorWords;
-use crate::advisors_form::AdvisorsForm;
-use crate::aerial_view::AerialView;
-use crate::animator_state::Animator;
-use crate::city_form::{CityForm, LuxuryList};
+use crate::advisor_tree::TechChooser;
+use crate::advisor_wonders::WonderWindow;
+use crate::advisors::AdvisorAi;
+use crate::advisors_form::AdvisorWindow;
+use crate::aerial_view::CityView;
+use crate::animator_state::ConsoleRender;
+use crate::city_form::{CityManagementWindow, LuxuryList};
 use crate::civilopedia::Civilopedia;
 use crate::control_node::ControlNode;
 use crate::credits::Credits;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::edit_field::{EditFieldColors, EditFieldStyle};
-use crate::engine::form::{BackgroundHook, Form, SurfaceAt};
+use crate::engine::auto_sound::AutoSoundDefaults;
+use crate::engine::form::{BackgroundHook, GraphicWindow, SurfaceAt};
 use crate::engine::text_layout::TextFlow;
-use crate::engine::window::DebugWindow;
+use crate::engine::window::MultiDebug;
 use crate::engine::window::event_sink::{LegacyNetworkManager, TimerAt};
 use crate::engine::window::window_pointer::PointerPosition;
 use crate::engine::window::window_statics::ExitDestroyer;
 use crate::engine::window::window_tooltip::PresentHook;
 use crate::engine::window_defaults::{WindowFrameDefaults, WindowResourceDefaults};
-use crate::engine::window_hooks::WindowHookDefaults;
 use crate::engine::window_state::WindowSystemState;
 use crate::era_splash::EraSplash;
-use crate::file_browser::FileBrowserSettings;
-use crate::game_menu::GameMenu;
-use crate::game_popup::NoticePopup;
-use crate::gamespy_connecting::GamespyConnecting;
-use crate::gamespy_staging::GamespyStaging;
+use crate::file_browser::FileWindowSettings;
+use crate::game_menu::MainMenu;
+use crate::game_popup::AdvisorMessagePopup;
+use crate::gamespy_connecting::GameSpyWindow;
+use crate::gamespy_staging::NetStagingWindow;
 use crate::governor::Governor;
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame, HighScores};
-use crate::history_book::HistoryBook;
-use crate::interface_art::ImprovementArt;
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame, HighScores};
+use crate::history_book::GreatBooksPopup;
+use crate::interface_art::BuildingIcon;
 use crate::list_box::{ListBoxLook, ListBoxSettings};
 use crate::list_part::{ListPartImageDefaults, ListPartLiveDefaults};
 use crate::main::game_interface::PopupForms;
-use crate::main_screen::{MainScreen, MenuUnitItems};
+use crate::main_screen::{Console, MenuUnitItems};
 use crate::menu_bar::MenuBar;
-use crate::mp_filters::MpFilters;
-use crate::mp_joining::MpJoining;
-use crate::mp_lobby::{MpGame, MpLobby};
-use crate::mp_setup_screen::MpSession;
-use crate::mp_waiting::MpWaiting;
+use crate::mp_filters::FiltersWindow;
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_lobby::{MpGame, NetLobbyWindow};
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::mp_waiting::LinkLossWindow;
 use crate::net::state::NetworkState;
 use crate::palace_view::PalaceView;
-use crate::picker::PickerRef;
+use crate::picker::ComboBoxRef;
 use crate::popup::{GamePopup, PopupDefaults, PopupOwner};
-use crate::preferences_screen::AudioPreferences;
-use crate::radio_list::RadioListDefaults;
+use crate::preferences_screen::PreferencesWindow;
+use crate::radio_list::RadioButtonDefaults;
 use crate::replay_screen::ReplayScreen;
 use crate::scenario_art::CitizenArt;
-use crate::screen_statics::{RightClickMenu, TileInfo, UnusedForm};
+use crate::screen_statics::{Civ3PullDown, FinancesAdvisor, TileStatsWindow};
 use crate::scroll_bar::{ScrollBarImageDefaults, ScrollBarLiveDefaults};
 use crate::tutorial_popup::TutorialScreen;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 use crate::window_defaults::{ControlSettingDefaults, ControlSettings, WindowMetrics};
 use crate::windows::{Embedded, Windows};
 use crate::wonder_splash::WonderSplash;
 
 use crate::context_menu::{
-	ContextMenuColors, ContextMenuDrawHooks, ContextMenuMarkedColors, ContextMenuSelectionColors,
+	PullDownColors, PullDownDrawHooks, PullDownMarkedColors, PullDownSelectionColors,
 };
 
 /// What every function of the interface, the window system and the network
@@ -154,11 +154,14 @@ impl<'a> UiCx<'a> {
 	pub fn with_surface<T>(
 		&mut self,
 		at: SurfaceAt,
-		f: impl FnOnce(&mut EngineCalls<'_>, &mut Surface) -> T,
+		f: impl FnOnce(&mut EngineCalls<'_>, &mut Buffer) -> T,
 	) -> T {
 		self.engine(|calls, ui| match at {
 			SurfaceAt::Engine(surface) => calls.with_surface(surface, f),
-			SurfaceAt::Form(form) => f(calls, &mut ui.windows.part_mut::<Form>(form).surface),
+			SurfaceAt::Form(form) => f(
+				calls,
+				&mut ui.windows.part_mut::<GraphicWindow>(form).surface,
+			),
 		})
 	}
 
@@ -169,7 +172,7 @@ impl<'a> UiCx<'a> {
 		&mut self,
 		a: SurfaceAt,
 		b: SurfaceAt,
-		f: impl FnOnce(&mut EngineCalls<'_>, &mut Surface, &mut Surface) -> T,
+		f: impl FnOnce(&mut EngineCalls<'_>, &mut Buffer, &mut Buffer) -> T,
 	) -> T {
 		assert_ne!(a, b, "a surface lent twice");
 		self.engine(|calls, ui| {
@@ -188,14 +191,14 @@ fn surface_place<'s>(
 	calls: &'s mut EngineCalls<'_>,
 	ui: &'s mut InterfaceState,
 	at: SurfaceAt,
-) -> &'s mut Surface {
+) -> &'s mut Buffer {
 	match at {
 		SurfaceAt::Engine(surface) => &mut calls.es.surfaces[surface],
-		SurfaceAt::Form(form) => &mut ui.windows.part_mut::<Form>(form).surface,
+		SurfaceAt::Form(form) => &mut ui.windows.part_mut::<GraphicWindow>(form).surface,
 	}
 }
 
-fn take_surface(calls: &mut EngineCalls<'_>, ui: &mut InterfaceState, at: SurfaceAt) -> Surface {
+fn take_surface(calls: &mut EngineCalls<'_>, ui: &mut InterfaceState, at: SurfaceAt) -> Buffer {
 	std::mem::take(surface_place(calls, ui, at))
 }
 
@@ -206,12 +209,12 @@ fn take_surface(calls: &mut EngineCalls<'_>, ui: &mut InterfaceState, at: Surfac
 /// once it is back, and no handler finds it gone. The flushes run in the
 /// order the calls asked for them, after the calls; nothing between reads
 /// what their handlers change. A surface that the context holds is never
-/// made again through its window here (`SurfaceOwner::resize`): the game
+/// made again through its window here (`BufferOwner::resize`): the game
 /// reads files only into surfaces of its own frames, which take the
 /// context itself.
 pub struct EngineCalls<'a> {
 	es: &'a mut EngineState,
-	flushes: Vec<Option<GraphsyRef>>,
+	flushes: Vec<Option<JglSystemRef>>,
 }
 
 impl<'a> EngineCalls<'a> {
@@ -225,8 +228,8 @@ impl<'a> EngineCalls<'a> {
 	/// `f` run on the engine's surface `surface`, lent out of its arena.
 	pub fn with_surface<T>(
 		&mut self,
-		surface: SurfaceRef,
-		f: impl FnOnce(&mut EngineCalls<'_>, &mut Surface) -> T,
+		surface: BufferRef,
+		f: impl FnOnce(&mut EngineCalls<'_>, &mut Buffer) -> T,
 	) -> T {
 		let mut lent = std::mem::take(&mut self.es.surfaces[surface]);
 		let result = f(self, &mut lent);
@@ -248,12 +251,12 @@ impl<'a> EngineCalls<'a> {
 }
 
 impl TimerSink for EngineCalls<'_> {
-	fn flush_timer_messages(&mut self, graphics: Option<GraphsyRef>) {
+	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
 		self.flushes.push(graphics);
 	}
 }
 
-impl SurfaceOwner for EngineCalls<'_> {
+impl BufferOwner for EngineCalls<'_> {
 	fn es(&mut self) -> &mut EngineState {
 		self.es
 	}
@@ -261,7 +264,7 @@ impl SurfaceOwner for EngineCalls<'_> {
 	fn resize(
 		&mut self,
 		_window: WindowId,
-		_surface: &mut Surface,
+		_surface: &mut Buffer,
 		_width: i32,
 		_height: i32,
 		_client: u32,
@@ -279,16 +282,16 @@ impl SurfaceOwner for EngineCalls<'_> {
 /// fields; the sprites, surfaces and frames it holds by value are entries
 /// of the engine's arenas, made with it.
 pub struct InterfaceState {
-	pub campaign_screen: Embedded<CampaignScreen>,
+	pub campaign_record_window: Embedded<CampaignRecordWindow>,
 	pub conquests_scenario_list: NameList,
 	pub control_styles: [SurfaceFrameRef; 3],
 	pub credits: Embedded<Credits>,
 	pub file_browser_file_icon: SpriteRef,
 	pub file_browser_folder_icon: SpriteRef,
 	pub file_browser_up_icon: SpriteRef,
-	pub fonts: [Option<DrawingFontRef>; 25],
+	pub fonts: [Option<FontRef>; 25],
 	pub hall_of_fame: Embedded<HallOfFame>,
-	pub history_book: Embedded<HistoryBook>,
+	pub great_books_popup: Embedded<GreatBooksPopup>,
 	pub menu_unit_items: MenuUnitItems,
 	pub scenario_background: SpriteRef,
 	pub scenario_icon_bic: SpriteRef,
@@ -305,20 +308,20 @@ pub struct InterfaceState {
 	pub unused_game_popup_a: Embedded<GamePopup>,
 	pub unused_game_popup_b: Embedded<GamePopup>,
 	pub domestic_advisor: Embedded<DomesticAdvisor>,
-	pub espionage_screen: Embedded<EspionageState>,
-	pub notice_popup: Embedded<NoticePopup>,
+	pub espionage_window: Embedded<EspionageWindow>,
+	pub advisor_message_popup: Embedded<AdvisorMessagePopup>,
 	pub popup_form: Embedded<GamePopup>,
 	pub popup_player_list: u32,
 	pub mp_popup: Option<WindowId>,
 	pub popup_running: Option<WindowId>,
-	pub preferences_screen: Embedded<AudioPreferences>,
-	pub right_click_menu: Embedded<RightClickMenu>,
-	pub scenario_pane_middle: SurfaceRef,
+	pub preferences_screen: Embedded<PreferencesWindow>,
+	pub right_click_menu: Embedded<Civ3PullDown>,
+	pub scenario_pane_middle: BufferRef,
 	pub spaceship_colors: [[i32; 3]; 2],
-	pub spaceship_screen: Embedded<Spaceship>,
-	pub tech_tree: Embedded<TechTree>,
-	pub tile_info: Embedded<TileInfo>,
-	pub wonders_screen: Embedded<WondersScreen>,
+	pub spaceship_screen: Embedded<SpaceShipView>,
+	pub tech_chooser: Embedded<TechChooser>,
+	pub tile_info: Embedded<TileStatsWindow>,
+	pub wonders_screen: Embedded<WonderWindow>,
 	pub culture_advisor: Embedded<CultureAdvisor>,
 	pub foreign_advisor: Embedded<ForeignAdvisor>,
 	pub military_advisor: Embedded<MilitaryAdvisor>,
@@ -326,26 +329,28 @@ pub struct InterfaceState {
 	pub button_shadow_colors: [i32; 3],
 	pub button_shadow_dx: [i32; 3],
 	pub button_shadow_dy: [i32; 3],
-	pub button_fonts: [Option<DrawingFontRef>; 3],
-	pub game_menu: Embedded<GameMenu>,
+	pub button_fonts: [Option<FontRef>; 3],
+	pub main_menu: Embedded<MainMenu>,
 	pub popup_choices_top: i32,
 	pub popup_choices_left: i32,
-	pub popup_style: u32,
+	pub popup_window_style: u32,
 	pub popup_choices_hidden: [u8; 0x118],
 	pub popup_button_art: ButtonArt,
-	pub popup_text_margins: [i32; 4],
-	pub popup_text_flags: [u32; 2],
-	pub popup_13dc: [Option<SurfaceAt>; 3],
-	pub popup_button_settings: [i32; 2],
+	pub popup_edge_padding: [i32; 4],
+	pub popup_margin_padding: u32,
+	pub popup_object_padding: u32,
+	pub popup_backgrounds: [Option<SurfaceAt>; 3],
+	pub popup_button_border_color: i32,
+	pub popup_button_focus_box_color: i32,
 	pub popup_parent: Option<WindowId>,
 	pub popup_button_images: [[Option<SpriteRef>; 3]; 2],
 	pub trade_advisor: Embedded<TradeAdvisor>,
-	pub advisor_words: AdvisorWords,
-	pub advisors: Embedded<AdvisorsForm>,
-	pub aerial_view: Embedded<AerialView>,
+	pub advisor_ai: AdvisorAi,
+	pub advisors: Embedded<AdvisorWindow>,
+	pub city_view: Embedded<CityView>,
 	pub check_box_images: [Option<SpriteRef>; 3],
 	pub choice_grid_frame_color: u32,
-	pub city_form: Embedded<CityForm>,
+	pub city_management: Embedded<CityManagementWindow>,
 	pub city_form_shift_held: u8,
 	pub city_form_kept_log: u8,
 	pub city_form_kept_zoom: u8,
@@ -362,19 +367,19 @@ pub struct InterfaceState {
 	/// places in the original's frame until the city has taken the choice
 	/// (`city::production_done`).
 	pub production_done_popup: Option<WindowId>,
-	pub production_done_picker: Option<crate::picker::PickerRef>,
+	pub production_done_picker: Option<crate::picker::ComboBoxRef>,
 	pub civilopedia: Embedded<Civilopedia>,
 	pub civilopedia_covers: [SpriteRef; 8],
-	pub menu_look: ContextMenuColors,
-	pub menu_colors: ContextMenuSelectionColors,
-	pub menu_item_colors: ContextMenuMarkedColors,
+	pub menu_look: PullDownColors,
+	pub menu_colors: PullDownSelectionColors,
+	pub menu_item_colors: PullDownMarkedColors,
 	pub menu_border: i32,
 	pub menu_margin: i32,
-	pub font_14: Option<DrawingFontRef>,
-	pub menu_hooks: ContextMenuDrawHooks,
-	pub diplomacy_form: Embedded<DiplomacyForm>,
+	pub font_14: Option<FontRef>,
+	pub menu_hooks: PullDownDrawHooks,
+	pub diplomacy_window: Embedded<DiplomacyWindow>,
 	pub era_splash: Embedded<EraSplash>,
-	pub file_browser_settings: FileBrowserSettings,
+	pub file_browser_settings: FileWindowSettings,
 	pub file_window_open: Option<WindowId>,
 	pub main_menu_choice: i32,
 	pub main_menu_shown: u8,
@@ -385,15 +390,15 @@ pub struct InterfaceState {
 	pub check_box_sprites: [SpriteRef; 3],
 	pub round_button_sprites: [SpriteRef; 9],
 	pub advisor_close_sprites: [SpriteRef; 3],
-	pub font_table: DrawingFontTable,
+	pub font_table: FontFamily,
 	pub popup_frame: SurfaceFrameRef,
-	pub gamespy_connecting: Embedded<GamespyConnecting>,
-	pub gamespy_staging: Embedded<GamespyStaging>,
-	/// The units' icons, an array of the heap (units_load_art's), or null.
+	pub game_spy_window: Embedded<GameSpyWindow>,
+	pub net_staging_window: Embedded<NetStagingWindow>,
+	/// The units' icons, an array of the heap (load_unit_icons's), or null.
 	pub unit_icons: Option<Vec<SpriteRef>>,
 	/// A record per building, an array of the heap
-	/// (improvement_art_load's), or null.
-	pub improvement_art: Option<Vec<ImprovementArt>>,
+	/// (load_building_icons's), or null.
+	pub building_icons: Option<Vec<BuildingIcon>>,
 	pub list_box_drawing: Option<WindowId>,
 	pub list_box_shown_row: i32,
 	pub list_box_look: ListBoxLook,
@@ -407,20 +412,20 @@ pub struct InterfaceState {
 	pub cursor_sprites: [SpriteRef; 23],
 	pub cursor_hot_x: [i32; 23],
 	pub cursor_hot_y: [i32; 23],
-	pub main_screen: Embedded<MainScreen>,
-	pub mp_filters: Embedded<MpFilters>,
-	pub mp_connecting: Embedded<MpJoining>,
+	pub console: Embedded<Console>,
+	pub filters_window: Embedded<FiltersWindow>,
+	pub connection_window: Embedded<ConnectionWindow>,
 	pub gamespy_peer: u32,
 	pub mp_hotseat_chosen: u8,
 	pub mp_email_chosen: u8,
-	pub mp_lobby: Embedded<MpLobby>,
-	pub mp_wait_dialog: Embedded<MpWaiting>,
+	pub net_lobby: Embedded<NetLobbyWindow>,
+	pub link_loss_window: Embedded<LinkLossWindow>,
 	pub player_setup_leader_era: i32,
 	pub player_setup_leader_mood: i32,
 	/// script_set_path (0x00613760) accepts fewer than 0x50 characters.
 	pub script_path: FixedString<0x50>,
-	pub popup_button_fonts: [Option<DrawingFontRef>; 3],
-	pub popup_fonts: [Option<DrawingFontRef>; 4],
+	pub popup_button_fonts: [Option<FontRef>; 3],
+	pub popup_fonts: [Option<FontRef>; 4],
 	pub popup_depth_reset: u32,
 	pub popup_owner_size: [u32; 2],
 	pub popup_owner: PopupOwner,
@@ -429,7 +434,7 @@ pub struct InterfaceState {
 	pub popup_cancel_label: Option<Vec<u8>>,
 	pub popup_ok_label: Option<Vec<u8>>,
 	pub popup_defaults: PopupDefaults,
-	pub region_tip_font: Option<DrawingFontRef>,
+	pub spot_default_font: Option<FontRef>,
 	/// The animator's frames, 0 to 7 (`crate::map::animator`'s): a frame
 	/// where it is 0, or the map is drawn anew, gathers the units and
 	/// animations to step.
@@ -461,7 +466,7 @@ pub struct InterfaceState {
 	pub aerial_view_corner_x: [i32; 14 * 18],
 	pub aerial_view_corner_y: [i32; 14 * 18],
 	pub aerial_view_art_shapes: [i32; 0x13c / 4],
-	pub popup_background_surface: SurfaceRef,
+	pub popup_background_surface: BufferRef,
 	pub foreign_deals_sprite: SpriteRef,
 	pub exit_box_sprite: SpriteRef,
 	pub harbour_icon: SpriteRef,
@@ -478,7 +483,7 @@ pub struct InterfaceState {
 	pub advisor_button_sprites: [SpriteRef; 3],
 	pub destroyed_city_sprites: [SpriteRef; 3],
 	pub exit_x_sprites: [SpriteRef; 3],
-	pub city_icon_sprites: [SpriteRef; 3],
+	pub espionage_icons: [SpriteRef; 3],
 	pub plane_sprites: [SpriteRef; 6],
 	pub small_plane_sprites: [SpriteRef; 6],
 	pub movement_led_sprites: [SpriteRef; 3],
@@ -500,9 +505,9 @@ pub struct InterfaceState {
 	pub popup_border_top: SpriteRef,
 	pub popup_border_top_left: SpriteRef,
 	pub popup_border_top_right: SpriteRef,
-	pub popup_border_centre_surface: SurfaceRef,
-	pub progress_frame_background: SurfaceRef,
-	pub control_style_backgrounds: [SurfaceRef; 3],
+	pub popup_border_centre_surface: BufferRef,
+	pub progress_frame_background: BufferRef,
+	pub control_style_backgrounds: [BufferRef; 3],
 	pub progress_border_bottom: SpriteRef,
 	pub progress_border_bottom_left: SpriteRef,
 	pub progress_border_bottom_right: SpriteRef,
@@ -524,10 +529,10 @@ pub struct InterfaceState {
 	pub popup: Embedded<GamePopup>,
 	pub demographics: Embedded<Demographics>,
 	pub governor: Embedded<Governor>,
-	pub victory_status: Embedded<VictoryStatus>,
+	pub histograph_view: Embedded<HistographView>,
 	pub palace_view: Embedded<PalaceView>,
 	pub tutorial_screen: TutorialScreen,
-	pub mp_session: Embedded<MpSession>,
+	pub net_setup_window: Embedded<NetSetupWindow>,
 	/// The three lists (scenario_lists_fill's), for what reads them by name.
 	pub scenario_list_biq: NameList,
 	pub scenario_list_bix: NameList,
@@ -537,15 +542,14 @@ pub struct InterfaceState {
 	/// scroll_bar_child (0x00cad52c): the next scroll bar made is a child
 	/// window (the windows' own scroll bars).
 	pub scroll_bar_child: u32,
-	/// picker_field_defaults (0x00cc37dc): every picker's field's sprites,
-	/// where it has none (`combo_set_topbar`).
-	pub picker_field_defaults: [Option<SpriteRef>; 3],
-	/// picker_button_defaults (0x00cc37d0): every picker's button's
-	/// (`combo_set_buttons`).
-	pub picker_button_defaults: [Option<SpriteRef>; 3],
-	/// text_field_group_default_84 (0x00cc37b8): what a text field group's
-	/// state's unknown_84 starts as.
-	pub text_field_group_default_84: u32,
+	/// combo_default_top_bar_sprites (0x00cc37dc): every picker's field's sprites,
+	/// where it has none (`combo_set_default_top_bar_sprites`).
+	pub combo_default_top_bar_sprites: [Option<SpriteRef>; 3],
+	/// combo_default_button_sprites (0x00cc37d0): every picker's button's
+	/// (`combo_set_default_button_sprites`).
+	pub combo_default_button_sprites: [Option<SpriteRef>; 3],
+	/// EditGroup::def_selected_color (0x00cc37b8), copied on construction and reset.
+	pub edit_group_default_selected_color: u32,
 	/// file_browser_icons_destructed (0x00cc3e28): the guard of the file
 	/// browser's icons' exit destructors, a bit each.
 	pub file_browser_icons_destructed: u8,
@@ -562,7 +566,7 @@ pub struct InterfaceState {
 	pub menu_bar_colors: [u32; 2],
 	/// radio_list_defaults (0x007303f0): the radio lists' pictures (the
 	/// engine's text sprites) and their sound of the mouse onto a row.
-	pub radio_list_defaults: RadioListDefaults,
+	pub radio_list_defaults: RadioButtonDefaults,
 	/// How often the focus-lost control has been noted (`set_focus_lost`),
 	/// the host's, which no walk reads: the file browser tells a newly lost
 	/// focus by it.
@@ -607,12 +611,10 @@ pub struct InterfaceState {
 	/// unused_popup_sprites (0x009b4a98): 22 sprites that the start-up
 	/// makes and the exit ends, which nothing draws.
 	pub unused_popup_sprites: [SpriteRef; 22],
-	/// unused_form (0x00a463a0): a form of the advisors' slots that the
-	/// start-up makes and the exit ends, never shown.
-	pub unused_form: Embedded<UnusedForm>,
-	/// science_advisor (0x00c8e860): the science advisor's screen, which
-	/// the start-up makes and the exit ends.
-	pub science_advisor: Embedded<ScienceAdvisor>,
+	/// `g_finances_advisor_screen` (0x00a463a0) is constructed but never shown.
+	pub finances_advisor: Embedded<FinancesAdvisor>,
+	/// `g_soren_advisor_screen` (0x00c8e860) pages through the other players.
+	pub soren_advisor: Embedded<SorenAdvisor>,
 	/// scenario_statics_destroyed (0x00c8e5a4),
 	/// scenario_statics_destroyed_2 (0x00c8e440) and
 	/// scenario_lists_destroyed (0x00c8e32c): the guards of the scenario
@@ -629,38 +631,38 @@ pub struct InterfaceState {
 
 	// The window system's, the engine's in the original (engine_state).
 	pub focus_lost: Option<WindowId>,
-	pub tooltip_owner: Option<WindowId>,
+	pub bubble_window: Option<WindowId>,
 	pub engine_pump_mask: u32,
-	pub window_capture_state: UiRect,
-	pub window_captured: Option<WindowId>,
-	pub window_host: Option<WindowId>,
-	pub window_drawing_count: u32,
-	pub window_drawing_order: Box<[Option<WindowId>; 0x800 / 4]>,
-	pub window_pending_rectangle: UiRect,
+	pub mouse_confines_rect: UiRect,
+	pub mouse_confines_window: Option<WindowId>,
+	pub main_window: Option<WindowId>,
+	pub num_windows: u32,
+	pub z_order: Box<[Option<WindowId>; 0x800 / 4]>,
+	pub bubble_rect: UiRect,
 	/// From the heap, or null.
-	pub window_tooltip_text: Option<Vec<u8>>,
-	pub window_cursor_sprite: Option<SpriteRef>,
-	pub window_cursor_x: i32,
-	pub window_cursor_y: i32,
-	pub window_cursor_width: u32,
-	pub window_cursor_height: u32,
-	pub window_cursor_dirty: UiRect,
+	pub bubble_text: Option<Vec<u8>>,
+	pub current_cursor_sprite: Option<SpriteRef>,
+	pub current_cursor_x: i32,
+	pub current_cursor_y: i32,
+	pub current_cursor_width: u32,
+	pub current_cursor_height: u32,
+	pub cursor_dirty_rect: UiRect,
 	/// The window's event sink (engine::WindowEventSink, vtable
 	/// window_jgl_hook_vtable): its identity, the one field it has. The sink
 	/// that jgl's pumps call is the context (`UiCx`), which implements it.
 	pub window_jgl_hook: Vtable,
-	pub window_pending_surface: SurfaceRef,
-	pub window_screen_surface: SurfaceRef,
+	pub window_pending_surface: BufferRef,
+	pub window_screen_surface: BufferRef,
 	/// The input and modal windows' fields (window_system()).
-	pub ui_defaults: WindowSystemState,
-	pub modal_windows: [Option<WindowId>; 4],
-	pub modal_others: [Option<WindowId>; 4],
+	pub window_system: WindowSystemState,
+	pub modal_stack: [Option<WindowId>; 4],
+	pub co_modal_stack: [Option<WindowId>; 4],
 	pub window_frame_defaults: [Option<SpriteRef>; 11],
-	pub window_palette: Option<PaletteRef>,
-	pub window_root_count: i32,
-	pub window_roots: Box<[Option<WindowId>; 0x80]>,
-	pub debug_window: Embedded<DebugWindow>,
-	pub window_hook_defaults: WindowHookDefaults,
+	pub window_palette: Option<Civ3PaletteRef>,
+	pub num_parents: i32,
+	pub parents: Box<[Option<WindowId>; 0x80]>,
+	pub multi_debug: Embedded<MultiDebug>,
+	pub auto_sound_defaults: AutoSoundDefaults,
 	pub window_resource_defaults: WindowResourceDefaults,
 	pub window_frame_settings: WindowFrameDefaults,
 	pub popup_background_hook: Option<BackgroundHook>,
@@ -668,7 +670,7 @@ pub struct InterfaceState {
 
 	// The main screen's files' own globals.
 	/// turns_ended_unmoved (0x00a283a8): the turns still to end where the
-	/// person moved no unit (MainScreen::end_human_turn), which nothing
+	/// person moved no unit (Console::end_human_turn), which nothing
 	/// sets.
 	pub turns_ended_unmoved: i32,
 	/// turns_left_shown (0x00b4261c): the unit box showed the turns left
@@ -695,7 +697,7 @@ pub struct InterfaceState {
 	pub debug_unit_all: u32,
 	pub debug_unit_experience: i32,
 	/// menu_font (0x00cadfe4): the tile's menu's font of its units.
-	pub menu_font: Option<DrawingFontRef>,
+	pub menu_font: Option<FontRef>,
 	/// The vtable word of the main screen's CNSL record's hold timer, kept
 	/// only to write the record back to disk (a record of another release
 	/// may carry another).
@@ -709,11 +711,11 @@ pub struct InterfaceState {
 	pub popup_forms: PopupForms,
 	/// The research's context menu and list of techs while it chooses.
 	pub research_menu: Option<WindowId>,
-	pub research_list: Option<PickerRef>,
+	pub research_list: Option<ComboBoxRef>,
 	/// The player setup screen while a new game has it open.
 	pub player_setup_screen: Option<WindowId>,
 	/// The file window while a Save or Load dialog has it open.
-	pub file_window: Option<WindowId>,
+	pub alpha_save: Option<WindowId>,
 	/// The scenario screen while a load has it open.
 	pub scenario_screen: Option<WindowId>,
 
@@ -746,10 +748,10 @@ pub struct InterfaceState {
 	pub loaded_domestic_aux_icon: FixedString<0x104>,
 	pub loaded_foreign_tabs: FixedString<0x104>,
 	pub loaded_more_civs_button: FixedString<0x104>,
-	pub loaded_city_icons: FixedString<0x104>,
+	pub loaded_espionage_icons: FixedString<0x104>,
 	pub loaded_movement_leds: FixedString<0x104>,
-	/// city_icons_file (0x0072be6c), art\Cities\city icons.pcx
-	pub city_icons_file: Text,
+	/// espionage_icons_file (0x0072be6c), art\Cities\city icons.pcx
+	pub espionage_icons_file: Text,
 	/// citizen_heads_file (0x006860c4), art\smallHeads\popHeads.pcx
 	pub citizen_heads_file: Text,
 	/// citizen_labels_file (0x006860c8), text\labels.txt
@@ -791,19 +793,19 @@ pub struct InterfaceState {
 	/// pointer_screen (0x00cac330): the screen point that the pointer's
 	/// window is found for.
 	pub pointer_screen: PointerPosition,
-	/// window_cursor_hotspot (0x00cad31c)
-	pub window_cursor_hotspot: PointerPosition,
+	/// current_cursor_hotspot (0x00cad31c)
+	pub current_cursor_hotspot: PointerPosition,
 	/// window_resize_cursor (0x00cad410)
 	pub window_resize_cursor: u32,
 	/// window_tooltip_color (0x0072ff5c)
 	pub window_tooltip_color: u32,
-	/// window_present_hook (0x00cad32c), which nothing sets.
-	pub window_present_hook: Option<PresentHook>,
+	/// flip_callback (0x00cad32c), which nothing sets.
+	pub flip_callback: Option<PresentHook>,
 	/// window_static_guards (0x00cacb38): the exit's destructions of the
 	/// pending (1) and screen (2) surfaces done.
 	pub window_static_guards: u8,
-	/// window_debug_outline (0x00cac2ec), which nothing sets.
-	pub window_debug_outline: u32,
+	/// GraphicWin::clear_table (0x00cac2ec) stays null in the game.
+	pub window_clear_table: u32,
 	/// engine_start_flags (0x00cc37c0)
 	pub engine_start_flags: u32,
 	/// engine_cursor_width (0x00ccd1a4)
@@ -842,8 +844,8 @@ pub struct InterfaceState {
 	/// sound_opened (0x00b42610): the sound device opened for a network
 	/// game where the preferences have none.
 	pub sound_opened: u8,
-	/// unknown_00b64a00 (0x00b421e8), which a network game's choice clears.
-	pub unknown_00b64a00: u32,
+	/// 0x00b421e8, cleared on entering network setup. No later code reads it.
+	pub network_setup_reset_word: u32,
 	/// mp_lock_held (0x00b4260b): the session's lock taken for a network
 	/// game's choice.
 	pub mp_lock_held: u8,
@@ -885,42 +887,31 @@ impl InterfaceState {
 			.expect("the rules' interface is the interface's state")
 	}
 
-	/// The main screen's interface (the_main_gui, the screen's main_gui).
-	pub fn main_gui(&self) -> WindowId {
+	/// The main screen's interface (the_main_gui, the screen's game_interface).
+	pub fn game_interface(&self) -> WindowId {
 		self.windows
-			.part::<MainScreen>(self.main_screen.id)
-			.main_gui
+			.part::<Console>(self.console.id)
+			.game_interface
 			.id
 	}
 
 	/// The main screen's turn window (the_turn_window).
 	pub fn turn_window(&self) -> WindowId {
-		self.windows
-			.part::<MainScreen>(self.main_screen.id)
-			.turn_window
-			.id
+		self.windows.part::<Console>(self.console.id).turn_window.id
 	}
 
 	/// The main screen's animator (the_animator).
-	pub fn animator(&self) -> &Animator {
-		&self
-			.windows
-			.part::<MainScreen>(self.main_screen.id)
-			.animator
+	pub fn animator(&self) -> &ConsoleRender {
+		&self.windows.part::<Console>(self.console.id).render
 	}
 
-	pub fn animator_mut(&mut self) -> &mut Animator {
-		&mut self
-			.windows
-			.part_mut::<MainScreen>(self.main_screen.id)
-			.animator
+	pub fn animator_mut(&mut self) -> &mut ConsoleRender {
+		&mut self.windows.part_mut::<Console>(self.console.id).render
 	}
 
 	/// The player whose screen it is (screen_player, the main screen's).
 	pub fn screen_player(&self) -> i32 {
-		self.windows
-			.part::<MainScreen>(self.main_screen.id)
-			.screen_player
+		self.windows.part::<Console>(self.console.id).screen_player
 	}
 
 	/// The state before the game starts, its windows made zero-filled in
@@ -929,7 +920,7 @@ impl InterfaceState {
 	pub fn new(es: &mut EngineState) -> Self {
 		let mut windows = Windows::new();
 		let mut ui = Self {
-			campaign_screen: windows.make::<CampaignScreen>(es),
+			campaign_record_window: windows.make::<CampaignRecordWindow>(es),
 			conquests_scenario_list: NameList::default(),
 			control_styles: std::array::from_fn(|_| {
 				es.surface_frames.insert(SurfaceFrame::default())
@@ -940,7 +931,7 @@ impl InterfaceState {
 			file_browser_up_icon: es.sprites.insert(Sprite::default()),
 			fonts: [None; 25],
 			hall_of_fame: windows.make::<HallOfFame>(es),
-			history_book: windows.make::<HistoryBook>(es),
+			great_books_popup: windows.make::<GreatBooksPopup>(es),
 			menu_unit_items: MenuUnitItems::default(),
 			scenario_background: es.sprites.insert(Sprite::default()),
 			scenario_icon_bic: es.sprites.insert(Sprite::default()),
@@ -957,20 +948,20 @@ impl InterfaceState {
 			unused_game_popup_a: windows.make::<GamePopup>(es),
 			unused_game_popup_b: windows.make::<GamePopup>(es),
 			domestic_advisor: windows.make::<DomesticAdvisor>(es),
-			espionage_screen: windows.make::<EspionageState>(es),
-			notice_popup: windows.make::<NoticePopup>(es),
+			espionage_window: windows.make::<EspionageWindow>(es),
+			advisor_message_popup: windows.make::<AdvisorMessagePopup>(es),
 			popup_form: windows.make::<GamePopup>(es),
 			popup_player_list: 0,
 			mp_popup: None,
 			popup_running: None,
-			preferences_screen: windows.make::<AudioPreferences>(es),
-			right_click_menu: windows.make::<RightClickMenu>(es),
-			scenario_pane_middle: es.surfaces.insert(Surface::default()),
+			preferences_screen: windows.make::<PreferencesWindow>(es),
+			right_click_menu: windows.make::<Civ3PullDown>(es),
+			scenario_pane_middle: es.surfaces.insert(Buffer::default()),
 			spaceship_colors: [[0; 3]; 2],
-			spaceship_screen: windows.make::<Spaceship>(es),
-			tech_tree: windows.make::<TechTree>(es),
-			tile_info: windows.make::<TileInfo>(es),
-			wonders_screen: windows.make::<WondersScreen>(es),
+			spaceship_screen: windows.make::<SpaceShipView>(es),
+			tech_chooser: windows.make::<TechChooser>(es),
+			tile_info: windows.make::<TileStatsWindow>(es),
+			wonders_screen: windows.make::<WonderWindow>(es),
 			culture_advisor: windows.make::<CultureAdvisor>(es),
 			foreign_advisor: windows.make::<ForeignAdvisor>(es),
 			military_advisor: windows.make::<MilitaryAdvisor>(es),
@@ -979,25 +970,27 @@ impl InterfaceState {
 			button_shadow_dx: [1, 1, 1],
 			button_shadow_dy: [1, 1, 1],
 			button_fonts: [None; 3],
-			game_menu: windows.make::<GameMenu>(es),
+			main_menu: windows.make::<MainMenu>(es),
 			popup_choices_top: 0,
 			popup_choices_left: 0,
-			popup_style: 0,
+			popup_window_style: 0,
 			popup_choices_hidden: [0; 0x118],
 			popup_button_art: ButtonArt::default(),
-			popup_text_margins: [0; 4],
-			popup_text_flags: [10, 4],
-			popup_13dc: [None; 3],
-			popup_button_settings: [0; 2],
+			popup_edge_padding: [0; 4],
+			popup_margin_padding: 10,
+			popup_object_padding: 4,
+			popup_backgrounds: [None; 3],
+			popup_button_border_color: 0,
+			popup_button_focus_box_color: 0,
 			popup_parent: None,
 			popup_button_images: [[None; 3]; 2],
 			trade_advisor: windows.make::<TradeAdvisor>(es),
-			advisor_words: AdvisorWords::default(),
-			advisors: windows.make::<AdvisorsForm>(es),
-			aerial_view: windows.make::<AerialView>(es),
+			advisor_ai: AdvisorAi::default(),
+			advisors: windows.make::<AdvisorWindow>(es),
+			city_view: windows.make::<CityView>(es),
 			check_box_images: es.engine_check_box_sprites.map(Some),
 			choice_grid_frame_color: 0,
-			city_form: windows.make::<CityForm>(es),
+			city_management: windows.make::<CityManagementWindow>(es),
 			city_form_shift_held: 0,
 			city_form_kept_log: 0,
 			city_form_kept_zoom: 0,
@@ -1009,16 +1002,16 @@ impl InterfaceState {
 			production_done_picker: None,
 			civilopedia: windows.make::<Civilopedia>(es),
 			civilopedia_covers: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			menu_look: ContextMenuColors::INITIAL,
-			menu_colors: ContextMenuSelectionColors::default(),
-			menu_item_colors: ContextMenuMarkedColors::INITIAL,
+			menu_look: PullDownColors::INITIAL,
+			menu_colors: PullDownSelectionColors::default(),
+			menu_item_colors: PullDownMarkedColors::INITIAL,
 			menu_border: 2,
 			menu_margin: 10,
 			font_14: None,
-			menu_hooks: ContextMenuDrawHooks::default(),
-			diplomacy_form: windows.make::<DiplomacyForm>(es),
+			menu_hooks: PullDownDrawHooks::default(),
+			diplomacy_window: windows.make::<DiplomacyWindow>(es),
 			era_splash: windows.make::<EraSplash>(es),
-			file_browser_settings: FileBrowserSettings::default(),
+			file_browser_settings: FileWindowSettings::default(),
 			file_window_open: None,
 			main_menu_choice: -1,
 			main_menu_shown: 0,
@@ -1029,12 +1022,12 @@ impl InterfaceState {
 			check_box_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			round_button_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			advisor_close_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			font_table: DrawingFontTable::default(),
+			font_table: FontFamily::default(),
 			popup_frame: es.surface_frames.insert(SurfaceFrame::default()),
-			gamespy_connecting: windows.make::<GamespyConnecting>(es),
-			gamespy_staging: windows.make::<GamespyStaging>(es),
+			game_spy_window: windows.make::<GameSpyWindow>(es),
+			net_staging_window: windows.make::<NetStagingWindow>(es),
 			unit_icons: None,
-			improvement_art: None,
+			building_icons: None,
 			list_box_drawing: None,
 			list_box_shown_row: 0,
 			list_box_look: ListBoxLook::default(),
@@ -1048,14 +1041,14 @@ impl InterfaceState {
 			cursor_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			cursor_hot_x: [0; 23],
 			cursor_hot_y: [0; 23],
-			main_screen: windows.make::<MainScreen>(es),
-			mp_filters: windows.make::<MpFilters>(es),
-			mp_connecting: windows.make::<MpJoining>(es),
+			console: windows.make::<Console>(es),
+			filters_window: windows.make::<FiltersWindow>(es),
+			connection_window: windows.make::<ConnectionWindow>(es),
 			gamespy_peer: 0,
 			mp_hotseat_chosen: 0,
 			mp_email_chosen: 0,
-			mp_lobby: windows.make::<MpLobby>(es),
-			mp_wait_dialog: windows.make::<MpWaiting>(es),
+			net_lobby: windows.make::<NetLobbyWindow>(es),
+			link_loss_window: windows.make::<LinkLossWindow>(es),
 			player_setup_leader_era: -1,
 			player_setup_leader_mood: 90,
 			script_path: FixedString::new(),
@@ -1067,7 +1060,7 @@ impl InterfaceState {
 			popup_cancel_label: None,
 			popup_ok_label: None,
 			popup_defaults: PopupDefaults::default(),
-			region_tip_font: None,
+			spot_default_font: None,
 			animator_frames: 0,
 			shake_x: 0,
 			shake_y: 0,
@@ -1096,7 +1089,7 @@ impl InterfaceState {
 			aerial_view_corner_x: GRID_X,
 			aerial_view_corner_y: GRID_Y,
 			aerial_view_art_shapes: ART_SHAPES,
-			popup_background_surface: es.surfaces.insert(Surface::default()),
+			popup_background_surface: es.surfaces.insert(Buffer::default()),
 			foreign_deals_sprite: es.sprites.insert(Sprite::default()),
 			exit_box_sprite: es.sprites.insert(Sprite::default()),
 			harbour_icon: es.sprites.insert(Sprite::default()),
@@ -1113,7 +1106,7 @@ impl InterfaceState {
 			advisor_button_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			destroyed_city_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			exit_x_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			city_icon_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
+			espionage_icons: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			plane_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			small_plane_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
 			movement_led_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
@@ -1133,10 +1126,10 @@ impl InterfaceState {
 			popup_border_top: es.sprites.insert(Sprite::default()),
 			popup_border_top_left: es.sprites.insert(Sprite::default()),
 			popup_border_top_right: es.sprites.insert(Sprite::default()),
-			popup_border_centre_surface: es.surfaces.insert(Surface::default()),
-			progress_frame_background: es.surfaces.insert(Surface::default()),
+			popup_border_centre_surface: es.surfaces.insert(Buffer::default()),
+			progress_frame_background: es.surfaces.insert(Buffer::default()),
 			control_style_backgrounds: std::array::from_fn(|_| {
-				es.surfaces.insert(Surface::default())
+				es.surfaces.insert(Buffer::default())
 			}),
 			progress_border_bottom: es.sprites.insert(Sprite::default()),
 			progress_border_bottom_left: es.sprites.insert(Sprite::default()),
@@ -1165,17 +1158,17 @@ impl InterfaceState {
 			popup: windows.make::<GamePopup>(es),
 			demographics: windows.make::<Demographics>(es),
 			governor: windows.make::<Governor>(es),
-			victory_status: windows.make::<VictoryStatus>(es),
+			histograph_view: windows.make::<HistographView>(es),
 			palace_view: windows.make::<PalaceView>(es),
 			tutorial_screen: TutorialScreen::zeroed(&mut windows, es),
-			mp_session: windows.make::<MpSession>(es),
+			net_setup_window: windows.make::<NetSetupWindow>(es),
 			scenario_list_biq: NameList::default(),
 			scenario_list_bix: NameList::default(),
 			scenario_list_bic: NameList::default(),
 			scroll_bar_child: 0,
-			picker_field_defaults: [None; 3],
-			picker_button_defaults: [None; 3],
-			text_field_group_default_84: 0,
+			combo_default_top_bar_sprites: [None; 3],
+			combo_default_button_sprites: [None; 3],
+			edit_group_default_selected_color: 0,
 			file_browser_icons_destructed: 0,
 			menu_bar_open: -1,
 			menu_bar_hover_x: 0,
@@ -1184,39 +1177,39 @@ impl InterfaceState {
 				0xf7, 0xff, 7, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
 			],
 			menu_bar_colors: [0; 2],
-			radio_list_defaults: RadioListDefaults {
+			radio_list_defaults: RadioButtonDefaults {
 				images: es.text_sprites.map(Some),
 				sound: Some(civ3_base::literals::source::STR_MOUSEOVERLEFT),
 			},
 			focus_lost_writes: 0,
 			focus_lost: None,
-			tooltip_owner: None,
+			bubble_window: None,
 			engine_pump_mask: 0,
-			window_capture_state: UiRect::default(),
-			window_captured: None,
-			window_host: None,
-			window_drawing_count: 0,
-			window_drawing_order: Box::new([None; 0x800 / 4]),
-			window_pending_rectangle: UiRect::default(),
-			window_tooltip_text: None,
-			window_cursor_sprite: None,
-			window_cursor_x: 0,
-			window_cursor_y: 0,
-			window_cursor_width: 0,
-			window_cursor_height: 0,
-			window_cursor_dirty: UiRect::default(),
+			mouse_confines_rect: UiRect::default(),
+			mouse_confines_window: None,
+			main_window: None,
+			num_windows: 0,
+			z_order: Box::new([None; 0x800 / 4]),
+			bubble_rect: UiRect::default(),
+			bubble_text: None,
+			current_cursor_sprite: None,
+			current_cursor_x: 0,
+			current_cursor_y: 0,
+			current_cursor_width: 0,
+			current_cursor_height: 0,
+			cursor_dirty_rect: UiRect::default(),
 			window_jgl_hook: Vtable::NONE,
-			window_pending_surface: es.surfaces.insert(Surface::default()),
-			window_screen_surface: es.surfaces.insert(Surface::default()),
-			ui_defaults: WindowSystemState::default(),
-			modal_windows: [None; 4],
-			modal_others: [None; 4],
+			window_pending_surface: es.surfaces.insert(Buffer::default()),
+			window_screen_surface: es.surfaces.insert(Buffer::default()),
+			window_system: WindowSystemState::default(),
+			modal_stack: [None; 4],
+			co_modal_stack: [None; 4],
 			window_frame_defaults: [None; 11],
 			window_palette: None,
-			window_root_count: 0,
-			window_roots: Box::new([None; 0x80]),
-			debug_window: windows.make::<DebugWindow>(es),
-			window_hook_defaults: WindowHookDefaults::default(),
+			num_parents: 0,
+			parents: Box::new([None; 0x80]),
+			multi_debug: windows.make::<MultiDebug>(es),
+			auto_sound_defaults: AutoSoundDefaults::default(),
 			window_resource_defaults: WindowResourceDefaults::default(),
 			window_frame_settings: WindowFrameDefaults {
 				background_color: 247,
@@ -1245,7 +1238,7 @@ impl InterfaceState {
 			research_menu: None,
 			research_list: None,
 			player_setup_screen: None,
-			file_window: None,
+			alpha_save: None,
 			scenario_screen: None,
 			player_setup_current: None,
 			replay_city_tile_count: 0,
@@ -1258,9 +1251,10 @@ impl InterfaceState {
 			loaded_domestic_aux_icon: FixedString::new(),
 			loaded_foreign_tabs: FixedString::new(),
 			loaded_more_civs_button: FixedString::new(),
-			loaded_city_icons: FixedString::new(),
+			loaded_espionage_icons: FixedString::new(),
 			loaded_movement_leds: FixedString::new(),
-			city_icons_file: crate::art::interface_art::source_literals::STR_CITY_ICONS_FILE_TEXT,
+			espionage_icons_file:
+				crate::art::interface_art::source_literals::STR_CITY_ICONS_FILE_TEXT,
 			citizen_heads_file:
 				crate::art::scenario_art::source_literals::STR_CITIZEN_HEADS_FILE_TEXT,
 			citizen_labels_file: crate::art::interface_art::source_literals::STR_MAIN_GUI_LABELS,
@@ -1279,12 +1273,12 @@ impl InterfaceState {
 			typed_keys_cursor: 0,
 			window_last_key: 0,
 			pointer_screen: PointerPosition::default(),
-			window_cursor_hotspot: PointerPosition::default(),
+			current_cursor_hotspot: PointerPosition::default(),
 			window_resize_cursor: 0,
 			window_tooltip_color: 0xff,
-			window_present_hook: None,
+			flip_callback: None,
 			window_static_guards: 0,
-			window_debug_outline: 0,
+			window_clear_table: 0,
 			engine_start_flags: 0,
 			engine_cursor_width: 0,
 			engine_cursor_height: 0,
@@ -1310,8 +1304,8 @@ impl InterfaceState {
 			loaded_pulldown_arrows: FixedString::new(),
 			loaded_scroll: FixedString::new(),
 			unused_popup_sprites: std::array::from_fn(|_| es.sprites.insert(Sprite::default())),
-			unused_form: windows.make::<UnusedForm>(es),
-			science_advisor: windows.make::<ScienceAdvisor>(es),
+			finances_advisor: windows.make::<FinancesAdvisor>(es),
+			soren_advisor: windows.make::<SorenAdvisor>(es),
 			scenario_statics_destroyed: 0,
 			scenario_statics_destroyed_2: 0,
 			scenario_lists_destroyed: 0,
@@ -1326,7 +1320,7 @@ impl InterfaceState {
 			version_text: FixedString::new(),
 			version_remark: FixedString::new(),
 			sound_opened: 0,
-			unknown_00b64a00: 0,
+			network_setup_reset_word: 0,
 			mp_lock_held: 0,
 			loaded_popup_background: FixedString::new(),
 			loaded_title_background: FixedString::new(),

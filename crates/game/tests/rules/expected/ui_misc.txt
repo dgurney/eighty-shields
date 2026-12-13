@@ -8,7 +8,7 @@ ui_misc main_screen_debug_start 0x004e3210 single_player | debug_bits=0x0000000c
 ui_misc main_screen_debug_key 0x004e3680 escape | mode=0 type=0 player=0 experience=0
 ui_misc main_screen_choose_player 0x004e3370 next_player | mode=12 type=0 player=2 experience=1
 ui_misc main_screen_debug_key 0x004e3680 experience_button | mode=12 type=0 player=1 experience=2
-ui_misc popup_choices_slot_e4 0x00426e30 unit_list_scrolled | mode=12 type=3 player=1 experience=2
+ui_misc popup_choices_form_scroll_tracked 0x00426e30 unit_list_scrolled | mode=12 type=3 player=1 experience=2
 ui_misc popup_hit_test 0x00613860 caption_dragged | mode=12 type=1 player=1 experience=2
 ui_misc main_screen_create_unit 0x004e6cb0 at_capital | mode=12 type=1 player=1 experience=2 last=1164 made=949:1/1/2; player_bits=0x000001ef selected=true
 ui_misc main_screen_select_unit 0x004dba70 create_unit_kept | mode=12 type=1 player=1 experience=2 selected=false
@@ -22,6 +22,6 @@ ui_misc map_message_show 0x004d7810 turn_not_waiting | shown=1 scrolled=false ma
 ui_misc map_message_show 0x004d7810 turn_waiting | shown=1 scrolled=false map_redraw=0
 ui_misc replay_picker_choose 0x0058e530 score_clicked | chosen=2 page=2
 ui_misc scroll_bar_arrow_repeat 0x0060de20 list_scrolled | top=2
-ui_misc tagged_list_box_slot_84 0x004272b0 units_row_3 | chosen=-1 selected=5 notice=0 current=19
+ui_misc tagged_list_box_right_down 0x004272b0 units_row_3 | chosen=-1 selected=5 notice=0 current=19
 ui_misc tile_info_click 0x005ab2a0 left_click | x=131 y=29 sx=448 sy=352 modal_count=0
 ui_misc tile_info_click 0x005ab2a0 right_click | x=131 y=29 sx=448 sy=352 modal_count=0

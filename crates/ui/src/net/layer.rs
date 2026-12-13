@@ -47,7 +47,7 @@ use civ3_game::net::message::{HEAD_SIZE, MessageHead};
 use civ3_game::net::multiplayer::LayerState;
 use civ3_net::{Address, Answer, Description, Event, Listener, Player, PlayerInfo, Reason, Status};
 
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::layer_state::{
 	host_at, hosts_clear, received_drop_front, remark, remark_on, slot_add,
 };
@@ -344,7 +344,7 @@ fn copy_text(text: &[u8]) -> Vec<u8> {
 /// The description read anew from the session (0x0049a000): DirectPlay's
 /// GetApplicationDesc, which fails outside a session; its remark, which
 /// prints DirectPlay's wide name, each byte widened with its sign.
-fn description_read(cx: &mut UiCx<'_>) {
+fn get_game_description(cx: &mut UiCx<'_>) {
 	let Some(d) = civ3_net::description() else {
 		return;
 	};
@@ -393,7 +393,7 @@ fn voice_start(cx: &mut UiCx<'_>) -> u32 {
 /// search for hosts ended (CancelAsyncOperation, DPNCANCEL_ENUM).
 fn session_begun(cx: &mut UiCx<'_>) {
 	voice_start(cx);
-	description_read(cx);
+	get_game_description(cx);
 	civ3_net::stop_finding();
 }
 
@@ -450,15 +450,15 @@ fn port_of(attempt: i32) -> u32 {
 impl Listener for UiCx<'_> {
 	fn event(&mut self, event: Event) {
 		match event {
-			Event::PlayerCreated(p) => created(self, p),
-			Event::PlayerDestroyed(p, reason) => destroyed(self, p, reason),
-			Event::Received(p, data) => received(self, p, &data),
+			Event::PlayerCreated(p) => on_create_player(self, p),
+			Event::PlayerDestroyed(p, reason) => on_destroy_player(self, p, reason),
+			Event::Received(p, data) => on_receive(self, p, &data),
 			Event::HostFound {
 				description,
 				host,
 				round_trip_ms,
 				reply,
-			} => host_found(self, &description, host, round_trip_ms, &reply),
+			} => on_enum_hosts_response(self, &description, host, round_trip_ms, &reply),
 			Event::JoinResult { result, .. } => {
 				// DPNMSG_CONNECT_COMPLETE's result: a host's refusal is
 				// DPNERR_HOSTREJECTEDCONNECTION.
@@ -487,7 +487,7 @@ impl Listener for UiCx<'_> {
 	/// that it is not welcome. Connect data shorter than 8 bytes is refused
 	/// rather than read past.
 	fn join_query(&mut self, data: &[u8]) -> Answer {
-		if self.gs.mp_object.unknown_1c == 0 {
+		if self.gs.mp_peer.use_network_player_id == 0 {
 			return Answer::default();
 		}
 		let ours = join_data();
@@ -506,7 +506,7 @@ impl Listener for UiCx<'_> {
 	/// session's description (mp_set_search_reply's), where the network
 	/// object finds machines' players.
 	fn find_query(&mut self, _data: &[u8]) -> Answer {
-		if self.gs.mp_object.unknown_1c == 0 {
+		if self.gs.mp_peer.use_network_player_id == 0 {
 			return Answer::default();
 		}
 		let net = &self.ui.net;
@@ -528,7 +528,7 @@ impl Listener for UiCx<'_> {
 
 /// DPNMSG_CREATE_PLAYER (0x0049b8b0): the host's and this machine's ids
 /// noted, and the player added to the staging screen's records.
-fn created(cx: &mut UiCx<'_>, p: Player) {
+fn on_create_player(cx: &mut UiCx<'_>, p: Player) {
 	let Some(info) = civ3_net::player_info(p) else {
 		cx.ui.net.session.contexts.insert(p, 0);
 		return;
@@ -540,8 +540,8 @@ fn created(cx: &mut UiCx<'_>, p: Player) {
 		cx.ui.net.mp_local_id = p;
 	}
 	let name = text(&info.name);
-	let session = cx.ui.mp_session.id;
-	MpSession::add_player(cx, session, &name, p);
+	let session = cx.ui.net_setup_window.id;
+	NetSetupWindow::add_player(cx, session, &name, p);
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so
 	// only a name of fewer than three characters leaves trailing stack
@@ -557,7 +557,7 @@ fn created(cx: &mut UiCx<'_>, p: Player) {
 /// DirectPlay's reason in the first free of the setup's slots, whose name
 /// and id the poll's departures take; nothing reads the reason (stored at
 /// 0x0047b34f).
-fn destroyed(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
+fn on_destroy_player(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
 	if let Some(info) = civ3_net::player_info(p) {
 		let name = text(&info.name);
 		slot_add(cx, &name, p, destroy_reason(reason));
@@ -569,7 +569,7 @@ fn destroyed(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
 /// buffer's handle and its sender's context, and the message queued. Its
 /// block holds a whole head at least, which the handler writes into; a
 /// shorter message's bytes past it are zero.
-fn received(cx: &mut UiCx<'_>, p: Player, data: &[u8]) {
+fn on_receive(cx: &mut UiCx<'_>, p: Player, data: &[u8]) {
 	let size = data.len().max(HEAD_SIZE as usize);
 	let mut block = vec![0u8; size];
 	block[..data.len()].copy_from_slice(data);
@@ -587,7 +587,13 @@ fn received(cx: &mut UiCx<'_>, p: Player, data: &[u8]) {
 /// DPNMSG_ENUM_HOSTS_RESPONSE (0x0049b680): the host's entry, by its
 /// session's instance, given the answer where it is of the same size, else
 /// marked to expire and a new entry made after the others.
-fn host_found(cx: &mut UiCx<'_>, d: &Description, host: Address, round_trip: u32, data: &[u8]) {
+fn on_enum_hosts_response(
+	cx: &mut UiCx<'_>,
+	d: &Description,
+	host: Address,
+	round_trip: u32,
+	data: &[u8],
+) {
 	let name = text(&d.name);
 	let at = civ3_core::timer::milliseconds();
 	let size = data.len() as u32;
@@ -748,7 +754,7 @@ pub fn host_end(cx: &mut UiCx<'_>) -> u32 {
 
 /// (0x0049a920, mp_host_session) This machine's player named `player` and
 /// a session named `name` hosted, the search ended.
-pub fn host_session(cx: &mut UiCx<'_>, player: &[u8], name: &[u8]) {
+pub fn host_game(cx: &mut UiCx<'_>, player: &[u8], name: &[u8]) {
 	cx.ui.net.session.local.name = text(player);
 	if civ3_net::set_local_info(cx.ui.net.session.local.clone()) != Status::Ok {
 		return;
@@ -774,7 +780,7 @@ pub fn host_session(cx: &mut UiCx<'_>, player: &[u8], name: &[u8]) {
 }
 
 /// (0x0049a850, mp_set_player_name) This machine's player named `name`.
-pub fn set_player_name(cx: &mut UiCx<'_>, name: &[u8]) {
+pub fn set_peer_info(cx: &mut UiCx<'_>, name: &[u8]) {
 	cx.ui.net.session.local.name = text(name);
 	civ3_net::set_local_info(cx.ui.net.session.local.clone());
 }
@@ -782,7 +788,7 @@ pub fn set_player_name(cx: &mut UiCx<'_>, name: &[u8]) {
 /// (0x0049ae60, mp_join_found_host) The session of the `index`th host
 /// found joined as `name`, while its entry is fresh; with `wait` the
 /// join's result is waited for.
-pub fn join_found_host(cx: &mut UiCx<'_>, name: &[u8], index: i32, wait: u8) -> u32 {
+pub fn join_game_by_index(cx: &mut UiCx<'_>, name: &[u8], index: i32, wait: u8) -> u32 {
 	let Some(at) = host_at(cx, index) else {
 		return hr::INVALID_ADDRESS;
 	};
@@ -798,14 +804,20 @@ pub fn join_found_host(cx: &mut UiCx<'_>, name: &[u8], index: i32, wait: u8) -> 
 /// (0x0049af20, mp_connect) The session at `address`, a host name or
 /// address, on port 0x8fe or, for an odd `attempt`, 0x8ff, joined as
 /// `name`.
-pub fn connect(cx: &mut UiCx<'_>, name: &[u8], address: &[u8], wait: u8, attempt: i32) -> u32 {
+pub fn join_game_by_address(
+	cx: &mut UiCx<'_>,
+	name: &[u8],
+	address: &[u8],
+	wait: u8,
+	attempt: i32,
+) -> u32 {
 	set_host_address(cx, address, port_of(attempt));
 	join(cx, name, wait)
 }
 
 /// (0x0049af60, mp_connect_ip) The same at the IPv4 address `ip`, its first
 /// byte the first number.
-pub fn connect_ip(cx: &mut UiCx<'_>, name: &[u8], ip: u32, wait: u8, attempt: i32) -> u32 {
+pub fn join_game_by_ip(cx: &mut UiCx<'_>, name: &[u8], ip: u32, wait: u8, attempt: i32) -> u32 {
 	// "%d.%d.%d.%d" of its bytes, from the first (0x0049af9d).
 	let host = format!(
 		"{}.{}.{}.{}",
@@ -867,7 +879,7 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 	#[cfg(test)]
 	net.session.sent.push(bytes.clone());
 	let r = if net.session.started {
-		civ3_net::send(head.to_id, &bytes, loopback)
+		civ3_net::send(head.peer_id, &bytes, loopback)
 	} else {
 		Status::NotStarted
 	};
@@ -893,9 +905,9 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 	}
 }
 
-/// (0x0049b260, MessageHead::give_back) The received message's buffer given
+/// (0x0049b260, free_message) The received message's buffer given
 /// back to the layer (DirectPlay's ReturnBuffer of the handle at its 0x20).
-pub fn give_back(cx: &mut UiCx<'_>, message: &[u8]) -> u32 {
+pub fn free_message(cx: &mut UiCx<'_>, message: &[u8]) -> u32 {
 	let s = &mut cx.ui.net.session;
 	if !s.started {
 		return hr::UNINITIALIZED;

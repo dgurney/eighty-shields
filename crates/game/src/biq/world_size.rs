@@ -15,8 +15,8 @@ pub struct WorldSize {
 	pub optimal_cities: i32,
 	/// 0x08, 1000 from the constructor
 	pub tech_rate: i32,
-	/// 0x0c, one field of the reader's; the constructor leaves it
-	pub unknown_0c: [u8; 24],
+	/// 0x0c, reserved bytes carried through WSIZ as a single field.
+	pub reserved: [u8; 24],
 	/// 0x24
 	pub name: FixedString<32>,
 	/// 0x44, 100 from the constructor
@@ -35,13 +35,13 @@ impl WorldSize {
 	/// The count the loader expects, which it only reports an error for.
 	pub const EXPECTED_COUNT: i32 = 5;
 
-	/// The cities and the tech rate as one group, the unknown bytes and the
+	/// The cities and the tech rate as one group, the reserved bytes and the
 	/// name alone, then the map's numbers as one group.
 	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		let _ = r.field_of(&mut self.optimal_cities) && r.field_of(&mut self.tech_rate);
-		r.field_of(&mut self.unknown_0c);
+		r.field_of(&mut self.reserved);
 		r.field_of(&mut self.name);
 		let _ = r.field_of(&mut self.height)
 			&& r.field_of(&mut self.civ_distance)
@@ -57,7 +57,7 @@ impl WorldSize {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.optimal_cities);
 		w.one_field(&self.tech_rate);
-		w.one_field(&self.unknown_0c);
+		w.one_field(&self.reserved);
 		w.one_field(&self.name);
 		w.one_field(&self.height);
 		w.one_field(&self.civ_distance);
@@ -79,7 +79,7 @@ mod tests {
 				("unread", 0x00),
 				("optimal_cities", 0x04),
 				("tech_rate", 0x08),
-				("unknown_0c", 0x0c),
+				("reserved", 0x0c),
 				("name", 0x24),
 				("height", 0x44),
 				("civ_distance", 0x48),

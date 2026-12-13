@@ -3,24 +3,24 @@
 //! restores it on close.
 //!
 //! The browser is not a window: the game's file window holds it by value
-//! (`FileWindow::browser`), so its methods take that window's id.
+//! (`AlphaSave::browser`), so its methods take that window's id.
 
 use civ3_base::{Fields, FixedString, Vtable};
 use civ3_engine::flc::Sprite;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::list_box::ListBox;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::{Embedded, Windows};
 
-/// `civ3::FileBrowserSettings` (the_file_browser_settings), 0x44 bytes: the
+/// `civ3::FileWindowSettings` (the_file_browser_settings), 0x44 bytes: the
 /// settings word and the list box's, the text field's, OK's and Cancel's
 /// rectangles, which the browser's open keeps.
 #[derive(Fields, Clone, Copy, Debug, Default)]
 #[save(none)]
-pub struct FileBrowserSettings {
+pub struct FileWindowSettings {
 	pub flags: u32,
 	/// 0x04
 	pub list: UiRect,
@@ -30,13 +30,13 @@ pub struct FileBrowserSettings {
 	pub cancel: UiRect,
 }
 
-/// `civ3::FileBrowser` (vtable file_browser_vtable, 0x00668d78), the file
+/// `FileWin` (vtable file_window_vtable, 0x00668d78), the file
 /// browser's state, 0x34bc bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct FileBrowser {
+pub struct FileWindow {
 	pub vtable: Vtable,
-	/// 0x004, `FileBrowser` flags (own_icons, files_only)
+	/// 0x004, `AlphaSave` flags (own_icons, files_only)
 	pub flags: u32,
 	/// 0x008
 	#[hash(skip)]
@@ -59,7 +59,7 @@ pub struct FileBrowser {
 	/// 0x565, the initial or remembered directory
 	pub start_folder: FixedString<0x104>,
 	pub pad2: [u8; 0x66c - 0x669],
-	/// 0x66c, `FileBrowser` states
+	/// 0x66c, `AlphaSave` states
 	pub state: i32,
 	/// 0x670, the window it is open in (the file window's form)
 	#[hash(skip)]
@@ -70,13 +70,13 @@ pub struct FileBrowser {
 	pub field_rect: UiRect,
 	/// 0x694
 	#[hash(skip)]
-	pub ok_button: Embedded<Button>,
+	pub ok_button: Embedded<FlatButton>,
 	/// 0xd68
 	#[hash(skip)]
-	pub cancel_button: Embedded<Button>,
+	pub cancel_button: Embedded<FlatButton>,
 	/// 0x143c
 	#[hash(skip)]
-	pub field: Embedded<TextField>,
+	pub field: Embedded<EditBox>,
 	/// 0x2de0
 	#[hash(skip)]
 	pub list: Embedded<ListBox>,
@@ -84,22 +84,22 @@ pub struct FileBrowser {
 	pub list_window: u32,
 }
 
-impl FileBrowser {
+impl FileWindow {
 	pub const SIZE: u32 = 0x34bc;
 	pub const EXTENSION_SIZE: u32 = 5;
 
-	// FileBrowser::Flag
+	// AlphaSave::Flag
 	/// Load the icons from jackal.pcx.
 	pub const OWN_ICONS: u32 = 0x1;
 	/// Hide the folders.
 	pub const FILES_ONLY: u32 = 0x4;
 
-	// FileBrowser::State
+	// AlphaSave::State
 	pub const SAVING: i32 = 100;
 	pub const LOADING: i32 = 200;
 	pub const CANCELLED: i32 = 300;
 
-	// FileBrowser::Control
+	// AlphaSave::BaseButton
 	pub const OK: i32 = -1;
 	pub const CANCEL: i32 = -2;
 	pub const UP: i32 = 3;
@@ -125,9 +125,9 @@ impl FileBrowser {
 			window: None,
 			list_rect: UiRect::default(),
 			field_rect: UiRect::default(),
-			ok_button: windows.make::<Button>(es),
-			cancel_button: windows.make::<Button>(es),
-			field: windows.make::<TextField>(es),
+			ok_button: windows.make::<FlatButton>(es),
+			cancel_button: windows.make::<FlatButton>(es),
+			field: windows.make::<EditBox>(es),
 			list: windows.make::<ListBox>(es),
 			list_window: 0,
 		}

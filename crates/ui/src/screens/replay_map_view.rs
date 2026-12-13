@@ -3,24 +3,24 @@
 //! painted in a player's colour or cleared to grey, and a razed city's
 //! mark. Each blends the view's terrain pixels with a colour into its
 //! territory's surface, a channel at a time in RGB555: the originals ask
-//! jgl's IsRGB565 (slot 0xb4) before each channel and the colour, which
-//! answers 0 (jgl's SurfaceFormat), as MapView::tint_land does.
+//! `JGLSys::screen_mask` (slot 0xb4) before each channel and the colour, which
+//! answers 0 (jgl's BufferFormat), as MiniMap::tint_land does.
 
-use civ3_engine::pcx::{SurfaceOwner, with_surface_pixels};
+use civ3_engine::pcx::{BufferOwner, with_surface_pixels};
 use civ3_engine::state::EngineState;
-use civ3_jgl::surface::SurfaceRef as JglSurfaceRef;
+use civ3_jgl::surface::JglBufferRef;
 
 use crate::engine::form::SurfaceAt;
-use crate::map_view::{MapView, MapViewHolder};
+use crate::map_view::{MiniMap, MiniMapHolder};
 use crate::state::UiCx;
 use crate::windows::Held;
 
 /// The grey a tile of no one's goes halfway to: RGB555's, as the originals
-/// pick it for IsRGB565's 0 (0x800039e7 for RGB565).
+/// pick it for `JGLSys::screen_mask`'s 0 (0x800039e7 for RGB565).
 const GREY: u32 = 0x8000_1ce7;
 
-fn jgl_of(cx: &UiCx<'_>, surface: Held<civ3_engine::pcx::Surface>) -> Option<JglSurfaceRef> {
-	cx.es.surfaces[surface.0].jgl_surface
+fn jgl_of(cx: &UiCx<'_>, surface: Held<civ3_engine::pcx::Buffer>) -> Option<JglBufferRef> {
+	cx.es.surfaces[surface.0].jgl_buffer
 }
 
 /// The index of the view's record of the tile (tx, ty), as the originals
@@ -32,21 +32,21 @@ fn record(cx: &UiCx<'_>, tx: i32, ty: i32) -> usize {
 }
 
 /// The offset of the pixel at (x, y) of a jgl surface.
-fn pixel_at(es: &mut EngineState, jgl: JglSurfaceRef, x: u32, y: u32) -> usize {
+fn pixel_at(es: &mut EngineState, jgl: JglBufferRef, x: u32, y: u32) -> usize {
 	es.jgl_state.surfaces[jgl]
-		.pixel16(x as i32, y as i32)
+		.get_data_16_at(x as i32, y as i32)
 		.expect("a map view's pixel is on its surfaces")
 		.0 as usize
 }
 
-fn read16(es: &mut EngineState, jgl: JglSurfaceRef, at: usize) -> u32 {
+fn read16(es: &mut EngineState, jgl: JglBufferRef, at: usize) -> u32 {
 	with_surface_pixels(&mut es.jgl_state, jgl, |pixels| {
 		u32::from(u16::from_le_bytes([pixels[at], pixels[at + 1]]))
 	})
 	.expect("a map view's surface has its pixels")
 }
 
-fn write16(es: &mut EngineState, jgl: JglSurfaceRef, at: usize, value: u16) {
+fn write16(es: &mut EngineState, jgl: JglBufferRef, at: usize, value: u16) {
 	with_surface_pixels(&mut es.jgl_state, jgl, |pixels| {
 		pixels[at..at + 2].copy_from_slice(&value.to_le_bytes());
 	})
@@ -77,8 +77,8 @@ fn pixel_of(red: u32, green: u32, blue: u32) -> u16 {
 /// pixel: three parts the colour to one the terrain's, or half each.
 fn blend(
 	es: &mut EngineState,
-	from: (JglSurfaceRef, usize),
-	to: (JglSurfaceRef, usize),
+	from: (JglBufferRef, usize),
+	to: (JglBufferRef, usize),
 	colour: u32,
 	three_to_one: bool,
 ) {
@@ -103,7 +103,7 @@ fn blend(
 /// the terrain's surface into the territory's.
 fn blend_tile(
 	cx: &mut UiCx<'_>,
-	view: MapViewHolder,
+	view: MiniMapHolder,
 	tx: i32,
 	ty: i32,
 	colour: u32,
@@ -111,7 +111,7 @@ fn blend_tile(
 ) {
 	let t = record(cx, tx, ty);
 	let (points, place, terrain, territory) = {
-		let v = MapView::of(cx.ui, view);
+		let v = MiniMap::of(cx.ui, view);
 		let tiles = v.tiles.as_ref().expect("a laid out view's records");
 		let all = v.points.as_ref().expect("a laid out view's points");
 		let record = &tiles[t];
@@ -149,12 +149,12 @@ fn blend_tile(
 	}
 }
 
-impl MapView {
+impl MiniMap {
 	/// A tile's territory painted in `colour` over its land: three parts
 	/// the colour to one the terrain's.
 	pub fn paint_tile_territory(
 		cx: &mut UiCx<'_>,
-		view: MapViewHolder,
+		view: MiniMapHolder,
 		tx: i32,
 		ty: i32,
 		colour: u32,
@@ -163,7 +163,7 @@ impl MapView {
 	}
 
 	/// A tile's territory cleared over its land: halfway to grey.
-	pub fn clear_tile_territory(cx: &mut UiCx<'_>, view: MapViewHolder, tx: i32, ty: i32) {
+	pub fn clear_tile_territory(cx: &mut UiCx<'_>, view: MiniMapHolder, tx: i32, ty: i32) {
 		blend_tile(cx, view, tx, ty, GREY, false);
 	}
 
@@ -172,9 +172,9 @@ impl MapView {
 	/// surface, as often as the original's loops count, and the square
 	/// copied to the drawn surface where the territory shows. The colour is
 	/// not read.
-	pub fn mark_razed_city(cx: &mut UiCx<'_>, view: MapViewHolder, tx: i32, ty: i32) {
+	pub fn clear_city(cx: &mut UiCx<'_>, view: MiniMapHolder, tx: i32, ty: i32) {
 		let (mut tx, mut ty) = (tx, ty);
-		let v = MapView::of(cx.ui, view);
+		let v = MiniMap::of(cx.ui, view);
 		let tile_pixels = v.tile_pixels;
 		let r = (tile_pixels >> 2).clamp(1, 4);
 		let t = record(cx, tx, ty);
@@ -192,7 +192,7 @@ impl MapView {
 		// and its path past the scaling, which would leave the place unset,
 		// is left out: the lay-out gives every record its own x below the
 		// map's width and y below its height (0x00578411, 0x00578428), as
-		// for MapView::mark_city.
+		// for MiniMap::mark_city.
 		let px = x * width / map.width;
 		let py = y * height / (map.height - 1);
 		let left = (tile_pixels >> 2) - r + px;

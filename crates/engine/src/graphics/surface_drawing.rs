@@ -5,9 +5,9 @@
 use civ3_jgl::surface::PixelAt;
 
 use crate::graphics::drawing::{as_holder, jgl_and_global};
-use crate::pcx::{Clip, JglSurface, Surface, SurfaceOwner, with_surface_pixels};
+use crate::pcx::{Buffer, BufferOwner, Clip, JglBuffer, with_surface_pixels};
 use crate::state::EngineState;
-use crate::ui::map::regions::region_map_reset;
+use crate::ui::map::regions::spot_init;
 
 fn rect(x: u32, y: u32, w: u32, h: u32) -> Clip {
 	Clip {
@@ -18,98 +18,91 @@ fn rect(x: u32, y: u32, w: u32, h: u32) -> Clip {
 	}
 }
 
-impl Surface {
-	pub fn copy_at(&self, es: &mut EngineState, onto: Option<&Surface>, x: u32, y: u32) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+impl Buffer {
+	pub fn draw(&self, es: &mut EngineState, onto: Option<&Buffer>, x: u32, y: u32) -> u32 {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		let Some(onto) = onto else {
 			return 0x10;
 		};
 		let (jgl, mut global) = jgl_and_global(es);
-		JglSurface::copy_at(
-			jgl,
-			graphics,
-			onto.jgl_surface,
-			x,
-			y,
-			as_holder(&mut global),
-		)
+		JglBuffer::draw(jgl, graphics, onto.jgl_buffer, x, y, as_holder(&mut global))
 	}
 
-	pub fn copy_keyed(
+	pub fn draw_mono(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		key: u32,
+		colour: u32,
 	) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_keyed(x, y, key)
+		es.jgl_state.surfaces[graphics].draw_mono(x, y, colour)
 	}
 
-	pub fn copy_blended(
+	pub fn draw_dest(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		alpha: u32,
+		table: u32,
 	) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_blended(x, y, alpha)
+		es.jgl_state.surfaces[graphics].draw_dest(x, y, table)
 	}
 
-	pub fn copy_filtered(
+	pub fn draw_multi_table_dest_8(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		filter: u32,
+		table: u32,
 	) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_filtered(x, y, filter)
+		es.jgl_state.surfaces[graphics].draw_multi_table_dest_8(x, y, table)
 	}
 
-	pub fn copy_shaded(
+	pub fn draw_multi_table_dest_16(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
-		shade: u32,
+		table: u32,
 	) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		let Some(_onto) = onto else {
 			return 0x10;
 		};
-		es.jgl_state.surfaces[graphics].copy_shaded(x, y, shade)
+		es.jgl_state.surfaces[graphics].draw_multi_table_dest_16(x, y, table)
 	}
 
 	/// Its area at (x, y), `w` by `h`, onto `onto` at (to_x, to_y).
 	pub fn copy_area(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		to_x: u32,
@@ -123,7 +116,7 @@ impl Surface {
 	pub fn copy_same_area(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		width: u32,
@@ -136,7 +129,7 @@ impl Surface {
 	pub fn copy_same_rect(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		rectangle: Option<&Clip>,
 	) -> u32 {
 		self.copy_rects(es, onto, rectangle, rectangle)
@@ -146,7 +139,7 @@ impl Surface {
 	pub fn copy_scaled(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		x: u32,
 		y: u32,
 		width: u32,
@@ -166,38 +159,35 @@ impl Surface {
 	pub fn copy_rects(
 		&self,
 		es: &mut EngineState,
-		onto: Option<&Surface>,
+		onto: Option<&Buffer>,
 		from: Option<&Clip>,
 		to: Option<&Clip>,
 	) -> u32 {
 		let Some(onto) = onto else {
 			return 0x10;
 		};
-		let (Some(graphics), Some(target)) = (self.jgl_surface, onto.jgl_surface) else {
+		let (Some(graphics), Some(target)) = (self.jgl_buffer, onto.jgl_buffer) else {
 			return 7;
 		};
-		JglSurface::copy_rects(&mut es.jgl_state, graphics, Some(target), from, to)
+		JglBuffer::copy_rects(&mut es.jgl_state, graphics, Some(target), from, to)
 	}
 
-	/// The original's outline (0x005fce10): the colour passed where jgl's
-	/// remap takes its table of palette indices, of a rectangle whose bottom
-	/// is its top. The rectangle has no pixel, so jgl's remap reads no table
-	/// and answers 0, but 0x10 for a colour of 0 (a null table) on an 8-bit
-	/// surface; 7 without a jgl surface. This gives the remap's answer
-	/// without the call, as a colour is no table.
-	pub fn outline(&mut self, es: &mut EngineState, colour: u32) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+	/// Buffer::map_colors (0x005fce10) passes the rectangle's top as its
+	/// bottom too. JGL checks the table pointer on an 8-bit buffer, but
+	/// the empty rectangle leaves no pixels to look up.
+	pub fn map_colors(&mut self, es: &mut EngineState, table: u32) -> u32 {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		if es.jgl_state.surfaces[graphics].format().bits != 8 {
 			return 0;
 		}
-		if colour == 0 { 0x10 } else { 0 }
+		if table == 0 { 0x10 } else { 0 }
 	}
 
 	/// The pixels of its area that are `from` made `to` (jgl's slot 0x58,
 	/// the replace).
-	pub fn replace_colour(
+	pub fn change_color_area(
 		&mut self,
 		es: &mut EngineState,
 		x: u32,
@@ -207,19 +197,19 @@ impl Surface {
 		from: u32,
 		to: u32,
 	) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
 		let r = rect(x, y, width, height);
-		JglSurface::replace_colour(&mut es.jgl_state, graphics, Some(&r), from, to)
+		JglBuffer::change_color(&mut es.jgl_state, graphics, Some(&r), from, to)
 	}
 
 	/// Its links forgotten: the spots' table reset to 0x50 entries, the
 	/// names let go (the original clears the pointers without freeing the
 	/// blocks) and no targets.
-	pub fn reset_links(&mut self, owner: &mut dyn SurfaceOwner) {
+	pub fn clear_links(&mut self, owner: &mut dyn BufferOwner) {
 		let graphics = owner.es().jgl;
-		region_map_reset(&mut self.link_spots, graphics, owner, 0x50);
+		spot_init(&mut self.link_spots, graphics, owner, 0x50);
 		self.link_count = 0;
 		for i in 0..0x28 {
 			self.link_names[i] = None;
@@ -228,13 +218,13 @@ impl Surface {
 	}
 
 	/// Its drop-downs forgotten: their table reset to 10 entries.
-	pub fn reset_dropdowns(&mut self, owner: &mut dyn SurfaceOwner) {
+	pub fn reset_dropdowns(&mut self, owner: &mut dyn BufferOwner) {
 		let graphics = owner.es().jgl;
-		region_map_reset(&mut self.dropdown_spots, graphics, owner, 10);
+		spot_init(&mut self.dropdown_spots, graphics, owner, 10);
 		self.dropdown_count = 0;
 	}
 
-	pub fn draw_frame_at(
+	pub fn draw_box(
 		&mut self,
 		es: &mut EngineState,
 		x: u32,
@@ -250,7 +240,7 @@ impl Surface {
 		self.vline(es, right, y + 1, bottom, dark);
 	}
 
-	pub fn draw_frame_rect(
+	pub fn draw_box_rect(
 		&mut self,
 		es: &mut EngineState,
 		r: Option<&Clip>,
@@ -260,7 +250,7 @@ impl Surface {
 		let Some(r) = r else {
 			return 3;
 		};
-		self.draw_frame_at(
+		self.draw_box(
 			es,
 			r.left as u32,
 			r.top as u32,
@@ -272,7 +262,7 @@ impl Surface {
 		0
 	}
 
-	pub fn draw_dotted_frame(
+	pub fn dotted_box(
 		&mut self,
 		es: &mut EngineState,
 		x: u32,
@@ -287,16 +277,11 @@ impl Surface {
 		self.dotted_vline(es, right, y + 1, bottom, color);
 	}
 
-	pub fn draw_dotted_frame_rect(
-		&mut self,
-		es: &mut EngineState,
-		r: Option<&Clip>,
-		colour: u32,
-	) -> u32 {
+	pub fn dotted_box_rect(&mut self, es: &mut EngineState, r: Option<&Clip>, colour: u32) -> u32 {
 		let Some(r) = r else {
 			return 0x10;
 		};
-		self.draw_dotted_frame(
+		self.dotted_box(
 			es,
 			r.left as u32,
 			r.top as u32,
@@ -310,8 +295,8 @@ impl Surface {
 	/// The address of the pixel at (x, y), its jgl surface locked once more:
 	/// its byte offset in the pixels, or none past its width or height, or
 	/// for pixels of none of 8, 16, 24 and 32 bits.
-	pub fn pixel_address(&mut self, es: &mut EngineState, x: u32, y: u32) -> Option<PixelAt> {
-		let size = |es: &EngineState| match self.jgl_surface {
+	pub fn get_data(&mut self, es: &mut EngineState, x: u32, y: u32) -> Option<PixelAt> {
+		let size = |es: &EngineState| match self.jgl_buffer {
 			Some(graphics) => {
 				let s = &es.jgl_state.surfaces[graphics];
 				(s.width(), s.height())
@@ -325,10 +310,10 @@ impl Surface {
 			return None;
 		}
 		let graphics = self
-			.jgl_surface
+			.jgl_buffer
 			.expect("a surface with a size has its jgl surface");
 		let s = &mut es.jgl_state.surfaces[graphics];
-		let pixels = s.lock_pixels()?;
+		let pixels = s.get_data()?;
 		let bits = s.format().bits as u32;
 		if bits != 8 && bits != 16 && bits != 24 && bits != 32 {
 			return None;
@@ -338,8 +323,8 @@ impl Surface {
 	}
 
 	/// The pixel at (x, y) of 8, 16 or 32 bits, or 0 off the surface.
-	pub fn pixel(&mut self, es: &mut EngineState, x: u32, y: u32) -> u32 {
-		let Some(graphics) = self.jgl_surface else {
+	pub fn get_pixel(&mut self, es: &mut EngineState, x: u32, y: u32) -> u32 {
+		let Some(graphics) = self.jgl_buffer else {
 			return 0;
 		};
 		if (x as i32) < 0 || (y as i32) < 0 {
@@ -351,8 +336,8 @@ impl Surface {
 		if y as i32 >= es.jgl_state.surfaces[graphics].height() as i32 {
 			return 0;
 		}
-		let p = self.pixel_address(es, x, y);
-		es.jgl_state.surfaces[graphics].unlock(1);
+		let p = self.get_data(es, x, y);
+		es.jgl_state.surfaces[graphics].release_data(1);
 		let Some(p) = p else {
 			return 0;
 		};

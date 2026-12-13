@@ -19,20 +19,20 @@ use civ3_base::x86::{bit, divide_error};
 use civ3_engine::graphics::snippets::text_param_string;
 use civ3_window::input;
 
-use crate::biq::civilization::Civilization;
-use crate::biq::flavor::Flavors;
-use crate::biq::leader::Leader;
-use crate::dates::date_append_text;
+use crate::biq::civilization::GameRace;
+use crate::biq::flavor::GameFlavor;
+use crate::biq::leader::LeaderInfo;
+use crate::dates::append_current_date;
 use crate::engine::dataio::BlockOwner;
-use crate::game::Date;
+use crate::game::GameDate;
 use crate::interface::{Popup, PopupKind};
 use crate::labels;
-use crate::map::Map;
+use crate::map::Civ3World;
 use crate::net::mp_player;
 use crate::net::multiplayer::is_multiplayer;
-use crate::new_game::{CustomLeader, reset};
+use crate::new_game::{CustomLeaderInfo, reset_game};
 use crate::player::player_names::leader_title;
-use crate::player::{CustomText, Player};
+use crate::player::{CustomText, Leader};
 use crate::save::save::remove_autosaves;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, scenario};
@@ -65,25 +65,24 @@ const CULTURE_NEIGHBOURS: u32 = 1 << 6;
 const COASTAL_SEA: i32 = 20;
 // What a war between two alliances of the scenario sets of each side's
 // relations with the other.
-const ALLIANCE_WAR_BB0: i32 = 1_000_000;
+const ALLIANCE_WAR_COOLDOWN: i32 = 1_000_000;
 const ALLIANCE_WAR_WEARINESS: i32 = 0x78;
-// Player::contact and Player::treaties bits that the alliances set.
+// Contact bits set by scenario alliances.
 const CONTACT_MET: u32 = 1;
 const CONTACT_ALLIED: u32 = 3;
-const TREATY_ALLIANCE: u32 = 4;
 
 fn at(i: i32) -> usize {
 	i as usize
 }
 
-fn race(gs: &GameState, index: i32) -> &Civilization {
+fn race(gs: &GameState, index: i32) -> &GameRace {
 	scenario::civilization(gs, index)
 }
 
 /// A player's civilization's record, none for a player that has no race:
 /// one the start left without a civilization (no start location, or none to
 /// give it), whose -1 the original indexes the RACE array with.
-fn race_of(gs: &GameState, player: i32) -> Option<&Civilization> {
+fn race_of(gs: &GameState, player: i32) -> Option<&GameRace> {
 	let race = gs.players[at(player)].race;
 	gs.scenario
 		.civilizations
@@ -94,13 +93,13 @@ fn race_of(gs: &GameState, player: i32) -> Option<&Civilization> {
 /// A LEAD record by a player's slot (the barbarians' slot 0 is the one
 /// before the array). A slot past the records, or the barbarians', has
 /// none, where the original reads past or before the array.
-fn leader_of(gs: &GameState, slot: i32) -> Option<&Leader> {
+fn leader_of(gs: &GameState, slot: i32) -> Option<&LeaderInfo> {
 	let index = usize::try_from(slot - 1).ok()?;
 	gs.scenario.leaders.as_deref()?.get(index)
 }
 
 /// The same by a player's id: one less where it is not below 0.
-fn leader_by_id(gs: &GameState, id: i32) -> Option<&Leader> {
+fn leader_by_id(gs: &GameState, id: i32) -> Option<&LeaderInfo> {
 	if id >= 0 {
 		leader_of(gs, id)
 	} else {
@@ -121,7 +120,7 @@ fn civ_index(i: i32, screen: i32) -> usize {
 }
 
 fn seafaring(gs: &GameState, civ: i32) -> bool {
-	race(gs, civ).has_trait(Civilization::SEAFARING as i32)
+	race(gs, civ).has_civ_bonus(GameRace::SEAFARING)
 }
 
 fn playable(gs: &GameState, civ: i32) -> bool {
@@ -129,12 +128,12 @@ fn playable(gs: &GameState, civ: i32) -> bool {
 }
 
 fn in_play(gs: &GameState, civ: i32) -> bool {
-	race(gs, civ).in_play(gs) != 0
+	race(gs, civ).is_active_race(gs) != 0
 }
 
 fn landmass_at(gs: &GameState, location: i32) -> i16 {
 	let map = &gs.scenario.map;
-	gs.tiles[map.tile(gs, location)].landmass()
+	gs.tiles[map.tile(gs, location)].continent()
 }
 
 /// The progress dialog's step with the text of a label (cleared, then the
@@ -170,7 +169,7 @@ fn log_player(cx: &mut Cx<'_>, i: i32) {
 }
 
 fn start(cx: &mut Cx<'_>, i: i32, civ: i32) {
-	Player::start(cx, i, civ);
+	Leader::setup_player(cx, i, civ);
 }
 
 fn error(cx: &mut Cx<'_>) {
@@ -240,9 +239,8 @@ fn random_civ(cx: &mut Cx<'_>, i: i32, count: i32, placed: &[u8; 32]) -> i32 {
 	-1
 }
 
-/// The custom leader copied over the player's custom texts, gender and
-/// unknown_198 as one block.
-fn copy_leader(gs: &mut GameState, leader: &CustomLeader, slot: i32) {
+/// The original copies the custom names, gender, and trailing marker as one block.
+fn copy_leader(gs: &mut GameState, leader: &CustomLeaderInfo, slot: i32) {
 	let p = &mut gs.players[at(slot)];
 	p.custom_leader_name = leader.leader_name;
 	p.custom_leader_title = leader.leader_title;
@@ -250,7 +248,7 @@ fn copy_leader(gs: &mut GameState, leader: &CustomLeader, slot: i32) {
 	p.custom_noun = leader.noun;
 	p.custom_adjective = leader.adjective;
 	p.custom_gender = leader.gender;
-	p.custom_198 = leader.unknown_b4;
+	p.custom_leader_marker = leader.custom_leader_marker;
 }
 
 /// A hotseat player's custom leader from its network record: the name, and
@@ -297,7 +295,7 @@ fn move_to_coast(gs: &mut GameState, i: i32, last: i32, coastal: &mut [i32; 32])
 	}
 }
 
-/// The players' colours (Player::colour): a scenario's LEAD record's
+/// The players' colours (Leader::colour): a scenario's LEAD record's
 /// where it has custom civilization data, then each civilization's default
 /// colour, its unique one where that is taken, or the default's taker moved
 /// to its own unique colour, then the first free one.
@@ -409,7 +407,7 @@ fn set_alliances(gs: &mut GameState, count: i32) {
 			let b = setup.civ_alliance(gs.players[at(k)].race);
 			if a == b {
 				let p = &mut gs.players[at(o)];
-				p.treaties[at(k)] |= TREATY_ALLIANCE;
+				p.treaties[at(k)] |= Leader::TREATY_LOCKED_ALLIANCE;
 				p.contact[at(k)] |= CONTACT_ALLIED;
 				continue;
 			}
@@ -428,12 +426,12 @@ fn set_alliances(gs: &mut GameState, count: i32) {
 			}
 			// Its first relation with the other, of the 19 a player has.
 			let p = &mut gs.players[at(o)];
-			p.relations[at(k)][0] += 1;
+			p.relations[at(k)][Leader::WARS_DECLARED_ON_US as usize] += 1;
 			p.at_war[at(k)] = 1;
 			p.contact[at(k)] |= CONTACT_MET;
-			p.unknown_bb0[at(k)] = ALLIANCE_WAR_BB0;
-			p.lists[at(k)].clear();
-			p.unknown_cb0[at(k)] += ALLIANCE_WAR_WEARINESS;
+			p.war_peace_cooldown[at(k)] = ALLIANCE_WAR_COOLDOWN;
+			p.active_deals[at(k)].clear();
+			p.war_weariness_by_player[at(k)] += ALLIANCE_WAR_WEARINESS;
 		}
 	}
 }
@@ -462,8 +460,8 @@ fn set_embassies(cx: &mut Cx<'_>, count: i32) {
 				continue;
 			}
 			cx.gs.players[at(k)].contact[at(o)] |= CONTACT_MET;
-			Player::establish_embassy(cx, k, o);
-			Player::establish_embassy(cx, o, k);
+			Leader::establish_embassy(cx, k, o);
+			Leader::establish_embassy(cx, o, k);
 		}
 	}
 }
@@ -475,12 +473,12 @@ fn set_embassies(cx: &mut Cx<'_>, count: i32) {
 /// `screen_civ`), and each one's start (players::start). The screen player
 /// takes `leader`. `hotseat`: an offline multiplayer game. Outside one, the
 /// screen player's first turn is to take eightyshields.ini's starting rates.
-pub fn start_players(
+pub fn setup_game(
 	cx: &mut Cx<'_>,
 	count: i32,
 	civs: &mut [i32],
 	screen_civ: i32,
-	leader: CustomLeader,
+	leader: CustomLeaderInfo,
 	hotseat: bool,
 ) {
 	let mut count = count;
@@ -505,10 +503,10 @@ pub fn start_players(
 		count = 8;
 	}
 
-	reset(cx);
+	reset_game(cx);
 	remove_autosaves(cx);
 	log_label(cx, LABEL_CLEARING, 1);
-	for i in 0..Player::COUNT as i32 {
+	for i in 0..Leader::COUNT as i32 {
 		start(cx, i, -1);
 	}
 	log_label(cx, LABEL_PLAYERS, 1);
@@ -542,7 +540,7 @@ pub fn start_players(
 		cx.gs.game.is_pbem = 0;
 	}
 	log_label(cx, LABEL_CIVILIZATIONS, 1);
-	cx.gs.game.player_bits |= 1;
+	cx.gs.game.active_players |= 1;
 	cx.gs.set_civ_in_play(0, true);
 	start(cx, 0, 0);
 
@@ -663,7 +661,7 @@ pub fn start_players(
 		let index = (location as u32 & 0xffff) as i32;
 		let y = index / half;
 		let x = (y & 1) + (index % half) * 2;
-		let sea = Map::largest_adjacent_sea(
+		let sea = Civ3World::largest_adjacent_sea(
 			cx.gs,
 			(x as u32 & 0xffff) as i32,
 			(y as u32 & 0xffff) as i32,
@@ -745,7 +743,7 @@ pub fn start_players(
 			if start_at(cx.gs, i) < 0 || civ == -1 {
 				continue;
 			}
-			cx.gs.game.player_bits |= bit(i);
+			cx.gs.game.active_players |= bit(i);
 			start(cx, i, civ);
 		}
 		for i in 1..=count {
@@ -757,14 +755,14 @@ pub fn start_players(
 				continue;
 			}
 			log_player(cx, i);
-			cx.gs.game.player_bits |= bit(i);
+			cx.gs.game.active_players |= bit(i);
 			let civ = record(cx, i).civ;
 			start(cx, i, civ);
 		}
 	} else {
 		let screen = cx.ui.screen_player();
 		if start_at(cx.gs, screen) >= 0 && screen_civ != -1 {
-			cx.gs.game.player_bits |= bit(screen);
+			cx.gs.game.active_players |= bit(screen);
 			start(cx, screen, screen_civ);
 		}
 		for i in 1..=count {
@@ -776,13 +774,13 @@ pub fn start_players(
 				continue;
 			}
 			log_player(cx, i);
-			cx.gs.game.player_bits |= bit(i);
+			cx.gs.game.active_players |= bit(i);
 			let screen = cx.ui.screen_player();
 			let civ = civs[civ_index(i, screen)];
 			start(cx, i, civ);
 		}
 	}
-	cx.gs.game.last_player = cx.gs.game.player_bits.count_ones() as i32 - 1;
+	cx.gs.game.last_player = cx.gs.game.active_players.count_ones() as i32 - 1;
 	log_label(cx, LABEL_RELATIONS, 1);
 	choose_colours(cx.gs, count);
 	set_alliances(cx.gs, count);
@@ -845,47 +843,47 @@ fn temp_text(cx: &Cx<'_>) -> Vec<u8> {
 	cx.es.temp_str.view().to_vec()
 }
 
-/// The Dawn of Man popup at a single player's game's start (cdecl), where a
-/// person plays: its date, the leader's name and title, the era's
+/// The Dawn of Man popup at startup or when reopening the scenario
+/// introduction from the map. It includes the date, leader's title, era's
 /// researcher, its civilization's traits and the free techs (four at most,
 /// a list of links each: the first four, each later one taking the place of
 /// the first kept one that costs the screen player less, by
 /// player_tech_cost), and the script's DAWN_OF_MAN entry of what it has (a
 /// scenario's DAWN_OF_SCENARIO, with the civilization's adjective and noun,
-/// where the setup's 1a72 is set), "only OK" in a network game; its title
+/// in scenario mode), "only OK" in a network game; its title
 /// the scenario's or the era's (none at 4000 BC).
-pub fn game_start_single(cx: &mut Cx<'_>) {
+pub fn show_game_introduction(cx: &mut Cx<'_>) {
 	let mut popup = Popup::new(cx, PopupKind::Shared);
 	dawn_of_man(cx, &mut popup);
 	popup.release(cx);
 }
 
-/// The body of game_start_single, with its game popup.
+/// The body of show_game_introduction, with its game popup.
 fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	if cx.gs.game.human_players as i32 <= 0 {
 		return;
 	}
 	let sp = cx.ui.screen_player();
 	cx.es.temp_str.data_mut()[0] = 0;
-	date_append_text(cx);
+	append_current_date(cx);
 	let date = temp_text(cx);
 	param(cx, PARAM_DATE, &date);
-	let name = Player::leader_name(cx, sp);
+	let name = Leader::leader_name(cx, sp);
 	param(cx, PARAM_LEADER, &name);
 	{
 		let government = cx.gs.players[at(sp)].government;
-		let gender = Player::leader_gender(cx.gs, sp);
+		let gender = Leader::leader_gender(cx.gs, sp);
 		let title = leader_title(cx, government, gender).to_vec();
 		param(cx, PARAM_TITLE, &title);
 	}
 	let era = cx.gs.players[at(sp)].era;
-	let researcher = Scenario::researcher_name(cx, era as u32).to_vec();
+	let researcher = Scenario::wise_men_name(cx, era as u32).to_vec();
 	param(cx, PARAM_RESEARCHER, &researcher);
 	let civ_index = cx.gs.players[at(sp)].race;
-	let has_trait = |gs: &GameState, t: i32| race(gs, civ_index).has_trait(t);
+	let has_civ_bonus = |gs: &GameState, t: i32| race(gs, civ_index).has_civ_bonus(t);
 	let mut traits = 0;
 	for t in 0..8 {
-		if has_trait(cx.gs, t) {
+		if has_civ_bonus(cx.gs, t) {
 			traits += 1;
 		}
 	}
@@ -895,12 +893,12 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	while t < 8 && traits != 0 {
 		let r#trait = t;
 		t += 1;
-		if !has_trait(cx.gs, r#trait) {
+		if !has_civ_bonus(cx.gs, r#trait) {
 			continue;
 		}
 		cx.es.temp_append(STR_LINK_OPEN);
 		any_trait = true;
-		Flavors::append_trait_name(cx, r#trait);
+		GameFlavor::append_trait_name(cx, r#trait);
 		cx.es.temp_append(STR_LINK_EQUALS);
 		cx.es.temp_append(STR_GCON_STRENGTHS);
 		cx.es.temp_append(STR_LINK_CLOSE);
@@ -925,7 +923,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		(r.custom_civ_data != 0).then_some(index)
 	};
 	let own = own_slot(cx.gs);
-	fn own_record(gs: &GameState, index: usize) -> &Leader {
+	fn own_record(gs: &GameState, index: usize) -> &LeaderInfo {
 		&gs.scenario
 			.leaders
 			.as_deref()
@@ -957,7 +955,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		if tech <= -1 {
 			continue;
 		}
-		let cost = Player::tech_cost(cx.gs, sp, tech, true);
+		let cost = Leader::tech_cost(cx.gs, sp, tech, true);
 		if let Some(e) = kept.iter_mut().find(|e| e.0 == -1) {
 			*e = (tech, cost);
 			continue;
@@ -990,7 +988,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		param(cx, PARAM_TECHS, &text);
 	}
 
-	let scenario_intro = cx.gs.scenario.game_setup.unknown_1a72 != 0;
+	let scenario_intro = cx.gs.scenario.game_setup.is_scenario != 0;
 	let key = if scenario_intro {
 		let adjective = race(cx.gs, civ_index).adjective().to_vec();
 		param(cx, PARAM_ADJECTIVE, &adjective);
@@ -1016,7 +1014,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		let title = cx.gs.scenario.version.title.view().to_vec();
 		popup.title(cx, &title);
 	} else {
-		let mut date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		let turn = cx.gs.game.turn;
 		date.set_turn(cx.gs, turn);
 		if date.unit != 0 || date.year == 0 || date.year != FIRST_YEAR {
@@ -1032,13 +1030,13 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 }
 
 /// The save format set to the current one, which a new game is written in
-/// (start_players inlines it).
+/// (setup_game inlines it).
 pub fn save_version_reset(gs: &mut GameState) {
 	gs.save_major = CURRENT_SAVE_MAJOR;
 	gs.save_minor = CURRENT_SAVE_MINOR;
 }
 
-impl Flavors {
+impl GameFlavor {
 	/// append_trait_name(trait): the trait's name (its label, through the
 	/// text buffer's check) appended to the temporary string. Its callers'
 	/// ecx is the scenario's flavours, which it does not read.

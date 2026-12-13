@@ -4,10 +4,11 @@
 //! research it suggests, and the value of another player's map. The person's
 //! players go through them too where the person asks the advisors.
 
+use crate::biq::civilization::GameRace;
 use civ3_base::x86::{bit, checked_div, ftol};
 
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::source_literals as game_literals;
 use crate::state::game::{player_in_game, player_is_human};
 use crate::state::{Cx, GameState, find_city, scenario};
@@ -25,11 +26,6 @@ const WEARINESS_TOO_HIGH: i32 = 90;
 const WEARY_LOW: i32 = 30;
 const WEARY_MEDIUM: i32 = 60;
 const WEARY_HIGH: i32 = 120;
-// The civilizations' trait of short anarchy [guess: religious] (as
-// `crate::player::player_government`), and the one that a unit's value asks
-// for [guess: militaristic].
-const TRAIT_SHORT_ANARCHY: i32 = 4;
-const TRAIT_MILITARY: i32 = 0;
 // The turns until the next change of government, and the chance of a
 // revolution at a turn's start, by its 1 in n.
 const GOVERNMENT_WAIT: i32 = 16;
@@ -62,12 +58,12 @@ const MOST_RESEARCHERS: i32 = 4;
 // The value's least.
 const LEAST_VALUE: i32 = 10;
 
-fn has_trait(gs: &GameState, p: i32, t: i32) -> bool {
-	scenario::civilization(gs, gs.players[p as usize].race).has_trait(t)
+fn has_civ_bonus(gs: &GameState, p: i32, t: i32) -> bool {
+	scenario::civilization(gs, gs.players[p as usize].race).has_civ_bonus(t)
 }
 
 /// The affinity of two sets of flavours, by the scenario's flavours, which
-/// the scenario's load makes (`Scenario::renew_flavors`) before any player
+/// the scenario's load makes (`Scenario::init_flavors`) before any player
 /// plays.
 fn affinity(gs: &GameState, ours: u32, theirs: u32) -> i32 {
 	match gs.scenario.flavors.as_deref() {
@@ -103,12 +99,12 @@ pub(crate) fn landmass_count(counts: Option<&[i32]>, landmass: i32) -> i32 {
 		.unwrap_or(0)
 }
 
-impl Player {
+impl Leader {
 	/// The value of a government for the AI: its tile penalty and trade
 	/// bonus, corruption and police by its cities, less its upkeep of units
 	/// and improvements and the war weariness it would suffer, scaled by the
 	/// civilization's favourite and shunned governments.
-	pub fn government_value(gs: &mut GameState, player: i32, gov: i32) -> i32 {
+	pub fn ai_government_value(gs: &mut GameState, player: i32, gov: i32) -> i32 {
 		let p = player as usize;
 		let g = scenario::government(gs, gov);
 		let (kind, tile_penalty, trade_bonus, corruption, police) = (
@@ -118,7 +114,9 @@ impl Player {
 			g.corruption,
 			g.military_police_limit,
 		);
-		if kind == WEARINESS_HIGH && Player::war_weariness(gs, player) >= WEARINESS_TOO_HIGH {
+		if kind == WEARINESS_HIGH
+			&& Leader::average_at_war_counter(gs, player) >= WEARINESS_TOO_HIGH
+		{
 			return i32::MIN;
 		}
 		let cities = |gs: &GameState, k: i32| gs.players[p].city_count * k;
@@ -138,17 +136,17 @@ impl Player {
 			_ => {}
 		}
 		let count = gs.players[p].city_count;
-		let units = Player::units_maintenance(gs, player, gov);
-		let improvements = Player::improvements_maintenance(gs, player, gov);
+		let units = Leader::unit_support_cost(gs, player, gov);
+		let improvements = Leader::city_maintenance_cost(gs, player, gov);
 		v = v + police * count - units - improvements;
 		if kind != WEARINESS_NONE {
 			let high = kind == WEARINESS_HIGH;
-			for q in 1..Player::COUNT as usize {
+			for q in 1..Leader::COUNT as usize {
 				if !player_in_game(gs, gs.players[q].id) || gs.players[p].at_war[q] == 0 {
 					continue;
 				}
 				let step = weariness_step(
-					gs.players[p].unknown_cb0[q],
+					gs.players[p].war_weariness_by_player[q],
 					if high { 4 } else { 2 },
 					if high { 8 } else { 4 },
 					if high { 16 } else { 8 },
@@ -169,14 +167,14 @@ impl Player {
 	/// The best of the governments it has the tech for (slot 0x1c), -1 for
 	/// none. The original keeps the best government in the slot that
 	/// `push ecx` reserves.
-	pub fn best_government(gs: &mut GameState, player: i32) -> i32 {
+	pub fn ai_best_government(gs: &mut GameState, player: i32) -> i32 {
 		let mut best = -1;
 		let mut value = i32::MIN;
 		for gov in 0..gs.scenario.government_count {
 			if gov != gs.scenario.transition_government
-				&& Player::has_tech(gs, player, scenario::government(gs, gov).required_tech)
+				&& Leader::has_tech(gs, player, scenario::government(gs, gov).required_tech)
 			{
-				let v = Player::government_value(gs, player, gov);
+				let v = Leader::ai_government_value(gs, player, gov);
 				if v > value {
 					value = v;
 					best = gov;
@@ -189,23 +187,23 @@ impl Player {
 	/// A new government where the timer has run out, then the timer again
 	/// (slot 0x20): the civilization's trait is asked twice, the second time
 	/// only where the first said no, so its 8 turns never apply.
-	pub fn update_government(cx: &mut Cx<'_>, player: i32) {
+	pub fn ai_revolution(cx: &mut Cx<'_>, player: i32) {
 		let p = player as usize;
 		if cx.gs.players[p].government_timer >= 1
 			|| cx.gs.players[p].government == cx.gs.scenario.transition_government
 		{
 			return;
 		}
-		let best = Player::best_government(cx.gs, player);
+		let best = Leader::ai_best_government(cx.gs, player);
 		if best == -1 || best == cx.gs.players[p].government {
 			return;
 		}
-		Player::start_revolution(cx, player);
-		if has_trait(cx.gs, player, TRAIT_SHORT_ANARCHY) {
+		Leader::revolution(cx, player);
+		if has_civ_bonus(cx.gs, player, GameRace::RELIGIOUS) {
 			return;
 		}
 		let wait = cx.gs.players[p].anarchy_turns;
-		cx.gs.players[p].government_timer = (if has_trait(cx.gs, player, TRAIT_SHORT_ANARCHY) {
+		cx.gs.players[p].government_timer = (if has_civ_bonus(cx.gs, player, GameRace::RELIGIOUS) {
 			GOVERNMENT_WAIT / 2
 		} else {
 			GOVERNMENT_WAIT
@@ -214,8 +212,8 @@ impl Player {
 
 	/// At a turn's start (slot 0x24): the timer counts down, or a draw of 1
 	/// in a chance that a golden age doubles, peace and the trait halve and
-	/// war weariness divides, calls update_government.
-	pub fn consider_revolution(cx: &mut Cx<'_>, player: i32) {
+	/// war weariness divides, calls ai_revolution.
+	pub fn ai_revolution_upkeep(cx: &mut Cx<'_>, player: i32) {
 		let p = player as usize;
 		if cx.gs.players[p].government_timer > 0 {
 			cx.gs.players[p].government_timer -= 1;
@@ -227,21 +225,21 @@ impl Player {
 		} else {
 			REVOLUTION_CHANCE
 		};
-		if Player::war_count(cx.gs, player, true) == 0 {
+		if Leader::num_civs_at_war_with(cx.gs, player, true) == 0 {
 			chance /= 2;
 		}
-		if has_trait(cx.gs, player, TRAIT_SHORT_ANARCHY) {
+		if has_civ_bonus(cx.gs, player, GameRace::RELIGIOUS) {
 			chance /= 2;
 		}
 		if kind != WEARINESS_NONE {
 			let high = kind == WEARINESS_HIGH;
-			for q in 1..Player::COUNT as usize {
+			for q in 1..Leader::COUNT as usize {
 				let gs = &*cx.gs;
 				if !player_in_game(gs, gs.players[q].id) || gs.players[p].at_war[q] == 0 {
 					continue;
 				}
 				let step = weariness_step(
-					gs.players[p].unknown_cb0[q],
+					gs.players[p].war_weariness_by_player[q],
 					if high { 2 } else { 1 },
 					if high { 4 } else { 2 },
 					if high { 8 } else { 4 },
@@ -251,13 +249,13 @@ impl Player {
 				}
 			}
 		} else {
-			chance *= Player::war_count(cx.gs, player, false) + 1;
+			chance *= Leader::num_civs_at_war_with(cx.gs, player, false) + 1;
 		}
 		if chance < 1 {
 			chance = 1;
 		}
 		if cx.gs.game.random.draw(chance as u32) & 0xffff == 0 {
-			Player::update_government(cx, player);
+			Leader::ai_revolution(cx, player);
 		}
 	}
 
@@ -265,14 +263,14 @@ impl Player {
 	/// anarchy, and the aggression it suffered from the players at war with
 	/// it that have cities on its capital's landmass exceeds theirs from it
 	/// by more than 32.
-	pub fn consider_mobilization(gs: &mut GameState, player: i32) {
+	pub fn ai_mobilization_upkeep(gs: &mut GameState, player: i32) {
 		let p = player as usize;
 		if gs.players[p].government == gs.scenario.transition_government
 			|| gs.players[p].mobilized == 1
 		{
 			return;
 		}
-		if !Player::knows_tech_with_flags(gs, player, TECH_FLAG_MOBILIZE) {
+		if !Leader::has_tech_flag(gs, player, TECH_FLAG_MOBILIZE) {
 			return;
 		}
 		let Some(capital) = find_city(gs, gs.players[p].capital) else {
@@ -282,10 +280,10 @@ impl Player {
 		let (cx, cy) = (gs.cities[capital].x, gs.cities[capital].y);
 		let index =
 			(((map.width >> 1) * i32::from(cy)) as u32 + (u32::from(cx as u16) >> 1)) & 0xffff;
-		let landmass = i32::from(gs.tiles[map.tile(gs, index as i32)].landmass());
+		let landmass = i32::from(gs.tiles[map.tile(gs, index as i32)].continent());
 		let id = gs.players[p].id as u32 as usize;
 		let mut lead = 0;
-		for q in 1..Player::COUNT as usize {
+		for q in 1..Leader::COUNT as usize {
 			if !player_in_game(gs, gs.players[q].id) || gs.players[p].at_war[q] == 0 {
 				continue;
 			}
@@ -299,14 +297,14 @@ impl Player {
 			let theirs = other
 				.relations
 				.get(id)
-				.map_or(0, |r| r[Player::AGGRESSION as usize]);
-			lead = lead + gs.players[p].relations[q][Player::AGGRESSION as usize] - theirs;
+				.map_or(0, |r| r[Leader::AGGRESSION as usize]);
+			lead = lead + gs.players[p].relations[q][Leader::AGGRESSION as usize] - theirs;
 		}
 		if lead <= MOBILIZE_ABOVE {
 			return;
 		}
 		gs.players[p].mobilized = 1;
-		Player::recompute_gains(gs, player);
+		Leader::all_city_yield(gs, player);
 	}
 
 	/// A tech's value for the AI (slot 0x54): by its flags, what it leads to
@@ -316,7 +314,7 @@ impl Player {
 	/// trade's; `noise` adds a draw to an AI's own value outside a network
 	/// game. The original keeps the value in a local of its frame and three
 	/// flags in its bytes.
-	pub fn tech_value(gs: &mut GameState, player: i32, tech: i32, ai: bool, noise: bool) -> i32 {
+	pub fn ai_tech_value(gs: &mut GameState, player: i32, tech: i32, ai: bool, noise: bool) -> i32 {
 		let p = player as usize;
 		let flags = scenario::tech(gs, tech).flags;
 		let either = |big: i32, small: i32| if ai { big } else { small };
@@ -393,7 +391,7 @@ impl Player {
 		// The techs it leads to, and under the spaceship's flag their parts.
 		let counts = |gs: &GameState, b: i32| {
 			scenario::building(gs, b).characteristics & BUILDING_WONDER == 0
-				|| gs.game.wonder_built(b) == 0
+				|| gs.game.has_wonder_been_built(b) == 0
 		};
 		for t in 0..gs.scenario.tech_count {
 			for k in 0..4 {
@@ -434,7 +432,7 @@ impl Player {
 						free = false;
 					}
 				}
-				let mut military = if has_trait(gs, player, TRAIT_MILITARY) {
+				let mut military = if has_civ_bonus(gs, player, GameRace::MILITARISTIC) {
 					0x80
 				} else {
 					0x40
@@ -492,12 +490,12 @@ impl Player {
 		}
 		if v > 0 {
 			if !ai {
-				v += Player::tech_cost(gs, player, tech, true);
+				v += Leader::tech_cost(gs, player, tech, true);
 			} else {
 				v += checked_div(
 					0x100,
-					Player::turns_to_research(gs, player, tech, true),
-					"Player::tech_value",
+					Leader::tech_turns_left(gs, player, tech, true),
+					"Leader::ai_tech_value",
 				);
 				// A network game draws no noise: the original's draw of the
 				// network's own noise (the C runtime's rand) follows a test of
@@ -518,12 +516,12 @@ impl Player {
 		if ai {
 			if !player_is_human(gs, gs.players[p].id) {
 				let often = scenario::civilization(gs, gs.players[p].race).build_often;
-				if game_entry(gs.game.tech_kinds.as_deref(), tech) as u32 & often != 0 {
+				if game_entry(gs.game.tech_governor_flags.as_deref(), tech) as u32 & often != 0 {
 					v = (v * 3) / 2;
 				}
 				// Shared among the players in contact that research it.
 				let mut researchers = 0;
-				for q in 1..Player::COUNT as usize {
+				for q in 1..Leader::COUNT as usize {
 					if player_in_game(gs, gs.players[q].id)
 						&& gs.players[p].contact[q] & 1 != 0
 						&& gs.players[q].research == tech
@@ -541,10 +539,10 @@ impl Player {
 			}
 		} else {
 			let mut knowers = 0;
-			for q in 1..Player::COUNT as i32 {
+			for q in 1..Leader::COUNT as i32 {
 				if player_in_game(gs, gs.players[q as usize].id)
 					&& gs.players[p].contact[q as usize] & 1 != 0
-					&& Player::has_tech(gs, q, tech)
+					&& Leader::has_tech(gs, q, tech)
 				{
 					knowers += 1;
 				}
@@ -555,14 +553,14 @@ impl Player {
 			if gs.players[p].research == tech {
 				let bulbs = gs.players[p].research_bulbs;
 				let mut left = 0;
-				if Player::tech_cost(gs, player, tech, true) - bulbs >= 0 {
+				if Leader::tech_cost(gs, player, tech, true) - bulbs >= 0 {
 					let now = gs.players[p].research_bulbs;
-					left = Player::tech_cost(gs, player, tech, true) - now;
+					left = Leader::tech_cost(gs, player, tech, true) - now;
 				}
 				v = checked_div(
 					left * v,
-					Player::tech_cost(gs, player, tech, true),
-					"Player::tech_value",
+					Leader::tech_cost(gs, player, tech, true),
+					"Leader::ai_tech_value",
 				);
 			}
 			result = (v * 2) / 3;
@@ -597,8 +595,8 @@ impl Player {
 	}
 
 	/// Of the techs it can research (slot 0x58), the first of the best value
-	/// above 0 (tech_value(tech, true, noise)), else the tech count.
-	pub fn choose_research(gs: &mut GameState, player: i32, noise: bool) -> i32 {
+	/// above 0 (ai_tech_value(tech, true, noise)), else the tech count.
+	pub fn ai_choose_new_tech(gs: &mut GameState, player: i32, noise: bool) -> i32 {
 		let mut best = 0;
 		let mut choice = -1;
 		let count = gs.scenario.tech_count;
@@ -608,8 +606,8 @@ impl Player {
 		for t in 0..gs.scenario.tech_count {
 			// The original tests all of eax, which the real function leaves
 			// 0 or 1.
-			if Player::can_research(gs, player, t) {
-				let v = Player::tech_value(gs, player, t, true, noise);
+			if Leader::tech_available(gs, player, t) {
+				let v = Leader::ai_tech_value(gs, player, t, true, noise);
 				if v > best {
 					best = v;
 					choice = t;
@@ -629,7 +627,7 @@ impl Player {
 	/// explored, 8 more for a person where at most one player in the game
 	/// has, 1 for water, and 2 where other's view of the tile is up to date
 	/// and its own is not.
-	pub fn map_value(gs: &GameState, player: i32, other: i32, own_territory: bool) -> i32 {
+	pub fn ai_map_value(gs: &GameState, player: i32, other: i32, own_territory: bool) -> i32 {
 		let map = &gs.scenario.map;
 		let id = gs.players[player as usize].id;
 		let ours = bit(id);

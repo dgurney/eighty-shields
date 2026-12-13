@@ -2,25 +2,26 @@
 //! place and drawing (its picture, its text with a right-aligned part
 //! after '|'), and the radio list's paint and input.
 
+use crate::engine::auto_sound::event;
 use civ3_base::x86::checked_div;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::check_box::CheckBoxState;
 use crate::controls::button_input::draw_sprite;
 use crate::controls::list_box::list_box_id_at;
 use crate::controls::list_box::list_box_selected_id;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::list_box::ListBoxBase;
-use crate::radio_list::{RadioListChoice, RadioListState};
+use crate::radio_list::{RadioButtonChoice, RadioButtonState};
 use crate::state::UiCx;
 
 /// The control whose rows are drawn: a radio list's or a check box's
@@ -51,7 +52,7 @@ impl Choices {
 	}
 	fn images(self, cx: &UiCx<'_>) -> [Option<SpriteRef>; 3] {
 		match self {
-			Choices::Radio(id) => RadioListState::of(&cx.ui.windows, id).images,
+			Choices::Radio(id) => RadioButtonState::of(&cx.ui.windows, id).images,
 			Choices::Check(id) => CheckBoxState::of(&cx.ui.windows, id).images,
 		}
 	}
@@ -81,13 +82,13 @@ fn cursor_item(
 }
 
 /// The cursor's row's lines, which the radio list's measure keeps in its
-/// item (`unknown_8`): 0 without rows.
+/// item (`metadata`): 0 without rows.
 fn cursor_lines(cx: &UiCx<'_>, l: Choices) -> i32 {
-	cursor_item(cx, l).map_or(0, |item| cx.es.name_items[item].unknown_8 as i32)
+	cursor_item(cx, l).map_or(0, |item| cx.es.name_items[item].metadata as i32)
 }
 
 fn line_height(cx: &mut UiCx<'_>, l: Choices) -> i32 {
-	<Surface as SurfaceTextAlignment>::line_height(cx, l.surface()) as i32
+	<Buffer as SurfaceTextAlignment>::line_height(cx, l.surface()) as i32
 }
 
 /// The cursor's row's height: the rows', or its lines' where taller.
@@ -107,20 +108,20 @@ fn set_styles(cx: &mut UiCx<'_>, l: Choices) {
 		part.shadow_dy,
 		part.fonts,
 	);
-	let surface = &mut cx.ui.windows.part_mut::<Form>(l.id()).surface;
-	surface.set_style0(
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(l.id()).surface;
+	surface.set_text_color(
 		colors[0] as u32,
 		shadows[0] as u32,
 		dx[0] as u32,
 		dy[0] as u32,
 	);
-	surface.set_style_braces(
+	surface.set_text_color2(
 		colors[1] as u32,
 		shadows[1] as u32,
 		dx[1] as u32,
 		dy[1] as u32,
 	);
-	surface.set_style_brackets(
+	surface.set_text_color3(
 		colors[2] as u32,
 		shadows[2] as u32,
 		dx[2] as u32,
@@ -149,14 +150,14 @@ fn measure_images(cx: &mut UiCx<'_>, l: Choices) {
 		let indent = most_of_images(cx, l, false);
 		l.part_mut(cx).text_indent = indent;
 	}
-	let row_height = if l.part(cx).unknown_4c == -1 {
+	let row_height = if l.part(cx).fixed_row_height == -1 {
 		if has_images(cx, l) {
 			most_of_images(cx, l, true)
 		} else {
 			0
 		}
 	} else {
-		l.part(cx).unknown_4c
+		l.part(cx).fixed_row_height
 	};
 	l.part_mut(cx).row_height = row_height;
 }
@@ -173,7 +174,7 @@ fn widest_row(cx: &mut UiCx<'_>, l: Choices, mut each: impl FnMut(&mut UiCx<'_>,
 			None
 		};
 		let width =
-			<Surface as SurfaceTextMarkup>::text_width(cx, l.surface(), text.as_deref()) as i32;
+			<Buffer as SurfaceTextMarkup>::text_width(cx, l.surface(), text.as_deref()) as i32;
 		widest = widest.max(width);
 		each(cx, width);
 	}
@@ -187,7 +188,7 @@ fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) {
 	let p = l.part_mut(cx);
 	p.column_width = p.gap + p.text_indent + widest;
 	let row = p.row_height;
-	let baseline = <Surface as SurfaceTextAlignment>::baseline_height(cx, l.surface()) as i32;
+	let baseline = <Buffer as SurfaceTextAlignment>::baseline_height(cx, l.surface()) as i32;
 	let p = l.part_mut(cx);
 	p.row_height = row.max(baseline);
 	let margins = p.margin + p.margin;
@@ -256,12 +257,12 @@ fn parent_declines(cx: &mut UiCx<'_>, l: Choices, row: i32, at: RowPlace) -> (bo
 	let (px, py, column_width) = (p.x, p.y, p.column_width);
 	let parent = l.parent(cx).expect("a drawn control is in its parent");
 	list_box_id_at(cx, l.id(), row);
-	if dispatch::draw_control_row(cx, parent) != 0 {
+	if dispatch::on_dialog_item_back_draw(cx, parent) != 0 {
 		return (false, rect);
 	}
 	cx.with_surfaces(SurfaceAt::Form(parent), l.surface(), |calls, from, onto| {
 		from.copy_area(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+			civ3_engine::pcx::BufferOwner::es(calls),
 			Some(onto),
 			(px + at.x) as u32,
 			(py + at.y) as u32,
@@ -282,8 +283,8 @@ fn draw_picture(cx: &mut UiCx<'_>, l: Choices, sprite: SpriteRef, at: RowPlace, 
 }
 
 fn set_style0(cx: &mut UiCx<'_>, l: Choices, color: i32) {
-	let surface = &mut cx.ui.windows.part_mut::<Form>(l.id()).surface;
-	surface.set_style0(color as u32, -1i32 as u32, 2, 2);
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(l.id()).surface;
+	surface.set_text_color(color as u32, -1i32 as u32, 2, 2);
 }
 
 /// The cursor's row's text: left in the rectangle (wrapped where it has
@@ -291,14 +292,14 @@ fn set_style0(cx: &mut UiCx<'_>, l: Choices, color: i32) {
 fn draw_text(cx: &mut UiCx<'_>, l: Choices, rect: &mut UiRect) {
 	let item = cursor_item(cx, l);
 	let name = item.and_then(|item| cx.es.name_items[item].name.clone());
-	let one_line = item.is_some_and(|item| cx.es.name_items[item].unknown_8 == 1);
+	let one_line = item.is_some_and(|item| cx.es.name_items[item].metadata == 1);
 	let original = name.as_deref().map(civ3_base::text::cstr::view);
 	let bar = original.and_then(|text| text.iter().position(|&b| b == b'|'));
 	let text = original.map(|text| &text[..bar.unwrap_or(text.len())]);
 	let surface = l.surface();
 	if one_line {
 		if let Some(text) = text {
-			<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
+			<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
 				cx,
 				surface,
 				text,
@@ -307,13 +308,13 @@ fn draw_text(cx: &mut UiCx<'_>, l: Choices, rect: &mut UiRect) {
 			);
 		}
 	} else {
-		<Surface as SurfaceTextFlow>::draw_wrapped_text(cx, surface, text, rect, None, None);
+		<Buffer as SurfaceTextFlow>::draw_wrapped_text(cx, surface, text, rect, None, None);
 	}
 	let (Some(bar), Some(original)) = (bar, original) else {
 		return;
 	};
 	let after = &original[bar + 1..];
-	<Surface as SurfaceTextAlignment>::draw_text_right_in_rect(
+	<Buffer as SurfaceTextAlignment>::draw_text_right_in_rect(
 		cx,
 		surface,
 		after,
@@ -359,21 +360,21 @@ fn radio_tell_parent(cx: &mut UiCx<'_>, l: Choices) {
 		return;
 	}
 	if let Some(parent) = l.parent(cx) {
-		dispatch::invoke_button(cx, parent, -1);
+		dispatch::on_button_clicked(cx, parent, -1);
 	}
 }
 
 fn dispatch_to_parent(cx: &mut UiCx<'_>, l: Choices) {
-	cx.ui.ui_defaults.handling = l.parent(cx);
+	cx.ui.window_system.event_window = l.parent(cx);
 }
 
 fn set_sprite_scale(cx: &mut UiCx<'_>) {
 	if cx.es.jgl.is_some() {
-		Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+		JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}
 }
 
-impl RadioListState {
+impl RadioButtonState {
 	/// (0x0061c9b0) Its rows measured: their pictures, their columns (as
 	/// many as its most rows a column takes asks), each row's lines in its
 	/// column's width, then its size: 7 without rows.
@@ -401,7 +402,7 @@ impl RadioListState {
 		};
 		let widest = widest_row(cx, l, |cx, w| {
 			let item = cursor_item(cx, l).expect("a row measured has its item");
-			cx.es.name_items[item].unknown_8 = (checked_div(w, width, FUNCTION) + 1) as u32;
+			cx.es.name_items[item].metadata = (checked_div(w, width, FUNCTION) + 1) as u32;
 		});
 		measure_size(cx, l, widest);
 		0
@@ -421,7 +422,7 @@ impl RadioListState {
 		let Some(at) = place_row(cx, l, row) else {
 			return;
 		};
-		let state = RadioListState::of(&cx.ui.windows, id);
+		let state = RadioButtonState::of(&cx.ui.windows, id);
 		let (images, chosen_color, hover_color) =
 			(state.images, state.chosen_color, state.hover_color);
 		let (declined, mut rect) = parent_declines(cx, l, row, at);
@@ -442,8 +443,8 @@ impl RadioListState {
 		let focus = l.part(cx).focus_color;
 		if focus != -1 && chosen {
 			rect.left -= 2;
-			let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-			surface.draw_dotted_frame_rect(cx.es, Some(&rect), focus as u32);
+			let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+			surface.dotted_box_rect(cx.es, Some(&rect), focus as u32);
 		}
 	}
 }
@@ -451,7 +452,7 @@ impl RadioListState {
 impl CheckBoxState {
 	/// (0x0061e390) Its rows measured: in the list part's styles, their
 	/// pictures, one column of all of them, then its size: 7 without rows.
-	pub fn measure(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn calculate_dimensions(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let l = Choices::Check(id);
 		if l.part(cx).rows.list.count == 0 {
 			return 7;
@@ -468,7 +469,7 @@ impl CheckBoxState {
 	/// (0x0061e6e0) Row `row` drawn, checked or not: its picture (hovered,
 	/// checked or not) where its parent leaves it, then its text below the
 	/// font's descent.
-	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32, checked: bool) {
+	pub fn draw_item(cx: &mut UiCx<'_>, id: WindowId, row: i32, checked: bool) {
 		let l = Choices::Check(id);
 		if l.parent(cx).is_none() {
 			return;
@@ -489,7 +490,8 @@ impl CheckBoxState {
 			};
 			draw_picture(cx, l, sprite, at, &rect);
 		}
-		let font = cx.ui.windows.part::<Form>(id).surface.fonts[0].expect("the check box's font");
+		let font =
+			cx.ui.windows.part::<GraphicWindow>(id).surface.fonts[0].expect("the check box's font");
 		rect.top += cx.es.fonts[font].descent;
 		rect.left += l.part(cx).text_indent;
 		draw_text(cx, l, &mut rect);
@@ -505,14 +507,14 @@ pub fn radio_list_paint(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let Some(parent) = l.parent(cx) else {
 		return 0;
 	};
-	if dispatch::draw_control_background(cx, parent) == 0 {
+	if dispatch::on_dialog_back_draw(cx, parent) == 0 {
 		let height = surface_height(cx, l.surface());
 		let width = surface_width(cx, l.surface());
 		let p = l.part(cx);
 		let (x, y) = (p.x as u32, p.y as u32);
 		cx.with_surfaces(SurfaceAt::Form(parent), l.surface(), |calls, from, onto| {
 			from.copy_area(
-				civ3_engine::pcx::SurfaceOwner::es(calls),
+				civ3_engine::pcx::BufferOwner::es(calls),
 				Some(onto),
 				x,
 				y,
@@ -526,10 +528,10 @@ pub fn radio_list_paint(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let mut row = 0;
 	while row < l.part(cx).rows.list.count {
 		let chosen = l.part(cx).selected == row;
-		RadioListState::draw_radio_row(cx, id, row, chosen);
+		RadioButtonState::draw_radio_row(cx, id, row, chosen);
 		row += 1;
 	}
-	Form::blit(cx, id)
+	GraphicWindow::blit(cx, id)
 }
 
 /// (0x0061d440) A press: on the chosen row its choice told (its callback
@@ -544,13 +546,13 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let row = radio_row_under(cx, l, x);
 	let selected = l.part(cx).selected;
 	if selected == row {
-		if let Some(callback) = RadioListState::of(&cx.ui.windows, id).on_choice {
+		if let Some(callback) = RadioButtonState::of(&cx.ui.windows, id).on_choice {
 			let chosen = list_box_selected_id(cx, id);
 			match callback {
-				RadioListChoice::PopupAnswerChoice => {
+				RadioButtonChoice::PopupAnswerChoice => {
 					crate::popup::popup_setters::popup_answer_choice(cx);
 				}
-				RadioListChoice::EraSplashAnswer => {
+				RadioButtonChoice::EraSplashAnswer => {
 					crate::screens::era_splash::era_splash_answer(cx, chosen);
 				}
 			}
@@ -558,13 +560,13 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		radio_tell_parent(cx, l);
 		return;
 	}
-	RadioListState::draw_radio_row(cx, id, selected, false);
+	RadioButtonState::draw_radio_row(cx, id, selected, false);
 	l.part_mut(cx).selected = row;
-	RadioListState::draw_radio_row(cx, id, row, true);
+	RadioButtonState::draw_radio_row(cx, id, row, true);
 	let p = l.part_mut(cx);
 	p.hovered_row = -1;
-	p.unknown_f8 = -1;
-	Form::blit(cx, id);
+	p.last_hovered_row = -1;
+	GraphicWindow::blit(cx, id);
 	radio_tell_parent(cx, l);
 }
 
@@ -600,14 +602,14 @@ pub fn radio_list_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		_ => return 0,
 	}
 	p.hovered_row = -1;
-	p.unknown_f8 = -1;
+	p.last_hovered_row = -1;
 	if hover != -1 {
-		RadioListState::draw_radio_row(cx, id, hover, false);
+		RadioButtonState::draw_radio_row(cx, id, hover, false);
 	}
-	RadioListState::draw_radio_row(cx, id, old, false);
+	RadioButtonState::draw_radio_row(cx, id, old, false);
 	let selected = l.part(cx).selected;
-	RadioListState::draw_radio_row(cx, id, selected, true);
-	Form::blit(cx, id);
+	RadioButtonState::draw_radio_row(cx, id, selected, true);
+	GraphicWindow::blit(cx, id);
 	1
 }
 
@@ -620,22 +622,22 @@ pub fn radio_list_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) ->
 		return 0;
 	}
 	let row = radio_row_under(cx, l, x);
-	let _sound = RadioListState::of(&cx.ui.windows, id).sound;
+	let _sound = RadioButtonState::of(&cx.ui.windows, id).sound;
 	let p = l.part_mut(cx);
 	if row == p.selected {
 		if p.hovered_row == -1 {
 			return 0;
 		}
 		p.hovered_row = -1;
-		p.unknown_f8 = row;
+		p.last_hovered_row = row;
 	} else {
 		p.hovered_row = row;
-		if row != p.unknown_f8 {
-			if let Some(hook) = cx.ui.windows.window(id).event_hooks[14] {
+		if row != p.last_hovered_row {
+			if let Some(hook) = cx.ui.windows.window(id).event_hooks[event::MOUSE_OVER] {
 				SoundProxy::play(cx.es, hook);
 			}
-			l.part_mut(cx).unknown_f8 = row;
+			l.part_mut(cx).last_hovered_row = row;
 		}
 	}
-	dispatch::refresh(cx, id)
+	dispatch::redraw(cx, id)
 }

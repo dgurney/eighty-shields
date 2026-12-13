@@ -128,7 +128,7 @@ impl Citizen {
 
 impl City {
 	/// Its citizens that resist, of a race or of any (-1).
-	pub fn resisting_citizens(gs: &GameState, city: CityRef, race: i32) -> i32 {
+	pub fn num_resisters(gs: &GameState, city: CityRef, race: i32) -> i32 {
 		count_if(gs, city, |z| {
 			z.status != 0 && (race == -1 || z.race == race)
 		})
@@ -145,14 +145,14 @@ impl City {
 	}
 
 	/// Its specialists of a CTZN record.
-	pub fn specialists_of(gs: &GameState, city: CityRef, worker_type: i32) -> i32 {
+	pub fn num_specialists_of_type(gs: &GameState, city: CityRef, worker_type: i32) -> i32 {
 		let default = gs.scenario.default_citizen;
 		count_if(gs, city, |z| {
 			z.worker_type != default && z.worker_type == worker_type
 		})
 	}
 
-	/// Its citizens in a mood (Citizen's moods).
+	/// City::getNumMoodyCitizens compares the mood even for specialists and resistors.
 	pub fn citizens_in_mood(gs: &GameState, city: CityRef, mood: i32) -> i32 {
 		count_if(gs, city, |z| z.mood == mood)
 	}
@@ -167,7 +167,7 @@ impl City {
 
 	/// The citizen that works the city's tile `tile` (an index of its 21),
 	/// one of its workers that are no specialists, or none.
-	pub fn worker_of_tile(gs: &GameState, city: CityRef, tile: u32) -> Option<CitizenRef> {
+	pub fn citizen_on_working_tile(gs: &GameState, city: CityRef, tile: u32) -> Option<CitizenRef> {
 		let zs = &gs.cities[city].citizens;
 		(0..=zs.last).filter_map(|i| zs.object(i)).find(|&z| {
 			let c = &gs.citizens[z];

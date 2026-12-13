@@ -3,7 +3,7 @@
 //! objects' release and the file window's title.
 
 use crate::files::{text_open, text_read_line};
-use crate::pcx::Surface;
+use crate::pcx::Buffer;
 use crate::state::EngineState;
 use crate::timer::Statics;
 
@@ -23,7 +23,7 @@ pub fn sprite_temporary_initialize(es: &mut EngineState) {
 /// The scratch surface (`EngineState::sprite_temporary_surface`)
 /// constructed in its place.
 pub fn sprite_temporary_construct(es: &mut EngineState) {
-	let surface = Surface::new(&mut Statics(es));
+	let surface = Buffer::new(&mut Statics(es));
 	*es.sprite_temporary_surface = surface;
 }
 
@@ -47,8 +47,8 @@ pub fn unread_dword_initialize(es: &mut EngineState) {
 	es.unread_dword = 0;
 }
 
-/// The screen's pixel format, which Sprite::create_screen passes to jgl.
-/// Nothing writes it, and Sprite::create_screen only reads through that
+/// The screen's pixel format, which Sprite::create_blank passes to jgl.
+/// Nothing writes it, and Sprite::create_blank only reads through that
 /// pointer (0x005f8c1d), so it keeps the loader's 0.
 pub fn screen_pixel_format(es: &EngineState) -> &u32 {
 	&es.screen_bits

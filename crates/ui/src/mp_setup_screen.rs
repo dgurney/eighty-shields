@@ -1,42 +1,42 @@
 //! The network game's setup screen (the global mp_session, "MULTIPLAYER
 //! SETUP"), on which the players of a network, hotseat or e-mail game
 //! choose the game's settings, their slots, civilizations and rules before
-//! Launch, and send each other messages, and its pickers (`MpSetupSlot`);
+//! Launch, and send each other messages, and its pickers (`NetSetupComboBox`);
 //! its life, its run from the main menu, its drawing, its input and its
 //! checks before Launch (`mp::mp_setup_*`); and the in-game screen that a
 //! network game's start runs (`mp::mp_setup_start::mp_setup_screen`).
 
 use civ3_base::{Fields, FixedString};
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_game::state::HeapArray;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::picker::{HeldPicker, PickerClass, PickerRef};
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::picker::{ComboBoxClass, ComboBoxRef, HeldComboBox};
 use crate::scroll_bar::ScrollBar;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::MpSetupSlot` (constructor 0x004961e0, vtable mp_setup_slot_vtable,
+/// `NetSetupComboBox` (constructor 0x004961e0, vtable net_setup_combo_box_vtable,
 /// 0x006676b0), 0x34c0 bytes: a picker of the screen, with its id, by which
 /// the screen's choice handler (slot 8, 0x00484dc0) and its open (slot 0,
 /// 0x00484a00) tell the pickers apart. Its fields lie past the picker's
 /// base.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct MpSetupSlot {
+pub struct NetSetupComboBox {
 	/// 0x34bc, 0 from the constructor
 	#[layout(offset = 0x34bc)]
 	pub id: i32,
 }
 
-impl MpSetupSlot {
+impl NetSetupComboBox {
 	pub const SIZE: u32 = 0x34c0;
 
-	// MpSetupSlot::Id: the game's settings in the screen's left column (0
+	// NetSetupComboBox::Id: the game's settings in the screen's left column (0
 	// to 10), the players' slots (11 to 18) and their civilizations (19 to
 	// 26).
 	pub const GAME_TYPE: i32 = 0;
@@ -54,58 +54,57 @@ impl MpSetupSlot {
 	pub const FIRST_CIV: i32 = 19;
 
 	/// The id of a picker of this class.
-	pub fn id_of(windows: &Windows, picker: PickerRef) -> i32 {
+	pub fn id_of(windows: &Windows, picker: ComboBoxRef) -> i32 {
 		match &windows.pickers[picker].class {
-			PickerClass::MpSetupSlot(slot) => slot.id,
+			ComboBoxClass::NetSetupComboBox(slot) => slot.id,
 			_ => unreachable!("a setup screen's picker"),
 		}
 	}
 
-	pub fn set_id(windows: &mut Windows, picker: PickerRef, id: i32) {
+	pub fn set_id(windows: &mut Windows, picker: ComboBoxRef, id: i32) {
 		match &mut windows.pickers[picker].class {
-			PickerClass::MpSetupSlot(slot) => slot.id = id,
+			ComboBoxClass::NetSetupComboBox(slot) => slot.id = id,
 			_ => unreachable!("a setup screen's picker"),
 		}
 	}
 }
 
-/// `civ3::MpSession` (constructor 0x00496010, vtables mp_session_vtable,
-/// 0x00667540, and its surface's mp_session_surface_vtable, 0x00667528),
+/// `NetSetupWin` (constructor 0x00496010, vtables net_setup_window_vtable,
+/// 0x00667540, and its surface's net_setup_window_surface_vtable, 0x00667528),
 /// 0x73fc8 bytes, as far as its code reads it. Its ring of messages is on
 /// the heap, as large as the original's array.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MpSession {
+pub struct NetSetupWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x00574, the Game Limits button's images, from the Civilopedia's
 	/// description box
 	#[hash(skip)]
 	pub limits_sprites: [Held<Sprite>; 3],
 	/// 0x005f8, "Game Limits"
 	#[hash(skip)]
-	pub limits_button: Embedded<Button>,
-	/// 0x00ccc, the game's mode as the game mode's picker last chose it
-	/// [guess: a scenario's, a loaded game's, or a new one's]
+	pub limits_button: Embedded<FlatButton>,
+	/// 0x00ccc, the game loads from a save
 	pub from_save: u8,
-	/// 0x00ccd, 1 from the set-up
-	pub unknown_ccd: u8,
+	/// 0x00ccd, allows world generation settings even if a map section is loaded
+	pub use_random_map: u8,
 	/// 0x00cce, whether the main menu joins a session by its name
 	/// (mp_session_name) rather than hosts one: the set-up joins it, and
 	/// shows its popup where that fails (mp_session_joining)
 	pub session_joining: u8,
 	/// 0x00ccf
 	pub sends_scenario: u8,
-	/// 0x00cd0, the game's settings (`MpSetupSlot`'s ids 0 to 10)
+	/// 0x00cd0, the game's settings (`NetSetupComboBox`'s ids 0 to 10)
 	#[hash(skip)]
-	pub settings: [HeldPicker<MpSetupSlot>; 11],
+	pub settings: [HeldComboBox<NetSetupComboBox>; 11],
 	/// 0x25110, whether this machine hosts the session, as the run found it
 	/// (mp_host's is_host, 0x0047b550)
 	pub hosting: u8,
 	pub pad_25111: [u8; 3],
 	/// 0x25114, the X
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x257e8, art\Multiplayer\x_setup background.pcx
 	#[hash(skip)]
 	pub background: Held<Sprite>,
@@ -116,27 +115,26 @@ pub struct MpSession {
 	pub ready_sprites: [Held<Sprite>; 3],
 	/// 0x25898
 	#[hash(skip)]
-	pub unknown_sprites_25898: [Held<Sprite>; 3],
+	pub ready_mark_sprites: [Held<Sprite>; 3],
 	/// 0x2591c
 	#[hash(skip)]
-	pub unknown_sprites_2591c: [Held<Sprite>; 3],
-	/// 0x259a0 [what: not known], which only its constructor and destructor
-	/// touch
+	pub player_number_sprites: [Held<Sprite>; 3],
+	/// 0x259a0, constructed and destroyed without ever being drawn
 	#[hash(skip)]
-	pub surface: Surface,
+	pub unused_buffer: Buffer,
 	/// 0x25c58, the players' ready buttons, one a slot; the host's seven,
 	/// the second to the eighth, are made where this machine hosts
 	#[hash(skip)]
-	pub ready_buttons: [Embedded<Button>; 8],
-	/// 0x292f8, the players' civilizations (`MpSetupSlot::first_civ` on)
+	pub ready_buttons: [Embedded<FlatButton>; 8],
+	/// 0x292f8, the players' civilizations (`NetSetupComboBox::first_civ` on)
 	#[hash(skip)]
-	pub civs: [HeldPicker<MpSetupSlot>; 8],
-	/// 0x438f8, the players' slots (`MpSetupSlot::FIRST_PLAYER` on)
+	pub civs: [HeldComboBox<NetSetupComboBox>; 8],
+	/// 0x438f8, the players' slots (`NetSetupComboBox::FIRST_PLAYER` on)
 	#[hash(skip)]
-	pub players: [HeldPicker<MpSetupSlot>; 8],
+	pub players: [HeldComboBox<NetSetupComboBox>; 8],
 	/// 0x5def8, the line the player types a message in
 	#[hash(skip)]
-	pub chat_field: Embedded<TextField>,
+	pub chat_field: Embedded<EditBox>,
 	/// 0x5f89c, the messages' scroll bar
 	#[hash(skip)]
 	pub messages_bar: Embedded<ScrollBar>,
@@ -146,27 +144,24 @@ pub struct MpSession {
 	/// 0x6201c, where the screen marks the local player's row [guess],
 	/// made by the run for the local machine's slot
 	pub own_row: UiRect,
-	/// 0x6202c, the screen's spots, as the set-up places them [what: each
-	/// one's]
-	pub unknown_rects: [UiRect; 5],
+	/// 0x6202c, the buttons, scrollable panels, and editable game name
+	pub hit_boxes: [UiRect; 5],
 	/// 0x6207c, the strip left of each slot's row (x 370 to 392), where a
 	/// loaded game's or a scenario's player numbers are drawn
-	/// (`MpSession::draw_numbers`) and whose clicks change a Computer's or a
-	/// person's number (`MpSession::left_up`, `on_right_up`)
+	/// (`NetSetupWindow::draw_player_numbers`) and whose clicks change a Computer's or a
+	/// person's number (`NetSetupWindow::left_up`, `on_right_up`)
 	pub number_spots: [UiRect; 8],
 	/// 0x620fc, the run's result: 0 left, 1 started, 2 to 5 kicked,
 	/// cancelled, full and a bad version (`screens::front_end`)
 	pub result: i32,
-	/// 0x62100, hovers [guess: the local row's mark (62100), the two
-	/// buttons' texts in the frame (62101, 62102), the local player's
-	/// number (62103)], cleared by the set-up
-	pub unknown_62100: u8,
+	/// 0x62100, the pointer is over the local player's ready mark
+	pub ready_hovered: u8,
 	/// 0x62101
-	pub unknown_62101: u8,
+	pub launch_hovered: u8,
 	/// 0x62102
-	pub unknown_62102: u8,
+	pub leader_name_hovered: u8,
 	/// 0x62103
-	pub unknown_62103: u8,
+	pub own_number_hovered: u8,
 	/// 0x62104, by slot (1 to 8), cleared by the set-up
 	pub owes_files: [u8; 9],
 	/// 0x6210d
@@ -174,7 +169,7 @@ pub struct MpSession {
 	/// 0x6210e
 	pub setup_changed: u8,
 	/// 0x6210f
-	pub unknown_6210f: u8,
+	pub session_name_hovered: u8,
 	/// 0x62110, whether the screen changed since it was last drawn: the
 	/// hovers, the scroll bars, a message's lines counted [guess: which its
 	/// poll redraws it for]
@@ -211,17 +206,17 @@ pub struct MpSession {
 	/// 0x73f38
 	pub messages_scroll: i32,
 	/// 0x73f3c, -1 from the set-up
-	pub unknown_73f3c: i32,
+	pub open_picker_id: i32,
 	/// 0x73f40, the rules' scroll bar's place
 	pub rules_scroll: i32,
 	/// 0x73f44, -1 from the set-up
-	pub unknown_73f44: i32,
+	pub hovered_rule: i32,
 	/// 0x73f48, -1 from the set-up
 	pub countdown_began: i32,
 	/// 0x73f4c
 	pub last_poll: i32,
 	/// 0x73f50, -1 from the set-up
-	pub unknown_73f50: i32,
+	pub hovered_number_row: i32,
 	/// 0x73f54, -1 from the set-up
 	pub countdown_seconds: i32,
 	/// 0x73f58, by slot, 1 from the set-up
@@ -242,13 +237,14 @@ pub struct MpSession {
 	/// 0x73fa8, the critical section that the main menu initializes while
 	/// the session sets up, whose bytes nothing reads
 	pub lock: [u8; 0x18],
-	/// 0x73fc0, 0 where the game mode's handler changes the mode
-	pub unknown_73fc0: i32,
-	/// 0x73fc4
-	pub unknown_73fc4: i32,
+	/// 0x73fc0, cleared by NetSetupWin::InitializeScenarioData and on
+	/// mode changes. The setup code never tests it.
+	pub unused_scenario_state: i32,
+	/// 0x73fc4, untouched through the end of NetSetupWin.
+	pub reserved_tail: i32,
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	pub const SIZE: u32 = 0x73fc8;
 
 	pub const LOG_BLACK: u32 = 0x80000000;
@@ -257,14 +253,21 @@ impl MpSession {
 	/// Its rows: the eight slots, 0x23 pixels apart.
 	pub const ROW_HEIGHT: i32 = 0x23;
 
+	// Indices into hit_boxes in the order of the setup screen's layout table.
+	pub const LEADER_NAME_BOX: usize = 0;
+	pub const LAUNCH_BOX: usize = 1;
+	pub const RULES_BOX: usize = 2;
+	pub const MESSAGES_BOX: usize = 3;
+	pub const SESSION_NAME_BOX: usize = 4;
+
 	/// The number spot `k`: the eight of `number_spots`, and past them, as
 	/// the original's reads of a ninth and on run, the rectangles that the
 	/// screen's following fields make (the run's result, the hovers,
 	/// `owes_files` and on); -1 is the rectangle before them, the last of
-	/// `unknown_rects`.
+	/// `hit_boxes`.
 	pub fn number_spot(&self, k: i32) -> UiRect {
 		if k == -1 {
-			return self.unknown_rects[4];
+			return self.hit_boxes[Self::SESSION_NAME_BOX];
 		}
 		if (0..8).contains(&k) {
 			return self.number_spots[k as usize];
@@ -293,16 +296,16 @@ impl MpSession {
 		let mut bytes = Vec::with_capacity(0x29 + 2 * 0x104);
 		bytes.extend_from_slice(&self.result.to_le_bytes());
 		bytes.extend_from_slice(&[
-			self.unknown_62100,
-			self.unknown_62101,
-			self.unknown_62102,
-			self.unknown_62103,
+			self.ready_hovered,
+			self.launch_hovered,
+			self.leader_name_hovered,
+			self.own_number_hovered,
 		]);
 		bytes.extend_from_slice(&self.owes_files);
 		bytes.extend_from_slice(&[
 			self.counting_down,
 			self.setup_changed,
-			self.unknown_6210f,
+			self.session_name_hovered,
 			self.redraw,
 			self.leaving,
 			self.custom_rules,
@@ -329,7 +332,7 @@ impl MpSession {
 	}
 
 	/// Mouse input starts one rectangle before the number spots, so slot
-	/// zero uses the preceding rectangle (the last of `unknown_rects`, which
+	/// zero uses the preceding rectangle (the last of `hit_boxes`, which
 	/// the number spots follow) and slot one uses the first number spot.
 	pub fn local_number_spot(&self, slot: i32) -> UiRect {
 		self.number_spot(slot - 1)
@@ -360,8 +363,8 @@ impl MpSession {
 	}
 
 	/// The timer setting is the third picker (original offset 0x7650).
-	pub fn speed_picker(&self) -> PickerRef {
-		self.settings[MpSetupSlot::TURN_TIMER as usize].picker
+	pub fn speed_picker(&self) -> ComboBoxRef {
+		self.settings[NetSetupComboBox::TURN_TIMER as usize].picker
 	}
 
 	/// The ready button of `slot` (1 to 8).
@@ -371,7 +374,7 @@ impl MpSession {
 
 	/// Its pickers, the settings, the civilizations and the players', in the
 	/// order the constructor makes them.
-	pub fn pickers(&self) -> Vec<PickerRef> {
+	pub fn pickers(&self) -> Vec<ComboBoxRef> {
 		self.settings
 			.iter()
 			.chain(&self.civs)
@@ -386,8 +389,8 @@ impl MpSession {
 			.iter()
 			.chain(std::iter::once(&self.background))
 			.chain(&self.ready_sprites)
-			.chain(&self.unknown_sprites_25898)
-			.chain(&self.unknown_sprites_2591c)
+			.chain(&self.ready_mark_sprites)
+			.chain(&self.player_number_sprites)
 	}
 }
 
@@ -395,26 +398,26 @@ fn held_sprites<const N: usize>(es: &mut EngineState) -> [Held<Sprite>; N] {
 	std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default())))
 }
 
-fn slot(windows: &mut Windows, es: &mut EngineState) -> HeldPicker<MpSetupSlot> {
-	HeldPicker::new(windows.make_picker(es, PickerClass::MpSetupSlot(Box::default())))
+fn slot(windows: &mut Windows, es: &mut EngineState) -> HeldComboBox<NetSetupComboBox> {
+	HeldComboBox::new(windows.make_picker(es, ComboBoxClass::NetSetupComboBox(Box::default())))
 }
 
-impl WindowClass for MpSession {
-	const CLASS: ClassId = ClassId::MpSession;
+impl WindowClass for NetSetupWindow {
+	const CLASS: ClassId = ClassId::NetSetupWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
+		let form = GraphicWindow::zeroed(windows, es);
 		let limits_sprites = held_sprites(es);
-		let limits_button = windows.make::<Button>(es);
+		let limits_button = windows.make::<FlatButton>(es);
 		let settings = std::array::from_fn(|_| slot(windows, es));
-		let close_button = windows.make::<Button>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let background = Held(es.sprites.insert(Sprite::default()));
 		let ready_sprites = held_sprites(es);
-		let unknown_sprites_25898 = held_sprites(es);
-		let unknown_sprites_2591c = held_sprites(es);
-		let ready_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
+		let ready_mark_sprites = held_sprites(es);
+		let player_number_sprites = held_sprites(es);
+		let ready_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
 		let civs = std::array::from_fn(|_| slot(windows, es));
 		let players = std::array::from_fn(|_| slot(windows, es));
-		let chat_field = windows.make::<TextField>(es);
+		let chat_field = windows.make::<EditBox>(es);
 		let messages_bar = windows.make::<ScrollBar>(es);
 		let rules_bar = windows.make::<ScrollBar>(es);
 		Self {
@@ -422,7 +425,7 @@ impl WindowClass for MpSession {
 			limits_sprites,
 			limits_button,
 			from_save: 0,
-			unknown_ccd: 0,
+			use_random_map: 0,
 			session_joining: 0,
 			sends_scenario: 0,
 			settings,
@@ -431,9 +434,9 @@ impl WindowClass for MpSession {
 			close_button,
 			background,
 			ready_sprites,
-			unknown_sprites_25898,
-			unknown_sprites_2591c,
-			surface: Surface::default(),
+			ready_mark_sprites,
+			player_number_sprites,
+			unused_buffer: Buffer::default(),
 			ready_buttons,
 			civs,
 			players,
@@ -441,17 +444,17 @@ impl WindowClass for MpSession {
 			messages_bar,
 			rules_bar,
 			own_row: UiRect::default(),
-			unknown_rects: [UiRect::default(); 5],
+			hit_boxes: [UiRect::default(); 5],
 			number_spots: [UiRect::default(); 8],
 			result: 0,
-			unknown_62100: 0,
-			unknown_62101: 0,
-			unknown_62102: 0,
-			unknown_62103: 0,
+			ready_hovered: 0,
+			launch_hovered: 0,
+			leader_name_hovered: 0,
+			own_number_hovered: 0,
 			owes_files: [0; 9],
 			counting_down: 0,
 			setup_changed: 0,
-			unknown_6210f: 0,
+			session_name_hovered: 0,
 			redraw: 0,
 			leaving: 0,
 			custom_rules: 0,
@@ -467,12 +470,12 @@ impl WindowClass for MpSession {
 			first_message: 0,
 			last_message: 0,
 			messages_scroll: 0,
-			unknown_73f3c: 0,
+			open_picker_id: 0,
 			rules_scroll: 0,
-			unknown_73f44: 0,
+			hovered_rule: 0,
 			countdown_began: 0,
 			last_poll: 0,
-			unknown_73f50: 0,
+			hovered_number_row: 0,
 			countdown_seconds: 0,
 			owes_record: [0; 9],
 			pad_73f61: [0; 3],
@@ -484,8 +487,8 @@ impl WindowClass for MpSession {
 			ready: [0; 9],
 			pad_73fa5: [0; 3],
 			lock: [0; 0x18],
-			unknown_73fc0: 0,
-			unknown_73fc4: 0,
+			unused_scenario_state: 0,
+			reserved_tail: 0,
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {

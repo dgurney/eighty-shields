@@ -8,7 +8,7 @@ use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use crate::biq::building::Building;
 use crate::city::{City, CityRef};
 use crate::interface::{Popup, PopupEnd, PopupKind};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{Cx, GameState, find_city, scenario};
 
 const STR_CONFIRMSWITCH: &[u8] = b"CONFIRMSWITCH";
@@ -73,7 +73,7 @@ impl City {
 			if !City::can_build_unit(cx.gs, city, id, true, false) {
 				return false;
 			}
-			let cost = |gs: &mut GameState| Player::unit_cost(gs, owner, id, false);
+			let cost = |gs: &mut GameState| Leader::unit_cost(gs, owner, id, false);
 			if toward(cx.gs, city) <= cost(cx.gs) {
 				return true;
 			}
@@ -84,7 +84,7 @@ impl City {
 			if !City::can_build_improvement(cx.gs, city, id, true) {
 				return false;
 			}
-			let cost = |gs: &mut GameState| Player::improvement_cost(gs, owner, id, false);
+			let cost = |gs: &mut GameState| Leader::improvement_cost(gs, owner, id, false);
 			if toward(cx.gs, city) <= cost(cx.gs) {
 				return true;
 			}
@@ -97,7 +97,7 @@ impl City {
 	/// The popup of (type, id) done and the choice of what the city builds
 	/// next (0x004b8740), which the city takes as the person leaves it;
 	/// closed by OK, the map zooms to the city.
-	pub fn show_production_done(cx: &mut Cx<'_>, city: CityRef, r#type: i32, id: i32) {
+	pub fn show_production_popup(cx: &mut Cx<'_>, city: CityRef, r#type: i32, id: i32) {
 		let choice = cx.ui.choose_build(cx.gs, cx.es, city, r#type, id);
 		City::set_production(cx, city, choice.r#type, choice.id, 1);
 		if choice.answer == 0 {
@@ -107,7 +107,7 @@ impl City {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// After a wonder: without a golden age begun, one begun where each trait
 	/// of its civilization has a great wonder of its kind in one of its
 	/// cities.
@@ -120,7 +120,7 @@ impl Player {
 		let civ = scenario::civilization(gs, p.race);
 		let (mut traits, mut met) = (0, 0);
 		for t in 0..TRAIT_COUNT {
-			if !civ.has_trait(t as i32) {
+			if !civ.has_civ_bonus(t as i32) {
 				continue;
 			}
 			traits += 1;
@@ -130,7 +130,7 @@ impl Player {
 				if kinds & Building::WONDER != Building::WONDER {
 					continue;
 				}
-				let Some(city) = find_city(gs, gs.game.wonder_city(b)) else {
+				let Some(city) = find_city(gs, gs.game.wonder_location(b)) else {
 					continue;
 				};
 				if u32::from(gs.cities[city].owner) != p.id as u32 {
@@ -143,7 +143,7 @@ impl Player {
 			}
 		}
 		if met == traits {
-			Player::start_golden_age(cx, player);
+			Leader::trigger_golden_age(cx, player);
 		}
 	}
 }

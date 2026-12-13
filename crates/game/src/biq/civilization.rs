@@ -1,9 +1,9 @@
 //! A scenario's RACE record, a civilization: a class with a vtable, laid out
 //! flat, whose fields are as in the BIQ file from the length on (0x10), but
 //! for the three lists of names, which it allocates. The scenario's array
-//! holds the class (globals::civilization_vtable); its section's reader
+//! holds the class (globals::game_race_vtable); its section's reader
 //! reads each record into one of the base class
-//! (globals::civilization_base_vtable) and assigns it. The base and the
+//! (globals::race_vtable) and assigns it. The base and the
 //! class are one type, told apart by `vtable`; the base's versions of the
 //! methods the class overrides are `base_` methods.
 
@@ -34,7 +34,7 @@ pub struct LeaderName {
 }
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Civilization {
+pub struct GameRace {
 	pub vtable: Vtable,
 	/// 0x004, `city_names` is not this record's to free
 	pub city_names_borrowed: u32,
@@ -90,7 +90,7 @@ pub struct Civilization {
 	pub unique_colour: i32,
 	/// 0x938, or -1; read as one field
 	pub free_techs: [i32; 4],
-	/// 0x948, a bit per trait, as Civilization::has_trait_slot takes them
+	/// 0x948, a bit per trait, as GameRace::has_civ_bonus takes them
 	pub traits: u32,
 	/// 0x94c
 	pub governor_settings: u32,
@@ -117,7 +117,7 @@ pub struct Civilization {
 
 /// The lists of names after the record's other fields, as many as their
 /// counts.
-impl Visit for Civilization {
+impl Visit for GameRace {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array(
@@ -138,16 +138,16 @@ impl Visit for Civilization {
 	}
 }
 
-impl Civilization {
+impl GameRace {
 	pub const TAG: u32 = fourcc(b"RACE");
 
 	// The vtable's slots (thiscall). The base class has the first eight, the
 	// scenario's class all nine; its name getters also set the grammar's
-	// gender and plurality for the text that follows [guess].
+	// gender and plurality for the text that follows.
 	/// (trait) -> 0 or 1, its bit of traits
-	pub const HAS_TRAIT_SLOT: u32 = 0x00;
+	pub const HAS_CIV_BONUS_SLOT: u32 = 0x00;
 	/// () -> traits
-	pub const GET_TRAITS_SLOT: u32 = 0x04;
+	pub const GET_CIV_BONUS_SLOT: u32 = 0x04;
 	/// () -> &adjective
 	pub const GET_ADJECTIVE_SLOT: u32 = 0x08;
 	/// () -> &name
@@ -162,12 +162,18 @@ impl Civilization {
 	pub const GET_FREE_TECH_SLOT: u32 = 0x1c;
 	/// () -> aggression adjusted by the game's difficulty and aggression
 	/// setting, -2 to 2
-	pub const EFFECTIVE_AGGRESSION_SLOT: u32 = 0x20;
+	pub const GET_AGGRESSION_LEVEL_SLOT: u32 = 0x20;
 	pub const BASE_SLOT_COUNT: u32 = 8;
 	pub const SLOT_COUNT: u32 = 9;
-	/// The trait that has_trait takes for seafaring civilizations, whose sea
-	/// units have a move more (C3X's bit 7, RBF_Seafaring).
-	pub const SEAFARING: u32 = 7;
+	// CivBonusTypes uses the same order as the trait names in Labels.txt.
+	pub const MILITARISTIC: i32 = 0;
+	pub const COMMERCIAL: i32 = 1;
+	pub const EXPANSIONIST: i32 = 2;
+	pub const SCIENTIFIC: i32 = 3;
+	pub const RELIGIOUS: i32 = 4;
+	pub const INDUSTRIOUS: i32 = 5;
+	pub const AGRICULTURAL: i32 = 6;
+	pub const SEAFARING: i32 = 7;
 
 	/// The format the reader converts a record of 0 to: such a record kept
 	/// the flavours in bits 8 to 14 of traits, which it moves to 0 to 6.
@@ -184,7 +190,7 @@ impl Civilization {
 	/// local and the zeroed heap leave them).
 	pub fn new_base() -> Self {
 		Self {
-			vtable: vtable!(CIVILIZATION_BASE_VTABLE),
+			vtable: vtable!(RACE_VTABLE),
 			diplomacy_text: -1,
 			culture_group: -1,
 			aggression: clamp_int(0, -2, 2),
@@ -200,15 +206,15 @@ impl Civilization {
 	/// The scenario's class's constructor: the base's, then its vtable.
 	pub fn new() -> Self {
 		let mut r = Self::new_base();
-		r.vtable = vtable!(CIVILIZATION_VTABLE);
+		r.vtable = vtable!(GAME_RACE_VTABLE);
 		r
 	}
 
-	// The base class's slots (civilization_base_vtable, which a record has
+	// The base class's slots (race_vtable, which a record has
 	// while it is read): the trait's bit and the free tech as the scenario's
 	// class's, and its names without the grammar's gender and plurality.
 	// Its traits' slot is both classes', and its adjective's a folded method
-	// (method_address_of_0x74). They read only the record's own fields,
+	// (race_adjective). They read only the record's own fields,
 	// which the base class has: a record read into the base class (the
 	// section reader's local one) has no more.
 
@@ -257,18 +263,17 @@ impl Civilization {
 		self.noun.view()
 	}
 
-	/// has_trait: the trait's bit of `traits`, the shift's count taken mod
-	/// 32.
-	pub fn has_trait(&self, t: i32) -> bool {
+	/// `GameRace::hasCivBonus` tests a trait bit with the shift count taken mod 32.
+	pub fn has_civ_bonus(&self, t: i32) -> bool {
 		self.traits & (1u32 << (t as u32 & 31)) != 0
 	}
 
-	/// Its slot effective_aggression (0x0053a0b0): its aggression, plus half
+	/// Its slot getAggressionLevel (0x0053a0b0): its aggression, plus half
 	/// the game's difficulty, less a sixth of the scenario's count of
 	/// difficulties (both divisions toward 0), then by the game's aggression
 	/// setting: -2 for 0, one less for 1, one more for 3, 2 for 4, as it is
 	/// otherwise; clamped to -2 to 2.
-	pub fn effective_aggression(&self, gs: &GameState) -> i32 {
+	pub fn aggression_level(&self, gs: &GameState) -> i32 {
 		let game = &gs.game;
 		let difficulties = gs.scenario.difficulty_count;
 		let mut v = self.aggression + game.difficulty / 2 - difficulties / 6;
@@ -350,8 +355,8 @@ impl Civilization {
 	/// src borrows it, else copied.
 	/// The base's record read by the section's reader, assigned to the
 	/// scenario's.
-	pub fn assign(&mut self, es: &mut EngineState, src: &Civilization) {
-		let derived = src.vtable == vtable!(CIVILIZATION_VTABLE);
+	pub fn assign(&mut self, es: &mut EngineState, src: &GameRace) {
+		let derived = src.vtable == vtable!(GAME_RACE_VTABLE);
 		self.unread = src.unread;
 		assign_list(
 			city_names(self),
@@ -485,7 +490,7 @@ impl Scenario {
 			&mut self.civilizations,
 			&mut self.civilization_count,
 			count,
-			Civilization::new,
+			GameRace::new,
 		);
 	}
 
@@ -506,15 +511,15 @@ impl Scenario {
 		// The local record's bytes are 0 before its base's constructor runs:
 		// the fields it leaves (the flavours and the format), which the
 		// original's frame has unset, reach the records.
-		let mut temp = Civilization::new_base();
+		let mut temp = GameRace::new_base();
 		let count = read_header(file) as i32;
-		if expanded && count > Civilization::EXPANDED_LIMIT {
+		if expanded && count > GameRace::EXPANDED_LIMIT {
 			return false;
 		}
 		self.resize_civilizations(if expanded {
 			count
 		} else {
-			count.min(Civilization::LEGACY_LIMIT)
+			count.min(GameRace::LEGACY_LIMIT)
 		});
 		for k in 0..count {
 			temp.read(file);
@@ -550,7 +555,7 @@ struct NameList<'a, T> {
 	count: &'a mut i32,
 }
 
-fn city_names(r: &mut Civilization) -> NameList<'_, CityName> {
+fn city_names(r: &mut GameRace) -> NameList<'_, CityName> {
 	NameList {
 		names: &mut r.city_names,
 		borrowed: &mut r.city_names_borrowed,
@@ -558,7 +563,7 @@ fn city_names(r: &mut Civilization) -> NameList<'_, CityName> {
 	}
 }
 
-fn military_leaders(r: &mut Civilization) -> NameList<'_, LeaderName> {
+fn military_leaders(r: &mut GameRace) -> NameList<'_, LeaderName> {
 	NameList {
 		names: &mut r.military_leaders,
 		borrowed: &mut r.military_leaders_borrowed,
@@ -566,7 +571,7 @@ fn military_leaders(r: &mut Civilization) -> NameList<'_, LeaderName> {
 	}
 }
 
-fn scientific_leaders(r: &mut Civilization) -> NameList<'_, LeaderName> {
+fn scientific_leaders(r: &mut GameRace) -> NameList<'_, LeaderName> {
 	NameList {
 		names: &mut r.scientific_leaders,
 		borrowed: &mut r.scientific_leaders_borrowed,
@@ -645,8 +650,8 @@ mod tests {
 	fn layout() {
 		crate::engine::check_layout::<CityName>(24, &[("text", 0)]);
 		crate::engine::check_layout::<LeaderName>(32, &[("text", 0)]);
-		// The original layout of biq::Civilization.
-		crate::engine::check_layout::<Civilization>(
+		// The original layout of biq::GameRace.
+		crate::engine::check_layout::<GameRace>(
 			0x974,
 			&[
 				("vtable", 0x0),
@@ -693,17 +698,14 @@ mod tests {
 
 	#[test]
 	fn traits_names_and_aggression() {
-		let mut c = Civilization::new();
-		assert_eq!(c.vtable, vtable!(CIVILIZATION_VTABLE));
-		assert_eq!(
-			Civilization::new_base().vtable,
-			vtable!(CIVILIZATION_BASE_VTABLE)
-		);
-		c.traits = 1 << Civilization::SEAFARING | 1;
-		assert!(c.has_trait(Civilization::SEAFARING as i32));
+		let mut c = GameRace::new();
+		assert_eq!(c.vtable, vtable!(GAME_RACE_VTABLE));
+		assert_eq!(GameRace::new_base().vtable, vtable!(RACE_VTABLE));
+		c.traits = 1 << GameRace::SEAFARING | 1;
+		assert!(c.has_civ_bonus(GameRace::SEAFARING));
 		// The shift's count is taken mod 32.
-		assert!(c.has_trait(32));
-		assert!(!c.has_trait(1));
+		assert!(c.has_civ_bonus(32));
+		assert!(!c.has_civ_bonus(1));
 		let mut es = Box::new(EngineState::new());
 		c.name.assign_padded(b"Babylon");
 		(c.gender, c.plurality) = (1, 1);
@@ -717,14 +719,14 @@ mod tests {
 		c.aggression = 1;
 		// 1 + 7 / 2 - 8 / 6 = 3, clamped.
 		(gs.game.difficulty, gs.game.aggression) = (7, 2);
-		assert_eq!(c.effective_aggression(&gs), 2);
+		assert_eq!(c.aggression_level(&gs), 2);
 		gs.game.difficulty = 0;
-		assert_eq!(c.effective_aggression(&gs), 0);
+		assert_eq!(c.aggression_level(&gs), 0);
 		gs.game.aggression = 1;
-		assert_eq!(c.effective_aggression(&gs), -1);
+		assert_eq!(c.aggression_level(&gs), -1);
 		gs.game.aggression = 0;
-		assert_eq!(c.effective_aggression(&gs), -2);
+		assert_eq!(c.aggression_level(&gs), -2);
 		gs.game.aggression = 4;
-		assert_eq!(c.effective_aggression(&gs), 2);
+		assert_eq!(c.aggression_level(&gs), 2);
 	}
 }

@@ -6,7 +6,7 @@
 
 use civ3_base::{Fields, Handle, Vtable};
 
-use crate::object::{Object, ObjectRef};
+use crate::object::{GsObject, ObjectRef};
 use crate::state::JglState;
 
 /// A PALETTEENTRY.
@@ -18,21 +18,21 @@ pub struct PaletteEntry {
 	pub flags: u8,
 }
 
-/// The exe's palette (`civ3::Palette`), which holds a jgl palette, as jgl
+/// The exe's palette (`Civ3Palette`), which holds a jgl palette, as jgl
 /// calls it: its slot 0 creates the jgl palette, and its +4 keeps it, which
 /// the jgl palette's destructor clears. The engine's palette implements it.
 pub trait PaletteHolder {
-	/// Its vtable's slot 0 (`civ3::Palette::make_palette`): its jgl palette
+	/// Its vtable's slot 0 (`Civ3Palette::init`): its jgl palette
 	/// made, through graphsy's slot 0x78.
 	fn make_palette(&mut self, jgl: &mut JglState);
-	/// Its +4 (`civ3::Palette::jgl_palette`): its jgl palette, or none.
-	fn jgl_palette(&mut self) -> &mut Option<PaletteRef>;
+	/// Its +4 (`Civ3Palette::jgl_palette`): its jgl palette, or none.
+	fn jgl_palette(&mut self) -> &mut Option<JglPaletteRef>;
 }
 
 /// What jgl's draws read of graphsy's global palette holder
 /// (`JglState::global_palette_holder`): none, or its jgl palette, which may
 /// be none.
-pub type Global = Option<Option<PaletteRef>>;
+pub type Global = Option<Option<JglPaletteRef>>;
 
 /// The global palette holder as the draws read it.
 pub fn global_palette(holder: Option<&mut dyn PaletteHolder>) -> Global {
@@ -42,12 +42,12 @@ pub fn global_palette(holder: Option<&mut dyn PaletteHolder>) -> Global {
 /// The jgl palette of the global holder, which the original takes without
 /// asking whether there is a holder: none is the null pointer it reads
 /// through, which ends the game.
-pub(crate) fn global_jgl_palette(global: Global) -> Option<PaletteRef> {
+pub(crate) fn global_jgl_palette(global: Global) -> Option<JglPaletteRef> {
 	global.expect("graphsy's global palette is made before any draw")
 }
 
 /// The RGB555 table of the palette `palette`, as the draws index it.
-pub(crate) fn rgb555(jgl: &JglState, palette: PaletteRef) -> [u16; 256] {
+pub(crate) fn rgb555(jgl: &JglState, palette: JglPaletteRef) -> [u16; 256] {
 	*jgl.palettes
 		.get(palette)
 		.expect("a palette drawn with is live")
@@ -73,10 +73,10 @@ pub mod palette_slot {
 
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct Palette {
+pub struct JglPalette {
 	pub vtable: Vtable,
 	/// The constructor leaves it.
-	pub unknown_04: u32,
+	pub object_reserved: u32,
 	/// The LOGPALETTE that CreatePalette is given (0x1003d220).
 	pub version: u16,
 	pub count: u16,
@@ -95,13 +95,13 @@ pub struct Palette {
 	pub counter_low: u32,
 	pub counter_high: u32,
 }
-pub type PaletteRef = Handle<Palette>;
+pub type JglPaletteRef = Handle<JglPalette>;
 
-impl Default for Palette {
+impl Default for JglPalette {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
-			unknown_04: 0,
+			object_reserved: 0,
 			version: 0,
 			count: 0,
 			entries: [PaletteEntry::default(); 256],
@@ -186,7 +186,7 @@ const EXPLICIT_INDEX: u8 = 2;
 /// Rebuilds the tables of 16-bit pixels from the entries, unless they were
 /// built for the palette's serial number already: the top five bits of
 /// red, green and blue (the top six of green for RGB565).
-pub fn update_tables(palette: &mut Palette) {
+pub fn update_tables(palette: &mut JglPalette) {
 	let serial = palette.serial;
 	if palette.tables_serial == serial {
 		return;
@@ -215,14 +215,14 @@ pub fn random_below(seed: &mut u32, n: u32) -> u32 {
 	civ3_base::x86::ftol(v) as u32
 }
 
-impl Palette {
+impl JglPalette {
 	/// The constructor (0x1003cee0, of graphsy slot 0x78) of the palette at
 	/// `palette`, which the arena holds zeroed: the base's, then its own,
 	/// of `holder`'s, with no entries and no serial number.
-	pub fn construct(jgl: &mut JglState, palette: PaletteRef, holder: Option<PaletteHolderId>) {
-		Object::construct(jgl, ObjectRef::Palette(palette));
+	pub fn construct(jgl: &mut JglState, palette: JglPaletteRef, holder: Option<PaletteHolderId>) {
+		GsObject::construct(jgl, ObjectRef::Palette(palette));
 		let p = live(jgl, palette);
-		p.vtable = civ3_base::jgl_vtable!(PALETTE_VTABLE);
+		p.vtable = civ3_base::jgl_vtable!(JGL_PALETTE_VTABLE);
 		p.holder = holder;
 		p.version = 0;
 		p.count = 0;
@@ -237,7 +237,7 @@ impl Palette {
 	/// which stores its own over it before anything reads it.
 	pub fn destruct(
 		jgl: &mut JglState,
-		palette: PaletteRef,
+		palette: JglPaletteRef,
 		holder: Option<&mut dyn PaletteHolder>,
 	) {
 		let p = live(jgl, palette);
@@ -247,7 +247,7 @@ impl Palette {
 			*holder.jgl_palette() = None;
 		}
 		p.invalidate();
-		Object::destruct(jgl, ObjectRef::Palette(palette));
+		GsObject::destruct(jgl, ObjectRef::Palette(palette));
 	}
 
 	/// A new serial number for the palette, after a change of its entries
@@ -255,7 +255,7 @@ impl Palette {
 	/// counter, whose query advances the deterministic mode's virtual
 	/// clock, so it is called as the original calls it, once for each
 	/// change. Never 0.
-	pub fn renew(&mut self) {
+	pub fn reseed(&mut self) {
 		let ticks = civ3_core::timer::counter() as u64;
 		self.counter_low = ticks as u32;
 		self.counter_high = (ticks >> 32) as u32;
@@ -282,12 +282,16 @@ impl Palette {
 	/// to these, where there is one (graphsy's, 0x1003d220): 1,
 	/// AnimatePalette's success, or 0 for none. Windows palettes change no
 	/// pixel of the game's 16-bit display.
-	pub fn do_animate(jgl: &mut JglState) -> u32 {
+	pub fn do_set(jgl: &mut JglState) -> u32 {
 		u32::from(jgl.global_palette_made)
 	}
 
 	/// The palette destroyed and freed (slot 0x00).
-	pub fn delete(jgl: &mut JglState, palette: PaletteRef, holder: Option<&mut dyn PaletteHolder>) {
+	pub fn delete(
+		jgl: &mut JglState,
+		palette: JglPaletteRef,
+		holder: Option<&mut dyn PaletteHolder>,
+	) {
 		Self::destruct(jgl, palette, holder);
 		jgl.palettes.remove(palette);
 	}
@@ -307,7 +311,7 @@ impl Palette {
 	/// swapped from the system's RGBQUADs), a grey ramp in between, and in
 	/// entries 8, 9, 246 and 247 the explicit system indices that the
 	/// original writes over them.
-	pub fn do_reset(&mut self) {
+	pub fn do_init(&mut self) {
 		self.invalidate();
 		let system = SYSTEM_COLOURS_FIRST.iter().zip(&SYSTEM_COLOURS_LAST);
 		for (k, (first, last)) in system.enumerate() {
@@ -332,7 +336,7 @@ impl Palette {
 			self.entries[usize::from(8 + k)] = explicit(8 + k);
 			self.entries[usize::from(246 + k)] = explicit(k.wrapping_sub(0xb));
 		}
-		self.renew();
+		self.reseed();
 	}
 
 	/// Slot 0x14: `count` entries from `first` set from RGB triples, as many
@@ -346,11 +350,11 @@ impl Palette {
 				e.blue = triple[2];
 			}
 		}
-		self.renew();
+		self.reseed();
 	}
 
 	/// Slot 0x20: an entry's red, green and blue.
-	pub fn entry_colour(jgl: &JglState, palette: PaletteRef, index: u32) -> [u8; 3] {
+	pub fn entry_colour(jgl: &JglState, palette: JglPaletteRef, index: u32) -> [u8; 3] {
 		let e = entry(&jgl.palettes[palette].entries, index);
 		[e.red, e.green, e.blue]
 	}
@@ -383,7 +387,7 @@ fn entry(entries: &[PaletteEntry; 256], index: u32) -> PaletteEntry {
 		.unwrap_or_default()
 }
 
-fn live(jgl: &mut JglState, palette: PaletteRef) -> &mut Palette {
+fn live(jgl: &mut JglState, palette: JglPaletteRef) -> &mut JglPalette {
 	jgl.palettes
 		.get_mut(palette)
 		.expect("a palette in use is live")

@@ -5,13 +5,13 @@ use civ3_game::image_strings::{
 	STR_TUTORIAL_KEYS_18, STR_TUTORIAL_KEYS_19, STR_TUTORIAL_KEYS_20, STR_TUTORIAL_KEYS_21,
 };
 use civ3_game::scenario::Scenario;
-use civ3_game::tutorial::Tutorial;
+use civ3_game::tutorial::Civ3Tutorial;
 
 use crate::city::city_form_methods::city_form;
-use crate::city_form::CityForm;
-use crate::controls::window::window_refresh;
+use crate::city_form::CityManagementWindow;
+use crate::controls::window::window_redraw;
 use crate::engine::form::Window;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::state::UiCx;
 
 /// The lessons' keys in text\tutorial.txt, writable globals that only
@@ -25,19 +25,19 @@ const TUTORIAL_KEY_CITIZENS: Text = STR_TUTORIAL_KEYS_21;
 /// popup before the show.
 #[derive(Clone, Copy)]
 enum Lesson {
-	/// Popup::set_text_key's.
+	/// BasePopup::set_text_key's.
 	Key(Text),
 	/// The same, the popup then moved to where it wants to be and its
 	/// flags' 1 set.
 	Placed(Text),
-	/// Popup::form_set_text's.
+	/// BasePopup::form_set_text's.
 	Form(Text),
 }
 
 /// The tutorial's lessons of the city screen, the first time it shows
 /// (0x005b18c0, `this` the game's tutorial): whether it was the first time.
 pub fn city_screen_lessons(cx: &mut UiCx<'_>) -> bool {
-	if cx.gs.tutorial.given[Tutorial::FIRST_CITY_MANAGEMENT as usize] != 0 {
+	if cx.gs.tutorial.given[Civ3Tutorial::FIRST_CITY_MANAGEMENT as usize] != 0 {
 		return false;
 	}
 	let form = city_form(cx);
@@ -45,57 +45,57 @@ pub fn city_screen_lessons(cx: &mut UiCx<'_>) -> bool {
 	// A lesson: its text from text\tutorial.txt shown where the tutorial
 	// runs, while its flag of what shows is set.
 	let lesson = |cx: &mut UiCx<'_>, text: Lesson| {
-		if cx.gs.tutorial.on == 0 {
+		if cx.gs.tutorial.active == 0 {
 			return;
 		}
 		let file = cx.gs.tutorial_file.get();
 		let path = Scenario::resolve(&mut cx.rules(), file, true).to_vec();
 		match text {
 			Lesson::Key(key) => {
-				Popup::set_text_key(cx, popup, &path, key.get(), -1, None, 0);
+				BasePopup::set_text_key(cx, popup, &path, key.get(), -1, None, 0);
 			}
 			Lesson::Placed(key) => {
-				Popup::set_text_key(cx, popup, &path, key.get(), -1, None, 0);
+				BasePopup::set_text_key(cx, popup, &path, key.get(), -1, None, 0);
 				let (x, y) = {
-					let p = cx.ui.windows.part::<Popup>(popup);
+					let p = cx.ui.windows.part::<BasePopup>(popup);
 					(p.want_x, p.want_y)
 				};
 				let head = cx.ui.windows.part::<GamePopup>(popup).head.id;
 				Window::r#move(cx, head, x as u32, y as u32);
-				let flags = Popup::flags(cx, popup);
-				Popup::set_flags(cx, popup, flags | 1);
+				let flags = BasePopup::flags(cx, popup);
+				BasePopup::set_flags(cx, popup, flags | 1);
 			}
 			Lesson::Form(key) => {
-				Popup::form_set_text(cx, popup, &path, key.get(), -1, None, 0, None);
+				BasePopup::form_set_text(cx, popup, &path, key.get(), -1, None, 0, None);
 			}
 		}
-		Popup::show(cx, popup, 0, None);
+		BasePopup::exec(cx, popup, 0, None);
 	};
 	// The screen drawn anew after a lesson: refreshed where it shows, and
 	// its citizens.
 	let redraw = |cx: &mut UiCx<'_>| {
 		if Window::shown(cx, form) != 0 {
-			window_refresh(cx, form);
+			window_redraw(cx, form);
 		}
-		CityForm::draw_citizens(cx, form);
+		CityManagementWindow::draw_citizens(cx, form);
 	};
 	lesson(cx, Lesson::Key(TUTORIAL_KEY_FIRST_CITY_MANAGEMENT));
 	cx.ui.tutorial_screen.showing[0] = 1;
-	cx.gs.tutorial.given[Tutorial::FIRST_CITY_MANAGEMENT as usize] += 1;
+	cx.gs.tutorial.given[Civ3Tutorial::FIRST_CITY_MANAGEMENT as usize] += 1;
 	cx.gs.tutorial.city_lessons_given = 1;
 	lesson(cx, Lesson::Key(TUTORIAL_KEY_PRODUCTION_BUTTON));
 	cx.ui.tutorial_screen.showing[0] = 0;
-	cx.gs.tutorial.given[Tutorial::PRODUCTION_BUTTON as usize] += 1;
+	cx.gs.tutorial.given[Civ3Tutorial::PRODUCTION_BUTTON as usize] += 1;
 	redraw(cx);
 	cx.ui.tutorial_screen.showing[1] = 1;
 	lesson(cx, Lesson::Placed(TUTORIAL_KEY_SHIELDS));
 	cx.ui.tutorial_screen.showing[1] = 0;
-	cx.gs.tutorial.given[Tutorial::SHIELDS as usize] += 1;
+	cx.gs.tutorial.given[Civ3Tutorial::SHIELDS as usize] += 1;
 	redraw(cx);
 	cx.ui.tutorial_screen.showing[2] = 1;
 	lesson(cx, Lesson::Form(TUTORIAL_KEY_CITIZENS));
 	cx.ui.tutorial_screen.showing[2] = 0;
-	cx.gs.tutorial.given[Tutorial::CITIZENS as usize] += 1;
+	cx.gs.tutorial.given[Civ3Tutorial::CITIZENS as usize] += 1;
 	redraw(cx);
 	true
 }

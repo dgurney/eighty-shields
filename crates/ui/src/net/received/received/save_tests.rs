@@ -1,12 +1,10 @@
-//! Checks `handle_message` dispatch on `rome_multiplayer.SAV` against
-//! `expected.txt`: loads the save with RNG seeds fixed to 1, feeds a fixed
-//! sequence of network messages through `handle_message`, and compares the
-//! sorted value-dump diff counts and FNV-1a 64 digests of removed and added
-//! lines.
+//! Run a fixed sequence of messages against `rome_multiplayer.SAV` with
+//! both RNGs seeded to 1. Comparing the changed lines directly makes field
+//! renames and changes to their values visible in the fixture.
 
 use std::collections::BTreeMap;
 
-use civ3_core::hash::{FNV_BASIS, fnv1a64};
+use civ3_game::testing::assert_lines;
 
 use crate::city::saved_games::{children, load, report};
 use crate::state::UiCx;
@@ -138,11 +136,8 @@ fn messages() -> Vec<Vec<u8>> {
 	]
 }
 
-/// The dump's lines, of the game's walk: the interface adds nothing here,
-/// as no chat, Summary Replay or lobby's Filters is open. A player's
-/// treasury is split into a key and a rest by the clock's reading
-/// (`split_treasury`), which the two ports' loads leave apart, so each
-/// player's pair is one line of its total instead.
+/// The clock determines how each treasury is split between the key and
+/// the remainder. The total is the value the network handlers can change.
 fn dump(cx: &mut UiCx<'_>) -> Vec<String> {
 	let mut bytes = Vec::new();
 	civ3_game::state::value_hash::value_hash(cx.gs, cx.es, Some(&mut bytes));
@@ -188,12 +183,6 @@ fn lines_not_in(from: &[String], to: &[String]) -> Vec<String> {
 	out
 }
 
-fn digest(lines: &[String]) -> u64 {
-	lines.iter().fold(FNV_BASIS, |h, line| {
-		fnv1a64(line.as_bytes(), fnv1a64(b"\n", h))
-	})
-}
-
 /// A child's run of the messages on its save.
 fn run_child(install: &std::path::Path) {
 	let mut loaded = load(install, SAVE, |_| {}, |_| {});
@@ -202,26 +191,15 @@ fn run_child(install: &std::path::Path) {
 	cx.es.rand.srand(1);
 	let before = dump(&mut cx);
 	for m in messages() {
-		super::handle_message(&mut cx, &m);
+		super::execute_command(&mut cx, &m);
 	}
 	let after = dump(&mut cx);
-	let removed = lines_not_in(&before, &after);
-	let added = lines_not_in(&after, &before);
-	if std::env::var_os("CIV3R_RECEIVED_LINES").is_some() {
-		for line in &removed {
-			report(&format!("- {line}"));
-		}
-		for line in &added {
-			report(&format!("+ {line}"));
-		}
+	for line in lines_not_in(&before, &after) {
+		report(&format!("- {line}"));
 	}
-	report(&format!(
-		"removed {} {:016x} added {} {:016x}",
-		removed.len(),
-		digest(&removed),
-		added.len(),
-		digest(&added)
-	));
+	for line in lines_not_in(&after, &before) {
+		report(&format!("+ {line}"));
+	}
 }
 
 #[test]
@@ -239,11 +217,6 @@ fn handlers_update_saved_game() {
 		VARIABLE,
 		&[SAVE],
 	);
-	let expected: Vec<&str> = include_str!("save_tests/expected.txt").lines().collect();
-	let actual: Vec<&str> = lines
-		.iter()
-		.map(String::as_str)
-		.filter(|l| l.starts_with("removed"))
-		.collect();
-	assert_eq!(actual, expected);
+	let expected = include_str!("save_tests/expected.txt").lines();
+	assert_lines("save_tests/expected.txt", lines, expected);
 }

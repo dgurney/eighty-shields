@@ -14,7 +14,7 @@ use crate::list_classes::UNIT_IDS_VTABLE;
 use crate::net::meetings::{MpMeetings, MpPendingDeal};
 use crate::net::net_queue::NetQueue;
 use crate::object_lifetimes::{destruct_dataio, global_place, set_block_at};
-use crate::player::{TripleList, TripleNode};
+use crate::player::{OfferList, OfferNode};
 use crate::state::Array;
 use crate::state::Cx;
 use crate::state::GameState;
@@ -23,27 +23,24 @@ use crate::unit_id_list::{UnitIdList, UnitIdNode};
 /// The multiplayer object (its PEER record), as the key of its `DataIO`
 /// slots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TheMpObject;
+pub struct TheCiv3Peer;
 
 /// Its block is the steps' fields, 0x20 to 0x37 (the constructor,
 /// 0x00468100). Declared in its layout's order.
 #[derive(Default, Fields)]
-pub struct MpObject {
+pub struct Civ3Peer {
 	/// 0x00, "PEER"
 	pub io: DataIOBase,
-	/// 0x1c, whether mp_local_player_slot (0x00495ab0) finds this machine's
-	/// player by its DirectPlay id among the players' records rather than
-	/// taking the screen player [what: who sets it; mp_setup_screen clears
-	/// it, 0x00494f22]
-	pub unknown_1c: u8,
+	/// 0x1c, set by the network reset. Setup clears it to use the screen player.
+	pub use_network_player_id: u8,
 	/// 0x20, the game's step, which the poll moves on by one at the end of
 	/// each (0x00469436) and a client at the host's go (0x00468b70, kind 9);
 	/// a message is handled from the step its head names, two after its
 	/// sender's (0x0046f640, MessageHead::make). The players' panel's bar
 	/// shows it between `progress_from` and `progress_to`
-	/// (MainGui::draw_players_panel).
+	/// (GameInterface::draw_players_panel).
 	#[save(at = 0x20)]
-	pub step: i32,
+	pub turn_slice: i32,
 	/// 0x24, the game's clock in ms, which the panel adds the time since
 	/// `clock_started` to as it draws.
 	#[save(at = 0x24)]
@@ -80,7 +77,7 @@ pub struct MpObject {
 	/// player`): whether the player's go reply (kind 10) of that step has
 	/// come, which the poll marks (0x00468f0c) and clears (0x00469200), and
 	/// timeGetTime's when it came (0x00468f2f).
-	pub go_replied: Array<u8, 900>,
+	pub checked_in: Array<u8, 900>,
 	/// 0x3bf, by the step modulo 100: whether a go reply's draw of the step
 	/// has been kept (0x0046f020), which the step clears for the step 90 on
 	/// (0x004691cc).
@@ -93,8 +90,8 @@ pub struct MpObject {
 	/// dropped from the game]
 	pub dropped: [u8; 9],
 	/// 0x430
-	pub go_replied_at: Array<u32, 900>,
-	/// 0x1240, by the step modulo 100 and the player, as go_replied: the
+	pub checked_in_at: Array<u32, 900>,
+	/// 0x1240, by the step modulo 100 and the player, as checked_in: the
 	/// draw of the player's go reply of the step, -1 for none (0x004691e7),
 	/// which the replies of the step are checked against (0x0046f020).
 	pub draws: Array<i32, 900>,
@@ -102,18 +99,18 @@ pub struct MpObject {
 	pub go_at: u32,
 	/// 0x2054, when the step began (0x00468d75 at the go, 0x00469428 at the
 	/// step's end), from which a message's head takes its time (0x0046f650).
-	pub step_began: u32,
-	/// 0x2058, the ms that the latency messages (kind 0x1d) add up, kept
-	/// within 50 to 500 (0x0046901a..0x00469049) [guess: the steps' delay]
-	pub latency: i32,
+	pub turn_slice_started_at: u32,
+	/// 0x2058, duration of a turn slice. Metering messages adjust it
+	/// in milliseconds within 50 to 500 (0x0046901a..0x00469049).
+	pub turn_slice_ms: i32,
 	/// 0x205c, the step of the last
-	pub latency_step: i32,
+	pub last_metering_slice: i32,
 	/// 0x2060, the steps since the game's reset: cleared by mp_reset
-	/// (0x00468330) and 0x00468690, and counted with `step` at each step's
+	/// (0x00468330) and 0x00468690, and counted with `turn_slice` at each step's
 	/// end (0x00469439).
-	pub steps_since_reset: i32,
+	pub turn_slices_since_reset: i32,
 	/// 0x2064, the popup that waits for the screens to be free
-	/// (`mp_deferred_popup`): its kind's bit, which mp_show_deferred_popup
+	/// (`mp_deferred_popup`): its kind's bit, which mp_check_for_ai_popups
 	/// shows and clears
 	pub deferred_popup: u32,
 	/// 0x2068, four dwords of what it shows, by kind
@@ -126,14 +123,14 @@ pub struct MpObject {
 	/// 0x2080, the most units without orders and the most cities that any
 	/// player has, which mp_weigh_players counts once a step (`weighed_step`)
 	/// and the go weighs with the rules' times of a unit and a city
-	/// (biq::GameSetup's mp_unit_time and mp_city_time) into `interval`
+	/// (biq::ScenarioGameInfo's mp_unit_time and mp_city_time) into `interval`
 	/// (0x00468e63..0x00468eb1).
 	pub most_idle_units: i32,
 	/// 0x2084
 	pub most_cities: i32,
 	/// 0x2088
 	pub weighed_step: i32,
-	/// 0x208c, the pauses left, by a player's era (Player::era, 0x00474f7e),
+	/// 0x208c, the pauses left, by a player's era (Leader::era, 0x00474f7e),
 	/// which a pause takes one of where more than one person plays
 	/// (mp_send_pause, 0x00474fc7), and which mp_reset sets to 3 each
 	/// (0x004683ae..0x004683c3) [guess: by the era is how the original
@@ -144,21 +141,21 @@ pub struct MpObject {
 	/// for twenty turns sets (0x004778f6); while it is not 0 the audience is
 	/// refused at once (0x004777db) [what: who counts it down].
 	pub audience_wait: [i32; 32],
-	/// 0x211c, in steps [guess]; the go reads it as -1 where the setup's
-	/// 0x009905c4 is -1 (0x0046f7b0)
-	pub interval: i32,
-	/// 0x2120, the step at which a check_elimination message last came for a
+	/// 0x211c, returned by `Civ3Peer::GetTurnSlicesBetweenFactionUpkeep`
+	/// unless the setup disables the turn timer.
+	pub turn_slices_between_faction_upkeep: i32,
+	/// 0x2120, the step at which an eliminate_player message last came for a
 	/// player in the game (0x00479cf6); the wait dialog opens only five
 	/// steps past it (0x0046eaab).
-	pub elimination_step: i32,
+	pub elimination_slice: i32,
 	/// 0x2124, the step at which the step last sent the turn's end to the
 	/// host (0x00469358, 0x00469403)
-	pub end_turn_step: i32,
+	pub end_turn_slice: i32,
 	/// 0x2128, set as the poll's deferred popup's turn comes, once the
-	/// screens are free (mp_show_deferred_popup, 0x0046cf92), whether one
+	/// screens are free (mp_check_for_ai_popups, 0x0046cf92), whether one
 	/// waits or not, so that it comes once a poll; the poll clears it after
 	/// (0x00468c63).
-	pub unknown_2128: u8,
+	pub deferred_popup_checked: u8,
 	/// 0x2129, `mp_turn_done`, by player: 0 from the reset
 	pub turn_done: [u8; 9],
 	/// 0x2132, `mp_player_marks`, by player: 1 from the reset
@@ -172,12 +169,12 @@ pub struct MpObject {
 	/// 0x213e, while a resynchronisation by saved game runs (0x0046f020):
 	/// the poll takes no message (0x00468b86).
 	pub resynching: u8,
-	/// 0x213f, cleared by mp_restart [what: not known]
-	pub unknown_213f: u8,
+	/// 0x213f, blocks another election check until the local player answers the UN prompt
+	pub un_vote_prompt_pending: u8,
 	/// 0x2140, `game_end_running`
 	pub game_end_running: u8,
 	/// 0x2141, by player: whether the run of its unit orders has been asked
-	/// of the others since the reset (mp_run_game, 0x004696f6), which
+	/// of the others since the reset (mp_move_automated_units, 0x004696f6), which
 	/// mp_reset clears.
 	pub run_sent: [u8; 32],
 	/// 0x2164, a byte by pair of tiles of the map (half its width by its
@@ -195,7 +192,7 @@ pub struct MpObject {
 	/// 0x216a, whether this machine waits for the others (`mp_waiting`),
 	/// which keeps it from ending its turn (mp_send_end_turn, 0x0047171b).
 	pub waiting: u8,
-	/// 0x216b, set by the first request_end message, whose handler runs the
+	/// 0x216b, set by the first EndOfGame message, whose handler runs the
 	/// victory check once for it (0x0047a51c).
 	pub end_requested: u8,
 	/// 0x216c, the messages held until their step; a client's go clears it
@@ -214,7 +211,7 @@ pub struct MpObject {
 	pub un_votes: [i32; 32],
 	/// 0x2228, and whether it has come (cleared by mp_restart, 0x004793f6)
 	pub un_voted: [u8; 32],
-	/// 0x2248, the candidates, which the un_election message gives
+	/// 0x2248, the candidates, which the CallDiploVote message gives
 	/// (0x004790a9)
 	pub un_candidates: [u8; 32],
 	/// 0x2268, `mp_animation_queues`
@@ -229,7 +226,7 @@ pub struct MpObject {
 	pub city_flags: Array<u8, 0x200>,
 }
 
-impl MpObject {
+impl Civ3Peer {
 	/// Its parts far past its layout's, which the globals name too: what the
 	/// start of an AI's turn leaves for this machine's person (`mp_meetings`,
 	/// `mp_pending_deal`) and the bytes by city of a capture on the host
@@ -240,29 +237,28 @@ impl MpObject {
 
 	/// Whether the game's first steps have run since its reset, after which
 	/// every kind of message goes out; before them only the session's kinds
-	/// do (net::sent_before_start). Every sender tests `steps_since_reset >
-	/// 2` (mp_send_hurry's at 0x004722c7).
+	/// do (net::sent_before_start). Every sender tests `turn_slices_since_reset >
+	/// 2` (mp_send_hurry_production's at 0x004722c7).
 	pub const START_STEPS: i32 = 2;
-	/// The kinds of deferred_popup that keep an AI's pending deal from
-	/// opening the diplomacy screen (0x0046eb3a) [what: which popup].
-	pub const DEFERRED_400: u32 = 0x400;
+	/// Wait for the player to confirm the AI meeting before opening the deal.
+	pub const DEFERRED_DIPLOMACY: u32 = 0x400;
 
 	pub fn started(&self) -> bool {
-		self.steps_since_reset > Self::START_STEPS
+		self.turn_slices_since_reset > Self::START_STEPS
 	}
 }
 
 /// Its record's block, the steps' fields (0x20 to 0x37).
-pub const MP_OBJECT_BLOCK: SavedRange = saved!(MpObject, "step", "progress_to");
+pub const CIV3_PEER_BLOCK: SavedRange = saved!(Civ3Peer, "turn_slice", "progress_to");
 
 /// A list's nodes deleted by their vtable's slot 0 (the scalar deleting
 /// destructor, with 1), each one's next read first, and the list emptied,
 /// as the destructor and the reset inline it.
-fn empty_list(list: &mut TripleList) {
+fn empty_list(list: &mut OfferList) {
 	let mut node = list.head;
 	while let Some(item) = node {
 		let next = list.nodes[item].next;
-		TripleNode::delete_with(&mut list.nodes, item, true);
+		OfferNode::delete_with(&mut list.nodes, item, true);
 		node = next;
 	}
 	list.head = None;
@@ -282,21 +278,21 @@ fn empty_unit_ids(list: &mut UnitIdList) {
 	list.count = 0;
 }
 
-impl MpObject {
+impl Civ3Peer {
 	/// (0x00468100, mp_object_construct) The DataIO "PEER" with the steps'
 	/// fields as its block (0x20 to 0x37), the held messages' list, the
 	/// attacks' and the pending deal's lists empty, the clock's fields clear
 	/// but 0x2c, -1, and no block at 0x2164.
 	pub fn new() -> Self {
-		let mut m = MpObject {
+		let mut m = Civ3Peer {
 			io: DataIOBase::new(),
 			queue: NetQueue::new(),
-			..MpObject::default()
+			..Civ3Peer::default()
 		};
 		m.attacks.vtable = UNIT_IDS_VTABLE;
-		m.pending_deal.our_offers = TripleList::new();
-		m.pending_deal.their_offers = TripleList::new();
-		m.io.vtable = vtable!(MP_OBJECT_VTABLE);
+		m.pending_deal.our_offers = OfferList::new();
+		m.pending_deal.their_offers = OfferList::new();
+		m.io.vtable = vtable!(CIV3_PEER_VTABLE);
 
 		let attacks = &mut m.attacks;
 		attacks.first = None;
@@ -310,7 +306,7 @@ impl MpObject {
 			list.tail = None;
 			list.count = 0;
 		}
-		m.step = 0;
+		m.turn_slice = 0;
 		m.clock = 0;
 		m.game_type = 0;
 		m.turn_timer = -1;
@@ -319,8 +315,8 @@ impl MpObject {
 		m.io.fourcc = fourcc(b"PEER");
 		set_block_at(
 			&mut m.io,
-			global_place(civ3_base::symbols::globals::MP_OBJECT),
-			&MP_OBJECT_BLOCK,
+			global_place(civ3_base::symbols::globals::CIV3_PEER),
+			&CIV3_PEER_BLOCK,
 		);
 		m.battle_tiles = None;
 		m
@@ -349,9 +345,9 @@ impl MpObject {
 	pub fn read_file(cx: &mut Cx<'_>, bytes: &[u8]) -> i32 {
 		// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 		const UNKEPT_TYPE: i32 = 2;
-		let result = dataio::read(&mut TheMpObject, cx, bytes) as i32;
-		if cx.gs.mp_object.game_type == UNKEPT_TYPE {
-			cx.gs.mp_object.game_type = 0;
+		let result = dataio::read(&mut TheCiv3Peer, cx, bytes) as i32;
+		if cx.gs.mp_peer.game_type == UNKEPT_TYPE {
+			cx.gs.mp_peer.game_type = 0;
 		}
 		result
 	}
@@ -360,13 +356,13 @@ impl MpObject {
 /// (0x004680d0, mp_object_init) The static object's construction, with its
 /// end (mp_object_end) given atexit; returns atexit's result.
 pub fn init(gs: &mut GameState) {
-	*gs.mp_object = MpObject::new();
-	at_exit(gs, Destroyer::MpObjectEnd);
+	*gs.mp_peer = Civ3Peer::new();
+	at_exit(gs, Destroyer::Civ3PeerEnd);
 }
 
 /// (0x004680f0, mp_object_end) The static object's destructor.
 pub fn end(gs: &mut GameState) {
-	gs.mp_object.destruct();
+	gs.mp_peer.destruct();
 }
 
 /// The cities whose abandonment the abandon_city messages ask (the global

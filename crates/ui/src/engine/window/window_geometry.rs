@@ -19,7 +19,7 @@ fn origin(cx: &UiCx<'_>, id: WindowId) -> (u32, u32) {
 	let window = cx.ui.windows.window(id);
 	let mut x = (window.left + window.area_left) as u32;
 	let mut y = (window.top + window.area_top) as u32;
-	if window.flags & 0x20 != 0
+	if window.flags & Window::OVER_SIBLINGS != 0
 		&& let Some(parent) = window.parent
 	{
 		let flags = window.flags;
@@ -41,7 +41,7 @@ fn point(cx: &UiCx<'_>, id: WindowId, x: &mut i32, y: &mut i32, to_screen: bool)
 	shift(x, if to_screen { dx } else { dx.wrapping_neg() });
 	let dy = (window.top + window.area_top) as u32;
 	shift(y, if to_screen { dy } else { dy.wrapping_neg() });
-	if window.flags & 0x20 != 0
+	if window.flags & Window::OVER_SIBLINGS != 0
 		&& let Some(parent) = window.parent
 	{
 		let flags = window.flags;

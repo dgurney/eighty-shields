@@ -1,4 +1,5 @@
 pub mod battles;
+pub mod civ3_peer;
 pub mod connect;
 pub mod deferred_popup;
 pub mod departures;
@@ -10,7 +11,6 @@ pub mod layer_state;
 pub mod message;
 pub mod messages;
 pub mod mp_keys;
-pub mod mp_object;
 pub mod mp_queries;
 pub mod mp_screens;
 pub mod mp_session;

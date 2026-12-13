@@ -5,11 +5,11 @@ fn unit(i: u32) -> UnitRef {
 	UnitRef::from_parts(i, 0)
 }
 
-fn items(list: &IdList<UnitRef>) -> Vec<Option<UnitRef>> {
+fn items(list: &TrashArray<UnitRef>) -> Vec<Option<UnitRef>> {
 	(0..=list.last).map(|id| list.object(id)).collect()
 }
 
-fn free_list(list: &IdList<UnitRef>) -> Vec<i32> {
+fn free_list(list: &TrashArray<UnitRef>) -> Vec<i32> {
 	let mut free = Vec::new();
 	let mut at = list.free_head;
 	while at != -1 {
@@ -22,7 +22,7 @@ fn free_list(list: &IdList<UnitRef>) -> Vec<i32> {
 #[test]
 fn a_new_list_has_no_slots() {
 	let list = UnitList::new();
-	assert_eq!(list.vtable, list_classes::UNIT_ID_LIST_VTABLE);
+	assert_eq!(list.vtable, list_classes::UNIT_TRASH_ARRAY_VTABLE);
 	assert!(list.slots.is_none());
 	assert_eq!(
 		(list.free_head, list.free_count, list.last, list.capacity),

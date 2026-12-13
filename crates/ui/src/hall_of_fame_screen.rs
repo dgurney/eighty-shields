@@ -7,35 +7,35 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// The Campaigns screen (`campaign_screen`, 0x009b9c40; vtables
-/// campaign_screen_vtable, 0x00668dd8, and its surface's
-/// campaign_screen_part_vtable, 0x00668dc0), as far as its functions read
+/// campaign_record_window_vtable, 0x00668dd8, and its surface's
+/// campaign_record_window_part_vtable, 0x00668dc0), as far as its functions read
 /// and write it.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct CampaignScreen {
+pub struct CampaignRecordWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
 	pub background: Held<Sprite>,
 	/// 0x05a0
 	#[hash(skip)]
-	pub exit_button: Embedded<Button>,
+	pub exit_button: Embedded<FlatButton>,
 	/// 0x0c74
 	#[hash(skip)]
-	pub hall_of_fame_button: Embedded<Button>,
+	pub hall_of_fame_button: Embedded<FlatButton>,
 	/// 0x1348, the Next button's sprites
 	#[hash(skip)]
 	pub next_images: [Held<Sprite>; 3],
 	/// 0x13cc
 	#[hash(skip)]
-	pub next_button: Embedded<Button>,
+	pub next_button: Embedded<FlatButton>,
 	/// 0x1aa0, the set-up's flag: the Hall of Fame and Next buttons
 	pub show_next: u8,
 	pub pad1: [u8; 3],
@@ -45,17 +45,17 @@ pub struct CampaignScreen {
 	pub next_path: FixedString<0x104>,
 }
 
-impl CampaignScreen {
+impl CampaignRecordWindow {
 	/// A button's images, normal, highlighted and pressed [guess].
 	pub const BUTTON_IMAGES: u32 = 0x654;
 
 	/// The background's width and height, the screen's.
 	pub fn width(cx: &crate::state::UiCx<'_>, id: WindowId) -> i32 {
-		let background = cx.ui.windows.part::<CampaignScreen>(id).background.0;
+		let background = cx.ui.windows.part::<CampaignRecordWindow>(id).background.0;
 		cx.es.sprites[background].width
 	}
 	pub fn height(cx: &crate::state::UiCx<'_>, id: WindowId) -> i32 {
-		let background = cx.ui.windows.part::<CampaignScreen>(id).background.0;
+		let background = cx.ui.windows.part::<CampaignRecordWindow>(id).background.0;
 		cx.es.sprites[background].height
 	}
 }
@@ -143,7 +143,7 @@ impl HallRect {
 #[save(none)]
 pub struct HallOfFame {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, the labels: the title (0), the civilizations' heading (1),
 	/// the rank's suffix (5), the kinds of a game's end (7 on), the heads
 	/// of the table (13, the rank's, then 14 to 18: the score, the name,
@@ -158,15 +158,12 @@ pub struct HallOfFame {
 	/// 0x1dd4
 	#[hash(skip)]
 	pub background: Held<Sprite>,
-	/// 0x1e00
+	/// 0x1e00 and 0x1e2c. Only construction and destruction touch these sprites.
 	#[hash(skip)]
-	pub unused_1e00: Held<Sprite>,
-	/// 0x1e2c
-	#[hash(skip)]
-	pub unused_1e2c: Held<Sprite>,
+	pub unused_sprites: [Held<Sprite>; 2],
 	/// 0x1e58
 	#[hash(skip)]
-	pub button: Embedded<Button>,
+	pub button: Embedded<FlatButton>,
 	/// 0x252c, HighScores.cv3's, by score
 	pub scores: HighScoreList,
 	/// 0x2538, the table's: copies of the scores of the civilizations shown
@@ -182,11 +179,11 @@ pub struct HallOfFame {
 	/// 0x3b54, all the civilizations or none
 	pub check_box: HallRect,
 	/// 0x3b64, which nothing sets or reads
-	pub unknown_3b64: [i32; 4],
+	pub unused_box: [i32; 4],
 	/// 0x3b74, top right: a click there closes the form
 	pub close_box: HallRect,
 	/// 0x3b84, which nothing sets or reads
-	pub unknown_3b84: [i32; 2],
+	pub reserved: [i32; 2],
 	/// 0x3b8c, timeGetTime at the check box's last click
 	pub checked_at: u32,
 	/// 0x3b90, what the mouse is over: a civilization's box (0 to 31), a
@@ -229,13 +226,13 @@ impl HallOfFame {
 	}
 }
 
-impl WindowClass for CampaignScreen {
-	const CLASS: ClassId = ClassId::CampaignScreen;
+impl WindowClass for CampaignRecordWindow {
+	const CLASS: ClassId = ClassId::CampaignRecordWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let exit_button = windows.make::<Button>(es);
-		let hall_of_fame_button = windows.make::<Button>(es);
-		let next_button = windows.make::<Button>(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let exit_button = windows.make::<FlatButton>(es);
+		let hall_of_fame_button = windows.make::<FlatButton>(es);
+		let next_button = windows.make::<FlatButton>(es);
 		Self {
 			form,
 			background: Held(es.sprites.insert(Sprite::default())),
@@ -269,15 +266,14 @@ impl WindowClass for CampaignScreen {
 impl WindowClass for HallOfFame {
 	const CLASS: ClassId = ClassId::HallOfFame;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let button = windows.make::<Button>(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let button = windows.make::<FlatButton>(es);
 		let scroll_bar = windows.make::<ScrollBar>(es);
 		Self {
 			form,
 			labels: [FixedString::new(); 24],
 			background: Held(es.sprites.insert(Sprite::default())),
-			unused_1e00: Held(es.sprites.insert(Sprite::default())),
-			unused_1e2c: Held(es.sprites.insert(Sprite::default())),
+			unused_sprites: std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default()))),
 			button,
 			scores: HighScoreList::default(),
 			shown: HighScoreList::default(),
@@ -285,9 +281,9 @@ impl WindowClass for HallOfFame {
 			civilizations: [HallRect::default(); 32],
 			heads: [HallRect::default(); 5],
 			check_box: HallRect::default(),
-			unknown_3b64: [0; 4],
+			unused_box: [0; 4],
 			close_box: HallRect::default(),
-			unknown_3b84: [0; 2],
+			reserved: [0; 2],
 			checked_at: 0,
 			hovered: 0,
 			last_hovered: 0,
@@ -305,7 +301,7 @@ impl WindowClass for HallOfFame {
 	}
 	fn dropped(&self, es: &mut EngineState) {
 		self.form.dropped(es);
-		for sprite in [self.background, self.unused_1e00, self.unused_1e2c] {
+		for sprite in std::iter::once(self.background).chain(self.unused_sprites) {
 			es.sprites.remove(sprite.0);
 		}
 	}

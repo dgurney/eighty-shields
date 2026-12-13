@@ -2,25 +2,25 @@
 //! their page, pictures and leaving.
 
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 
 use crate::art_loader::draw_held;
 use crate::civilopedia::civilopedia_entry::civilopedia_first_letter;
-use crate::civilopedia::{Civilopedia, CivilopediaEntry, Entry};
+use crate::civilopedia::{Civilopedia, Entry, PediaItem};
 use crate::civilopedia_page::{
 	Page, cut_whole, draw_file_sized, entry, entry_at, form_surface, pedia, small_ground,
 	the_civilopedia, the_civilopedia_mut, window_surface,
 };
-use crate::civilopedia_section::CivilopediaSection;
+use crate::civilopedia_section::PediaMenu;
 use crate::controls::list_box::{
 	list_part_set_fonts, list_set_alternate_text_style, list_set_normal_text_style,
 	list_set_selected_text_style,
 };
 use crate::controls::scroll_bar::scroll_bar_defaults_large;
 use crate::dispatch;
-use crate::engine::form::{Form, Window};
-use crate::list_box::{ListBox, ListBoxBase, ListBoxSelect, ListRowDraw, TaggedListBox};
+use crate::engine::form::{GraphicWindow, Window};
+use crate::list_box::{ClickOnlyListBox, ListBox, ListBoxBase, ListBoxSelect, ListRowDraw};
 use crate::state::UiCx;
 
 const CIVILOPEDIA_SECTION_KEYS: [&[u8]; 17] = [
@@ -133,33 +133,33 @@ const GREEN: u32 = 0x80004000;
 const RED: u32 = 0x80007c00;
 
 /// The head's part of the entry at `place`, which is a section's head.
-fn head<'a>(cx: &'a UiCx<'_>, place: i32) -> &'a CivilopediaSection {
+fn head<'a>(cx: &'a UiCx<'_>, place: i32) -> &'a PediaMenu {
 	entry_at(cx, place).section().expect("a section's head")
 }
-fn head_mut<'a>(cx: &'a mut UiCx<'_>, place: i32) -> &'a mut CivilopediaSection {
+fn head_mut<'a>(cx: &'a mut UiCx<'_>, place: i32) -> &'a mut PediaMenu {
 	the_civilopedia_mut(cx)
 		.entry_mut(place)
 		.section_mut()
 		.expect("a section's head")
 }
 
-impl CivilopediaSection {
+impl PediaMenu {
 	/// A section's head made (0x004d5c30): section `number`, which lists the
 	/// entries of `kinds`, under `name`, an entry of `kind`; its key the
 	/// section's (civilopedia_section_keys), and nothing chosen in its list.
 	/// Its list is a window of its own, made and constructed first, as the
 	/// original's member is.
 	pub fn new(cx: &mut UiCx<'_>, number: i32, kinds: u32, name: &[u8], kind: i32) -> Entry {
-		let list = cx.ui.windows.make::<TaggedListBox>(cx.es);
-		TaggedListBox::construct(cx, list.id);
-		let mut section = CivilopediaSection {
-			entry: CivilopediaEntry {
-				vtable: civ3_base::vtable!(CIVILOPEDIA_SECTION_VTABLE),
+		let list = cx.ui.windows.make::<ClickOnlyListBox>(cx.es);
+		ClickOnlyListBox::construct(cx, list.id);
+		let mut section = PediaMenu {
+			entry: PediaItem {
+				vtable: civ3_base::vtable!(PEDIA_MENU_VTABLE),
 				kind,
 				record: number,
 				more_count: -1,
 				line_count: -1,
-				..CivilopediaEntry::default()
+				..PediaItem::default()
 			},
 			kinds,
 			page: 0,
@@ -172,43 +172,37 @@ impl CivilopediaSection {
 			list,
 		};
 		// Its name and key copied, then cut to their fields.
-		CivilopediaEntry::copy_text(&mut section.entry.name, name);
+		PediaItem::copy_text(&mut section.entry.name, name);
 		section.entry.name.chars[0x3f] = 0;
-		CivilopediaEntry::copy_text(
+		PediaItem::copy_text(
 			&mut section.entry.key,
 			CIVILOPEDIA_SECTION_KEYS[number as u32 as usize],
 		);
 		section.entry.key.chars[0x3f] = 0;
-		Entry::CivilopediaSection(Box::new(section))
+		Entry::PediaMenu(Box::new(section))
 	}
 
 	/// Its deleting destructor (0x004d5d10) and destructor (0x004d5d30): its
 	/// list emptied and ended, and the entry freed with its list's storage.
-	pub fn destroy(cx: &mut UiCx<'_>, section: Box<CivilopediaSection>) {
+	pub fn destroy(cx: &mut UiCx<'_>, section: Box<PediaMenu>) {
 		let list = section.list.id;
-		ListBox::clear(cx, list);
-		TaggedListBox::destruct(cx, list);
+		ListBox::close(cx, list);
+		ClickOnlyListBox::destruct(cx, list);
 		cx.ui.windows.free(cx.es, list);
 	}
 }
 
 /// A row's picture (0x004d5ea0, the list's row callback): the row's entry's
 /// small one.
-pub fn civilopedia_section_draw_row(
-	cx: &mut UiCx<'_>,
-	form: WindowId,
-	id: i32,
-	left: i32,
-	top: i32,
-) {
-	Entry::draw_icon(cx, id, left, top, form);
+pub fn pedia_menu_draw_row(cx: &mut UiCx<'_>, form: WindowId, id: i32, left: i32, top: i32) {
+	Entry::display_small_icon(cx, id, left, top, form);
 }
 
 /// A row chosen (0x004d5ed0, the list's selection callback), for the head
 /// shown: chosen again, the list closed and the entry opened; else the
 /// head's letter becomes the entry's name's first (without a leading
 /// "THE "), which the history's step keeps, and the alphabet is redrawn.
-pub fn civilopedia_section_choose(cx: &mut UiCx<'_>, id: i32) {
+pub fn pedia_menu_choose(cx: &mut UiCx<'_>, id: i32) {
 	let form = pedia(cx);
 	let current = the_civilopedia(cx).current;
 	let (chosen, list) = {
@@ -217,8 +211,8 @@ pub fn civilopedia_section_choose(cx: &mut UiCx<'_>, id: i32) {
 	};
 	if chosen == id {
 		head_mut(cx, current).chosen = -1;
-		dispatch::close(cx, list);
-		Civilopedia::show_entry(cx, form, id, true);
+		dispatch::hide(cx, list);
+		Civilopedia::view_entry(cx, form, id, true);
 		return;
 	}
 	let letter = civilopedia_first_letter(entry(cx, id).name.view());
@@ -230,17 +224,17 @@ pub fn civilopedia_section_choose(cx: &mut UiCx<'_>, id: i32) {
 	let pedia = the_civilopedia_mut(cx);
 	let step = pedia.step.expect("the history's step");
 	pedia.steps[step].page = page;
-	Civilopedia::draw_alphabet(cx, form);
-	Form::blit(cx, form);
+	Civilopedia::draw_nav_box(cx, form);
+	GraphicWindow::blit(cx, form);
 }
 
-impl CivilopediaSection {
+impl PediaMenu {
 	/// Its page (0x004d5fc0): the head as an entry's; the history's step's
 	/// letter taken; the first time its list made (the main one's of the
 	/// sections, the others' of the entries of their kinds, in the entries'
 	/// order); the list scrolled to the first row at or past the letter (the
 	/// last where none is), that row's entry chosen, and the list shown.
-	pub fn draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn display(cx: &mut UiCx<'_>, place: i32) {
 		let form = pedia(cx);
 		let p = Page::new(cx);
 		let list = head(cx, place).list.id;
@@ -278,43 +272,42 @@ impl CivilopediaSection {
 				right: 0x1d9,
 				bottom: 0x2b1,
 			};
-			TaggedListBox::set_up(cx, list, Some(&rect), entries, Some(form));
-			cx.ui.windows.part_mut::<ListBox>(list).row_draw =
-				Some(ListRowDraw::CivilopediaSectionDrawRow);
+			ClickOnlyListBox::set_up(cx, list, Some(&rect), entries, Some(form));
+			cx.ui.windows.part_mut::<ListBox>(list).row_draw = Some(ListRowDraw::PediaMenuDrawRow);
 			let font = p.font(cx, 2);
 			list_part_set_fonts(cx, list, font, None, None);
-			// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
-			// 0xb4) for each, even for black, which answers 0 (SurfaceFormat
+			// The colours are RGB555's: the original asks `JGLSys::screen_mask` (slot
+			// 0xb4) for each, even for black, which answers 0 (BufferFormat
 			// in jgl's surface).
 			list_set_normal_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
 			list_set_selected_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
 			list_set_alternate_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
 			let b = cx.ui.windows.part_mut::<ListBox>(list);
-			b.unknown_40 = 0;
-			b.unknown_18 = 0x80005960_u32 as i32;
+			b.selected_frame_width = 0;
+			b.selected_text = 0x80005960_u32 as i32;
 			b.row_color = !0;
-			b.unknown_20 = 0;
+			b.selected_tint_percent = 0;
 			Window::set_margin(cx, list, 0);
 			cx.ui.windows.part_mut::<ListBoxBase>(list).gap = 0;
 			let b = cx.ui.windows.part_mut::<ListBox>(list);
 			b.look |= 1;
 			b.selecting = 1;
-			ListBox::select_row(cx, list, -1, 1);
+			ListBox::set_selected_pos(cx, list, -1, 1);
 			cx.ui.windows.part_mut::<ListBox>(list).on_select =
-				Some(ListBoxSelect::CivilopediaSectionChoose);
+				Some(ListBoxSelect::PediaMenuChoose);
 			let part = cx.ui.windows.part_mut::<ListBoxBase>(list);
-			part.unknown_4c = 0x26;
+			part.fixed_row_height = 0x26;
 			part.text_indent = 0x2f;
 			let add = |cx: &mut UiCx<'_>, i: i32| {
 				let name = entry(cx, i).name.view().to_vec();
-				TaggedListBox::add(cx, list, Some(&name), i, 0, 0);
+				ClickOnlyListBox::add(cx, list, Some(&name), i, 0, 0);
 			};
-			if entry(cx, place).kind == CivilopediaEntry::MAIN_SECTION {
+			if entry(cx, place).kind == PediaItem::MAIN_SECTION {
 				// The sections that list entries. What chooses a row here is
 				// the section's number, not its entry, as the original has it.
 				for number in 0..0x11u32 {
 					let i = the_civilopedia(cx).section(number);
-					if entry(cx, i).kind != CivilopediaEntry::SECTION {
+					if entry(cx, i).kind != PediaItem::SECTION {
 						continue;
 					}
 					add(cx, i);
@@ -364,23 +357,23 @@ impl CivilopediaSection {
 		} else {
 			0
 		};
-		ListBox::select(cx, list, chosen);
+		ListBox::set_selected_id(cx, list, chosen);
 		cx.ui.windows.part_mut::<ListBox>(list).top = first;
 		ListBox::set_up(cx, list, Some(form), ListBox::ALWAYS);
 		let range = cx.ui.windows.part::<ListBox>(list).lines - PAGE_ROWS;
 		Window::scroll_v_range(cx, list, 0, range.max(0));
 		Window::scroll_v_to(cx, list, first);
 		cx.ui.windows.window_mut(list).flags |= 0x80000;
-		dispatch::open(cx, list, 0);
+		dispatch::show(cx, list, 0);
 		head_mut(cx, place).listed = 1;
 	}
 
 	/// Its large picture (0x004d68b0), its section's, of
 	/// art\Civilopedia\Icons: as civilopedia_page's draw_file, but the
 	/// sprite is released before the surface.
-	pub fn draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let record = entry(cx, place).record;
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut sprite = Sprite::new();
 		surface.init(cx, 0x80, 0x80, 0, 1, 0);
 		cut_whole(cx, &mut surface, &mut sprite, large_icon(record));
@@ -393,14 +386,14 @@ impl CivilopediaSection {
 			(y + 1) as u32,
 			None,
 		);
-		sprite.release(cx.es);
-		surface.release_surface(cx.es);
+		sprite.close(cx.es);
+		surface.close(cx.es);
 		sprite.destruct(cx.es);
 		surface.destruct(cx);
 	}
 
 	/// Its small picture (0x004d6ac0), in a red square of `form`.
-	pub fn draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
+	pub fn display_small_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, form: WindowId) {
 		small_ground(cx, form, x, y, RED);
 		let record = entry(cx, place).record;
 		draw_file_sized(
@@ -414,9 +407,9 @@ impl CivilopediaSection {
 	}
 
 	/// Its page left (0x004d6d20): nothing chosen, its list's window closed.
-	pub fn leave_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn hide(cx: &mut UiCx<'_>, place: i32) {
 		head_mut(cx, place).chosen = -1;
 		let list = head(cx, place).list.id;
-		dispatch::close(cx, list);
+		dispatch::hide(cx, list);
 	}
 }

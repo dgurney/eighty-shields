@@ -41,3 +41,37 @@ for f in Civ3Conquests.exe jgl.dll; do
 		-postScript Decompile.java "$PWD/re/exports/$f.c"
 done
 ```
+
+## Looking up the original C++ names
+
+[Aspyr's Mac 1.22 Rev A update](https://www.macgamefiles.com/detail.php?item=19275)
+includes Conquests and Play the World. Both executables retain method names,
+signatures, vtables, and static data names. The update used here is
+`Civilization3MacRevA.dmg` with SHA-256
+`d9bed06dba6882db4096efae87ece20ba662e5580da27c6e2ac34f4fd8c2d4b0`.
+
+Run these commands in a scratch directory with 7-Zip and LLVM. The files
+inside the installer have a 128-byte MacBinary header before the Mach-O data.
+
+```sh
+7z e Civilization3MacRevA.dmg -r Installer.zip
+7z e Installer.zip -r 'Civilization 3 * X'
+for game in 'Civilization 3 Complete X' 'Civilization 3 Play the World X'; do
+    tail -c +129 "$game" > "$game.fat"
+    llvm-lipo "$game.fat" -thin i386 -output "$game.i386"
+    llvm-nm -an "$game.i386" | sed -E 's/ _(_Z)/ \1/' | llvm-cxxfilt > "$game.symbols"
+done
+```
+
+Instance fields need evidence from code. For example, the Intel Conquests
+constructor `EditGroup::EditGroup()` at `0x00266b24` loads
+`EditGroup::def_selected_color` from `0x00416f60` and stores it at
+`this + 0x84`. The Windows constructor at `0x0061f4a0` makes the same copy.
+The PowerPC slice (`-thin ppc`) also has byte-swapping routines such as
+`Game::swizzle()` and `GovernmentType::swizzle(bool)` that show the widths
+and array boundaries of saved fields.
+
+Use the GOG executable for addresses and layouts. Match a function by its
+arguments, calls, and data accesses. Check each virtual slot against the
+Windows caller because destructor entries, overload order, and base class
+offsets differ between the compilers.

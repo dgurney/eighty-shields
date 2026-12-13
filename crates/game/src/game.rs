@@ -12,11 +12,11 @@ use civ3_base::{Fields, FixedString, saved};
 use crate::city::CityRef;
 use crate::engine::dataio::{BlockBound, BlockOwner, DataIOBase};
 use crate::net::multiplayer::{is_multiplayer, is_single_player};
-use crate::player::Player;
-use crate::random::Random;
+use crate::player::Leader;
+use crate::random::Civ3Random;
 use crate::state::{Array, Cx, GameState, WalkCounts};
 
-/// How one date compares with another (Date::compare_founding).
+/// How one date compares with another (GameDate::compare_founding).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
 	Earlier,
@@ -34,20 +34,19 @@ pub enum DateAt {
 	Founded(CityRef),
 }
 
-/// A date of the game's calendar, a record of its own (DATE): its record
-/// is 0x1c to 0x6f.
+/// The DATE record stores bytes 0x1c through 0x6f of the original FDateTime.
 #[derive(Clone, Default, Fields)]
-pub struct Date {
+pub struct GameDate {
 	/// 0x00, "DATE"
 	#[hash(custom)]
 	pub io: DataIOBase,
-	/// 0x1c, its text, which its format (date_format) writes and reads as a
+	/// 0x1c, its text, which its format (say_date) writes and reads as a
 	/// string; empty from its construction, whose bytes past the NUL are the
 	/// heap's, which the hash leaves out.
 	#[save(at = 0x1c)]
 	#[hash(skip)]
 	pub text: FixedString<0x40>,
-	/// 0x5c, Date's unit: what the date counts in [likely]
+	/// 0x5c, the scenario's base time unit
 	#[save(at = 0x5c)]
 	pub unit: i32,
 	/// 0x60
@@ -60,21 +59,20 @@ pub struct Date {
 	/// CTPG takes
 	#[save(at = 0x68)]
 	pub year: i32,
-	/// 0x6c, 1 from the construction; it carries stack or heap bytes, which
-	/// the hash leaves out
+	/// 0x6c, set to 1 on setup. The old 0x50-byte DATE record ends before
+	/// this word, so reading one can leave uninitialized bytes here.
 	#[save(at = 0x6c)]
 	#[hash(skip)]
-	pub unknown_6c: i32,
+	pub date_marker: i32,
 }
 
-impl Date {
-	// The units of a date's time (GAME base_time_unit's [likely]): the
-	// corruption's comparison of founding dates goes by them.
+impl GameDate {
+	// Corruption compares founding dates in the scenario's time unit.
 	pub const YEARS: i32 = 0;
 	pub const MONTHS: i32 = 1;
 	pub const WEEKS: i32 = 2;
 
-	/// The vtable's (date_vtable) slot after DataIO's: the read of the
+	/// The vtable's (game_date_vtable) slot after DataIO's: the read of the
 	/// record of the GAME's record version 1 (0x005df7a0), which copies the
 	/// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
 	pub const READ_VERSION_1: u32 = 0x14;
@@ -85,18 +83,18 @@ impl Date {
 	/// as 1), month or week as that unit has them. For weeks the original
 	/// tests the years for equality where it means less, so a date of the
 	/// same year is earlier there, and any unit but the three is later.
-	pub fn compare_founding(&self, b: &Date) -> Order {
-		let year = |date: &Date| if date.year != 0 { date.year } else { 1 };
+	pub fn compare_founding(&self, b: &GameDate) -> Order {
+		let year = |date: &GameDate| if date.year != 0 { date.year } else { 1 };
 		let next = |v: i32| (v as u32).wrapping_add(1) as i32;
 		let same_year = year(self) == year(b);
 		match self.unit {
-			Date::YEARS => {
+			GameDate::YEARS => {
 				if year(self) < year(b) {
 					return Order::Earlier;
 				}
 				if same_year { Order::Same } else { Order::Later }
 			}
-			Date::MONTHS => {
+			GameDate::MONTHS => {
 				if year(self) < year(b) || (same_year && next(self.month) < next(b.month)) {
 					return Order::Earlier;
 				}
@@ -106,7 +104,7 @@ impl Date {
 					Order::Later
 				}
 			}
-			Date::WEEKS => {
+			GameDate::WEEKS => {
 				if same_year {
 					Order::Earlier
 				} else {
@@ -119,18 +117,18 @@ impl Date {
 }
 
 /// A date's record's block: all of its fields after the DataIO.
-pub const DATE_BLOCK: SavedRange = saved!(Date, "text", "unknown_6c");
+pub const DATE_BLOCK: SavedRange = saved!(GameDate, "text", "date_marker");
 
 /// Its fields, its base as every record's but where it is the game's own
 /// date (`visit_own`).
-impl Visit for Date {
+impl Visit for GameDate {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.field("io", &self.io);
 		h.fields(self);
 	}
 }
 
-impl Date {
+impl GameDate {
 	/// The walk of the game's date: the climate copies a frame's date's
 	/// block into it, so only its own block, from `own_first` (its text),
 	/// can still name fields when the walk reads it.
@@ -140,25 +138,25 @@ impl Date {
 	}
 }
 
-/// The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
+/// The game's plague of the GAME record (PLGI, `CPlagueInfo`), with
 /// two dates: records of 0x1c to 0x1f and of 0x20 to 0x27.
 #[derive(Clone, Default, Fields)]
-pub struct Plague {
+pub struct PlagueInfo {
 	/// 0x000, "PLGI"
 	pub io: DataIOBase,
 	/// 0x01c
 	#[save(at = 0x1c)]
-	pub unknown_1c: i32,
+	pub record_version: i32,
 	/// 0x020, 0 from the constructor: the plagues that have ended
 	#[save(at = 0x20)]
 	pub occurrences: i32,
-	/// 0x024, 0 from the constructor
+	/// 0x024, saved with the occurrence count but unused by the plague rules.
 	#[save(at = 0x24)]
-	pub unknown_24: i32,
+	pub reserved: i32,
 	/// 0x028, the date the plague came
-	pub start: Date,
+	pub start: GameDate,
 	/// 0x098, the date of the last turn that looked for it
-	pub checked: Date,
+	pub checked: GameDate,
 }
 
 /// The game object (its GAME record), as the key of its `DataIO` slots.
@@ -166,7 +164,7 @@ pub struct Plague {
 pub struct TheGame;
 /// The game's plague (its PLGI record).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ThePlague;
+pub struct ThePlagueInfo;
 
 /// The game object: GameBase and its derived Game, one class. Most likely
 /// 0x518 bytes: nothing reads or writes it past 0x514. The GAME record
@@ -178,9 +176,9 @@ pub struct ThePlague;
 pub struct Game {
 	/// 0x000, "GAME"
 	pub io: DataIOBase,
-	/// 0x01c, rand() % 1024, set as each save starts
+	/// 0x01c, Game::setSave_ID uses rand() % 1024 at the start of each save.
 	#[save(at = 0x1c)]
-	pub save_nonce: i32,
+	pub save_id: i32,
 	/// 0x020, the new-game setup's are or'ed into it as the setup is read
 	#[save(at = 0x20)]
 	pub preferences: u32,
@@ -190,12 +188,13 @@ pub struct Game {
 	/// 0x028
 	#[save(at = 0x28)]
 	pub debug_bits: u32,
-	/// 0x02c, a DIFF record [likely]; the setup's at a new game
+	/// 0x02c, the DIFF index used by GameAI::AI_AItoAItradeRate.
 	#[save(at = 0x2c)]
 	pub difficulty: i32,
-	/// 0x030
+	/// 0x030, The early Mac Game::swizzleData includes this word in the block from
+	/// save ID through year. No setup or gameplay code reads it.
 	#[save(at = 0x30)]
-	pub unknown_030: i32,
+	pub reserved_header_word: i32,
 	/// 0x034, UNIT records in a saved game
 	#[save(at = 0x34)]
 	pub unit_count: i32,
@@ -227,33 +226,36 @@ pub struct Game {
 	/// 0x054, from 0
 	#[save(at = 0x54)]
 	pub turn: i32,
-	/// 0x058
+	/// 0x058, the old GAME year. Conquests uses the separate DATE record.
 	#[save(at = 0x58)]
-	pub unknown_058: i32,
+	pub legacy_year: i32,
 	/// 0x05c, the game's random number generator
 	#[save(at = 0x5c)]
-	pub random: Random,
-	/// 0x060
+	pub random: Civ3Random,
+	/// 0x060, the first of four words swapped together by
+	/// Game::swizzleData, after the separate RNG state at 0x05c.
+	/// Only the following three player masks are used.
 	#[save(at = 0x60)]
-	pub unknown_060: i32,
+	pub reserved_roster_word: i32,
 	/// 0x064, a bit per player played by a person
 	#[save(at = 0x64)]
 	pub human_players: u32,
-	/// 0x068, a bit per player in the game
+	/// 0x068, Game::getNumActiveCivs counts the set bits, one per player.
 	#[save(at = 0x68)]
-	pub player_bits: u32,
+	pub active_players: u32,
 	/// 0x06c, a bit per RACE record of a player in the game
 	#[save(at = 0x6c)]
-	pub races: u32,
+	pub active_races: u32,
 	/// 0x070, each occupied camp's tribe is marked
 	#[save(at = 0x70)]
 	pub barbarian_tribes_in_use: Array<u8, { 0x0bc - 0x070 }>,
-	/// 0x0bc, by power rank, 31 the strongest (game_power_ranking)
+	/// 0x0bc, by power rank, 31 the strongest (GameAI::AI_powerRankings)
 	#[save(at = 0xbc)]
 	pub players_by_rank: [i32; 32],
-	/// 0x13c
+	/// 0x13c, one little-endian word after the 32 rankings. Setup
+	/// clears it separately. The state dump visits its four bytes.
 	#[save(at = 0x13c)]
-	pub unknown_13c: [u8; 0x140 - 0x13c],
+	pub reserved_after_rankings: [u8; 4],
 	/// 0x140, of the array at 0x4f0 (as many as the CONT records)
 	#[save(at = 0x140)]
 	pub continent_count: i32,
@@ -273,9 +275,9 @@ pub struct Game {
 	/// 0x154, OUTP
 	#[save(at = 0x154)]
 	pub outpost_count: i32,
-	/// 0x158, 0 from the constructor
+	/// 0x158, player whose turn resumes in hotseat or play by email
 	#[save(at = 0x158)]
-	pub unknown_158: i32,
+	pub offline_mp_player: i32,
 	/// 0x15c, a play-by-email game
 	#[save(at = 0x15c)]
 	pub is_pbem: u8,
@@ -284,7 +286,7 @@ pub struct Game {
 	/// whose; its length]; empty from the constructor.
 	#[save(at = 0x15d)]
 	pub password: FixedString<{ 0x264 - 0x15d }>,
-	/// 0x264, a network game's time limit (mp_object's clock, in ms), 0 for
+	/// 0x264, a network game's time limit (mp_peer's clock, in ms), 0 for
 	/// none; 0 from the constructor
 	#[save(at = 0x264)]
 	pub time_limit: u32,
@@ -294,9 +296,9 @@ pub struct Game {
 	/// 0x26c, 540 from the constructor
 	#[save(at = 0x26c)]
 	pub turn_limit: i32,
-	/// 0x270, in ms, added to as each save starts
+	/// 0x270, total play time from Game::updateElapsedTime.
 	#[save(at = 0x270)]
-	pub play_time: u32,
+	pub elapsed_time_ms: u32,
 	/// 0x274, the player whose United Nations calls the last election; -1
 	/// from the constructor
 	#[save(at = 0x274)]
@@ -320,36 +322,36 @@ pub struct Game {
 	pub is_offline_mp: u8,
 	/// 0x33a, in the record, which nothing else writes
 	#[save(at = 0x33a)]
-	pub unknown_33a: [u8; 2],
+	pub offline_mp_padding: [u8; 2],
 	/// 0x33c, of the GAME record: 5 as written
 	#[save(at = 0x33c)]
 	pub record_version: i32,
 	/// 0x340, the setup's victory conditions at a new game, in its order
 	#[save(at = 0x340)]
-	pub unknown_340: [i32; 11],
+	pub victory_conditions: [i32; 11],
 	/// 0x36c, the setup's gold for capturing a flag unit; a record of its
 	/// own from record version 4
 	pub gold_for_capture: i32,
 	/// 0x370
-	pub date: Date,
+	pub date: GameDate,
 	/// 0x3e0, a record of its own from record version 3
-	pub plague: Plague,
+	pub plague: PlagueInfo,
 	/// 0x4e8, the setup's at a new game (0x00581791); 2 from the
 	/// constructor; a record of its own from record version 5
 	pub aggression: i32,
-	/// 0x4ec, GetTickCount at the last load or save; not saved
-	pub ticks_at_save: u32,
-	/// 0x4f0, continent_count of them
+	/// 0x4ec, start of the uncounted interval since load or save, from GetTickCount.
+	pub elapsed_time_start_ms: u32,
+	/// 0x4f0, city counts indexed by continent, updated on founding and razing.
 	#[hash(custom)]
-	pub per_continent: Option<Vec<i32>>,
+	pub cities_per_continent: Option<Vec<i32>>,
 	/// 0x4f4, one per TECH record: a bit per player that knows the tech
 	#[hash(custom)]
-	pub per_tech_1: Option<Vec<i32>>,
+	pub players_with_tech: Option<Vec<i32>>,
 	/// 0x4f8, one per BLDG record: the id of the city that has the wonder
 	#[hash(custom)]
 	pub wonder_cities: Option<Vec<i32>>,
 	/// 0x4fc, one per BLDG record: whether the wonder is built
-	/// (game_set_wonder_built) [likely]
+	/// (Game::hasWonderBeenBuilt).
 	#[hash(custom)]
 	pub wonders_built: Option<Vec<u8>>,
 	/// 0x500, one per BLDG record: the kinds of builds of the governor's
@@ -358,19 +360,19 @@ pub struct Game {
 	/// counts for too (game::build_kinds); and each TECH record's, which its
 	/// units' and buildings' often kinds add to.
 	#[hash(custom)]
-	pub building_kinds: Option<Vec<i32>>,
+	pub building_governor_flags: Option<Vec<i32>>,
 	/// 0x504, one per BLDG record
 	#[hash(custom)]
-	pub building_kinds_often: Option<Vec<i32>>,
+	pub building_governor_flags_often: Option<Vec<i32>>,
 	/// 0x508, one per PRTO record
 	#[hash(custom)]
-	pub unit_type_kinds: Option<Vec<i32>>,
+	pub unit_governor_flags: Option<Vec<i32>>,
 	/// 0x50c, one per PRTO record
 	#[hash(custom)]
-	pub unit_type_kinds_often: Option<Vec<i32>>,
+	pub unit_governor_flags_often: Option<Vec<i32>>,
 	/// 0x510, one per TECH record
 	#[hash(custom)]
-	pub tech_kinds: Option<Vec<i32>>,
+	pub tech_governor_flags: Option<Vec<i32>>,
 	/// 0x514, 1 from the constructor; the AI patrols unless the ini has
 	/// NoAIPatrol
 	pub ai_patrol: u8,
@@ -406,13 +408,13 @@ impl Visit for Game {
 		);
 		let counts = *h.context::<WalkCounts>();
 		h.array(
-			"per_continent",
-			self.per_continent.as_deref(),
+			"cities_per_continent",
+			self.cities_per_continent.as_deref(),
 			i64::from(self.continent_count),
 		);
 		h.array(
-			"per_tech_1",
-			self.per_tech_1.as_deref(),
+			"players_with_tech",
+			self.players_with_tech.as_deref(),
 			i64::from(counts.tech_count),
 		);
 		h.array(
@@ -426,28 +428,28 @@ impl Visit for Game {
 			i64::from(counts.building_count),
 		);
 		h.array(
-			"building_kinds",
-			self.building_kinds.as_deref(),
+			"building_governor_flags",
+			self.building_governor_flags.as_deref(),
 			i64::from(counts.building_count),
 		);
 		h.array(
-			"building_kinds_often",
-			self.building_kinds_often.as_deref(),
+			"building_governor_flags_often",
+			self.building_governor_flags_often.as_deref(),
 			i64::from(counts.building_count),
 		);
 		h.array(
-			"unit_type_kinds",
-			self.unit_type_kinds.as_deref(),
+			"unit_governor_flags",
+			self.unit_governor_flags.as_deref(),
 			i64::from(counts.unit_type_count),
 		);
 		h.array(
-			"unit_type_kinds_often",
-			self.unit_type_kinds_often.as_deref(),
+			"unit_governor_flags_often",
+			self.unit_governor_flags_often.as_deref(),
 			i64::from(counts.unit_type_count),
 		);
 		h.array(
-			"tech_kinds",
-			self.tech_kinds.as_deref(),
+			"tech_governor_flags",
+			self.tech_governor_flags.as_deref(),
 			i64::from(counts.tech_count),
 		);
 	}
@@ -463,27 +465,47 @@ impl Game {
 	pub const CULTURAL_CONVERSIONS: u32 = 1 << 15;
 	/// Multiplayer clears these debug bits before checking map visibility.
 	pub const DEBUG_BITS_CLEARED_IN_MULTIPLAYER: u32 = 0x0c;
-	/// preferences: a person's turn waits for its end once no unit is left
-	/// to move, rather than ending once a unit has moved
-	/// (MainScreen::end_human_turn, 0x004dfd18) [community: "Always wait at
-	/// end of turn"].
+	// Game::preferences and NewGame::preferences use the same bits. The
+	// preferences window groups the options by subject instead of bit order.
+	/// Wait for the player even if every unit has finished moving.
 	pub const WAIT_AT_TURN_END: u32 = 1 << 0;
-	/// preferences: the game autosaves at the start of the player's turn,
-	/// and removes the autosaves at a new game's start.
 	pub const AUTOSAVES: u32 = 1 << 1;
-	/// preferences: "Always Build Previously Built Unit" (0x00436fe0).
-	pub const REPEAT_UNIT_PRODUCTION: u32 = 1 << 17;
-	/// preferences: a person's new city takes its capital's governor
-	/// settings (cities::set_default_governor) [likely].
-	pub const CAPITAL_GOVERNOR: u32 = 1 << 20;
-	/// preferences: in a network game, no unit is selected once the current
-	/// one has no moves left, rather than the next (mp_run_game,
-	/// 0x0046962b; the bombard's handler, 0x00478250) [guess: the person's
-	/// own choice].
-	pub const NO_UNIT_CYCLE: u32 = 1 << 30;
-	/// preferences: the map shows the tiles' yields (tnt.pcx's pictures) and
-	/// marks landmark terrain [community: C3X's P_SHOW_YIELDS_ON_MAP].
+	pub const SOUND_FX_ON: u32 = 1 << 2;
+	pub const MUSIC_ON: u32 = 1 << 3;
+	pub const ANIMATE_MANUAL_MOVES: u32 = 1 << 4;
+	pub const ANIMATE_AUTOMATIC_MOVES: u32 = 1 << 5;
+	pub const ANIMATE_FRIENDLY_MOVES: u32 = 1 << 6;
+	pub const ANIMATE_ENEMY_MOVES: u32 = 1 << 7;
+	pub const SHOW_MANUAL_MOVES: u32 = 1 << 8;
+	pub const SHOW_AUTOMATIC_MOVES: u32 = 1 << 9;
+	pub const ANIMATE_BATTLES: u32 = 1 << 10;
+	pub const SHOW_TEAM_COLOR_DISC: u32 = 1 << 11;
+	/// The yield overlay also marks landmark terrain.
 	pub const YIELDS_SHOWN: u32 = 1 << 12;
+	pub const SHOW_UNITS_OVER_CITIES: u32 = 1 << 13;
+	pub const CANCEL_ORDERS_FOR_FRIENDLY: u32 = 1 << 14;
+	pub const CANCEL_ORDERS_FOR_ENEMY: u32 = 1 << 15;
+	pub const ASK_FOR_BUILD_ORDERS: u32 = 1 << 16;
+	pub const REPEAT_UNIT_PRODUCTION: u32 = 1 << 17;
+	pub const SHOW_CIVIL_DISORDER: u32 = 1 << 18;
+	/// The book cursor marks links to the Civilopedia.
+	pub const CIVILOPEDIA_BOOK_CURSOR: u32 = 1 << 19;
+	/// Only human players in single player inherit the capital's governor settings.
+	pub const CAPITAL_GOVERNOR: u32 = 1 << 20;
+	pub const COLOR_BLIND_HELP: u32 = 1 << 21;
+	pub const DISABLE_POPULATION_LIMIT_WARNINGS: u32 = 1 << 22;
+	pub const SHOW_FRIENDLY_MOVES: u32 = 1 << 23;
+	pub const SHOW_ENEMY_MOVES: u32 = 1 << 24;
+	pub const CITY_POPULATION_SHADOW: u32 = 1 << 25;
+	/// Controls the travelers' report when a rival starts a wonder.
+	pub const SHOW_WONDER_INITIATION: u32 = 1 << 26;
+	pub const ALWAYS_RENEGOTIATE_DEALS: u32 = 1 << 27;
+	pub const ADVANCED_UNIT_ACTION_BUTTONS: u32 = 1 << 28;
+	pub const FEWER_MULTIPLAYER_POPUPS: u32 = 1 << 29;
+	/// The multiplayer option to skip automatic unit selection.
+	pub const NO_UNIT_CYCLE: u32 = 1 << 30;
+	pub const ALL_SOUNDS_ON: u32 = Self::SOUND_FX_ON | Self::MUSIC_ON;
+
 	/// The GAME record's version that the game writes.
 	pub const CURRENT_RECORD_VERSION: i32 = 5;
 
@@ -502,14 +524,14 @@ impl Game {
 
 	/// The id of the city that has a wonder, by its BLDG record's index;
 	/// the callers look it up in the city list.
-	pub fn wonder_city(&self, building: i32) -> i32 {
+	pub fn wonder_location(&self, building: i32) -> i32 {
 		self.wonder_cities
 			.as_ref()
 			.expect("the game's wonder cities")[building as usize]
 	}
 
 	/// Its setter: the city's id.
-	pub fn set_wonder_city(&mut self, building: i32, city: i32) {
+	pub fn set_wonder_location(&mut self, building: i32, city: i32) {
 		self.wonder_cities
 			.as_mut()
 			.expect("the game's wonder cities")[building as usize] = city;
@@ -524,17 +546,17 @@ impl Game {
 
 	/// Whether a wonder is built, by its BLDG record's index (the original
 	/// reads the byte without checking the index).
-	pub fn wonder_built(&self, building: i32) -> u8 {
+	pub fn has_wonder_been_built(&self, building: i32) -> u8 {
 		self.wonders_built
 			.as_ref()
 			.expect("the game's built wonders")[building as usize]
 	}
 
-	/// The kinds of game set-up (thiscall on the game, which it does not
+	/// Game::isMod (thiscall on the game, which it does not
 	/// read): bit 0 a map of more than eight civilizations, bit 1 a
 	/// scenario's rules of its own (not the default rules that it loaded,
 	/// inlined 0x0059b680).
-	pub fn has_setup_kind(gs: &GameState, kinds: u8) -> bool {
+	pub fn is_mod(gs: &GameState, kinds: u8) -> bool {
 		let s = &gs.scenario;
 		(kinds & 1 != 0 && s.map.civ_count > 8)
 			|| (kinds & 2 != 0
@@ -555,19 +577,27 @@ impl Game {
 	pub fn preferences_for(gs: &GameState, unit_class: i32) -> u32 {
 		let mut prefs = gs.game.preferences;
 		if !is_single_player(gs) && unit_class == 2 {
-			prefs &= 0xfe7f_f80f;
+			prefs &= !(Self::ANIMATE_MANUAL_MOVES
+				| Self::ANIMATE_AUTOMATIC_MOVES
+				| Self::ANIMATE_FRIENDLY_MOVES
+				| Self::ANIMATE_ENEMY_MOVES
+				| Self::SHOW_MANUAL_MOVES
+				| Self::SHOW_AUTOMATIC_MOVES
+				| Self::ANIMATE_BATTLES
+				| Self::SHOW_FRIENDLY_MOVES
+				| Self::SHOW_ENEMY_MOVES);
 		}
 		prefs
 	}
 
-	/// The AI players' negotiations of a turn (thiscall on the game, which
+	/// GameAI::AI_tradeUpkeep (thiscall on the game, which
 	/// it does not read): each AI player in the game, from one that the turn
 	/// moves on, negotiates with all.
-	pub fn ai_diplomacy(cx: &mut Cx<'_>) {
+	pub fn ai_trade_upkeep(cx: &mut Cx<'_>) {
 		let mut last = cx.gs.game.last_player;
 		let turn = cx.gs.game.turn;
 		if last == 0 || (turn == i32::MIN && last == -1) {
-			divide_error("Game::ai_diplomacy");
+			divide_error("Game::ai_trade_upkeep");
 		}
 		let start = turn % last;
 		// The bound is read again each time: a negotiation can change the
@@ -576,20 +606,20 @@ impl Game {
 		while i < last {
 			let sum = i.wrapping_add(start);
 			if sum == i32::MIN && last == -1 {
-				divide_error("Game::ai_diplomacy");
+				divide_error("Game::ai_trade_upkeep");
 			}
 			let p = sum % last + 1;
 			let bit = 1u32 << (cx.gs.players[p as usize].id as u32 & 31);
-			if cx.gs.game.player_bits & bit != 0 && cx.gs.game.human_players & bit == 0 {
-				Player::negotiate_all(cx, p);
+			if cx.gs.game.active_players & bit != 0 && cx.gs.game.human_players & bit == 0 {
+				Leader::ai_make_trade_deals_with_ai(cx, p);
 				last = cx.gs.game.last_player;
 			}
 			i += 1;
 		}
 	}
 
-	/// The AI's trade rate of the game's difficulty.
-	pub fn ai_trade_margin(gs: &GameState) -> i32 {
+	/// GameAI::AI_AItoAItradeRate uses the current difficulty's trade rate.
+	pub fn ai_to_ai_trade_rate(gs: &GameState) -> i32 {
 		crate::state::scenario::difficulty(gs, gs.game.difficulty).ai_trade_rate
 	}
 }
@@ -670,8 +700,8 @@ pub struct NewGame {
 	pub adjective: FixedString<0x28>,
 	/// 0x194, "CustomGender"
 	pub gender: i32,
-	/// 0x198
-	pub unknown_198: i32,
+	/// 0x198, the last word copied with the custom leader. Reset to 1.
+	pub custom_leader_marker: i32,
 	/// 0x19c, "WorldAridity"
 	pub aridity: i32,
 	/// 0x1a0, "BarbarianActivity"
@@ -725,7 +755,7 @@ pub fn clamp_int(value: i32, low: i32, high: i32) -> i32 {
 const RNG_MULTIPLIER: u32 = 0x41C6_4E6D;
 const RNG_INCREMENT: u32 = 0x3039;
 
-impl Random {
+impl Civ3Random {
 	fn advance(&mut self) -> u32 {
 		self.state = self.state * RNG_MULTIPLIER + RNG_INCREMENT;
 		self.state >> 16 & 0x7FFF

@@ -7,21 +7,22 @@
 use civ3_base::FixedString;
 use civ3_base::literals::source as literals;
 use civ3_core::timer::milliseconds;
+use civ3_engine::animation::Animation;
 use civ3_engine::files::string_trim;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::regions::WindowId;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::city::City;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{GameState, map, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::animator_state::Animator;
+use crate::animator_state::ConsoleRender;
 use crate::dispatch;
 use crate::main::main_screen::frame_popup;
-use crate::main_screen::MainScreen;
-use crate::popup::Popup;
+use crate::main_screen::Console;
+use crate::popup::BasePopup;
 use crate::popup::popup::popup_form;
 use crate::source_literals::STR_BAD_CITY_NAME;
 use crate::state::UiCx;
@@ -48,41 +49,40 @@ pub(crate) fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
 /// The popup's text from the game's script, through its vtable's slot.
 pub(crate) fn set_text(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8]) {
 	let script = cx.ui.script_path.view().to_vec();
-	dispatch::set_script_text(cx, popup, &script, key, NONE as i32, None, 0, None);
+	dispatch::start_popup(cx, popup, &script, key, NONE as i32, None, 0, None);
 }
 
-impl MainScreen {
+impl Console {
 	/// The fortification: off the screen the fortify animation (7) queued
 	/// facing 3 where the unit holds its art; on it played, or in a network
 	/// game queued for the other players; then the unit fortified.
 	pub fn fortify(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
-		const FORTIFY_KIND: i32 = 7;
 		const FACING: i32 = 3;
 		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let shown = cx
 			.ui
 			.windows
-			.part::<MainScreen>(id)
+			.part::<Console>(id)
 			.tile_on_screen(cx.gs, x, y, 0, 0);
 		let a = &mut cx.gs.units[u].animation;
 		if !shown {
 			if a.holds_art != 0 {
-				a.direction = FACING;
-				a.queued_kind = FORTIFY_KIND;
+				a.status.required_direction = FACING;
+				a.status.set_required_animation(Animation::FORTIFY);
 			}
 		} else if a.holds_art != 0 {
-			a.direction = FACING;
+			a.status.required_direction = FACING;
 			if !is_multiplayer(cx.gs) {
-				cx.gs.units[u].unknown_1dc = 1;
-				Animator::play_unit(cx, u, FORTIFY_KIND, 0);
-				cx.gs.units[u].unknown_1dc = 0;
+				cx.gs.units[u].animating_action = 1;
+				ConsoleRender::wait_draw_unit(cx, u, Animation::FORTIFY, 0);
+				cx.gs.units[u].animating_action = 0;
 			} else {
 				// Other players see it via the multiplayer animation queue.
 				let unit_id = cx.gs.units[u].id;
 				civ3_game::unit::animation_queue::queue_animation(
 					cx.gs,
 					unit_id,
-					FORTIFY_KIND,
+					Animation::FORTIFY,
 					-1,
 					milliseconds(),
 					!0,
@@ -92,7 +92,7 @@ impl MainScreen {
 				);
 			}
 		}
-		Unit::set_state(&mut cx.rules(), u, Unit::FORTIFIED);
+		Unit::set_orders(&mut cx.rules(), u, Unit::FORTIFIED);
 	}
 
 	/// The screen player's confirmation of a disband, on a popup on the
@@ -100,7 +100,7 @@ impl MainScreen {
 	/// DISBAND_NONCOM; whether its first choice was taken (0 for another
 	/// player's unit).
 	pub fn confirm_disband(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> u8 {
-		if cx.gs.units[u].owner != cx.ui.windows.part::<MainScreen>(id).screen_player {
+		if cx.gs.units[u].owner != cx.ui.windows.part::<Console>(id).screen_player {
 			return 0;
 		}
 		frame_popup(cx, |cx, popup| {
@@ -117,7 +117,7 @@ impl MainScreen {
 				source_literals::STR_DISBAND_NONCOM
 			};
 			set_text(cx, popup, key);
-			u8::from(Popup::show(cx, popup, 0, None) == 0)
+			u8::from(BasePopup::exec(cx, popup, 0, None) == 0)
 		})
 	}
 
@@ -125,18 +125,18 @@ impl MainScreen {
 	/// whether its first choice was taken (false for another player's
 	/// unit).
 	pub fn confirm_sacrifice(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> bool {
-		if cx.gs.units[u].owner != cx.ui.windows.part::<MainScreen>(id).screen_player {
+		if cx.gs.units[u].owner != cx.ui.windows.part::<Console>(id).screen_player {
 			return false;
 		}
 		frame_popup(cx, |cx, popup| {
-			play_sound_effect(&mut cx.rules(), 0x31);
+			play_civ_sound(&mut cx.rules(), 0x31);
 			let name = name_of(cx.gs, u);
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
-			let culture = Unit::sacrifice_culture(cx.gs, u);
+			let culture = Unit::sacrifice_value(cx.gs, u);
 			text_param_int(cx.es, 1, culture);
 			set_text(cx, popup, source_literals::STR_SACRIFICE);
-			let chosen = Popup::show(cx, popup, 0, None) == 0;
-			play_sound_effect(&mut cx.rules(), if chosen { 0x33 } else { 0x32 });
+			let chosen = BasePopup::exec(cx, popup, 0, None) == 0;
+			play_civ_sound(&mut cx.rules(), if chosen { 0x33 } else { 0x32 });
 			chosen
 		})
 	}
@@ -156,7 +156,7 @@ impl MainScreen {
 			let cost = Unit::upgrade_cost(cx.gs, u);
 			text_param_int(cx.es, 0, cost);
 			set_text(cx, popup, source_literals::STR_UPGRADE);
-			u8::from(Popup::show(cx, popup, 0, None) != 1)
+			u8::from(BasePopup::exec(cx, popup, 0, None) != 1)
 		})
 	}
 
@@ -172,16 +172,16 @@ impl MainScreen {
 		let u = cx
 			.ui
 			.windows
-			.part::<MainScreen>(id)
+			.part::<Console>(id)
 			.current_unit_holder
 			.current_unit
 			.expect("a selected unit to found a city");
-		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let screen_player = cx.ui.windows.part::<Console>(id).screen_player;
 		if cx.gs.units[u].owner == screen_player {
 			let cancelled = frame_popup(cx, |cx, popup| {
 				loop {
 					let form = popup_form(cx);
-					Player::name_next_city(
+					Leader::name_next_city(
 						&mut cx.rules(),
 						screen_player,
 						offered.data_mut(),
@@ -192,7 +192,7 @@ impl MainScreen {
 						cx.es.entered_text[0].assign(offered.view());
 					} else {
 						let script = cx.ui.script_path.view().to_vec();
-						Popup::set_text_key(
+						BasePopup::set_text_key(
 							cx,
 							form,
 							&script,
@@ -201,7 +201,7 @@ impl MainScreen {
 							Some(offered.view()),
 							0x44,
 						);
-						if Popup::show(cx, form, 0, None) != 0 {
+						if BasePopup::exec(cx, form, 0, None) != 0 {
 							return true;
 						}
 					}
@@ -219,7 +219,7 @@ impl MainScreen {
 						return false;
 					}
 					set_text(cx, popup, STR_BAD_CITY_NAME);
-					Popup::show(cx, popup, 0, None);
+					BasePopup::exec(cx, popup, 0, None);
 				}
 			});
 			if cancelled {
@@ -230,17 +230,17 @@ impl MainScreen {
 			return;
 		};
 		cx.es.temp_str.data_mut()[0] = 0;
-		civ3_game::dates::date_append_text(&mut cx.rules());
+		civ3_game::dates::append_current_date(&mut cx.rules());
 		let city_name = cx.gs.cities[city].name.view().to_vec();
 		text_param_string(cx.es, 0, &city_name, NONE as i32, NONE as i32);
 		let date = cx.es.temp_str.view().to_vec();
 		text_param_string(cx.es, 1, &date, NONE as i32, NONE as i32);
-		let main = cx.ui.main_screen.id;
+		let main = cx.ui.console.id;
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),
 			i32::from(cx.gs.cities[city].y),
 		);
-		MainScreen::map_message(cx, main, x, y, literals::STR_SETTLEMENT_FOUNDED, 1);
+		Console::set_message(cx, main, x, y, literals::STR_SETTLEMENT_FOUNDED, 1);
 		City::zoom_to(&mut cx.rules(), city, 0);
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),
@@ -249,20 +249,16 @@ impl MainScreen {
 		if !cx
 			.ui
 			.windows
-			.part::<MainScreen>(main)
+			.part::<Console>(main)
 			.tile_on_screen(cx.gs, x, y, 0, 0)
 		{
 			return;
 		}
 		let tile = map::tile_at(cx.gs, x, y);
 		let seer =
-			cx.gs.players[cx.ui.windows.part::<MainScreen>(main).screen_player as usize].id as u32;
+			cx.gs.players[cx.ui.windows.part::<Console>(main).screen_player as usize].id as u32;
 		if cx.gs.tiles[tile].explored & (1u32 << (seer & 31)) != 0 {
-			cx.ui
-				.windows
-				.part_mut::<MainScreen>(main)
-				.animator
-				.map_redraw = 1;
+			cx.ui.windows.part_mut::<Console>(main).render.map_redraw = 1;
 		}
 	}
 }

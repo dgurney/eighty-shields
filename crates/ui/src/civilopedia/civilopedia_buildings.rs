@@ -9,13 +9,13 @@ use civ3_game::biq::building::Building;
 use civ3_game::labels;
 use civ3_game::state::scenario;
 
-use crate::city_form::CityForm;
-use crate::civilopedia::{CivilopediaEntry, CivilopediaRecordEntry, Entry, RecordAt};
+use crate::city_form::CityManagementWindow;
+use crate::civilopedia::{Entry, PediaItem, PediaRecordItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, allow, allow_by, draw_file, draw_scaled_ref, entry, form_surface, label,
 	record_at, resource, resource_kind, small_ground, temp, the_civilopedia, window_surface,
 };
-use crate::interface_art::ImprovementArt;
+use crate::interface_art::BuildingIcon;
 use crate::state::UiCx;
 
 const STR_LABEL_PER_NUMBER: &[u8] = b"%s %s: %d";
@@ -23,11 +23,11 @@ const STR_LABEL_PER_NUMBER: &[u8] = b"%s %s: %d";
 /// A building's kind, as its entry's.
 fn building_kind(b: &Building) -> i32 {
 	if b.characteristics & Building::WONDER != 0 {
-		CivilopediaEntry::GREAT_WONDER
+		PediaItem::GREAT_WONDER
 	} else if b.characteristics & Building::SMALL_WONDER != 0 {
-		CivilopediaEntry::SMALL_WONDER
+		PediaItem::SMALL_WONDER
 	} else {
-		CivilopediaEntry::IMPROVEMENT
+		PediaItem::IMPROVEMENT
 	}
 }
 
@@ -38,38 +38,38 @@ fn art_path(cx: &mut UiCx<'_>, place: i32, large: bool) -> Vec<u8> {
 	let player = cx
 		.ui
 		.windows
-		.part::<crate::main_screen::MainScreen>(cx.ui.main_screen.id)
+		.part::<crate::main_screen::Console>(cx.ui.console.id)
 		.screen_player;
-	ImprovementArt::path(cx, record, player, large)
+	BuildingIcon::file_name(cx, record, player, large)
 }
 
 /// The city screen's icon of the building, which stands for a picture it
 /// has no file of.
 fn city_icon(cx: &mut UiCx<'_>, place: i32) -> civ3_engine::flc::SpriteRef {
 	let record = entry(cx, place).record;
-	let form = cx.ui.city_form.id;
-	CityForm::building_icon(cx, form, record, false)
+	let form = cx.ui.city_management.id;
+	CityManagementWindow::sprite_for_improvement(cx, form, record, false)
 }
 
-impl CivilopediaRecordEntry {
+impl PediaRecordItem {
 	/// Its constructor (0x004d04e0), of the BLDG record's index: the kind is
 	/// a great wonder's (0xa), a small wonder's (0xb) or an improvement's
 	/// (5).
 	pub fn building(cx: &mut UiCx<'_>, index: i32) -> Entry {
 		let b = scenario::building(cx.gs, index);
-		let mut e = CivilopediaEntry {
-			vtable: civ3_base::vtable!(CIVILOPEDIA_BUILDING_VTABLE),
+		let mut e = PediaItem {
+			vtable: civ3_base::vtable!(PEDIA_IMPROVEMENT_VTABLE),
 			kind: building_kind(b),
 			record: index,
 			more_count: -1,
 			line_count: -1,
-			..CivilopediaEntry::default()
+			..PediaItem::default()
 		};
 		e.name.assign(b.name.view());
 		e.name.chars[0x3f] = 0;
 		e.key.assign(b.civilopedia.view());
 		e.key.chars[0x3f] = 0;
-		Entry::CivilopediaBuilding(CivilopediaRecordEntry {
+		Entry::PediaImprovement(PediaRecordItem {
 			entry: e,
 			record_at: RecordAt::Scenario(index),
 		})
@@ -77,7 +77,7 @@ impl CivilopediaRecordEntry {
 }
 
 impl Entry {
-	pub fn building_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn building_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let record = entry(cx, place).record;
 		if let Some(at) = page::the_civilopedia_mut(cx)
@@ -102,7 +102,7 @@ impl Entry {
 		let advances = label(cx, labels::ADVANCES);
 		page.text_in(cx, plain, advances.as_deref(), 0x33, y - 2);
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		let tech = link(cx, CivilopediaEntry::TECH, b.required_tech);
+		let tech = link(cx, PediaItem::TECH, b.required_tech);
 		if let Some(at) = tech {
 			page.draw_link(cx, at, 0xf2, y, 0);
 			page.add_link(cx, at, 0xf2, y);
@@ -129,7 +129,7 @@ impl Entry {
 			let text = temp(cx);
 			page.wrapped(cx, &text, 0xb7, y, 0x1a3) + 6
 		};
-		if let Some(at) = link(cx, CivilopediaEntry::GOVERNMENT, b.required_government) {
+		if let Some(at) = link(cx, PediaItem::GOVERNMENT, b.required_government) {
 			page.format_link(cx, labels::REQUIRED_GOVERNMENT, at);
 			y = line(cx, y);
 		}
@@ -157,7 +157,7 @@ impl Entry {
 			page.icon_after_text(cx, icon, 0xb7, y);
 			y = line(cx, y);
 		}
-		if let Some(at) = link(cx, CivilopediaEntry::TECH, b.obsolete_by) {
+		if let Some(at) = link(cx, PediaItem::TECH, b.obsolete_by) {
 			page.format_link(cx, labels::MADE_OBSOLETE_BY, at);
 			let text = temp(cx);
 			page.wrapped(cx, &text, 0xb7, y, 0x1a3);
@@ -168,9 +168,9 @@ impl Entry {
 		}
 	}
 
-	pub fn building_link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn building_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		let b = scenario::building(cx.gs, record_at(cx, place)).clone();
-		allow_by(cx, place, CivilopediaEntry::TECH, b.required_tech);
+		allow_by(cx, place, PediaItem::TECH, b.required_tech);
 		let needed = b.required_building;
 		if needed != -1 {
 			let kind = building_kind(scenario::building(cx.gs, needed));
@@ -186,15 +186,10 @@ impl Entry {
 				allow(cx, place, at);
 			}
 		}
-		allow_by(
-			cx,
-			place,
-			CivilopediaEntry::GOVERNMENT,
-			b.required_government,
-		);
+		allow_by(cx, place, PediaItem::GOVERNMENT, b.required_government);
 	}
 
-	pub fn building_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn building_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let path = art_path(cx, place, true);
 		let target = form_surface(cx);
 		if path.is_empty() {
@@ -205,7 +200,13 @@ impl Entry {
 		}
 	}
 
-	pub fn building_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, window: WindowId) {
+	pub fn building_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		window: WindowId,
+	) {
 		small_ground(cx, window, x, y, 0x80007fe0);
 		let path = art_path(cx, place, false);
 		if path.is_empty() {

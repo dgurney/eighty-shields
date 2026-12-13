@@ -1,5 +1,5 @@
 //! The popup that a network game shows once the screens are free
-//! (`MpObject::show_deferred_popup`).
+//! (`Civ3Peer::check_for_ai_popups`).
 //!
 //! The original makes its game popup at 0x26c0 below its entry esp and its
 //! messages at 0x2700, with its calls below 0x272c; here the popup is a
@@ -10,23 +10,25 @@ use civ3_base::Fields;
 use civ3_base::literals::source as literals;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_link, text_param_string};
 use civ3_engine::regions::WindowId;
-use civ3_game::city::{City, CityRef};
+use civ3_game::city::{Citizen, City, CityRef};
+use civ3_game::game::Game;
+use civ3_game::net::civ3_peer::Civ3Peer;
 use civ3_game::net::message::{MessageHead, MessageKind};
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, scenario};
 
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::civilopedia::Civilopedia;
 use crate::net::messages::messages;
 use crate::net::poll::{made, send_message_to_all};
-use crate::popup::{Popup, PopupChoices};
+use crate::popup::{BasePopup, Dialogs};
 use crate::state::UiCx;
 
 const NONE: i32 = -1;
 
-// The deferred popup's kinds (`MpObject::deferred_popup`), by bit, as
+// The deferred popup's kinds (`Civ3Peer::deferred_popup`), by bit, as
 // their requesters set them, in the order the original tests them.
-/// a spy's report written [what: the requester]
+/// Offer to open the espionage screen after learning Writing.
 const ESPIONAGE: u32 = 0x1;
 /// the revolution's choice of government
 const CHANGE_GOVERNMENT: u32 = 0x2;
@@ -40,14 +42,12 @@ const WONDER_CHANGE: u32 = 0x10;
 const MAINTENANCE_SHORT: u32 = 0x20;
 /// a government that a tech makes available
 const NEW_GOVERNMENT: u32 = 0x40;
-/// a city's disorder (MainScreen::disorder_report)
+/// a city's disorder (Console::disorder_report)
 const DISORDER: u32 = 0x80;
-/// a city's growth that needs a building (MainScreen::needs_improvement)
+/// a city's growth that needs a building (Console::warn_population_limit)
 const POPULATION_LIMIT: u32 = 0x100;
 /// the United Nations' vote
 const UN_VOTE: u32 = 0x200;
-/// an AI's pending deal (mp_open_pending_diplomacy)
-const DIPLOMACY: u32 = 0x400;
 /// a city that converts to the screen player
 const CONVERT_CITY: u32 = 0x800;
 const CONVERT_CITY_WONDER: u32 = 0x1000;
@@ -59,11 +59,6 @@ const ORDER_UNIT: i32 = 2;
 /// The civilopedia's kinds of a government and a unit type.
 const LINK_GOVERNMENT: i32 = 4;
 const LINK_UNIT_TYPE: i32 = 9;
-/// The relation that a converted city's message raises [what: 15].
-const CONVERTED_RELATION: usize = 15;
-/// The preferences' bit that the population limit's "never again" sets
-/// [what].
-const POPULATION_LIMIT_OFF: u32 = 0x40_0000;
 
 /// A message of a player's dword (kinds 0x2a, 0x2b, 0x2c): the layout that
 /// its handler reads.
@@ -97,9 +92,9 @@ pub struct FourMessage {
 
 // Their kinds are given as they are made; the trait's is the first maker's.
 messages! {
-	OneMessage => StartRevolution,
-	TwoMessage => Government,
-	FourMessage => Production,
+	OneMessage => Revolution,
+	TwoMessage => NewGovernment,
+	FourMessage => CityProduction,
 }
 
 fn screen_player(cx: &UiCx<'_>) -> i32 {
@@ -111,7 +106,7 @@ fn city(cx: &UiCx<'_>, id: i32) -> Option<CityRef> {
 }
 
 fn args(cx: &UiCx<'_>) -> [i32; 4] {
-	cx.gs.mp_object.deferred_args
+	cx.gs.mp_peer.deferred_args
 }
 
 /// What the shows share: the frame's popup.
@@ -131,23 +126,23 @@ impl Shower {
 	/// The text of the script's key, through the popup's vtable's slot.
 	fn text(&self, cx: &mut UiCx<'_>, key: &[u8], flags: u32) {
 		let script = cx.ui.script_path.view().to_vec();
-		crate::dispatch::set_script_text(cx, self.popup, &script, key, NONE, None, flags, None);
+		crate::dispatch::start_popup(cx, self.popup, &script, key, NONE, None, flags, None);
 	}
 
 	/// The text of the script's key, as the popup form's own.
 	fn form_text(&self, cx: &mut UiCx<'_>, key: &[u8], flags: u32) {
 		let script = cx.ui.script_path.view().to_vec();
-		Popup::form_set_text(cx, self.popup, &script, key, -1, None, flags, None);
+		BasePopup::form_set_text(cx, self.popup, &script, key, -1, None, flags, None);
 	}
 
 	fn show(&self, cx: &mut UiCx<'_>) -> i32 {
-		Popup::show(cx, self.popup, 0, None)
+		BasePopup::exec(cx, self.popup, 0, None)
 	}
 
 	/// The leader's title of a player's government.
 	fn title(cx: &mut UiCx<'_>, i: u32, player_index: i32) {
 		let government = cx.gs.players[player_index as u32 as usize].government;
-		let gender = Player::leader_gender(cx.gs, player_index);
+		let gender = Leader::leader_gender(cx.gs, player_index);
 		let title =
 			civ3_game::player::player_names::leader_title(&mut cx.rules(), government, gender)
 				.to_vec();
@@ -165,14 +160,14 @@ impl Shower {
 	fn building_link(cx: &mut UiCx<'_>, b: i32) -> i32 {
 		let kind = civ3_game::biq::building::civilopedia_kind(cx.gs, b as u32) as i32;
 		let pedia = cx.ui.civilopedia.id;
-		Civilopedia::linked_entry(cx.ui, pedia, b, kind)
+		Civilopedia::entry_index(cx.ui, pedia, b, kind)
 	}
 
 	fn show_espionage(&self, cx: &mut UiCx<'_>) {
 		self.form_text(cx, literals::STR_WRITING, 0);
 		if self.show(cx) == 0 {
-			let screen = cx.ui.espionage_screen.id;
-			EspionageState::open_on(cx, screen, -1);
+			let screen = cx.ui.espionage_window.id;
+			EspionageWindow::open_on(cx, screen, -1);
 		}
 	}
 
@@ -184,12 +179,12 @@ impl Shower {
 				continue;
 			}
 			let required = scenario::government(cx.gs, g).required_tech;
-			if !Player::has_tech(cx.gs, screen_player(cx), required) {
+			if !Leader::has_tech(cx.gs, screen_player(cx), required) {
 				continue;
 			}
 			let name = scenario::government(cx.gs, g).name.view().to_vec();
-			let choices = Popup::choices(cx, self.popup);
-			PopupChoices::add_choice(cx, choices, Some(&name), g);
+			let choices = BasePopup::choices(cx, self.popup);
+			Dialogs::add_choice(cx, choices, Some(&name), g);
 			offered += 1;
 		}
 		if offered == 0 {
@@ -199,7 +194,7 @@ impl Shower {
 		if chosen < 0 {
 			return;
 		}
-		let mut m = made::<TwoMessage>(cx, MessageKind::Government);
+		let mut m = made::<TwoMessage>(cx, MessageKind::NewGovernment);
 		m.first = screen_player(cx);
 		m.second = chosen;
 		send_message_to_all(cx, &mut m);
@@ -231,7 +226,7 @@ impl Shower {
 		} else if kind == ORDER_UNIT {
 			let was_name = Shower::unit_type_name(cx, was);
 			let pedia = cx.ui.civilopedia.id;
-			let link = Civilopedia::linked_entry(cx.ui, pedia, was, LINK_UNIT_TYPE);
+			let link = Civilopedia::entry_index(cx.ui, pedia, was, LINK_UNIT_TYPE);
 			Shower::link(cx, 1, &was_name, link);
 		}
 		self.text(cx, literals::STR_WONDERCHANGE, 0);
@@ -252,7 +247,7 @@ impl Shower {
 		self.text(cx, literals::STR_MAINTSHORT, 0);
 		if self.show(cx) == 1 {
 			let pedia = cx.ui.civilopedia.id;
-			Civilopedia::open_entry(cx, pedia, literals::STR_GCON_TREASURY, true);
+			Civilopedia::view_entry_by_key(cx, pedia, literals::STR_GCON_TREASURY, true);
 		}
 	}
 
@@ -270,7 +265,7 @@ impl Shower {
 			Shower::param(cx, 2, &current_name);
 			let name = scenario::government(cx.gs, g).name.view().to_vec();
 			let pedia = cx.ui.civilopedia.id;
-			let link = Civilopedia::linked_entry(cx.ui, pedia, g, LINK_GOVERNMENT);
+			let link = Civilopedia::entry_index(cx.ui, pedia, g, LINK_GOVERNMENT);
 			Shower::link(cx, 0, &name, link);
 			self.text(cx, literals::STR_NEW_GOVERNMENT_AVAILABLE, 0);
 			// The popup's picture: the tech's icon, kept unless it has one
@@ -280,10 +275,10 @@ impl Shower {
 			let answer = self.show(cx);
 			if answer == 0 {
 				let entry = scenario::government(cx.gs, g).civilopedia.view().to_vec();
-				Civilopedia::open_entry(cx, pedia, &entry, true);
+				Civilopedia::view_entry_by_key(cx, pedia, &entry, true);
 			} else if answer == 1 {
 				let screen = screen_player(cx);
-				let mut m = made::<OneMessage>(cx, MessageKind::StartRevolution);
+				let mut m = made::<OneMessage>(cx, MessageKind::Revolution);
 				m.value = screen;
 				send_message_to_all(cx, &mut m);
 			}
@@ -298,9 +293,9 @@ impl Shower {
 		Shower::title(cx, 0, me);
 		let name = cx.gs.cities[city].name.view().to_vec();
 		Shower::param(cx, 1, &name);
-		let entertainers = City::can_add_specialist(cx.gs, city, false);
+		let entertainers = City::can_make_specialists(cx.gs, city, false);
 		// The script's key of a disorder's report, as
-		// MainScreen::disorder_report builds it in temp_str.
+		// Console::disorder_report builds it in temp_str.
 		let temp = &mut cx.es.temp_str;
 		temp.data_mut()[0] = 0;
 		temp.append(if entertainers {
@@ -311,7 +306,7 @@ impl Shower {
 		let unhappiness = &cx.gs.cities[city].unhappiness;
 		let war = i32::from(unhappiness[City::UNHAPPY_AGGRESSION as usize])
 			+ i32::from(unhappiness[City::UNHAPPY_WAR_WEARINESS as usize]);
-		if war > 0 && war >= City::citizens_in_mood(cx.gs, city, 2) / 2 {
+		if war > 0 && war >= City::citizens_in_mood(cx.gs, city, Citizen::UNHAPPY) / 2 {
 			cx.es.temp_str.append(b"_WAR");
 		}
 		let key = cx.es.temp_str.view().to_vec();
@@ -319,7 +314,7 @@ impl Shower {
 		match self.show(cx) {
 			1 => {
 				let id = cx.gs.cities[city].id;
-				let mut m = made::<OneMessage>(cx, MessageKind::CityRestoreOrder);
+				let mut m = made::<OneMessage>(cx, MessageKind::FixDisorder);
 				m.value = id;
 				send_message_to_all(cx, &mut m);
 			}
@@ -363,7 +358,7 @@ impl Shower {
 				if City::confirm_production_switch(&mut cx.rules(), city, ORDER_BUILDING, building)
 				{
 					let (owner, id) = (cx.gs.cities[city].owner, cx.gs.cities[city].id);
-					let mut m = made::<FourMessage>(cx, MessageKind::Production);
+					let mut m = made::<FourMessage>(cx, MessageKind::CityProduction);
 					m.values[0] = i32::from(owner);
 					m.values[3] = 1;
 					m.values[1] = building;
@@ -373,7 +368,7 @@ impl Shower {
 			}
 			1 => {
 				let id = cx.gs.cities[city].id;
-				let mut m = made::<FourMessage>(cx, MessageKind::QueueAdd);
+				let mut m = made::<FourMessage>(cx, MessageKind::AppendQueue);
 				m.values[0] = id;
 				m.values[3] = 1;
 				m.values[2] = building;
@@ -381,7 +376,7 @@ impl Shower {
 				send_message_to_all(cx, &mut m);
 			}
 			3 => {
-				cx.gs.game.preferences |= POPULATION_LIMIT_OFF;
+				cx.gs.game.preferences |= Game::DISABLE_POPULATION_LIMIT_WARNINGS;
 				civ3_game::prefs::write_setup(&mut cx.rules());
 			}
 			_ => {}
@@ -397,22 +392,22 @@ impl Shower {
 			0,
 		);
 		if self.show(cx) == 0 {
-			crate::net::senders::un_election(cx);
+			crate::net::senders::send_call_diplo_vote(cx);
 		}
-		cx.gs.mp_object.unknown_213f = 0;
+		cx.gs.mp_peer.un_vote_prompt_pending = 0;
 	}
 
 	fn show_diplomacy(&self, cx: &mut UiCx<'_>) {
 		let other = args(cx)[2];
-		let noun = Player::civ_noun(&mut cx.rules(), other);
+		let noun = Leader::civ_noun(&mut cx.rules(), other);
 		Shower::param(cx, 0, &noun);
 		let me = screen_player(cx);
-		let formal = Player::civ_formal_name(&mut cx.rules(), me);
+		let formal = Leader::civ_formal_name(&mut cx.rules(), me);
 		Shower::param(cx, 1, &formal);
 		text_param_int(cx.es, 0, me);
 		self.text(cx, literals::STR_CONFIRM_DIPLOMACY, 0);
 		if self.show(cx) == 0 {
-			crate::net::poll::open_pending_diplomacy(cx);
+			crate::net::poll::do_ai_diplomacy(cx);
 		}
 	}
 
@@ -434,16 +429,16 @@ impl Shower {
 		);
 		if self.show(cx) == 1 {
 			let relation = cx.gs.players[to as u32 as usize].relations[from as u32 as usize]
-				[CONVERTED_RELATION];
-			let mut m = made::<FourMessage>(cx, MessageKind::Relation);
+				[Leader::CITY_CONVERSIONS_REFUSED as usize];
+			let mut m = made::<FourMessage>(cx, MessageKind::SetMemory);
 			m.values[0] = to;
 			m.values[1] = from;
-			m.values[2] = CONVERTED_RELATION as i32;
+			m.values[2] = Leader::CITY_CONVERSIONS_REFUSED as i32;
 			m.values[3] = (relation as u32).wrapping_add(1) as i32;
 			send_message_to_all(cx, &mut m);
 		} else {
 			let (id, screen) = (cx.gs.cities[city].id, screen_player(cx));
-			let mut m = made::<TwoMessage>(cx, MessageKind::CaptureCity);
+			let mut m = made::<TwoMessage>(cx, MessageKind::AcquireCity);
 			m.first = screen;
 			m.second = id;
 			send_message_to_all(cx, &mut m);
@@ -451,19 +446,19 @@ impl Shower {
 	}
 }
 
-/// (0x0046cf40, mp_show_deferred_popup) Once a poll, where the screens are
+/// (0x0046cf40, mp_check_for_ai_popups) Once a poll, where the screens are
 /// free, the deferred popup of the first of its kinds shown on a popup of
 /// the frame, and the kinds cleared.
-pub fn show_deferred_popup(cx: &mut UiCx<'_>) {
-	if cx.gs.mp_object.unknown_2128 != 0 {
+pub fn check_for_ai_popups(cx: &mut UiCx<'_>) {
+	if cx.gs.mp_peer.deferred_popup_checked != 0 {
 		return;
 	}
 	if !crate::net::mp_screens::screens_free(cx, true, true) {
 		return;
 	}
-	cx.gs.mp_object.unknown_2128 = 1;
-	if cx.gs.mp_object.deferred_popup == 0 {
-		cx.gs.mp_object.deferred_popup = 0;
+	cx.gs.mp_peer.deferred_popup_checked = 1;
+	if cx.gs.mp_peer.deferred_popup == 0 {
+		cx.gs.mp_peer.deferred_popup = 0;
 		return;
 	}
 	// The popup, made in the frame where the original has it, ends before
@@ -471,55 +466,55 @@ pub fn show_deferred_popup(cx: &mut UiCx<'_>) {
 	// with it ended, as the original's early returns do. Whether one did.
 	let returned = crate::main::main_screen::frame_popup(cx, |cx, popup| {
 		let s = Shower { popup };
-		let kinds = cx.gs.mp_object.deferred_popup;
+		let kinds = cx.gs.mp_peer.deferred_popup;
 		let deferred_city = |cx: &UiCx<'_>| city(cx, args(cx)[0]);
 		if kinds & ESPIONAGE != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_espionage(cx);
 		} else if kinds & CHANGE_GOVERNMENT != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_change_government(cx);
 		} else if kinds & CITY_FLAG != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			if deferred_city(cx).is_none() {
 				return true;
 			}
 			let me = screen_player(cx) as u32 as usize;
 			cx.gs.players[me].flags |= 0x10;
 		} else if kinds & MELTDOWN != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			let Some(city) = deferred_city(cx) else {
 				return true;
 			};
 			s.show_meltdown(cx, city);
 		} else if kinds & WONDER_CHANGE != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_wonder_change(cx);
 		} else if kinds & MAINTENANCE_SHORT != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_maintenance_short(cx);
 		} else if kinds & NEW_GOVERNMENT != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_new_governments(cx);
 		} else if kinds & DISORDER != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_disorder(cx);
 		} else if kinds & POPULATION_LIMIT != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_population_limit(cx);
 		} else if kinds & UN_VOTE != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_un_vote(cx);
-		} else if kinds & DIPLOMACY != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+		} else if kinds & Civ3Peer::DEFERRED_DIPLOMACY != 0 {
+			cx.gs.mp_peer.deferred_popup = 0;
 			s.show_diplomacy(cx);
 		} else if kinds & CONVERT_CITY_WONDER != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			if let Some(city) = deferred_city(cx) {
 				s.show_convert_city(cx, true, city);
 			}
 		} else if kinds & CONVERT_CITY != 0 {
-			cx.gs.mp_object.deferred_popup = 0;
+			cx.gs.mp_peer.deferred_popup = 0;
 			if let Some(city) = deferred_city(cx) {
 				s.show_convert_city(cx, false, city);
 			}
@@ -527,6 +522,6 @@ pub fn show_deferred_popup(cx: &mut UiCx<'_>) {
 		false
 	});
 	if !returned {
-		cx.gs.mp_object.deferred_popup = 0;
+		cx.gs.mp_peer.deferred_popup = 0;
 	}
 }

@@ -2,17 +2,17 @@
 
 use civ3_base::text::cstr;
 use civ3_engine::graphics::drawing_helpers::color_from_rgb;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::City;
 use civ3_game::game::Game;
 use civ3_game::int_vector::vector_out_of_range;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{GameState, player, scenario};
 use civ3_game::unit::unit_screens::icon_index;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_military::{MilitaryAdvisor, UnitRows};
 use crate::advisor_military_text::{
 	debug_bit, fit_text, give_owner_palette, style_gold, style_red,
@@ -20,7 +20,7 @@ use crate::advisor_military_text::{
 use crate::advisor_text::{
 	self, draw_temp_at, set_font, style_black, temp, temp_append, temp_append_int, temp_clear,
 };
-use crate::advisors::AdvisorWords;
+use crate::advisors::AdvisorAi;
 use crate::advisors::advisor_base::{advisors, screen_player, sound};
 use crate::advisors::advisor_military::{screen, screen_mut};
 use crate::advisors::advisor_military_draw::{
@@ -29,7 +29,7 @@ use crate::advisors::advisor_military_draw::{
 use crate::advisors::advisor_military_rows::{unit_rows_at, unit_rows_reset};
 use crate::controls::button_input::draw_sprite;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::main::main_screen_city_site::lines_on;
@@ -66,7 +66,7 @@ fn has_units(gs: &GameState, p: i32, k: i32) -> i32 {
 
 /// Whether a unit type is a great leader.
 fn is_great_leader(gs: &GameState, t: i32) -> bool {
-	scenario::unit_type(gs, t).has_ability(UnitType::GREAT_LEADER as i32)
+	scenario::unit_type(gs, t).has_ability(UnitPrototype::GREAT_LEADER as i32)
 }
 
 /// How a caller tests the debug bit: as the header inlines it, or by the
@@ -89,7 +89,7 @@ fn see_units(cx: &mut UiCx<'_>, other: i32, debug: Debug) -> bool {
 	}
 	let me = screen_player(cx);
 	let you = player(cx.gs, me as u32);
-	you.contact[other as usize] & Player::MILITARY_MAP != 0 || you.spy[other as usize] != 0
+	you.contact[other as usize] & Leader::MILITARY_MAP != 0 || you.spy[other as usize] != 0
 }
 
 /// Whether the screen's player may see the other's units by its military
@@ -110,10 +110,10 @@ fn arrange_bar(cx: &mut UiCx<'_>, id: WindowId, k: usize, page: i32, more: bool,
 		screen_mut(cx, id).panel_row_limits[k] = count - 6;
 		ScrollBar::set_position(cx, bar, page);
 		if Window::shown(cx, bar) == 0 {
-			dispatch::open(cx, bar, 0);
+			dispatch::show(cx, bar, 0);
 		}
 	} else {
-		dispatch::close(cx, bar);
+		dispatch::hide(cx, bar);
 		screen_mut(cx, id).panel_row_limits[k] = 0;
 	}
 }
@@ -136,10 +136,10 @@ fn show_bar(
 		screen_mut(cx, id).row_ranges[side][k] = range;
 		ScrollBar::set_position(cx, bar, scroll);
 		if Window::shown(cx, bar) == 0 {
-			dispatch::open(cx, bar, 0);
+			dispatch::show(cx, bar, 0);
 		}
 	} else {
-		dispatch::close(cx, bar);
+		dispatch::hide(cx, bar);
 		screen_mut(cx, id).row_ranges[side][k] = 0;
 	}
 }
@@ -186,7 +186,7 @@ impl MilitaryAdvisor {
 				let me = cx
 					.ui
 					.windows
-					.part::<crate::main_screen::MainScreen>(cx.ui.main_screen.id)
+					.part::<crate::main_screen::Console>(cx.ui.console.id)
 					.screen_player;
 				let Some(at) = at else {
 					continue;
@@ -366,7 +366,7 @@ impl MilitaryAdvisor {
 	/// The player's units by type (0x00572990): the list made where it is
 	/// not (a row per type of no family that the player has units of, of
 	/// its own race), then the page's rows drawn; the rows' count kept.
-	pub fn list_by_type(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
+	pub fn draw_units_by_unit_type(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
 		let mine_at_entry = p == screen_player(cx);
 		let page = screen(cx, id).first_type_row[usize::from(!mine_at_entry)];
 		let made = |rows: &UnitRows| rows.player == Some(p) && rows.listed && rows.row_count >= 1;
@@ -495,12 +495,12 @@ impl MilitaryAdvisor {
 			let side = usize::from(p != screen_player(cx));
 			for k in 0..6 {
 				let bar = screen(cx, id).row_bars[side][k].id;
-				dispatch::close(cx, bar);
+				dispatch::hide(cx, bar);
 			}
 			let mut i = 0;
 			while i < row_count {
 				if i >= page && i < page + 6 {
-					MilitaryAdvisor::draw_type_row(cx, id, i, i - page, p);
+					MilitaryAdvisor::draw_unit_row_by_unit_type(cx, id, i, i - page, p);
 				}
 				i += 1;
 			}
@@ -512,7 +512,13 @@ impl MilitaryAdvisor {
 
 	/// A row of a list by type (0x00572fd0): the type's name, its units'
 	/// icons from the row's scroll, the row's bar, and the count.
-	pub fn draw_type_row(cx: &mut UiCx<'_>, id: WindowId, i: i32, row_on_page: i32, p: i32) {
+	pub fn draw_unit_row_by_unit_type(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		i: i32,
+		row_on_page: i32,
+		p: i32,
+	) {
 		// The palette, where the original's frame has it.
 		let mut palette = [0u8; 0x300];
 		let surface = SurfaceAt::Form(id);
@@ -615,7 +621,7 @@ impl MilitaryAdvisor {
 		let after = label(cx, id, 20);
 		temp_append(cx, &after);
 		let text = temp(cx);
-		Surface::draw_text_right_with_font(
+		Buffer::draw_text_right_with_font(
 			cx,
 			surface,
 			font,
@@ -653,10 +659,10 @@ impl MilitaryAdvisor {
 			held
 		};
 		for button in held {
-			dispatch::close(cx, button);
+			dispatch::hide(cx, button);
 		}
 		let colour = clear_colour(cx, id);
-		Form::clear(cx, id, colour);
+		GraphicWindow::fill(cx, id, colour);
 		let back = SurfaceAt::Form(advisors(cx));
 		let height = surface_height(cx, back);
 		let width = surface_width(cx, back);
@@ -676,13 +682,13 @@ impl MilitaryAdvisor {
 			let text = label(cx, id, 11);
 			temp_append(cx, &text);
 			let text = temp(cx);
-			AdvisorWords::say_snippet(cx, 2, &text);
+			AdvisorAi::set_message_no_key(cx, 2, &text);
 		};
 		let sees = |cx: &mut UiCx<'_>, owner: i32| {
 			owner == screen_player(cx) || debug_bit(cx, 8) || has_military_map(cx, owner)
 		};
 		let refused = |cx: &mut UiCx<'_>| {
-			MilitaryAdvisor::draw_map(cx, id, false, -1, -1);
+			MilitaryAdvisor::draw_minimap(cx, id, false, -1, -1);
 			advisor_text::font(cx, 0x14);
 			advisor_text::style(cx, surface, color_from_rgb(0xed, 0x1c, 0x24));
 			say_hidden(cx);
@@ -697,7 +703,7 @@ impl MilitaryAdvisor {
 				}
 				screen_mut(cx, id).sounded_unit = Some(unit);
 				let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
-				MilitaryAdvisor::draw_map(cx, id, true, x, y);
+				MilitaryAdvisor::draw_minimap(cx, id, true, x, y);
 			} else {
 				refused(cx);
 			}
@@ -712,31 +718,31 @@ impl MilitaryAdvisor {
 					i32::from(cx.gs.cities[city].x),
 					i32::from(cx.gs.cities[city].y),
 				);
-				MilitaryAdvisor::draw_map(cx, id, true, x, y);
+				MilitaryAdvisor::draw_minimap(cx, id, true, x, y);
 			} else {
 				refused(cx);
 			}
 		} else {
-			MilitaryAdvisor::draw_map(cx, id, false, -1, -1);
+			MilitaryAdvisor::draw_minimap(cx, id, false, -1, -1);
 		}
 		MilitaryAdvisor::draw_titles(cx, id);
-		MilitaryAdvisor::draw_maintenance(cx, id);
-		MilitaryAdvisor::draw_tabs(cx, id);
-		MilitaryAdvisor::draw_leaders(cx, id);
+		MilitaryAdvisor::draw_money_stats(cx, id);
+		MilitaryAdvisor::draw_view_select(cx, id);
+		MilitaryAdvisor::draw_leader_info(cx, id);
 		MilitaryAdvisor::draw_panel_headings(cx, id);
-		MilitaryAdvisor::draw_taken_units(cx, id);
+		MilitaryAdvisor::draw_captured_units(cx, id);
 		let me = screen_player(cx);
 		if screen(cx, id).our_cities != 0 {
-			MilitaryAdvisor::draw_cities(cx, id, me);
+			MilitaryAdvisor::draw_units_by_city(cx, id, me);
 		} else {
-			MilitaryAdvisor::list_by_type(cx, id, me);
+			MilitaryAdvisor::draw_units_by_unit_type(cx, id, me);
 		}
 		let shown = shown_player(cx, id);
 		if screen(cx, id).shown_cities != 0 {
 			if shown > 0 {
 				if shown == screen_player(cx) || debug_bit(cx, 8) || has_military_map(cx, shown) {
 					let shown = shown_player(cx, id);
-					MilitaryAdvisor::draw_cities(cx, id, shown);
+					MilitaryAdvisor::draw_units_by_city(cx, id, shown);
 				} else {
 					advisor_text::font(cx, 0x14);
 					style_red(cx, surface);
@@ -744,10 +750,10 @@ impl MilitaryAdvisor {
 				}
 			}
 		} else if shown > 0 {
-			MilitaryAdvisor::list_by_type(cx, id, shown);
+			MilitaryAdvisor::draw_units_by_unit_type(cx, id, shown);
 		}
 		MilitaryAdvisor::arrange(cx, id);
-		Advisor::paint(cx, id);
+		AdvisorChild::on_redraw(cx, id);
 	}
 
 	/// The player the screen shows (0x00574cd0), or -1.

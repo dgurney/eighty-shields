@@ -14,10 +14,10 @@ use crate::game::Game;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::{combat_occupier_at, count_units_at};
-use crate::map::{Map, Tile, wrap_coord};
-use crate::player::Player;
+use crate::map::{Civ3World, Tile, wrap_coord};
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::state::{Cx, GameState, find_city, find_unit, player, scenario};
-use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 mod site_literals {
@@ -61,7 +61,7 @@ const FILTER_CARRIES: u32 = 0xb;
 const FILTER_CARRIES_A: i32 = 0xd;
 // The nearest a claimed target may be.
 const CLAIM_DISTANCE: i32 = 5;
-// The path search's flags of the settlers (trade_net::set_unit_path): to
+// The path search's flags of the settlers (PathManager::compute_path): to
 // measure a site, to set off for it, to measure a transport and to set off
 // for it.
 const PATH_MEASURE: u32 = 0x601;
@@ -71,10 +71,6 @@ const PATH_GO_TRANSPORT: u32 = 0x121;
 // The enemy scan's flags: the settler's and the escort's.
 const SCAN_SETTLER: i32 = 0x51;
 const SCAN_ESCORT: i32 = 0x31;
-// The unit's states: fortified, and the escort's two waits [guess].
-const STATE_FORTIFY: i32 = 1;
-const STATE_WAIT_ESCORT: i32 = 0x1c;
-const STATE_WAIT: i32 = 0x1d;
 // The game's flag of a player that its cities may be founded far apart
 // [guess: player+0x40 bit 2].
 const PLAYER_FLAG_EXPANDS: u32 = 4;
@@ -82,13 +78,13 @@ const PLAYER_FLAG_EXPANDS: u32 = 4;
 /// The tiles of neighbor_offset's `ring` around (x, y) that are on the map,
 /// wrapped where the map wraps.
 fn ring_tiles(
-	map: &Map,
+	map: &Civ3World,
 	x: i32,
 	y: i32,
 	ring: Range<i32>,
 ) -> impl Iterator<Item = (i32, i32)> + '_ {
-	let wraps_x = map.wrap_flags & Map::WRAPS_X != 0;
-	let wraps_y = map.wrap_flags & Map::WRAPS_Y != 0;
+	let wraps_x = map.wrap_flags & Civ3World::WRAPS_X != 0;
+	let wraps_y = map.wrap_flags & Civ3World::WRAPS_Y != 0;
 	ring.map(move |n| {
 		let (dx, dy) = neighbor_offset(n);
 		(
@@ -113,7 +109,7 @@ impl Game {
 	/// the new game's sites [guess]) divides it by its land, the luxuries
 	/// around it, its good tiles and its terrain. `details`, when given,
 	/// takes the 11 dwords of the last tile's yields and the counts.
-	pub fn city_site_value(
+	pub fn ai_site_value(
 		gs: &mut GameState,
 		x: i32,
 		y: i32,
@@ -121,7 +117,7 @@ impl Game {
 		fussy: bool,
 		details: Option<&mut [i32]>,
 	) -> i32 {
-		if Map::city_site_blocked(gs, x, y, player, true) != 0 {
+		if Civ3World::city_site_blocked(gs, x, y, player, true) != 0 {
 			return 0;
 		}
 		let tile = |gs: &GameState, tx: i32, ty: i32| gs.scenario.map.tile_at(gs, tx, ty);
@@ -168,12 +164,12 @@ impl Game {
 		} else {
 			0
 		};
-		let sea = if Map::sea_direction(gs, x, y, -1, None, None) && !fussy {
+		let sea = if Civ3World::sea_direction(gs, x, y, -1, None, None) && !fussy {
 			SITE_SEA
 		} else {
 			0
 		};
-		let fresh_water = if Map::has_fresh_water(gs, x, y) {
+		let fresh_water = if Civ3World::on_lake_or_river(gs, x, y) {
 			SITE_FRESH_WATER
 		} else {
 			0
@@ -241,7 +237,7 @@ impl Game {
 			if gs.tiles[t].has_river() {
 				rivers += 1;
 			}
-			let kind = if i == 0 && gs.tiles[t].terrain_rule_70(gs) != -1 {
+			let kind = if i == 0 && gs.tiles[t].terrain_after_worker_job(gs) != -1 {
 				gs.tiles[t].base_terrain()
 			} else {
 				gs.tiles[t].terrain_type()
@@ -254,10 +250,10 @@ impl Game {
 				r.food + good_food + r.irrigation_bonus + i32::from(water)
 			};
 			shields = r.shields + good_shields + r.mining_bonus;
-			if water && landmass_tiles(gs, gs.tiles[t].landmass()) > LAKE_MOST {
+			if water && landmass_tiles(gs, gs.tiles[t].continent()) > LAKE_MOST {
 				shields += 1;
 			}
-			if gs.tiles[t].terrain_type() == Tile::GRASSLAND && gs.tiles[t].has_feature_16() {
+			if gs.tiles[t].terrain_type() == Tile::GRASSLAND && gs.tiles[t].has_bonus_shield() {
 				shields += 1;
 			}
 			commerce = r.commerce + good_commerce + r.road_bonus;
@@ -311,7 +307,7 @@ impl Game {
 			for (tx, ty) in ring_tiles(&gs.scenario.map, x, y, 1..RING_1) {
 				let t = &gs.tiles[tile(gs, tx, ty)];
 				let mut yield_ = scenario::terrain(gs, t.terrain_type()).food;
-				if t.is_water() && landmass_tiles(gs, t.landmass()) <= LAKE_MOST {
+				if t.is_water() && landmass_tiles(gs, t.continent()) <= LAKE_MOST {
 					yield_ += 1;
 				}
 				let resource = t.resource();
@@ -325,7 +321,7 @@ impl Game {
 				}
 				good_tiles += 1;
 				if t.base_shields(gs) > 0
-					|| (t.terrain_type() == Tile::GRASSLAND && t.has_feature_16())
+					|| (t.terrain_type() == Tile::GRASSLAND && t.has_bonus_shield())
 					|| (free_resource && scenario::resource(gs, resource).shields > 0)
 				{
 					strong += 1;
@@ -340,9 +336,9 @@ impl Game {
 			if strong < 2 {
 				v /= 128;
 			}
-			if !Map::has_fresh_water(gs, x, y) {
-				if Map::river_within(gs, x, y, RIVER_REACH)
-					|| Map::lake_within(gs, x, y, LAKE_REACH)
+			if !Civ3World::on_lake_or_river(gs, x, y) {
+				if Civ3World::is_river_in_radius(gs, x, y, RIVER_REACH)
+					|| Civ3World::is_lake_in_radius(gs, x, y, LAKE_REACH)
 				{
 					v /= 256;
 				} else {
@@ -380,22 +376,22 @@ impl Game {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Whether a tile of the landmass is a site for the player's city
-	/// (city_site_value above 0), the first found.
-	pub fn landmass_has_site(gs: &mut GameState, player: i32, landmass: i32) -> bool {
+	/// (ai_site_value above 0), the first found.
+	pub fn ai_is_city_site_on_continent(gs: &mut GameState, player: i32, landmass: i32) -> bool {
 		let count = i32::from(gs.scenario.map.tile_count);
 		for i in 0..count {
 			let map = &gs.scenario.map;
-			let (x, y) = map_tile_xy(map, i, "Player::landmass_has_site");
+			let (x, y) = map_tile_xy(map, i, "Leader::ai_is_city_site_on_continent");
 			let index = ((map.width >> 1) * y) as u32;
 			let index = index.wrapping_add((x as u32 >> 1) & 0x7FFF) & 0xFFFF;
 			let t = map.tile(gs, index as i32);
-			if i32::from(gs.tiles[t].landmass()) != landmass {
+			if i32::from(gs.tiles[t].continent()) != landmass {
 				continue;
 			}
 			let id = crate::state::player(gs, player as u32).id;
-			if Game::city_site_value(gs, x & 0xFFFF, y & 0xFFFF, id, false, None) > 0 {
+			if Game::ai_site_value(gs, x & 0xFFFF, y & 0xFFFF, id, false, None) > 0 {
 				return true;
 			}
 		}
@@ -417,7 +413,7 @@ impl Unit {
 				continue;
 			}
 			let o = &gs.units[other];
-			let (ox, oy, id, tx, ty) = (o.x, o.y, o.id, o.target_x, o.target_y);
+			let (ox, oy, id, tx, ty) = (o.x, o.y, o.id, o.ai_target_x, o.ai_target_y);
 			let strategies = scenario::unit_type(gs, o.r#type).ai_strategies;
 			let claims = strategies & STRATEGY_NAVAL_TRANSPORT != 0
 				&& count_units_at(gs, ox, oy, FILTER_CARRIES, FILTER_CARRIES_A, id, -1) > 0;
@@ -429,12 +425,12 @@ impl Unit {
 				continue;
 			}
 			let mut ddx = wrapping_abs(x - tx);
-			if map.wrap_flags & Map::WRAPS_X != 0 && map.width / 2 < ddx {
+			if map.wrap_flags & Civ3World::WRAPS_X != 0 && map.width / 2 < ddx {
 				ddx = map.width - ddx;
 			}
 			ddx = wrapping_abs(ddx);
 			let mut ddy = wrapping_abs(y - ty);
-			if map.wrap_flags & Map::WRAPS_Y != 0 && map.height / 2 < ddy {
+			if map.wrap_flags & Civ3World::WRAPS_Y != 0 && map.height / 2 < ddy {
 				ddy = map.height - ddy;
 			}
 			ddy = wrapping_abs(ddy);
@@ -458,63 +454,71 @@ impl Unit {
 	/// a transport here or in one of its owner's cities on its landmass, or
 	/// sets off for the nearest site of the landmass. Near an enemy it asks
 	/// its slot 0x24 whether to go on or stay, and with no escort near it
-	/// waits for one; with nothing to do it waits (state 0x1d) and fortifies
+	/// waits for one; with nothing to do it seeks shelter and fortifies
 	/// where that leaves it idle.
-	pub fn ai_move_settler(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_settle_move(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let at = |gs: &GameState| (gs.units[u].x, gs.units[u].y);
 		let (ux, uy) = at(cx.gs);
-		let home = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].landmass();
+		let home = cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].continent();
 		let owner = cx.gs.units[u].owner;
 		let none = |gs: &mut GameState| {
-			gs.units[u].target_x = -1;
-			gs.units[u].target_y = -1;
+			gs.units[u].ai_target_x = -1;
+			gs.units[u].ai_target_y = -1;
 		};
 		let found = |cx: &mut Cx<'_>| {
 			none(cx.gs);
 			Unit::found_city(cx, u, site_literals::ANSI_EMPTY.get(), -1);
 		};
-		let escortee_none = |cx: &mut Cx<'_>| Unit::set_escortee(cx, u, -1);
+		let clear_protected_unit = |cx: &mut Cx<'_>| Unit::set_protected_unit(cx, u, -1);
 		let path = |cx: &mut Cx<'_>, tx: i32, ty: i32, flags: u32| {
 			let (x, y) = at(cx.gs);
-			TradeNet::set_unit_path(cx, x, y, tx, ty, Some(u), owner, flags, None)
+			PathManager::compute_path(cx, x, y, tx, ty, Some(u), owner, flags, None)
 		};
 		// The path's direction and length.
 		let measure = |cx: &mut Cx<'_>, tx: i32, ty: i32, flags: u32| {
 			let (x, y) = at(cx.gs);
 			let mut length = 0;
-			let d =
-				TradeNet::set_unit_path(cx, x, y, tx, ty, Some(u), owner, flags, Some(&mut length));
+			let d = PathManager::compute_path(
+				cx,
+				x,
+				y,
+				tx,
+				ty,
+				Some(u),
+				owner,
+				flags,
+				Some(&mut length),
+			);
 			(d, length)
 		};
 		let enemy_near = |gs: &mut GameState, a: bool, b: bool, neighbours: i32| {
 			let (x, y) = at(gs);
 			let mut found = 0;
-			Player::find_enemy_near(
+			Leader::ai_check_for_enemy(
 				gs, owner, x as u32, y as u32, true, false, false, a, b, neighbours, &mut found,
 			) as u8
 				!= 0
 		};
-		let site = |gs: &mut GameState, x: i32, y: i32| {
-			Game::city_site_value(gs, x, y, owner, false, None)
-		};
+		let site =
+			|gs: &mut GameState, x: i32, y: i32| Game::ai_site_value(gs, x, y, owner, false, None);
 		let step = |cx: &mut Cx<'_>, d: i32| {
-			escortee_none(cx);
-			Unit::step(cx, u, d, false);
+			clear_protected_unit(cx);
+			Unit::ai_move_unit(cx, u, d, false);
 		};
-		// Whether its orders or state carried it on from `state`.
-		let carried_on = |cx: &mut Cx<'_>, state: i32| {
-			escortee_none(cx);
-			Unit::set_state(cx, u, state);
-			Unit::carry_out_orders(cx, u) || cx.gs.units[u].state != 0
+		// The order can persist even if the unit takes no action this turn.
+		let carried_on = |cx: &mut Cx<'_>, orders: i32| {
+			clear_protected_unit(cx);
+			Unit::set_orders(cx, u, orders);
+			Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS
 		};
 		// No move: it waits, and where that leaves it idle it fortifies.
-		let wait = |cx: &mut Cx<'_>, state: i32| {
-			let carried = carried_on(cx, state);
+		let wait = |cx: &mut Cx<'_>, orders: i32| {
+			let carried = carried_on(cx, orders);
 			none(cx.gs);
 			if !carried {
-				escortee_none(cx);
-				Unit::set_state(cx, u, STATE_FORTIFY);
+				clear_protected_unit(cx);
+				Unit::set_orders(cx, u, Unit::FORTIFIED);
 			}
 		};
 		// A path that leads somewhere is stepped on, one that leads nowhere
@@ -523,16 +527,16 @@ impl Unit {
 			if d > 0 {
 				step(cx, d);
 			} else if d < 0 {
-				wait(cx, STATE_WAIT);
+				wait(cx, Unit::GO_TO_NEAREST_CITY);
 			}
 			d != 0
 		};
 		let cities = player(cx.gs, owner as u32).city_count;
-		if cities == 0 && Map::city_site_blocked(cx.gs, ux, uy, owner, true) == 0 {
+		if cities == 0 && Civ3World::city_site_blocked(cx.gs, ux, uy, owner, true) == 0 {
 			found(cx);
 			return;
 		}
-		let optimal = Player::optimal_city_count(cx.gs, owner);
+		let optimal = Leader::optimal_city_count(cx.gs, owner);
 		if player(cx.gs, owner as u32).city_count >= optimal * 2
 			|| player(cx.gs, owner as u32).flags & PLAYER_FLAG_EXPANDS == 0
 		{
@@ -547,7 +551,7 @@ impl Unit {
 				}
 				return;
 			}
-			let carried = carried_on(cx, STATE_WAIT);
+			let carried = carried_on(cx, Unit::GO_TO_NEAREST_CITY);
 			none(cx.gs);
 			if !carried {
 				Unit::disband(cx, u);
@@ -573,7 +577,7 @@ impl Unit {
 			if tx >= map.width || ty >= map.height {
 				continue;
 			}
-			if cx.gs.tiles[map.tile_at(cx.gs, wx, wy)].landmass() != home {
+			if cx.gs.tiles[map.tile_at(cx.gs, wx, wy)].continent() != home {
 				continue;
 			}
 			if !Unit::site_unclaimed(cx.gs, u, tx, ty) {
@@ -585,7 +589,7 @@ impl Unit {
 			}
 			if ux != tx || uy != ty {
 				let (d, length) = measure(cx, tx, ty, PATH_MEASURE);
-				if d <= 0 || path_turns(cx.gs, u, length, "Unit::ai_move_settler") > reach {
+				if d <= 0 || path_turns(cx.gs, u, length, "Unit::ai_settle_move") > reach {
 					continue;
 				}
 			}
@@ -602,28 +606,28 @@ impl Unit {
 
 		if enemy_near(cx.gs, true, true, SCAN_SETTLER) {
 			let (mut hold, mut proceed) = (0, 0);
-			Unit::escorts_with_it(cx.gs, u, &mut hold, &mut proceed);
+			Unit::ai_check_protector_status(cx.gs, u, &mut hold, &mut proceed);
 			if proceed == 0 {
 				if hold == 0 && enemy_near(cx.gs, true, true, SCAN_ESCORT) {
-					wait(cx, STATE_WAIT_ESCORT);
+					wait(cx, Unit::FIND_SAFETY);
 					return;
 				}
 				none(cx.gs);
-				escortee_none(cx);
-				Unit::set_state(cx, u, STATE_FORTIFY);
+				clear_protected_unit(cx);
+				Unit::set_orders(cx, u, Unit::FORTIFIED);
 				return;
 			}
 		}
 		let next = i32::from(Unit::pop_next_move(cx, u) as i8);
 		if next > 0 {
-			Unit::step(cx, u, next, false);
+			Unit::ai_move_unit(cx, u, next, false);
 			return;
 		}
 		if next < 0 {
-			wait(cx, STATE_WAIT);
+			wait(cx, Unit::GO_TO_NEAREST_CITY);
 			return;
 		}
-		if Unit::ai_wait_for_escorts(cx, u) {
+		if Unit::ai_wait_for_protector_to_heal(cx, u) {
 			return;
 		}
 		if let Some((best_x, best_y)) = best_site {
@@ -631,8 +635,8 @@ impl Unit {
 				found(cx);
 				return;
 			}
-			cx.gs.units[u].target_y = best_y;
-			cx.gs.units[u].target_x = best_x;
+			cx.gs.units[u].ai_target_y = best_y;
+			cx.gs.units[u].ai_target_x = best_x;
 			let d = path(cx, best_x, best_y, PATH_GO);
 			if go(cx, d) {
 				return;
@@ -641,8 +645,8 @@ impl Unit {
 		let (ux, uy) = at(cx.gs);
 		if let Some(transport) = Unit::find_transport(cx.gs, u, ux, uy) {
 			none(cx.gs);
-			escortee_none(cx);
-			Unit::load(cx, u, transport);
+			clear_protected_unit(cx);
+			Unit::board_transport(cx, u, transport);
 			return;
 		}
 		// A transport in one of its owner's cities on its landmass, the
@@ -660,7 +664,7 @@ impl Unit {
 				i32::from(cx.gs.cities[city].x),
 				i32::from(cx.gs.cities[city].y),
 			);
-			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, kx, ky)].landmass() != home {
+			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, kx, ky)].continent() != home {
 				continue;
 			}
 			let Some(t) = Unit::find_transport(cx.gs, u, kx, ky) else {
@@ -687,8 +691,8 @@ impl Unit {
 		let mut best_site = None;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let map = &cx.gs.scenario.map;
-			let (x, y) = map_tile_xy(map, i, "Unit::ai_move_settler");
-			if cx.gs.tiles[map.tile_at(cx.gs, x, y)].landmass() != home {
+			let (x, y) = map_tile_xy(map, i, "Unit::ai_settle_move");
+			if cx.gs.tiles[map.tile_at(cx.gs, x, y)].continent() != home {
 				continue;
 			}
 			let (tx, ty) = (x & 0xFFFF, y & 0xFFFF);
@@ -712,15 +716,15 @@ impl Unit {
 		if let Some((best_x, best_y)) = best_site
 			&& cx.gs.scenario.map.in_bounds(best_x, best_y)
 		{
-			cx.gs.units[u].target_x = best_x;
-			cx.gs.units[u].target_y = best_y;
+			cx.gs.units[u].ai_target_x = best_x;
+			cx.gs.units[u].ai_target_y = best_y;
 			let d = path(cx, best_x, best_y, PATH_GO);
 			if d > 0 {
 				step(cx, d);
 				return;
 			}
 		}
-		wait(cx, STATE_WAIT);
+		wait(cx, Unit::GO_TO_NEAREST_CITY);
 	}
 }
 

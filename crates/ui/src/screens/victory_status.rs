@@ -2,34 +2,34 @@
 //! (`crate::victory_status`).
 
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::audio_policy::play_civ_sound;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::scenario::Scenario;
-use civ3_game::score::HistoryTurnRef;
+use civ3_game::score::HistographItemRef;
 use civ3_game::state::GameState;
 use civ3_game::unit::Unit;
 
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::button_input::set_class;
 use crate::controls::context_menu_items::window_dismiss;
 use crate::controls::list_box::list_part_set_fonts;
 use crate::controls::list_part::list_part_prepare;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::picker::{Picker, PickerClass, PickerRef};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
 use crate::popup::popup_reset::close_popups;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use crate::victory_status::{VictoryStatus, VictoryStatusPicker};
+use crate::victory_status::{HistographComboBox, HistographView};
 use crate::victory_status_text::{POINT_GAMES, label, label_text, shown};
 use crate::windows::Held;
 
@@ -38,7 +38,7 @@ mod source_literals {
 	pub const STR_HISTOGRAPH_WIN5: &[u8] = b"art\\histograph-win5_final.pcx";
 }
 
-// The sounds of its keys and pickers (play_sound_effect's).
+// The sounds of its keys and pickers (play_civ_sound's).
 const SOUND_CLOSE: u32 = 0x15;
 const SOUND_BUTTON: u32 = 1;
 const SOUND_PICKER_OPEN: u32 = 0x27;
@@ -56,47 +56,47 @@ fn function_key(key: i32) -> bool {
 	(KEY_F1..=KEY_F11).contains(&key) && key != KEY_F8
 }
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a VictoryStatus {
-	cx.ui.windows.part::<VictoryStatus>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a HistographView {
+	cx.ui.windows.part::<HistographView>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut VictoryStatus {
-	cx.ui.windows.part_mut::<VictoryStatus>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut HistographView {
+	cx.ui.windows.part_mut::<HistographView>(id)
 }
 
 fn close(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::close(cx, id);
+	dispatch::hide(cx, id);
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 fn sound(cx: &mut UiCx<'_>, effect: u32) {
-	play_sound_effect(&mut cx.rules(), effect);
+	play_civ_sound(&mut cx.rules(), effect);
 }
 
 /// The first of the screen's pickers, the pages'.
-fn pages_picker(cx: &UiCx<'_>, id: WindowId) -> PickerRef {
+fn pages_picker(cx: &UiCx<'_>, id: WindowId) -> ComboBoxRef {
 	screen(cx, id).pickers[0].picker
 }
 
 /// A picker's drop list, its list box.
-fn drop_list(cx: &UiCx<'_>, picker: PickerRef) -> WindowId {
-	cx.ui.windows.pickers[picker].picker.drop_list.id
+fn drop_list(cx: &UiCx<'_>, picker: ComboBoxRef) -> WindowId {
+	cx.ui.windows.pickers[picker].picker.list_box.id
 }
 
 /// The picker's class's fields.
-fn picker_fields<'a>(cx: &'a UiCx<'_>, picker: PickerRef) -> &'a VictoryStatusPicker {
+fn picker_fields<'a>(cx: &'a UiCx<'_>, picker: ComboBoxRef) -> &'a HistographComboBox {
 	match &cx.ui.windows.pickers[picker].class {
-		PickerClass::VictoryStatusPicker(p) => p,
+		ComboBoxClass::HistographComboBox(p) => p,
 		_ => unreachable!("a victory status's picker"),
 	}
 }
 
-fn picker_fields_mut<'a>(cx: &'a mut UiCx<'_>, picker: PickerRef) -> &'a mut VictoryStatusPicker {
+fn picker_fields_mut<'a>(cx: &'a mut UiCx<'_>, picker: ComboBoxRef) -> &'a mut HistographComboBox {
 	match &mut cx.ui.windows.pickers[picker].class {
-		PickerClass::VictoryStatusPicker(p) => p,
+		ComboBoxClass::HistographComboBox(p) => p,
 		_ => unreachable!("a victory status's picker"),
 	}
 }
@@ -105,7 +105,7 @@ fn picker_fields_mut<'a>(cx: &'a mut UiCx<'_>, picker: PickerRef) -> &'a mut Vic
 /// history's turns from the first: each end the last turn's whose other
 /// field (its year for turns, its turn for years) is not past it, the
 /// second end's walk going on from the first's turn.
-fn convert_range(cx: &mut UiCx<'_>, id: WindowId, first: Option<HistoryTurnRef>) {
+fn convert_range(cx: &mut UiCx<'_>, id: WindowId, first: Option<HistographItemRef>) {
 	let gs: &GameState = cx.gs;
 	let turns = &gs.history.turns.0;
 	let mut t = first.expect("the history's first turn");
@@ -128,13 +128,13 @@ fn convert_range(cx: &mut UiCx<'_>, id: WindowId, first: Option<HistoryTurnRef>)
 		}
 	};
 	let (axis, from, to) = {
-		let s = cx.ui.windows.part::<VictoryStatus>(id);
+		let s = cx.ui.windows.part::<HistographView>(id);
 		(s.axis, s.range_from, s.range_to)
 	};
-	let range = if axis == VictoryStatus::TURNS {
+	let range = if axis == HistographView::TURNS {
 		let from = walk(from, true);
 		Some((from, walk(to, true)))
-	} else if axis == VictoryStatus::YEARS {
+	} else if axis == HistographView::YEARS {
 		let from = walk(from, false);
 		Some((from, walk(to, false)))
 	} else {
@@ -149,8 +149,8 @@ fn convert_range(cx: &mut UiCx<'_>, id: WindowId, first: Option<HistoryTurnRef>)
 
 /// The surface's jgl surface's width and height, its height asked first,
 /// each 0 where it has none.
-fn jgl_size(cx: &UiCx<'_>, surface: &Surface) -> (u32, u32) {
-	match surface.jgl_surface {
+fn jgl_size(cx: &UiCx<'_>, surface: &Buffer) -> (u32, u32) {
+	match surface.jgl_buffer {
 		Some(jgl) => {
 			let s = &cx.es.jgl_state.surfaces[jgl];
 			(s.width(), s.height())
@@ -162,19 +162,19 @@ fn jgl_size(cx: &UiCx<'_>, surface: &Surface) -> (u32, u32) {
 /// The label's width in the screen's surface's font.
 fn width_of(cx: &mut UiCx<'_>, id: WindowId, offset: u32) -> i32 {
 	let text = label_text(cx, offset);
-	Surface::text_width(cx, SurfaceAt::Form(id), text.as_deref()) as i32
+	Buffer::text_width(cx, SurfaceAt::Form(id), text.as_deref()) as i32
 }
 
-impl VictoryStatus {
+impl HistographView {
 	/// Its constructor: its form's and its members' (its two backgrounds,
 	/// its scroll bar, its close button and its two pickers).
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(VICTORY_STATUS_VTABLE),
-			civ3_base::vtable!(VICTORY_STATUS_PART_VTABLE),
+			civ3_base::vtable!(HISTOGRAPH_VIEW_VTABLE),
+			civ3_base::vtable!(HISTOGRAPH_VIEW_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (status, histograph, bar, close, pickers) = (
@@ -188,11 +188,11 @@ impl VictoryStatus {
 			cx.es.sprites[sprite.0] = Sprite::new();
 		}
 		ScrollBar::construct(cx, bar);
-		Button::construct(cx, close);
+		FlatButton::construct(cx, close);
 		for picker in pickers {
-			Picker::construct(cx, picker.picker);
+			ComboBox::construct(cx, picker.picker);
 			cx.ui.windows.pickers[picker.picker].picker.vtable =
-				civ3_base::vtable!(VICTORY_STATUS_PICKER_VTABLE);
+				civ3_base::vtable!(HISTOGRAPH_COMBO_BOX_VTABLE);
 		}
 	}
 
@@ -201,8 +201,8 @@ impl VictoryStatus {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(VICTORY_STATUS_VTABLE),
-			civ3_base::vtable!(VICTORY_STATUS_PART_VTABLE),
+			civ3_base::vtable!(HISTOGRAPH_VIEW_VTABLE),
+			civ3_base::vtable!(HISTOGRAPH_VIEW_PART_VTABLE),
 		);
 		let s = screen(cx, id);
 		let (status, histograph, bar, close, pickers) = (
@@ -214,54 +214,54 @@ impl VictoryStatus {
 		);
 		for picker in pickers.iter().rev() {
 			cx.ui.windows.pickers[picker.picker].picker.vtable =
-				civ3_base::vtable!(VICTORY_STATUS_PICKER_VTABLE);
-			Picker::destruct(cx, picker.picker);
+				civ3_base::vtable!(HISTOGRAPH_COMBO_BOX_VTABLE);
+			ComboBox::destruct(cx, picker.picker);
 		}
-		Button::destruct(cx, close);
+		FlatButton::destruct(cx, close);
 		ScrollBar::destruct(cx, bar);
 		for sprite in [histograph, status] {
 			destruct_sprite(cx, sprite);
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The screen made ready to show anew (0x00542e70): its first picker's
 	/// list prepared and its field refreshed, its art released, the scroll
 	/// at the top, the scroll bar reset where more players are listed than
 	/// the ranking's rows, the form reset and its game-over mark cleared.
-	pub fn reset_status(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
 		let picker = pages_picker(cx, id);
 		let list = drop_list(cx, picker);
 		list_part_prepare(cx, list);
-		Picker::refresh_field(cx, picker);
+		ComboBox::close(cx, picker);
 		let (histograph, status) = (screen(cx, id).histograph_art, screen(cx, id).status_art);
 		release_sprite(cx, histograph);
 		release_sprite(cx, status);
 		screen_mut(cx, id).scroll = 0;
 		let mut listed = 0;
-		for k in 1..Player::COUNT {
+		for k in 1..Leader::COUNT {
 			if cx.gs.history.players & (1 << k) == 0 {
 				continue;
 			}
 			let all = !is_multiplayer(cx.gs) && Game::has_debug_bit(cx.gs, 4);
 			let sp = cx.ui.screen_player() as u32;
 			let contact = cx.gs.players[sp as usize].contact[k as usize];
-			if all || screen(cx, id).game_over != 0 || k == sp || contact & Player::HAS_CONTACT != 0
+			if all || screen(cx, id).game_over != 0 || k == sp || contact & Leader::HAS_CONTACT != 0
 			{
 				listed += 1;
 			}
 		}
-		if listed > VictoryStatus::RANKING_ROWS {
+		if listed > HistographView::RANKING_ROWS {
 			let bar = screen(cx, id).scroll_bar.id;
 			ScrollBar::reset_bar(cx, bar);
 		}
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 		screen_mut(cx, id).game_over = 0;
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		VictoryStatus::destruct(cx, id);
+		HistographView::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -269,24 +269,24 @@ impl VictoryStatus {
 
 	/// `void delete_owned(uint32_t)`: the surface part's, the screen's.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		VictoryStatus::delete_instance(cx, id, free);
+		HistographView::delete_instance(cx, id, free);
 	}
 
 	/// A button pressed (0xd4): the close button closes it.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
-		if button != VictoryStatus::CLOSE_ID {
+		if button != HistographView::CLOSE_ID {
 			return;
 		}
 		sound(cx, SOUND_BUTTON);
 		close(cx, id);
-		VictoryStatus::reset_status(cx, id);
+		HistographView::close(cx, id);
 	}
 
 	/// A key's raw press (0x90): the function keys but F8 close it.
 	pub fn raw_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if function_key(key) {
 			close(cx, id);
-			VictoryStatus::reset_status(cx, id);
+			HistographView::close(cx, id);
 			screen_mut(cx, id).key_after = key as u32;
 		}
 		1
@@ -299,12 +299,12 @@ impl VictoryStatus {
 		if key == KEY_RETURN || key == KEY_ESCAPE {
 			sound(cx, SOUND_CLOSE);
 			close(cx, id);
-			VictoryStatus::reset_status(cx, id);
+			HistographView::close(cx, id);
 			return 1;
 		}
 		if function_key(key) {
 			close(cx, id);
-			VictoryStatus::reset_status(cx, id);
+			HistographView::close(cx, id);
 			screen_mut(cx, id).key_after = key as u32;
 			return 1;
 		}
@@ -332,7 +332,7 @@ impl VictoryStatus {
 				s.page = (s.page + 1) % pages;
 				let page = s.page;
 				let picker = pages_picker(cx, id);
-				Picker::select(cx, picker, page);
+				ComboBox::set_selected_id(cx, picker, page);
 				refresh(cx, id);
 				1
 			}
@@ -381,15 +381,15 @@ impl VictoryStatus {
 	/// graph's small where `small`, as the replay's screen asks), the first
 	/// page, the pages' picker, the close button, and the scroll bar where
 	/// more than 16 civilizations are listed.
-	pub fn set_up(cx: &mut UiCx<'_>, id: WindowId, small: bool) {
+	pub fn init(cx: &mut UiCx<'_>, id: WindowId, small: bool) {
 		// The surface the backgrounds are read into, in the original's
 		// frame.
-		let mut surface = Surface::new(cx);
-		VictoryStatus::set_up_with(cx, id, small, &mut surface);
+		let mut surface = Buffer::new(cx);
+		HistographView::set_up_with(cx, id, small, &mut surface);
 		surface.destruct(cx);
 	}
 
-	fn set_up_with(cx: &mut UiCx<'_>, id: WindowId, small: bool, surface: &mut Surface) {
+	fn set_up_with(cx: &mut UiCx<'_>, id: WindowId, small: bool, surface: &mut Buffer) {
 		screen_mut(cx, id).turn_scores = 0;
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 		let mut rect = UiRect {
@@ -398,19 +398,19 @@ impl VictoryStatus {
 			right: sw,
 			bottom: sh,
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
 			return;
 		}
-		let load = |cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], into: Held<Sprite>| {
+		let load = |cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8], into: Held<Sprite>| {
 			let (w, h) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
 			surface.init(cx, w as u32, h as u32, 0, 1, 0);
 			let path = Scenario::resolve(&mut cx.rules(), name, true).to_vec();
-			surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+			surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 			let (w, h) = jgl_size(cx, surface);
 			let mut lent = std::mem::take(&mut cx.es.sprites[into.0]);
-			lent.copy_surface(cx.es, Some(surface), 0, 0, w as i32, h as i32, 1, 1);
+			lent.extract_private_palette(cx.es, Some(surface), 0, 0, w as i32, h as i32, 1, 1);
 			cx.es.sprites[into.0] = lent;
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		};
 		let (histograph, status) = (screen(cx, id).histograph_art, screen(cx, id).status_art);
 		load(
@@ -435,8 +435,8 @@ impl VictoryStatus {
 		s.title_font = title_font;
 		s.text_font = text_font;
 		s.graph_font = graph_font;
-		s.axis = VictoryStatus::TURNS;
-		s.page = VictoryStatus::STATUS;
+		s.axis = HistographView::TURNS;
+		s.page = HistographView::STATUS;
 		crate::advisor_text::set_font(cx, SurfaceAt::Form(id), text_font);
 		let picker_x = width_of(cx, id, label::SHOW) + left + 0xa0;
 
@@ -454,16 +454,16 @@ impl VictoryStatus {
 		b.lines = 0;
 		let add = |cx: &mut UiCx<'_>, text: u32, page: i32| {
 			let text = label_text(cx, text);
-			Picker::add(cx, picker, text.as_deref(), page);
+			ComboBox::add_item(cx, picker, text.as_deref(), page);
 		};
-		add(cx, label::VICTORY_STATUS, VictoryStatus::STATUS);
+		add(cx, label::VICTORY_STATUS, HistographView::STATUS);
 		if cx.gs.game.flags & POINT_GAMES != 0 {
-			add(cx, label::VICTORY_POINTS, VictoryStatus::VICTORY_POINTS);
+			add(cx, label::VICTORY_POINTS, HistographView::VICTORY_POINTS);
 		} else {
-			add(cx, label::SCORE, VictoryStatus::SCORE);
+			add(cx, label::SCORE, HistographView::SCORE);
 		}
-		add(cx, label::POWER, VictoryStatus::POWER);
-		add(cx, label::CULTURE, VictoryStatus::CULTURE);
+		add(cx, label::POWER, HistographView::POWER);
+		add(cx, label::CULTURE, HistographView::CULTURE);
 		// Its width: the widest of its last three choices, 100 at least, as
 		// the original's nested max measures them (each again where it is
 		// taken).
@@ -497,7 +497,7 @@ impl VictoryStatus {
 		let fields = picker_fields_mut(cx, picker);
 		fields.which = 0;
 		fields.screen = Some(id);
-		Picker::create(
+		ComboBox::init(
 			cx,
 			picker,
 			picker_x,
@@ -509,10 +509,10 @@ impl VictoryStatus {
 		);
 		let graph_font = screen(cx, id).graph_font;
 		list_part_set_fonts(cx, list, graph_font, None, None);
-		let field = cx.ui.windows.pickers[picker].picker.field.id;
+		let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 		crate::advisor_text::set_font(cx, SurfaceAt::Form(field), graph_font);
 		let page = screen(cx, id).page;
-		Picker::select(cx, picker, page);
+		ComboBox::set_selected_id(cx, picker, page);
 		// The drop list's cursor on the row of the page, as the original
 		// inlines its seek, and that row's id the page.
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(list).rows;
@@ -533,7 +533,7 @@ impl VictoryStatus {
 		{
 			cx.es.name_nodes[at].id = page;
 		}
-		Picker::reset(cx, picker);
+		ComboBox::show(cx, picker);
 
 		// The close button, over the exit box's picture.
 		let (bx, by) = (left + 0x3b8, top + 0x2ce);
@@ -547,11 +547,11 @@ impl VictoryStatus {
 			None,
 		);
 		let close_button = screen(cx, id).close_button.id;
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			close_button,
 			None,
-			VictoryStatus::CLOSE_ID,
+			HistographView::CLOSE_ID,
 			bx,
 			by,
 			0x48,
@@ -560,24 +560,24 @@ impl VictoryStatus {
 			0,
 		);
 		let sprites = cx.ui.advisor_close_sprites;
-		cx.ui.windows.part_mut::<Button>(close_button).images = sprites.map(Some);
+		cx.ui.windows.part_mut::<FlatButton>(close_button).images = sprites.map(Some);
 		cx.es.temp_str.data_mut()[0] = 0;
 		if let Some(text) = label_text(cx, label::EXIT) {
 			cx.es.temp_append(&text);
 		}
 		let tip = cx.es.temp_str.view().to_vec();
-		Button::set_tooltip(cx, close_button, Some(&tip));
-		dispatch::close(cx, close_button);
+		FlatButton::set_bubble_text(cx, close_button, Some(&tip));
+		dispatch::hide(cx, close_button);
 
 		// The scroll bar, where the ranking lists more than its rows.
 		screen_mut(cx, id).scroll = 0;
 		let mut listed = 0;
-		for p in 1..Player::COUNT as i32 {
+		for p in 1..Leader::COUNT as i32 {
 			if cx.gs.history.players & civ3_base::x86::bit(p) != 0 && shown(cx, id, p) {
 				listed += 1;
 			}
 		}
-		if listed > VictoryStatus::RANKING_ROWS {
+		if listed > HistographView::RANKING_ROWS {
 			let bar = screen(cx, id).scroll_bar.id;
 			ScrollBar::create(
 				cx,
@@ -590,12 +590,12 @@ impl VictoryStatus {
 				0,
 				0,
 			);
-			ScrollBar::set_range(cx, bar, 0, listed - VictoryStatus::RANKING_ROWS);
+			ScrollBar::set_range(cx, bar, 0, listed - HistographView::RANKING_ROWS);
 			let scroll = screen(cx, id).scroll;
 			ScrollBar::set_position(cx, bar, scroll);
-			dispatch::open(cx, bar, 0);
+			dispatch::show(cx, bar, 0);
 			cx.ui.victory_status_scrolls = 1;
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		} else {
 			cx.ui.victory_status_scrolls = 0;
 		}
@@ -615,8 +615,8 @@ impl VictoryStatus {
 		let s = screen_mut(cx, id);
 		s.key_after = 0;
 		s.game_over = u8::from(game_over);
-		VictoryStatus::set_up(cx, id, false);
-		civ3_game::score::History::rank_cities(cx.gs);
+		HistographView::init(cx, id, false);
+		civ3_game::score::Histograph::update_cities(cx.gs);
 		sound(cx, SOUND_CLOSE);
 		let h = &cx.gs.history;
 		let turns = &h.turns.0;
@@ -624,7 +624,7 @@ impl VictoryStatus {
 			h.first.expect("the history's first turn"),
 			h.last.expect("the history's last turn"),
 		);
-		let range = if screen(cx, id).axis == VictoryStatus::TURNS {
+		let range = if screen(cx, id).axis == HistographView::TURNS {
 			(turns[first].turn, turns[last].turn)
 		} else {
 			(turns[first].year, turns[last].year)
@@ -632,11 +632,11 @@ impl VictoryStatus {
 		let s = screen_mut(cx, id);
 		s.range_from = range.0;
 		s.range_to = range.1;
-		window_open(cx, id, 0);
+		window_show(cx, id, 0);
 		let close_button = screen(cx, id).close_button.id;
-		dispatch::open(cx, close_button, 0);
+		dispatch::show(cx, close_button, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		let key = screen(cx, id).key_after;
 		if key != 0 {
 			civ3_window::post_key_down(key);
@@ -645,30 +645,30 @@ impl VictoryStatus {
 	}
 }
 
-impl VictoryStatusPicker {
+impl HistographComboBox {
 	/// Its slot 0, opened: the pages' picker closes the axis's, which
 	/// nothing makes.
-	pub fn open_picker(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn open_picker(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		let fields = picker_fields(cx, picker);
 		if fields.which == 0 {
 			let screen = fields
 				.screen
 				.expect("the set-up gives the pages' picker its screen");
-			let other = cx.ui.windows.part::<VictoryStatus>(screen).pickers[1].picker;
-			Picker::close(cx, other);
+			let other = cx.ui.windows.part::<HistographView>(screen).pickers[1].picker;
+			ComboBox::hide_list_box(cx, other);
 		}
 		sound(cx, SOUND_PICKER_OPEN);
-		Picker::open_list(cx, picker);
+		ComboBox::show_list_box(cx, picker);
 	}
 
 	/// Its slot 8, a choice taken: the pages' sets the page, the axis's the
 	/// axis.
-	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn choice_changed(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		let fields = picker_fields(cx, picker);
 		let (screen, which) = (fields.screen, fields.which);
 		let screen = screen.expect("the set-up gives the pages' picker its screen");
 		let first = cx.gs.history.first;
-		let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+		let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 		if which == 0 {
 			screen_mut(cx, screen).page = chosen;
 		} else if which == 1 {
@@ -676,7 +676,7 @@ impl VictoryStatusPicker {
 			convert_range(cx, screen, first);
 		}
 		sound(cx, SOUND_CHOICE);
-		Picker::reset(cx, picker);
+		ComboBox::show(cx, picker);
 		refresh(cx, screen);
 	}
 }
@@ -684,7 +684,7 @@ impl VictoryStatusPicker {
 /// A sprite of the screen's released.
 fn release_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite.0]);
-	lent.release(cx.es);
+	lent.close(cx.es);
 	cx.es.sprites[sprite.0] = lent;
 }
 
@@ -694,7 +694,7 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 	cx.es.sprites[sprite.0] = lent;
 }
 
-/// The player's units with the king's ability (UnitType::king), which a
+/// The player's units with the king's ability (UnitPrototype::king), which a
 /// regicide game counts.
 pub fn count_kings(gs: &GameState, p: i32) -> i32 {
 	let id = gs.players[p as usize].id;
@@ -702,7 +702,7 @@ pub fn count_kings(gs: &GameState, p: i32) -> i32 {
 	for k in 0..=gs.unit_list.last {
 		if let Some(u) = gs.unit_list.object(k)
 			&& gs.units[u].owner == id
-			&& Unit::has_ability(gs, u, UnitType::KING as i32)
+			&& Unit::has_ability(gs, u, UnitPrototype::KING as i32)
 		{
 			kings += 1;
 		}

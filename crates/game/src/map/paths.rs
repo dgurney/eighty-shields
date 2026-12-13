@@ -125,7 +125,7 @@ pub fn ptw_folder(buffer: &mut [u8]) -> bool {
 impl Scenario {
 	/// The scenario's file, and its folder from it, with path_changed where
 	/// it differs.
-	pub fn set_folder(&mut self, path: &[u8]) {
+	pub fn set_scenario_folder(&mut self, path: &[u8]) {
 		let mut dir = text(path);
 		dir.truncate(MAX_PATH - 1);
 		if dir.last().is_some_and(|&c| c != b'\\') {
@@ -166,7 +166,7 @@ impl Scenario {
 	/// folder, "Scenarios\\" and a long file name overrun; this one holds the
 	/// longest of them. It asks for the install folders, which may report
 	/// their error to the interface.
-	pub fn find_folder(cx: &mut Cx<'_>, path: &[u8]) {
+	pub fn find_scenario_folder(cx: &mut Cx<'_>, path: &[u8]) {
 		let mut local = FixedString::<FINDER_SIZE>::new();
 		let sum = file_adler32(path);
 		let name = text(path);
@@ -191,7 +191,7 @@ impl Scenario {
 		if !found {
 			local[0] = 0;
 		}
-		cx.gs.scenario.set_folder(local.view());
+		cx.gs.scenario.set_scenario_folder(local.view());
 	}
 
 	/// Resolves `name` across the scenario, current, PTW, and base Civ3
@@ -288,7 +288,7 @@ impl Scenario {
 /// III's, and takes the name where none has it. The found path is a buffer
 /// of its own: the original's lands in the scenario's `found` and folder
 /// fields, which the start-up's resolve of the same file on the constructed
-/// scenario (labels_load) writes again with the same paths before anything
+/// scenario (init_new_labels) writes again with the same paths before anything
 /// reads them.
 pub fn resolve_before_scenario<'a>(cx: &'a mut Cx<'_>, name: &[u8], fatal: bool) -> &'a [u8] {
 	let file = text(name);
@@ -357,7 +357,7 @@ mod tests {
 	use super::*;
 	use crate::testing::{files, game_path};
 
-	/// Expected results of calling `set_folder` sequentially on one scenario:
+	/// Expected results of calling `set_scenario_folder` sequentially on one scenario:
 	/// resulting folder, file, and whether the folder changed.
 	#[test]
 	fn set_folder_cuts_the_name_at_its_last_dot() {
@@ -383,7 +383,7 @@ mod tests {
 			(b"mixed\\case.biq", b"MiXeD\\Case\\", b"MiXeD\\Case.BIQ", 0),
 		];
 		for (path, folder, file, changed) in cases {
-			scenario.set_folder(path);
+			scenario.set_scenario_folder(path);
 			assert_eq!(scenario.path.view(), folder);
 			assert_eq!(scenario.file.view(), file);
 			assert_eq!(scenario.path_changed, changed);

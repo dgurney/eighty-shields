@@ -17,16 +17,16 @@ pub struct SnippetLink {
 
 /// The interface's drop-down pickers and context menus, which the engine
 /// cannot name, by their handles in the interface's arenas.
-pub enum PickerObject {}
-pub type SnippetPicker = Handle<PickerObject>;
-pub enum ContextMenuObject {}
-pub type ContextMenuId = Handle<ContextMenuObject>;
+pub enum ComboBoxObject {}
+pub type SnippetComboBox = Handle<ComboBoxObject>;
+pub enum PullDownObject {}
+pub type PullDownId = Handle<PullDownObject>;
 
 #[derive(Fields, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[save(none)]
 pub struct SnippetChoice {
 	#[hash(skip)]
-	pub menu: Option<ContextMenuId>,
+	pub menu: Option<PullDownId>,
 	pub id: i32,
 }
 
@@ -34,7 +34,7 @@ pub struct SnippetChoice {
 #[save(none)]
 pub struct SnippetList {
 	#[hash(skip)]
-	pub picker: Option<SnippetPicker>,
+	pub picker: Option<SnippetComboBox>,
 	pub target: i32,
 }
 

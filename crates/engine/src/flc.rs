@@ -8,8 +8,8 @@
 
 use civ3_base::layout::{OriginalLayout, SaveBytes};
 use civ3_base::{Fields, Handle, Vtable};
-use civ3_jgl::palette::PaletteRef as JglPaletteRef;
-use civ3_jgl::sprite::{SpriteHolderId, SpriteRef as JglSpriteRef};
+use civ3_jgl::palette::JglPaletteRef;
+use civ3_jgl::sprite::{JglSpriteRef, SpriteHolderId};
 use civ3_jgl::state::JglState;
 
 use crate::arena::ArenaRef;
@@ -17,9 +17,9 @@ use crate::arena_list::{ArenaList, ArenaListNode, ArenaObjectKind, ListItem};
 use crate::files::MappedFileRef;
 use crate::state::EngineState;
 
-pub type JglSprite = civ3_jgl::sprite::Sprite;
-pub type JglPalette = civ3_jgl::palette::Palette;
-pub type JglSurface = civ3_jgl::surface::Surface;
+pub use civ3_jgl::palette::JglPalette;
+pub use civ3_jgl::sprite::JglSprite;
+pub use civ3_jgl::surface::JglBuffer;
 
 /// A pointer into the bytes an object holds (an FLC's data): the byte's
 /// offset from their start.
@@ -27,7 +27,7 @@ pub type JglSurface = civ3_jgl::surface::Surface;
 pub struct ByteAt(pub u32);
 civ3_base::pointer_layout!(ByteAt);
 
-/// What an FLC's close and a palette's release delete through slot 0 of
+/// What an FLC's close and a palette's `close` delete through slot 0 of
 /// its vtable, or an FLC's close through slot 3. Nothing of the game makes
 /// one, so nothing more of its class is known, and no pointer to one is
 /// ever set.
@@ -89,10 +89,10 @@ pub struct FlcHeader {
 	/// 0x54, the second's
 	pub oframe2: u32,
 	// Civ3's fields, which the decoder makes up for other FLC files.
-	/// 0x58, 0x1c in a made-up header
-	pub civ3_58: u32,
-	/// 0x5c, 0 in a made-up header
-	pub civ3_5c: u32,
+	/// 0x58, the length of the Civ3 extension including this word
+	pub extension_size: u32,
+	/// 0x5c, zero in the shipped animations and in synthesized headers
+	pub extension_reserved: u32,
 	/// 0x60, the rows of frames: 1 in a made-up header
 	pub directions: u16,
 	/// 0x62, the frames in each row: all of them in a made-up header
@@ -143,8 +143,8 @@ impl FlcHeader {
 			reserved1: [0; 0x50 - 0x38],
 			oframe1: 0,
 			oframe2: 0,
-			civ3_58: 0,
-			civ3_5c: 0,
+			extension_size: 0,
+			extension_reserved: 0,
 			directions: 0,
 			frames_per_direction: 0,
 			left: 0,
@@ -170,8 +170,8 @@ impl FlcHeader {
 
 	pub const FLC_MAGIC: u16 = 0xaf12;
 	pub const CIV3_CREATOR: u32 = 0xf1f1_f2f2;
-	/// What the decoder makes up for a file of another creator.
-	pub const MADE_UP_58: u32 = 0x1c;
+	/// The extra fields run from extension_size through direction_mask.
+	pub const EXTENSION_SIZE: u32 = 0x74 - 0x58;
 }
 
 /// A chunk: its bytes, with the header, and its type. A frame
@@ -220,7 +220,7 @@ impl FlcChunk {
 	pub const FRAME: u16 = 0xf1fa;
 	/// Where a frame's first chunk starts.
 	pub const FRAME_HEADER: u32 = 0x10;
-	/// Where the data of the others start, but for delta_flc's, which follow
+	/// Where the data of the others start, but for decode_ss2's, which follow
 	/// its line count.
 	pub const DATA: u32 = 0x06;
 }
@@ -238,8 +238,8 @@ pub struct Sprite {
 	pub path: Option<Vec<u8>>,
 	/// 0x0c, owned, or null
 	#[hash(skip)]
-	pub palette: Option<PaletteRef>,
-	/// 0x10, without the transparent edges a capture trims (Sprite::capture8)
+	pub palette: Option<Civ3PaletteRef>,
+	/// 0x10, without the transparent edges a capture trims (Sprite::extract_8)
 	pub trimmed_width: i32,
 	/// 0x14
 	pub trimmed_height: i32,
@@ -263,7 +263,7 @@ impl Sprite {
 
 /// The vtable slots of jgl's sprites that the decoder calls, all thiscall.
 pub mod jgl_sprite {
-	/// (): its jgl palette (Palette::jgl_get and jgl_set)
+	/// (): its jgl palette (Civ3Palette::jgl_get and jgl_set)
 	pub const PALETTE: u32 = 0x14;
 	/// (): its pixels, a byte each
 	pub const PIXELS: u32 = 0x20;
@@ -303,11 +303,11 @@ pub fn with_sprite_pixels<T>(
 /// the first frame of each direction is a sprite of its own, which the
 /// frame's chunks are copied from instead.
 #[derive(Fields, Clone, Debug, Default)]
-pub struct FlcPlayer {
+pub struct FlicSprite {
 	pub vtable: Vtable,
 	/// 0x04, or null
 	#[hash(reference)]
-	pub flc: Option<FlcRef>,
+	pub flc: Option<FlicAnimRef>,
 	/// 0x08
 	#[hash(skip)]
 	pub sprite: Sprite,
@@ -342,7 +342,7 @@ pub struct PaletteEffect {
 /// reaches it through `civ3_jgl::palette::PaletteHolder`.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct Palette {
+pub struct Civ3Palette {
 	pub vtable: Vtable,
 	/// 0x04, or null
 	#[hash(skip)]
@@ -350,9 +350,9 @@ pub struct Palette {
 	/// 0x08, palette animations
 	pub effects: [PaletteEffect; 5],
 }
-pub type PaletteRef = Handle<Palette>;
+pub type Civ3PaletteRef = Handle<Civ3Palette>;
 
-impl Palette {
+impl Civ3Palette {
 	pub const SIZE: u32 = 0x58;
 	/// Its vtable's slot 0, and jgl's palette's GetRGB and SetRGB (buffer,
 	/// first, count), with three bytes an entry.
@@ -362,7 +362,7 @@ impl Palette {
 	pub const ENTRIES: u32 = 0x100;
 }
 
-pub fn drawing_palette(palette: &Palette) -> Option<JglPaletteRef> {
+pub fn drawing_palette(palette: &Civ3Palette) -> Option<JglPaletteRef> {
 	palette.jgl_palette
 }
 
@@ -379,10 +379,10 @@ civ3_base::pointer_layout!(FlcData);
 /// plays itself as its player, and the tables of its frames.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct Flc {
+pub struct FlicAnim {
 	/// The player base: 0x00.
 	#[hash(skip)]
-	pub player: FlcPlayer,
+	pub player: FlicSprite,
 	/// 0x44, the file's bytes, the mapped file's or a copy
 	#[hash(skip)]
 	pub data: Option<FlcData>,
@@ -392,7 +392,7 @@ pub struct Flc {
 	/// 0x4c, the other frames, direction by direction
 	#[hash(skip)]
 	pub frames: Option<Vec<ByteAt>>,
-	/// 0x50, which the callers pass to open
+	/// 0x50, which the callers pass to `load`
 	pub load_flags: u32,
 	/// 0x54, while the data is its view
 	#[hash(skip)]
@@ -411,10 +411,10 @@ pub struct Flc {
 	pub owned_60: Option<FlcAttachment>,
 	/// 0x64
 	#[hash(skip)]
-	pub owned_64: Option<PaletteRef>,
+	pub owned_64: Option<Civ3PaletteRef>,
 	/// 0x68
 	#[hash(skip)]
-	pub owned_68: Option<PaletteRef>,
+	pub owned_68: Option<Civ3PaletteRef>,
 	/// 0x6c
 	#[hash(skip)]
 	pub owned_6c: Option<FlcAttachment>,
@@ -423,24 +423,24 @@ pub struct Flc {
 	pub owned_70: Option<FlcAttachment>,
 	/// 0x74, that the colour chunks load, or null
 	#[hash(skip)]
-	pub palette: Option<PaletteRef>,
+	pub palette: Option<Civ3PaletteRef>,
 	/// 0x78, one the FLC made for itself
 	#[hash(skip)]
-	pub own_palette: Option<PaletteRef>,
+	pub own_palette: Option<Civ3PaletteRef>,
 	/// 0x7c
 	pub file_size: u32,
 	/// 0x80
 	pub pad0: u32,
 }
-pub type FlcRef = Handle<Flc>;
+pub type FlicAnimRef = Handle<FlicAnim>;
 
-impl Flc {
-	/// open's and load's flags: keep a copy of the file rather than its view
+impl FlicAnim {
+	/// Flags for `load` and `confirm_data`: keep a copy of the file rather than its view
 	/// (`copy`), and give the player a cache of each direction's first frame
 	/// (`cache`).
 	pub const COPY: u32 = 4;
 	pub const CACHE: u32 = 2;
-	/// open's palette modes: a palette of the FLC's own, or a new one added
+	/// Palette modes for `load`: a palette of the FLC's own, or a new one added
 	/// to the engine's palette list; otherwise the one open is given.
 	pub const OWN_PALETTE_MODE: u32 = 1;
 	pub const FROM_LIST: u32 = 2;
@@ -468,7 +468,7 @@ pub struct PaletteListItem {
 	#[hash(skip)]
 	pub arena: Option<ArenaRef>,
 	#[hash(skip)]
-	pub palette: Option<PaletteRef>,
+	pub palette: Option<Civ3PaletteRef>,
 }
 
 impl ArenaObjectKind for PaletteListItem {
@@ -503,7 +503,7 @@ pub struct PaletteList {
 	pub list: ArenaList<PaletteListItem>,
 	/// the palette the last add made
 	#[hash(skip)]
-	pub made: Option<PaletteRef>,
+	pub made: Option<Civ3PaletteRef>,
 }
 
 #[cfg(test)]
@@ -520,8 +520,14 @@ mod tests {
 		assert_eq!(civ3_base::original_offset!(FlcHeader, "depth"), 0x0c);
 		assert_eq!(civ3_base::original_offset!(FlcHeader, "creator"), 0x1a);
 		assert_eq!(civ3_base::original_offset!(FlcHeader, "oframe1"), 0x50);
-		assert_eq!(civ3_base::original_offset!(FlcHeader, "civ3_58"), 0x58);
-		assert_eq!(civ3_base::original_offset!(FlcHeader, "civ3_5c"), 0x5c);
+		assert_eq!(
+			civ3_base::original_offset!(FlcHeader, "extension_size"),
+			0x58
+		);
+		assert_eq!(
+			civ3_base::original_offset!(FlcHeader, "extension_reserved"),
+			0x5c
+		);
 		assert_eq!(civ3_base::original_offset!(FlcHeader, "directions"), 0x60);
 		assert_eq!(
 			civ3_base::original_offset!(FlcHeader, "frames_per_direction"),

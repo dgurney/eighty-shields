@@ -1,6 +1,6 @@
 //! The edit field's small methods and the text field group's accessors:
 //! the field's limit, its line under an offset, its redraws and its
-//! caret's blink; the group's fields' texts, limits and labels; and the
+//! caret's blink; the group's fields' texts, limits and defaults; and the
 //! field's construction, destruction, making, focus and Tab.
 
 use civ3_engine::regions::WindowId;
@@ -9,12 +9,12 @@ use civ3_engine::timer::{EngineTimer, TimerCallback, Word};
 use crate::controls::button_input::set_class;
 use crate::controls::text_field::surface_set_markup;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::edit_group::EditGroupState;
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::event_sink::{TimerAt, reset_timer};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use crate::text_field::TextField;
-use crate::text_field_group::TextFieldGroupState;
+use crate::text_field::EditBox;
 
 /// The system's I-beam cursor.
 const IBEAM: i32 = 0x7f01;
@@ -29,14 +29,14 @@ const PLAIN_STYLE: u32 = 0x102020;
 /// Its making's error without a parent.
 const NO_PARENT: u32 = 3;
 
-impl TextField {
+impl EditBox {
 	/// The field's limit set to `limit` characters: a new buffer of the
 	/// limit and a byte, where the old one's first min(old limit, limit) +
 	/// 1 bytes are copied (cutting a longer text without its NUL) before it
 	/// is freed. The original's result is the limit where it does not
 	/// change, else what no caller reads.
-	pub fn set_limit(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> Word {
-		let f = cx.ui.windows.part_mut::<TextField>(id);
+	pub fn set_text_limit(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> Word {
+		let f = cx.ui.windows.part_mut::<EditBox>(id);
 		let old_limit = f.length;
 		if limit == old_limit {
 			return Word::Integer(limit);
@@ -63,7 +63,7 @@ impl TextField {
 	/// the text's `offset` is in, less one: the first start past it,
 	/// counted from 0.
 	pub fn line_at(cx: &UiCx<'_>, id: WindowId, offset: i32, lines: &[usize], count: i32) -> i32 {
-		let f = cx.ui.windows.part::<TextField>(id);
+		let f = cx.ui.windows.part::<EditBox>(id);
 		let mut k = 0;
 		while k < count && lines[k as usize] as i64 <= i64::from(offset) {
 			k += 1;
@@ -71,52 +71,47 @@ impl TextField {
 		let position = cx.ui.windows.part::<ScrollBar>(f.scroll_bar.id).position;
 		k - position - 1
 	}
-
-	/// The field redrawn, for its vtable's slot that takes two arguments.
-	pub fn redraw_2(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		dispatch::refresh(cx, id)
-	}
 }
 
 /// Its caret's timer: the blink turned over and the field redrawn.
-pub fn text_field_blink(cx: &mut UiCx<'_>, field: Word) -> u32 {
+pub fn caret_callback(cx: &mut UiCx<'_>, field: Word) -> u32 {
 	let Word::Window(id) = field else {
 		unreachable!("a field's blink is given its field")
 	};
-	let f = cx.ui.windows.part_mut::<TextField>(id);
+	let f = cx.ui.windows.part_mut::<EditBox>(id);
 	f.blink = i32::from(f.blink == 0);
-	dispatch::refresh(cx, id)
+	dispatch::redraw(cx, id)
 }
 
-impl TextFieldGroupState {
+impl EditGroupState {
 	/// The text of the group's field `index`, or none.
-	pub fn field_text(cx: &UiCx<'_>, id: WindowId, index: u32) -> Option<Vec<u8>> {
-		let field = TextFieldGroupState::of(&cx.ui.windows, id).fields[index as usize]?;
+	pub fn text(cx: &UiCx<'_>, id: WindowId, index: u32) -> Option<Vec<u8>> {
+		let field = EditGroupState::of(&cx.ui.windows, id).fields[index as usize]?;
 		cx.ui
 			.windows
-			.part::<TextField>(field)
+			.part::<EditBox>(field)
 			.text
 			.as_ref()
-			.map(|_| cx.ui.windows.part::<TextField>(field).text_bytes().to_vec())
+			.map(|_| cx.ui.windows.part::<EditBox>(field).text_bytes().to_vec())
 	}
 
 	/// The limit of every field of the group.
-	pub fn set_limits(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> u32 {
-		let state = TextFieldGroupState::of_mut(&mut cx.ui.windows, id);
-		for k in 0..TextFieldGroupState::COUNT as usize {
+	pub fn set_text_limits(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> u32 {
+		let state = EditGroupState::of_mut(&mut cx.ui.windows, id);
+		for k in 0..EditGroupState::COUNT as usize {
 			state.limits[k] = limit;
 		}
 		limit
 	}
 
-	/// The label of the group's field `index`: a copy of `text`, or (`text`
+	/// The default text of the group's field `index`: a copy of `text`, or (`text`
 	/// none) the old one emptied. 0; the original's 4 where the copy's
 	/// block is not had never happens.
-	pub fn set_label(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, index: u32) {
-		let slot = &mut TextFieldGroupState::of_mut(&mut cx.ui.windows, id).labels[index as usize];
+	pub fn set_default(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, index: u32) {
+		let slot = &mut EditGroupState::of_mut(&mut cx.ui.windows, id).default_text[index as usize];
 		let Some(text) = text else {
-			if let Some(label) = slot {
-				label.clear();
+			if let Some(default_text) = slot {
+				default_text.clear();
 			}
 			return;
 		};
@@ -130,7 +125,7 @@ impl TextFieldGroupState {
 fn defaults(cx: &mut UiCx<'_>, id: WindowId) {
 	let style = cx.ui.ui_colors_a.clone();
 	let colors = cx.ui.ui_colors_b.clone();
-	let f = cx.ui.windows.part_mut::<TextField>(id);
+	let f = cx.ui.windows.part_mut::<EditBox>(id);
 	f.frame_light = colors.frame_light;
 	f.frame_dark = colors.frame_dark;
 	f.frame_width = style.frame_width;
@@ -152,35 +147,35 @@ fn blink_timer(
 	id: WindowId,
 	f: impl FnOnce(
 		&mut EngineTimer,
-		Option<civ3_jgl::graphsy::GraphsyRef>,
+		Option<civ3_jgl::graphsy::JglSystemRef>,
 		&mut crate::state::EngineCalls<'_>,
 	),
 ) {
 	cx.engine(|calls, ui| {
-		let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+		let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 		f(
-			&mut ui.windows.part_mut::<TextField>(id).blink_timer,
+			&mut ui.windows.part_mut::<EditBox>(id).blink_timer,
 			graphics,
 			calls,
 		);
 	});
 }
 
-impl TextField {
+impl EditBox {
 	/// The constructor (0x00623700): the form's, its scroll bar's and its
 	/// caret timer's, then its vtables, no text and the defaults.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
-		let bar = cx.ui.windows.part::<TextField>(id).scroll_bar.id;
+		GraphicWindow::construct(cx, id);
+		let bar = cx.ui.windows.part::<EditBox>(id).scroll_bar.id;
 		ScrollBar::construct(cx, bar);
-		cx.ui.windows.part_mut::<TextField>(id).blink_timer = EngineTimer::new();
+		cx.ui.windows.part_mut::<EditBox>(id).blink_timer = EngineTimer::new();
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(EDIT_FIELD_VTABLE),
-			civ3_base::vtable!(EDIT_FIELD_SURFACE_VTABLE),
+			civ3_base::vtable!(EDIT_BOX_VTABLE),
+			civ3_base::vtable!(EDIT_BOX_SURFACE_VTABLE),
 		);
-		let f = cx.ui.windows.part_mut::<TextField>(id);
+		let f = cx.ui.windows.part_mut::<EditBox>(id);
 		f.text = None;
 		f.length = 0;
 		defaults(cx, id);
@@ -188,13 +183,13 @@ impl TextField {
 
 	/// Its text freed and its state the constructor's again (0x006237f0),
 	/// its timer reset and the form reset.
-	pub fn clear_field(cx: &mut UiCx<'_>, id: WindowId) {
-		let f = cx.ui.windows.part_mut::<TextField>(id);
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
+		let f = cx.ui.windows.part_mut::<EditBox>(id);
 		f.text = None;
 		f.length = 0;
 		defaults(cx, id);
-		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
-		Form::reset_form(cx, id);
+		reset_timer(cx, TimerAt::Window(id, EditBox::BLINK_TIMER_AT));
+		GraphicWindow::close(cx, id);
 	}
 
 	/// Its making (0x006238b0) at (x, y) of `width` by `height` in
@@ -203,7 +198,7 @@ impl TextField {
 	/// less. It starts with a limit of 10, its surface's markup off, its
 	/// text style the defaults', the I-beam, its caret at its text's end and
 	/// its blink's timer.
-	pub fn create(
+	pub fn init(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		x: u32,
@@ -213,11 +208,11 @@ impl TextField {
 		parent: Option<WindowId>,
 		tab_out: u32,
 	) -> u32 {
-		TextField::clear_field(cx, id);
+		EditBox::close(cx, id);
 		let Some(parent_id) = parent else {
 			return NO_PARENT;
 		};
-		TextField::set_limit(cx, id, 10);
+		EditBox::set_text_limit(cx, id, 10);
 		let window_style = if cx.ui.windows.window(parent_id).flags & PARENT_FLAG != 0 {
 			STYLE_IN_FLAGGED
 		} else {
@@ -227,7 +222,7 @@ impl TextField {
 		if width > 1 && width & 1 != 0 {
 			width -= 1;
 		}
-		let error = Form::create(
+		let error = GraphicWindow::init(
 			cx,
 			id,
 			x as i32,
@@ -245,56 +240,60 @@ impl TextField {
 		}
 		surface_set_markup(cx, SurfaceAt::Form(id), 0);
 		let (styles, colors) = (cx.ui.ui_colors_a.clone(), cx.ui.ui_colors_b.clone());
-		cx.ui.windows.part_mut::<Form>(id).surface.set_style0(
-			colors.text as u32,
-			styles.text_shadow as u32,
-			styles.shadow_dx as u32,
-			styles.shadow_dy as u32,
-		);
-		Window::set_cursor(cx, id, IBEAM);
-		let f = cx.ui.windows.part_mut::<TextField>(id);
-		f.selection = 0;
-		f.caret = f.text_len() as i32;
-		dispatch::refresh(cx, id);
-		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
 		cx.ui
 			.windows
-			.part_mut::<TextField>(id)
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.set_text_color(
+				colors.text as u32,
+				styles.text_shadow as u32,
+				styles.shadow_dx as u32,
+				styles.shadow_dy as u32,
+			);
+		Window::set_cursor(cx, id, IBEAM);
+		let f = cx.ui.windows.part_mut::<EditBox>(id);
+		f.selection = 0;
+		f.caret = f.text_len() as i32;
+		dispatch::redraw(cx, id);
+		reset_timer(cx, TimerAt::Window(id, EditBox::BLINK_TIMER_AT));
+		cx.ui
+			.windows
+			.part_mut::<EditBox>(id)
 			.blink_timer
 			.configure_callback_fields(
-				Some(TimerCallback::TextFieldBlink),
+				Some(TimerCallback::EditBoxBlink),
 				Word::Window(id),
 				BLINK_INTERVAL,
 				BLINK_RESOLUTION,
 			);
-		dispatch::refresh(cx, id);
-		let f = cx.ui.windows.part_mut::<TextField>(id);
+		dispatch::redraw(cx, id);
+		let f = cx.ui.windows.part_mut::<EditBox>(id);
 		if tab_out != 0 {
-			f.flags |= TextField::TAB_OUT;
+			f.flags |= EditBox::TAB_OUT;
 		} else {
-			f.flags &= !TextField::TAB_OUT;
+			f.flags &= !EditBox::TAB_OUT;
 		}
 		0
 	}
 
-	/// `void set_focus(uint32_t)`, slot 0xf0 (0x00625890), as it takes or
+	/// `void on_dialog_focus(uint32_t)`, slot 0xf0 (0x00625890), as it takes or
 	/// loses the focus: its caret's blink started, or stopped and hidden;
 	/// redrawn.
-	pub fn set_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
 		if has_focus != 0 {
-			let tick = TimerAt::Window(id, TextField::BLINK_TIMER_AT).tick_object(cx);
+			let tick = TimerAt::Window(id, EditBox::BLINK_TIMER_AT).tick_object(cx);
 			cx.ui
 				.windows
-				.part_mut::<TextField>(id)
+				.part_mut::<EditBox>(id)
 				.blink_timer
 				.start_periodic(tick);
 		} else {
 			blink_timer(cx, id, |timer, graphics, calls| {
 				timer.stop(graphics, calls);
 			});
-			cx.ui.windows.part_mut::<TextField>(id).blink = 0;
+			cx.ui.windows.part_mut::<EditBox>(id).blink = 0;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// Whether it has the focus (0x00625f30).
@@ -312,7 +311,7 @@ impl TextField {
 			return;
 		};
 		let mut from = id;
-		if cx.ui.windows.part::<TextField>(id).flags & TextField::TAB_OUT != 0 {
+		if cx.ui.windows.part::<EditBox>(id).flags & EditBox::TAB_OUT != 0 {
 			let controls = &mut cx.ui.windows.window_mut(parent).controls;
 			if controls.index == controls.count - 1 {
 				if controls.count - 1 >= 0 {
@@ -322,7 +321,7 @@ impl TextField {
 				from = parent;
 			}
 		}
-		Window::advance_focus(cx, from);
+		Window::pass_dialog_focus(cx, from);
 	}
 
 	/// The destructor (0x00483df0): its clear, then its timer's, its scroll
@@ -331,21 +330,21 @@ impl TextField {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(EDIT_FIELD_VTABLE),
-			civ3_base::vtable!(EDIT_FIELD_SURFACE_VTABLE),
+			civ3_base::vtable!(EDIT_BOX_VTABLE),
+			civ3_base::vtable!(EDIT_BOX_SURFACE_VTABLE),
 		);
-		TextField::clear_field(cx, id);
+		EditBox::close(cx, id);
 		// Its timer's destructor: a reset.
-		reset_timer(cx, TimerAt::Window(id, TextField::BLINK_TIMER_AT));
-		let bar = cx.ui.windows.part::<TextField>(id).scroll_bar.id;
+		reset_timer(cx, TimerAt::Window(id, EditBox::BLINK_TIMER_AT));
+		let bar = cx.ui.windows.part::<EditBox>(id).scroll_bar.id;
 		ScrollBar::destruct(cx, bar);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x00483f00): the
 	/// destructor, and the storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		TextField::destruct(cx, id);
+		EditBox::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -354,6 +353,6 @@ impl TextField {
 	/// `void delete_owned(uint32_t)` (0x00483f20): its surface's slot 3,
 	/// which reaches the field's.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		TextField::delete_instance(cx, id, free);
+		EditBox::delete_instance(cx, id, free);
 	}
 }

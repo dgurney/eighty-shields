@@ -7,16 +7,16 @@ use std::fmt::Write as _;
 use civ3_base::vtable;
 use civ3_engine::state::EngineState;
 
-use crate::biq::game_rules::{GameSetup, Rules};
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
 use crate::biq::tests::{exploded, without_flavors};
 use crate::game::Game;
-use crate::id_list::LandmassList;
 use crate::map::map::neighbor_offset;
 use crate::map::map_generate::tests::{CASES, Scratch, run, set_up};
-use crate::map::{Map, Tile};
+use crate::map::{Civ3World, Tile};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 use crate::testing::{Headless, files, game_path};
+use crate::trash_array::LandmassList;
 
 const CITY_AREA: u32 = 1 << 17;
 const UNTOUCHED_DETAILS: [i32; 11] = [0x7777; 11];
@@ -55,7 +55,7 @@ fn site_values(gs: &mut GameState, name: &str, out: &mut String) {
 			t.rivers,
 			t.territory,
 			t.resource,
-			t.landmass,
+			t.continent,
 			t.flags[Tile::OVERLAYS],
 			t.flags[Tile::TERRAIN],
 			t.flags[Tile::FEATURES]
@@ -63,8 +63,8 @@ fn site_values(gs: &mut GameState, name: &str, out: &mut String) {
 		.unwrap();
 		let mut plain = UNTOUCHED_DETAILS;
 		let mut fussy = UNTOUCHED_DETAILS;
-		let a = Game::city_site_value(gs, p.x, p.y, -1, false, Some(&mut plain));
-		let b = Game::city_site_value(gs, p.x, p.y, -1, true, Some(&mut fussy));
+		let a = Game::ai_site_value(gs, p.x, p.y, -1, false, Some(&mut plain));
+		let b = Game::ai_site_value(gs, p.x, p.y, -1, true, Some(&mut fussy));
 		if (a, b) == (0, 0) && plain == UNTOUCHED_DETAILS && fussy == UNTOUCHED_DETAILS {
 			out.push_str(" blocked\n");
 			continue;
@@ -115,7 +115,7 @@ fn value_with_marks(
 		let t = gs.scenario.map.tile_unchecked(i);
 		gs.tiles[t].territory = 1;
 	}
-	Game::city_site_value(gs, x, y, -1, false, Some(details))
+	Game::ai_site_value(gs, x, y, -1, false, Some(details))
 }
 
 /// Nine city-area tiles and three foreign tiles are accepted; ten and four are
@@ -151,10 +151,10 @@ fn site_values_match_expected() {
 	let mut gs = GameState::new(&mut es);
 	let mut ui = Headless::default();
 	gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
-	gs.scenario.game_setup = GameSetup::new();
+	gs.scenario.game_setup = ScenarioGameInfo::new();
 	gs.scenario.rules = Rules::new();
-	Map::construct_base(&mut gs);
-	gs.scenario.map.vtable = vtable!(MAP_VTABLE);
+	Civ3World::construct_base(&mut gs);
+	gs.scenario.map.vtable = vtable!(CIV3_WORLD_VTABLE);
 	gs.scenario.map.landmasses = LandmassList::new();
 
 	let rules = exploded(&std::fs::read(install.join("Conquests/conquests.biq")).unwrap());
@@ -166,7 +166,7 @@ fn site_values_match_expected() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	let loaded = Scenario::load_file(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
+	let loaded = Scenario::load(&mut cx, &game_path(&input), &[0xffff, 0, 0, 0, 0]);
 	assert_eq!(loaded, 0, "the default rules' load");
 
 	let mut actual = String::from(

@@ -7,7 +7,7 @@
 use civ3_base::Fields;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::ui::map::regions::rect_contains;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 use civ3_window::input::{self, cursor};
 
 use crate::dispatch;
@@ -20,7 +20,7 @@ use crate::engine::window_state::WindowSystemState;
 use crate::state::UiCx;
 
 /// A screen point the window system keeps (`pointer_screen`,
-/// `window_cursor_hotspot`).
+/// `current_cursor_hotspot`).
 #[derive(Fields, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[save(none)]
 pub struct PointerPosition {
@@ -33,10 +33,10 @@ pub struct PointerPosition {
 /// takes the point in its frame's coordinates.
 type Holder = fn(&mut WindowSystemState) -> &mut Option<WindowId>;
 const HOLDERS: [(Holder, bool); 4] = [
-	(|state| &mut state.hovered_window, false),
-	(|state| &mut state.secondary_hovered_window, true),
-	(|state| &mut state.input_holder, false),
-	(|state| &mut state.secondary_input_holder, true),
+	(|state| &mut state.internal_capture, false),
+	(|state| &mut state.nc_internal_capture, true),
+	(|state| &mut state.mouse_capture, false),
+	(|state| &mut state.nc_mouse_capture, true),
 ];
 
 fn open(cx: &UiCx<'_>, w: WindowId) -> bool {
@@ -49,11 +49,7 @@ fn key(cx: &UiCx<'_>) -> u32 {
 
 fn pixel(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32) -> u32 {
 	cx.with_surface(surface, |calls, s| {
-		s.pixel(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
-			x as u32,
-			y as u32,
-		)
+		s.get_pixel(civ3_engine::pcx::BufferOwner::es(calls), x as u32, y as u32)
 	})
 }
 
@@ -67,11 +63,11 @@ pub fn window_at_pointer(cx: &mut UiCx<'_>, px: &mut i32, py: &mut i32) -> Optio
 	cx.ui.pointer_screen = PointerPosition { x: *px, y: *py };
 	let saved = cx.ui.pointer_screen;
 	for (slot, in_frame) in HOLDERS {
-		let Some(held) = *slot(&mut cx.ui.ui_defaults) else {
+		let Some(held) = *slot(&mut cx.ui.window_system) else {
 			continue;
 		};
 		if !open(cx, held) {
-			*slot(&mut cx.ui.ui_defaults) = None;
+			*slot(&mut cx.ui.window_system) = None;
 			continue;
 		}
 		if in_frame {
@@ -79,15 +75,15 @@ pub fn window_at_pointer(cx: &mut UiCx<'_>, px: &mut i32, py: &mut i32) -> Optio
 		} else {
 			Window::from_screen(cx, held, px, py);
 		}
-		cx.ui.ui_defaults.pointer_in_frame = u32::from(in_frame);
+		cx.ui.window_system.mouse_nonclient = u32::from(in_frame);
 		return Some(held);
 	}
-	let found = match cx.ui.ui_defaults.modal_window {
+	let found = match cx.ui.window_system.modal_window {
 		Some(modal) => {
 			Window::origin_from_screen(cx, modal, px, py);
 			let mut found = Window::hit_test(cx, modal, px, py);
 			if found.is_none()
-				&& let Some(other) = cx.ui.ui_defaults.modal_other
+				&& let Some(other) = cx.ui.window_system.co_modal
 			{
 				*px = saved.x;
 				*py = saved.y;
@@ -98,20 +94,20 @@ pub fn window_at_pointer(cx: &mut UiCx<'_>, px: &mut i32, py: &mut i32) -> Optio
 				*px = saved.x;
 				*py = saved.y;
 				Window::from_screen(cx, modal, px, py);
-				cx.ui.ui_defaults.pointer_in_frame = 0;
+				cx.ui.window_system.mouse_nonclient = 0;
 				found = Some(modal);
 			}
 			found
 		}
 		// A hit test reads the windows and draws nothing, so the roots stay
 		// as they are while it looks.
-		None => (0..cx.ui.window_root_count).find_map(|i| {
-			let root = cx.ui.window_roots[i as usize].expect("a root below the count is set");
+		None => (0..cx.ui.num_parents).find_map(|i| {
+			let root = cx.ui.parents[i as usize].expect("a root below the count is set");
 			Window::hit_test(cx, root, px, py)
 		}),
 	};
 	match found {
-		Some(window) if cx.ui.ui_defaults.pointer_in_frame == 0 => {
+		Some(window) if cx.ui.window_system.mouse_nonclient == 0 => {
 			cx.ui.windows.window(window).routing_root
 		}
 		found => found,
@@ -166,7 +162,7 @@ impl Window {
 			*px -= dx;
 			*py -= dy;
 		};
-		if cx.ui.windows.window(id).flags & 0x20 == 0 {
+		if cx.ui.windows.window(id).flags & Window::OVER_SIBLINGS == 0 {
 			let point = cx.ui.pointer_screen;
 			*px = point.x;
 			*py = point.y;
@@ -174,7 +170,7 @@ impl Window {
 		let count = cx.ui.windows.window(id).descendant_count;
 		for i in 0..count {
 			let child = descendant(cx.ui.windows.window(id), i);
-			if cx.ui.windows.window(child).flags & 0x20 != 0 {
+			if cx.ui.windows.window(child).flags & Window::OVER_SIBLINGS != 0 {
 				continue;
 			}
 			if let Some(hit) = Window::hit_test(cx, child, px, py) {
@@ -217,7 +213,7 @@ impl Window {
 			}
 			let w = cx.ui.windows.window(id);
 			if !rect_contains(*px, *py, &area(w)) {
-				if dispatch::has_drawing_surface(cx, id)
+				if dispatch::is_graphic_window(cx, id)
 					&& cx.ui.windows.window(id).flags & 0x10000000 != 0
 				{
 					let w = cx.ui.windows.window(id);
@@ -246,13 +242,13 @@ impl Window {
 						return restore(px, py);
 					}
 				}
-				cx.ui.ui_defaults.pointer_in_frame = 1;
+				cx.ui.window_system.mouse_nonclient = 1;
 				return Some(id);
 			}
 			let w = cx.ui.windows.window(id);
 			shift(px, py, w.area_left, w.area_top);
 		}
-		cx.ui.ui_defaults.pointer_in_frame = 0;
+		cx.ui.window_system.mouse_nonclient = 0;
 		if let Some(r) = over(cx, px, py, false) {
 			return Some(r);
 		}
@@ -260,14 +256,14 @@ impl Window {
 		if flags & 2 != 0 {
 			return restore(px, py);
 		}
-		if !dispatch::has_drawing_surface(cx, id) || flags & 0x1000000 == 0 || flags & 0x100 != 0 {
+		if !dispatch::is_graphic_window(cx, id) || flags & 0x1000000 == 0 || flags & 0x100 != 0 {
 			return Some(id);
 		}
 		let p = pixel(cx, SurfaceAt::Form(id), *px, *py);
 		if p == key(cx) {
 			return restore(px, py);
 		}
-		if cx.ui.windows.window(id).blit_alpha == 0 || p != 0 {
+		if cx.ui.windows.window(id).dest_table == 0 || p != 0 {
 			return Some(id);
 		}
 		restore(px, py)
@@ -296,7 +292,7 @@ pub fn window_cursor_update(
 		// stays (0, 0) here.
 		let (mut lx, mut ly) = (0, 0);
 		if cx.es.window_graphics().is_some() {
-			Graphsy::screen_to_client(cx, &mut lx, &mut ly);
+			JglSystem::get_cursor_pos(cx, &mut lx, &mut ly);
 		}
 		(lx, ly)
 	};
@@ -309,7 +305,7 @@ pub fn window_cursor_update(
 		}
 	};
 	let system = |cx: &mut UiCx<'_>, name: u32| {
-		cx.ui.window_cursor_sprite = None;
+		cx.ui.current_cursor_sprite = None;
 		input::set_cursor(name);
 	};
 	let Some(w) = window else {
@@ -317,24 +313,24 @@ pub fn window_cursor_update(
 		system(cx, cursor::ARROW);
 		return;
 	};
-	if cx.ui.ui_defaults.pointer_in_frame == 0 && cx.ui.windows.window(w).flags & 0x4000000 == 0 {
+	if cx.ui.window_system.mouse_nonclient == 0 && cx.ui.windows.window(w).flags & 0x4000000 == 0 {
 		if let Some(image) = cx.ui.windows.window(w).cursor_image {
-			if cx.ui.window_cursor_sprite.is_none() {
+			if cx.ui.current_cursor_sprite.is_none() {
 				while input::show_cursor(false) >= 0 {}
 			} else {
 				window_cursor_erase(cx, false);
 			}
-			if Some(image) != cx.ui.window_cursor_sprite {
+			if Some(image) != cx.ui.current_cursor_sprite {
 				let sprite = &cx.es.sprites[image];
-				cx.ui.window_cursor_width = sprite.width as u32;
-				cx.ui.window_cursor_height = sprite.height as u32;
+				cx.ui.current_cursor_width = sprite.width as u32;
+				cx.ui.current_cursor_height = sprite.height as u32;
 				let window = cx.ui.windows.window(w);
-				cx.ui.window_cursor_hotspot = PointerPosition {
+				cx.ui.current_cursor_hotspot = PointerPosition {
 					x: window.cursor_x,
 					y: window.cursor_y,
 				};
 				let pending = SurfaceAt::Engine(cx.ui.window_pending_surface);
-				let (cw, ch) = (cx.ui.window_cursor_width, cx.ui.window_cursor_height);
+				let (cw, ch) = (cx.ui.current_cursor_width, cx.ui.current_cursor_height);
 				let same = surface_width(cx, pending) == cw && surface_height(cx, pending) == ch;
 				if !same {
 					cx.with_surface(pending, |calls, s| {
@@ -342,18 +338,18 @@ pub fn window_cursor_update(
 					});
 				}
 			}
-			let hotspot = cx.ui.window_cursor_hotspot;
+			let hotspot = cx.ui.current_cursor_hotspot;
 			let cx_ = lx - hotspot.x;
 			let cy = ly - hotspot.y;
-			cx.ui.window_cursor_x = cx_;
-			cx.ui.window_cursor_y = cy;
-			cx.ui.window_cursor_sprite = Some(image);
-			let (cw, ch) = (cx.ui.window_cursor_width, cx.ui.window_cursor_height);
+			cx.ui.current_cursor_x = cx_;
+			cx.ui.current_cursor_y = cy;
+			cx.ui.current_cursor_sprite = Some(image);
+			let (cw, ch) = (cx.ui.current_cursor_width, cx.ui.current_cursor_height);
 			let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);
 			let pending = SurfaceAt::Engine(cx.ui.window_pending_surface);
 			cx.with_surfaces(screen, pending, |calls, screen, pending| {
 				screen.copy_area(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					Some(pending),
 					cx_ as u32,
 					cy as u32,
@@ -369,28 +365,28 @@ pub fn window_cursor_update(
 				right: (cw + cx_ as u32) as i32,
 				bottom: (ch + cy as u32) as i32,
 			};
-			cx.ui.window_cursor_dirty = r.united(cx.ui.window_cursor_dirty);
+			cx.ui.cursor_dirty_rect = r.united(cx.ui.cursor_dirty_rect);
 			if !present {
 				return;
 			}
-			let was = cx.ui.ui_defaults.presenting;
-			cx.ui.ui_defaults.presenting = 1;
-			let dirty = cx.ui.window_cursor_dirty;
+			let was = cx.ui.window_system.animation_mode;
+			cx.ui.window_system.animation_mode = 1;
+			let dirty = cx.ui.cursor_dirty_rect;
 			window_present_rectangle(cx, Some(&dirty));
-			cx.ui.ui_defaults.presenting = was;
-			cx.ui.window_cursor_dirty.left = cx.ui.window_cursor_dirty.right;
+			cx.ui.window_system.animation_mode = was;
+			cx.ui.cursor_dirty_rect.left = cx.ui.cursor_dirty_rect.right;
 			return;
 		}
-		if cx.ui.window_cursor_sprite.is_some() {
+		if cx.ui.current_cursor_sprite.is_some() {
 			window_cursor_erase(cx, true);
 			while input::show_cursor(true) < 1 {}
 		}
-		cx.ui.window_cursor_sprite = None;
+		cx.ui.current_cursor_sprite = None;
 		let name = cx.ui.windows.window(w).system_cursor;
 		input::set_cursor(if name != 0 { name } else { cursor::ARROW });
 		return;
 	}
-	let part = dispatch::hit_frame(cx, w, xs, ys);
+	let part = dispatch::on_nc_hit_test(cx, w, xs, ys);
 	let name = match part {
 		-2 | -1 | 1 => return,
 		0 | 2 => {
@@ -410,7 +406,7 @@ pub fn window_cursor_update(
 		}
 	};
 	window_cursor_erase(cx, true);
-	cx.ui.window_cursor_sprite = None;
+	cx.ui.current_cursor_sprite = None;
 	cx.ui.window_resize_cursor = 1;
 	input::set_cursor(name);
 }

@@ -11,25 +11,25 @@ use civ3_base::x86::divide_error;
 use civ3_base::{Fields, FixedString};
 use civ3_core::timer::milliseconds;
 
-use crate::audio_policy::initialize_map_music;
-use crate::biq::civilization::Civilization;
+use crate::audio_policy::load_music;
+use crate::biq::civilization::GameRace;
 use crate::game::{Game, NewGame};
-use crate::game_start::start_players;
-use crate::id_list::{IdList, ListItem, deferred_delete};
-use crate::map::Map;
+use crate::game_start::setup_game;
+use crate::map::Civ3World;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::prefs;
-use crate::save::scenario_load::read_calendar;
+use crate::save::scenario_load::init_calendar_preference;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, scenario};
+use crate::trash_array::{ListItem, TrashArray, deferred_delete};
 
 /// The custom leader that the setup's screens give the screen player:
 /// NewGame's 0xe4 to 0x19b, the conquests.ini keys from CustomLeaderName
 /// on, and a player's 0x10fc to 0x11b3, where the start copies it. The
 /// setup passes it to the start by value.
 #[derive(Clone, Debug, Default, Fields)]
-pub struct CustomLeader {
+pub struct CustomLeaderInfo {
 	/// 0x00
 	pub leader_name: FixedString<0x20>,
 	/// 0x20
@@ -42,8 +42,8 @@ pub struct CustomLeader {
 	pub adjective: FixedString<0x28>,
 	/// 0xb0
 	pub gender: i32,
-	/// 0xb4, NewGame's unknown_198
-	pub unknown_b4: i32,
+	/// 0xb4, NewGame's custom_leader_marker
+	pub custom_leader_marker: i32,
 }
 
 // The last byte of Game::barbarian_tribes_in_use is outside the original
@@ -53,7 +53,7 @@ const CLEARED_GAME_BYTES: usize = 0x4b;
 /// A list of objects emptied as the reset inlines it: its free list and last
 /// cleared, then where it has slots each one freed and its object, if any,
 /// handed to the deferred deletion.
-fn empty<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut IdList<H>) {
+fn empty<H: ListItem>(gs: &mut GameState, list: fn(&mut GameState) -> &mut TrashArray<H>) {
 	let l = list(gs);
 	l.free_head = -1;
 	l.free_count = 0;
@@ -102,7 +102,7 @@ fn rand_(cx: &mut Cx<'_>) -> i32 {
 /// the civilizations; none outside the records is seafaring.
 fn seafaring_civ(gs: &GameState, civ: i32) -> bool {
 	(0..gs.scenario.civilization_count).contains(&civ)
-		&& scenario::civilization(gs, civ).has_trait(Civilization::SEAFARING as i32)
+		&& scenario::civilization(gs, civ).has_civ_bonus(GameRace::SEAFARING)
 }
 
 fn playable(gs: &GameState, civ: i32) -> bool {
@@ -152,32 +152,32 @@ fn set_final_civ(ng: &mut NewGame, i: usize, civ: i32) {
 }
 
 /// The setup's custom leader, NewGame's 0xe4 to 0x19b.
-fn saved_leader(ng: &NewGame) -> CustomLeader {
-	CustomLeader {
+fn saved_leader(ng: &NewGame) -> CustomLeaderInfo {
+	CustomLeaderInfo {
 		leader_name: ng.leader_name,
 		leader_title: ng.leader_title,
 		formal_name: ng.formal_name,
 		noun: ng.noun,
 		adjective: ng.adjective,
 		gender: ng.gender,
-		unknown_b4: ng.unknown_198,
+		custom_leader_marker: ng.custom_leader_marker,
 	}
 }
 
-fn save_leader(ng: &mut NewGame, leader: &CustomLeader) {
+fn save_leader(ng: &mut NewGame, leader: &CustomLeaderInfo) {
 	ng.leader_name = leader.leader_name;
 	ng.leader_title = leader.leader_title;
 	ng.formal_name = leader.formal_name;
 	ng.noun = leader.noun;
 	ng.adjective = leader.adjective;
 	ng.gender = leader.gender;
-	ng.unknown_198 = leader.unknown_b4;
+	ng.custom_leader_marker = leader.custom_leader_marker;
 }
 
 /// The screen player's civilization drawn where it is the random one (the
 /// count of civilizations): one playable that no player has, from a place
 /// drawn on rand; -1 where none is.
-fn draw_screen_civ(cx: &mut Cx<'_>, civs: &[i32; Player::COUNT as usize]) -> i32 {
+fn draw_screen_civ(cx: &mut Cx<'_>, civs: &[i32; Leader::COUNT as usize]) -> i32 {
 	let civilization_count = cx.gs.scenario.civilization_count;
 	let start = draw_start(cx, civilization_count);
 	let gs = &*cx.gs;
@@ -196,13 +196,13 @@ fn draw_screen_civ(cx: &mut Cx<'_>, civs: &[i32; Player::COUNT as usize]) -> i32
 /// world size), which can cancel it. Then the map, generated or the
 /// scenario's, the start, and the setup's preferences saved. 1 where it was
 /// cancelled, else 0.
-pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
+pub fn config_game(cx: &mut Cx<'_>, mode: i32) -> i32 {
 	// The players' civilizations by player (from player 1).
-	let mut civs = [-1i32; Player::COUNT as usize];
+	let mut civs = [-1i32; Leader::COUNT as usize];
 	let mut leader = saved_leader(&cx.gs.new_game);
 	let generated = !(mode == MODE_SCENARIO && cx.gs.scenario.sections_loaded[1] != 0);
-	read_calendar(cx);
-	if !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
+	init_calendar_preference(cx);
+	if !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
 		cx.gs.new_game.difficulty = 0;
 	}
 	if generated {
@@ -228,7 +228,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		};
 		s.map.civ_count = players.clamp(1, PLAYERS_MAX);
 	}
-	Scenario::set_up_leaders(cx);
+	Scenario::validate_players(cx);
 	let mut count = 1;
 	let mut screen_civ = if mode == MODE_AUTOMATIC {
 		let gs = &mut *cx.gs;
@@ -251,7 +251,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			ng.points_locations,
 			ng.points_princess,
 		];
-		g.unknown_340 = conditions;
+		g.victory_conditions = conditions;
 		g.gold_for_capture = ng.gold_for_capture;
 		g.aggression = ng.aggression;
 		let civilization_count = gs.scenario.civilization_count;
@@ -265,7 +265,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		for i in 1..gs.scenario.map.civ_count {
 			let mut f = gs.new_game.factions[i as usize];
 			if f < 0 || f > civilization_count {
-				let kind = Game::has_setup_kind(gs, 2);
+				let kind = Game::is_mod(gs, 2);
 				f = if !kind && i >= 7 {
 					0
 				} else {
@@ -327,7 +327,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		screen_civ
 	};
 	cx.gs.scenario.map.civ_count = count.clamp(1, 31);
-	cx.gs.scenario.game_setup.unknown_1a72 = u8::from(mode == MODE_SCENARIO);
+	cx.gs.scenario.game_setup.is_scenario = u8::from(mode == MODE_SCENARIO);
 	// The seafaring civilizations, whose players start by the sea; the AI's
 	// random ones drawn on rand, but where the start draws them: one not
 	// playable, or one no player has.
@@ -365,9 +365,9 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 	}
 	cx.gs.new_game.seafaring = seafaring;
 	if generated {
-		Map::prepare_generation(cx);
+		Civ3World::init_world(cx);
 		let seed = cx.gs.new_game.seed;
-		Map::generate_world(cx, seed, seafaring);
+		Civ3World::build_world(cx, seed, seafaring);
 		let gs = &mut *cx.gs;
 		let w = &gs.scenario.map.world;
 		let ng = &mut gs.new_game;
@@ -382,7 +382,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 	} else {
 		// The scenario's start locations, of player 0 on, any for the
 		// random civilization.
-		let mut scenario_civs = [-1i32; Player::COUNT as usize];
+		let mut scenario_civs = [-1i32; Leader::COUNT as usize];
 		scenario_civs[0] = screen_civ;
 		for k in 1..count {
 			let v = civs[(k - 1) as usize];
@@ -392,7 +392,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 				v
 			};
 		}
-		Map::set_up_scenario(cx, count, &mut scenario_civs);
+		Civ3World::config_loaded_world(cx, count, &mut scenario_civs);
 		screen_civ = scenario_civs[0];
 		for k in 1..count {
 			let v = scenario_civs[k as usize];
@@ -414,10 +414,10 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			STEPS_GENERATED
 		}) as u32;
 	cx.ui.progress_begin(cx.gs, cx.es, steps);
-	start_players(cx, count, &mut civs, screen_civ, leader, false);
+	setup_game(cx, count, &mut civs, screen_civ, leader, false);
 	let screen_player = cx.ui.screen_player();
 	let era = cx.gs.players[screen_player as usize].era;
-	initialize_map_music(cx, screen_player as u32, era as u32, 1);
+	load_music(cx, screen_player as u32, era as u32, 1);
 	cx.gs.new_game.final_civs[0] = screen_civ;
 	// The original uses the unclamped count. A full scenario's list can
 	// extend the copy through seafaring and into the adjoining list's vptr.
@@ -439,7 +439,7 @@ pub fn set_up(cx: &mut Cx<'_>, mode: i32) -> i32 {
 /// lists, the victory locations', radar towers' and outposts' cleared by
 /// their own method, the main screen's selected unit and its units, and the
 /// game's counts and arrays.
-pub fn reset(cx: &mut Cx<'_>) {
+pub fn reset_game(cx: &mut Cx<'_>) {
 	empty(cx.gs, |gs| &mut gs.unit_list.0);
 	let tile_units = &mut cx.gs.tile_units;
 	tile_units.free_head = -1;
@@ -473,12 +473,12 @@ pub fn reset(cx: &mut Cx<'_>) {
 	cx.ui.select_unit(cx.gs, cx.es, None, 0);
 	cx.ui.reset_main_screen(cx.gs, cx.es);
 	let g = &mut cx.gs.game;
-	g.play_time = 0;
-	g.ticks_at_save = milliseconds();
+	g.elapsed_time_ms = 0;
+	g.elapsed_time_start_ms = milliseconds();
 	g.debug_bits = 0;
 	g.human_players = 0;
-	g.player_bits = 0;
-	g.races = 0;
+	g.active_players = 0;
+	g.active_races = 0;
 	if let Some(extra) = &mut cx.gs.expanded_civs {
 		extra.in_play = 0;
 	}
@@ -495,10 +495,10 @@ pub fn reset(cx: &mut Cx<'_>) {
 	g.victory_location_count = 0;
 	g.nuclear_events = 0;
 	g.warming_level = 0;
-	Game::reset_wonder_arrays(cx.gs);
-	Game::reset_tech_array(cx.gs);
+	Game::init_wonders(cx.gs);
+	Game::reset_techs(cx.gs);
 	let g = &mut cx.gs.game;
 	g.barbarian_tribes_in_use.0[..CLEARED_GAME_BYTES].fill(0);
-	g.unknown_13c = [0; 4];
-	Game::reset_building_arrays(cx.gs);
+	g.reserved_after_rankings = [0; 4];
+	Game::init_governor_flags(cx.gs);
 }

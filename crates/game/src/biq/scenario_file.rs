@@ -36,32 +36,32 @@ use civ3_core::process::debug_output;
 use civ3_window::input;
 
 use crate::biq::building::Building;
-use crate::biq::citizen::Citizen;
-use crate::biq::civilization::Civilization;
-use crate::biq::culture::Culture;
-use crate::biq::difficulty::Difficulty;
+use crate::biq::citizen::CitizenType;
+use crate::biq::civilization::GameRace;
+use crate::biq::culture::CulturalOpinion;
+use crate::biq::difficulty::DifficultyLevel;
 use crate::biq::era::Era;
-use crate::biq::espionage::Espionage;
+use crate::biq::espionage::EspionageMission;
 use crate::biq::expanded::{self, ExpandedCivs};
-use crate::biq::experience::Experience;
-use crate::biq::flavor::Flavors;
-use crate::biq::game_rules::{GameSetup, Rules};
-use crate::biq::government::Government;
-use crate::biq::leader::Leader;
-use crate::biq::map_objects::{City, Colony, StartLocation, Unit};
+use crate::biq::experience::ExperienceLevel;
+use crate::biq::flavor::GameFlavor;
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
+use crate::biq::government::GovernmentType;
+use crate::biq::leader::LeaderInfo;
+use crate::biq::map_objects::{CityInfo, ColonyInfo, StartLocationInfo, UnitInfo};
 use crate::biq::reader::{RecordReader, read_dword, read_header};
 use crate::biq::records::read_record;
 use crate::biq::resource::Resource;
 use crate::biq::sections::count_error;
 use crate::biq::tech::Tech;
-use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::UnitType;
-use crate::biq::version::Version;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::unit_type::UnitPrototype;
+use crate::biq::version::ScenarioVersionInfo;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::biq::world_size::WorldSize;
 use crate::image_strings::STR_CONQUESTS_MB_NAME_TEXT;
 use crate::interface::{Popup, PopupKind};
-use crate::map::Map;
+use crate::map::Civ3World;
 use crate::net::multiplayer::is_multiplayer;
 use crate::save::TempFile;
 use crate::scenario::{BiqVersion, Scenario};
@@ -86,10 +86,10 @@ const MAX_PATH: usize = 0x104;
 
 impl BiqVersion {
 	/// VER#'s record reset: none of it read, the version 12.8, an empty
-	/// description and title (unknown_4 is left as it is).
+	/// description and title (unused_word is left as it is).
 	pub fn reset(&mut self) {
 		self.unread = 0;
-		self.unknown_8 = 0;
+		self.reserved = 0;
 		self.major = 12;
 		self.minor = 8;
 		self.description.assign_padded(b"");
@@ -103,11 +103,11 @@ impl BiqVersion {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		if r.left() >= 4 {
-			r.read_of(&mut self.unknown_4);
+			r.read_of(&mut self.unused_word);
 			// The original's test of the field after it falls through to the
 			// major version's with exactly 4 left.
 			if r.left() > 4 {
-				r.read_of(&mut self.unknown_8);
+				r.read_of(&mut self.reserved);
 			}
 			if r.left() >= 4 {
 				r.read_of(&mut self.major);
@@ -194,7 +194,7 @@ impl Loader<'_> {
 		r
 	}
 
-	fn valid_map(&self, map: &Map) -> bool {
+	fn valid_map(&self, map: &Civ3World) -> bool {
 		if self.map_geometry_read == 0 {
 			return true;
 		}
@@ -234,7 +234,7 @@ impl Loader<'_> {
 				let s = &mut *cx.gs.scenario;
 				s.version.reset();
 				s.version.read(f);
-				if Version::of(s).unrounded_below(OLD_FORMAT_BELOW) {
+				if ScenarioVersionInfo::of(s).unrounded_below(OLD_FORMAT_BELOW) {
 					s.old_format = 1;
 				}
 				Self::done(cx.gs, 4, 1);
@@ -244,32 +244,32 @@ impl Loader<'_> {
 					return BAD_VERSION;
 				}
 			}
-			GameSetup::TAG => {
+			ScenarioGameInfo::TAG => {
 				if !self.wanted(2, 1) {
 					return LOADED;
 				}
 				read_header(f);
 				let s = &mut *cx.gs.scenario;
 				s.game_setup.reset();
-				let version = Version::of(s);
+				let version = ScenarioVersionInfo::of(s);
 				s.game_setup.read(f, version.bits());
 				if version.below(GAME_RULES_BELOW) {
 					debug_output(STR_GAME_12_08);
-					s.game_setup.rules |= GameSetup::ADDED_IN_12_08;
+					s.game_setup.rules |= ScenarioGameInfo::SCIENTIFIC_LEADERS;
 				}
 				Self::done(cx.gs, 2, 1);
 			}
-			Leader::TAG => self.reader(cx, f, 2, 2, |cx, f| cx.gs.scenario.read_leaders(f)),
+			LeaderInfo::TAG => self.reader(cx, f, 2, 2, |cx, f| cx.gs.scenario.read_leaders(f)),
 			Building::TAG => self.reader(cx, f, 0, 1, |cx, f| cx.gs.scenario.read_buildings(f)),
-			Difficulty::TAG => {
+			DifficultyLevel::TAG => {
 				self.reader(cx, f, 0, 8, |cx, f| cx.gs.scenario.read_difficulties(f));
 			}
-			Espionage::TAG => self.reader(cx, f, 0, 0x20, Scenario::read_espionage),
-			Government::TAG => {
+			EspionageMission::TAG => self.reader(cx, f, 0, 0x20, Scenario::read_espionage),
+			GovernmentType::TAG => {
 				self.reader(cx, f, 0, 0x100, |cx, f| cx.gs.scenario.read_governments(f));
 			}
 			Rules::TAG => self.reader(cx, f, 0, 0x200, |cx, f| cx.gs.scenario.read_rules(f)),
-			UnitType::TAG => {
+			UnitPrototype::TAG => {
 				self.reader(cx, f, 0, 0x400, |cx, f| cx.gs.scenario.read_unit_types(f));
 			}
 			expanded::TAG if self.expanded && self.wanted(0, 0x800) => {
@@ -278,7 +278,7 @@ impl Loader<'_> {
 				};
 				self.expanded_civs = Some(extra);
 			}
-			Civilization::TAG if self.wanted(0, 0x800) => {
+			GameRace::TAG if self.wanted(0, 0x800) => {
 				let extra = self.expanded_civs.take();
 				if self.expanded && extra.is_none() {
 					return BAD_VERSION;
@@ -289,10 +289,10 @@ impl Loader<'_> {
 				cx.gs.expanded_civs = extra;
 				Self::done(cx.gs, 0, 0x800);
 			}
-			Terrain::TAG => self.reader(cx, f, 0, 0x2000, Scenario::read_terrains),
-			WorkerJob::TAG => self.reader(cx, f, 0, 0x4000, Scenario::read_worker_jobs),
+			TerrainInfo::TAG => self.reader(cx, f, 0, 0x2000, Scenario::read_terrains),
+			TerraformImprovement::TAG => self.reader(cx, f, 0, 0x4000, Scenario::read_worker_jobs),
 			WorldSize::TAG => self.reader(cx, f, 0, 0x8000, Scenario::read_world_sizes),
-			Unit::TAG => self.reader(cx, f, 1, 8, |cx, f| cx.gs.scenario.read_units(f)),
+			UnitInfo::TAG => self.reader(cx, f, 1, 8, |cx, f| cx.gs.scenario.read_units(f)),
 			WORLD_MAP_TAG => {
 				if !self.wanted(1, WORLD_MAP_BIT) {
 					return LOADED;
@@ -324,7 +324,7 @@ impl Loader<'_> {
 					return LOADED;
 				}
 				read_dword(f);
-				Flavors::read(cx, f);
+				GameFlavor::read(cx, f);
 				Self::done(cx.gs, 0, 0x10000);
 			}
 			Resource::TAG => {
@@ -356,7 +356,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 0x1000);
 			}
-			Citizen::TAG => {
+			CitizenType::TAG => {
 				if !self.wanted(0, 2) {
 					return LOADED;
 				}
@@ -374,7 +374,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 2);
 			}
-			Experience::TAG => {
+			ExperienceLevel::TAG => {
 				if !self.wanted(0, 0x40) {
 					return LOADED;
 				}
@@ -404,13 +404,13 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 0, 0x10);
 			}
-			Culture::TAG => {
+			CulturalOpinion::TAG => {
 				if !self.wanted(0, 4) {
 					return LOADED;
 				}
 				read_dword(f);
 				let s = &mut *cx.gs.scenario;
-				if Version::of(s).unrounded_below(CULTURES_PADDED_BELOW) {
+				if ScenarioVersionInfo::of(s).unrounded_below(CULTURES_PADDED_BELOW) {
 					debug_output(STR_CULT_4_00);
 					fseek(f, CULTURES_PADDING, SEEK_CUR);
 				}
@@ -421,10 +421,10 @@ impl Loader<'_> {
 				for i in 0..s.culture_count {
 					read_record(&mut s.cultures, i as usize, |r| r.read(f));
 				}
-				s.find_lowest_culture_ratio();
+				s.determine_default_culture_ratio();
 				Self::done(cx.gs, 0, 4);
 			}
-			StartLocation::TAG => {
+			StartLocationInfo::TAG => {
 				if !self.wanted(1, 4) {
 					return LOADED;
 				}
@@ -435,7 +435,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 1, 4);
 			}
-			Colony::TAG => {
+			ColonyInfo::TAG => {
 				if !self.wanted(1, 2) {
 					return LOADED;
 				}
@@ -446,7 +446,7 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 1, 2);
 			}
-			City::TAG => {
+			CityInfo::TAG => {
 				if !self.wanted(1, 1) {
 					return LOADED;
 				}
@@ -469,7 +469,9 @@ impl Loader<'_> {
 /// record before's for a length.
 fn skip(s: &Scenario, f: &mut CrtFile, tag: u32) {
 	fseek(f, 4, SEEK_CUR);
-	if tag == Culture::TAG && Version::of(s).unrounded_below(CULTURES_PADDED_BELOW) {
+	if tag == CulturalOpinion::TAG
+		&& ScenarioVersionInfo::of(s).unrounded_below(CULTURES_PADDED_BELOW)
+	{
 		fseek(f, CULTURES_PADDING, SEEK_CUR);
 	}
 	let mut count = [0u8; 4];
@@ -491,7 +493,7 @@ impl Scenario {
 	/// first place. An error box for each result but 0 and 1; the scenario's
 	/// GAME name from the file's name for those. The loader's result, or 5
 	/// where a file of default rules has none.
-	pub fn load_sequence(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
+	pub fn load_scenario(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
 		let old_cursor = input::cursor();
 		input::set_cursor(IDC_WAIT);
 		{
@@ -517,14 +519,14 @@ impl Scenario {
 		let path = until_nul(path).to_vec();
 		let mut temp = TempFile::new();
 		let file = temp.decompress_file(&path, None).to_vec();
-		let mut r = Scenario::load_file(cx, &file, mask);
+		let mut r = Scenario::load(cx, &file, mask);
 		cx.gs.scenario.loaded = u8::from(r == 0);
 		if r == 0 {
 			if cx.gs.scenario.sections_loaded[0] == 0 {
 				if same_ignoring_case(&file, &default_rules(&cx.gs.scenario)) {
 					r = NO_DEFAULT_RULES;
 					let network = is_multiplayer(cx.gs);
-					let flags = if network { Popup::NOT_NOW } else { 0 };
+					let flags = if network { Popup::NONBLOCKING } else { 0 };
 					set_text(cx, STR_LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES, flags);
 					cx.gs.scenario.loaded = 0;
 				} else {
@@ -538,12 +540,12 @@ impl Scenario {
 						s.default_rules_kind = s.rules_kind;
 						let rules_mask = [NONE, 0, 0, 0, 0];
 						let rules = default_rules(s);
-						r = Scenario::load_sequence(cx, &rules, &rules_mask);
+						r = Scenario::load_scenario(cx, &rules, &rules_mask);
 						let s = &mut *cx.gs.scenario;
 						s.default_rules_kind = s.rules_kind;
 					}
 					let s = &mut *cx.gs.scenario;
-					s.unknown_331 = 0;
+					s.loaded_from_stream = 0;
 					let version = &mut s.version;
 					version.title.assign_padded(&title);
 					version.description.assign_padded(&description);
@@ -619,7 +621,7 @@ impl Scenario {
 	/// opened, 7 for an unsupported version or missing expanded roster data,
 	/// and 8 for a map whose dimensions and tiles disagree, which leaves the
 	/// map as it was or without tiles.
-	pub fn load_file(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
+	pub fn load(cx: &mut Cx<'_>, path: &[u8], mask: &[u32; 5]) -> i32 {
 		let s = &mut *cx.gs.scenario;
 		s.old_format = 0;
 		s.load_path.assign_capped(path, MAX_PATH);
@@ -669,7 +671,7 @@ impl Scenario {
 					map.width = previous_width;
 					map.height = previous_height;
 				} else {
-					Map::free_tiles(cx);
+					Civ3World::delete_tiles(cx);
 					let map = &mut cx.gs.scenario.map;
 					map.width = 0;
 					map.height = 0;

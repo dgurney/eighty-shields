@@ -1,10 +1,10 @@
 //! A form's resize and its caption buttons' places.
 
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
 
@@ -36,8 +36,8 @@ impl Window {
 	/// drawing owner's resize (slot 0x0c) where it is another window, the
 	/// fit, jgl's invalidation and the paint (slot 0x58).
 	pub fn resize(cx: &mut UiCx<'_>, id: WindowId, mut width: i32, mut height: i32, client: u32) {
-		if !dispatch::has_drawing_surface(cx, id) {
-			dispatch::adjust_resize(cx, id);
+		if !dispatch::is_graphic_window(cx, id) {
+			dispatch::on_check_size(cx, id);
 		}
 		let frame = if client == 0 {
 			true
@@ -73,7 +73,7 @@ impl Window {
 			window.area_right = area.right;
 			window.area_bottom = area.bottom;
 		}
-		dispatch::draw_frame(cx, id);
+		dispatch::set_rects(cx, id);
 		let clip = cx.ui.windows.window(id).clip_area;
 		Window::update_clip(cx, id, clip);
 		if let Some(root) = cx.ui.windows.window(id).routing_root
@@ -85,13 +85,13 @@ impl Window {
 		let (w, h) = (area_width(window), area_height(window));
 		Window::fit(cx, id, w, h);
 		if cx.es.window_graphics().is_some() {
-			Graphsy::invalidate_window(None);
+			JglSystem::invalidate_rect(None);
 		}
-		dispatch::paint(cx, id);
+		dispatch::on_redraw(cx, id);
 	}
 }
 
-impl Form {
+impl GraphicWindow {
 	/// `uint32_t resize(int32_t, int32_t, uint32_t, uint32_t)`, slot 0xc:
 	/// the form resized to (width, height), its frame's outer size unless
 	/// `client`: the window's slot 0x54 may change all three first; a
@@ -107,7 +107,7 @@ impl Form {
 		client: u32,
 		bits: u32,
 	) -> u32 {
-		dispatch::adjust_resize(cx, id);
+		dispatch::on_check_size(cx, id);
 		if client != 0 {
 			width = width.max(1);
 			height = height.max(1);
@@ -118,13 +118,13 @@ impl Form {
 			height = height.max(min_height);
 			Window::inner_size(cx, id, &mut width, &mut height);
 		}
-		cx.es.surface_creating = 1;
+		cx.es.buffer_resizing = 1;
 		let depth = cx.ui.windows.window(id).flags >> 28 & 8;
 		let result = cx.engine(|calls, ui| {
-			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
+			let surface = &mut ui.windows.part_mut::<GraphicWindow>(id).surface;
 			surface.init(calls, width as u32, height as u32, bits, 0, depth)
 		});
-		cx.es.surface_creating = 0;
+		cx.es.buffer_resizing = 0;
 		if result != 0 {
 			return result;
 		}
@@ -140,7 +140,7 @@ impl Window {
 	/// size it was given (its resize callback at +0x230, which would come
 	/// first, is never set), and the caption buttons' places.
 	pub fn fit(cx: &mut UiCx<'_>, id: WindowId, width: u32, height: u32) {
-		cx.ui.ui_defaults.handling = Some(id);
+		cx.ui.window_system.event_window = Some(id);
 		if cx.ui.windows.window(id).flags & 0x40 == 0 {
 			if let Some(v) = cx.ui.windows.window(id).scroll_v {
 				let x = area_width(cx.ui.windows.window(id));
@@ -176,7 +176,7 @@ impl Window {
 				dispatch::resize(cx, hbar, bar_w as i32, bar_h as i32, 0, 0);
 			}
 		}
-		dispatch::resized(cx, id, width, height);
+		dispatch::on_resize(cx, id, width, height);
 		Window::place_caption_buttons(cx, id);
 	}
 }

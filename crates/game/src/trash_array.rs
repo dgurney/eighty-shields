@@ -1,4 +1,6 @@
-//! The game's lists of objects by id. A list is a growable array of slots,
+//! The original `DTrashArray<T>` stores game objects by ID. Each object embeds
+//! a `Trash` base so it can survive removal until deferred deletion runs.
+//! A list is a growable array of slots,
 //! each free (on a list of the free ones) or holding an object. The cities,
 //! the units and each city's citizens are kept in one; an object's id is
 //! its slot. The objects derive from a base with only a vptr, whose address
@@ -30,11 +32,11 @@ pub const ITEM_BASE: u32 = 0x1c;
 /// The capacity a list without slots starts with.
 pub const START_CAPACITY: u32 = 100;
 
-/// The common list-item base at `ITEM_BASE` (list_item_vtable): the
+/// The common list-item base at `ITEM_BASE` (trash_item_vtable): the
 /// item's class, whose vtable's slot 0 is the deleting destructor of the
 /// object it is in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Fields)]
-pub struct IdItem {
+pub struct TrashItem {
 	pub vtable: Vtable,
 }
 
@@ -97,7 +99,7 @@ list_item!(Unit: UnitRef, City: CityRef, Citizen: CitizenRef, Continent: Contine
 /// A slot: in use with next_free -1, else the next free slot or -1.
 #[derive(Clone, Copy, Fields)]
 #[save(none)]
-pub struct IdSlot<H: ListItem> {
+pub struct TrashSlot<H: ListItem> {
 	/// 0x0
 	pub next_free: i32,
 	/// 0x4, the object (its list-item base in the original), or none
@@ -105,7 +107,7 @@ pub struct IdSlot<H: ListItem> {
 	pub item: Option<H>,
 }
 
-impl<H: ListItem> IdSlot<H> {
+impl<H: ListItem> TrashSlot<H> {
 	/// Free and empty, as the list's makers leave a slot.
 	pub const EMPTY: Self = Self {
 		next_free: -1,
@@ -113,7 +115,7 @@ impl<H: ListItem> IdSlot<H> {
 	};
 }
 
-impl<H: ListItem> Default for IdSlot<H> {
+impl<H: ListItem> Default for TrashSlot<H> {
 	fn default() -> Self {
 		Self {
 			next_free: 0,
@@ -124,7 +126,7 @@ impl<H: ListItem> Default for IdSlot<H> {
 
 // A slot's item is its object's list-item base, which resolves to the
 // object, hashed apart.
-impl<H: ListItem> Visit for IdSlot<H> {
+impl<H: ListItem> Visit for TrashSlot<H> {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.reference(
@@ -137,11 +139,11 @@ impl<H: ListItem> Visit for IdSlot<H> {
 /// The list. Each kind of list is a class of its own (the newtypes below),
 /// whose vtable's one slot is its scalar deleting destructor.
 #[derive(Clone, Fields)]
-pub struct IdList<H: ListItem> {
+pub struct TrashArray<H: ListItem> {
 	pub vtable: Vtable,
 	/// 0x04, `capacity` of them, or none
 	#[hash(custom)]
-	pub slots: Option<Vec<IdSlot<H>>>,
+	pub slots: Option<Vec<TrashSlot<H>>>,
 	/// 0x08, the first free slot below `last`, or -1
 	pub free_head: i32,
 	/// 0x0c
@@ -152,7 +154,7 @@ pub struct IdList<H: ListItem> {
 	pub capacity: i32,
 }
 
-impl<H: ListItem> Default for IdList<H> {
+impl<H: ListItem> Default for TrashArray<H> {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
@@ -165,21 +167,21 @@ impl<H: ListItem> Default for IdList<H> {
 	}
 }
 
-// IdList::clear, Unit::despawn and the city reader remove or replace a slot
+// TrashArray::clear, Unit::kill and the city reader remove or replace a slot
 // when they hand its item to deferred deletion. Occupied slots retain their
 // objects through the checkpoint, including a city's citizens.
-impl<H: ListItem> Visit for IdList<H> {
+impl<H: ListItem> Visit for TrashArray<H> {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		h.array("slots", self.slots.as_deref(), i64::from(self.capacity));
 	}
 }
 
-fn new_slots<H: ListItem>(capacity: i32) -> Vec<IdSlot<H>> {
-	vec![IdSlot::EMPTY; capacity.max(0) as usize]
+fn new_slots<H: ListItem>(capacity: i32) -> Vec<TrashSlot<H>> {
+	vec![TrashSlot::EMPTY; capacity.max(0) as usize]
 }
 
-impl<H: ListItem> IdList<H> {
+impl<H: ListItem> TrashArray<H> {
 	/// Empty, with no slots, of the kind whose vtable is `vtable` (the base's
 	/// constructor, then the kind's vtable).
 	pub fn new(vtable: Vtable) -> Self {
@@ -200,13 +202,13 @@ impl<H: ListItem> IdList<H> {
 		self.last = -1;
 	}
 
-	fn slot(&mut self, id: i32) -> &mut IdSlot<H> {
+	fn slot(&mut self, id: i32) -> &mut TrashSlot<H> {
 		let slots = self.slots.as_mut().expect("a list's slots");
 		&mut slots[id as usize]
 	}
 
 	/// The object with the id, or none, as the game's lookup does it
-	/// (id_list::object 0x00437870, and inlined at hundreds of places):
+	/// (trash_array::object 0x00437870, and inlined at hundreds of places):
 	/// none without slots, below 0, above `last` or in an empty slot.
 	pub fn object(&self, id: i32) -> Option<H> {
 		let slots = self.slots.as_ref()?;
@@ -420,8 +422,8 @@ pub fn deferred_delete(list: &mut DeferredDeletions, item: Option<Deferred>) {
 	slot.next_free = -1;
 }
 
-/// The game's lookup (0x00437870): IdList::object.
-pub fn object<H: ListItem>(list: &IdList<H>, id: i32) -> Option<H> {
+/// The game's lookup (0x00437870): TrashArray::object.
+pub fn object<H: ListItem>(list: &TrashArray<H>, id: i32) -> Option<H> {
 	list.object(id)
 }
 
@@ -467,28 +469,28 @@ macro_rules! list_kind {
 	($(#[$meta:meta])* $kind:ident: $handle:ty, $vtable:ident) => {
 		$(#[$meta])*
 		#[derive(Clone, Default)]
-		pub struct $kind(pub IdList<$handle>);
+		pub struct $kind(pub TrashArray<$handle>);
 
 		impl $kind {
 			/// Empty, with no slots (the base's constructor, then the kind's
 			/// vtable).
 			pub fn new() -> Self {
-				Self(IdList::new(list_classes::$vtable))
+				Self(TrashArray::new(list_classes::$vtable))
 			}
 		}
 		impl Deref for $kind {
-			type Target = IdList<$handle>;
-			fn deref(&self) -> &IdList<$handle> {
+			type Target = TrashArray<$handle>;
+			fn deref(&self) -> &TrashArray<$handle> {
 				&self.0
 			}
 		}
 		impl DerefMut for $kind {
-			fn deref_mut(&mut self) -> &mut IdList<$handle> {
+			fn deref_mut(&mut self) -> &mut TrashArray<$handle> {
 				&mut self.0
 			}
 		}
 		impl OriginalLayout for $kind {
-			const LAYOUT: Layout = <IdList<$handle> as OriginalLayout>::LAYOUT;
+			const LAYOUT: Layout = <TrashArray<$handle> as OriginalLayout>::LAYOUT;
 		}
 		impl Visit for $kind {
 			fn visit(&self, h: &mut Hasher<'_>) {
@@ -508,39 +510,39 @@ macro_rules! list_kind {
 
 list_kind!(
 	/// A city's citizens.
-	CitizensList: CitizenRef, CITIZENS_LIST_VTABLE
+	CitizensList: CitizenRef, CITIZEN_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The map's landmasses.
-	LandmassList: ContinentRef, LANDMASS_LIST_VTABLE
+	LandmassList: ContinentRef, CONTINENT_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's cities.
-	CityIdList: CityRef, CITY_ID_LIST_VTABLE
+	CityIdList: CityRef, CITY_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's colonies.
-	ColonyIdList: MapBuildingRef, COLONY_ID_LIST_VTABLE
+	ColonyIdList: MapBuildingRef, COLONY_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's airbases.
-	AirbaseIdList: MapBuildingRef, AIRBASE_ID_LIST_VTABLE
+	AirbaseIdList: MapBuildingRef, AIRBASE_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's radar towers.
-	RadarTowerIdList: MapBuildingRef, RADAR_TOWER_ID_LIST_VTABLE
+	RadarTowerIdList: MapBuildingRef, RADAR_TOWER_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's outposts.
-	OutpostIdList: MapBuildingRef, OUTPOST_ID_LIST_VTABLE
+	OutpostIdList: MapBuildingRef, OUTPOST_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's victory locations.
-	VictoryLocationIdList: MapBuildingRef, VICTORY_LOCATION_ID_LIST_VTABLE
+	VictoryLocationIdList: MapBuildingRef, VICTORY_LOCATION_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The game's units.
-	UnitList: UnitRef, UNIT_ID_LIST_VTABLE
+	UnitList: UnitRef, UNIT_TRASH_ARRAY_VTABLE
 );
 list_kind!(
 	/// The objects whose deletion waits.

@@ -1,6 +1,6 @@
 //! The windows' classes' methods that their original vtables hold, each
 //! the function its slot holds. The classes' identities are their vtable
-//! fields (`Window::vtable`, a form's surface's `surface_vtable`), which
+//! fields (`Window::vtable`, a form's surface's `buffer_vtable`), which
 //! their constructors and destructors write; the standalone surface's slot
 //! 0 is the engine's (`civ3_engine::window_classes`).
 
@@ -9,91 +9,103 @@ use civ3_base::diagnostics::vtable_dropped_trap;
 use civ3_engine::regions::WindowId;
 
 use crate::advisors::advisor_base::screen_no_advisor;
-use crate::engine::form::Form;
-use crate::engine::window::{DebugWindow, ProgressWindow};
-use crate::screen_statics::UnusedForm;
+use crate::engine::form::GraphicWindow;
+use crate::engine::window::{MultiDebug, ProgressBar};
+use crate::screen_statics::FinancesAdvisor;
 use crate::state::UiCx;
 
-impl Form {
-	/// `uint32_t follow_number_link(uint32_t, int32_t)`, slot 0x160: 1, the
+impl GraphicWindow {
+	/// `uint32_t on_number_link_clicked(uint32_t, int32_t)`, slot 0x160: 1, the
 	/// click going on.
-	pub fn follow_number_link(_a0: u32, _a1: i32) -> u32 {
+	pub fn on_number_link_clicked(_a0: u32, _a1: i32) -> u32 {
 		1
 	}
-	/// `uint32_t follow_name_link(uint32_t, const char*)`, slot 0x164: 1,
+	/// `uint32_t on_name_link_clicked(uint32_t, const char*)`, slot 0x164: 1,
 	/// the click going on.
-	pub fn follow_name_link(_a0: u32) -> u32 {
+	pub fn on_name_link_clicked(_a0: u32) -> u32 {
 		1
 	}
-	/// `bool has_drawing_surface()`.
-	pub fn has_drawing_surface() -> bool {
+	/// `bool is_graphic_window()`.
+	pub fn is_graphic_window() -> bool {
 		true
 	}
-	/// `void draw_frame_surfaces(int32_t)`: its frame drawn from its
+	/// `void on_redraw_nc(int32_t)`: its frame drawn from its
 	/// sprites.
-	pub fn draw_frame_surfaces(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		Form::draw_frame_parts(cx, id, a0);
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+		GraphicWindow::draw_frame_parts(cx, id, a0);
 	}
-	/// `uint32_t present()`, slot 0x128 (`game::form_slot_present`): the
+	/// `uint32_t update()`, slot 0x128 (`game::form_slot_present`): the
 	/// whole form drawn again, 0.
-	pub fn present(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+	pub fn update(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		crate::game::folded_methods::form_slot_present(cx, id);
 		0
 	}
-	/// `uint32_t refresh()`, slot 0x124: `window_refresh`, 0.
-	pub fn refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		crate::controls::window::window_refresh(cx, id);
+	/// `uint32_t redraw()`, slot 0x124: `window_redraw`, 0.
+	pub fn redraw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		crate::controls::window::window_redraw(cx, id);
 		0
 	}
-	/// `void draw_caption(const char*, Surface*)`: nothing.
-	pub fn draw_caption() {}
+	/// `void on_caption_draw(const char*, Surface*)`: nothing.
+	pub fn on_caption_draw() {}
 }
 
-impl DebugWindow {
-	/// `void paint()`, slot 0x58: unimplemented trap, as the window is never
+impl MultiDebug {
+	/// `void on_redraw()`, slot 0x58: unimplemented trap, as the window is never
 	/// shown.
-	pub fn paint() {
-		vtable_dropped_trap("debug_window_vtable", 0x58, "unused_debug_window")
+	pub fn on_redraw() {
+		vtable_dropped_trap("multi_debug_vtable", 0x58, "unused_debug_window")
 	}
 }
 
-impl ProgressWindow {
-	/// `void draw_frame_surfaces(int32_t)`.
-	pub fn draw_frame_surfaces(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		ProgressWindow::draw_progress_frame(cx, id, a0);
+impl ProgressBar {
+	/// `void on_redraw_nc(int32_t)`.
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+		ProgressBar::draw_progress_frame(cx, id, a0);
 	}
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
-		ProgressWindow::paint_progress(cx, id);
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		ProgressBar::paint_progress(cx, id);
 	}
 }
 
-// UnusedForm: unused_form_vtable, 0x0066c768, unused_form_part_vtable,
+// FinancesAdvisor: finances_advisor_vtable, 0x0066c768, finances_advisor_part_vtable,
 // 0x0066c754. Its slots that hold the advisors' functions would run them on
 // a form that is not an advisor; the form is only constructed and destroyed,
 // never shown, so those slots trap.
-impl UnusedForm {
+impl FinancesAdvisor {
 	/// `uint32_t attach_window(Window*)`.
 	pub fn attach_window() -> u32 {
 		screen_no_advisor() as u32
 	}
-	/// `uint32_t is_running_modal()`, slot 0x118.
-	pub fn is_running_modal() -> u32 {
-		vtable_dropped_trap("unused_form_vtable", 0x118, "Advisor::poll_words")
+	/// `uint32_t on_modal()`, slot 0x118.
+	pub fn on_modal() -> u32 {
+		vtable_dropped_trap("finances_advisor_vtable", 0x118, "AdvisorChild::poll_words")
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
 	pub fn menu_to_screen() {}
-	/// `void advisor_screen_made()`, slot 0x184.
-	pub fn advisor_screen_made() {
-		vtable_dropped_trap("unused_form_vtable", 0x184, "Advisor::advisor_screen_made")
+	/// `void on_advisor_init()`, slot 0x184.
+	pub fn on_advisor_init() {
+		vtable_dropped_trap(
+			"finances_advisor_vtable",
+			0x184,
+			"AdvisorChild::on_advisor_init",
+		)
 	}
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn mouse_move() {
-		vtable_dropped_trap("unused_form_vtable", 0x6c, "Advisor::word_box_move")
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
+	pub fn on_mouse_move() {
+		vtable_dropped_trap(
+			"finances_advisor_vtable",
+			0x6c,
+			"AdvisorChild::word_box_move",
+		)
 	}
-	/// `uint32_t left_button_up(int32_t, int32_t)`, slot 0x74.
-	pub fn left_button_up() -> u32 {
-		vtable_dropped_trap("unused_form_vtable", 0x74, "Advisor::word_box_click")
+	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
+	pub fn on_left_click() -> u32 {
+		vtable_dropped_trap(
+			"finances_advisor_vtable",
+			0x74,
+			"AdvisorChild::word_box_click",
+		)
 	}
 	/// `void reset()`, slot 0x170.
 	pub fn reset() {

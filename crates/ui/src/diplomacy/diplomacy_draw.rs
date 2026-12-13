@@ -1,24 +1,24 @@
 //! The diplomacy screen's drawing, but for its table (`diplomacy_table`)
 //! and its lists (`diplomacy_form`).
 
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::scenario;
-use civ3_jgl::palette::Palette as JglPalette;
+use civ3_jgl::palette::JglPalette;
 
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::diplomacy::diplomacy_form::{buffer_text, city_name, draw_sprite};
 use crate::diplomacy::diplomacy_window::{copy_leader, radio_height};
-use crate::diplomacy_form::{DiplomacyForm, TradableLabel};
+use crate::diplomacy_form::{DiplomacyWindow, NegotiableLabel};
 use crate::diplomacy_text::{
 	append_number, choice_rows, draw_text, form, form_mut, line_height, pixel, set_font, set_text,
 	style, style_black, style_blue, style_grey, style_red, surface_of, table_shift, temp,
 	temp_append, with_person,
 };
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -27,37 +27,37 @@ use crate::main::main_screen::{label_at, label_or_none};
 use crate::state::UiCx;
 use civ3_base::literals::source as literals;
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// An item's name in the screen's lists (0x0050e4a0), added to `out`:
 	/// the label its list gives, if any, else by its kind a resource's, a
 	/// tech's, a city's or a unit's (its own, else its type's, with its
 	/// nation's in brackets); none for others or for a city or a unit the
 	/// lists lack. The item's availability and offers, which the original
 	/// passes, go unread.
-	pub fn print_tradable_item_name(
+	pub fn parse_subheading_string(
 		cx: &mut UiCx<'_>,
 		out: &mut Vec<u8>,
 		kind: i32,
 		id: i32,
-		label: TradableLabel,
+		label: NegotiableLabel,
 	) {
-		if label != TradableLabel::Generated {
+		if label != NegotiableLabel::Generated {
 			out.extend_from_slice(&buffer_text(cx, label));
 			return;
 		}
 		match kind {
-			DiplomacyForm::STRATEGIC_RESOURCES | DiplomacyForm::LUXURIES => {
+			DiplomacyWindow::STRATEGIC_RESOURCES | DiplomacyWindow::LUXURIES => {
 				out.extend_from_slice(scenario::resource(cx.gs, id).name.view());
 			}
-			DiplomacyForm::TECHNOLOGIES => {
+			DiplomacyWindow::TECHNOLOGIES => {
 				out.extend_from_slice(scenario::tech(cx.gs, id).name.view());
 			}
-			DiplomacyForm::CITIES => {
+			DiplomacyWindow::CITIES => {
 				if cx.gs.city_list.object(id).is_some() {
 					out.extend_from_slice(&city_name(cx, id));
 				}
 			}
-			DiplomacyForm::UNITS => {
+			DiplomacyWindow::UNITS => {
 				let Some(unit) = cx.gs.unit_list.object(id) else {
 					return;
 				};
@@ -84,7 +84,7 @@ impl DiplomacyForm {
 	/// "Embargo" or "Contact" and the third player's civilization, an amount
 	/// of gold (with the item's name in brackets unless it is the item 1),
 	/// or else the item's name in the screen's lists.
-	pub fn deal_item_text(
+	pub fn parse_offer_data(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		out: &mut Vec<u8>,
@@ -94,19 +94,19 @@ impl DiplomacyForm {
 	) {
 		// What the item is, before its name.
 		match kind {
-			DiplomacyForm::ALLIANCES => {
+			DiplomacyWindow::ALLIANCES => {
 				out.extend_from_slice(&label_at(cx, labels::ALLIANCE));
 				out.extend_from_slice(literals::STR_SPACE.get());
 			}
-			DiplomacyForm::EMBARGOES => {
+			DiplomacyWindow::EMBARGOES => {
 				out.extend_from_slice(&label_at(cx, labels::EMBARGO));
 				out.extend_from_slice(literals::STR_SPACE.get());
 			}
-			DiplomacyForm::CONTACTS => {
+			DiplomacyWindow::CONTACTS => {
 				out.extend_from_slice(&label_at(cx, labels::CONTACT));
 				out.extend_from_slice(literals::STR_SPACE.get());
 			}
-			DiplomacyForm::GOLD => {
+			DiplomacyWindow::GOLD => {
 				append_number(out, amount);
 				out.extend_from_slice(literals::STR_SPACE.get());
 				out.extend_from_slice(&label_at(cx, labels::GOLD_ITEM));
@@ -121,22 +121,22 @@ impl DiplomacyForm {
 		// Its name in the screen's list of its kind. An item past the lists
 		// has none, where the original reads one past them.
 		if let Some(item) = form(cx, id).item(kind, sub).copied() {
-			DiplomacyForm::print_tradable_item_name(cx, out, kind, sub, item.label);
+			DiplomacyWindow::parse_subheading_string(cx, out, kind, sub, item.label);
 		}
 		match kind {
-			DiplomacyForm::ALLIANCES | DiplomacyForm::EMBARGOES | DiplomacyForm::CONTACTS => {
+			DiplomacyWindow::ALLIANCES | DiplomacyWindow::EMBARGOES | DiplomacyWindow::CONTACTS => {
 				// The third player's civilization.
 				out.extend_from_slice(literals::STR_SPACE.get());
-				out.extend_from_slice(&Player::civ_noun(&mut cx.rules(), sub));
+				out.extend_from_slice(&Leader::civ_noun(&mut cx.rules(), sub));
 			}
-			DiplomacyForm::GOLD => out.extend_from_slice(literals::STR_CLOSE_PAREN.get()),
+			DiplomacyWindow::GOLD => out.extend_from_slice(literals::STR_CLOSE_PAREN.get()),
 			_ => {}
 		}
 	}
 
 	/// The foreign advisor's box (0x005182f0): its picture, the advisor's
 	/// words in their shade of grey, and "More" in red at its right.
-	pub fn draw_advice(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_advisor_dialog(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = surface_of(id);
 		let advice_box = form(cx, id).advice_box.0;
 		draw_sprite(cx, advice_box, surface, 0x327, 0x63);
@@ -147,16 +147,16 @@ impl DiplomacyForm {
 		}
 		let shade = f.advice_shade as u32 & 0xff;
 		style(cx, surface, pixel(shade, shade, shade));
-		let word = cx.ui.advisor_words.trade_word.view().to_vec();
+		let word = cx.ui.advisor_ai.diplo_message.view().to_vec();
 		set_text(cx, &word);
 		let text = temp(cx);
-		Surface::draw_wrapped_at(cx, surface, Some(&text), 0x32f, 0x6c, 0xc1);
+		Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x32f, 0x6c, 0xc1);
 		set_font(cx, surface, 2);
 		style_red(cx, surface);
 		let more = label_at(cx, labels::MORE);
 		set_text(cx, &more);
 		let text = temp(cx);
-		let width = Surface::text_width(cx, surface, Some(&text)) as i32;
+		let width = Buffer::text_width(cx, surface, Some(&text)) as i32;
 		draw_text(cx, surface, 0x3e1 - width, 0xb8);
 	}
 
@@ -164,7 +164,7 @@ impl DiplomacyForm {
 	/// with its mood toward the player in brackets (and, with the debug
 	/// bits' 4 outside a network game, its attitude), in its colour, or grey
 	/// once a trade has ended; then what it says.
-	pub fn draw_their_message(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_ai_dialog(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = surface_of(id);
 		let other = form(cx, id).other;
 		set_font(cx, surface, 0);
@@ -172,22 +172,22 @@ impl DiplomacyForm {
 		if f.mode == 2 && f.trade_state == 2 {
 			style_grey(cx, surface);
 		} else {
-			let colour = player_dim_color(cx, other);
+			let colour = diplomacy_window_text_color(cx, other);
 			style(cx, surface, colour);
 		}
-		let name = Player::civ_formal_name(&mut cx.rules(), other);
+		let name = Leader::civ_formal_name(&mut cx.rules(), other);
 		set_text(cx, &name);
 		temp_append(cx, literals::STR_SPACE.get());
 		temp_append(cx, literals::STR_OPEN_PAREN.get());
 		let screen = cx.ui.screen_player();
-		let mood = Player::mood_toward(cx.gs, other, screen, false);
+		let mood = Leader::ai_anger_at_level(cx.gs, other, screen, false);
 		// A mood past the five names reads as none.
 		let label = form(cx, id)
 			.moods
 			.get(mood as usize)
 			.copied()
 			.flatten()
-			.map_or(TradableLabel::None, TradableLabel::Named);
+			.map_or(NegotiableLabel::None, NegotiableLabel::Named);
 		let text = buffer_text(cx, label);
 		temp_append(cx, &text);
 		// The attitude's number, with the debug bits' 4 outside a network
@@ -195,7 +195,7 @@ impl DiplomacyForm {
 		if !is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4 {
 			temp_append(cx, literals::STR_SPACE.get());
 			let screen = cx.ui.screen_player();
-			let attitude = Player::attitude_toward(cx.gs, other, screen, false);
+			let attitude = Leader::ai_anger_at(cx.gs, other, screen, false);
 			let mut digits = Vec::new();
 			append_number(&mut digits, attitude);
 			temp_append(cx, &digits);
@@ -206,16 +206,16 @@ impl DiplomacyForm {
 			let f = form(cx, id);
 			(f.their_message, f.their_message_arg)
 		};
-		DiplomacyForm::print_any_message(cx, id, message, arg);
+		DiplomacyWindow::comment(cx, id, message, arg);
 		let text = temp(cx);
-		Surface::draw_wrapped_at(cx, surface, Some(&text), 0x130, 0x15e, 0x1a8);
+		Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x130, 0x15e, 0x1a8);
 	}
 
 	/// The player's choices of what to say (0x005187a0), their last line on
 	/// the ninth row: grey once a trade has ended; the one under the mouse,
 	/// or else the last where it takes one line, blue, or red where it ends
 	/// the talk or brings war; the others black.
-	pub fn draw_our_choices(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_user_dialog(cx: &mut UiCx<'_>, id: WindowId) {
 		const NAME: &str = "diplomacy_form_draw_our_choices";
 		let surface = surface_of(id);
 		set_font(cx, surface, 0);
@@ -262,9 +262,9 @@ impl DiplomacyForm {
 			} else {
 				style_black(cx, surface);
 			}
-			DiplomacyForm::print_any_message(cx, id, message, choice[1]);
+			DiplomacyWindow::comment(cx, id, message, choice[1]);
 			let text = temp(cx);
-			y = Surface::draw_wrapped_at(cx, surface, Some(&text), 0x130, y as i32, 0x1a8);
+			y = Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x130, y as i32, 0x1a8);
 			row = (row as u32).wrapping_add(choice[2] as u32) as i32;
 		}
 	}
@@ -272,7 +272,7 @@ impl DiplomacyForm {
 	/// A network game's expressions (0x0051c3e0): the three radio buttons,
 	/// the one under the mouse and the one chosen marked, and with `labels`
 	/// their names and the title.
-	pub fn draw_expressions(cx: &mut UiCx<'_>, id: WindowId, labels: bool) {
+	pub fn draw_civ_head_controls(cx: &mut UiCx<'_>, id: WindowId, labels: bool) {
 		let surface = surface_of(id);
 		let radio = cx.ui.round_button_sprites[6];
 		let (width, height) = (cx.es.sprites[radio].width, cx.es.sprites[radio].height);
@@ -294,7 +294,7 @@ impl DiplomacyForm {
 			let sprite = cx.ui.round_button_sprites[6 + state];
 			draw_sprite(cx, sprite, surface, 0x31c, y as i32);
 			if labels && let Some(text) = label_or_none(cx, label) {
-				Surface::draw_text(
+				Buffer::draw_text(
 					cx,
 					surface,
 					&text,
@@ -312,7 +312,7 @@ impl DiplomacyForm {
 		// change.
 		let title_y = 0xa1u32.wrapping_sub(radio_height(cx) as u32) << 2;
 		if let Some(text) = label_or_none(cx, labels::SHOW_EXPRESSION) {
-			Surface::draw_text(cx, surface, &text, 0x31c, title_y, text.len() as i32);
+			Buffer::draw_text(cx, surface, &text, 0x31c, title_y, text.len() as i32);
 		}
 	}
 
@@ -323,12 +323,12 @@ impl DiplomacyForm {
 	/// and both lists for a trade), the foreign advisor's head by era and
 	/// advice, the advisor's words, the other's words and the player's
 	/// choices. The leader's art is copied in where the window is shown.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = surface_of(id);
 		// Cleared to the colour its jgl surface gives (slot 0xc0), or 0xff
 		// without one.
 		let colour = clear_colour(cx, surface);
-		Form::clear(cx, id, colour);
+		GraphicWindow::fill(cx, id, colour);
 		let copy = |cx: &mut UiCx<'_>| {
 			if Window::shown(cx, id) != 0 {
 				copy_leader(cx, id);
@@ -337,10 +337,10 @@ impl DiplomacyForm {
 		if with_person(cx, id) {
 			let art = form(cx, id).person_art.0;
 			draw_sprite(cx, art, surface, 0, 0);
-			DiplomacyForm::draw_table(cx, id);
-			DiplomacyForm::draw_tradeable_items(cx, id, true);
+			DiplomacyWindow::draw_table(cx, id);
+			DiplomacyWindow::draw_trade_boxes(cx, id, true);
 			if cx.gs.game.is_offline_mp == 0 {
-				DiplomacyForm::draw_expressions(cx, id, true);
+				DiplomacyWindow::draw_civ_head_controls(cx, id, true);
 			}
 			copy(cx);
 			form_mut(cx, id).drawn = 1;
@@ -350,14 +350,14 @@ impl DiplomacyForm {
 			3 => {
 				let art = form(cx, id).proposal_art.0;
 				draw_sprite(cx, art, surface, 0, 0);
-				DiplomacyForm::draw_table(cx, id);
+				DiplomacyWindow::draw_table(cx, id);
 			}
 			2 => {
 				let art = form(cx, id).trade_art.0;
 				draw_sprite(cx, art, surface, 0, 0);
-				DiplomacyForm::draw_table(cx, id);
-				DiplomacyForm::draw_tradeable_items(cx, id, false);
-				DiplomacyForm::draw_tradeable_items(cx, id, true);
+				DiplomacyWindow::draw_table(cx, id);
+				DiplomacyWindow::draw_trade_boxes(cx, id, false);
+				DiplomacyWindow::draw_trade_boxes(cx, id, true);
 			}
 			_ => {
 				let art = form(cx, id).talk_art.0;
@@ -367,14 +367,14 @@ impl DiplomacyForm {
 		copy(cx);
 		// The foreign advisor's head, by the player's era and the advice's
 		// mood.
-		let advisors = cx.ui.windows.part::<AdvisorsForm>(cx.ui.advisors.id);
+		let advisors = cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id);
 		let era = cx.gs.players[cx.ui.screen_player() as usize].era as u32;
 		let head = era.wrapping_mul(4).wrapping_add(advisors.mood as u32);
 		let picture = advisors.advisor_pictures[(3 * 16 + head) as usize].0;
 		draw_sprite(cx, picture, surface, 0x352, 0);
-		DiplomacyForm::draw_advice(cx, id);
-		DiplomacyForm::draw_their_message(cx, id);
-		DiplomacyForm::draw_our_choices(cx, id);
+		DiplomacyWindow::draw_advisor_dialog(cx, id);
+		DiplomacyWindow::draw_ai_dialog(cx, id);
+		DiplomacyWindow::draw_user_dialog(cx, id);
 		form_mut(cx, id).drawn = 1;
 	}
 }
@@ -384,7 +384,7 @@ impl DiplomacyForm {
 /// every colour's scheme with its palette before a game is shown, so a
 /// colour without one, which the original reads at address 0, never comes;
 /// it would read as black.
-pub fn player_dim_color(cx: &mut UiCx<'_>, p: i32) -> u32 {
+pub fn diplomacy_window_text_color(cx: &mut UiCx<'_>, p: i32) -> u32 {
 	let colour = cx.gs.players[p as usize].colour;
 	let scheme = cx.es.unit_art.palettes[colour as u32 as usize];
 	let palette = scheme.and_then(|scheme| cx.es.palettes[scheme].jgl_palette);

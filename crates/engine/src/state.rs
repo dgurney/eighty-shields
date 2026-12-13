@@ -3,22 +3,22 @@
 use civ3_base::crt::Rand;
 use civ3_base::literals::Text;
 use civ3_base::{Arena, Fields, FixedString};
-use civ3_jgl::graphsy::GraphsyRef;
+use civ3_jgl::graphsy::JglSystemRef;
 use civ3_jgl::state::JglState;
 
-use crate::animation::{Animation, UnitArtPalettes, UnitArtSheets, UnitTypeArt};
+use crate::animation::{Animation, UnitArtInfoDisplays, UnitArtPalettes, UnitTypeArt};
 use crate::arena::{Arena as MemoryArena, ArenaRef};
 use crate::arena_list::ArenaListNode;
 use crate::audio::{Sound, SoundDevice, SoundMember, SoundRef};
-use crate::drawing::{DrawingFont, DrawingFontRef, LineRenderer};
+use crate::drawing::{Font, FontRef, GlSystem};
 use crate::files::{MappedFile, PediaIndexes, StringPool, TextIndex, TextReader};
 use crate::flc::{
-	ByteAt, Flc, Palette, PaletteList, PaletteListItem, PaletteRef, Sprite, SpriteRef,
+	ByteAt, Civ3Palette, Civ3PaletteRef, FlicAnim, PaletteList, PaletteListItem, Sprite, SpriteRef,
 };
 use crate::frame::{SurfaceFrame, SurfaceFrameRef};
 use crate::image_strings;
 use crate::list_template::ListNode;
-use crate::pcx::Surface;
+use crate::pcx::Buffer;
 use crate::snippets::{SnippetChoice, SnippetLink, SnippetList};
 use crate::ui::name_list::{NameItem, PictureItem};
 use crate::unit_art::UnitArt;
@@ -65,30 +65,30 @@ pub struct EngineState {
 	pub text_reader: TextReader,
 	pub text_buffer: StringPool,
 	pub temp_str: Box<FixedString<0x1000>>,
-	pub default_palette: Option<PaletteRef>,
-	pub default_font: Option<DrawingFontRef>,
-	pub surface_creating: u32,
-	pub palette_primary: PaletteRef,
+	pub default_palette: Option<Civ3PaletteRef>,
+	pub default_font: Option<FontRef>,
+	pub buffer_resizing: u32,
+	pub palette_primary: Civ3PaletteRef,
 	pub palette_list: PaletteList,
-	pub sound_wave_manager: SoundDevice,
-	pub sound_midi_manager: SoundDevice,
-	pub sound_input_manager: SoundDevice,
+	pub wave_device: SoundDevice,
+	pub midi_device: SoundDevice,
+	pub wave_in_device: SoundDevice,
 	/// The graphics object (`the_jgl`).
-	pub jgl: Option<GraphsyRef>,
+	pub jgl: Option<JglSystemRef>,
 	pub color_key: u32,
-	pub font_global: DrawingFontRef,
+	pub font_global: FontRef,
 	pub key_swallowed: u8,
 	pub object_arena: Option<ArenaRef>,
-	pub opengl_renderer: LineRenderer,
-	pub sprite_temporary_surface: Box<Surface>,
+	pub opengl_renderer: GlSystem,
+	pub sprite_temporary_surface: Box<Buffer>,
 	pub text_back_color: u32,
 	pub unit_art_mirror: [u32; 8],
 	pub unit_art_palettes: Option<Box<UnitArtPalettes>>,
-	pub unit_art_sheets: Option<Box<UnitArtSheets>>,
+	pub unit_art_info_displays: Option<Box<UnitArtInfoDisplays>>,
 	/// Where the preferences' values are read and parsed: a place in the
 	/// global text reader's line, whose buffer the original's pointer is
-	/// set to (`prefs_value_init`) and moves through.
-	pub prefs_value: Option<ByteAt>,
+	/// set to (`prefs_line_cursor_init`) and moves through.
+	pub prefs_line_cursor: Option<ByteAt>,
 	pub button_art: ButtonArt,
 	pub last_text_x: u32,
 	pub scroll_bar_width: i32,
@@ -105,14 +105,14 @@ pub struct EngineState {
 	pub labels_file: Text,
 	pub script_file: Text,
 	pub entered_text: Box<[FixedString<0x1000>; 10]>,
-	pub static_palette: PaletteRef,
-	pub text_palette: Option<PaletteRef>,
+	pub static_palette: Civ3PaletteRef,
+	pub text_palette: Option<Civ3PaletteRef>,
 	pub instance_mutex: u32,
-	// `civ3_app::game::win_main`'s: Yumbo's number, a debugging switch
-	// [guess] that nothing reads, and the two words the units' art's lists
-	// set that nothing reads either.
+	/// The `Yumbo` preference sets `bYumbo` only for 0x38b. Nothing reads it.
 	pub yumbo: u8,
-	pub unit_art_unread: [u32; 2],
+	/// `CGameObj::MaxRamp` and `CGameObj::RampInc` are initialized together.
+	pub unit_art_max_ramp: u32,
+	pub unit_art_ramp_increment: u32,
 	/// The C runtime's rand state (`holdrand`, the game thread's), which
 	/// the engine and the rules draw from; jgl keeps a seed of its own.
 	pub rand: Rand,
@@ -140,18 +140,18 @@ pub struct EngineState {
 	pub sound_module: u32,
 	// `crate::audio_boot`'s, with no original address: whether the wave
 	// manager is constructed.
-	pub sound_wave_manager_live: bool,
+	pub wave_device_live: bool,
 	// `crate::graphics::palette_list`'s.
-	pub palette_secondary: PaletteRef,
+	pub palette_secondary: Civ3PaletteRef,
 	pub palette_list_destroyed: u8,
 	pub sprite_global: SpriteRef,
 	pub sprite_global_destroyed: u8,
 	// `crate::graphics::drawing_helpers`'s.
-	pub legacy_font_default: Option<DrawingFontRef>,
+	pub legacy_font_default: Option<FontRef>,
 	// `crate::graphics::snippet_sprites`'s.
 	pub text_sprite_destructed: u8,
 	// `crate::graphics::flc`'s.
-	pub flc_list_palette: Option<PaletteRef>,
+	pub flic_last_public_palette: Option<Civ3PaletteRef>,
 	// `crate::graphics::snippets`'s: the parameters and their saved copies.
 	// Save and restore copy all 20 numbers from `text_param_saved_numbers`
 	// (0x0061bb80 and 0x0061bc10); the last ten overlap the start of
@@ -170,14 +170,14 @@ pub struct EngineState {
 	pub text_param_saved_plural: i32,
 	// `crate::graphics::surface`'s.
 	pub surface_markup: u32,
-	pub pcx_list_palette: Option<PaletteRef>,
+	pub buffer_last_public_palette: Option<Civ3PaletteRef>,
 	// `crate::timer`'s.
 	pub timer_system_users: u32,
 	// `crate::text::text_fields`'s (the labels' count and path follow the
 	// labels' load to the rules).
 	/// A place in the global text reader's field buffer, which
-	/// `prefs_value2_init` points it to.
-	pub prefs_value2: Option<ByteAt>,
+	/// `prefs_field_start_init` points it to.
+	pub prefs_field_start: Option<ByteAt>,
 	pub text_indexes: [TextIndex; 4],
 	/// Host offsets shared by the readers of one saved game, outside the game's own indexes.
 	pub load_pedia_indexes: Option<PediaIndexes>,
@@ -186,16 +186,16 @@ pub struct EngineState {
 	/// With no original address: whether the text indexes are constructed.
 	pub text_indexes_live: bool,
 	// `crate::ui::map::regions`'s.
-	pub region_entries_moving: u32,
+	pub hot_spots_moving: u32,
 
 	/// jgl.dll's state.
 	pub jgl_state: Box<JglState>,
 	/// The memory arenas that objects and lists keep pointers to.
 	pub arenas: Arena<MemoryArena>,
-	pub palettes: Arena<Palette>,
+	pub palettes: Arena<Civ3Palette>,
 	pub sprites: Arena<Sprite>,
-	pub flcs: Arena<Flc>,
-	pub fonts: Arena<DrawingFont>,
+	pub flcs: Arena<FlicAnim>,
+	pub fonts: Arena<Font>,
 	pub sounds: Arena<Sound>,
 	pub sound_members: Arena<SoundMember>,
 	pub mapped_files: Arena<MappedFile>,
@@ -203,7 +203,7 @@ pub struct EngineState {
 	/// The nodes of unit art's lists of arts.
 	pub unit_art_nodes: Arena<ListNode<UnitTypeArt>>,
 	/// The engine's surfaces made on the heap.
-	pub surfaces: Arena<Surface>,
+	pub surfaces: Arena<Buffer>,
 	/// The animations made in a frame that the animator lists while the
 	/// frame runs (a strike's battle effects).
 	pub animations: Arena<Animation>,
@@ -222,11 +222,11 @@ impl EngineState {
 	/// their arenas, zero, for their static constructors to construct.
 	pub fn new() -> Self {
 		let mut palettes = Arena::new();
-		let palette_primary = palettes.insert(Palette::default());
-		let static_palette = palettes.insert(Palette::default());
-		let palette_secondary = palettes.insert(Palette::default());
+		let palette_primary = palettes.insert(Civ3Palette::default());
+		let static_palette = palettes.insert(Civ3Palette::default());
+		let palette_secondary = palettes.insert(Civ3Palette::default());
 		let mut fonts = Arena::new();
-		let font_global = fonts.insert(DrawingFont::default());
+		let font_global = fonts.insert(Font::default());
 		let mut sprites = Arena::new();
 		let engine_check_box_sprites = std::array::from_fn(|_| sprites.insert(Sprite::default()));
 		let text_sprites = std::array::from_fn(|_| sprites.insert(Sprite::default()));
@@ -242,24 +242,24 @@ impl EngineState {
 			temp_str: Box::new(FixedString::new()),
 			default_palette: None,
 			default_font: None,
-			surface_creating: 0,
+			buffer_resizing: 0,
 			palette_primary,
 			palette_list: PaletteList::default(),
-			sound_wave_manager: SoundDevice::default(),
-			sound_midi_manager: SoundDevice::default(),
-			sound_input_manager: SoundDevice::default(),
+			wave_device: SoundDevice::default(),
+			midi_device: SoundDevice::default(),
+			wave_in_device: SoundDevice::default(),
 			jgl: None,
 			color_key: 0xff,
 			font_global,
 			key_swallowed: 0,
 			object_arena: None,
-			opengl_renderer: LineRenderer::default(),
+			opengl_renderer: GlSystem::default(),
 			sprite_temporary_surface: Box::default(),
 			text_back_color: 0xff,
 			unit_art_mirror: [0; 8],
 			unit_art_palettes: None,
-			unit_art_sheets: None,
-			prefs_value: None,
+			unit_art_info_displays: None,
+			prefs_line_cursor: None,
 			button_art: ButtonArt::default(),
 			last_text_x: 0,
 			scroll_bar_width: 0,
@@ -280,7 +280,8 @@ impl EngineState {
 			text_palette: None,
 			instance_mutex: 0,
 			yumbo: 0,
-			unit_art_unread: [0; 2],
+			unit_art_max_ramp: 0,
+			unit_art_ramp_increment: 0,
 			rand: Rand::new(),
 			exit_destructors: Vec::new(),
 			sprite_temporary_destructed: 0,
@@ -296,14 +297,14 @@ impl EngineState {
 			sound_last: None,
 			sound_initialized: 0,
 			sound_module: 0,
-			sound_wave_manager_live: false,
+			wave_device_live: false,
 			palette_secondary,
 			palette_list_destroyed: 0,
 			sprite_global,
 			sprite_global_destroyed: 0,
 			legacy_font_default: None,
 			text_sprite_destructed: 0,
-			flc_list_palette: None,
+			flic_last_public_palette: None,
 			text_param_numbers: [0; 20],
 			text_param_colors: [0; 10],
 			text_param_plurals: [0; 10],
@@ -317,14 +318,14 @@ impl EngineState {
 			text_param_saved_gender: 0,
 			text_param_saved_plural: 0,
 			surface_markup: 1,
-			pcx_list_palette: None,
+			buffer_last_public_palette: None,
 			timer_system_users: 0,
-			prefs_value2: None,
+			prefs_field_start: None,
 			text_indexes: std::array::from_fn(|_| TextIndex::default()),
 			load_pedia_indexes: None,
 			text_buffer_live: false,
 			text_indexes_live: false,
-			region_entries_moving: 0,
+			hot_spots_moving: 0,
 			jgl_state: Box::default(),
 			arenas: Arena::new(),
 			palettes,
@@ -366,7 +367,7 @@ impl EngineState {
 	}
 
 	/// The graphics object as the window code calls it.
-	pub fn window_graphics(&self) -> Option<GraphsyRef> {
+	pub fn window_graphics(&self) -> Option<JglSystemRef> {
 		self.jgl
 	}
 }

@@ -10,8 +10,8 @@
 use civ3_base::crt::CrtFile;
 
 use crate::biq::reader::read_header;
-use crate::biq::version::Version;
-use crate::map::{Continent, Map, Tile};
+use crate::biq::version::ScenarioVersionInfo;
+use crate::map::{Civ3World, Continent, Tile};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
@@ -75,21 +75,22 @@ impl Scenario {
 		if check_dimensions && count != u32::from(cx.gs.scenario.map.tile_count_for_dimensions()) {
 			return false;
 		}
-		if !Map::allocate_tiles(cx, count) {
+		if !Civ3World::set_num_tiles(cx, count) {
 			return false;
 		}
-		let old_version = Version::of(&cx.gs.scenario).unrounded_below(TILE_FORMAT_BELOW);
+		let old_version =
+			ScenarioVersionInfo::of(&cx.gs.scenario).unrounded_below(TILE_FORMAT_BELOW);
 		let old_format = cx.gs.scenario.old_format != 0;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let tile = cx.gs.scenario.map.tile(cx.gs, i);
-			cx.gs.tiles[tile].set_stage(0);
+			cx.gs.tiles[tile].set_version(0);
 			if !Tile::read_biq(cx, tile, file, old_format, old_version) {
 				return false;
 			}
 			let t = &mut cx.gs.tiles[tile];
-			t.set_city(-1);
-			t.set_building(-1);
-			t.set_unit(-1);
+			t.set_city_index(-1);
+			t.set_satellite_index(-1);
+			t.set_stack_index(-1);
 			t.set_territory(0);
 		}
 		true
@@ -103,13 +104,13 @@ impl Scenario {
 		let mut local = Continent::default();
 		let count = read_header(file);
 		let kept = gs.scenario.map.largest_sea;
-		Map::clear_continents(gs);
+		Civ3World::init_continents(gs);
 		gs.scenario.map.largest_sea = kept;
 		for _ in 0..count as i32 {
 			local.reset(0);
 			local.read_biq(file);
-			Map::add_continent(gs, &local);
+			Civ3World::add_continent(gs, &local);
 		}
-		Map::finish_continents(gs);
+		Civ3World::create_continent_array(gs);
 	}
 }

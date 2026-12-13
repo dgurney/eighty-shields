@@ -1,33 +1,34 @@
 //! Automated worker and AI tactical unit orders (irrigate, trade routes,
 //! clear, heal, flee, raid, explore).
 
+use crate::biq::tech::Tech;
 use civ3_base::x86::{bit, checked_div};
 
-use crate::biq::unit_type::UnitType;
-use crate::biq::worker_job::WorkerJob;
+use crate::battle_manager::BattleManager;
+use crate::biq::unit_type::UnitPrototype;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::city::City;
-use crate::fighter::Fighter;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::{
-	building_owner_at, combat_occupier_at, count_at, count_units_at, holder_at,
+	building_owner_at, combat_occupier_at, count_units_at, count_units_in_stack, holder_at,
 };
-use crate::map::{Map, Tile, TileRef, wrap_coord};
-use crate::player::Player;
+use crate::map::{Civ3World, Tile, TileRef, wrap_coord};
+use crate::path_manager::PathManager;
+use crate::player::Leader;
 use crate::state::game::player_is_human;
 use crate::state::map::tile_at;
 use crate::state::{Cx, GameState, find_city, player, scenario};
-use crate::trade_net::TradeNet;
 use crate::unit::{Unit, UnitRef};
 
 const M32: u32 = 0xFFFF_FFFF;
 const NO_ORDERS: i32 = Unit::NO_ORDERS;
-const IRRIGATION_JOB: i32 = WorkerJob::IRRIGATION;
-const ROAD_JOB: i32 = WorkerJob::ROAD;
-const RAILROAD_JOB: i32 = WorkerJob::RAILROAD;
-const CLEAR_FOREST_JOB: i32 = WorkerJob::CLEAR_FOREST;
-const CLEAR_SWAMP_JOB: i32 = WorkerJob::CLEAR_WETLANDS;
-const CLEAR_POLLUTION_JOB: i32 = WorkerJob::CLEAR_DAMAGE;
+const IRRIGATION_JOB: i32 = TerraformImprovement::IRRIGATION;
+const ROAD_JOB: i32 = TerraformImprovement::ROAD;
+const RAILROAD_JOB: i32 = TerraformImprovement::RAILROAD;
+const CLEAR_FOREST_JOB: i32 = TerraformImprovement::CLEAR_FOREST;
+const CLEAR_WETLANDS_JOB: i32 = TerraformImprovement::CLEAR_WETLANDS;
+const CLEAR_POLLUTION_JOB: i32 = TerraformImprovement::CLEAR_DAMAGE;
 const HILLS: i32 = 5;
 const MOUNTAINS: i32 = 6;
 const FOREST: i32 = 7;
@@ -54,8 +55,6 @@ const DEFENCE_STRATEGY: u32 = 1;
 const EXPLORE_LAND_FLAGS: u32 = 0x21;
 const EXPLORE_FLAGS: u32 = 1;
 const CAMP_FLAGS: u32 = 0xa1;
-const SEA_TECH: u32 = 0x2000;
-const OCEAN_TECH: u32 = 0x4000;
 const SEA_WONDER: u32 = 1;
 const IRRIGATES_ANYWHERE: u32 = 2;
 const MOST_POINTS: i32 = 9999;
@@ -67,8 +66,8 @@ fn moves_left_now(gs: &GameState, u: UnitRef) -> i32 {
 fn alive_now(gs: &GameState, u: UnitRef) -> bool {
 	Unit::max_hit_points(gs, u) - gs.units[u].damage > 0
 }
-fn give_orders(cx: &mut Cx<'_>, u: UnitRef, state: i32) {
-	Unit::set_state(cx, u, state);
+fn give_orders(cx: &mut Cx<'_>, u: UnitRef, orders: i32) {
+	Unit::set_orders(cx, u, orders);
 }
 
 /// The tile at (x, y) as the original inlines tile_at's index: unchecked,
@@ -83,17 +82,17 @@ fn tile_of(gs: &GameState, x: i32, y: i32) -> &Tile {
 	&gs.tiles[tile_there_unchecked(gs, x, y)]
 }
 fn landmass_of(gs: &GameState, x: i32, y: i32) -> i32 {
-	i32::from(tile_of(gs, x, y).landmass())
+	i32::from(tile_of(gs, x, y).continent())
 }
 
 fn can_do_job(cx: &mut Cx<'_>, u: UnitRef, job: i32, x: i32, y: i32) -> bool {
 	let owner = cx.gs.units[u].owner;
-	Player::can_do_worker_job(cx, owner, job, x, y, false)
+	Leader::can_terraform(cx, owner, job, x, y, false)
 }
 
 fn step_on(cx: &mut Cx<'_>, u: UnitRef, step: i32) {
 	if step > 0 {
-		if Unit::step(cx, u, step, false) == 0 {
+		if Unit::ai_move_unit(cx, u, step, false) == 0 {
 			return;
 		}
 		if !alive_now(cx.gs, u) {
@@ -119,13 +118,13 @@ fn holding_place(gs: &mut GameState, u: UnitRef, places: bool) -> bool {
 		return false;
 	}
 	if scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & (1 << DEFENCE_STRATEGY) != 0 {
-		return count_at(gs, Some(u), 3, 1, -1, -1) <= 1;
+		return count_units_in_stack(gs, Some(u), 3, 1, -1, -1) <= 1;
 	}
-	let defenders = count_at(gs, Some(u), 3, 1, -1, -1);
-	let artillery = count_at(gs, Some(u), 3, 4, -1, -1);
+	let defenders = count_units_in_stack(gs, Some(u), 3, 1, -1, -1);
+	let artillery = count_units_in_stack(gs, Some(u), 3, 4, -1, -1);
 	(artillery as u32)
 		.wrapping_add((defenders as u32).wrapping_mul(2))
-		.wrapping_add(count_at(gs, Some(u), 3, 0, -1, -1) as u32) as i32
+		.wrapping_add(count_units_in_stack(gs, Some(u), 3, 0, -1, -1) as u32) as i32
 		<= 2
 }
 
@@ -142,7 +141,8 @@ fn search_from(
 ) -> (i32, i32) {
 	let owner = cx.gs.units[u].owner;
 	let mut length = 0;
-	let step = TradeNet::set_unit_path(cx, x, y, tx, ty, Some(u), owner, flags, Some(&mut length));
+	let step =
+		PathManager::compute_path(cx, x, y, tx, ty, Some(u), owner, flags, Some(&mut length));
 	(step, length)
 }
 /// The same from where the unit stands.
@@ -154,7 +154,7 @@ fn search(cx: &mut Cx<'_>, u: UnitRef, tx: i32, ty: i32, flags: u32) -> (i32, i3
 /// length.
 fn path_to(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32, flags: u32) -> i32 {
 	let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
-	TradeNet::set_unit_path(cx, ux, uy, x, y, Some(u), owner, flags, None)
+	PathManager::compute_path(cx, ux, uy, x, y, Some(u), owner, flags, None)
 }
 
 /// A search's best place, where it found one on the map.
@@ -163,7 +163,7 @@ fn on_map(gs: &GameState, place: Option<(i32, i32)>) -> Option<(i32, i32)> {
 }
 
 /// The tiles of the map in index order: (x, y) of index `i`.
-fn tile_xy(map: &Map, i: i32) -> (i32, i32) {
+fn tile_xy(map: &Civ3World, i: i32) -> (i32, i32) {
 	let half = map.width >> 1;
 	let (row, column) = ((i & 0xFFFF) / half, (i & 0xFFFF) % half);
 	((column * 2 + (row & 1)) & 0xFFFF, row & 0xFFFF)
@@ -198,7 +198,7 @@ fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i3
 	if kind(tile_of(cx.gs, ux, uy)) && owned(cx.gs, ux, uy) {
 		cx.gs.units[u].goto_x = -1;
 		cx.gs.units[u].goto_y = -1;
-		return Unit::work_simple_job(cx, u, job);
+		return Unit::ai_do_terraform(cx, u, job);
 	}
 	let step = i32::from(Unit::pop_next_move(cx, u) as i8);
 	if step != 0 {
@@ -218,7 +218,7 @@ fn auto_clear(cx: &mut Cx<'_>, u: UnitRef, kind: impl Fn(&Tile) -> bool, job: i3
 			if few_workers
 				&& !(unit.x == x && unit.y == y)
 				&& !(unit.goto_x == x && unit.goto_y == y)
-				&& Player::workers_at(cx.gs, owner, x, y) > 1
+				&& Leader::ai_num_workers_at_or_going_to(cx.gs, owner, x, y) > 1
 			{
 				continue;
 			}
@@ -251,11 +251,11 @@ impl Unit {
 	/// A worker's irrigation of its city's land: toward the nearest tile it
 	/// can irrigate on its landmass, by the path from the city, then the job,
 	/// by way of the city or a watered tile where it has no path.
-	pub fn auto_irrigate(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_irrigate_city(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
-		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass());
-		let city = find_city(cx.gs, cx.gs.units[u].ai_city);
+		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].continent());
+		let city = find_city(cx.gs, cx.gs.units[u].worker_city_id);
 		let Some(city) = city.filter(|&city| City::requires_improvement_to_grow(cx.gs, city) == -1)
 		else {
 			return give_orders(cx, u, NO_ORDERS);
@@ -264,8 +264,8 @@ impl Unit {
 			i32::from(cx.gs.cities[city].x),
 			i32::from(cx.gs.cities[city].y),
 		);
-		if !Player::knows_tech_with_flags(cx.gs, owner, IRRIGATES_ANYWHERE)
-			&& !Map::near_fresh_water(cx.gs, cx_, cy_, true)
+		if !Leader::has_tech_flag(cx.gs, owner, IRRIGATES_ANYWHERE)
+			&& !Civ3World::adjacent_to_fresh_water(cx.gs, cx_, cy_, true)
 		{
 			return give_orders(cx, u, NO_ORDERS);
 		}
@@ -274,7 +274,7 @@ impl Unit {
 			let (mut best, mut target) = (MOST_POINTS, None);
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].landmass()) != landmass {
+				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].continent()) != landmass {
 					continue;
 				}
 				if !can_do_job(cx, u, IRRIGATION_JOB, x, y) {
@@ -294,14 +294,15 @@ impl Unit {
 			cx.gs.units[u].goto_y = by;
 		}
 		if can_do_job(cx, u, IRRIGATION_JOB, ux, uy) || cx.gs.units[u].job == IRRIGATION_JOB {
-			return Unit::work_simple_job(cx, u, IRRIGATION_JOB);
+			return Unit::ai_do_terraform(cx, u, IRRIGATION_JOB);
 		}
 		let mut step = i32::from(Unit::pop_next_move(cx, u) as i8);
 		if step == 0 {
 			let here = tile_of(cx.gs, ux, uy);
 			let to_city = (ux != cx_ || uy != cy_)
 				&& (here.has_irrigation(0)
-					|| (here.has_city() && Map::near_fresh_water(cx.gs, ux, uy, true)));
+					|| (here.has_city()
+						&& Civ3World::adjacent_to_fresh_water(cx.gs, ux, uy, true)));
 			step = if to_city {
 				path_to(cx, u, cx_, cy_, TO_CITY_FLAGS)
 			} else {
@@ -318,17 +319,17 @@ impl Unit {
 	/// passes skip targets another worker is routing to (0x0046298f,
 	/// 0x00462bec); fallback passes repeat without that filter (0x00462e2b,
 	/// 0x0046306b).
-	pub fn auto_trade_routes(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_build_trade_network(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
-		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].landmass());
+		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, ux, uy)].continent());
 		let (gx, gy) = (cx.gs.units[u].goto_x, cx.gs.units[u].goto_y);
 		if cx.gs.scenario.map.in_bounds(gx, gy) {
 			if can_do_job(cx, u, ROAD_JOB, ux, uy) || cx.gs.units[u].job == ROAD_JOB {
-				return Unit::work_simple_job(cx, u, ROAD_JOB);
+				return Unit::ai_do_terraform(cx, u, ROAD_JOB);
 			}
 			if can_do_job(cx, u, RAILROAD_JOB, ux, uy) || cx.gs.units[u].job == RAILROAD_JOB {
-				return Unit::work_simple_job(cx, u, RAILROAD_JOB);
+				return Unit::ai_do_terraform(cx, u, RAILROAD_JOB);
 			}
 		}
 		let city = nearest_city(cx.gs, ux, uy, owner, landmass, M32 as i32, M32 as i32, None);
@@ -340,7 +341,7 @@ impl Unit {
 			i32::from(cx.gs.cities[city].y),
 		);
 		let connected =
-			|gs: &mut GameState, x: i32, y: i32| TradeNet::tile_connected(gs, city, x, y);
+			|gs: &mut GameState, x: i32, y: i32| PathManager::is_city_connected_to(gs, city, x, y);
 		let go = |cx: &mut Cx<'_>, tx: i32, ty: i32| {
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			if connected(cx.gs, ux, uy) {
@@ -352,13 +353,14 @@ impl Unit {
 			cx.gs.units[u].goto_y = -1;
 			path_to(cx, u, cx_, cy_, TO_NEAREST_FLAGS)
 		};
-		let no_worker_goes =
-			|gs: &mut GameState, x: i32, y: i32| Player::route_workers_to(gs, owner, x, y) == 0;
+		let no_worker_goes = |gs: &mut GameState, x: i32, y: i32| {
+			Leader::ai_num_workers_road_rail_colony_to(gs, owner, x, y) == 0
+		};
 		let resource_target = |cx: &mut Cx<'_>, unrouted: bool| -> i32 {
 			let (mut best, mut target) = (MOST_POINTS, None);
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let (x, y) = tile_xy(&cx.gs.scenario.map, i);
-				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].landmass()) != landmass {
+				if i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].continent()) != landmass {
 					continue;
 				}
 				if i32::from(tile_of(cx.gs, x, y).territory()) != owner {
@@ -460,35 +462,30 @@ impl Unit {
 	/// the jungle and marsh, or the pollution and craters, where it stands,
 	/// else toward the nearest such tile, first of those with few workers
 	/// headed there.
-	pub fn auto_clear_forest(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_clear_forest(cx: &mut Cx<'_>, unit: UnitRef) {
 		auto_clear(cx, unit, |t| t.terrain_type() == FOREST, CLEAR_FOREST_JOB);
 	}
 
-	/// The same of jungle and marsh.
-	pub fn auto_clear_swamp(cx: &mut Cx<'_>, unit: UnitRef) {
+	/// The Clear Wetlands order covers both jungle and marsh.
+	pub fn ai_do_clear_jungle(cx: &mut Cx<'_>, unit: UnitRef) {
 		auto_clear(
 			cx,
 			unit,
 			|t| t.terrain_type() == JUNGLE || t.terrain_type() == MARSH,
-			CLEAR_SWAMP_JOB,
+			CLEAR_WETLANDS_JOB,
 		);
 	}
 
 	/// The same of pollution and craters.
-	pub fn auto_clear_pollution(cx: &mut Cx<'_>, unit: UnitRef) {
-		auto_clear(
-			cx,
-			unit,
-			|t| t.has_pollution_or_craters(0),
-			CLEAR_POLLUTION_JOB,
-		);
+	pub fn ai_do_cleanup_pollution(cx: &mut Cx<'_>, unit: UnitRef) {
+		auto_clear(cx, unit, |t| t.can_be_cleaned_up(0), CLEAR_POLLUTION_JOB);
 	}
 
 	/// A worker's work on its city's best tile (the city's slot of it), its
 	/// job there or the way to it.
-	pub fn auto_city_tiles(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_improve_city(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let Some(city) = find_city(cx.gs, cx.gs.units[u].ai_city) else {
+		let Some(city) = find_city(cx.gs, cx.gs.units[u].worker_city_id) else {
 			return give_orders(cx, u, NO_ORDERS);
 		};
 		let exact = |gs: &GameState| {
@@ -496,7 +493,7 @@ impl Unit {
 			(shifted & !0xff) | (!shifted & 1)
 		};
 		let e = exact(cx.gs);
-		let slot = City::best_worker_tile(cx, city, Some(u), e);
+		let slot = City::ai_base_terraform(cx, city, Some(u), e);
 		if slot == 0 {
 			return give_orders(cx, u, NO_ORDERS);
 		}
@@ -512,8 +509,8 @@ impl Unit {
 			cx.gs.units[u].goto_y = -1;
 			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			let e = exact(cx.gs);
-			let state = City::instruct_worker(cx, city, ux, uy, e, None);
-			return Unit::work_simple_job(cx, u, state - 2);
+			let orders = City::ai_terraform_mission(cx, city, ux, uy, e, None);
+			return Unit::ai_do_terraform(cx, u, orders - Unit::FIRST_JOB);
 		}
 		let mut step = i32::from(Unit::pop_next_move(cx, u) as i8);
 		if step == 0 {
@@ -528,7 +525,7 @@ impl Unit {
 	/// toward its owner's nearest city it reaches in time (in the turns of its
 	/// damage where an enemy is near), else fortified where it heals, else
 	/// toward the nearest tile where it heals, near it and then anywhere.
-	pub fn go_heal(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_heal(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let heals = |gs: &GameState, x: i32, y: i32| Unit::can_heal_at(gs, u, x, y);
@@ -543,7 +540,7 @@ impl Unit {
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let mut unread = 0;
 		let urgent = cx.gs.units[u].damage > 1
-			|| Player::find_enemy_near(
+			|| Leader::ai_check_for_enemy(
 				cx.gs,
 				owner,
 				ux as u32,
@@ -619,8 +616,13 @@ impl Unit {
 		for k in 1..0x51 {
 			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
-			let x = wrap_coord(ux + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0) & 0xFFFF;
-			let y = wrap_coord(uy + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0) & 0xFFFF;
+			let x =
+				wrap_coord(ux + dx, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0) & 0xFFFF;
+			let y = wrap_coord(
+				uy + dy,
+				map.height,
+				map.wrap_flags & Civ3World::WRAPS_Y != 0,
+			) & 0xFFFF;
 			if map.in_bounds(x, y) {
 				near.push((x, y));
 			}
@@ -639,14 +641,15 @@ impl Unit {
 	/// A unit's flight from danger: fortified in a city it defends or that
 	/// has defenders, else toward its owner's cities, defended ones first,
 	/// within a turn and then at any distance.
-	pub fn flee(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_go_to_nearest_city(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let in_city = |gs: &GameState| {
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
 			tile_of(gs, x, y).has_city()
 		};
 		if in_city(cx.gs)
-			&& (Unit::defence_strength(cx.gs, u) > 0 || count_at(cx.gs, Some(u), 6, -1, 0, -1) > 0)
+			&& (Unit::defence_strength(cx.gs, u) > 0
+				|| count_units_in_stack(cx.gs, Some(u), 6, -1, 0, -1) > 0)
 		{
 			return give_orders(cx, u, Unit::FORTIFIED);
 		}
@@ -715,7 +718,7 @@ impl Unit {
 	/// locations and colonies, then an enemy's weak tile near it, else the
 	/// nearest enemy's connected tradable resource it also sees, which it
 	/// pillages once there.
-	pub fn raid(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_pillage_goods(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let (ux, uy, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
 		let landmass = landmass_of(cx.gs, ux, uy);
@@ -727,22 +730,22 @@ impl Unit {
 		if holding_place(cx.gs, u, places) {
 			return give_orders(cx, u, NO_ORDERS);
 		}
-		let step = Unit::ai_seek_city(cx, u, false, 1);
+		let step = Unit::ai_react_to_empty_city(cx, u, false, 1);
 		if step != 0 {
 			return step_on(cx, u, step);
 		}
 		if places {
-			let step = Unit::ai_seek_victory_location(cx, u, false, 1);
+			let step = Unit::ai_react_to_empty_victory_location(cx, u, false, 1);
 			if step != 0 {
 				return step_on(cx, u, step);
 			}
 		}
-		let step = Unit::seek_colony(cx, u, false, 1);
+		let step = Unit::ai_react_to_empty_colony(cx, u, false, 1);
 		if step != 0 {
 			return step_on(cx, u, step);
 		}
 		let enemy = |gs: &mut GameState, p: i32, by_contact: bool| {
-			Unit::is_enemy_of_player(gs, u, p, by_contact)
+			Unit::ai_attack_whom(gs, u, p, by_contact)
 		};
 		for k in 1..0x51 {
 			let (dx, dy) = neighbor_offset(k);
@@ -760,7 +763,7 @@ impl Unit {
 			if holder == -1 || !enemy(cx.gs, holder, false) {
 				continue;
 			}
-			if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {
+			if BattleManager::attack_odds(cx, u, x, y) != 0x400 {
 				continue;
 			}
 			let (step, length) = search(cx, u, x, y, RAID_FLAGS);
@@ -829,13 +832,13 @@ impl Unit {
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		if ux == bx && uy == by {
 			let r#type = cx.gs.units[u].r#type;
-			if scenario::unit_type(cx.gs, r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
+			if scenario::unit_type(cx.gs, r#type).actions[UnitPrototype::SPECIAL_ACTIONS as usize]
 				& PILLAGE_ACTION
 				!= 0
 				&& Unit::can_pillage(cx.gs, u, ux, uy)
 				&& Unit::ai_pillage_value(cx.gs, u, ux, uy) > 0
 			{
-				Unit::set_escortee(cx, u, -1);
+				Unit::set_protected_unit(cx, u, -1);
 				return Unit::attack_tile(cx, u, ux, uy, false);
 			}
 			return give_orders(cx, u, NO_ORDERS);
@@ -849,11 +852,11 @@ impl Unit {
 	}
 
 	/// An explorer's turn: a computer's attacker first seeks cities, victory
-	/// locations, colonies, escortees, weak tiles and camps near it; then any
+	/// locations, colonies, units to protect, weak tiles, and camps. Then any
 	/// explorer the unexplored tiles near it, else the nearest tile at the
 	/// frontier of what its owner has explored on its landmass; with none,
 	/// the landmass marked explored for its owner (and for ships, by sea).
-	pub fn explore_turn(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_do_explore(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
 		let mut dx = 0;
 		let mut dy = 0;
@@ -861,7 +864,7 @@ impl Unit {
 		let owner = cx.gs.units[u].owner;
 		let class = scenario::unit_type(cx.gs, r#type).unit_class;
 		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		let port = if class == UnitType::SEA {
+		let port = if class == UnitPrototype::SEA {
 			city_at(cx.gs, ux, uy)
 		} else {
 			None
@@ -877,7 +880,7 @@ impl Unit {
 		if !person
 			&& strategic
 			&& by_landmass(
-				player(cx.gs, owner as u32).unknown_1600.as_deref(),
+				player(cx.gs, owner as u32).landmass_flags.as_deref(),
 				landmass,
 			) & 3
 				!= 0
@@ -886,7 +889,7 @@ impl Unit {
 		}
 		let fearless = Unit::has_ability(cx.gs, u, 0x11);
 		let mut unread = 0;
-		if Player::find_enemy_near(
+		if Leader::ai_check_for_enemy(
 			cx.gs,
 			owner,
 			ux as u32,
@@ -912,7 +915,8 @@ impl Unit {
 			}
 		}
 		let mut step = i32::from(Unit::pop_next_move(cx, u) as i8);
-		let attacker = !person && Unit::attack_strength(cx.gs, u) > 0 && class == UnitType::LAND;
+		let attacker =
+			!person && Unit::attack_strength(cx.gs, u) > 0 && class == UnitPrototype::LAND;
 		let explored =
 			|gs: &GameState, x: i32, y: i32| tile_of(gs, x, y).explored & bit(owner_id) != 0;
 		let around =
@@ -927,15 +931,15 @@ impl Unit {
 				return give_orders(cx, u, NO_ORDERS);
 			}
 			if places {
-				step = Unit::ai_seek_victory_location(cx, u, false, 0x12);
+				step = Unit::ai_react_to_empty_victory_location(cx, u, false, 0x12);
 			}
 			if step == 0 {
-				step = Unit::ai_seek_city(cx, u, false, 0xc);
+				step = Unit::ai_react_to_empty_city(cx, u, false, 0xc);
 			}
 			if step == 0 {
-				step = Unit::seek_colony(cx, u, false, 6);
+				step = Unit::ai_react_to_empty_colony(cx, u, false, 6);
 			}
-			if step == 0 && strategic && Unit::seek_escortee(cx, u, 0xd, false, false, false) {
+			if step == 0 && strategic && Unit::ai_protect_plan(cx, u, 0xd, false, false, false) {
 				return;
 			}
 			if step == 0 {
@@ -947,10 +951,10 @@ impl Unit {
 						continue;
 					}
 					let holder = holder_at(cx.gs, x, y, owner, true);
-					if holder == -1 || !Unit::is_enemy_of_player(cx.gs, u, holder, false) {
+					if holder == -1 || !Unit::ai_attack_whom(cx.gs, u, holder, false) {
 						continue;
 					}
-					if Fighter::eval_tile_vulnerability(cx, u, x, y) != 0x400 {
+					if BattleManager::attack_odds(cx, u, x, y) != 0x400 {
 						continue;
 					}
 					let (found, length) = search(cx, u, x, y, RAID_FLAGS);
@@ -970,13 +974,12 @@ impl Unit {
 					if !cx.gs.scenario.map.in_bounds(x, y) || landmass_of(cx.gs, x, y) != landmass {
 						continue;
 					}
-					if !tile_of(cx.gs, x, y).has_camp(0) {
+					if !tile_of(cx.gs, x, y).has_barbarian_camp(0) {
 						continue;
 					}
-					let value = Fighter::eval_tile_vulnerability(cx, u, x, y);
+					let value = BattleManager::attack_odds(cx, u, x, y);
 					let race = player(cx.gs, owner as u32).race;
-					let aggression =
-						scenario::civilization(cx.gs, race).effective_aggression(cx.gs);
+					let aggression = scenario::civilization(cx.gs, race).aggression_level(cx.gs);
 					if value < ((aggression as u32).wrapping_mul(8).wrapping_add(0x100)) as i32
 						|| value <= best
 					{
@@ -997,7 +1000,7 @@ impl Unit {
 		if step != 0 {
 			return step_on(cx, u, step);
 		}
-		let land = class == UnitType::LAND;
+		let land = class == UnitPrototype::LAND;
 		let flags = if land {
 			EXPLORE_LAND_FLAGS
 		} else {
@@ -1008,15 +1011,15 @@ impl Unit {
 				return false;
 			}
 			let terrain = || tile_of(gs, x, y).terrain_type();
-			if Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
-				&& !Player::knows_tech_with_flags(gs, owner, SEA_TECH)
-				&& Player::count_wonders_with_flag(gs, owner, SEA_WONDER, None) == 0
+			if Unit::has_ability(gs, u, UnitPrototype::SINKS_AT_SEA as i32)
+				&& !Leader::has_tech_flag(gs, owner, Tech::SEA_TRADE)
+				&& Leader::count_wonders_with_flag(gs, owner, SEA_WONDER, None) == 0
 				&& terrain() == SEA_TERRAIN
 			{
 				return false;
 			}
-			if Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
-				&& !Player::knows_tech_with_flags(gs, owner, OCEAN_TECH)
+			if Unit::has_ability(gs, u, UnitPrototype::SINKS_IN_OCEAN as i32)
+				&& !Leader::has_tech_flag(gs, owner, Tech::OCEAN_TRADE)
 				&& terrain() == OCEAN_TERRAIN
 			{
 				return false;
@@ -1062,7 +1065,7 @@ impl Unit {
 					if tile_of(cx.gs, x, y).terrain_type() == MOUNTAINS {
 						score += 2;
 					}
-					if Map::sea_direction(cx.gs, x, y, M32 as i32, None, None) {
+					if Civ3World::sea_direction(cx.gs, x, y, M32 as i32, None, None) {
 						score += 4;
 					}
 					if k < 9 {
@@ -1098,8 +1101,8 @@ impl Unit {
 			for j in 1..0x19 {
 				(dx, dy) = neighbor_offset(j);
 				let map = &cx.gs.scenario.map;
-				let nx = wrap_coord(x + dx, map.width, map.wrap_flags & Map::WRAPS_X != 0);
-				let ny = wrap_coord(y + dy, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+				let nx = wrap_coord(x + dx, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0);
+				let ny = wrap_coord(y + dy, map.height, map.wrap_flags & Civ3World::WRAPS_Y != 0);
 				if !map.in_bounds(nx, ny) || explored(cx.gs, nx, ny) {
 					continue;
 				}
@@ -1122,24 +1125,24 @@ impl Unit {
 			return step_on(cx, u, next);
 		}
 		let p = &mut cx.gs.players[owner as u32 as usize];
-		or_by_landmass(p.unknown_1604.as_deref_mut(), landmass, 1);
+		or_by_landmass(p.exploration_flags.as_deref_mut(), landmass, 1);
 		if !land {
 			let gs = &*cx.gs;
-			if !Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
-				|| Player::knows_tech_with_flags(gs, owner, SEA_TECH)
-				|| Player::count_wonders_with_flag(gs, owner, SEA_WONDER, None) != 0
+			if !Unit::has_ability(gs, u, UnitPrototype::SINKS_AT_SEA as i32)
+				|| Leader::has_tech_flag(gs, owner, Tech::SEA_TRADE)
+				|| Leader::count_wonders_with_flag(gs, owner, SEA_WONDER, None) != 0
 			{
 				let p = &mut cx.gs.players[owner as u32 as usize];
-				or_by_landmass(p.unknown_1604.as_deref_mut(), landmass, 2);
+				or_by_landmass(p.exploration_flags.as_deref_mut(), landmass, 2);
 			}
 			let gs = &*cx.gs;
-			if Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
-				&& !Player::knows_tech_with_flags(gs, owner, OCEAN_TECH)
+			if Unit::has_ability(gs, u, UnitPrototype::SINKS_IN_OCEAN as i32)
+				&& !Leader::has_tech_flag(gs, owner, Tech::OCEAN_TRADE)
 			{
 				return give_orders(cx, u, NO_ORDERS);
 			}
 			let p = &mut cx.gs.players[owner as u32 as usize];
-			or_by_landmass(p.unknown_1604.as_deref_mut(), landmass, 4);
+			or_by_landmass(p.exploration_flags.as_deref_mut(), landmass, 4);
 		}
 		give_orders(cx, u, NO_ORDERS);
 	}

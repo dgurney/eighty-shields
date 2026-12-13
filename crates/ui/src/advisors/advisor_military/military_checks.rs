@@ -16,25 +16,25 @@ use std::path::Path;
 
 use civ3_base::F32;
 use civ3_core::hash::{FNV_BASIS, fnv1a64};
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::city::CityRef;
 use civ3_game::state::player;
 use civ3_game::unit::UnitRef;
 
 use crate::advisor_military::{MilitaryAdvisor, UnitRows};
-use crate::advisor_spaceship::Spaceship;
+use crate::advisor_spaceship::SpaceShipView;
 use crate::advisors::advisor_base::screen_player;
-use crate::advisors::{AdvisorWords, WordAt};
-use crate::advisors_form::AdvisorsForm;
-use crate::art::interface_art::units_load_art;
+use crate::advisors::{AdvisorAi, AdvisorMessageAt};
+use crate::advisors_form::AdvisorWindow;
+use crate::art::interface_art::load_unit_icons;
 use crate::art::scenario_art::unit_art_load_palettes;
 use crate::city::city_form_life::city_form_static_initialize;
 use crate::city::saved_games::{children, load, pixels_digest, report};
-use crate::city_form::CityForm;
+use crate::city_form::CityManagementWindow;
 use crate::civilopedia::Civilopedia;
 use crate::controls::interface_start_up::fonts_init;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::state::UiCx;
 
 const SAVES: [&str; 4] = [
@@ -137,20 +137,20 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 			let military = cx.ui.military_advisor.id;
 			MilitaryAdvisor::construct(cx, military);
 			let spaceship = cx.ui.spaceship_screen.id;
-			Spaceship::construct(cx, spaceship);
+			SpaceShipView::construct(cx, spaceship);
 			let advisors = cx.ui.advisors.id;
-			AdvisorsForm::construct(cx, advisors);
+			AdvisorWindow::construct(cx, advisors);
 			city_form_static_initialize(cx);
 			let civilopedia = cx.ui.civilopedia.id;
 			Civilopedia::construct(cx, civilopedia);
 		},
 		|cx| {
 			// The interface's start-up's fonts, then the screens' start-up's
-			// part for the military advisor (AdvisorsForm::init): the
+			// part for the military advisor (AdvisorWindow::init): the
 			// advisors' form, then its screen in the form's area, made.
 			fonts_init(cx);
 			let advisors = cx.ui.advisors.id;
-			Form::create(
+			GraphicWindow::init(
 				cx, advisors, 0, 0, 0x400, 0x300, None, 0x20, None, None, None,
 			);
 			let military = cx.ui.military_advisor.id;
@@ -160,7 +160,7 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 				right: 0x400,
 				bottom: 0x300,
 			};
-			Form::set_rect(
+			GraphicWindow::set_rect(
 				cx,
 				military,
 				Some(&mut area),
@@ -170,7 +170,7 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 				None,
 				None,
 			);
-			MilitaryAdvisor::advisor_screen_made(cx, military);
+			MilitaryAdvisor::on_advisor_init(cx, military);
 		},
 	);
 	let mut cx = loaded.cx();
@@ -182,14 +182,14 @@ fn run_save(install: &Path, save: &str) -> Vec<String> {
 	// the cities' rows draw) and the advisors' form's (whose word box the
 	// advisor's paint draws).
 	unit_art_load_palettes(&mut cx);
-	units_load_art(&mut cx);
-	let form = cx.ui.city_form.id;
-	CityForm::load_art(&mut cx, form);
+	load_unit_icons(&mut cx);
+	let form = cx.ui.city_management.id;
+	CityManagementWindow::load_resources(&mut cx, form);
 	let advisors = cx.ui.advisors.id;
-	AdvisorsForm::load(&mut cx, advisors);
+	AdvisorWindow::load(&mut cx, advisors);
 	// And the Civilopedia's entries, which the spaceship's rows link to.
 	let civilopedia = cx.ui.civilopedia.id;
-	Civilopedia::read(
+	Civilopedia::init(
 		&mut cx,
 		civilopedia,
 		civ3_base::literals::source::STR_CIVILOPEDIA_FILE,
@@ -220,7 +220,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let me = screen_player(cx);
 	let mut shown = -1;
 	for p in 1..32 {
-		let in_game = cx.gs.game.player_bits & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0;
+		let in_game = cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0;
 		if in_game && p != me && player(cx.gs, me as u32).contact[p as usize] & 1 != 0 {
 			shown = p;
 			break;
@@ -257,16 +257,21 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	step(
 		cx,
 		"maintenance",
-		&|cx| MilitaryAdvisor::draw_maintenance(cx, id),
+		&|cx| MilitaryAdvisor::draw_money_stats(cx, id),
 		&none,
 	);
 	screen(cx, id).pointed_tab = 1;
-	step(cx, "tabs", &|cx| MilitaryAdvisor::draw_tabs(cx, id), &none);
+	step(
+		cx,
+		"tabs",
+		&|cx| MilitaryAdvisor::draw_view_select(cx, id),
+		&none,
+	);
 	screen(cx, id).pointed_tab = -1;
 	step(
 		cx,
 		"leaders",
-		&|cx| MilitaryAdvisor::draw_leaders(cx, id),
+		&|cx| MilitaryAdvisor::draw_leader_info(cx, id),
 		&|cx| {
 			let (leader, count) = {
 				let s = screen(cx, id);
@@ -299,14 +304,14 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	step(
 		cx,
 		"taken",
-		&|cx| MilitaryAdvisor::draw_taken_units(cx, id),
+		&|cx| MilitaryAdvisor::draw_captured_units(cx, id),
 		&ranges,
 	);
 	screen(cx, id).panel_columns = [1, 1, 1, 1];
 	step(
 		cx,
 		"taken_paged",
-		&|cx| MilitaryAdvisor::draw_taken_units(cx, id),
+		&|cx| MilitaryAdvisor::draw_captured_units(cx, id),
 		&ranges,
 	);
 	screen(cx, id).panel_columns = [0; 4];
@@ -321,7 +326,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	step(
 		cx,
 		"our_cities",
-		&|cx| MilitaryAdvisor::draw_cities(cx, id, me),
+		&|cx| MilitaryAdvisor::draw_units_by_city(cx, id, me),
 		&ranges,
 	);
 	screen(cx, id).row_columns[0][0] = 1;
@@ -329,7 +334,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	step(
 		cx,
 		"our_cities_paged",
-		&|cx| MilitaryAdvisor::draw_cities(cx, id, me),
+		&|cx| MilitaryAdvisor::draw_units_by_city(cx, id, me),
 		&ranges,
 	);
 	screen(cx, id).row_columns = [[0; 6]; 4];
@@ -337,7 +342,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	step(
 		cx,
 		"our_types",
-		&|cx| MilitaryAdvisor::list_by_type(cx, id, me),
+		&|cx| MilitaryAdvisor::draw_units_by_unit_type(cx, id, me),
 		&|cx| ranges(cx) + &rows(cx),
 	);
 	screen(cx, id).row_columns[2][0] = 1;
@@ -345,7 +350,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	step(
 		cx,
 		"our_types_paged",
-		&|cx| MilitaryAdvisor::list_by_type(cx, id, me),
+		&|cx| MilitaryAdvisor::draw_units_by_unit_type(cx, id, me),
 		&|cx| ranges(cx) + &rows(cx),
 	);
 	screen(cx, id).row_columns = [[0; 6]; 4];
@@ -354,13 +359,13 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		step(
 			cx,
 			"shown_cities",
-			&|cx| MilitaryAdvisor::draw_cities(cx, id, shown),
+			&|cx| MilitaryAdvisor::draw_units_by_city(cx, id, shown),
 			&ranges,
 		);
 		step(
 			cx,
 			"shown_types",
-			&|cx| MilitaryAdvisor::list_by_type(cx, id, shown),
+			&|cx| MilitaryAdvisor::draw_units_by_unit_type(cx, id, shown),
 			&|cx| ranges(cx) + &rows(cx),
 		);
 	}
@@ -378,7 +383,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 				} else {
 					owner != me
 						&& player(cx.gs, me as u32).contact[owner as usize]
-							& civ3_game::player::Player::MILITARY_MAP
+							& civ3_game::player::Leader::MILITARY_MAP
 							== 0
 				};
 				if ok {
@@ -396,7 +401,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	] {
 		screen(cx, id).hovered_unit = unit;
 		let words = |cx: &mut UiCx<'_>| {
-			let word = cx.ui.advisor_words.words[2].view().to_vec();
+			let word = cx.ui.advisor_ai.messages[2].view().to_vec();
 			let sounded = screen(cx, id).sounded_unit;
 			format!(
 				" unit={} sounded={} word={}",
@@ -428,9 +433,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		s.our_cities = 1;
 		s.shown_cities = 1;
 	}
-	MilitaryAdvisor::draw_cities(cx, id, me);
+	MilitaryAdvisor::draw_units_by_city(cx, id, me);
 	if shown > 0 {
-		MilitaryAdvisor::draw_cities(cx, id, shown);
+		MilitaryAdvisor::draw_units_by_city(cx, id, shown);
 	}
 	hits(cx, id, save, "hits", out);
 	// Both sides by type: the lists as made, then made anew.
@@ -439,9 +444,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		s.our_cities = 0;
 		s.shown_cities = 0;
 	}
-	MilitaryAdvisor::list_by_type(cx, id, me);
+	MilitaryAdvisor::draw_units_by_unit_type(cx, id, me);
 	if shown > 0 {
-		MilitaryAdvisor::list_by_type(cx, id, shown);
+		MilitaryAdvisor::draw_units_by_unit_type(cx, id, shown);
 	}
 	hits(cx, id, save, "type_hits", out);
 	crate::advisors::advisor_military::rows_reset(cx, id, false);
@@ -461,7 +466,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			let mut previous = None;
 			let mut row = Vec::new();
 			for x in (0..0x400).step_by(7) {
-				MilitaryAdvisor::mouse_move(cx, id, x as u32, y as u32);
+				MilitaryAdvisor::on_mouse_move(cx, id, x as u32, y as u32);
 				let (pointed, lit, at, high, unit, city, cursor) = {
 					let s = screen(cx, id);
 					(
@@ -477,7 +482,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 				let away = cx
 					.ui
 					.windows
-					.part::<crate::advisor_base::Advisor>(id)
+					.part::<crate::advisor_base::AdvisorChild>(id)
 					.mouse_away;
 				let state = [
 					pointed,
@@ -567,10 +572,16 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	}
 
 	// More cycles through the strength comparison even before first contact.
-	cx.ui.advisor_words.said[2] = 0;
-	assert!(AdvisorWords::military_advice(cx, WordAt::Word(2)));
+	cx.ui.advisor_ai.message_index[2] = 0;
+	assert!(AdvisorAi::parse_military_message(
+		cx,
+		AdvisorMessageAt::Advisor(2)
+	));
 	screen(cx, id).shown_player = -1;
-	assert!(!AdvisorWords::military_advice(cx, WordAt::Word(2)));
+	assert!(!AdvisorAi::parse_military_message(
+		cx,
+		AdvisorMessageAt::Advisor(2)
+	));
 }
 
 /// The hit test over a grid of the screen: the unit's or the city's id
@@ -609,10 +620,10 @@ fn hits(cx: &mut UiCx<'_>, id: WindowId, save: &str, name: &str, out: &mut Vec<S
 
 fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.spaceship_screen.id;
-	Spaceship::load(cx, id);
-	Spaceship::fill(cx, id);
-	Spaceship::mark_hot_spots(cx, id);
-	let s = cx.ui.windows.part::<Spaceship>(id);
+	SpaceShipView::init(cx, id);
+	SpaceShipView::fill(cx, id);
+	SpaceShipView::refresh_mouse_buffer(cx, id);
+	let s = cx.ui.windows.part::<SpaceShipView>(id);
 	let progress: Vec<i32> = s.progress.iter().map(|p| F32::stored(*p) as i32).collect();
 	let mut line = format!(
 		"{save} spaceship loaded={} built={:x} hover={} building={} city={} slot={} progress={}",
@@ -633,7 +644,7 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	out.push(line);
 	// The paint with a part fading in under the mouse and another out.
 	{
-		let s = cx.ui.windows.part_mut::<Spaceship>(id);
+		let s = cx.ui.windows.part_mut::<SpaceShipView>(id);
 		s.tick = 10;
 		s.hover = 3;
 		s.state[3] = 1;
@@ -643,12 +654,12 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	}
 	let at = SurfaceAt::Form(id);
 	fill(cx, at, 0, 0, 0x400, 0x300, 0x8000_4210);
-	Spaceship::paint(cx, id);
+	SpaceShipView::on_redraw(cx, id);
 	let digest = pixels_digest(cx, at);
-	let s = cx.ui.windows.part::<Spaceship>(id);
+	let s = cx.ui.windows.part::<SpaceShipView>(id);
 	let alpha: Vec<i32> = s.alpha.iter().map(|a| F32::stored(*a) as i32).collect();
 	let spots = digest_surface_value(cx, id);
-	let s = cx.ui.windows.part::<Spaceship>(id);
+	let s = cx.ui.windows.part::<SpaceShipView>(id);
 	out.push(format!(
 		"{save} spaceship_paint {digest:016x} spots={spots:016x} state={} color={} alpha={} animating={}",
 		list(&s.state),
@@ -665,8 +676,8 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let mut previous: Option<Vec<i32>> = None;
 	for y in (0..0x300).step_by(9) {
 		for x in (0..0x400).step_by(9) {
-			Spaceship::r#move(cx, id, x, y);
-			let s = cx.ui.windows.part::<Spaceship>(id);
+			SpaceShipView::r#move(cx, id, x, y);
+			let s = cx.ui.windows.part::<SpaceShipView>(id);
 			let mut state = vec![s.hover];
 			state.extend(s.state);
 			state.extend(s.started.map(|v| v as i32));
@@ -679,7 +690,7 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			}
 		}
 	}
-	Spaceship::close_screen(cx, id);
+	SpaceShipView::close_screen(cx, id);
 }
 
 /// The digest of the spaceship screen's hot spots, as `pixels_digest`'s.
@@ -687,8 +698,8 @@ fn digest_surface_value(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 	let mut hash = FNV_BASIS;
 	cx.engine(|calls, ui| {
 		let es = calls.es();
-		let s = &mut ui.windows.part_mut::<Spaceship>(id).hot_spots;
-		let Some(jgl) = s.jgl_surface else {
+		let s = &mut ui.windows.part_mut::<SpaceShipView>(id).hot_spots;
+		let Some(jgl) = s.jgl_buffer else {
 			return;
 		};
 		let (w, h) = {
@@ -699,7 +710,7 @@ fn digest_surface_value(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 		for y in 0..h {
 			row.clear();
 			for x in 0..w {
-				row.extend_from_slice(&s.pixel(es, x, y).to_le_bytes());
+				row.extend_from_slice(&s.get_pixel(es, x, y).to_le_bytes());
 			}
 			hash = fnv1a64(&row, hash);
 		}

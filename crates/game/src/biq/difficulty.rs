@@ -9,7 +9,7 @@ use crate::biq::reader::RecordReader;
 use crate::biq::writer::RecordWriter;
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Difficulty {
+pub struct DifficultyLevel {
 	/// 0x00, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x04
@@ -44,7 +44,7 @@ pub struct Difficulty {
 	pub quelled_citizens: i32,
 }
 
-impl Difficulty {
+impl DifficultyLevel {
 	pub const TAG: u32 = fourcc(b"DIFF");
 
 	/// The name, then the rest as one group.
@@ -99,7 +99,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<Difficulty>(
+		crate::engine::check_layout::<DifficultyLevel>(
 			0x7c,
 			&[
 				("unread", 0x00),

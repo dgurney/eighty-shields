@@ -5,33 +5,33 @@
 //! which the interface's exit runs.
 
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceRef};
+use civ3_engine::pcx::{Buffer, BufferRef};
 
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::state::UiCx;
 
-fn surface(cx: &mut UiCx<'_>, object: SurfaceRef, destroy: ArtStatic) {
-	let made = Surface::new(cx);
+fn surface(cx: &mut UiCx<'_>, object: BufferRef, destroy: ArtStatic) {
+	let made = Buffer::new(cx);
 	cx.es.surfaces[object] = made;
 	at_exit(cx, ExitDestroyer::Art(destroy));
 }
 
-fn surface_destroy(cx: &mut UiCx<'_>, object: SurfaceRef) {
+fn surface_destroy(cx: &mut UiCx<'_>, object: BufferRef) {
 	let mut lent = std::mem::take(&mut cx.es.surfaces[object]);
 	lent.destruct(cx);
 	cx.es.surfaces[object] = lent;
 }
 
-fn surfaces(cx: &mut UiCx<'_>, objects: &[SurfaceRef], destroy: ArtStatic) {
+fn surfaces(cx: &mut UiCx<'_>, objects: &[BufferRef], destroy: ArtStatic) {
 	for &object in objects {
-		let made = Surface::new(cx);
+		let made = Buffer::new(cx);
 		cx.es.surfaces[object] = made;
 	}
 	at_exit(cx, ExitDestroyer::Art(destroy));
 }
 
 /// The array's destructors, the last element first.
-fn surfaces_destroy(cx: &mut UiCx<'_>, objects: &[SurfaceRef]) {
+fn surfaces_destroy(cx: &mut UiCx<'_>, objects: &[BufferRef]) {
 	for &object in objects.iter().rev() {
 		surface_destroy(cx, object);
 	}
@@ -118,7 +118,7 @@ pub enum ArtStatic {
 	CheckBoxSprites,
 	DestroyedCitySprites,
 	ExitXSprites,
-	CityIconSprites,
+	EspionageIcons,
 	AdvisorCloseSprites,
 	PlaneSprites,
 	SmallPlaneSprites,
@@ -188,7 +188,7 @@ impl ArtStatic {
 			ArtStatic::CheckBoxSprites => check_box_sprites_destroy(cx),
 			ArtStatic::DestroyedCitySprites => destroyed_city_sprites_destroy(cx),
 			ArtStatic::ExitXSprites => exit_x_sprites_destroy(cx),
-			ArtStatic::CityIconSprites => city_icon_sprites_destroy(cx),
+			ArtStatic::EspionageIcons => espionage_icons_destroy(cx),
 			ArtStatic::AdvisorCloseSprites => advisor_close_sprites_destroy(cx),
 			ArtStatic::PlaneSprites => plane_sprites_destroy(cx),
 			ArtStatic::SmallPlaneSprites => small_plane_sprites_destroy(cx),
@@ -715,13 +715,13 @@ pub fn exit_x_sprites_destroy(cx: &mut UiCx<'_>) {
 	sprites_destroy(cx, &objects)
 }
 
-pub fn city_icon_sprites_initialize(cx: &mut UiCx<'_>) {
-	let objects = cx.ui.city_icon_sprites;
-	sprites(cx, &objects, ArtStatic::CityIconSprites)
+pub fn espionage_icons_initialize(cx: &mut UiCx<'_>) {
+	let objects = cx.ui.espionage_icons;
+	sprites(cx, &objects, ArtStatic::EspionageIcons)
 }
 
-pub fn city_icon_sprites_destroy(cx: &mut UiCx<'_>) {
-	let objects = cx.ui.city_icon_sprites;
+pub fn espionage_icons_destroy(cx: &mut UiCx<'_>) {
+	let objects = cx.ui.espionage_icons;
 	sprites_destroy(cx, &objects)
 }
 

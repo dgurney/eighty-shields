@@ -8,16 +8,17 @@
 
 use civ3_engine::audio::Sound;
 use civ3_engine::regions::WindowId;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::map::map_queries::nearest_city;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{find_city, find_unit, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
 use crate::main::main_screen::frame_popup;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::popup::popup_reset::close_popups;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::state::UiCx;
 
 mod source_literals {
@@ -37,19 +38,19 @@ fn next_index(i: i32, last: i32, back: bool) -> i32 {
 /// The game popup's own slot, called explicitly rather than virtually.
 fn set_text(cx: &mut UiCx<'_>, popup: WindowId, key: &[u8], choice: i32) {
 	let script = cx.ui.script_path.view().to_vec();
-	GamePopup::set_script_text(cx, popup, &script, key, choice, None, 0, None);
+	GamePopup::start_popup(cx, popup, &script, key, choice, None, 0, None);
 }
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
-	cx.ui.windows.part::<MainScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
+	cx.ui.windows.part::<Console>(id)
 }
 
 /// The player whose screen the main screen is.
 fn screen_player(cx: &UiCx<'_>) -> i32 {
-	screen(cx, cx.ui.main_screen.id).screen_player
+	screen(cx, cx.ui.console.id).screen_player
 }
 
-impl MainScreen {
+impl Console {
 	/// The next (or previous) of the screen player's cities, the map
 	/// centred on it: after the last zoomed city if it is still the
 	/// player's, else from the nearest city to the middle of the screen.
@@ -99,9 +100,9 @@ impl MainScreen {
 					&& (filter == 0 || (filter == 1 && c.status & 1 != 0))
 				{
 					let (x, y) = (i32::from(c.x), i32::from(c.y));
-					MainScreen::center_on(cx, id, x, y, 0, 0);
+					Console::center_on(cx, id, x, y, 0, 0);
 					cx.ui.zoom_city = i;
-					cx.ui.windows.part_mut::<MainScreen>(id).animator.map_redraw = 1;
+					cx.ui.windows.part_mut::<Console>(id).render.map_redraw = 1;
 					return;
 				}
 			}
@@ -134,7 +135,7 @@ impl MainScreen {
 				if filter == 0
 					|| (filter == 1 && cx.gs.units[u].r#type == cx.gs.units[current].r#type)
 				{
-					MainScreen::select_unit(cx, id, Some(u), 0);
+					Console::set_active_unit(cx, id, Some(u), 0);
 					return;
 				}
 			}
@@ -146,12 +147,16 @@ impl MainScreen {
 	/// result: an air unit's rebase, else its go-to.
 	pub fn group_move(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, ctrl: u8) -> u8 {
 		let unit_class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
-		let s = cx.ui.windows.part_mut::<MainScreen>(id);
+		let s = cx.ui.windows.part_mut::<Console>(id);
 		s.joining = 1;
 		s.joining_ctrl = ctrl;
-		let command = if unit_class == 2 { 0x3000_0008 } else { 0x10 };
-		let done = MainScreen::issue_command(cx, id, command, Some(u));
-		cx.ui.windows.part_mut::<MainScreen>(id).joining = 0;
+		let command = if unit_class == UnitPrototype::AIR {
+			UnitPrototype::REBASE_MISSION
+		} else {
+			0x10
+		};
+		let done = Console::issue_command(cx, id, command, Some(u));
+		cx.ui.windows.part_mut::<Console>(id).joining = 0;
 		done
 	}
 
@@ -161,17 +166,17 @@ impl MainScreen {
 	pub fn cancel(cx: &mut UiCx<'_>, id: WindowId) {
 		frame_popup(cx, |cx, popup| {
 			set_text(cx, popup, source_literals::STR_REALLYQUIT, NONE);
-			if Popup::show(cx, popup, 0, None) != 0 {
+			if BasePopup::exec(cx, popup, 0, None) != 0 {
 				close_popups(cx, false);
 				cx.gs.quit_game = 1;
 				cx.engine(|calls, ui| {
-					let graphics = civ3_engine::pcx::SurfaceOwner::es(calls).jgl;
+					let graphics = civ3_engine::pcx::BufferOwner::es(calls).jgl;
 					ui.windows
-						.part_mut::<MainScreen>(id)
+						.part_mut::<Console>(id)
 						.turn_timer
 						.stop(graphics, calls);
 				});
-				if let Some(music) = cx.gs.map_music {
+				if let Some(music) = cx.gs.build_music {
 					Sound::stop(cx.es, music);
 				}
 			}
@@ -187,7 +192,7 @@ impl MainScreen {
 		if p.government == cx.gs.scenario.transition_government || p.mobilized == 1 {
 			return;
 		}
-		if !Player::knows_tech_with_flags(cx.gs, player, 0x20) {
+		if !Leader::has_tech_flag(cx.gs, player, 0x20) {
 			return;
 		}
 		frame_popup(cx, |cx, popup| {
@@ -198,15 +203,15 @@ impl MainScreen {
 				source_literals::STR_CHANGEMOBILIZATION,
 				mobilized,
 			);
-			let chosen = Popup::show(cx, popup, 0, None);
+			let chosen = BasePopup::exec(cx, popup, 0, None);
 			if chosen == 0 {
 				return;
 			}
 			if is_multiplayer(cx.gs) {
-				crate::net::senders::send_mobilization(cx, player, chosen);
+				crate::net::senders::send_mobilization_level(cx, player, chosen);
 			} else {
 				cx.gs.players[player as usize].mobilized = chosen;
-				Player::recompute_gains(cx.gs, player);
+				Leader::all_city_yield(cx.gs, player);
 			}
 		});
 	}

@@ -3,9 +3,9 @@
 //! drawn into the screen, and its frame's surfaces copied into the screen
 //! around it.
 
-use civ3_engine::pcx::SurfaceRef;
+use civ3_engine::pcx::BufferRef;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::dispatch;
 use crate::engine::form::{SurfaceAt, Window};
@@ -63,26 +63,26 @@ fn screen(cx: &UiCx<'_>) -> SurfaceAt {
 }
 
 impl Window {
-	/// `void draw_frame()`, slot 0x134: a framed window's four frame
+	/// `void set_rects()`, slot 0x134: a framed window's four frame
 	/// surfaces made again at its outer size (the top's and bottom's its
 	/// width by the frame's heights, at least 1, the sides' the border's
 	/// width by what is between), each in the default palette and cleared to
 	/// the colour key, then drawn (slot 0x138 with -1).
-	pub fn draw_frame(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn set_rects(cx: &mut UiCx<'_>, id: WindowId) {
 		let w = cx.ui.windows.window(id);
 		if w.style & Window::CHILD == 0 {
 			return;
 		}
 		let top = frame_top(w).max(1);
 		let bottom = frame_bottom(w).max(1);
-		let make = |cx: &mut UiCx<'_>, at: Option<SurfaceRef>, width: i32, height: i32| {
+		let make = |cx: &mut UiCx<'_>, at: Option<BufferRef>, width: i32, height: i32| {
 			let at = SurfaceAt::Engine(at.expect("a made window has its frame's surfaces"));
 			let palette = cx.ui.window_palette;
 			let key = cx.es.color_key;
 			cx.with_surface(at, |calls, surface| {
 				surface.init(calls, width as u32, height as u32, 0, 1, 0);
-				let es = civ3_engine::pcx::SurfaceOwner::es(calls);
-				surface.set_palette(es, palette);
+				let es = civ3_engine::pcx::BufferOwner::es(calls);
+				surface.sync_to_palette(es, palette);
 				surface.clear(es, key);
 			});
 		};
@@ -100,10 +100,10 @@ impl Window {
 			make(cx, surfaces[2], border, side);
 			make(cx, surfaces[1], border, side);
 		}
-		dispatch::draw_frame_surfaces(cx, id, -1);
+		dispatch::on_redraw_nc(cx, id, -1);
 	}
 
-	/// `void draw_frame_surfaces(int32_t)`, slot 0x138 (which: -1 for all,
+	/// `void on_redraw_nc(int32_t)`, slot 0x138 (which: -1 for all,
 	/// or 0 top, 1 right, 2 bottom, 3 left): a framed window of a title or of
 	/// flag 1 draws each of its frame surfaces as the part of its outer
 	/// rectangle that the surface covers: the background sprite tiled, or
@@ -111,7 +111,7 @@ impl Window {
 	/// one around the client area, `margin` lines each; on the top the
 	/// title, within the border, in the title's style and font, left, right
 	/// or centred; each then given to slot 0x11c.
-	pub fn draw_frame_surfaces(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 		let w = cx.ui.windows.window(id);
 		if w.style & Window::CHILD == 0 || w.flags & 0x11 == 0 {
 			return;
@@ -140,7 +140,7 @@ impl Window {
 			}
 			let colour = w.background_color;
 			cx.with_surface(f, |calls, s| {
-				s.clear(civ3_engine::pcx::SurfaceOwner::es(calls), colour)
+				s.clear(civ3_engine::pcx::BufferOwner::es(calls), colour)
 			});
 		};
 		// The bevels: `margin` rectangles from the outer one inwards in
@@ -148,10 +148,10 @@ impl Window {
 		// light.
 		let bevels = |cx: &mut UiCx<'_>, f: SurfaceAt, dx: i32, dy: i32| {
 			cx.with_surface(f, |calls, s| {
-				let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+				let es = civ3_engine::pcx::BufferOwner::es(calls);
 				let mut b = rect(dx, dy, width + dx, height + dy);
 				for _ in 0..margin {
-					s.draw_frame_rect(es, Some(&b), light, dark);
+					s.draw_box_rect(es, Some(&b), light, dark);
 					b = rect(b.left + 1, b.top + 1, b.right - 1, b.bottom - 1);
 				}
 				let mut b = rect(
@@ -161,7 +161,7 @@ impl Window {
 					inner_bottom + dy,
 				);
 				for _ in 0..margin {
-					s.draw_frame_rect(es, Some(&b), dark, light);
+					s.draw_box_rect(es, Some(&b), dark, light);
 					b = rect(b.left - 1, b.top - 1, b.right + 1, b.bottom + 1);
 				}
 			});
@@ -181,32 +181,30 @@ impl Window {
 				let colors = w.title_colors;
 				let (font, indent, flags) = (w.title_font, w.title_indent, w.flags);
 				cx.with_surface(f, |calls, s| {
-					s.set_style0(
+					s.set_text_color(
 						colors[0] as u32,
 						colors[1] as u32,
 						colors[2] as u32,
 						colors[3] as u32,
 					);
-					let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+					let es = civ3_engine::pcx::BufferOwner::es(calls);
 					s.set_font(es, font, None, None, None);
 					s.set_clip(es, Some(&r));
 				});
 				r.left += indent;
 				let length = title.len() as i32;
 				if flags & 0x10000 != 0 {
-					civ3_engine::pcx::Surface::draw_text_left_in_rect(
-						cx, f, &title, &mut r, length,
-					);
+					civ3_engine::pcx::Buffer::draw_text_left_in_rect(cx, f, &title, &mut r, length);
 				} else if flags & 0x40000 != 0 {
-					civ3_engine::pcx::Surface::draw_text_right_in_rect(
+					civ3_engine::pcx::Buffer::draw_text_right_in_rect(
 						cx, f, &title, &mut r, length,
 					);
 				} else {
-					civ3_engine::pcx::Surface::draw_text_in_rect(cx, f, &title, &mut r, length);
+					civ3_engine::pcx::Buffer::draw_text_in_rect(cx, f, &title, &mut r, length);
 				}
 			}
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 		if let Some(f) = surfaces[3]
 			&& part(which, 2)
@@ -215,7 +213,7 @@ impl Window {
 			background(cx, f);
 			bevels(cx, f, 0, bottom - height);
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 		if let Some(f) = surfaces[2]
 			&& part(which, 3)
@@ -225,7 +223,7 @@ impl Window {
 			background(cx, f);
 			bevels(cx, f, 0, -top);
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 		if let Some(f) = surfaces[1]
 			&& part(which, 1)
@@ -236,18 +234,18 @@ impl Window {
 			background(cx, f);
 			bevels(cx, f, dx, -top);
 			reset_clip(cx, f);
-			dispatch::present_frame_part(cx, id);
+			dispatch::on_post_redraw_nc_buffer(cx, id);
 		}
 	}
 
-	/// `void paint_surface(UiRect*)`, slot 0x13c: the window's client area
+	/// `void on_paint(UiRect*)`, slot 0x13c: the window's client area
 	/// drawn into the screen, within `rect` where one is given: the
 	/// background colour, or the background surface (+0x19c) tiled from its
 	/// centred place or, with +0x1a0, centred with the colour around it. The
 	/// original's fills around a centred surface take its place as their
 	/// sizes, which is right only at the screen's corner; the rewrite keeps
 	/// them.
-	pub fn paint_surface(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) {
+	pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) {
 		let screen = screen(cx);
 		let w = cx.ui.windows.window(id);
 		let image = w.client_background_surface;
@@ -265,7 +263,7 @@ impl Window {
 			};
 			cx.with_surface(screen, |calls, s| {
 				s.fill_rect(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					Some(&area),
 					colour,
 				);
@@ -279,7 +277,7 @@ impl Window {
 			None => a,
 		};
 		cx.with_surface(screen, |calls, s| {
-			s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&cut));
+			s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&cut));
 		});
 		let iw = surface_width(cx, image) as i32;
 		let ih = surface_height(cx, image) as i32;
@@ -294,7 +292,7 @@ impl Window {
 			y = offset(y, ih);
 			cx.with_surfaces(screen, image, |calls, s, image| {
 				s.tile(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					Some(image),
 					x as u32,
 					y as u32,
@@ -306,7 +304,7 @@ impl Window {
 			});
 		} else {
 			cx.with_surface(screen, |calls, s| {
-				let es = civ3_engine::pcx::SurfaceOwner::es(calls);
+				let es = civ3_engine::pcx::BufferOwner::es(calls);
 				s.fill(es, a.left as u32, a.top as u32, aw as u32, y as u32, colour);
 				s.fill(
 					es,
@@ -337,7 +335,7 @@ impl Window {
 			let wd = surface_width(cx, image);
 			cx.with_surfaces(image, screen, |calls, image, s| {
 				image.copy_area(
-					civ3_engine::pcx::SurfaceOwner::es(calls),
+					civ3_engine::pcx::BufferOwner::es(calls),
 					Some(s),
 					0,
 					0,
@@ -349,18 +347,18 @@ impl Window {
 			});
 		}
 		cx.with_surface(screen, |calls, s| {
-			s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&saved_clip));
+			s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&saved_clip));
 		});
 	}
 
-	/// `void paint_frame(UiRect*, int32_t)`, slot 0x140 (area, which): a
+	/// `void on_nc_paint(UiRect*, int32_t)`, slot 0x140 (area, which): a
 	/// shown framed window's frame surfaces copied into the screen around
 	/// it, within `area` (then all four of them) or the screen's clip; a
 	/// child drawn over its parent (flag 0x20) within its parent's area, or
 	/// outer rectangle (flag 0x8000), on the screen. The original would draw
-	/// into the surface at ui_defaults+0x14 instead where one is set, which
+	/// into the surface at window_system+0x14 instead where one is set, which
 	/// nothing sets.
-	pub fn paint_frame(cx: &mut UiCx<'_>, id: WindowId, area: Option<&mut UiRect>, mut which: i32) {
+	pub fn on_nc_paint(cx: &mut UiCx<'_>, id: WindowId, area: Option<&mut UiRect>, mut which: i32) {
 		if cx.ui.windows.window(id).flags & 0x11 == 0 {
 			return;
 		}
@@ -368,14 +366,14 @@ impl Window {
 			return;
 		}
 		if cx.es.jgl.is_some() {
-			Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+			JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 		}
 		let (mut px, mut py) = (0, 0);
 		Window::origin_to_screen(cx, id, &mut px, &mut py);
 		let screen = screen(cx);
 		let w = cx.ui.windows.window(id);
 		let r = match (w.parent, area) {
-			(Some(parent), given) if w.flags & 0x20 != 0 => {
+			(Some(parent), given) if w.flags & Window::OVER_SIBLINGS != 0 => {
 				let p = cx.ui.windows.window(parent);
 				let mut r = if w.flags & 0x8000 != 0 {
 					let mut r = rect(0, 0, p.right - p.left, p.bottom - p.top);
@@ -404,7 +402,7 @@ impl Window {
 			(_, None) => surface_bounds(cx, screen).unwrap_or_default(),
 		};
 		cx.with_surface(screen, |calls, s| {
-			s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&r));
+			s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&r));
 		});
 		let w = cx.ui.windows.window(id);
 		let top = frame_top(w);
@@ -412,9 +410,9 @@ impl Window {
 		let surfaces = w.frame_surfaces;
 		let bottom_y = (w.bottom - w.top - frame_bottom(w)) as u32 + y;
 		let right_x = (w.right - w.left - w.frame_top) as u32 + x;
-		let copy = |cx: &mut UiCx<'_>, f: SurfaceRef, x: u32, y: u32| {
+		let copy = |cx: &mut UiCx<'_>, f: BufferRef, x: u32, y: u32| {
 			cx.with_surfaces(SurfaceAt::Engine(f), screen, |calls, f, s| {
-				f.copy_at(civ3_engine::pcx::SurfaceOwner::es(calls), Some(s), x, y);
+				f.draw(civ3_engine::pcx::BufferOwner::es(calls), Some(s), x, y);
 			});
 		};
 		if let Some(f) = surfaces[0]

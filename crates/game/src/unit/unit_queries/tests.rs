@@ -10,16 +10,16 @@ use std::fmt::Write;
 use civ3_base::FixedString;
 use civ3_engine::state::EngineState;
 
-use crate::biq::civilization::{Civilization, LeaderName};
-use crate::biq::experience::Experience;
-use crate::biq::terrain::Terrain;
-use crate::biq::unit_type::UnitType;
+use crate::biq::civilization::{GameRace, LeaderName};
+use crate::biq::experience::ExperienceLevel;
+use crate::biq::terrain::TerrainInfo;
+use crate::biq::unit_type::UnitPrototype;
 use crate::map::map::neighbor_offset;
-use crate::map::{Map, Tile};
-use crate::player::Player;
+use crate::map::{Civ3World, Tile};
+use crate::player::Leader;
 use crate::state::{Cx, GameState};
 use crate::testing::Headless;
-use crate::unit::{TileHolders, TileUnitSlot, Unit, UnitRef};
+use crate::unit::{DestinationInfo, TileUnitSlot, Unit, UnitRef};
 
 const EXPECTED: &str = include_str!("expected.txt");
 
@@ -44,7 +44,7 @@ const TERRAINS: i32 = 14;
 fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	let mut gs = GameState::new(es);
 	let mut d = Draw(0x1234567);
-	let mut unit_types = vec![UnitType::default(); TYPES as usize];
+	let mut unit_types = vec![UnitPrototype::default(); TYPES as usize];
 	for r in &mut unit_types {
 		r.unit_class = d.next(3);
 		r.abilities = d.bits() & !(1 << 18);
@@ -59,10 +59,10 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		let mut a = 0;
 		for f in [
 			0x1002_0000,
-			0x1004_0000,
-			0x1001_0000,
-			0x1000_8000,
-			0x1000_4000,
+			UnitPrototype::ENSLAVE_ACTION,
+			UnitPrototype::STEALTH_ATTACK_ACTION,
+			UnitPrototype::TELEPORT_ACTION,
+			UnitPrototype::TELEPAD_ACTION,
 			0x8000,
 		] {
 			if d.next(2) != 0 {
@@ -78,11 +78,11 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	for (t, r) in unit_types.iter_mut().enumerate() {
 		r.icon = t as i32;
 	}
-	let mut experience = vec![Experience::default(); 4];
+	let mut experience = vec![ExperienceLevel::default(); 4];
 	for e in &mut experience {
 		e.base_hit_points = 1 + d.next(5);
 	}
-	let mut terrain = vec![Terrain::default(); TERRAINS as usize];
+	let mut terrain = vec![TerrainInfo::default(); TERRAINS as usize];
 	for t in &mut terrain {
 		t.impassable = u8::from(d.next(4) == 0);
 		t.impassable_by_wheeled = d.next(2) as u8;
@@ -128,7 +128,9 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		all.push(u);
 		let r#type = d.next(TYPES);
 		let mut owner = d.next(PLAYERS);
-		if gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class == UnitType::SEA {
+		if gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class
+			== UnitPrototype::SEA
+		{
 			owner = 0;
 		}
 		let unit = &mut gs.units[u];
@@ -137,23 +139,23 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		unit.owner = owner;
 		unit.x = d.next(8);
 		unit.y = d.next(8);
-		unit.state = [0, 1, 0xf, 0x10, 0x1c][d.next(5) as usize];
+		unit.orders = [0, 1, 0xf, 0x10, 0x1c][d.next(5) as usize];
 		unit.damage = d.next(6);
 		unit.moves_used = d.next(12) - 2;
 		unit.experience = d.next(4);
-		unit.unknown_1ed = d.next(2) as u8;
+		unit.charmed = d.next(2) as u8;
 		unit.automated = u8::from(d.next(3) == 0);
-		unit.group_move = u8::from(d.next(4) == 0);
+		unit.stack_move = u8::from(d.next(4) == 0);
 		unit.leader_kind = d.next(4);
 		unit.status = d.bits() & 0x1ff;
 		unit.container = -1;
-		unit.escortee = -1;
-		unit.opponent = d.next(25) - 1;
+		unit.protected_unit_id = -1;
+		unit.battle.enemy_id = d.next(25) - 1;
 		gs.unit_list.put(&mut gs.deferred_deletions, id, u);
 		if id > 0 && d.next(3) == 0 {
 			let e = d.next(id);
-			gs.units[all[e as usize]].escorters.add(id);
-			gs.units[u].escortee = e;
+			gs.units[all[e as usize]].protectors.add_id(id);
+			gs.units[u].protected_unit_id = e;
 		}
 	}
 	(gs, all)
@@ -191,16 +193,16 @@ fn unit_queries_match_expected() {
 			}
 		}
 		for k in -1..UNITS {
-			if gs.units[u].has_escorter(k) {
+			if gs.units[u].is_protected_by(k) {
 				esc |= 1 << (k + 1);
 			}
 		}
 		let mut walk = String::new();
 		let mut cursor = 0;
-		let mut e = gs.units[u].next_escorter(&mut cursor, true);
+		let mut e = gs.units[u].next_protector(&mut cursor, true);
 		while e != -1 {
 			write!(walk, "{e}@{cursor},").unwrap();
-			e = gs.units[u].next_escorter(&mut cursor, false);
+			e = gs.units[u].next_protector(&mut cursor, false);
 		}
 		let next = all[((id + 1) % UNITS) as usize];
 		let seventh = all[((id + 7) % UNITS) as usize];
@@ -219,16 +221,16 @@ fn unit_queries_match_expected() {
 			i32::from(Unit::is_scientific_leader(gs, u)),
 			Unit::shield_cost(gs, u, false),
 			Unit::shield_cost(gs, u, true),
-			i32::from(Unit::may_teleport(gs, u)),
-			i32::from(Unit::can_attack_ashore(gs, u, false)),
-			i32::from(Unit::can_attack_ashore(gs, u, true)),
+			i32::from(Unit::can_teleport_at_all(gs, u)),
+			i32::from(Unit::can_amphibious_assault(gs, u, false)),
+			i32::from(Unit::can_amphibious_assault(gs, u, true)),
 			Unit::fortification_bonus(gs, u),
-			Unit::escorter_count(gs, u, false),
-			Unit::escorter_count(gs, u, true),
-			Unit::capacity(gs, u),
-			Unit::ai_target_value(gs, u, next),
-			Unit::ai_target_value(gs, u, seventh),
-			gs.units[u].escorted_unit(),
+			Unit::protector_count(gs, u, false),
+			Unit::protector_count(gs, u, true),
+			Unit::cargo_capacity(gs, u),
+			Unit::ai_assassin_target_value(gs, u, next),
+			Unit::ai_assassin_target_value(gs, u, seventh),
+			gs.units[u].protected_unit(),
 			i32::from(Unit::containing_army(gs, u).is_some()),
 			i32::from(gs.units[u].is_at(3, 4)),
 		)
@@ -237,18 +239,18 @@ fn unit_queries_match_expected() {
 	for id in 0..UNITS {
 		let u = all[id as usize];
 		let other = (id % 5 != 0).then(|| all[((id * 7) % UNITS) as usize]);
-		let set = Unit::set_opponent(&mut gs, u, other);
-		let got = Unit::opponent(&gs, u).map_or(-1, |g| gs.units[g].id);
+		let set = Unit::set_enemy(&mut gs, u, other);
+		let got = Unit::enemy(&gs, u).map_or(-1, |g| gs.units[g].id);
 		Unit::skip_turn(&mut gs, u);
 		let unit = &gs.units[u];
 		writeln!(
 			out,
 			"after {id} set={set} opp={} got={got} used={} status={:x}",
-			unit.opponent, unit.moves_used, unit.status
+			unit.battle.enemy_id, unit.moves_used, unit.status
 		)
 		.unwrap();
 	}
-	let mut civs = vec![Civilization::default(); 4];
+	let mut civs = vec![GameRace::default(); 4];
 	for (p, civ) in civs.iter_mut().enumerate() {
 		let (mc, sc) = (3 + p % 2, if p == 3 { 0 } else { 2 });
 		let name = |text: String| LeaderName {
@@ -279,7 +281,7 @@ fn unit_queries_match_expected() {
 	for id in 0..UNITS {
 		let u = all[id as usize];
 		let owner = cx.gs.units[u].owner;
-		Player::name_leader(&mut cx, owner, u);
+		Leader::name_leader(&mut cx, owner, u);
 		let p = &cx.gs.players[owner as usize];
 		writeln!(
 			out,
@@ -292,8 +294,8 @@ fn unit_queries_match_expected() {
 	}
 	for id in 0..UNITS {
 		let u = all[id as usize];
-		cx.gs.units[u].unknown_24d = u8::from(id % 3 == 0);
-		if cx.gs.units[u].state == Unit::GO_TO {
+		cx.gs.units[u].has_animation_focus = u8::from(id % 3 == 0);
+		if cx.gs.units[u].orders == Unit::GO_TO {
 			continue;
 		}
 		let unit = &mut cx.gs.units[u];
@@ -302,43 +304,43 @@ fn unit_queries_match_expected() {
 		unit.path_length = 3;
 		unit.job = 4;
 		unit.job_progress = 9;
-		unit.animation.kind = 7;
-		unit.animation.queued_kind = 8;
-		Unit::set_state(&mut cx, u, [0, 1, 0x1f, 0x20, 0x22, 5][(id % 6) as usize]);
+		unit.animation.status.current_animation = 7;
+		unit.animation.status.required_animation = 8;
+		Unit::set_orders(&mut cx, u, [0, 1, 0x1f, 0x20, 0x22, 5][(id % 6) as usize]);
 		let unit = &cx.gs.units[u];
 		writeln!(
 			out,
 			"state {id} state={} goto={},{} path={} job={},{} anim={},{}",
-			unit.state,
+			unit.orders,
 			unit.goto_x,
 			unit.goto_y,
 			unit.path_length,
 			unit.job,
 			unit.job_progress,
-			unit.animation.kind,
-			unit.animation.queued_kind
+			unit.animation.status.current_animation,
+			unit.animation.status.required_animation
 		)
 		.unwrap();
 	}
 	for id in 0..UNITS {
 		let u = all[id as usize];
-		if cx.gs.units[u].state == Unit::GO_TO || cx.gs.units[u].group_move != 0 {
+		if cx.gs.units[u].orders == Unit::GO_TO || cx.gs.units[u].stack_move != 0 {
 			continue;
 		}
-		cx.gs.units[u].target_x = 5;
-		cx.gs.units[u].ai_city = 2;
-		Unit::clear_orders(&mut cx, u);
+		cx.gs.units[u].ai_target_x = 5;
+		cx.gs.units[u].worker_city_id = 2;
+		Unit::ai_wake(&mut cx, u);
 		let unit = &cx.gs.units[u];
 		writeln!(
 			out,
 			"clear {id} state={} auto={} status={:x} target={},{} city={} escd={}",
-			unit.state,
+			unit.orders,
 			unit.automated,
 			unit.status,
-			unit.target_x,
-			unit.target_y,
-			unit.ai_city,
-			unit.escortee
+			unit.ai_target_x,
+			unit.ai_target_y,
+			unit.worker_city_id,
+			unit.protected_unit_id
 		)
 		.unwrap();
 	}
@@ -346,12 +348,12 @@ fn unit_queries_match_expected() {
 		let mut walk = String::new();
 		let mut cursor = 0;
 		let unit = &mut cx.gs.units[all[id as usize]];
-		let mut e = unit.next_escorter(&mut cursor, true);
+		let mut e = unit.next_protector(&mut cursor, true);
 		while e != -1 {
 			write!(walk, "{e},").unwrap();
-			e = unit.next_escorter(&mut cursor, false);
+			e = unit.next_protector(&mut cursor, false);
 		}
-		writeln!(out, "escorters {id} {walk}").unwrap();
+		writeln!(out, "protectors {id} ids={walk}").unwrap();
 	}
 	for (line, (got, want)) in out.lines().zip(EXPECTED.lines()).enumerate() {
 		assert_eq!(got, want, "line {}", line + 1);
@@ -370,7 +372,7 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	const ARMY_TYPES: i32 = 10;
 	let mut gs = GameState::new(es);
 	let mut d = Draw(0x2468ace);
-	let mut unit_types = vec![UnitType::default(); ARMY_TYPES as usize];
+	let mut unit_types = vec![UnitPrototype::default(); ARMY_TYPES as usize];
 	for (t, r) in unit_types.iter_mut().enumerate() {
 		let abilities = d.bits() & !(1 << 18);
 		r.abilities = if t == 6 || t == 7 {
@@ -379,9 +381,9 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 			abilities
 		};
 		r.unit_class = if t == 8 {
-			UnitType::SEA
+			UnitPrototype::SEA
 		} else {
-			UnitType::LAND
+			UnitPrototype::LAND
 		};
 		r.attack = d.next(8);
 		r.defence = d.next(8);
@@ -395,11 +397,11 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		}
 		r.base_type = -1;
 	}
-	let mut experience = vec![Experience::default(); 4];
+	let mut experience = vec![ExperienceLevel::default(); 4];
 	for e in &mut experience {
 		e.base_hit_points = 1 + d.next(5);
 	}
-	let mut terrain = vec![Terrain::default(); TERRAINS as usize];
+	let mut terrain = vec![TerrainInfo::default(); TERRAINS as usize];
 	for t in &mut terrain {
 		t.impassable = u8::from(d.next(5) == 0);
 		t.impassable_by_wheeled = d.next(2) as u8;
@@ -432,16 +434,16 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		let base = d.next(14) as u32;
 		let t = &mut gs.tiles[tile];
 		t.flags[Tile::TERRAIN] = r#type << 12 | base << 8;
-		t.landmass = d.next(3) as i16;
+		t.continent = d.next(3) as i16;
 		t.territory = d.next(4) as u8;
 		t.sight_mask = d.bits();
-		t.unit = -1;
+		t.stack_index = -1;
 		tiles.push(tile);
 	}
 	let map = &mut gs.scenario.map;
 	map.width = 8;
 	map.height = 8;
-	map.wrap_flags = Map::WRAPS_X;
+	map.wrap_flags = Civ3World::WRAPS_X;
 	map.tile_count = 32;
 	map.tiles = Some(tiles);
 	let list = &mut gs.tile_units;
@@ -457,7 +459,7 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		gs.units[u] = Unit::new(es, u);
 		let r#type = d.next(ARMY_TYPES);
 		let class = gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class;
-		let owner = if class == UnitType::SEA {
+		let owner = if class == UnitPrototype::SEA {
 			0
 		} else {
 			d.next(PLAYERS)
@@ -468,15 +470,15 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		unit.owner = owner;
 		unit.x = d.next(8);
 		unit.y = d.next(8);
-		unit.state = [0, 1, 0xf][d.next(3) as usize];
+		unit.orders = [0, 1, 0xf][d.next(3) as usize];
 		unit.damage = d.next(6);
 		unit.moves_used = d.next(12) - 2;
 		unit.experience = d.next(4);
-		unit.unknown_1ed = d.next(2) as u8;
+		unit.charmed = d.next(2) as u8;
 		unit.status = d.bits() & 0x1ff;
 		unit.container = -1;
-		unit.escortee = -1;
-		let land = class == UnitType::LAND && r#type != 6 && r#type != 7;
+		unit.protected_unit_id = -1;
+		let land = class == UnitPrototype::LAND && r#type != 6 && r#type != 7;
 		if land && d.next(2) == 0 {
 			for (c, &holder) in all.iter().enumerate() {
 				let h = &gs.units[holder];
@@ -514,7 +516,7 @@ fn army_queries_match_expected() {
 	)
 	.unwrap();
 	for (k, &t) in gs.scenario.map.tiles.as_ref().unwrap().iter().enumerate() {
-		writeln!(out, "tile {k} unit={}", gs.tiles[t].unit).unwrap();
+		writeln!(out, "tile {k} unit={}", gs.tiles[t].stack_index).unwrap();
 	}
 	for (id, &u) in all.iter().enumerate() {
 		let (mut has, mut ign, mut imp, mut see, mut vis, mut ashore) =
@@ -546,12 +548,12 @@ fn army_queries_match_expected() {
 		}
 		for k in 0..9 {
 			let (dx, dy) = neighbor_offset(k);
-			if Unit::can_disembark_anything(gs, u, ux + dx, uy + dy) {
+			if Unit::can_unload_transport(gs, u, ux + dx, uy + dy) {
 				ashore |= 1 << k;
 			}
 		}
-		let mut h = TileHolders::default();
-		let off = i32::from(Unit::holders_toward(gs, u, 3, &mut h));
+		let mut h = DestinationInfo::default();
+		let off = i32::from(Unit::destination_info_toward(gs, u, 3, &mut h));
 		let army = Unit::has_ability(gs, u, 18);
 		let inside = Unit::containing_army(gs, u).map_or(-1, |a| gs.units[a].id);
 		writeln!(
@@ -569,22 +571,22 @@ fn army_queries_match_expected() {
 			Unit::army_bonus(gs, u, false),
 			Unit::army_bonus(gs, u, true),
 			Unit::fortification_bonus(gs, u),
-			Unit::carried_count(gs, u),
-			i32::from(Unit::can_attack_ashore(gs, u, false)),
-			i32::from(Unit::can_attack_ashore(gs, u, true)),
+			Unit::current_cargo(gs, u),
+			i32::from(Unit::can_amphibious_assault(gs, u, false)),
+			i32::from(Unit::can_amphibious_assault(gs, u, true)),
 			h.x,
 			h.y,
 			h.occupier,
 			h.owner,
 			h.holder,
-			if army { -1 } else { Unit::capacity(gs, u) },
+			if army { -1 } else { Unit::cargo_capacity(gs, u) },
 		)
 		.unwrap();
 	}
 	for y in -1..9 {
 		write!(out, "corners {y}").unwrap();
 		for x in -1..9 {
-			write!(out, " {}", Map::corner_base_terrains(gs, x, y)).unwrap();
+			write!(out, " {}", Civ3World::corner_base_terrains(gs, x, y)).unwrap();
 		}
 		writeln!(out).unwrap();
 	}

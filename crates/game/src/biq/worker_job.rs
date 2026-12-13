@@ -8,7 +8,7 @@ use crate::biq::reader::RecordReader;
 use crate::biq::writer::RecordWriter;
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct WorkerJob {
+pub struct TerraformImprovement {
 	/// 0x00, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x04
@@ -25,7 +25,7 @@ pub struct WorkerJob {
 	pub order: FixedString<32>,
 }
 
-impl WorkerJob {
+impl TerraformImprovement {
 	pub const TAG: u32 = fourcc(b"TFRM");
 
 	/// The jobs the loader allocates, whatever the file's count: more than
@@ -35,7 +35,7 @@ impl WorkerJob {
 	/// The jobs of a file before 11.15 whose three the loader adds.
 	pub const COUNT_BEFORE_11_15: i32 = 10;
 
-	// WorkerJob::Job
+	// TerraformImprovement::Job
 	pub const MINE: i32 = 0;
 	pub const IRRIGATION: i32 = 1;
 	pub const FORTRESS: i32 = 2;
@@ -93,7 +93,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<WorkerJob>(
+		crate::engine::check_layout::<TerraformImprovement>(
 			0x74,
 			&[
 				("unread", 0x00),

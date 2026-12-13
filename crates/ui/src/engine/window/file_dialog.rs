@@ -13,14 +13,14 @@
 use civ3_base::text::cstr;
 use civ3_window::dialog::{self, Filter, Kind, Request};
 
-use crate::engine::file_dialog::FileDialog;
+use crate::engine::file_dialog::FileBox;
 
 /// The filter's capacity.
 const FILTER_SIZE: usize = 0x104;
 
 /// The filter's pairs, up to the empty string after them; a pattern cut
 /// off by the filter's end is empty.
-fn filters(d: &FileDialog) -> Vec<Filter> {
+fn filters(d: &FileBox) -> Vec<Filter> {
 	let mut strings = d.filter.data().split(|&c| c == 0);
 	let mut out = Vec::new();
 	while let Some(description) = strings.next().filter(|s| !s.is_empty()) {
@@ -33,7 +33,7 @@ fn filters(d: &FileDialog) -> Vec<Filter> {
 	out
 }
 
-fn choose(d: &mut FileDialog, kind: Kind, name: bool) -> Option<Vec<u8>> {
+fn choose(d: &mut FileBox, kind: Kind, name: bool) -> Option<Vec<u8>> {
 	// A name to start at is the file's too.
 	if !d.title.is_empty() {
 		let title = d.title.view().to_vec();
@@ -86,12 +86,12 @@ fn set<const N: usize>(
 	0
 }
 
-impl FileDialog {
+impl FileBox {
 	/// The constructor: no file, title, filter, extension or folder.
 	pub fn new() -> Self {
-		FileDialog {
-			vtable: civ3_base::vtable!(FILE_DIALOG_VTABLE),
-			..FileDialog::default()
+		FileBox {
+			vtable: civ3_base::vtable!(FILE_BOX_VTABLE),
+			..FileBox::default()
 		}
 	}
 
@@ -112,7 +112,7 @@ impl FileDialog {
 	/// Its destructor, which only restores the class; its storage is its
 	/// owner's.
 	pub fn destruct(&mut self) {
-		self.vtable = civ3_base::vtable!(FILE_DIALOG_VTABLE);
+		self.vtable = civ3_base::vtable!(FILE_BOX_VTABLE);
 	}
 
 	/// A pair of the filter added, its description first: 0, or 3 where
@@ -162,14 +162,14 @@ impl FileDialog {
 
 	/// The name to start at set, or cleared where none: 0, or 3 where it is
 	/// longer than 0x104 bytes. A title of all 0x104 bytes passes the check,
-	/// and its NUL goes on past the field into `unknown_20c`'s first byte, as
+	/// and its NUL goes on past the field into `unused_path_buffer`'s first byte, as
 	/// the original's strcat puts it.
 	pub fn set_title(&mut self, title: Option<&[u8]>) -> i32 {
 		if let Some(text) = title
 			&& cstr::view(text).len() == 0x104
 		{
 			self.title.assign_n(cstr::view(text), 0x104);
-			self.unknown_20c[0] = 0;
+			self.unused_path_buffer[0] = 0;
 			return 0;
 		}
 		set(&mut self.title, title, 0x104)

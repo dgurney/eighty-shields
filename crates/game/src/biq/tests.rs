@@ -19,15 +19,15 @@ use civ3_base::dcl;
 use civ3_base::hash::{FNV_BASIS, Hasher, fnv1a64};
 use civ3_engine::state::EngineState;
 
-use crate::biq::game_rules::{GameSetup, Rules};
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
 use crate::testing::headless::Headless;
 use crate::testing::{files, game_path};
 
-/// Expected digests per scenario file: dump, written file, saved record,
-/// loader result, and relative path, one entry per line.
+/// Each row checks the diagnostic dump (including field names), written
+/// file, saved record, loader result, and relative path.
 const EXPECTED: &str = include_str!("tests/expected.txt");
 
 /// The rules' sections but FLAV, the map's objects (SLOC, CITY, UNIT and
@@ -47,7 +47,7 @@ const UNSET_FIELDS: [&str; 21] = [
 	"path",
 	"file",
 	"path_changed",
-	"unknown_331",
+	"loaded_from_stream",
 	"from_saved_game",
 	"civ3_folder",
 	"ptw_folder",
@@ -58,9 +58,20 @@ const UNSET_FIELDS: [&str; 21] = [
 	"screen_height",
 	"map_zoomed",
 	"explosion_palette",
-	"fighter",
+	"battle_manager",
 	"map",
 ];
+
+#[test]
+fn scenario_dump_exclusions_name_existing_fields() {
+	use civ3_base::hash::{Fields as _, Overrides};
+
+	Overrides {
+		skip: &UNSET_FIELDS,
+		..Overrides::NONE
+	}
+	.check(Scenario::NAMES);
+}
 
 /// The DCL's callbacks on a file in memory.
 struct Memory<'a> {
@@ -150,7 +161,7 @@ pub(crate) fn without_flavors(mut b: Vec<u8>, old_cultures: bool) -> Vec<u8> {
 fn empty(s: &mut Scenario) {
 	s.sections_loaded = [0; 5];
 	s.version.reset();
-	s.version.unknown_4 = 0;
+	s.version.unused_word = 0;
 	s.old_format = 0;
 	s.resize_buildings(0);
 	s.resize_citizens(0);
@@ -184,13 +195,12 @@ fn empty(s: &mut Scenario) {
 	s.game_setup.fantasy_mode = 0;
 	s.game_setup.search_path.chars.fill(0);
 	s.rules.reset();
-	s.rules.unknown_90 = 0;
-	s.rules.unknown_94 = 0;
-	s.rules.unknown_cc = 0;
+	s.rules.legacy_after_happy_faces = [0; 2];
+	s.rules.legacy_after_treasury = 0;
 	s.biq_size = 0;
 }
 
-/// The load sequence's clearing for `mask` (Scenario::load_sequence).
+/// The load sequence's clearing for `mask` (Scenario::load_scenario).
 fn clear(s: &mut Scenario, mask: &[u32; 5]) {
 	for (loaded, &word) in s.sections_loaded.iter_mut().zip(mask) {
 		if word != 0 {
@@ -256,7 +266,7 @@ fn scenario_load_and_write_match_expected() {
 	// What the scenario's constructor sets that the checks read: the
 	// record's FOURCC and the GAME and RULE objects.
 	gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
-	gs.scenario.game_setup = GameSetup::new();
+	gs.scenario.game_setup = ScenarioGameInfo::new();
 	gs.scenario.rules = Rules::new();
 
 	let mut failures = Vec::new();
@@ -266,7 +276,7 @@ fn scenario_load_and_write_match_expected() {
 			.unwrap_or_else(|e| panic!("cannot read scenario {relative}: {e}"));
 		let bytes = exploded(&source);
 		let file_version = version(&bytes);
-		let file_version = crate::biq::version::Version::of(&file_version);
+		let file_version = crate::biq::version::ScenarioVersionInfo::of(&file_version);
 		let mut rules = RULES_BITS;
 		if file_version.unrounded_below(11.15) {
 			rules &= !WORKER_JOBS_BIT;
@@ -283,7 +293,7 @@ fn scenario_load_and_write_match_expected() {
 			es: &mut es,
 			ui: &mut ui,
 		};
-		let r = Scenario::load_file(&mut cx, &game_path(&input), &mask);
+		let r = Scenario::load(&mut cx, &game_path(&input), &mask);
 
 		let mut dump = Vec::new();
 		{
@@ -309,7 +319,7 @@ fn scenario_load_and_write_match_expected() {
 			es: &mut es,
 			ui: &mut ui,
 		};
-		let n = Scenario::write(&mut cx, &mut record);
+		let n = Scenario::write_data(&mut cx, &mut record);
 		record.truncate(n as usize);
 		gs.scenario.loaded = 0;
 		gs.scenario.rules_kind = 0;
@@ -344,9 +354,9 @@ const AUSTRIA: &[u8] = include_bytes!("../../../../scenarios/Austria.biq");
 
 #[test]
 fn austria_regicide_save() {
-	use crate::biq::unit_type::UnitType;
+	use crate::biq::unit_type::UnitPrototype;
 	use crate::interface::Interface;
-	use crate::player::Player;
+	use crate::player::Leader;
 	use crate::state::{find_unit, scenario};
 	use crate::testing::load::Session;
 	use crate::testing::rules::TempOverlay;
@@ -365,7 +375,7 @@ fn austria_regicide_save() {
 	let original = s.gs.scenario.civilizations.clone().unwrap();
 	assert_eq!(original.len(), 32);
 	assert_eq!(
-		Scenario::load(&mut s.cx(), Some(b"Austria.biq"), None, &all, 0),
+		Scenario::load_custom(&mut s.cx(), Some(b"Austria.biq"), None, &all, 0),
 		0
 	);
 	let rules = &s.gs.scenario;
@@ -384,7 +394,7 @@ fn austria_regicide_save() {
 	assert_eq!(at.scientific_leader_count, 5);
 	let king = at.king_unit;
 	assert_eq!(scenario::unit_type(&s.gs, king).name.view(), b"Charles V");
-	assert!(scenario::unit_type(&s.gs, king).has_ability(UnitType::KING as i32));
+	assert!(scenario::unit_type(&s.gs, king).has_ability(UnitPrototype::KING as i32));
 	let cavalry = 17;
 	let hussar = scenario::unit_type(&s.gs, cavalry).upgrade_to;
 	let unit = scenario::unit_type(&s.gs, hussar);
@@ -393,7 +403,7 @@ fn austria_regicide_save() {
 		(unit.attack, unit.defence, unit.movement, unit.shield_cost),
 		(7, 3, 3, 80)
 	);
-	assert!(unit.has_ability(UnitType::STARTS_GOLDEN_AGE as i32));
+	assert!(unit.has_ability(UnitPrototype::STARTS_GOLDEN_AGE as i32));
 	assert!((0..32).all(|id| !s.gs.unit_available_to(hussar, id)));
 
 	// Use the automatic setup with the loaded scenario and fixed opponents.
@@ -403,8 +413,8 @@ fn austria_regicide_save() {
 	s.gs.new_game.rules |= 0x800; // Regicide
 	s.gs.new_game.factions = [0; 31];
 	s.gs.new_game.factions[..4].copy_from_slice(&[32, 1, 31, 33]);
-	assert_eq!(crate::new_game::set_up(&mut s.cx(), 2), 0);
-	assert!(Player::has_tech(&s.gs, 1, 1) && Player::has_tech(&s.gs, 1, 5));
+	assert_eq!(crate::new_game::config_game(&mut s.cx(), 2), 0);
+	assert!(Leader::has_tech(&s.gs, 1, 1) && Leader::has_tech(&s.gs, 1, 5));
 	assert!(
 		(0..=s.gs.unit_list.last)
 			.filter_map(|i| find_unit(&s.gs, i))
@@ -424,21 +434,21 @@ fn austria_regicide_save() {
 	assert_eq!(s.gs.players[1].race, 32);
 	assert_eq!(s.gs.players[2].race, 1);
 	assert_eq!(s.gs.players[3].race, 31);
-	assert!(Player::may_build_unit_type(&s.gs, 1, hussar));
-	assert!(!Player::may_build_unit_type(&s.gs, 1, cavalry));
-	assert!(Player::may_build_unit_type(&s.gs, 2, cavalry));
-	assert!(Player::may_build_unit_type(&s.gs, 1, 0));
-	assert!(!Player::may_build_unit_type(&s.gs, 0, 0));
+	assert!(Leader::may_build_unit_type(&s.gs, 1, hussar));
+	assert!(!Leader::may_build_unit_type(&s.gs, 1, cavalry));
+	assert!(Leader::may_build_unit_type(&s.gs, 2, cavalry));
+	assert!(Leader::may_build_unit_type(&s.gs, 1, 0));
+	assert!(!Leader::may_build_unit_type(&s.gs, 0, 0));
 	let mut art = [0; 260];
 	Scenario::type_art_path(&mut s.cx(), hussar, 0, &mut art);
 	assert_eq!(
 		civ3_base::text::until_nul(&art),
 		br"Art\Units\Hussar\Hussar.INI"
 	);
-	assert_ne!(scenario::civilization(&s.gs, 32).in_play(&s.gs), 0);
+	assert_ne!(scenario::civilization(&s.gs, 32).is_active_race(&s.gs), 0);
 	s.gs.set_civ_in_play(32, false);
-	assert_eq!(scenario::civilization(&s.gs, 32).in_play(&s.gs), 0);
-	assert_ne!(scenario::civilization(&s.gs, 0).in_play(&s.gs), 0);
+	assert_eq!(scenario::civilization(&s.gs, 32).is_active_race(&s.gs), 0);
+	assert_ne!(scenario::civilization(&s.gs, 0).is_active_race(&s.gs), 0);
 	assert!(s.ui.errors.is_empty());
 }
 
@@ -461,7 +471,7 @@ fn expanded_civ_limit_requires_opt_in() {
 		ui: &mut ui,
 	};
 	std::fs::write(&path, without_flavors(exploded(AUSTRIA), false)).unwrap();
-	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_eq!(Scenario::load(&mut cx, &name, &mask), 0);
 	assert_eq!(cx.gs.scenario.civilization_count, 33);
 	assert_ne!(cx.gs.civ_bit(0), cx.gs.civ_bit(32));
 
@@ -479,10 +489,10 @@ fn expanded_civ_limit_requires_opt_in() {
 	cx.gs.set_civ_in_play(63, true);
 	assert!(Scenario::write_file(cx.gs, &name, mask));
 	cx.gs.expanded_civs = None;
-	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_eq!(Scenario::load(&mut cx, &name, &mask), 0);
 	assert_eq!(cx.gs.scenario.civilization_count, 64);
-	assert_ne!(scenario::civilization(cx.gs, 63).in_play(cx.gs), 0);
-	assert_eq!(scenario::civilization(cx.gs, 31).in_play(cx.gs), 0);
+	assert_ne!(scenario::civilization(cx.gs, 63).is_active_race(cx.gs), 0);
+	assert_eq!(scenario::civilization(cx.gs, 31).is_active_race(cx.gs), 0);
 	assert!(cx.gs.unit_available_to(hussar, 63));
 	assert!(!cx.gs.unit_available_to(hussar, 31));
 	assert_eq!(cx.gs.civ_bit(64), 0);
@@ -494,19 +504,19 @@ fn expanded_civ_limit_requires_opt_in() {
 	let count = marker + 12 + dword(&bytes, marker + 8) as usize + 4;
 	bytes[count..count + 4].copy_from_slice(&65u32.to_le_bytes());
 	std::fs::write(&path, &bytes).unwrap();
-	assert_ne!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_ne!(Scenario::load(&mut cx, &name, &mask), 0);
 	bytes[count..count + 4].copy_from_slice(&64u32.to_le_bytes());
 
 	// Both markers are required. A missing high word must not silently
 	// truncate the roster, and legacy readers skip unknown sections.
 	bytes[marker..marker + 4].copy_from_slice(b"SKIP");
 	std::fs::write(&path, &bytes).unwrap();
-	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 7);
+	assert_eq!(Scenario::load(&mut cx, &name, &mask), 7);
 	bytes[marker..marker + 4].copy_from_slice(b"XCIV");
 	bytes[24..28].copy_from_slice(&12u32.to_le_bytes());
 	bytes[28..32].copy_from_slice(&8u32.to_le_bytes());
 	std::fs::write(&path, bytes).unwrap();
-	assert_eq!(Scenario::load_file(&mut cx, &name, &mask), 0);
+	assert_eq!(Scenario::load(&mut cx, &name, &mask), 0);
 	assert_eq!(cx.gs.scenario.civilization_count, 32);
 	assert!(cx.gs.expanded_civs.is_none());
 	assert!(Scenario::write_file(cx.gs, &name, mask));

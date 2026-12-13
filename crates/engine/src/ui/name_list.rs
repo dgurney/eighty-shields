@@ -24,8 +24,8 @@ pub struct NameItem {
 	/// a copy of the list's `name`
 	#[hash(skip)]
 	pub name: Option<Vec<u8>>,
-	/// the list's unknown_20
-	pub unknown_8: u32,
+	/// Supplied by the control, e.g. a line count, alignment, or selection mark.
+	pub metadata: u32,
 	/// the list's tag
 	pub tag: u32,
 }
@@ -48,7 +48,7 @@ pub struct PictureItem {
 
 pub type NameNode = ArenaListNode<NameItem>;
 
-/// The name list, whose add's item takes `name` (copied), unknown_20 and
+/// The name list, whose add's item takes `name` (copied), pending_metadata and
 /// `tag`; slot 4 frees an item's name. 0x30 bytes as the original lays it
 /// out: its fields to 0x28, then its virtual base, the arena object (its
 /// vtable and arena), which `list`'s first words stand for here.
@@ -63,7 +63,7 @@ pub struct NameList {
 	#[hash(skip)]
 	pub name: Option<Vec<u8>>,
 	#[hash(skip)]
-	pub unknown_20: Word,
+	pub pending_metadata: Word,
 	pub tag: u32,
 }
 

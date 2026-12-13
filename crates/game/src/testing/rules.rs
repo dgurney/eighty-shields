@@ -38,11 +38,11 @@ use civ3_engine::state::EngineState;
 
 use crate::game::NewGame;
 use crate::interface::Interface;
-use crate::map::{Map, WorldCharacteristics};
+use crate::map::{Civ3World, WorldCharacteristics};
 use crate::save::load;
 use crate::save::save::load_game;
 use crate::scenario::Scenario;
-use crate::score::History;
+use crate::score::Histograph;
 use crate::state::{Cx, GameState};
 
 /// The child's environment variable: its group, shard and shard count.
@@ -64,13 +64,13 @@ pub const APP_GROUPS: &[&str] = &[
 
 /// The cases of this crate's groups that the application's rule tests
 /// check, as `group function address case`: those of the screens they drive
-/// (the city screen's toggle of a worked tile, ui::city_toggle_tile; the main
-/// screen's trade routes, MainScreen::auto_trade_routes, and targets,
-/// MainScreen::unit_target; the file dialog; the Civilopedia's terrain
+/// (the city screen's toggle of a worked tile, city_tile_in_radius_clicked; the main
+/// screen's trade routes, Console::auto_build_trade_network, and targets,
+/// Console::set_road_or_colony_to; the file dialog; the Civilopedia's terrain
 /// entry; the victory status's scroll bar) and the AI's meetings with the
-/// single player that open the diplomacy screen (DiplomacyForm::do_diplomacy),
+/// single player that open the diplomacy screen (DiplomacyWindow::start_diplomacy),
 /// whose recorded draws are the screen's own (the advisor's remark,
-/// AdvisorWords::say; the leader's animation, LeaderArt::advance, as the
+/// AdvisorAi::next_diplo_message; the leader's animation, CivHead::inc_time, as the
 /// clock runs) and whose threat's answer is a click on it.
 pub const APP_CASES: &[&str] = &[
 	"ai city_ai_tile_value 0x0042b670 keep_manual",
@@ -81,21 +81,21 @@ pub const APP_CASES: &[&str] = &[
 	"ai city_assign_citizens 0x00435520 manage_food",
 	"ai city_assign_citizens 0x00435520 manage_shields",
 	"ai city_assign_citizens 0x00435520 reassign_from_city_centre",
-	"ai unit_auto_trade_routes 0x00462670 falls_back_to_assigned_route",
+	"ai unit_ai_do_build_trade_network 0x00462670 falls_back_to_assigned_route",
 	"ai_players player_hold_meeting 0x0043dfd0 persia_cultures_industrial_2_greeting",
 	"ai_players player_hold_meeting 0x0043dfd0 persia_cultures_industrial_2_proposal_or_warning",
-	"ai_players player_ai_warn_intruder 0x004380f0 persia_cultures_industrial_2",
-	"ai_players player_ai_threaten_intruder 0x00438370 persia_cultures_industrial_2",
+	"ai_players leader_ai_border_warning 0x004380f0 persia_cultures_industrial_2",
+	"ai_players leader_ai_border_war 0x00438370 persia_cultures_industrial_2",
 	"ai_players player_hold_meeting 0x0043dfd0 benchmark_civ3complete_3_greeting",
 	"ai_players player_hold_meeting 0x0043dfd0 benchmark_civ3complete_3_proposal_or_warning",
-	"ai_players player_ai_threaten_intruder 0x00438370 benchmark_civ3complete_3",
+	"ai_players leader_ai_border_war 0x00438370 benchmark_civ3complete_3",
 	"ai_players player_hold_meeting 0x0043dfd0 iroquois_growth_limit_6_greeting",
 	"ai_players player_hold_meeting 0x0043dfd0 iroquois_growth_limit_6_proposal_or_warning",
-	"ai_players player_ai_threaten_intruder 0x00438370 iroquois_growth_limit_6",
+	"ai_players leader_ai_border_war 0x00438370 iroquois_growth_limit_6",
 	"city city_grow 0x004b2030 loses_citizen",
 	"city city_grow 0x004b2030 uses_last_stored_food",
-	"city unit_colony_turn 0x004620d0 route_to_open_site",
-	"city unit_colony_turn 0x004620d0 target_colonized_first",
+	"city unit_ai_do_colony_to 0x004620d0 route_to_open_site",
+	"city unit_ai_do_colony_to 0x004620d0 target_colonized_first",
 	"scenario victory_status_scroll_dragged 0x005432b0 drag_sets_first_visible_row",
 	"scenario victory_status_wheel 0x005432d0 hidden_bar_ignores_wheel",
 	"scenario victory_status_wheel 0x005432d0 wheel_down_one_row",
@@ -414,9 +414,9 @@ impl<F: Front> Harness<F> {
 		self.ui.set_loading(false);
 		F::loaded(self);
 		// What the game loop does before the first turn's people's turns.
-		History::record_turn(&mut self.gs);
+		Histograph::update(&mut self.gs);
 		let visible = self.gs.scenario.game_setup.map_visible != 0;
-		Map::reveal(&mut self.cx(), visible);
+		Civ3World::set_map_explored(&mut self.cx(), visible);
 	}
 
 	/// The game's random state (Game::random) and the C runtime's rand()

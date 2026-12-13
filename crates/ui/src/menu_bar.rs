@@ -7,9 +7,9 @@
 //! a pointer to one is its handle.
 
 use civ3_base::Handle;
-use civ3_engine::regions::{RegionMap, WindowId};
+use civ3_engine::regions::{Spot, WindowId};
 
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::windows::Embedded;
 
 /// A menu bar's callback of its choice (cdecl (id)): no bar is made, so no
@@ -25,17 +25,17 @@ pub struct MenuBarEntry {
 	pub other: [u8; 0x10],
 }
 
-/// `civ3::ui::MenuBar`, as far as its methods read it.
+/// `Menu`, as far as its methods read it.
 #[derive(Clone, Debug)]
 pub struct MenuBar {
-	pub form: Embedded<Form>,
+	pub form: Embedded<GraphicWindow>,
 	pub chosen: Option<MenuBarChosen>,
 	pub before_open: [u8; 0xc],
 	pub open_menu: i32,
 	/// `MenuBar` flags
 	pub flags: u8,
 	pub before_titles: [u8; 3],
-	pub titles: RegionMap,
+	pub titles: Spot,
 	pub before_entries: [u8; 0x10],
 	/// Its titles' menus, by the titles' ids.
 	pub entries: Vec<MenuBarEntry>,

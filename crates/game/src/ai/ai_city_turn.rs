@@ -4,16 +4,16 @@
 
 use crate::ai::ai_movement::strategy;
 use crate::ai::ai_player::landmass_entry;
-use crate::biq::government::Government;
-use crate::city::{City, CityOrder, CityRef};
+use crate::biq::government::GovernmentType;
+use crate::city::{Citizen, City, CityOrder, CityRef};
 use crate::map::map::neighbor_offset;
 use crate::map::occupancy::{combat_occupier_at, count_units_at};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::unit::Unit;
 
-fn government_of(gs: &GameState, owner: i32) -> &Government {
+fn government_of(gs: &GameState, owner: i32) -> &GovernmentType {
 	scenario::government(gs, player(gs, owner as u32).government)
 }
 
@@ -55,11 +55,11 @@ impl City {
 	/// best defender (or attacker where its landmass has few of strategy 0)
 	/// unless it has twice its cost in shields and a unit of filter 6, rushes
 	/// its order as the government's hurrying lets it, and lets its defenders
-	/// and attackers upgrade. Then it rushes a unit that slot 0x68 asks for
+	/// and attackers upgrade. Then it rushes a unit needed for a flag
 	/// and builds the type its unit order upgrades to, and rushes an order
 	/// that pays to rush, by the reason (city_hurry's argument) that it pays
 	/// for.
-	pub fn ai_manage(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn ai_base_manage(cx: &mut Cx<'_>, city: CityRef) {
 		let (cx_, cy_) = {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
@@ -67,13 +67,13 @@ impl City {
 		let own = i32::from(cx.gs.cities[city].owner);
 		let land = {
 			let gs = &*cx.gs;
-			gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].landmass()
+			gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].continent()
 		};
 		let sea = City::largest_adjacent_sea(cx.gs, city);
 		let at = |gs: &mut GameState, filter: u32, a: i32, b: i32, d: i32| {
 			count_units_at(gs, cx_, cy_, filter, a, b, d)
 		};
-		let wanted = |gs: &mut GameState| City::defenders_wanted(gs, city);
+		let wanted = |gs: &mut GameState| City::ai_min_defenders(gs, city);
 		let turns =
 			|gs: &mut GameState, order: &mut CityOrder| City::order_turns(gs, city, order, true);
 		// Whether the government's hurrying by population (1) is held back by
@@ -85,8 +85,8 @@ impl City {
 			}
 			let turns_left = gs.cities[city].rush_unhappy_turns;
 			let penalty = gs.scenario.rules.hurry_turn_penalty;
-			let entertainer = City::best_specialist(gs, city, 0);
-			let has = City::specialists_of(gs, city, entertainer) != 0;
+			let entertainer = City::best_specialist_for(gs, city, 0);
+			let has = City::num_specialists_of_type(gs, city, entertainer) != 0;
 			turns_left >= (if has { with } else { per }) * penalty
 		};
 		// The units on its tile of a strategy, each told by its slot 0x44 that
@@ -117,7 +117,7 @@ impl City {
 			let map = &gs.scenario.map;
 			let x = map.wrap_x(cx_ + dx);
 			let y = map.wrap_y(cy_ + dy);
-			if !map.in_bounds(x, y) || gs.tiles[map.tile_at(gs, x, y)].landmass() != land {
+			if !map.in_bounds(x, y) || gs.tiles[map.tile_at(gs, x, y)].continent() != land {
 				return false;
 			}
 			let holder = combat_occupier_at(gs, x, y, own, true);
@@ -134,10 +134,10 @@ impl City {
 		upgrade(cx, 19);
 		if threat {
 			while at(cx.gs, 3, 1, -1, -1) < wanted(cx.gs)
-				&& City::can_draft(cx.gs, city, None)
-				&& City::draft(cx, city)
+				&& City::can_draft_citizen(cx.gs, city, None)
+				&& City::draft_citizen(cx, city)
 			{}
-			let mut best = City::best_defender(cx.gs, city, false, true);
+			let mut best = City::ai_best_defensive_land_unit(cx.gs, city, false, true);
 			if best != -1 {
 				let defenders = if strategy(cx.gs, best, 1) {
 					at(cx.gs, 3, 1, -1, -1)
@@ -151,9 +151,10 @@ impl City {
 						i32::from(land),
 						0,
 					);
-					let attackers = Player::strategy_units_on(cx.gs, own, 0, i32::from(land));
+					let attackers =
+						Leader::ai_num_units_with_plan_on_continent(cx.gs, own, 0, i32::from(land));
 					if attackers < cities * 2 + 1 {
-						best = City::best_attacker(cx.gs, city);
+						best = City::ai_best_offensive_land_unit(cx.gs, city);
 						build = true;
 					} else {
 						build = defenders < wanted(cx.gs) + 1;
@@ -161,7 +162,7 @@ impl City {
 				}
 				if build && best != -1 {
 					let shields = cx.gs.cities[city].shields;
-					let cost = Player::unit_cost(cx.gs, own, best, false);
+					let cost = Leader::unit_cost(cx.gs, own, best, false);
 					if shields < cost * 2 || at(cx.gs, 6, -1, 0, -1) == 0 {
 						City::set_production(cx, city, City::UNIT, best, 0);
 					}
@@ -171,7 +172,7 @@ impl City {
 				if rush {
 					let mut order = cx.gs.cities[city].order;
 					if turns(cx.gs, &mut order) > 1 {
-						City::hurry(cx, city, 1);
+						City::hurry_production(cx, city, 1);
 					}
 				}
 			}
@@ -181,12 +182,17 @@ impl City {
 
 		let mut order = cx.gs.cities[city].order;
 		if order.r#type == City::UNIT {
-			let (mut ask_count, mut ask_a, mut ask_b) = (0, 0, 0);
-			if City::flag_needs(cx.gs, city, &mut ask_count, &mut ask_a, &mut ask_b)
-				&& turns(cx.gs, &mut order) > 1
-				&& City::counts_unit(cx.gs, None, order.id)
+			let (mut flag_count, mut needs_flag_defenders, mut needs_flag_transports) = (0, 0, 0);
+			if City::ai_needs_treasure_guards(
+				cx.gs,
+				city,
+				&mut flag_count,
+				&mut needs_flag_defenders,
+				&mut needs_flag_transports,
+			) && turns(cx.gs, &mut order) > 1
+				&& City::ai_good_for_treasure_watch(cx.gs, None, order.id)
 			{
-				City::hurry(cx, city, 2);
+				City::hurry_production(cx, city, 2);
 			}
 			let id = order.id;
 			if !scenario::unit_type(cx.gs, id).has_ability(0xf)
@@ -214,40 +220,40 @@ impl City {
 		let r#type = order.r#type;
 		if r#type == City::IMPROVEMENT {
 			if scenario::building(cx.gs, id).flags & 2 != 0
-				&& Player::war_count(cx.gs, own, true) > 0
+				&& Leader::num_civs_at_war_with(cx.gs, own, true) > 0
 				&& turns(cx.gs, &mut order) > 2
 			{
-				return City::hurry(cx, city, 8);
+				return City::hurry_production(cx, city, 8);
 			}
 			if scenario::building(cx.gs, id).culture > 0
 				&& cx.gs.cities[city].culture_income == 0
 				&& turns(cx.gs, &mut order) > 2
 			{
-				return City::hurry(cx, city, 4);
+				return City::hurry_production(cx, city, 4);
 			}
 			if City::requires_improvement_to_grow(cx.gs, city) == order.id
 				&& turns(cx.gs, &mut order) > 3
 			{
-				return City::hurry(cx, city, 3);
+				return City::hurry_production(cx, city, 3);
 			}
 			if scenario::building(cx.gs, id).flags & 0x300000 != 0
 				&& (!City::reaches_capital(cx.gs, city)
 					|| cx.gs.cities[city].id == player(cx.gs, own as u32).capital)
 				&& turns(cx.gs, &mut order) > 3
 			{
-				return City::hurry(cx, city, 5);
+				return City::hurry_production(cx, city, 5);
 			}
 			if scenario::building(cx.gs, id).culture > 0
 				&& cx.gs.cities[city].culture_income <= scenario::building(cx.gs, id).culture * 2
 				&& turns(cx.gs, &mut order) > 4
 			{
-				return City::hurry(cx, city, 4);
+				return City::hurry_production(cx, city, 4);
 			}
 			if scenario::building(cx.gs, id).happy > 0
-				&& City::citizens_in_mood(cx.gs, city, 2) > 0
+				&& City::citizens_in_mood(cx.gs, city, Citizen::UNHAPPY) > 0
 				&& turns(cx.gs, &mut order) > 4
 			{
-				return City::hurry(cx, city, 6);
+				return City::hurry_production(cx, city, 6);
 			}
 			let b = scenario::building(cx.gs, id);
 			if b.flags & 0x16 == 0
@@ -263,7 +269,7 @@ impl City {
 			}
 			if government_of(cx.gs, own).hurrying == 2 {
 				let mut reserve = player(cx.gs, own as u32).city_count * 16;
-				let wonders = Player::count_wonders_with_small_flag(cx.gs, own, 8, None);
+				let wonders = Leader::count_wonders_with_small_flag(cx.gs, own, 8, None);
 				if wonders > 0 {
 					reserve += 1000 / wonders;
 				}
@@ -272,13 +278,13 @@ impl City {
 					return;
 				}
 			}
-			return City::hurry(cx, city, 0);
+			return City::hurry_production(cx, city, 0);
 		}
 		if r#type != City::UNIT {
 			return;
 		}
 		if strategy(cx.gs, id, 0) || strategy(cx.gs, id, 1) {
-			let best = City::best_defender(cx.gs, city, false, false);
+			let best = City::ai_best_defensive_land_unit(cx.gs, city, false, false);
 			if best != order.id && best != -1 {
 				return;
 			}
@@ -287,7 +293,7 @@ impl City {
 				return;
 			}
 			if turns(cx.gs, &mut order) > if defenders <= 0 { 1 } else { 4 } {
-				City::hurry(cx, city, 1);
+				City::hurry_production(cx, city, 1);
 			}
 			return;
 		}
@@ -300,31 +306,31 @@ impl City {
 				find_unit(gs, i).is_some_and(|u| {
 					gs.units[u].owner == own
 						&& strategy(gs, gs.units[u].r#type, 10)
-						&& Unit::adjacent_sea(gs, u) == gs.scenario.map.largest_sea
+						&& Unit::ai_water_continent(gs, u) == gs.scenario.map.largest_sea
 				})
 			});
 			if transports {
 				return;
 			}
 			if turns(cx.gs, &mut order) > 2 {
-				City::hurry(cx, city, 7);
+				City::hurry_production(cx, city, 7);
 			}
 			return;
 		}
 		if !strategy(cx.gs, id, 8) || sea != cx.gs.scenario.map.largest_sea {
 			return;
 		}
-		let ships = Player::units_of_strategy_on(cx.gs, own, 0xb, sea)
-			+ Player::units_of_strategy_on(cx.gs, own, 10, sea);
+		let ships = Leader::ai_num_unprotected_units_with_plan_on_continent(cx.gs, own, 0xb, sea)
+			+ Leader::ai_num_unprotected_units_with_plan_on_continent(cx.gs, own, 10, sea);
 		if ships > 0 && turns(cx.gs, &mut order) > 1 {
-			City::hurry(cx, city, 0);
+			City::hurry_production(cx, city, 0);
 		}
 	}
 
 	/// Its slot 0x14: of the improvements of flag 0x2000 (production), the
 	/// best it has only from elsewhere (a wonder's), and those it has itself
 	/// and may lose that do no better sold.
-	pub fn sell_replaced(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn ai_base_scrap(cx: &mut Cx<'_>, city: CityRef) {
 		let count = cx.gs.scenario.building_count;
 		let mut best = Weighed::default();
 		for b in 0..count {

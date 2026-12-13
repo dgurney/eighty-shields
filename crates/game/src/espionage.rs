@@ -4,7 +4,7 @@
 use civ3_base::Fields;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Fields)]
-pub struct EspionageChoice {
+pub struct EspionageMissionDetails {
 	/// 0x00, city id
 	pub city: i32,
 	/// 0x04, 0..2: 100%, 150%, or 200% cost

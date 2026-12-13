@@ -1,36 +1,36 @@
-//! The interface's message log (MainGui's), its messages and their
+//! The interface's message log (GameInterface's), its messages and their
 //! places, the jump to them and its progress window.
 
 use civ3_base::text::until_nul;
 use civ3_core::timer::milliseconds;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::regions::{UiRect, WindowId};
 
 use crate::controls::window::{screen_height, screen_width};
 use crate::dispatch;
-use crate::engine::window::ProgressWindow;
-use crate::main_screen::{MainGui, MainScreen};
+use crate::engine::window::ProgressBar;
+use crate::main_screen::{Console, GameInterface};
 use crate::state::UiCx;
 
 const MESSAGES_KEPT: i32 = 12;
 
-fn gui<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainGui {
-	cx.ui.windows.part::<MainGui>(id)
+fn gui<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a GameInterface {
+	cx.ui.windows.part::<GameInterface>(id)
 }
 
-fn gui_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainGui {
-	cx.ui.windows.part_mut::<MainGui>(id)
+fn gui_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GameInterface {
+	cx.ui.windows.part_mut::<GameInterface>(id)
 }
 
-impl MainGui {
+impl GameInterface {
 	/// (0x005540d0) A message at (x, y), unless the last one says the
 	/// same: its text in the next slot, its place first among the places
 	/// (the others moved down one), its colour and time; the jump starting
 	/// again at the newest, and the interface refreshed. The last one's
 	/// slot before slot 0 is the thirteenth, which no message is put in.
-	/// The colour is RGB555's white: the original asks jgl's IsRGB565
+	/// The colour is RGB555's white: the original asks `JGLSys::screen_mask`
 	/// (slot 0xb4), which answers 0.
-	pub fn log_add(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], x: i32, y: i32) {
+	pub fn add_message(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], x: i32, y: i32) {
 		let g = gui(cx, id);
 		let last = if g.next_message - 1 < 0 {
 			12
@@ -54,15 +54,15 @@ impl MainGui {
 			g.next_message = 0;
 		}
 		g.jump_at = 0;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// (0x00554050) A chat's line of a network game (the game poll's kind
 	/// chat): `text` in the next slot as it is, its player and time, and
-	/// the interface refreshed; unlike MainGui::log_add it compares nothing
+	/// the interface refreshed; unlike GameInterface::add_message it compares nothing
 	/// and has no place. A line longer than its slot is cut to it, where
 	/// the original's copy runs on into the next slot.
-	pub fn log_add_chat(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], player: i32) {
+	pub fn add_chat(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], player: i32) {
 		let g = gui_mut(cx, id);
 		let next = g.next_message as usize;
 		g.messages[next].assign_truncated(text);
@@ -72,13 +72,13 @@ impl MainGui {
 		if g.next_message >= MESSAGES_KEPT {
 			g.next_message = 0;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// (0x005541f0) The main screen centred on the place of the message
 	/// the jump is at, the newest again past the twelfth or a place off the
 	/// map, and the jump on to the next.
-	pub fn log_jump(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn goto_next_event(cx: &mut UiCx<'_>, id: WindowId) {
 		let on_map = |cx: &UiCx<'_>| {
 			let g = gui(cx, id);
 			let (x, y) = (
@@ -99,31 +99,31 @@ impl MainGui {
 				g.message_x[g.jump_at as usize],
 				g.message_y[g.jump_at as usize],
 			);
-			let screen = cx.ui.main_screen.id;
-			MainScreen::center_on(cx, screen, x, y, 0, 0);
+			let screen = cx.ui.console.id;
+			Console::center_on(cx, screen, x, y, 0, 0);
 		}
 		gui_mut(cx, id).jump_at += 1;
 	}
 
-	/// (0x00558700) Its progress window stepped (ProgressWindow::step)
+	/// (0x00558700) Its progress window stepped (ProgressBar::step)
 	/// where it shows.
-	pub fn log_progress(cx: &mut UiCx<'_>, id: WindowId, step: u32, text: Option<&[u8]>) {
+	pub fn update_progress(cx: &mut UiCx<'_>, id: WindowId, step: u32, text: Option<&[u8]>) {
 		if gui(cx, id).progress_open != 0 {
 			let progress = gui(cx, id).progress.id;
-			ProgressWindow::step(cx, progress, step as i32, text);
+			ProgressBar::step(cx, progress, step as i32, text);
 		}
 	}
 
-	/// (0x00558650) Its progress window opened (MainGui::open_progress) for
+	/// (0x00558650) Its progress window opened (GameInterface::begin_progress_in_rect) for
 	/// `steps`: over the second of its `boxes` where `place` is 0, else (as
 	/// all its callers pass 1) in the screen's middle, 200 by 24 pixels, its
 	/// text in `font` (every caller passes none).
-	pub fn log_begin_progress(
+	pub fn begin_progress(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		steps: u32,
 		place: i32,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 	) {
 		let mut rect = match place {
 			0 => {
@@ -147,6 +147,6 @@ impl MainGui {
 			}
 			_ => UiRect::default(),
 		};
-		MainGui::open_progress(cx, id, steps as i32, Some(&mut rect), font);
+		GameInterface::begin_progress_in_rect(cx, id, steps as i32, Some(&mut rect), font);
 	}
 }

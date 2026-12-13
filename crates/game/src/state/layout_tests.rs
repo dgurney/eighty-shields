@@ -16,6 +16,19 @@ mod original_offsets {
 	use super::check;
 
 	#[test]
+	fn original_painter_and_rule_offsets() {
+		use crate::{biq::game_rules::Rules, engine::map_renderer::Civ3Painter};
+		use civ3_base::original_offset;
+
+		assert_eq!(original_offset!(Civ3Painter, "grid_line_width"), 0x2c4);
+		assert_eq!(original_offset!(Civ3Painter, "highlight_line_width"), 0x2cc);
+		assert_eq!(original_offset!(Civ3Painter, "city"), 0x3e94);
+		assert_eq!(original_offset!(Rules, "legacy_after_happy_faces[0]"), 0x90);
+		assert_eq!(original_offset!(Rules, "legacy_after_happy_faces[1]"), 0x94);
+		assert_eq!(original_offset!(Rules, "legacy_after_treasury"), 0xcc);
+	}
+
+	#[test]
 	fn intvector() {
 		let expected: &[(&str, u32)] = &[
 			("allocator", 0x0),
@@ -27,14 +40,14 @@ mod original_offsets {
 	}
 
 	#[test]
-	fn unitescorters() {
+	fn id_list() {
 		let expected: &[(&str, u32)] = &[
-			("unknown_1c", 0x1c),
+			("list_header", 0x1c),
 			("count", 0x20),
 			("ids", 0x24),
 			("io", 0x0),
 		];
-		check::<crate::unit::UnitEscorters>(0x34, expected);
+		check::<crate::unit::IdList>(0x34, expected);
 	}
 
 	#[test]
@@ -58,51 +71,51 @@ mod original_offsets {
 			("selected", 0x5c),
 			("moving", 0x5d),
 			("container", 0x60),
-			("state", 0x64),
+			("orders", 0x64),
 			("automated", 0x68),
 			("recon_x", 0x6c),
 			("recon_y", 0x70),
 			("name", 0x74),
 			("goto_x", 0xb0),
 			("goto_y", 0xb4),
-			("target_x", 0xb8),
-			("target_y", 0xbc),
+			("ai_target_x", 0xb8),
+			("ai_target_y", 0xbc),
 			("path", 0xc0),
 			("path_length", 0x1c0),
-			("escortee", 0x1c4),
-			("ai_city", 0x1c8),
-			("unknown_1cc", 0x1cc),
+			("protected_unit_id", 0x1c4),
+			("worker_city_id", 0x1c8),
+			("unused_saved_word", 0x1cc),
 			("army_top_defender", 0x1d0),
 			("army_size", 0x1d4),
-			("old_escorter", 0x1d8),
-			("unknown_1dc", 0x1dc),
+			("old_protector", 0x1d8),
+			("animating_action", 0x1dc),
 			("bombard_x", 0x1e0),
 			("bombard_y", 0x1e4),
-			("group_move", 0x1e8),
-			("captive_type", 0x1ea),
-			("captive_race", 0x1ec),
-			("unknown_1ed", 0x1ed),
+			("stack_move", 0x1e8),
+			("princess_type", 0x1ea),
+			("princess_race", 0x1ec),
+			("charmed", 0x1ed),
 			("record_version", 0x1f0),
 			("leader_kind", 0x1f4),
-			("escorters", 0x1f8),
-			("unknown_22c", 0x22c),
-			("attack_direction", 0x230),
-			("attack_target_x", 0x234),
-			("attack_target_y", 0x238),
-			("unknown_23c", 0x23c),
-			("unknown_240", 0x240),
-			("unknown_244", 0x244),
-			("opponent", 0x248),
-			("unknown_24c", 0x24c),
-			("unknown_24d", 0x24d),
-			("unknown_24e", 0x24e),
-			("unknown_24f", 0x24f),
-			("unknown_250", 0x250),
+			("protectors", 0x1f8),
+			("battle.network_action_lock", 0x22c),
+			("battle.attack_direction", 0x230),
+			("battle.target_x", 0x234),
+			("battle.target_y", 0x238),
+			("battle.reserved[0]", 0x23c),
+			("battle.reserved[1]", 0x240),
+			("battle.awaiting_defensive_bombard", 0x244),
+			("battle.enemy_id", 0x248),
+			("in_selection_cycle", 0x24c),
+			("has_animation_focus", 0x24d),
+			("in_battle_animation", 0x24e),
+			("entering_sight", 0x24f),
+			("leaving_sight", 0x250),
 			("attack_target_holder", 0x254),
 			("network_ready", 0x258),
 			("spent", 0x259),
 			("screen_rect", 0x25c),
-			("unknown_26c", 0x26c),
+			("unused_screen_rect", 0x26c),
 			("animation", 0x27c),
 			("io", 0x0),
 			("item_vtable", 0x1c),
@@ -113,7 +126,7 @@ mod original_offsets {
 	#[test]
 	fn citybuildings() {
 		let expected: &[(&str, u32)] = &[("entries", 0x1c), ("count", 0x20), ("io", 0x0)];
-		check::<crate::city::CityBuildings>(0x24, expected);
+		check::<crate::city::BuildingInfo>(0x24, expected);
 	}
 
 	#[test]
@@ -126,13 +139,13 @@ mod original_offsets {
 			("capacity", 0x14),
 			("vtable", 0x0),
 		];
-		check::<crate::id_list::UnitList>(0x18, expected);
+		check::<crate::trash_array::UnitList>(0x18, expected);
 	}
 
 	#[test]
 	fn citypopulation() {
 		let expected: &[(&str, u32)] = &[("specialists", 0x1c), ("size", 0x20), ("io", 0x0)];
-		check::<crate::city::CityPopulation>(0x24, expected);
+		check::<crate::city::PopulationData>(0x24, expected);
 	}
 
 	#[test]
@@ -154,23 +167,23 @@ mod original_offsets {
 			("month", 0x60),
 			("week", 0x64),
 			("year", 0x68),
-			("unknown_6c", 0x6c),
+			("date_marker", 0x6c),
 			("io", 0x0),
 		];
-		check::<crate::game::Date>(0x70, expected);
+		check::<crate::game::GameDate>(0x70, expected);
 	}
 
 	#[test]
 	fn cityctpg() {
 		let expected: &[(&str, u32)] = &[
-			("unknown_1c", 0x1c),
-			("unknown_20", 0x20),
+			("record_version", 0x1c),
+			("reserved", 0x20),
 			("year", 0x24),
 			("infected", 0x28),
 			("losses", 0x2c),
 			("io", 0x0),
 		];
-		check::<crate::city::CityCtpg>(0x30, expected);
+		check::<crate::city::CityPlague>(0x30, expected);
 	}
 
 	#[test]
@@ -180,7 +193,7 @@ mod original_offsets {
 			("x", 0x24),
 			("y", 0x26),
 			("owner", 0x28),
-			("unknown_29", 0x29),
+			("owner_padding", 0x29),
 			("upkeep", 0x2c),
 			("status", 0x30),
 			("governor", 0x34),
@@ -193,20 +206,20 @@ mod original_offsets {
 			("old_founding_year", 0x54),
 			("flip_grace", 0x58),
 			("culture_level", 0x5c),
-			("unknown_60", 0x60),
+			("unused_saved_bytes", 0x60),
 			("diseased", 0x68),
-			("unknown_69", 0x69),
+			("disease_padding", 0x69),
 			("draft_count", 0x6c),
 			("draft_unhappy_turns", 0x70),
-			("variants", 0x74),
-			("variants_too", 0x8c),
+			("low_tower_variants", 0x74),
+			("high_tower_variants", 0x8c),
 			("resources", 0x9c),
 			("hud_drawn", 0xa0),
-			("unknown_a1", 0xa1),
+			("hud_padding", 0xa1),
 			("animation_id", 0xa4),
 			("buildings", 0xa8),
 			("unhappiness", 0xcc),
-			("unknown_d5", 0xd5),
+			("unhappiness_padding", 0xd5),
 			("disease_kind", 0xd8),
 			("citizens", 0xdc),
 			("hud_icons", 0xf4),
@@ -230,7 +243,7 @@ mod original_offsets {
 			("record_version", 0x370),
 			("timer_count", 0x374),
 			("timer_vector", 0x378),
-			("ctpg", 0x388),
+			("plague", 0x388),
 			("extra_shields", 0x3b8),
 			("animation", 0x3bc),
 			("io", 0x0),
@@ -242,7 +255,7 @@ mod original_offsets {
 	#[test]
 	fn iditem() {
 		let expected: &[(&str, u32)] = &[("vtable", 0x0)];
-		check::<crate::id_list::IdItem>(0x4, expected);
+		check::<crate::trash_array::TrashItem>(0x4, expected);
 	}
 
 	#[test]
@@ -252,7 +265,7 @@ mod original_offsets {
 			("tile", 0x21),
 			("tip", 0x22),
 			("mood", 0x128),
-			("unknown_12c", 0x12c),
+			("head_variant", 0x12c),
 			("race_turn", 0x130),
 			("city_id", 0x134),
 			("index", 0x138),
@@ -267,14 +280,14 @@ mod original_offsets {
 	}
 
 	#[test]
-	fn triplelist() {
+	fn offer_list() {
 		let expected: &[(&str, u32)] = &[
 			("count", 0x4),
 			("head", 0x8),
 			("tail", 0xc),
 			("vtable", 0x0),
 		];
-		check::<crate::player::TripleList>(0x10, expected);
+		check::<crate::player::OfferList>(0x10, expected);
 	}
 
 	#[test]
@@ -294,12 +307,12 @@ mod original_offsets {
 		let expected: &[(&str, u32)] = &[
 			("owner", 0x1c),
 			("chance", 0x20),
-			("unknown_21", 0x21),
+			("chance_padding", 0x21),
 			("mission", 0x24),
 			("kind", 0x28),
 			("city", 0x2c),
 			("city_owner", 0x30),
-			("unknown_34", 0x34),
+			("reserved_mission_arg", 0x34),
 			("cost", 0x38),
 			("io", 0x0),
 		];
@@ -307,7 +320,7 @@ mod original_offsets {
 	}
 
 	#[test]
-	fn ring() {
+	fn tech_queue() {
 		let expected: &[(&str, u32)] = &[
 			("changed", 0x4),
 			("start", 0x8),
@@ -315,7 +328,7 @@ mod original_offsets {
 			("items", 0x10),
 			("vtable", 0x0),
 		];
-		check::<crate::player::Ring>(0x410, expected);
+		check::<crate::player::TechQueue>(0x410, expected);
 	}
 
 	#[test]
@@ -335,8 +348,8 @@ mod original_offsets {
 		let expected: &[(&str, u32)] = &[
 			("id", 0x1c),
 			("race", 0x20),
-			("unknown_24", 0x24),
-			("unknown_28", 0x28),
+			("power_rank", 0x24),
+			("power", 0x28),
 			("capital", 0x2c),
 			("difficulty", 0x30),
 			("government_timer", 0x34),
@@ -346,7 +359,7 @@ mod original_offsets {
 			("gold_key", 0x44),
 			("gold_rest", 0x48),
 			("score", 0x4c),
-			("unknown_50", 0x50),
+			("barbarian_attack_reported", 0x50),
 			("anarchy_turns", 0x9c),
 			("government", 0xa0),
 			("mobilized", 0xa4),
@@ -373,16 +386,16 @@ mod original_offsets {
 			("science_rate", 0x1a8),
 			("tax_rate", 0x1ac),
 			("relations", 0x1b0),
-			("unknown_b30", 0xb30),
-			("unknown_bb0", 0xbb0),
-			("unknown_c30", 0xc30),
-			("unknown_cb0", 0xcb0),
+			("contact_cooldown", 0xb30),
+			("war_peace_cooldown", 0xbb0),
+			("demand_budget", 0xc30),
+			("war_weariness_by_player", 0xcb0),
 			("at_war", 0xd30),
 			("embassy", 0xd50),
 			("spy", 0xd70),
-			("unknown_d90", 0xd90),
-			("unknown_db0", 0xdb0),
-			("unknown_e30", 0xe30),
+			("spy_planting_failed", 0xd90),
+			("intruder_threat", 0xdb0),
+			("gold_per_turn_paid", 0xe30),
 			("contact", 0xeb0),
 			("treaties", 0xf30),
 			("alliances", 0xfb0),
@@ -395,7 +408,7 @@ mod original_offsets {
 			("custom_noun", 0x115c),
 			("custom_adjective", 0x1184),
 			("custom_gender", 0x11ac),
-			("custom_198", 0x11b0),
+			("custom_leader_marker", 0x11b0),
 			("arrays_allocated", 0x11b4),
 			("destroyed_by", 0x11b5),
 			("score_parts", 0x11b8),
@@ -418,7 +431,7 @@ mod original_offsets {
 			("contact_kind", 0x1530),
 			("record_version", 0x15b0),
 			("cities_lost", 0x15b4),
-			("unknown_15b8", 0x15b8),
+			("victory_points_by_source", 0x15b8),
 			("capital_loss_turns", 0x15c8),
 			("capital_taker", 0x15cc),
 			("age_flags", 0x15d0),
@@ -433,48 +446,48 @@ mod original_offsets {
 			("units_ordered", 0x15f4),
 			("unit_weights", 0x15f8),
 			("spaceship_parts", 0x15fc),
-			("unknown_1600", 0x1600),
-			("unknown_1604", 0x1604),
-			("unknown_1608", 0x1608),
-			("unknown_160c", 0x160c),
+			("landmass_flags", 0x1600),
+			("exploration_flags", 0x1604),
+			("target_city_by_landmass", 0x1608),
+			("weakest_target_by_landmass", 0x160c),
 			("cities_on_landmass", 0x1610),
-			("unknown_1614", 0x1614),
+			("resource_trades", 0x1614),
 			("spare_resources", 0x1618),
-			("lists", 0x161c),
+			("active_deals", 0x161c),
 			("culture", 0x181c),
 			("diplomat_espionage", 0x1848),
 			("spy_espionage", 0x1884),
 			("research_goals", 0x18c0),
-			("hotseat_offers", 0x1cd0),
-			("lists_1ed0", 0x1ed0),
+			("hotseat_their_offers", 0x1cd0),
+			("hotseat_our_offers", 0x1ed0),
 			("hash", 0x20d0),
 			("io", 0x0),
 		];
-		check::<crate::player::Player>(0x20e4, expected);
+		check::<crate::player::Leader>(0x20e4, expected);
 	}
 
 	#[test]
 	fn plague() {
 		let expected: &[(&str, u32)] = &[
-			("unknown_1c", 0x1c),
+			("record_version", 0x1c),
 			("occurrences", 0x20),
-			("unknown_24", 0x24),
+			("reserved", 0x24),
 			("start", 0x28),
 			("checked", 0x98),
 			("io", 0x0),
 		];
-		check::<crate::game::Plague>(0x108, expected);
+		check::<crate::game::PlagueInfo>(0x108, expected);
 	}
 
 	#[test]
 	fn game() {
 		let expected: &[(&str, u32)] = &[
-			("save_nonce", 0x1c),
+			("save_id", 0x1c),
 			("preferences", 0x20),
 			("flags", 0x24),
 			("debug_bits", 0x28),
 			("difficulty", 0x2c),
-			("unknown_030", 0x30),
+			("reserved_header_word", 0x30),
 			("unit_count", 0x34),
 			("city_count", 0x38),
 			("colony_count", 0x3c),
@@ -484,51 +497,51 @@ mod original_offsets {
 			("winner", 0x4c),
 			("un_countdown", 0x50),
 			("turn", 0x54),
-			("unknown_058", 0x58),
+			("legacy_year", 0x58),
 			("random", 0x5c),
-			("unknown_060", 0x60),
+			("reserved_roster_word", 0x60),
 			("human_players", 0x64),
-			("player_bits", 0x68),
-			("races", 0x6c),
+			("active_players", 0x68),
+			("active_races", 0x6c),
 			("barbarian_tribes_in_use", 0x70),
 			("players_by_rank", 0xbc),
-			("unknown_13c", 0x13c),
+			("reserved_after_rankings", 0x13c),
 			("continent_count", 0x140),
 			("last_player", 0x144),
 			("airbase_count", 0x148),
 			("victory_location_count", 0x14c),
 			("radar_tower_count", 0x150),
 			("outpost_count", 0x154),
-			("unknown_158", 0x158),
+			("offline_mp_player", 0x158),
 			("is_pbem", 0x15c),
 			("password", 0x15d),
 			("time_limit", 0x264),
 			("victory_point_limit", 0x268),
 			("turn_limit", 0x26c),
-			("play_time", 0x270),
+			("elapsed_time_ms", 0x270),
 			("un_owner", 0x274),
 			("un_voted", 0x278),
 			("un_votes", 0x298),
 			("un_candidates", 0x318),
 			("un_accepted", 0x338),
 			("is_offline_mp", 0x339),
-			("unknown_33a", 0x33a),
+			("offline_mp_padding", 0x33a),
 			("record_version", 0x33c),
-			("unknown_340", 0x340),
+			("victory_conditions", 0x340),
 			("gold_for_capture", 0x36c),
 			("date", 0x370),
 			("plague", 0x3e0),
 			("aggression", 0x4e8),
-			("ticks_at_save", 0x4ec),
-			("per_continent", 0x4f0),
-			("per_tech_1", 0x4f4),
+			("elapsed_time_start_ms", 0x4ec),
+			("cities_per_continent", 0x4f0),
+			("players_with_tech", 0x4f4),
 			("wonder_cities", 0x4f8),
 			("wonders_built", 0x4fc),
-			("building_kinds", 0x500),
-			("building_kinds_often", 0x504),
-			("unit_type_kinds", 0x508),
-			("unit_type_kinds_often", 0x50c),
-			("tech_kinds", 0x510),
+			("building_governor_flags", 0x500),
+			("building_governor_flags_often", 0x504),
+			("unit_governor_flags", 0x508),
+			("unit_governor_flags_often", 0x50c),
+			("tech_governor_flags", 0x510),
 			("ai_patrol", 0x514),
 			("io", 0x0),
 		];
@@ -544,7 +557,7 @@ mod headers {
 	#[test]
 	fn small_records() {
 		check::<crate::city::CityOrder>(0x8, &[("type", 0x4)]);
-		check::<crate::random::Random>(0x4, &[("state", 0x0)]);
+		check::<crate::random::Civ3Random>(0x4, &[("state", 0x0)]);
 		check::<crate::unit_id_list::UnitIdList>(
 			0x10,
 			&[("count", 0x04), ("first", 0x08), ("last", 0x0c)],
@@ -565,10 +578,10 @@ mod headers {
 				("levels_to_build", 0xac),
 			],
 		);
-		check::<crate::tutorial::Tutorial>(
+		check::<crate::tutorial::Civ3Tutorial>(
 			0x2794,
 			&[
-				("on", 0x1c),
+				("active", 0x1c),
 				("city_lessons_given", 0x1d),
 				("given", 0x20),
 				("texts", 0x2784),
@@ -587,7 +600,7 @@ mod headers {
 				("move_unit", 0x44268 - 0x2268),
 				("move_time", 0x6a268 - 0x2268),
 				("moves_changed", 0x72268 - 0x2268),
-				("other", 0x7226c - 0x2268),
+				("bomber", 0x7226c - 0x2268),
 			],
 		);
 		check::<crate::net::meetings::MpMeetings>(0x8c, &[("kinds", 0x0c)]);
@@ -604,16 +617,16 @@ mod headers {
 				("their_offers", 0x24),
 			],
 		);
-		check::<crate::net::mp_player::Record>(
+		check::<crate::net::mp_player::PlayerData>(
 			crate::net::mp_player::SIZE,
 			&[
 				("name", 0x004),
 				("title", 0x414),
 				("gender", 0x518),
-				("unknown_51c", 0x51c),
+				("unused_text", 0x51c),
 				("slot", 0x620),
 				("ready", 0x624),
-				("unknown_628", 0x628),
+				("reserved", 0x628),
 				("civ", 0x62c),
 				("player", 0x630),
 				("kind", 0x634),
@@ -621,8 +634,8 @@ mod headers {
 			],
 		);
 		assert_eq!(
-			civ3_base::original_offset!(crate::net::mp_player::Record, "player")
-				- civ3_base::original_offset!(crate::net::mp_player::Record, "name"),
+			civ3_base::original_offset!(crate::net::mp_player::PlayerData, "player")
+				- civ3_base::original_offset!(crate::net::mp_player::PlayerData, "name"),
 			crate::net::mp_player::PLAYER_AT
 		);
 		check::<crate::net::message::MessageHead>(
@@ -630,15 +643,18 @@ mod headers {
 			&[
 				("kind", 0x04),
 				("to", 0x0c),
-				("to_id", 0x1c),
-				("due_step", 0x28),
+				("peer_id", 0x1c),
+				("receive_buffer_handle", 0x20),
+				("sender_context", 0x24),
+				("due_turn_slice", 0x28),
+				("turn_slice_elapsed_ms", 0x2c),
 			],
 		);
-		check::<crate::net::mp_object::MpObject>(
+		check::<crate::net::civ3_peer::Civ3Peer>(
 			0x7bfd4,
 			&[
-				("unknown_1c", 0x1c),
-				("step", 0x20),
+				("use_network_player_id", 0x1c),
+				("turn_slice", 0x20),
 				("clock", 0x24),
 				("game_type", 0x28),
 				("turn_timer", 0x2c),
@@ -647,17 +663,17 @@ mod headers {
 				("running", 0x38),
 				("turn_begun", 0x39),
 				("fought", 0x3a),
-				("go_replied", 0x3b),
+				("checked_in", 0x3b),
 				("draw_kept", 0x3bf),
 				("in_audience", 0x423),
 				("dropped", 0x424),
-				("go_replied_at", 0x430),
+				("checked_in_at", 0x430),
 				("draws", 0x1240),
 				("go_at", 0x2050),
-				("step_began", 0x2054),
-				("latency", 0x2058),
-				("latency_step", 0x205c),
-				("steps_since_reset", 0x2060),
+				("turn_slice_started_at", 0x2054),
+				("turn_slice_ms", 0x2058),
+				("last_metering_slice", 0x205c),
+				("turn_slices_since_reset", 0x2060),
 				("deferred_popup", 0x2064),
 				("deferred_args", 0x2068),
 				("clock_started", 0x2078),
@@ -667,16 +683,16 @@ mod headers {
 				("weighed_step", 0x2088),
 				("pauses", 0x208c),
 				("audience_wait", 0x209c),
-				("interval", 0x211c),
-				("elimination_step", 0x2120),
-				("end_turn_step", 0x2124),
-				("unknown_2128", 0x2128),
+				("turn_slices_between_faction_upkeep", 0x211c),
+				("elimination_slice", 0x2120),
+				("end_turn_slice", 0x2124),
+				("deferred_popup_checked", 0x2128),
 				("turn_done", 0x2129),
 				("player_marks", 0x2132),
 				("online_rand_noise", 0x213b),
 				("paused", 0x213d),
 				("resynching", 0x213e),
-				("unknown_213f", 0x213f),
+				("un_vote_prompt_pending", 0x213f),
 				("game_end_running", 0x2140),
 				("run_sent", 0x2141),
 				("battle_tiles", 0x2164),
@@ -692,12 +708,12 @@ mod headers {
 				("un_voted", 0x2228),
 				("un_candidates", 0x2248),
 				("animation_queues", crate::animation_queue::Queues::AT),
-				("meetings", crate::net::mp_object::MpObject::MEETINGS_AT),
+				("meetings", crate::net::civ3_peer::Civ3Peer::MEETINGS_AT),
 				(
 					"pending_deal",
-					crate::net::mp_object::MpObject::PENDING_DEAL_AT,
+					crate::net::civ3_peer::Civ3Peer::PENDING_DEAL_AT,
 				),
-				("city_flags", crate::net::mp_object::MpObject::CITY_FLAGS_AT),
+				("city_flags", crate::net::civ3_peer::Civ3Peer::CITY_FLAGS_AT),
 			],
 		);
 	}
@@ -757,8 +773,8 @@ mod blocks {
 			password: civ3_base::FixedString::from_text(b"pw"),
 			..Default::default()
 		};
-		game.unknown_340[10] = 7;
-		let range = civ3_base::saved!(crate::game::Game, "save_nonce", "unknown_340");
+		game.victory_conditions[10] = 7;
+		let range = civ3_base::saved!(crate::game::Game, "save_id", "victory_conditions");
 		assert_eq!((range.file_first, range.size()), (0x1c, 0x36c - 0x1c));
 		let mut payload = vec![0; range.size() as usize];
 		write_block(&game, &range, &mut payload);

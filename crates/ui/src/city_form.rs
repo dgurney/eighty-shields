@@ -6,40 +6,40 @@
 use civ3_base::{Fields, FixedString};
 use civ3_engine::animation::Animation;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_game::city::CityRef;
 use civ3_game::map::TileRef;
 use civ3_game::net::message::{MessageHead, MessageKind};
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::list_box::TaggedListBox;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::list_box::ClickOnlyListBox;
 use crate::scroll_bar::ScrollBar;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::CityProductionButton` (vtables city_production_button_vtable,
-/// 0x00665f20, and its surface's city_production_button_part_vtable,
+/// `ProdButton` (vtables production_button_vtable,
+/// 0x00665f20, and its surface's production_button_part_vtable,
 /// 0x00665f08): the city screen's production button, which draws the
 /// production's picture.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct CityProductionButton {
+pub struct ProductionButton {
 	#[hash(skip)]
-	pub button: Button,
+	pub button: FlatButton,
 }
 
-/// `civ3::CityList` (vtables city_list_vtable, 0x00665ef8, its form's
-/// city_list_form_vtable, 0x00665d88, its surface's
-/// city_list_surface_vtable, 0x00665d70, its list part's
-/// city_list_part_vtable, 0x00665d64): the city screen's tagged list box,
+/// `FCityWinListBox` (vtables city_window_list_box_vtable, 0x00665ef8, its form's
+/// city_window_list_box_form_vtable, 0x00665d88, its surface's
+/// city_window_list_box_surface_vtable, 0x00665d70, its list part's
+/// city_window_list_box_part_vtable, 0x00665d64): the city screen's tagged list box,
 /// its production queue's list.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct CityList {
+pub struct CityWindowListBox {
 	#[hash(skip)]
-	pub tagged_list_box: TaggedListBox,
+	pub tagged_list_box: ClickOnlyListBox,
 }
 
 /// `civ3::ProductionList` (vtables production_list_vtable, 0x00665d60,
@@ -50,34 +50,34 @@ pub struct CityList {
 #[save(none)]
 pub struct ProductionList {
 	#[hash(skip)]
-	pub city_list: CityList,
+	pub city_list: CityWindowListBox,
 }
 
-/// `civ3::ImprovementsList` (vtables improvements_list_vtable,
-/// 0x00665bb0, improvements_list_form_vtable, 0x00665a40,
-/// improvements_list_surface_vtable, 0x00665a2c,
-/// improvements_list_part_vtable, 0x00665a20): the list of the city's
+/// `ImprovementList` (vtables improvement_list_vtable,
+/// 0x00665bb0, improvement_list_form_vtable, 0x00665a40,
+/// improvement_list_surface_vtable, 0x00665a2c,
+/// improvement_list_part_vtable, 0x00665a20): the list of the city's
 /// improvements.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct ImprovementsList {
+pub struct ImprovementList {
 	#[hash(skip)]
-	pub city_list: CityList,
+	pub city_list: CityWindowListBox,
 }
 
-/// `civ3::CityForm` (constructor 0x00416170; vtables city_form_vtable,
-/// 0x006658b0, and its surface's city_form_surface_vtable, 0x00665898),
+/// `CityManagementWin` (constructor 0x00416170; vtables city_management_window_vtable,
+/// 0x006658b0, and its surface's city_management_window_surface_vtable, 0x00665898),
 /// 0x9a08 bytes: a form, its controls and their art, its three lists and
 /// the production queue's window. Its sprites that something draws or
 /// points to are entries of the engine's sprites (`Held`); those that only
 /// its constructor and destructor touch are values.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct CityForm {
+pub struct CityManagementWindow {
 	/// The form, whose window's map of regions (Window::regions) is the
 	/// screen's map of the mouse's regions.
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, the paths of the pictures of `City Screen` and of
 	/// Text\labels.txt (the 18th) as it read them last, whose art it reads
 	/// anew where the scenario resolves another (C3X's
@@ -85,7 +85,7 @@ pub struct CityForm {
 	pub paths: [FixedString<0x104>; 20],
 	/// 0x19c4, set at the end of its start-up and cleared by its
 	/// constructor; no code of the exe reads it.
-	pub unknown_19c4: u8,
+	pub started_up: u8,
 	/// 0x19c5, the production list's being shown
 	pub list_shown: u8,
 	pub pad0: [u8; 0x19cc - 0x19c6],
@@ -94,7 +94,7 @@ pub struct CityForm {
 	/// 0x19cd, set while it shows a city
 	pub is_open: u8,
 	/// 0x19ce, Shift held as an order of the production list was chosen
-	/// (city_form_production_choose, 0x0041bee0): the order goes into the
+	/// (city_management_production_choose, 0x0041bee0): the order goes into the
 	/// queue at its chosen row instead of being the city's.
 	pub adding_to_queue: u8,
 	/// 0x19cf, the map's yields drawn over (a citizen's tile highlighted, or
@@ -103,7 +103,7 @@ pub struct CityForm {
 	pub yields_dirty: u8,
 	/// 0x19d0, cleared as it opens and as a unit's tip is hidden; no code of
 	/// the exe sets it to anything else or reads it.
-	pub unknown_19d0: i32,
+	pub unused_tooltip_state: i32,
 	/// 0x19d4, the era of the shown city's owner (the screen player's
 	/// without a city) and its civilization's culture group, as the
 	/// improvements' art's load (0x00425300) finds them, and those whose
@@ -118,42 +118,42 @@ pub struct CityForm {
 	/// 0x19e4, the opener's second argument [guess: what opened it]
 	pub opener: i32,
 	/// 0x19e8, the tile of the city's area the mouse is over
-	/// (CityForm::hover_at, 0x004205b0), whose worker's head it highlights;
+	/// (CityManagementWindow::mouse_over_working_tile, 0x004205b0), whose worker's head it highlights;
 	/// cleared as it opens.
 	#[hash(skip)]
 	pub hover_tile: Option<TileRef>,
 	/// 0x19ec, the city it shows
 	#[hash(skip)]
 	pub city: Option<CityRef>,
-	/// 0x19f0, its buttons, whose ids (Control::id) the button handler
-	/// tells apart (CityForm's button ids): the production's of a class of
+	/// 0x19f0, its buttons, whose ids (BaseButton::id) the button handler
+	/// tells apart (CityManagementWindow's button ids): the production's of a class of
 	/// its own, which draws the production's picture.
 	#[hash(skip)]
-	pub production_button: Embedded<CityProductionButton>,
+	pub production_button: Embedded<ProductionButton>,
 	/// 0x20c4
 	#[hash(skip)]
-	pub city_view_button: Embedded<Button>,
+	pub city_view_button: Embedded<FlatButton>,
 	/// 0x2798
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x2e6c
 	#[hash(skip)]
-	pub next_button: Embedded<Button>,
+	pub next_button: Embedded<FlatButton>,
 	/// 0x3540
 	#[hash(skip)]
-	pub previous_button: Embedded<Button>,
+	pub previous_button: Embedded<FlatButton>,
 	/// 0x3c14
 	#[hash(skip)]
-	pub hurry_button: Embedded<Button>,
+	pub hurry_button: Embedded<FlatButton>,
 	/// 0x42e8
 	#[hash(skip)]
-	pub draft_button: Embedded<Button>,
+	pub draft_button: Embedded<FlatButton>,
 	/// 0x49bc
 	#[hash(skip)]
-	pub governor_button: Embedded<Button>,
+	pub governor_button: Embedded<FlatButton>,
 	/// 0x5090, the strategic resources', past 8 of them
 	#[hash(skip)]
-	pub resources_button: Embedded<Button>,
+	pub resources_button: Embedded<FlatButton>,
 	/// 0x5764, cut from City Screen\background.pcx; its size places the
 	/// screen's parts around the screen's middle.
 	#[hash(skip)]
@@ -175,8 +175,8 @@ pub struct CityForm {
 	pub citizens_head: Held<Sprite>,
 	/// 0x59cc, a surface that only its constructor and destructor touch
 	#[hash(skip)]
-	pub surface_59cc: Surface,
-	/// 0x5c84, the icons, 25 in a row of City Screen\icons.pcx (CityForm's
+	pub surface_59cc: Buffer,
+	/// 0x5c84, the icons, 25 in a row of City Screen\icons.pcx (CityManagementWindow's
 	/// icons)
 	#[hash(skip)]
 	pub icons: [Held<Sprite>; 25],
@@ -224,8 +224,8 @@ pub struct CityForm {
 	pub queue_bar: Held<Sprite>,
 	/// 0x6548, arrays of sprites of the heap (new[]), which the art's loads
 	/// delete and make anew: the improvements' icons, a building each
-	/// (CityForm::load_improvement_art, of its owner's era and culture),
-	/// small and large, and the luxuries' icons (CityForm::load_art), cells
+	/// (CityManagementWindow::check_and_reload_icons, of its owner's era and culture),
+	/// small and large, and the luxuries' icons (CityManagementWindow::load_resources), cells
 	/// of 22 pixels. Each sprite is an entry of the engine's sprites.
 	#[hash(skip)]
 	pub improvement_icons_small: Option<Vec<SpriteRef>>,
@@ -250,7 +250,7 @@ pub struct CityForm {
 	/// the waste and the net shields, its halves)
 	pub shields_box: [i32; 4],
 	/// 0x66dc, of no height, which only its start-up writes
-	pub unknown_66dc: [i32; 4],
+	pub zero_height_box: [i32; 4],
 	/// 0x66ec
 	pub surplus_box: [i32; 4],
 	/// 0x66fc
@@ -276,7 +276,7 @@ pub struct CityForm {
 	/// 0x678c
 	pub city_view_box: [i32; 4],
 	/// 0x679c, which no code of the exe reads or writes
-	pub unknown_679c: [i32; 4],
+	pub unused_button_box: [i32; 4],
 	/// 0x67ac
 	pub close_box: [i32; 4],
 	/// 0x67bc
@@ -291,13 +291,10 @@ pub struct CityForm {
 	pub resources_box: [i32; 4],
 	/// 0x680c
 	pub hurry_box: [i32; 4],
-	/// 0x681c, the improvements' (their heading), two only its start-up
-	/// writes, the culture's, the units' in the city, the pollution's,
-	/// three more only its start-up writes, the production queue's
-	/// window's (which its start-up makes it at) and the map's
+	/// 0x681c, the improvements and their heading
 	pub improvements_box: [i32; 4],
-	/// 0x682c
-	pub unknown_682c: [i32; 4],
+	/// 0x682c, spans the luxuries column. Its bottom is above its top in the original.
+	pub luxuries_column_box: [i32; 4],
 	/// 0x683c
 	pub culture_box: [i32; 4],
 	/// 0x684c
@@ -305,11 +302,11 @@ pub struct CityForm {
 	/// 0x685c
 	pub pollution_box: [i32; 4],
 	/// 0x686c
-	pub unknown_686c: [i32; 4],
+	pub lower_panel_box: [i32; 4],
 	/// 0x687c
-	pub unknown_687c: [i32; 4],
+	pub bottom_fade_bar_box: [i32; 4],
 	/// 0x688c
-	pub unknown_688c: [i32; 4],
+	pub top_fade_bar_box: [i32; 4],
 	/// 0x689c
 	pub queue_window_box: [i32; 4],
 	/// 0x68ac
@@ -324,13 +321,13 @@ pub struct CityForm {
 	pub production_list: Embedded<ProductionList>,
 	/// 0x8364
 	#[hash(skip)]
-	pub queue_list: Embedded<CityList>,
+	pub queue_list: Embedded<CityWindowListBox>,
 	/// 0x8a4c
 	#[hash(skip)]
-	pub improvements_list: Embedded<ImprovementsList>,
+	pub improvements_list: Embedded<ImprovementList>,
 	/// 0x9134, the production queue's
 	#[hash(skip)]
-	pub queue_window: Embedded<Form>,
+	pub queue_window: Embedded<GraphicWindow>,
 	pub pad2: [u8; 0x96ac - 0x96a8],
 	/// 0x96ac, the units in the city: the first of their rows shown
 	/// (cleared as it opens, scrolled by the wheel and the scroll bar), and
@@ -362,7 +359,7 @@ pub struct CityForm {
 	#[hash(skip)]
 	pub unit_animation: Held<Animation>,
 	/// 0x9850, Text\labels.txt's lines (blocks of the heap): the screen's
-	/// labels (CityForm's labels), the city's name's, the culture's, the
+	/// labels (CityManagementWindow's labels), the city's name's, the culture's, the
 	/// queue's and the garrison's sections, and a copy of a line
 	#[hash(skip)]
 	pub section_labels: [Option<Vec<u8>>; 19],
@@ -384,17 +381,17 @@ pub struct CityForm {
 	pub pad5: [u8; 0x99d8 - 0x98d4],
 	/// 0x99d8, -1 as the mouse's cursor is put back; no code of the exe
 	/// reads it
-	pub unknown_99d8: i32,
+	pub unused_hover_index: i32,
 	/// 0x99dc, City Screen\queuebase.pcx
 	#[hash(skip)]
 	pub queue_base: Held<Sprite>,
 }
 
-impl CityForm {
+impl CityManagementWindow {
 	pub const SIZE: u32 = 0x9a08;
 
-	// CityForm::Path: the pictures that `paths` keeps the paths of, by
-	// their index there (CityForm::load_art): City Screen's icons42,
+	// CityManagementWindow::Path: the pictures that `paths` keeps the paths of, by
+	// their index there (CityManagementWindow::load_resources): City Screen's icons42,
 	// background, draft, bottom bar and its alpha, top bar and its alpha,
 	// govern, hurry, icons, luxuries, PopHead, buttons, prod, queue bar,
 	// queuebase and queue box, Text\labels.txt, and xandview twice: for the
@@ -421,7 +418,7 @@ impl CityForm {
 	pub const XANDVIEW_PATH: usize = 18;
 	pub const RESOURCES_PATH: usize = 19;
 
-	// CityForm::Icon: its icons (`icons`), by what the screen draws them
+	// CityManagementWindow::Icon: its icons (`icons`), by what the screen draws them
 	// for: the sign of the science's row, the commerce, the corruption, the
 	// shields, the food of the surplus and the food eaten, the stocks'
 	// empty shields and food and the food a starving city loses, the
@@ -439,8 +436,8 @@ impl CityForm {
 	pub const LUXURY_ICON: usize = 12;
 	pub const TAX_ICON: usize = 24;
 
-	// CityForm::ButtonId: the buttons' ids, which the button handler
-	// (CityForm::button) is told.
+	// CityManagementWindow::ButtonId: the buttons' ids, which the button handler
+	// (CityManagementWindow::button) is told.
 	pub const PRODUCTION_ID: i32 = 0x21e;
 	pub const CITY_VIEW_ID: i32 = 0x21f;
 	pub const CLOSE_ID: i32 = 0x221;
@@ -451,7 +448,7 @@ impl CityForm {
 	pub const GOVERNOR_ID: i32 = 0x226;
 	pub const RESOURCES_ID: i32 = 0x227;
 
-	// CityForm::Label: its section's labels (`section_labels`) that the
+	// CityManagementWindow::Label: its section's labels (`section_labels`) that the
 	// code reads by their place: the strategic resources' popup's title,
 	// the luxuries' heading, and the texts of the production's turns,
 	// before the count and after it for one turn and for more.
@@ -479,9 +476,9 @@ impl CityForm {
 	/// Where the food is just enough.
 	pub const STAGNANT_LABEL: usize = 18;
 
-	// CityForm::Slot: the vtable's slots of its own that the hand-written
+	// CityManagementWindow::Slot: the vtable's slots of its own that the hand-written
 	// code calls (the window's are Window::Slot): the change of the units'
-	// scroll bar (CityForm::units_scroll, with its id and position).
+	// scroll bar (CityManagementWindow::units_scroll, with its id and position).
 	pub const SCROLL_UNITS_SLOT: u32 = 0xe8;
 
 	/// Its sprites, which are entries of the engine's sprites, made with it
@@ -521,20 +518,20 @@ fn held_sprites<const N: usize>(es: &mut EngineState) -> [Held<Sprite>; N] {
 	std::array::from_fn(|_| held_sprite(es))
 }
 
-impl WindowClass for CityForm {
-	const CLASS: ClassId = ClassId::CityForm;
+impl WindowClass for CityManagementWindow {
+	const CLASS: ClassId = ClassId::CityManagementWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			paths: std::array::from_fn(|_| FixedString::new()),
-			unknown_19c4: 0,
+			started_up: 0,
 			list_shown: 0,
 			pad0: [0; 0x19cc - 0x19c6],
 			queue_shown: 0,
 			is_open: 0,
 			adding_to_queue: 0,
 			yields_dirty: 0,
-			unknown_19d0: 0,
+			unused_tooltip_state: 0,
 			era: 0,
 			art_era: 0,
 			culture_group: 0,
@@ -542,22 +539,22 @@ impl WindowClass for CityForm {
 			opener: 0,
 			hover_tile: None,
 			city: None,
-			production_button: windows.make::<CityProductionButton>(es),
-			city_view_button: windows.make::<Button>(es),
-			close_button: windows.make::<Button>(es),
-			next_button: windows.make::<Button>(es),
-			previous_button: windows.make::<Button>(es),
-			hurry_button: windows.make::<Button>(es),
-			draft_button: windows.make::<Button>(es),
-			governor_button: windows.make::<Button>(es),
-			resources_button: windows.make::<Button>(es),
+			production_button: windows.make::<ProductionButton>(es),
+			city_view_button: windows.make::<FlatButton>(es),
+			close_button: windows.make::<FlatButton>(es),
+			next_button: windows.make::<FlatButton>(es),
+			previous_button: windows.make::<FlatButton>(es),
+			hurry_button: windows.make::<FlatButton>(es),
+			draft_button: windows.make::<FlatButton>(es),
+			governor_button: windows.make::<FlatButton>(es),
+			resources_button: windows.make::<FlatButton>(es),
 			background: held_sprite(es),
 			hurry_pictures: held_sprites(es),
 			governor_pictures: held_sprites(es),
 			draft_pictures: held_sprites(es),
 			production_pictures: held_sprites(es),
 			citizens_head: held_sprite(es),
-			surface_59cc: Surface::default(),
+			surface_59cc: Buffer::default(),
 			icons: held_sprites(es),
 			large_icons: held_sprites(es),
 			sprite_6180: Sprite::default(),
@@ -580,7 +577,7 @@ impl WindowClass for CityForm {
 			sprite_6690: Sprite::default(),
 			citizens_box: [0; 4],
 			shields_box: [0; 4],
-			unknown_66dc: [0; 4],
+			zero_height_box: [0; 4],
 			surplus_box: [0; 4],
 			eaten_box: [0; 4],
 			commerce_box: [0; 4],
@@ -592,7 +589,7 @@ impl WindowClass for CityForm {
 			shields_stock_box: [0; 4],
 			production_box: [0; 4],
 			city_view_box: [0; 4],
-			unknown_679c: [0; 4],
+			unused_button_box: [0; 4],
 			close_box: [0; 4],
 			previous_box: [0; 4],
 			next_box: [0; 4],
@@ -601,20 +598,20 @@ impl WindowClass for CityForm {
 			resources_box: [0; 4],
 			hurry_box: [0; 4],
 			improvements_box: [0; 4],
-			unknown_682c: [0; 4],
+			luxuries_column_box: [0; 4],
 			culture_box: [0; 4],
 			units_box: [0; 4],
 			pollution_box: [0; 4],
-			unknown_686c: [0; 4],
-			unknown_687c: [0; 4],
-			unknown_688c: [0; 4],
+			lower_panel_box: [0; 4],
+			bottom_fade_bar_box: [0; 4],
+			top_fade_bar_box: [0; 4],
 			queue_window_box: [0; 4],
 			map_box: [0; 4],
 			units_scroll_bar: windows.make::<ScrollBar>(es),
 			production_list: windows.make::<ProductionList>(es),
-			queue_list: windows.make::<CityList>(es),
-			improvements_list: windows.make::<ImprovementsList>(es),
-			queue_window: windows.make::<Form>(es),
+			queue_list: windows.make::<CityWindowListBox>(es),
+			improvements_list: windows.make::<ImprovementList>(es),
+			queue_window: windows.make::<GraphicWindow>(es),
 			pad2: [0; 0x96ac - 0x96a8],
 			first_unit_row: 0,
 			units_rows: 0,
@@ -634,7 +631,7 @@ impl WindowClass for CityForm {
 			garrison_texts: Default::default(),
 			line_copy: None,
 			pad5: [0; 0x99d8 - 0x98d4],
-			unknown_99d8: 0,
+			unused_hover_index: 0,
 			queue_base: held_sprite(es),
 		}
 	}
@@ -675,11 +672,11 @@ impl WindowClass for CityForm {
 	}
 }
 
-impl WindowClass for CityProductionButton {
-	const CLASS: ClassId = ClassId::CityProductionButton;
+impl WindowClass for ProductionButton {
+	const CLASS: ClassId = ClassId::ProductionButton;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			button: Button::zeroed(windows, es),
+			button: FlatButton::zeroed(windows, es),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
@@ -690,11 +687,11 @@ impl WindowClass for CityProductionButton {
 	}
 }
 
-impl WindowClass for CityList {
-	const CLASS: ClassId = ClassId::CityList;
+impl WindowClass for CityWindowListBox {
+	const CLASS: ClassId = ClassId::CityWindowListBox;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			tagged_list_box: TaggedListBox::zeroed(windows, es),
+			tagged_list_box: ClickOnlyListBox::zeroed(windows, es),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
@@ -705,11 +702,11 @@ impl WindowClass for CityList {
 	}
 }
 
-impl WindowClass for ImprovementsList {
-	const CLASS: ClassId = ClassId::ImprovementsList;
+impl WindowClass for ImprovementList {
+	const CLASS: ClassId = ClassId::ImprovementList;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			city_list: CityList::zeroed(windows, es),
+			city_list: CityWindowListBox::zeroed(windows, es),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
@@ -724,7 +721,7 @@ impl WindowClass for ProductionList {
 	const CLASS: ClassId = ClassId::ProductionList;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			city_list: CityList::zeroed(windows, es),
+			city_list: CityWindowListBox::zeroed(windows, es),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
@@ -750,7 +747,7 @@ pub struct MpWorkTile {
 }
 
 impl MpWorkTile {
-	pub const KIND: MessageKind = MessageKind::WorkTile;
+	pub const KIND: MessageKind = MessageKind::CityMinimapClicked;
 }
 
 /// `civ3::MpSellImprovement`: an improvement sold.
@@ -768,7 +765,7 @@ pub struct MpSellImprovement {
 }
 
 impl MpSellImprovement {
-	pub const KIND: MessageKind = MessageKind::SellImprovement;
+	pub const KIND: MessageKind = MessageKind::ScrapImprovement;
 }
 
 /// `civ3::MpClearQueue`: the queue emptied.
@@ -781,7 +778,7 @@ pub struct MpClearQueue {
 }
 
 impl MpClearQueue {
-	pub const KIND: MessageKind = MessageKind::ClearQueue;
+	pub const KIND: MessageKind = MessageKind::DeleteQueueAll;
 }
 
 /// `civ3::LuxuryEntry`: a luxury the city screen draws.
@@ -801,7 +798,7 @@ pub struct LuxuryEntry {
 pub type LuxuryList = Vec<LuxuryEntry>;
 
 /// `civ3::ui::CityProductionText`: the production's two lines, which
-/// `CityForm::print_production` writes.
+/// `CityManagementWindow::make_production_button_label` writes.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 pub struct CityProductionText {

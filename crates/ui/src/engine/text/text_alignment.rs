@@ -3,8 +3,8 @@
 //! window system passes one).
 
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
-use civ3_engine::pcx::Surface;
+use civ3_engine::drawing::FontRef;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::UiRect;
 
 use crate::engine::form::SurfaceAt;
@@ -49,7 +49,7 @@ pub fn text_scan_dropdown_boundary(text: &[u8], at: usize, left: &mut u32) -> us
 }
 
 /// The surface's first font, the engine's default where it has none.
-pub(crate) fn primary_font(cx: &mut UiCx<'_>, surface: SurfaceAt) -> DrawingFontRef {
+pub(crate) fn primary_font(cx: &mut UiCx<'_>, surface: SurfaceAt) -> FontRef {
 	let default = cx.es.default_font;
 	let fonts = &mut surface.get(cx).fonts;
 	if fonts[0].is_none() {
@@ -71,7 +71,7 @@ pub(crate) fn text_count(text: &[u8], requested: i32) -> i32 {
 
 /// A font's line: its baseline and extra height, or its own line height
 /// where its extra height is negative.
-pub(crate) fn font_line_height(cx: &UiCx<'_>, font: DrawingFontRef) -> i32 {
+pub(crate) fn font_line_height(cx: &UiCx<'_>, font: FontRef) -> i32 {
 	let font = &cx.es.fonts[font];
 	if font.extra_height >= 0 {
 		(font.baseline_height as u32).wrapping_add(font.extra_height as u32) as i32
@@ -107,7 +107,7 @@ fn aligned(
 		return x;
 	}
 	if alignment != Align::Left {
-		let measured = Surface::text_width_n(cx, surface, text, count as u32) as i32;
+		let measured = Buffer::text_width_n(cx, surface, text, count as u32) as i32;
 		match alignment {
 			Align::Centered => x = x.wrapping_sub((measured >> 1) as u32),
 			Align::CenteredInWidth => {
@@ -118,7 +118,7 @@ fn aligned(
 			Align::Left => {}
 		}
 	}
-	Surface::render_text_run(cx, surface, text, x as i32, y as i32, count)
+	Buffer::render_text_run(cx, surface, text, x as i32, y as i32, count)
 }
 
 fn aligned_in_rect(
@@ -138,18 +138,18 @@ fn aligned_in_rect(
 		return 0;
 	}
 	let x = if right {
-		(rect.right as u32).wrapping_sub(Surface::text_width_n(cx, surface, text, count as u32))
+		(rect.right as u32).wrapping_sub(Buffer::text_width_n(cx, surface, text, count as u32))
 	} else {
 		rect.left as u32
 	};
-	let height = Surface::baseline_height(cx, surface) as i32;
+	let height = Buffer::baseline_height(cx, surface) as i32;
 	let y = (rect.top as u32).wrapping_add(
 		((rect.bottom as u32)
 			.wrapping_sub(rect.top as u32)
 			.wrapping_sub(height as u32) as i32
 			/ 2) as u32,
 	);
-	Surface::render_text_run(cx, surface, text, x as i32, y as i32, count)
+	Buffer::render_text_run(cx, surface, text, x as i32, y as i32, count)
 }
 
 /// The surface's first three fonts set to `font` alone (where it has a jgl
@@ -157,10 +157,10 @@ fn aligned_in_rect(
 fn with_font<T>(
 	cx: &mut UiCx<'_>,
 	surface: SurfaceAt,
-	font: Option<DrawingFontRef>,
+	font: Option<FontRef>,
 	draw: impl FnOnce(&mut UiCx<'_>) -> T,
 ) -> T {
-	let previous: [Option<DrawingFontRef>; 3] = {
+	let previous: [Option<FontRef>; 3] = {
 		let fonts = &surface.get(cx).fonts;
 		[fonts[0], fonts[1], fonts[2]]
 	};
@@ -249,7 +249,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_at(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -258,7 +258,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_left_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 		length: i32,
@@ -266,7 +266,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_centered_in(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -276,7 +276,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 		length: i32,
@@ -285,7 +285,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_area_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -296,7 +296,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_centered_at_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -305,7 +305,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_right_width_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -315,7 +315,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_right_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -324,7 +324,7 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_right_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 		length: i32,
@@ -332,14 +332,14 @@ pub trait SurfaceTextAlignment {
 	fn draw_wrapped_text_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 	) -> u32;
 	fn draw_text_lines(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: i32,
 		y: i32,
@@ -348,13 +348,13 @@ pub trait SurfaceTextAlignment {
 	fn draw_text_fit_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 	) -> u32;
 }
 
-impl SurfaceTextAlignment for Surface {
+impl SurfaceTextAlignment for Buffer {
 	fn baseline_height(cx: &mut UiCx<'_>, surface: SurfaceAt) -> u32 {
 		let font = primary_font(cx, surface);
 		cx.es.fonts[font].baseline_height as u32
@@ -445,32 +445,32 @@ impl SurfaceTextAlignment for Surface {
 	fn draw_text_at(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text(cx, surface, text, x, y, length)
+			Buffer::draw_text(cx, surface, text, x, y, length)
 		})
 	}
 	fn draw_text_left_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_left_in_rect(cx, surface, text, rect, length)
+			Buffer::draw_text_left_in_rect(cx, surface, text, rect, length)
 		})
 	}
 	fn draw_text_centered_in(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -478,25 +478,25 @@ impl SurfaceTextAlignment for Surface {
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_centered(cx, surface, text, x, y, width, length)
+			Buffer::draw_text_centered(cx, surface, text, x, y, width, length)
 		})
 	}
 	fn draw_text_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_in_rect(cx, surface, text, rect, length)
+			Buffer::draw_text_in_rect(cx, surface, text, rect, length)
 		})
 	}
 	fn draw_text_area_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -505,26 +505,26 @@ impl SurfaceTextAlignment for Surface {
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_in(cx, surface, text, x, y, width, height, length)
+			Buffer::draw_text_in(cx, surface, text, x, y, width, height, length)
 		})
 	}
 	fn draw_text_centered_at_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_centered_at(cx, surface, text, x, y, length)
+			Buffer::draw_text_centered_at(cx, surface, text, x, y, length)
 		})
 	}
 	fn draw_text_right_width_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
@@ -532,67 +532,67 @@ impl SurfaceTextAlignment for Surface {
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_right_in_width(cx, surface, text, x, y, width, length)
+			Buffer::draw_text_right_in_width(cx, surface, text, x, y, width, length)
 		})
 	}
 	fn draw_text_right_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: u32,
 		y: u32,
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_right(cx, surface, text, x, y, length)
+			Buffer::draw_text_right(cx, surface, text, x, y, length)
 		})
 	}
 	fn draw_text_right_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 		length: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_right_in_rect(cx, surface, text, rect, length)
+			Buffer::draw_text_right_in_rect(cx, surface, text, rect, length)
 		})
 	}
 	fn draw_wrapped_text_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_wrapped_text(cx, surface, Some(text), rect, None, None)
+			Buffer::draw_wrapped_text(cx, surface, Some(text), rect, None, None)
 		})
 	}
 	fn draw_text_lines(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		x: i32,
 		y: i32,
 		width: i32,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_fit(cx, surface, Some(text), x, y, width)
+			Buffer::draw_text_fit(cx, surface, Some(text), x, y, width)
 		})
 	}
 	fn draw_text_fit_rect_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
-		font: Option<DrawingFontRef>,
+		font: Option<FontRef>,
 		text: &[u8],
 		rect: &mut UiRect,
 	) -> u32 {
 		with_font(cx, surface, font, |cx| {
-			Surface::draw_text_fit_in_rect(cx, surface, Some(text), rect)
+			Buffer::draw_text_fit_in_rect(cx, surface, Some(text), rect)
 		})
 	}
 }

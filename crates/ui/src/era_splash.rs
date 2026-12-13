@@ -5,9 +5,9 @@ use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::radio_list::RadioList;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::radio_list::RadioButton;
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
 /// `civ3::EraSplash` (vtable era_splash_vtable, 0x0066c418; its surface's
@@ -17,7 +17,7 @@ use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 #[save(none)]
 pub struct EraSplash {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574, the next era's picture, a sprite of the heap, or null
 	#[hash(skip)]
 	pub next_picture: Option<SpriteRef>,
@@ -38,13 +38,13 @@ pub struct EraSplash {
 	pub alpha: F32,
 	/// 0x694
 	#[hash(skip)]
-	pub choices: Embedded<RadioList>,
+	pub choices: Embedded<RadioButton>,
 	/// 0xd30
 	#[hash(skip)]
-	pub ok: Embedded<Button>,
+	pub ok: Embedded<FlatButton>,
 	/// 0x1404
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 }
 
 impl EraSplash {
@@ -57,10 +57,10 @@ impl EraSplash {
 impl WindowClass for EraSplash {
 	const CLASS: ClassId = ClassId::EraSplash;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let choices = windows.make::<RadioList>(es);
-		let ok = windows.make::<Button>(es);
-		let close_button = windows.make::<Button>(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let choices = windows.make::<RadioButton>(es);
+		let ok = windows.make::<FlatButton>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		Self {
 			form,
 			next_picture: None,

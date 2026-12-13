@@ -10,20 +10,21 @@
 //! `CIV3R_MP_TEXT` optionally writes the generated text to a file.
 
 use civ3_core::hash::{FNV_BASIS, fnv1a64};
-use civ3_engine::drawing::DrawingFontTable;
-use civ3_engine::pcx::{SurfaceOwner, with_surface_pixels};
+use civ3_engine::drawing::FontFamily;
+use civ3_engine::pcx::{BufferOwner, with_surface_pixels};
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::net::mp_player::{self, Record};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_game::net::mp_player::{self, PlayerData};
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::engine::form::SurfaceAt;
-use crate::gamespy_connecting::GamespyConnecting;
-use crate::main_screen::MainScreen;
-use crate::mp_filters::MpFilters;
-use crate::mp_joining::MpJoining;
-use crate::mp_lobby::{MpGame, MpLobby};
-use crate::mp_setup_screen::MpSession;
-use crate::mp_waiting::MpWaiting;
+use crate::gamespy_connecting::GameSpyWindow;
+use crate::main_screen::Console;
+use crate::mp_filters::FiltersWindow;
+use crate::mp_joining::ConnectionWindow;
+use crate::mp_lobby::{MpGame, NetLobbyWindow};
+use crate::mp_setup_screen::NetSetupWindow;
+use crate::mp_waiting::LinkLossWindow;
+use crate::net::mp_setup;
 use crate::state::{InterfaceState, UiCx};
 
 /// The committed save `file` loaded as the rules harness loads it, in a scratch
@@ -82,9 +83,9 @@ fn game(g: i32) -> MpGame {
 }
 
 fn filters(cx: &mut UiCx<'_>, out: &mut String) {
-	let id = cx.ui.mp_lobby.id;
+	let id = cx.ui.net_lobby.id;
 	for c in 0..256i32 {
-		let l = cx.ui.windows.part_mut::<MpLobby>(id);
+		let l = cx.ui.windows.part_mut::<NetLobbyWindow>(id);
 		l.rules_filters = ((c * 37) & 0x7f) as u32;
 		l.type_filters = (c & 7) as u32;
 		l.state_filters = ((c >> 3) & 7) as u32;
@@ -92,7 +93,7 @@ fn filters(cx: &mut UiCx<'_>, out: &mut String) {
 		l.ping_filter = c % 3;
 		let mut text = format!("f {c} ");
 		for g in 0..48 {
-			let filtered = MpLobby::filtered(cx, id, &game(g));
+			let filtered = NetLobbyWindow::filtered(cx, id, &game(g));
 			text.push(char::from(b'0' + u8::from(filtered)));
 		}
 		line(out, text);
@@ -100,10 +101,10 @@ fn filters(cx: &mut UiCx<'_>, out: &mut String) {
 }
 
 fn sort(cx: &mut UiCx<'_>, out: &mut String) {
-	let id = cx.ui.mp_lobby.id;
+	let id = cx.ui.net_lobby.id;
 	for column in 0..6 {
 		for ascending in 0..2 {
-			let l = cx.ui.windows.part_mut::<MpLobby>(id);
+			let l = cx.ui.windows.part_mut::<NetLobbyWindow>(id);
 			for game in l.games.iter_mut() {
 				game.reset();
 			}
@@ -114,9 +115,16 @@ fn sort(cx: &mut UiCx<'_>, out: &mut String) {
 			}
 			l.sort_column = column;
 			l.ascending = ascending;
-			MpLobby::sort(cx, id);
+			NetLobbyWindow::sort(cx, id);
 			let mut text = format!("s {column} {ascending}");
-			for game in cx.ui.windows.part::<MpLobby>(id).games.iter().take(32) {
+			for game in cx
+				.ui
+				.windows
+				.part::<NetLobbyWindow>(id)
+				.games
+				.iter()
+				.take(32)
+			{
 				text += &format!(
 					" {}/{}",
 					String::from_utf8_lossy(game.name.view()),
@@ -133,7 +141,7 @@ fn sort(cx: &mut UiCx<'_>, out: &mut String) {
 fn digest(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 	let jgl = SurfaceAt::Form(id)
 		.get(cx)
-		.jgl_surface
+		.jgl_buffer
 		.expect("the form's surface");
 	let pitch = 2 * cx.es.jgl_state.surfaces[jgl].pitch() as usize;
 	with_surface_pixels(&mut cx.es.jgl_state, jgl, |pixels| {
@@ -175,27 +183,27 @@ fn shot(
 	line(out, format!("d {name} {digest:016x}"));
 }
 
-fn record<'a>(cx: &'a mut UiCx<'_>, k: u32) -> &'a mut Record {
+fn record<'a>(cx: &'a mut UiCx<'_>, k: u32) -> &'a mut PlayerData {
 	cx.ui.net.record_mut(k)
 }
 
-fn test_fonts(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> DrawingFontTable {
+fn test_fonts(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> FontFamily {
 	std::fs::write(conquests.join("ahem.ttf"), font_test_data::AHEM).unwrap();
-	let mut ahem = DrawingFontTable::default();
+	let mut ahem = FontFamily::default();
 	assert_eq!(ahem.create(cx.es, Some(b"ahem.ttf"), b"Ahem", 14, 14, 1), 0);
 	ahem
 }
 
 fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).expect("the graphics object");
-	Graphsy::initialize_fonts(&mut cx.es.jgl_state);
+	JglSystem::init_font_system(&mut cx.es.jgl_state);
 	let ids = [
-		cx.ui.mp_filters.id,
-		cx.ui.mp_lobby.id,
-		cx.ui.mp_connecting.id,
-		cx.ui.mp_wait_dialog.id,
-		cx.ui.gamespy_connecting.id,
-		cx.ui.mp_session.id,
+		cx.ui.filters_window.id,
+		cx.ui.net_lobby.id,
+		cx.ui.connection_window.id,
+		cx.ui.link_loss_window.id,
+		cx.ui.game_spy_window.id,
+		cx.ui.net_setup_window.id,
 	];
 	for id in ids {
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
@@ -211,13 +219,13 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	for id in ids {
 		crate::mp::set_font(cx, id, 14);
 	}
-	let main = cx.ui.main_screen.id;
-	cx.ui.windows.part_mut::<MainScreen>(main).screen_player = 1;
-	cx.gs.mp_object.unknown_1c = 0;
+	let main = cx.ui.console.id;
+	cx.ui.windows.part_mut::<Console>(main).screen_player = 1;
+	cx.gs.mp_peer.use_network_player_id = 0;
 
 	// The filters.
 	let [filters, lobby, joining, waiting, gamespy, session] = ids;
-	let f = cx.ui.windows.part_mut::<MpFilters>(filters);
+	let f = cx.ui.windows.part_mut::<FiltersWindow>(filters);
 	for k in 0..15 {
 		f.boxes[k] = UiRect {
 			left: 0xf8,
@@ -229,12 +237,12 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	}
 	f.hovered = 4;
 	shot(cx, out, "filters", filters, |cx| {
-		MpFilters::draw_headings(cx, filters);
-		MpFilters::draw_boxes(cx, filters);
+		FiltersWindow::draw_standard(cx, filters);
+		FiltersWindow::draw_checkboxes(cx, filters);
 	});
 
 	// The lobby.
-	let l = cx.ui.windows.part_mut::<MpLobby>(lobby);
+	let l = cx.ui.windows.part_mut::<NetLobbyWindow>(lobby);
 	const SPOTS: [[i32; 4]; 14] = [
 		[0x19, 0x90, 0xcd, 0xa8],
 		[0x19, 0xb1, 0xcd, 0xc9],
@@ -295,23 +303,23 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	l.chat[1].assign(b"A second line, long enough to wrap: words words words words words words words words words words words words words words words words words words words words words words words words words.");
 	l.chat[2].assign(b"Third.");
 	shot(cx, out, "lobby_texts", lobby, |cx| {
-		MpLobby::draw_texts(cx, lobby)
+		NetLobbyWindow::draw_standard(cx, lobby)
 	});
-	cx.ui.windows.part_mut::<MpLobby>(lobby).location = 1;
-	cx.ui.windows.part_mut::<MpLobby>(lobby).hovered = 13;
+	cx.ui.windows.part_mut::<NetLobbyWindow>(lobby).location = 1;
+	cx.ui.windows.part_mut::<NetLobbyWindow>(lobby).hovered = 13;
 	shot(cx, out, "lobby_texts_internet", lobby, |cx| {
-		MpLobby::draw_texts(cx, lobby)
+		NetLobbyWindow::draw_standard(cx, lobby)
 	});
 	shot(cx, out, "lobby_games", lobby, |cx| {
-		MpLobby::draw_games(cx, lobby)
+		NetLobbyWindow::draw_games(cx, lobby)
 	});
 	shot(cx, out, "lobby_chat", lobby, |cx| {
-		MpLobby::draw_chat(cx, lobby)
+		NetLobbyWindow::draw_chat(cx, lobby)
 	});
 	shot(cx, out, "lobby_chat_again", lobby, |cx| {
-		MpLobby::draw_chat(cx, lobby)
+		NetLobbyWindow::draw_chat(cx, lobby)
 	});
-	let l = cx.ui.windows.part::<MpLobby>(lobby);
+	let l = cx.ui.windows.part::<NetLobbyWindow>(lobby);
 	line(
 		out,
 		format!(
@@ -321,26 +329,26 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	);
 
 	// The popups.
-	cx.ui.windows.part_mut::<MpJoining>(joining).seconds = 7;
+	cx.ui.windows.part_mut::<ConnectionWindow>(joining).seconds = 7;
 	shot(cx, out, "joining", joining, |cx| {
-		MpJoining::paint(cx, joining)
+		ConnectionWindow::on_redraw(cx, joining)
 	});
-	cx.ui.windows.part_mut::<GamespyConnecting>(gamespy).seconds = 130;
+	cx.ui.windows.part_mut::<GameSpyWindow>(gamespy).seconds = 130;
 	shot(cx, out, "gamespy", gamespy, |cx| {
-		GamespyConnecting::paint(cx, gamespy)
+		GameSpyWindow::on_redraw(cx, gamespy)
 	});
-	let w = cx.ui.windows.part_mut::<MpWaiting>(waiting);
+	let w = cx.ui.windows.part_mut::<LinkLossWindow>(waiting);
 	w.player = -1;
 	w.seconds = 12;
 	shot(cx, out, "waiting_all", waiting, |cx| {
-		MpWaiting::paint(cx, waiting)
+		LinkLossWindow::on_redraw(cx, waiting)
 	});
 	record(cx, 2)
 		.name
 		.assign(b"Somebody_with_a_name_far_too_long_for_the_waiting_popup");
-	cx.ui.windows.part_mut::<MpWaiting>(waiting).player = 2;
+	cx.ui.windows.part_mut::<LinkLossWindow>(waiting).player = 2;
 	shot(cx, out, "waiting_player", waiting, |cx| {
-		MpWaiting::paint(cx, waiting)
+		LinkLossWindow::on_redraw(cx, waiting)
 	});
 
 	// The setup screen.
@@ -370,7 +378,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 		r.player = k as i32;
 	}
 	let setup = &mut cx.ui.net.mp_setup;
-	setup.game_type = 0;
+	setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	setup.game_kind = 0;
 	setup.game_rules = 0;
 	setup.turn_timer = 1;
@@ -386,16 +394,16 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	setup
 		.session_address
 		.assign(b"The session's name, rather long for its place on the screen");
-	let s = cx.ui.windows.part_mut::<MpSession>(session);
+	let s = cx.ui.windows.part_mut::<NetSetupWindow>(session);
 	s.from_save = 0;
-	s.unknown_ccd = 1;
-	s.unknown_62100 = 1;
-	s.unknown_62101 = 0;
-	s.unknown_62102 = 1;
-	s.unknown_62103 = 1;
-	s.unknown_6210f = 1;
-	s.unknown_73f44 = 2;
-	s.unknown_73f50 = 2;
+	s.use_random_map = 1;
+	s.ready_hovered = 1;
+	s.launch_hovered = 0;
+	s.leader_name_hovered = 1;
+	s.own_number_hovered = 1;
+	s.session_name_hovered = 1;
+	s.hovered_rule = 2;
+	s.hovered_number_row = 2;
 	s.rules_scroll = 0;
 	const RECTS: [[i32; 4]; 5] = [
 		[0x17d, 0x18f, 0x28f, 0x1a6],
@@ -405,7 +413,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 		[0x2a, 0x74, 0x13d, 0x90],
 	];
 	for (k, [left, top, right, bottom]) in RECTS.into_iter().enumerate() {
-		s.unknown_rects[k] = UiRect {
+		s.hit_boxes[k] = UiRect {
 			left,
 			top,
 			right,
@@ -413,7 +421,7 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 		};
 	}
 	for k in 0..8 {
-		let top = 0x78 + MpSession::ROW_HEIGHT * k as i32;
+		let top = 0x78 + NetSetupWindow::ROW_HEIGHT * k as i32;
 		s.number_spots[k] = UiRect {
 			left: 0x172,
 			top,
@@ -423,9 +431,9 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	}
 	s.own_row = UiRect {
 		left: 0x3c9,
-		top: 0x56 + MpSession::ROW_HEIGHT,
+		top: 0x56 + NetSetupWindow::ROW_HEIGHT,
 		right: 0x3e1,
-		bottom: 0x56 + MpSession::ROW_HEIGHT + 0x17,
+		bottom: 0x56 + NetSetupWindow::ROW_HEIGHT + 0x17,
 	};
 	s.joined = [0, 1, 1, 0, 0, 0, 0, 0, 0];
 	s.ready = [1; 9];
@@ -443,54 +451,57 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 	s.last_message = 3;
 	s.messages_scroll = 3;
 	shot(cx, out, "session_frame", session, |cx| {
-		MpSession::draw_session_frame(cx, session)
+		NetSetupWindow::draw_standard(cx, session)
 	});
 	shot(cx, out, "session_numbers", session, |cx| {
-		MpSession::draw_numbers(cx, session)
+		NetSetupWindow::draw_player_numbers(cx, session)
 	});
-	cx.ui.windows.part_mut::<MpSession>(session).rules_scroll = 3;
+	cx.ui
+		.windows
+		.part_mut::<NetSetupWindow>(session)
+		.rules_scroll = 3;
 	shot(cx, out, "session_rules", session, |cx| {
-		MpSession::draw_rules(cx, session)
+		NetSetupWindow::draw_rules(cx, session)
 	});
 	shot(cx, out, "session_settings", session, |cx| {
-		MpSession::draw_settings(cx, session)
+		NetSetupWindow::draw_settings(cx, session)
 	});
 	shot(cx, out, "session_messages", session, |cx| {
-		MpSession::draw_messages(cx, session)
+		NetSetupWindow::draw_chat(cx, session)
 	});
 	shot(cx, out, "session_messages_again", session, |cx| {
-		MpSession::draw_messages(cx, session)
+		NetSetupWindow::draw_chat(cx, session)
 	});
-	cx.ui.net.mp_setup.game_type = 3;
+	cx.ui.net.mp_setup.game_type = mp_setup::HOTSEAT;
 	shot(cx, out, "session_frame_hotseat", session, |cx| {
-		MpSession::draw_session_frame(cx, session)
+		NetSetupWindow::draw_standard(cx, session)
 	});
 	shot(cx, out, "session_settings_hotseat", session, |cx| {
-		MpSession::draw_settings(cx, session)
+		NetSetupWindow::draw_settings(cx, session)
 	});
-	cx.ui.windows.part_mut::<MpSession>(session).from_save = 1;
+	cx.ui.windows.part_mut::<NetSetupWindow>(session).from_save = 1;
 	shot(cx, out, "session_settings_hotseat_saved", session, |cx| {
-		MpSession::draw_settings(cx, session)
+		NetSetupWindow::draw_settings(cx, session)
 	});
 	shot(cx, out, "session_numbers_saved", session, |cx| {
-		MpSession::draw_numbers(cx, session)
+		NetSetupWindow::draw_player_numbers(cx, session)
 	});
-	cx.ui.net.mp_setup.game_type = 0;
+	cx.ui.net.mp_setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	record(cx, 3).player = 30;
 	shot(cx, out, "session_settings_saved", session, |cx| {
-		MpSession::draw_settings(cx, session)
+		NetSetupWindow::draw_settings(cx, session)
 	});
 	shot(cx, out, "session_frame_saved", session, |cx| {
-		MpSession::draw_session_frame(cx, session)
+		NetSetupWindow::draw_standard(cx, session)
 	});
 	let player = record(cx, 3).player;
-	let s = cx.ui.windows.part_mut::<MpSession>(session);
+	let s = cx.ui.windows.part_mut::<NetSetupWindow>(session);
 	line(
 		out,
 		format!("r {player} {} {}", s.owes_record[1], s.owes_record[2]),
 	);
 	s.from_save = 0;
-	let s = cx.ui.windows.part::<MpSession>(session);
+	let s = cx.ui.windows.part::<NetSetupWindow>(session);
 	line(
 		out,
 		format!(
@@ -533,8 +544,8 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 			scenario.game_setup.use_default_rules
 		),
 	);
-	fn screen<'a>(cx: &'a mut UiCx<'_>, s: WindowId) -> &'a mut MpSession {
-		cx.ui.windows.part_mut::<MpSession>(s)
+	fn screen<'a>(cx: &'a mut UiCx<'_>, s: WindowId) -> &'a mut NetSetupWindow {
+		cx.ui.windows.part_mut::<NetSetupWindow>(s)
 	}
 	for kind in [0, 3] {
 		cx.ui.net.mp_setup.game_kind = kind;
@@ -543,12 +554,12 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 			let mut y = 0x1c8;
 			while y < 0x250 {
 				for x in [0x180, 0x200, 0x2a8, 0x390, 0x3a0] {
-					screen(cx, s).unknown_73f44 = -1;
+					screen(cx, s).hovered_rule = -1;
 					screen(cx, s).redraw = 0;
 					cx.ui.net.mp_setup.game_rules = -1;
-					MpSession::rules_hit(cx, s, x, y, 1);
-					let (hovered, redraw) = (screen(cx, s).unknown_73f44, screen(cx, s).redraw);
-					MpSession::rules_hit(cx, s, x, y, 0);
+					NetSetupWindow::clicked_on_rules(cx, s, x, y, 1);
+					let (hovered, redraw) = (screen(cx, s).hovered_rule, screen(cx, s).redraw);
+					NetSetupWindow::clicked_on_rules(cx, s, x, y, 0);
 					let setup = &cx.ui.net.mp_setup;
 					let (rules, game_rules) = (setup.rules, setup.game_rules);
 					let hosting = screen(cx, s).hosting;
@@ -569,18 +580,18 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 	while y < 0x2d0 {
 		let mut x = 0x10;
 		while x < 0x400 {
-			MpSession::r#move(cx, s, x, y);
+			NetSetupWindow::r#move(cx, s, x, y);
 			let m = screen(cx, s);
 			let text = format!(
 				"mv {x} {y} {}{}{}{}{} {} {} {}",
-				m.unknown_62100,
-				m.unknown_62101,
-				m.unknown_62102,
-				m.unknown_62103,
-				m.unknown_6210f,
+				m.ready_hovered,
+				m.launch_hovered,
+				m.leader_name_hovered,
+				m.own_number_hovered,
+				m.session_name_hovered,
 				m.redraw,
-				m.unknown_73f44,
-				m.unknown_73f50
+				m.hovered_rule,
+				m.hovered_number_row
 			);
 			m.redraw = 0;
 			line(out, text);
@@ -588,12 +599,12 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		}
 		y += 0x17;
 	}
-	let left = MpSession::mouse_leave(cx, s);
-	let hover = screen(cx, s).unknown_62100;
+	let left = NetSetupWindow::mouse_leave(cx, s);
+	let hover = screen(cx, s).ready_hovered;
 	line(out, format!("ml {left} {hover}"));
 	for delta in [-1, 1, -1, -1, -1, -1, 1] {
-		MpSession::wheel(cx, s, delta, 0x200, 0x1d0);
-		MpSession::wheel(cx, s, delta, 0x200, 0x280);
+		NetSetupWindow::wheel(cx, s, delta, 0x200, 0x1d0);
+		NetSetupWindow::wheel(cx, s, delta, 0x200, 0x280);
 		let m = screen(cx, s);
 		let text = format!("w {} {}", m.rules_scroll, m.messages_scroll);
 		line(out, text);
@@ -624,46 +635,46 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		};
 		r.name.assign(format!("P{k}").as_bytes());
 	}
-	cx.ui.net.mp_setup.game_type = 0;
+	cx.ui.net.mp_setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	cx.ui.net.mp_setup.world_size = 0;
 	screen(cx, s).from_save = 0;
 	let checks = [
-		MpSession::check_numbers(cx, s),
-		MpSession::check_races(cx, s),
-		MpSession::check_player_count(cx),
-		MpSession::check_turnless_ai(cx),
+		NetSetupWindow::check_valid_player_numbers(cx, s),
+		NetSetupWindow::check_valid_races(cx, s),
+		NetSetupWindow::check_player_count(cx),
+		NetSetupWindow::check_valid_ai(cx),
 	]
 	.map(u8::from);
 	line(
 		out,
 		format!("c {} {} {} {}", checks[0], checks[1], checks[2], checks[3]),
 	);
-	MpSession::fit_world_size(cx, s);
+	NetSetupWindow::fit_world_size(cx, s);
 	line(out, format!("ws {}", cx.ui.net.mp_setup.world_size));
 	record(cx, 2).kind = mp_player::AI;
 	record(cx, 4).kind = mp_player::AI;
 	cx.ui.net.mp_setup.world_size = 1;
-	MpSession::fit_world_size(cx, s);
+	NetSetupWindow::fit_world_size(cx, s);
 	line(out, format!("ws {}", cx.ui.net.mp_setup.world_size));
 	record(cx, 2).kind = mp_player::OPEN;
 	record(cx, 4).kind = mp_player::OPEN;
 	records(cx, out, "r0");
-	crate::mp::mp_setup_session::mp_sort_player_records(cx);
+	crate::mp::mp_setup_session::fix_player_numbers(cx);
 	records(cx, out, "r1");
 	screen(cx, s).from_save = 1;
 	record(cx, 1).player = 3;
 	record(cx, 3).player = 1;
 	record(cx, 3).id = 7;
 	records(cx, out, "r2");
-	crate::mp::mp_setup_session::mp_sort_player_records(cx);
+	crate::mp::mp_setup_session::fix_player_numbers(cx);
 	records(cx, out, "r3");
 	screen(cx, s).from_save = 0;
-	MpSession::take_leader(cx, s, 3);
+	NetSetupWindow::take_leader(cx, s, 3);
 	records(cx, out, "r4");
 	let limit = crate::mp::mp_setup_session::mp_session_player_limit(cx);
 	line(out, format!("lim {limit}"));
 	let setup = &mut cx.ui.net.mp_setup;
-	setup.game_type = 1;
+	setup.game_type = mp_setup::TURN_BASED;
 	setup.game_rules = 5;
 	setup.machine_count = 3;
 	setup.version_major = 1;
@@ -724,33 +735,33 @@ fn multiplayer_random_survives_expanded_roster() {
 	with_save(&install, "rome_multiplayer.SAV", |cx, conquests| {
 		crate::mp::mp_setup_session::mp_session_static_initialize(cx);
 		civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).unwrap();
-		Graphsy::initialize_fonts(&mut cx.es.jgl_state);
+		JglSystem::init_font_system(&mut cx.es.jgl_state);
 		cx.ui.font_table = test_fonts(cx, conquests);
 		cx.es.default_font = cx.ui.font_table.get(14, 0);
-		let id = cx.ui.mp_session.id;
+		let id = cx.ui.net_setup_window.id;
 		let previous = cx.gs.scenario.civilization_count;
 		let file = include_bytes!("../../../../scenarios/Austria.biq");
 		std::fs::write(conquests.join("Austria.biq"), file).unwrap();
 		assert_eq!(
-			Scenario::load_sequence(&mut cx.rules(), b"Austria.biq", &[!0; 5]),
+			Scenario::load_scenario(&mut cx.rules(), b"Austria.biq", &[!0; 5]),
 			0
 		);
 		cx.gs.multiplayer_state = LayerState::LayerHost;
 		record(cx, 1).civ = 31;
 		record(cx, 2).civ = previous;
-		MpSession::change_roster(cx, id, previous);
+		NetSetupWindow::change_roster(cx, id, previous);
 		assert_eq!(record(cx, 1).civ, 31);
 		assert_eq!(record(cx, 2).civ, 33);
 
 		// When joining, the host may already have selected Austria.
 		cx.gs.multiplayer_state = LayerState::LayerJoined;
-		cx.gs.mp_object.unknown_1c = 1;
+		cx.gs.mp_peer.use_network_player_id = 1;
 		cx.ui.net.mp_local_id = 2;
 		record(cx, 1).id = 1;
 		record(cx, 2).id = 2;
 		record(cx, 1).civ = 32;
 		record(cx, 2).civ = previous;
-		MpSession::change_roster(cx, id, previous);
+		NetSetupWindow::change_roster(cx, id, previous);
 		assert_eq!(record(cx, 1).civ, 32);
 		assert_eq!(record(cx, 2).civ, 33);
 	});

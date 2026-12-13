@@ -6,31 +6,31 @@ use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
 use crate::list_box::ListBox;
-use crate::picker::PickerRef;
+use crate::picker::ComboBoxRef;
 use crate::windows::{ClassId, WindowClass, Windows};
 
-/// `civ3::DropList` (vtables drop_list_vtable, 0x00672138, and its form's
-/// drop_list_form_vtable, 0x00671fc8, surface's drop_list_surface_vtable,
-/// 0x00671fb4, and list part's drop_list_part_vtable, 0x00671fa8). Its
+/// `CBListBox` (vtables combo_box_list_box_vtable, 0x00672138, and its form's
+/// combo_box_list_box_form_vtable, 0x00671fc8, surface's combo_box_list_box_surface_vtable,
+/// 0x00671fb4, and list part's combo_box_list_box_part_vtable, 0x00671fa8). Its
 /// picker is at the list box's part's end (+0x60 in the original, with its
 /// virtual bases at +0x68 and +0x5e0, as its destructor 0x00621fb0 has
 /// them), 0x6dc bytes in all.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct DropList {
+pub struct ComboBoxListBox {
 	#[hash(skip)]
 	pub list_box: ListBox,
 	/// 0x6d8, the picker told of a choice
 	#[hash(skip)]
-	pub picker: Option<PickerRef>,
+	pub picker: Option<ComboBoxRef>,
 }
 
-impl DropList {
+impl ComboBoxListBox {
 	pub const SIZE: u32 = 0x6dc;
 }
 
-impl WindowClass for DropList {
-	const CLASS: ClassId = ClassId::DropList;
+impl WindowClass for ComboBoxListBox {
+	const CLASS: ClassId = ClassId::ComboBoxListBox;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
 			list_box: ListBox::zeroed(windows, es),

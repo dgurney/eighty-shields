@@ -3,7 +3,7 @@
 //! the tile.
 
 use civ3_engine::flc::SpriteRef;
-use civ3_game::map::Map;
+use civ3_game::map::Civ3World;
 use civ3_game::state::find_city;
 
 use crate::city::city_form_methods::{city_form, draw_sprite, form, sprite};
@@ -57,15 +57,15 @@ pub fn draw_tile_yields(
 	};
 	let food = {
 		let city = worker(cx);
-		Map::food_yield_at(cx.gs, x, y, player, 0, city)
+		Civ3World::food_yield_at(cx.gs, x, y, player, 0, city)
 	};
 	let shields = {
 		let city = worker(cx);
-		Map::shield_yield_at(cx.gs, x, y, terrain(cx), player, 0, city)
+		Civ3World::shield_yield_at(cx.gs, x, y, terrain(cx), player, 0, city)
 	};
 	let commerce = {
 		let city = worker(cx);
-		Map::commerce_yield_at(cx.gs, x, y, player, 0, city)
+		Civ3World::commerce_yield_at(cx.gs, x, y, player, 0, city)
 	};
 	let total = food + shields + commerce;
 	let (food_sprite, shield_sprite, commerce_sprite) = (
@@ -90,7 +90,7 @@ pub fn draw_tile_yields(
 	let half = width >> 1;
 	// Half a tile on the screen, zoomed out or not.
 	let half_tile = |cx: &UiCx<'_>| {
-		(if cx.gs.scenario.map.zoomed(cx.gs) {
+		(if cx.gs.scenario.map.is_zoomed(cx.gs) {
 			0x40
 		} else {
 			0x80
@@ -125,7 +125,7 @@ pub fn draw_tile_yields(
 		}
 	} else {
 		// Squeezed into the tile less 10, overlapping by up to 16 a step.
-		let room = (if cx.gs.scenario.map.zoomed(cx.gs) {
+		let room = (if cx.gs.scenario.map.is_zoomed(cx.gs) {
 			0x40
 		} else {
 			0x80

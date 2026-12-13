@@ -1,13 +1,13 @@
 //! The map's coordinate and tile helpers: the vtable's lookups, distances,
 //! the tiles around a tile and the city on one. The most called of them, the
 //! tile lookups, the wraps around the map's edges and the bounds check, are
-//! `Map`'s own (`crate::map`). Coordinates are signed, and their arithmetic
+//! `Civ3World`'s own (`crate::map`). Coordinates are signed, and their arithmetic
 //! wraps, as the original's does.
 
 use civ3_base::x86::{divide_error, wrapping_abs};
 
 use crate::city::CityRef;
-use crate::map::{ContinentRef, Map, TileRef};
+use crate::map::{Civ3World, ContinentRef, TileRef};
 use crate::state::{GameState, find_city};
 
 /// How far apart two coordinates are on a map `size` tiles across: the
@@ -18,7 +18,7 @@ fn span(wraps: bool, size: i32, a: i32, b: i32) -> i32 {
 	if wraps && d > size / 2 { size - d } else { d }
 }
 
-impl Map {
+impl Civ3World {
 	/// The number (neighbor_offset's) of (x2, y2) around (x, y), the shorter
 	/// way round, whether or not the map wraps; -1 if it is not among the first
 	/// `limit`. The offset is taken the shorter way round, whether or not the
@@ -68,11 +68,21 @@ impl Map {
 	/// How far apart two x coordinates are, the short way round where the map
 	/// wraps that way.
 	pub fn distance_x(&self, x1: i32, x2: i32) -> i32 {
-		span(self.wrap_flags & Map::WRAPS_X != 0, self.width, x1, x2)
+		span(
+			self.wrap_flags & Civ3World::WRAPS_X != 0,
+			self.width,
+			x1,
+			x2,
+		)
 	}
 
 	pub fn distance_y(&self, y1: i32, y2: i32) -> i32 {
-		span(self.wrap_flags & Map::WRAPS_Y != 0, self.height, y1, y2)
+		span(
+			self.wrap_flags & Civ3World::WRAPS_Y != 0,
+			self.height,
+			y1,
+			y2,
+		)
 	}
 
 	/// How far apart two places are, in moves between neighbouring tiles.
@@ -85,8 +95,8 @@ impl Map {
 	/// only a negative size leaves negative.
 	pub fn distance(&self, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 		let wraps = self.wrap_flags;
-		let dx = wrapping_abs(span(wraps & Map::WRAPS_X != 0, self.width, x1, x2));
-		let dy = wrapping_abs(span(wraps & Map::WRAPS_Y != 0, self.height, y1, y2));
+		let dx = wrapping_abs(span(wraps & Civ3World::WRAPS_X != 0, self.width, x1, x2));
+		let dy = wrapping_abs(span(wraps & Civ3World::WRAPS_Y != 0, self.height, y1, y2));
 		let longer = dx.max(dy);
 		let shorter = dx.min(dy);
 		longer - ((dx + dy) / 2 - shorter + 1) / 2
@@ -96,8 +106,8 @@ impl Map {
 	/// where the map wraps that way; the sum wraps, and halves towards zero.
 	pub fn distance_sum(&self, x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
 		let wraps = self.wrap_flags;
-		(span(wraps & Map::WRAPS_X != 0, self.width, x1, x2)
-			+ span(wraps & Map::WRAPS_Y != 0, self.height, y1, y2))
+		(span(wraps & Civ3World::WRAPS_X != 0, self.width, x1, x2)
+			+ span(wraps & Civ3World::WRAPS_Y != 0, self.height, y1, y2))
 			/ 2
 	}
 }
@@ -106,7 +116,7 @@ impl Map {
 /// ring: the 8 neighbours, then the 16 around them and so on, the ring of
 /// distance r from n = (2r - 1)^2 on.
 ///
-/// Ring r is the 8r tiles r moves away, a diamond whose corners are 2r north,
+/// TechQueue r is the 8r tiles r moves away, a diamond whose corners are 2r north,
 /// east, south and west, (0, -2r), (2r, 0), (0, 2r) and (-2r, 0). Its tiles go
 /// round it clockwise from the one after the north corner, p = 1: in the
 /// first ring through the corners, the last of the eight being the north
@@ -232,7 +242,7 @@ pub fn city_at(gs: &GameState, x: i32, y: i32) -> Option<CityRef> {
 		return None;
 	}
 	let t = gs.scenario.map.tile_at(gs, x, y);
-	let id = gs.tiles[t].city() as i16;
+	let id = gs.tiles[t].city_index() as i16;
 	find_city(gs, i32::from(id))
 }
 
@@ -271,7 +281,7 @@ pub fn minimap_place(
 /// of the two sums (each of 2 * width * height, made not negative). A tile
 /// off the map is still written. The original keeps the first quotient in
 /// width's slot, which no caller reads.
-pub fn minimap_tile(
+pub fn minimap_pixel_to_tile(
 	gs: &GameState,
 	px: i32,
 	py: i32,
@@ -326,7 +336,7 @@ pub fn first_unit_at(gs: &GameState, x: i32, y: i32, next: &mut i32) -> i32 {
 		return -1;
 	}
 	let t = gs.scenario.map.tile_at(gs, x, y);
-	let unit = gs.tiles[t].unit();
+	let unit = gs.tiles[t].stack_index();
 	gs.tile_units.get(unit, next)
 }
 
@@ -405,11 +415,11 @@ mod tests {
 
 	#[test]
 	fn distances() {
-		let map = Map {
+		let map = Civ3World {
 			width: 100,
 			height: 50,
-			wrap_flags: 5,
-			..Map::default()
+			wrap_flags: Civ3World::DEFAULT_WRAP_FLAGS,
+			..Civ3World::default()
 		};
 		assert_eq!(map.distance_x(1, 99), 2);
 		assert_eq!(map.distance_y(1, 49), 48);

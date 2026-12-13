@@ -1,17 +1,17 @@
 //! The AI cases that drive a screen, which the game's rule tests leave to
 //! these (`APP_CASES`): the governor's assignment after a worked tile's
-//! toggle on the city screen (ui::city_toggle_tile), the automated trade
-//! routes that the main screen orders (MainScreen::auto_trade_routes), and
+//! toggle on the city screen (city_tile_in_radius_clicked), the automated trade
+//! routes that the main screen orders (Console::auto_build_trade_network), and
 //! the AI's meetings with the single player that open the diplomacy screen.
 
 use civ3_game::city::City;
 use civ3_game::map::map::neighbor_offset;
-use civ3_game::player::{Player, TripleList};
+use civ3_game::player::{Leader, OfferList};
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::unit::Unit;
-use civ3_ui::city::city_citizens::city_toggle_tile;
-use civ3_ui::main_screen::MainScreen;
+use civ3_ui::city::city_citizens::city_tile_in_radius_clicked;
+use civ3_ui::main_screen::Console;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
@@ -19,7 +19,7 @@ const SEED: u32 = 0x7fed_cba9;
 
 fn is_ai(gs: &GameState, id: i32) -> bool {
 	let game = &gs.game;
-	id > 0 && game.player_bits & (1u32 << id) != 0 && game.human_players & (1u32 << id) == 0
+	id > 0 && game.active_players & (1u32 << id) != 0 && game.human_players & (1u32 << id) == 0
 }
 
 fn type_named(gs: &GameState, name: &str) -> Option<i32> {
@@ -49,15 +49,15 @@ fn world_digest(gs: &GameState) -> u32 {
 			u.r#type,
 			u.x,
 			u.y,
-			u.state,
+			u.orders,
 			u.damage,
 			u.moves_used,
 			u.container,
 			u.goto_x,
 			u.goto_y,
-			u.target_x,
-			u.target_y,
-			u.escortee,
+			u.ai_target_x,
+			u.ai_target_y,
+			u.protected_unit_id,
 			u.job,
 		] {
 			mix(v);
@@ -81,8 +81,8 @@ fn world_digest(gs: &GameState) -> u32 {
 			mix(v);
 		}
 	}
-	for id in 0..Player::COUNT {
-		if gs.game.player_bits & (1 << id) == 0 {
+	for id in 0..Leader::COUNT {
+		if gs.game.active_players & (1 << id) == 0 {
 			continue;
 		}
 		let p = &gs.players[id as usize];
@@ -106,7 +106,7 @@ fn world_digest(gs: &GameState) -> u32 {
 fn test_automated_route_fallback(h: &mut Harness) {
 	let save = "saves/rome_multiplayer.SAV";
 	h.load_save(save);
-	let main = h.ui.main_screen.id;
+	let main = h.ui.console.id;
 	let capital = find_city(&h.gs, h.gs.players[1].capital);
 	h.require(
 		capital.is_some_and(|c| h.gs.cities[c].name.view() == b"Rome")
@@ -122,17 +122,17 @@ fn test_automated_route_fallback(h: &mut Harness) {
 		i32::from(h.gs.cities[capital].y),
 	);
 	let assign_worker = |h: &mut Harness| {
-		let worker = Player::spawn_unit(&mut h.cx(), 1, r#type, home_x, home_y, -1, -1, 1, 0, -1);
+		let worker = Leader::spawn_unit(&mut h.cx(), 1, r#type, home_x, home_y, -1, -1, 1, 0, -1);
 		h.require(worker.is_some(), "The capital can hold a worker");
 		let worker = worker.unwrap();
-		MainScreen::auto_trade_routes(&mut h.ui_cx(), main, worker);
+		Console::auto_build_trade_network(&mut h.ui_cx(), main, worker);
 		h.require(
-			h.gs.units[worker].state == Unit::TRADE_ROUTES,
+			h.gs.units[worker].orders == Unit::BUILD_TRADE_NETWORK,
 			"The Worker accepted the trade route order",
 		);
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		Unit::auto_trade_routes(&mut h.cx(), worker);
+		Unit::ai_do_build_trade_network(&mut h.cx(), worker);
 		worker
 	};
 	let (first_worker, new_worker) = (1, 5);
@@ -150,7 +150,7 @@ fn test_automated_route_fallback(h: &mut Harness) {
 			&& y == h.gs.units[first].goto_y,
 		"The fifth worker follows the first worker's assigned route",
 	);
-	let workers = Player::route_workers_to(&mut h.gs, 1, x, y);
+	let workers = Leader::ai_num_workers_road_rail_colony_to(&mut h.gs, 1, x, y);
 	let l = &h.gs.units[last];
 	let r = Record::new()
 		.add("save", save)
@@ -162,7 +162,7 @@ fn test_automated_route_fallback(h: &mut Harness) {
 		.add("y", l.y)
 		.add("target_x", x)
 		.add("target_y", y)
-		.add("state", l.state)
+		.add("state", l.orders)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check("falls_back_to_assigned_route", r);
@@ -201,12 +201,12 @@ fn test_governor_assignment(h: &mut Harness) {
 			)
 		};
 		h.gs.cities[city].set_governor(0);
-		let worst = City::worst_worked_tile(&mut h.gs, city);
+		let worst = City::ai_worst_working_tile(&mut h.gs, city);
 		h.require(worst > 0, "The saved city is already working tiles");
 		let specialists = h.gs.cities[city].population.specialists;
-		// Clicking a worked tile (city_toggle_tile, 0x004bb950) turns its
+		// Clicking a worked tile (city_tile_in_radius_clicked, 0x004bb950) turns its
 		// worker into a specialist when the governor is disabled.
-		city_toggle_tile(&mut h.ui_cx(), city, worst);
+		city_tile_in_radius_clicked(&mut h.ui_cx(), city, worst);
 		h.require(
 			h.gs.cities[city].population.specialists == specialists + 1,
 			"The click adds a specialist",
@@ -223,7 +223,7 @@ fn test_governor_assignment(h: &mut Harness) {
 			.add("free_value", free_value)
 			.hex("rng", h.game_rng());
 		h.check_in("city_ai_tile_value", "0x0042b670", name, r);
-		City::assign_citizens(&mut h.gs, city, reassign);
+		City::ai_employ_citizens(&mut h.gs, city, reassign);
 		let mut worked = 0u32;
 		for index in 1..21 {
 			let (x, y) = location(&h.gs, index);
@@ -249,20 +249,29 @@ fn test_governor_assignment(h: &mut Harness) {
 /// Whether the AI has a proposal for `q` that its forced meeting makes
 /// (0x00439a10's makers, by attitude).
 fn has_forced_proposal(gs: &mut GameState, ai: i32, q: i32) -> bool {
-	type Maker = fn(&mut GameState, i32, &mut TripleList, &mut TripleList, i32, bool, bool) -> bool;
+	type Maker = fn(&mut GameState, i32, &mut OfferList, &mut OfferList, i32, bool, bool) -> bool;
 	let makers: [Maker; 4] = [
-		Player::propose_luxury,
-		Player::propose_tech,
-		Player::propose_map_1,
-		Player::propose_map_0,
+		Leader::ai_create_luxury_trade_offer,
+		Leader::ai_create_tech_trade_offer,
+		Leader::ai_create_territory_map_trade_offer,
+		Leader::ai_create_world_map_trade_offer,
 	];
 	makers.into_iter().any(|make| {
-		let (mut first, mut second) = (TripleList::default(), TripleList::default());
+		let (mut first, mut second) = (OfferList::default(), OfferList::default());
 		make(gs, ai, &mut first, &mut second, q, false, true)
 	}) || {
-		let (mut first, mut second) = (TripleList::default(), TripleList::default());
+		let (mut first, mut second) = (OfferList::default(), OfferList::default());
 		let mut third = -1;
-		Player::propose_communications(gs, ai, &mut first, &mut second, q, false, true, &mut third)
+		Leader::ai_create_communications_offer(
+			gs,
+			ai,
+			&mut first,
+			&mut second,
+			q,
+			false,
+			true,
+			&mut third,
+		)
 	}
 }
 
@@ -302,10 +311,10 @@ fn test_human_meetings(h: &mut Harness) {
 			let (p, human) = (&h.gs.players[ai as usize], &h.gs.players[1]);
 			Record::new()
 				.add("contact", p.contact[1])
-				.add("wait", p.unknown_b30[1])
+				.add("wait", p.contact_cooldown[1])
 				.add(
 					"threats",
-					human.relations[ai as usize][Player::THREATS as usize],
+					human.relations[ai as usize][Leader::BORDER_THREATS as usize],
 				)
 				.add("war", p.at_war[1] != 0)
 				.add("treaties", p.treaties[1])
@@ -317,10 +326,10 @@ fn test_human_meetings(h: &mut Harness) {
 		};
 		let fresh = |h: &mut Harness| {
 			h.load_save(save);
-			let main = h.ui.main_screen.id;
-			let screen_player = h.ui.windows.part::<MainScreen>(main).screen_player;
+			let main = h.ui.console.id;
+			let screen_player = h.ui.windows.part::<Console>(main).screen_player;
 			let knows = is_ai(&h.gs, ai)
-				&& h.gs.players[ai as usize].contact[1] & Player::HAS_CONTACT != 0
+				&& h.gs.players[ai as usize].contact[1] & Leader::HAS_CONTACT != 0
 				&& screen_player == 1
 				&& h.gs.game.is_offline_mp == 0;
 			h.require(knows, "The AI knows the single player");
@@ -330,7 +339,7 @@ fn test_human_meetings(h: &mut Harness) {
 
 		fresh(h);
 		h.queue_input("key ESCAPE");
-		Player::hold_meeting(&mut h.cx(), ai, 1, false);
+		Leader::ai_first_contact(&mut h.cx(), ai, 1, false);
 		let r = record(h);
 		h.check_in(
 			"player_hold_meeting",
@@ -348,7 +357,7 @@ fn test_human_meetings(h: &mut Harness) {
 		if proposal || intruders > 0 {
 			h.queue_input("key ESCAPE");
 		}
-		Player::hold_meeting(&mut h.cx(), ai, 1, true);
+		Leader::ai_first_contact(&mut h.cx(), ai, 1, true);
 		let r = record(h)
 			.add("proposal", proposal)
 			.add("intruders", intruders);
@@ -364,26 +373,26 @@ fn test_human_meetings(h: &mut Harness) {
 		if intruders > 0 {
 			h.queue_input("key ESCAPE");
 		}
-		Player::warn_intruder(&mut h.cx(), ai, 1);
+		Leader::ai_border_warning(&mut h.cx(), ai, 1);
 		if intruders > 0 {
 			let r = record(h).add("intruders", intruders);
-			h.check_in("player_ai_warn_intruder", "0x004380f0", &name, r);
+			h.check_in("leader_ai_border_warning", "0x004380f0", &name, r);
 		}
 
 		fresh(h);
 		// The threat's first answer, "Our mistake", sends the troops home;
 		// Escape then leaves.
 		h.queue_input("click 480 492; wait idle; key ESCAPE");
-		Player::threaten_intruder(&mut h.cx(), ai, 1);
+		Leader::ai_border_war(&mut h.cx(), ai, 1);
 		let r = record(h);
-		h.check_in("player_ai_threaten_intruder", "0x00438370", &name, r);
+		h.check_in("leader_ai_border_war", "0x00438370", &name, r);
 	}
 }
 
 pub const TESTS: &[TestEntry] = &[
 	rule_test!(
 		"ai",
-		"unit_auto_trade_routes",
+		"unit_ai_do_build_trade_network",
 		"0x00462670",
 		test_automated_route_fallback
 	),
@@ -395,7 +404,7 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai_players",
-		"player_ai_propose_trade",
+		"leader_ai_make_deals_with_human",
 		"0x00439a10",
 		test_human_meetings
 	),

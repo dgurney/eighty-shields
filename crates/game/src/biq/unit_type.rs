@@ -8,7 +8,7 @@ use civ3_core::process::debug_output;
 
 use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{read_record, resize_array};
-use crate::biq::version::Version;
+use crate::biq::version::ScenarioVersionInfo;
 use crate::biq::writer::RecordWriter;
 use crate::game::clamp_int;
 use crate::scenario::Scenario;
@@ -36,7 +36,7 @@ pub use crate::int_vector::IntVector;
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct IntList {
 	/// 0x00, 1 in every record of conquests.biq
-	pub unknown_0: i32,
+	pub list_header: i32,
 	/// 0x04
 	pub count: i32,
 	/// 0x08
@@ -44,10 +44,10 @@ pub struct IntList {
 }
 
 impl IntList {
-	/// The list's reset: its own field 1, no ints. The original leaves in
+	/// The list's reset: a header of 1, no ints. The original leaves in
 	/// eax the vector's old end if it had ints, else 0.
 	pub fn reset(&mut self) {
-		self.unknown_0 = 1;
+		self.list_header = 1;
 		self.count = 0;
 		let v = &mut self.items;
 		if v.first.is_some() && v.size() != 0 {
@@ -56,7 +56,7 @@ impl IntList {
 	}
 
 	/// The list read by the record's reader `r`, which counts what is left
-	/// of the record's length: the list's own field, then the count and
+	/// of the record's length: the header, then the count and
 	/// that many ints, while the record's length holds them; the vector
 	/// grows or shrinks to the count first, new ints 0, and keeps those it
 	/// does not read. A record with less than a dword left resets the list.
@@ -65,7 +65,7 @@ impl IntList {
 			self.reset();
 			return;
 		}
-		r.field_of(&mut self.unknown_0);
+		r.field_of(&mut self.list_header);
 		if r.left() < 4 {
 			return;
 		}
@@ -98,7 +98,7 @@ impl IntList {
 /// `movement`, `unit_class`, `abilities`, `ai_strategies` (the workers' and
 /// the settlers' bits) and `ignore_movement_cost`.
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct UnitType {
+pub struct UnitPrototype {
 	/// 0x000, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x004, 1 for the units that exert one
@@ -145,13 +145,13 @@ pub struct UnitType {
 	pub old_orders: u32,
 	/// 0x098, the same
 	pub old_air_missions: u32,
-	/// 0x09c, UnitType::land, sea or air
+	/// 0x09c, UnitPrototype::land, sea or air
 	pub unit_class: i32,
 	/// 0x0a0, the PRTO record it is a strategy of, or -1 for a type of its own
 	pub base_type: i32,
 	/// 0x0a4
 	pub hit_point_bonus: i32,
-	/// 0x0a8, a bit per action, by UnitType::Actions
+	/// 0x0a8, a bit per action, by UnitPrototype::Actions
 	pub actions: [u32; 5],
 	/// 0x0bc
 	pub bombard_effects: i32,
@@ -159,7 +159,7 @@ pub struct UnitType {
 	pub ignore_movement_cost: [u8; 14],
 	/// 0x0d0
 	pub requires_support: i32,
-	/// 0x0d4, UnitType::current_cost_format: older ones count in tens
+	/// 0x0d4, UnitPrototype::current_cost_format: older ones count in tens
 	pub cost_format: i32,
 	/// 0x0d8, the tiles, in x and y, a telepad of the type carries over
 	pub telepad_range: i32,
@@ -181,14 +181,14 @@ pub struct UnitType {
 	pub air_defence: i32,
 }
 
-impl UnitType {
+impl UnitPrototype {
 	pub const TAG: u32 = fourcc(b"PRTO");
 
-	// unit_class (UnitType::Class).
+	// unit_class (UnitPrototype::Class).
 	pub const LAND: i32 = 0;
 	pub const SEA: i32 = 1;
 	pub const AIR: i32 = 2;
-	// The words of `actions` (UnitType::Actions). An action's id has the
+	// The words of `actions` (UnitPrototype::Actions). An action's id has the
 	// word in its top 4 bits and the action's bit below them.
 	pub const ORDERS: u32 = 0;
 	pub const SPECIAL_ACTIONS: u32 = 1;
@@ -196,10 +196,39 @@ impl UnitType {
 	pub const AIR_MISSIONS: u32 = 3;
 	pub const ACTIONS_MIX: u32 = 4;
 	pub const ACTION_BITS: u32 = 0x0fffffff;
+	pub const LOAD_ACTION: u32 = 0x1000_0001;
+	pub const UNLOAD_ACTION: u32 = 0x1000_0002;
+	pub const AIRLIFT_ACTION: u32 = 0x1000_0004;
+	pub const PILLAGE_ACTION: u32 = 0x1000_0008;
+	pub const BOMBARD_ACTION: u32 = 0x1000_0010;
+	pub const AIRDROP_ACTION: u32 = 0x1000_0020;
+	pub const BUILD_ARMY_ACTION: u32 = 0x1000_0040;
+	pub const HURRY_PRODUCTION_ACTION: u32 = 0x1000_0080;
+	pub const UPGRADE_ACTION: u32 = 0x1000_0100;
+	pub const RESCUE_CAPTIVE_ACTION: u32 = 0x1000_0200;
+	pub const TELEPAD_ACTION: u32 = 0x1000_4000;
+	pub const TELEPORT_ACTION: u32 = 0x1000_8000;
+	pub const STEALTH_ATTACK_ACTION: u32 = 0x1001_0000;
+	/// The editor's Charm checkbox selects special action bit 17.
+	pub const CHARM_ACTION: u32 = 0x1002_0000;
+	pub const ENSLAVE_ACTION: u32 = 0x1004_0000;
+	/// Also gives the captor a second share of a city's gold.
+	pub const COLLATERAL_DAMAGE_ACTION: u32 = 0x1008_0000;
+	pub const SACRIFICE_ACTION: u32 = 0x1010_0000;
+	pub const SCIENTIFIC_GOLDEN_AGE_ACTION: u32 = 0x1020_0000;
+	pub const BUILD_COLONY_ACTION: u32 = 0x2000_0001;
+	pub const BUILD_CITY_ACTION: u32 = 0x2000_0002;
+	pub const JOIN_CITY_ACTION: u32 = 0x2000_1000;
+	pub const BOMBING_MISSION: u32 = 0x3000_0001;
+	pub const RECON_MISSION: u32 = 0x3000_0002;
+	pub const AIR_SUPERIORITY_MISSION: u32 = 0x3000_0004;
+	pub const REBASE_MISSION: u32 = 0x3000_0008;
+	pub const PRECISION_STRIKE_MISSION: u32 = 0x3000_0010;
+	pub const SENTRY_ENEMY_ONLY_ACTION: u32 = 0x4000_0001;
 	// Abilities, by the index has_ability takes. The cruise missile's and
 	// the nuclear weapon's are those prepare_bombard sends to cruise_missile
 	// and nuke (unit_strikes); the great leader's the one the scientific
-	// leader's age asks (can_perform_command's 0x10200000); the king's the
+	// leader's age asks (can_perform_action's 0x10200000); the king's the
 	// one whose last unit loses a regicide game (player_end).
 	pub const WHEELED: u32 = 0;
 	pub const FOOT_UNIT: u32 = 1;
@@ -221,13 +250,14 @@ impl UnitType {
 	pub const HIDDEN_NATIONALITY: u32 = 0x11;
 	pub const ARMY: u32 = 0x12;
 	pub const GREAT_LEADER: u32 = 0x13;
+	pub const INFINITE_BOMBARD_RANGE: u32 = 0x14;
 	pub const STEALTH: u32 = 0x15;
 	pub const DETECTS_INVISIBLE: u32 = 0x16;
 	pub const TACTICAL_MISSILE: u32 = 0x17;
 	pub const CARRIES_ONLY_TACTICAL_MISSILES: u32 = 0x18;
 	/// The editor's names: a battle of two of them shows their attacks from
-	/// their tiles (fight_animations' animate_start), and one turns to face
-	/// its target first (animate_face, play_attack_animation).
+	/// their tiles (fight_animations' prepare_engagement), and one turns to face
+	/// its target first (prepare_ranged_units_attack, draw_artillery_attack).
 	pub const RANGED_ATTACK_ANIMATIONS: u32 = 0x19;
 	pub const ROTATE_BEFORE_ATTACK: u32 = 0x1a;
 	pub const LETHAL_LAND: u32 = 0x1b;
@@ -236,6 +266,8 @@ impl UnitType {
 	/// The strategy of ai_strategies that the reader gives a worker
 	/// strength.
 	pub const TERRAFORM: u32 = 12;
+	pub const SETTLE: u32 = 13;
+	pub const LEADER_STRATEGY: u32 = 14;
 	/// The cost_format a record has after it is read; the reader multiplies
 	/// the cost of a record of an older one by 10.
 	pub const CURRENT_COST_FORMAT: i32 = 7;
@@ -304,11 +336,11 @@ impl UnitType {
 		self.requires_support = 1;
 		self.ignore_movement_cost.fill(0);
 		self.telepad_range = 0;
-		self.unit_telepads.unknown_0 = 1;
+		self.unit_telepads.list_header = 1;
 		self.unit_telepads.count = 0;
 		self.unit_telepads.items.resize_entry(0, 0);
 		self.enslave_results_in = -1;
-		self.stealth_targets.unknown_0 = 1;
+		self.stealth_targets.list_header = 1;
 		self.stealth_targets.count = 0;
 		let targets = &mut self.stealth_targets.items;
 		let size = targets.size();
@@ -463,7 +495,7 @@ impl Scenario {
 			&mut self.unit_types,
 			&mut self.unit_type_count,
 			count,
-			UnitType::new,
+			UnitPrototype::new,
 		);
 	}
 
@@ -475,7 +507,7 @@ impl Scenario {
 		// The tag and the count, which fread fills, are in the frame, and
 		// the calls below them.
 		self.unit_types_resize(read_header(file) as i32);
-		let version = Version::of(self);
+		let version = ScenarioVersionInfo::of(self);
 		self.base_unit_type_count = 0;
 		for i in 0..self.unit_type_count {
 			let base_type = read_record(&mut self.unit_types, i as usize, |t| {
@@ -487,7 +519,7 @@ impl Scenario {
 			}
 		}
 		let count = self.unit_type_count;
-		let types: &mut [UnitType] = match self.unit_types.as_mut() {
+		let types: &mut [UnitPrototype] = match self.unit_types.as_mut() {
 			Some(types) => {
 				let n = (count.max(0) as usize).min(types.len());
 				&mut types[..n]
@@ -504,12 +536,12 @@ impl Scenario {
 			debug_output(STR_PRTO_V2_11);
 			for t in types.iter_mut() {
 				let a = &mut t.actions;
-				let special = a[UnitType::SPECIAL_ACTIONS as usize];
-				let worker = a[UnitType::WORKER_ACTIONS as usize];
-				let air = a[UnitType::AIR_MISSIONS as usize];
+				let special = a[UnitPrototype::SPECIAL_ACTIONS as usize];
+				let worker = a[UnitPrototype::WORKER_ACTIONS as usize];
+				let air = a[UnitPrototype::AIR_MISSIONS as usize];
 				let mut add = |on: bool, bit: u32| {
 					if on {
-						a[UnitType::ACTIONS_MIX as usize] |= bit;
+						a[UnitPrototype::ACTIONS_MIX as usize] |= bit;
 					}
 				};
 				add(special >> 4 & 1 != 0, 0x2);
@@ -527,23 +559,23 @@ impl Scenario {
 				add(air >> 4 & 1 != 0, 0x2000);
 			}
 		}
-		let immobile = |t: &UnitType| t.has_ability(UnitType::IMMOBILE as i32);
+		let immobile = |t: &UnitPrototype| t.has_ability(UnitPrototype::IMMOBILE as i32);
 		if version.below(11.0) {
 			debug_output(STR_PRTO_V11_00);
 			for t in types.iter_mut() {
-				let orders = UnitType::ORDERS as usize;
-				let worker_actions = UnitType::WORKER_ACTIONS as usize;
-				let mix = UnitType::ACTIONS_MIX as usize;
+				let orders = UnitPrototype::ORDERS as usize;
+				let worker_actions = UnitPrototype::WORKER_ACTIONS as usize;
+				let mix = UnitPrototype::ACTIONS_MIX as usize;
 				if t.actions[orders] >> 2 & 1 != 0 {
 					t.actions[orders] |= 0x40;
 				}
 				if t.ai_strategies >> 3 & 1 != 0 {
 					t.actions[orders] |= 0x20;
 				}
-				if !immobile(t) && t.attack > 0 && t.unit_class == UnitType::LAND {
-					t.actions[UnitType::SPECIAL_ACTIONS as usize] |= 0x200;
+				if !immobile(t) && t.attack > 0 && t.unit_class == UnitPrototype::LAND {
+					t.actions[UnitPrototype::SPECIAL_ACTIONS as usize] |= 0x200;
 				}
-				if t.ai_strategies >> UnitType::TERRAFORM & 1 != 0 {
+				if t.ai_strategies >> UnitPrototype::TERRAFORM & 1 != 0 {
 					t.actions[worker_actions] |= 0xe000;
 				}
 				if t.actions[orders] >> 6 & 1 != 0 {
@@ -553,7 +585,7 @@ impl Scenario {
 					t.actions[mix] |= 0x4000;
 				}
 				if t.actions[orders] >> 4 & 1 != 0
-					|| t.actions[UnitType::AIR_MISSIONS as usize] >> 3 & 1 != 0
+					|| t.actions[UnitPrototype::AIR_MISSIONS as usize] >> 3 & 1 != 0
 				{
 					t.actions[mix] |= 0x8000;
 				}
@@ -563,14 +595,14 @@ impl Scenario {
 			debug_output(STR_PRTO_V11_01);
 			for t in types.iter_mut() {
 				if !immobile(t) {
-					t.actions[UnitType::ORDERS as usize] |= 0x20;
+					t.actions[UnitPrototype::ORDERS as usize] |= 0x20;
 				}
 			}
 		}
 		if version.below(11.03) {
 			debug_output(STR_PRTO_V11_03);
 			for t in types.iter_mut() {
-				t.actions[UnitType::ACTIONS_MIX as usize] |= 0x10000;
+				t.actions[UnitPrototype::ACTIONS_MIX as usize] |= 0x10000;
 			}
 		}
 		if version.below(11.05) {
@@ -588,7 +620,7 @@ impl Scenario {
 /// the vector's first (its block, past its size too), while the length so
 /// far is at least 4.
 fn write_list(w: &mut RecordWriter<'_>, l: &IntList) {
-	w.one_field(&l.unknown_0);
+	w.one_field(&l.list_header);
 	w.one_field(&l.count);
 	for i in 0..l.count {
 		if w.written() < 4 {
@@ -613,9 +645,9 @@ mod tests {
 	fn layout() {
 		crate::engine::check_layout::<IntList>(
 			0x18,
-			&[("unknown_0", 0x00), ("count", 0x04), ("items", 0x08)],
+			&[("list_header", 0x00), ("count", 0x04), ("items", 0x08)],
 		);
-		crate::engine::check_layout::<UnitType>(
+		crate::engine::check_layout::<UnitPrototype>(
 			0x138,
 			&[
 				("unread", 0x000),

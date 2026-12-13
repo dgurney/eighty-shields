@@ -6,20 +6,21 @@
 //! through the map's vtable each time, and its culture totals at the first
 //! player's (players + 0x183c) indexed by the owner, unchecked.
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::tech::Tech;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::CityRef;
 use crate::game::Order;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::nearest_city;
 use crate::map::occupancy::holder_at;
-use crate::map::{Map, Tile, TileRef, wrap_coord};
+use crate::map::{Civ3World, Tile, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
-use crate::replay::Replay;
+use crate::path_manager::{PathFlag, PathManager};
+use crate::player::Leader;
+use crate::replay::ReplaySystem;
 use crate::state::{Cx, GameState, scenario};
 use crate::territory::UNCLAIMED;
 use crate::tile::MapBuilding;
-use crate::trade_net::{PathFlag, TradeNet};
 use crate::unit::{Unit, find_unit};
 
 const CLAIM_RADII: [i32; 7] = [0, 4, 10, 20, 36, 52, 82];
@@ -32,7 +33,7 @@ const OCEAN: i32 = 13;
 /// north-west of the first ring.
 const FIRST_PAIR: [i32; 2] = [7, 3];
 const SECOND_PAIR: [i32; 2] = [1, 5];
-/// The tiles claimant_at looks at, neighbor_offset's 0 to 8.
+/// The tiles owned_by_adjacent_city looks at, neighbor_offset's 0 to 8.
 const AROUND: i32 = 9;
 
 const M32: u32 = 0xffff_ffff;
@@ -54,16 +55,16 @@ struct Place {
 	y: i32,
 }
 
-fn neighbor(map: &Map, n: i32, x: i32, y: i32) -> Place {
+fn neighbor(map: &Civ3World, n: i32, x: i32, y: i32) -> Place {
 	let (dx, dy) = neighbor_offset(n);
 	let wraps = map.wrap_flags;
 	Place {
-		x: wrap_coord(dx + x, map.width, wraps & Map::WRAPS_X != 0),
-		y: wrap_coord(dy + y, map.height, wraps & Map::WRAPS_Y != 0),
+		x: wrap_coord(dx + x, map.width, wraps & Civ3World::WRAPS_X != 0),
+		y: wrap_coord(dy + y, map.height, wraps & Civ3World::WRAPS_Y != 0),
 	}
 }
 
-fn on_map(map: &Map, p: Place) -> bool {
+fn on_map(map: &Civ3World, p: Place) -> bool {
 	p.x >= 0 && p.x < map.width && p.y >= 0 && p.y < map.height
 }
 
@@ -88,10 +89,8 @@ const AIRFIELD_JOB: i32 = 9;
 const REPLAY_TERRITORY: u8 = 6;
 /// The terrains that bound where a unit may be moved to, sea and ocean,
 /// with the techs' flags that let the units that sink there go there (and
-/// for the sea the wonders' flag 1, the lighthouse's [likely]).
+/// for the sea the wonders' flag 1, the Great Lighthouse's).
 const SEA: i32 = 12;
-const SAFE_COAST_TECH: u32 = 0x2000;
-const SAFE_SEA_TECH: u32 = 0x4000;
 const SAFE_COAST_WONDER: u32 = 1;
 
 fn radius(level: i32) -> i32 {
@@ -106,7 +105,7 @@ fn tile_there(gs: &GameState, x: i32, y: i32) -> TileRef {
 	gs.scenario.map.tile_at(gs, x, y)
 }
 fn landmass_there(gs: &GameState, x: i32, y: i32) -> i16 {
-	gs.tiles[tile_there(gs, x, y)].landmass()
+	gs.tiles[tile_there(gs, x, y)].continent()
 }
 fn terrain_there(gs: &GameState, x: i32, y: i32) -> i32 {
 	gs.tiles[tile_there(gs, x, y)].terrain_type()
@@ -114,7 +113,7 @@ fn terrain_there(gs: &GameState, x: i32, y: i32) -> i32 {
 fn water_there(gs: &GameState, x: i32, y: i32) -> bool {
 	u32::from(gs.tiles[tile_there(gs, x, y)].is_water()) & 0xff != 0
 }
-fn tile_total(map: &Map) -> i32 {
+fn tile_total(map: &Civ3World) -> i32 {
 	i32::from(map.tile_count)
 }
 fn territory_there(gs: &GameState, x: i32, y: i32) -> u8 {
@@ -122,7 +121,7 @@ fn territory_there(gs: &GameState, x: i32, y: i32) -> u8 {
 }
 
 fn in_game(gs: &GameState, p: i32) -> bool {
-	gs.game.player_bits & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
+	gs.game.active_players & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
 }
 
 /// The players at war with `owner`, of those in the game.
@@ -168,7 +167,7 @@ fn counts_for_resources(gs: &GameState, x: i32, y: i32, owners: &[u32], cities: 
 			continue;
 		}
 		let tech = scenario::resource(gs, r).required_tech;
-		if Player::has_tech(gs, o as i32, tech) && t.resource != -1 {
+		if Leader::has_tech(gs, o as i32, tech) && t.resource != -1 {
 			return true;
 		}
 	}
@@ -217,7 +216,7 @@ impl Changes {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Moves visible non-army units out of other's territory, or despawns
 	/// them if none fits. The cost of a place is the trade network's path to
 	/// it (the map's distance times 100 without one), a quarter of
@@ -225,7 +224,7 @@ impl Player {
 	/// times that on another landmass. The cost is a local 0x2c below the
 	/// entry esp, at the original's place, which the path's search fills and
 	/// the calls after it stay below.
-	pub fn bounce_trespassers(cx: &mut Cx<'_>, player: i32, other: i32) {
+	pub fn return_units_home_from(cx: &mut Cx<'_>, player: i32, other: i32) {
 		let mut cost = 0;
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
@@ -245,11 +244,11 @@ impl Player {
 			}
 			if !Unit::is_visible_to(gs, u, other, 0)
 				|| gs.units[u].container != -1
-				|| Unit::has_ability(gs, u, UnitType::HIDDEN_NATIONALITY as i32)
+				|| Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			{
 				continue;
 			}
-			let net = &mut cx.gs.trade_net;
+			let net = &mut cx.gs.path_manager;
 			net.key_x = -1;
 			net.key_y = -1;
 			net.key_unit = None;
@@ -261,7 +260,7 @@ impl Player {
 			let mut best_y = -1;
 			for k in 0..tile_total(&cx.gs.scenario.map) {
 				let gs = &*cx.gs;
-				let s = gs.scenario.map.tile_coords(k, "bounce_trespassers");
+				let s = gs.scenario.map.tile_coords(k, "return_units_home_from");
 				let owner = territory_there(gs, s.x, s.y);
 				if owner != 0 && u32::from(owner) != id as u32 {
 					continue;
@@ -277,38 +276,40 @@ impl Player {
 				if rules.impassable != 0 {
 					continue;
 				}
-				if Unit::has_ability(gs, u, UnitType::WHEELED as i32)
+				if Unit::has_ability(gs, u, UnitPrototype::WHEELED as i32)
 					&& rules.impassable_by_wheeled != 0
 				{
 					continue;
 				}
 				let unit_owner = gs.units[u].owner;
-				if Unit::has_ability(gs, u, UnitType::SINKS_AT_SEA as i32)
-					&& !Player::knows_tech_with_flags(gs, unit_owner, SAFE_COAST_TECH)
-					&& Player::count_wonders_with_flag(gs, unit_owner, SAFE_COAST_WONDER, None) == 0
+				if Unit::has_ability(gs, u, UnitPrototype::SINKS_AT_SEA as i32)
+					&& !Leader::has_tech_flag(gs, unit_owner, Tech::SEA_TRADE)
+					&& Leader::count_wonders_with_flag(gs, unit_owner, SAFE_COAST_WONDER, None) == 0
 					&& terrain() == SEA
 				{
 					continue;
 				}
-				if Unit::has_ability(gs, u, UnitType::SINKS_IN_OCEAN as i32)
-					&& !Player::knows_tech_with_flags(gs, unit_owner, SAFE_SEA_TECH)
+				if Unit::has_ability(gs, u, UnitPrototype::SINKS_IN_OCEAN as i32)
+					&& !Leader::has_tech_flag(gs, unit_owner, Tech::OCEAN_TRADE)
 					&& terrain() == OCEAN
 				{
 					continue;
 				}
 				let kind = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-				if kind == UnitType::LAND {
+				if kind == UnitPrototype::LAND {
 					if water_there(gs, s.x, s.y) {
 						continue;
 					}
-				} else if kind == UnitType::SEA {
+				} else if kind == UnitPrototype::SEA {
 					if !water_there(gs, s.x, s.y) {
 						continue;
 					}
-				} else if kind == UnitType::AIR && !gs.tiles[tile_there(gs, s.x, s.y)].has_city() {
+				} else if kind == UnitPrototype::AIR
+					&& !gs.tiles[tile_there(gs, s.x, s.y)].has_city()
+				{
 					continue;
 				}
-				if TradeNet::set_unit_path(
+				if PathManager::compute_path(
 					cx,
 					ux,
 					uy,
@@ -348,19 +349,19 @@ impl Player {
 			let map = &cx.gs.scenario.map;
 			if best_x >= 0 && best_x < map.width && best_y >= 0 && best_y < map.height {
 				Unit::r#move(cx, u, best_x, best_y);
-				Unit::set_state(cx, u, 0);
+				Unit::set_orders(cx, u, Unit::NO_ORDERS);
 			} else if is_multiplayer(cx.gs) {
 				let id = cx.gs.units[u].id;
-				cx.ui.despawn(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
+				cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 			} else {
-				Unit::despawn(cx, u, 0, false, false, false, false, false, false);
+				Unit::kill(cx, u, 0, false, false, false, false, false, false);
 			}
 		}
 	}
 }
 
-impl Map {
-	pub fn stronger_claim(
+impl Civ3World {
+	pub fn cultural_battle(
 		gs: &GameState,
 		a: Option<CityRef>,
 		b: Option<CityRef>,
@@ -397,7 +398,7 @@ impl Map {
 		}
 	}
 
-	pub fn claimant_at(gs: &GameState, x: i32, y: i32) -> i32 {
+	pub fn owned_by_adjacent_city(gs: &GameState, x: i32, y: i32) -> i32 {
 		let map = &gs.scenario.map;
 		let mut best = city_at(gs, x, y);
 		if best.is_none() {
@@ -410,7 +411,7 @@ impl Map {
 					continue;
 				};
 				best = if best.is_some() {
-					Map::stronger_claim(gs, best, Some(city))
+					Civ3World::cultural_battle(gs, best, Some(city))
 				} else {
 					Some(city)
 				};
@@ -424,12 +425,18 @@ impl Map {
 
 	/// The owner border hole-filling assigns; an index above 0 previews a
 	/// settler's borders.
-	pub fn hole_owner(gs: &GameState, x: i32, y: i32, index: i32, owner: i32) -> i32 {
+	pub fn calculate_fuzzy_territory(
+		gs: &GameState,
+		x: i32,
+		y: i32,
+		index: i32,
+		owner: i32,
+	) -> i32 {
 		let map = &gs.scenario.map;
 		let mut previewed = false;
 		if index > 0 {
 			let p = neighbor(map, index, x, y);
-			let claimant = Map::claimant_at(gs, p.x, p.y);
+			let claimant = Civ3World::owned_by_adjacent_city(gs, p.x, p.y);
 			previewed = claimant == 0 || claimant == owner;
 		}
 		let t = tile_xy(gs, x, y);
@@ -477,14 +484,14 @@ impl Map {
 		first
 	}
 
-	pub fn give_tile(cx: &mut Cx<'_>, x: i32, y: i32, player: i32) {
+	pub fn set_territory(cx: &mut Cx<'_>, x: i32, y: i32, player: i32) {
 		let old = tile_xy(cx.gs, x, y).territory();
 		if u32::from(old) == player as u32 {
 			return;
 		}
 		let t = cx.gs.scenario.map.tile_xy(x, y);
 		cx.gs.tiles[t].set_territory(player as u8);
-		Replay::add(cx.gs, REPLAY_TERRITORY, player, x, y, None, old);
+		ReplaySystem::log_replay_event(cx.gs, REPLAY_TERRITORY, player, x, y, None, old);
 		if old > 0 {
 			for n in 0..AROUND {
 				let map = &cx.gs.scenario.map;
@@ -500,7 +507,7 @@ impl Map {
 					m += 1;
 				}
 				if !kept {
-					Player::unsee_by_territory(cx, i32::from(old), p.x, p.y);
+					Leader::unsee_by_territory(cx, i32::from(old), p.x, p.y);
 				}
 			}
 		}
@@ -511,22 +518,22 @@ impl Map {
 			let map = &cx.gs.scenario.map;
 			let p = neighbor(map, n, x, y);
 			if on_map(map, p) {
-				Player::see_by_territory(cx, player, p.x, p.y);
+				Leader::see_by_territory(cx, player, p.x, p.y);
 			}
 		}
-		let building = |gs: &GameState| i32::from(tile_xy(gs, x, y).building());
+		let building = |gs: &GameState| i32::from(tile_xy(gs, x, y).satellite_index());
 		if tile_xy(cx.gs, x, y).has_colony()
 			&& let Some(colony) = cx.gs.colony_list.object(building(cx.gs))
 		{
 			MapBuilding::remove_colony(cx, colony, true);
 		}
-		if tile_xy(cx.gs, x, y).has_camp(0) {
-			Player::capture_camp(cx, player, x, y);
+		if tile_xy(cx.gs, x, y).has_barbarian_camp(0) {
+			Leader::capture_barbarian_camp(cx, player, x, y);
 		}
 		if tile_xy(cx.gs, x, y).has_goody_hut(0) {
-			Player::take_goody_hut(cx, player, x, y, None);
+			Leader::goody_hut(cx, player, x, y, None);
 		}
-		let other_owner = |gs: &GameState| gs.tiles[tile_there(gs, x, y)].building_owner(gs);
+		let other_owner = |gs: &GameState| gs.tiles[tile_there(gs, x, y)].satellite_owner(gs);
 		if tile_xy(cx.gs, x, y).has_airfield(0) && other_owner(cx.gs) != player {
 			let was = other_owner(cx.gs) as u32;
 			let nearest = nearest_city(
@@ -542,7 +549,9 @@ impl Map {
 				if cx.gs.units[u].x != x || cx.gs.units[u].y != y {
 					continue;
 				}
-				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != UnitType::AIR {
+				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class
+					!= UnitPrototype::AIR
+				{
 					continue;
 				}
 				// The original traces "setTerritory" first, through a function
@@ -551,13 +560,13 @@ impl Map {
 					let (nx, ny) = (cx.gs.cities[nearest].x, cx.gs.cities[nearest].y);
 					Unit::rebase(cx, u, i32::from(nx), i32::from(ny));
 				} else {
-					Unit::despawn(cx, u, 0, false, false, false, false, false, false);
+					Unit::kill(cx, u, 0, false, false, false, false, false, false);
 				}
 			}
 			if let Some(airfield) = cx.gs.airbase_list.object(building(cx.gs)) {
 				let tech = scenario::record(cx.gs.scenario.worker_jobs.as_deref(), AIRFIELD_JOB)
 					.required_tech;
-				if Player::has_tech(cx.gs, player, tech) {
+				if Leader::has_tech(cx.gs, player, tech) {
 					MapBuilding::transfer_airbase(cx, airfield, player);
 				} else {
 					MapBuilding::remove_airbase(cx, airfield, true);
@@ -568,7 +577,7 @@ impl Map {
 			&& other_owner(cx.gs) != player
 			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_radar(0)
 		{
-			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].building());
+			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].satellite_index());
 			if let Some(tower) = cx.gs.radar_tower_list.object(id) {
 				MapBuilding::remove_radar_tower(cx, tower);
 			}
@@ -577,7 +586,7 @@ impl Map {
 			&& other_owner(cx.gs) != player
 			&& cx.gs.tiles[tile_there(cx.gs, x, y)].has_outpost(0)
 		{
-			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].building());
+			let id = i32::from(cx.gs.tiles[tile_there(cx.gs, x, y)].satellite_index());
 			if let Some(outpost) = cx.gs.outpost_list.object(id) {
 				MapBuilding::remove_outpost(cx, outpost);
 			}
@@ -589,7 +598,7 @@ impl Map {
 	/// with a road (roads) and of a water tile without one (waters); `lost`
 	/// has the players that lost a tile to another owner in the first two
 	/// passes.
-	pub fn recompute_borders(cx: &mut Cx<'_>) {
+	pub fn do_city_territory(cx: &mut Cx<'_>) {
 		let mut changes = Changes::default();
 
 		// The claims: of the cities around each tile within their reach, the
@@ -617,7 +626,7 @@ impl Map {
 				if distance > radius(gs.cities[city].culture_level) {
 					continue;
 				}
-				if best.is_some() && Map::stronger_claim(gs, best, Some(city)) == best {
+				if best.is_some() && Civ3World::cultural_battle(gs, best, Some(city)) == best {
 					continue;
 				}
 				best = Some(city);
@@ -632,7 +641,7 @@ impl Map {
 			};
 			let old = territory_there(gs, s.x, s.y);
 			let owner = gs.cities[best].owner;
-			Map::give_tile(cx, x, y, i32::from(owner));
+			Civ3World::set_territory(cx, x, y, i32::from(owner));
 			let owner = cx.gs.cities[best].owner;
 			if old != 0 && old == owner {
 				continue;
@@ -654,14 +663,14 @@ impl Map {
 				}
 				let x = s.x & 0xffff;
 				let y = s.y & 0xffff;
-				let now = Map::hole_owner(gs, x, y, 0, 0);
+				let now = Civ3World::calculate_fuzzy_territory(gs, x, y, 0, 0);
 				if now == 0 {
 					continue;
 				}
 				let t = tile_there(gs, s.x, s.y);
 				Tile::clear_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
 				if now != i32::from(old) {
-					Map::give_tile(cx, x, y, now);
+					Civ3World::set_territory(cx, x, y, now);
 					changes.changed_hands(cx.gs, s.x, s.y, u32::from(old), now as u32, false);
 				}
 				changed = true;
@@ -678,7 +687,7 @@ impl Map {
 			let old = territory_there(gs, s.x, s.y);
 			let t = tile_there(gs, s.x, s.y);
 			Tile::clear_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
-			Map::give_tile(cx, s.x & 0xffff, s.y & 0xffff, 0);
+			Civ3World::set_territory(cx, s.x & 0xffff, s.y & 0xffff, 0);
 			let gs = &*cx.gs;
 			let old = u32::from(old);
 			if gs.tiles[tile_there(gs, s.x, s.y)].has_road(gs, 0) {
@@ -697,22 +706,16 @@ impl Map {
 			}
 			let b = 1u32 << i;
 			if changes.lost & b != 0 {
-				Player::refresh_unit_sight(cx, i);
+				Leader::spot_all_units(cx, i);
 			}
 			if changes.roads & b == 0 && changes.waters & b == 0 {
 				continue;
 			}
-			TradeNet::recompute_player_connections(
-				cx,
-				i,
-				changes.roads & b != 0,
-				false,
-				M32 as i32,
-			);
+			PathManager::compute_city_net(cx, i, changes.roads & b != 0, false, M32 as i32);
 			changes.resources = true;
 		}
 		if changes.resources {
-			TradeNet::recompute_resources(cx, false);
+			PathManager::recompute_all_trade(cx, false);
 		}
 	}
 }

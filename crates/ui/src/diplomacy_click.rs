@@ -3,5 +3,5 @@
 //! `diplomacy::diplomacy_click`'s.
 
 pub use crate::net::diplomacy_senders::{
-	mp_send_accept_deal, mp_send_bounce_trespassers, mp_send_offer,
+	mp_send_accept_trade, mp_send_return_units, mp_send_trade_update,
 };

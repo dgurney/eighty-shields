@@ -24,7 +24,7 @@ mod source_literals {
 
 #[derive(Fields, Debug)]
 #[save(none)]
-pub struct IniFile {
+pub struct IniReader {
 	pub vtable: Vtable,
 	/// 0x004, the file's folder, or null till the path is first asked for
 	#[hash(skip)]
@@ -40,7 +40,7 @@ pub struct IniFile {
 	pub reader: TextReader,
 }
 
-impl IniFile {
+impl IniReader {
 	/// Builds `path` from folder and name (defaulting folder to the game's
 	/// folder); returns false if name or section is missing. The folder and
 	/// the name come from one path of at most 0x103 characters (the art
@@ -69,7 +69,7 @@ impl IniFile {
 
 	/// Splits `path` at its last '\' into heap-allocated folder and name
 	/// (0x00427590).
-	pub fn set_path(&mut self, path: &[u8]) {
+	pub fn set_ini_name(&mut self, path: &[u8]) {
 		let input = cstr::view(path);
 		self.name = None;
 		let Some(slash) = input.iter().rposition(|&b| b == b'\\') else {
@@ -83,8 +83,8 @@ impl IniFile {
 	/// The constructor (0x00427a00): its text reader made and given a line
 	/// of 0x104, no folder, name, path or section, then its path set.
 	pub fn new(path: &[u8]) -> Self {
-		let mut file = IniFile {
-			vtable: IniFile::CLASS_VTABLE,
+		let mut file = IniReader {
+			vtable: IniReader::CLASS_VTABLE,
 			folder: None,
 			name: None,
 			path: FixedString::new(),
@@ -93,7 +93,7 @@ impl IniFile {
 		};
 		file.section[0] = 0;
 		file.path[0] = 0;
-		file.set_path(path);
+		file.set_ini_name(path);
 		file
 	}
 
@@ -108,20 +108,20 @@ impl IniFile {
 
 	/// The game's sections are all literals shorter than the 64 characters
 	/// the original takes, whose NUL would go into the reader's first byte.
-	pub fn set_section(&mut self, name: &[u8]) {
+	pub fn select_section(&mut self, name: &[u8]) {
 		let name = cstr::view(name);
 		if name.len() <= 0x40 {
 			self.section.assign(name);
 		}
 	}
 
-	/// profile_int(section, key, default, path) (0x00427b00): the number
+	/// read_int_from_key(section, key, default, path) (0x00427b00): the number
 	/// after the key's " = ", as sscanf's " = %d" (0x0068421c) reads it
 	/// into a local of the original's frame, or `fallback` where the key is
 	/// not found. Where sscanf reads no number the original returns whatever
 	/// the stack local held; return `fallback` instead, as for a missing
 	/// key.
-	pub fn profile_int(
+	pub fn read_int_from_key(
 		&mut self,
 		es: &mut EngineState,
 		section: &[u8],
@@ -143,13 +143,13 @@ impl IniFile {
 		value
 	}
 
-	/// profile_string(section, key, default, buffer, size, path)
+	/// read_string_from_key(section, key, default, buffer, size, path)
 	/// (0x00427cf0): the key's line after its first '=' (or nothing where
 	/// it has none), trimmed, into `output` (whose size it heeds not: a line
 	/// is at most what the reader reads, 0x1fe bytes, and the callers'
 	/// buffers are 0x200), and its length; else `fallback` copied there,
 	/// and 0.
-	pub fn profile_string(
+	pub fn read_string_from_key(
 		&mut self,
 		es: &mut EngineState,
 		section: &[u8],
@@ -175,14 +175,14 @@ impl IniFile {
 		cstr::len(output) as u32
 	}
 
-	/// read_int(key) (0x004276a0): the key's number; none where the file
-	/// has no such key, or its number is -1 (profile_int's default).
-	pub fn read_int(&mut self, es: &mut EngineState, key: &[u8]) -> Option<i32> {
+	/// read_integer(key) (0x004276a0): the key's number; none where the file
+	/// has no such key, or its number is -1 (read_int_from_key's default).
+	pub fn read_integer(&mut self, es: &mut EngineState, key: &[u8]) -> Option<i32> {
 		if !self.build_path() {
 			return None;
 		}
 		let (section, path) = (self.section, self.path);
-		let value = self.profile_int(es, section.view(), key, -1, path.view());
+		let value = self.read_int_from_key(es, section.view(), key, -1, path.view());
 		(value != -1).then_some(value)
 	}
 
@@ -284,15 +284,15 @@ fn find_key<'a>(
 }
 
 /// The value of a key of the section as a string, where the file has it:
-/// profile_string's into `buffer`, and whether it is "CINIError",
-/// profile_string's default, which the reads take for none.
+/// read_string_from_key's into `buffer`, and whether it is "CINIError",
+/// read_string_from_key's default, which the reads take for none.
 struct Value {
 	read: bool,
 	error: bool,
 }
 
 fn read_value(
-	file: &mut IniFile,
+	file: &mut IniReader,
 	es: &mut EngineState,
 	key: &[u8],
 	buffer: &mut FixedString<0x200>,
@@ -304,7 +304,7 @@ fn read_value(
 		};
 	}
 	let (section, path) = (file.section, file.path);
-	if file.profile_string(
+	if file.read_string_from_key(
 		es,
 		section.view(),
 		key,
@@ -342,9 +342,9 @@ mod tests {
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
 		let mut o = String::new();
-		let mut file = IniFile::new(b"test.ini");
+		let mut file = IniReader::new(b"test.ini");
 		let number = |v: Option<i32>| v.map_or("none".to_string(), |v| v.to_string());
-		file.set_section(b"Speed");
+		file.select_section(b"Speed");
 		for key in [
 			&b"Normal Speed"[..],
 			b"Fast Speed",
@@ -353,17 +353,17 @@ mod tests {
 			b"Missing",
 			b"Speedy",
 		] {
-			let read = file.read_int(&mut es, key);
+			let read = file.read_integer(&mut es, key);
 			writeln!(o, "int {}: {}", shown(Some(key)), number(read)).unwrap();
 		}
 		writeln!(o, "path: {}", shown(Some(file.path.view()))).unwrap();
-		file.set_section(b"Timing");
+		file.select_section(b"Timing");
 		for key in [&b"DEFAULT"[..], b"WALK", b"RUN", b"Missing"] {
 			let read = file.read_float(&mut es, key);
 			let read = read.map_or("none".to_string(), |v| format!("{:08x}", v.stored()));
 			writeln!(o, "float {}: {read}", shown(Some(key))).unwrap();
 		}
-		file.set_section(b"Animations");
+		file.select_section(b"Animations");
 		for key in [
 			&b"DEFAULT"[..],
 			b"EMPTY",
@@ -384,14 +384,14 @@ mod tests {
 			)
 			.unwrap();
 		}
-		file.set_section(b"Nope");
-		let read = file.read_int(&mut es, b"Normal Speed");
+		file.select_section(b"Nope");
+		let read = file.read_integer(&mut es, b"Normal Speed");
 		writeln!(o, "int Nope: {}", number(read)).unwrap();
 		let path = file.path;
-		let read = file.profile_int(&mut es, b"Speed", b"Fast Speed", 4, path.view());
+		let read = file.read_int_from_key(&mut es, b"Speed", b"Fast Speed", 4, path.view());
 		writeln!(o, "profile_int: {read}").unwrap();
 		let mut buffer = [0u8; 0x200];
-		let read = file.profile_string(
+		let read = file.read_string_from_key(
 			&mut es,
 			b"Animations",
 			b"SPACED",
@@ -428,8 +428,8 @@ mod tests {
 		let tree = Tree::new(&[("long.ini", &ini)]);
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
-		let mut file = IniFile::new(b"long.ini");
-		file.set_section(b"Long");
+		let mut file = IniReader::new(b"long.ini");
+		file.select_section(b"Long");
 		let mut out = [0u8; 0x200];
 		assert!(file.read_string(&mut es, b"K", &mut out, b"none"));
 		assert_eq!(cstr::view(&out), &[b'y'; 400][..]);
@@ -443,9 +443,9 @@ mod tests {
 		let tree = Tree::new(&[("dir.ini/inside.txt", b"")]);
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
-		let mut file = IniFile::new(b"dir.ini");
-		file.set_section(b"Speed");
-		assert_eq!(file.read_int(&mut es, b"Normal Speed"), None);
+		let mut file = IniReader::new(b"dir.ini");
+		file.select_section(b"Speed");
+		assert_eq!(file.read_integer(&mut es, b"Normal Speed"), None);
 		let mut text = [0u8; 0x200];
 		assert!(!file.read_string(&mut es, b"DEFAULT", &mut text, b"none"));
 		assert_eq!(cstr::view(&text), b"none");

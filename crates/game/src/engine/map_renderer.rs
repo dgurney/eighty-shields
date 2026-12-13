@@ -1,13 +1,13 @@
 //! The map's renderer (C3X's Map_Renderer): the object that draws the map a
 //! tile at a time, a layer of the tile at a time, through its virtual table
-//! of 73 slots. The game's map holds it in place (`Map::renderer`), so the
+//! of 73 slots. The game's map holds it in place (`Civ3World::renderer`), so the
 //! type is the rules'; its methods are the interface's (`civ3-ui`'s
 //! `map::map_renderer`), as are its vtable's slots.
 
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::{Fields, FixedString};
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::{Clip, Surface};
+use civ3_engine::pcx::{Buffer, Clip};
 
 use crate::city::CityRef;
 use crate::map::TheMap;
@@ -15,28 +15,29 @@ use crate::map::TheMap;
 /// The renderer: its surface (the base, 0x000 to 0x2b7) and its own fields.
 #[derive(Fields, Clone)]
 #[hash(custom)]
-pub struct MapRenderer {
-	pub surface: Surface,
+pub struct Civ3Painter {
+	pub surface: Buffer,
 	/// 0x2b8, the map's grid shown (C3X's MapGrid_Flag)
 	pub grid: i32,
 	/// 0x2bc, a mode's range around a tile shown (C3X's b_Action_Mode)
 	pub range_shown: i32,
 	/// 0x2c0
 	pub grid_color: u32,
-	/// 0x2c4, 1 from the base's constructor
-	pub unknown_2c4: i32,
+	/// 0x2c4, the editor's drawGrid passes this as the pen width. The game
+	/// always draws a single pixel regardless of the stored width.
+	pub grid_line_width: i32,
 	/// 0x2c8
-	pub range_color: u32,
-	/// 0x2cc, 1 from the base's constructor
-	pub unknown_2cc: i32,
+	pub highlight_color: u32,
+	/// 0x2cc, the corresponding pen width for drawHighlight in the editor.
+	pub highlight_line_width: i32,
 	/// 0x2d0, the mode's range (C3X's Action_Mode_Range)
-	pub range: i32,
+	pub highlight_range: i32,
 	/// 0x2d4, the tile it is around
-	pub range_x: i32,
+	pub highlight_x: i32,
 	/// 0x2d8
-	pub range_y: i32,
-	/// 0x2dc
-	pub flags: u32,
+	pub highlight_y: i32,
+	/// 0x2dc, layers removed by WorldPainter::realPaint in clean map mode.
+	pub clean_map_layers: u32,
 	/// 0x2e0, the map it draws
 	#[hash(skip)]
 	pub map_at: Option<TheMap>,
@@ -44,15 +45,15 @@ pub struct MapRenderer {
 	pub cached_art_paths: [FixedString<0x104>; 47],
 	pub cached_river_paths: [FixedString<0x104>; 2],
 	pub cached_terrain_paths: [FixedString<0x104>; 9],
-	/// 0x3e94, the city of the open city screen (CityForm::button sets the
-	/// map's renderer's, 0x0041b7a4; CityForm::close_screen clears it,
+	/// 0x3e94, the city of the open city screen (CityManagementWindow::button sets the
+	/// map's renderer's, 0x0041b7a4; CityManagementWindow::close_city_management clears it,
 	/// 0x00421bfd), or none: the fog leaves only the tiles it works lit.
 	#[hash(skip)]
 	pub city: Option<CityRef>,
-	/// 0x3e98, 0 from its constructor
-	pub unknown_3e98: i32,
+	/// 0x3e98, cleared beside the city in Civ3Painter::Civ3Painter and never read.
+	pub unused_painter_word: i32,
 	// Its place on the screen, right and bottom exclusive, which its
-	// start-up sets [guess: the map's area].
+	// Civ3Painter::initPainter sets.
 	/// 0x3e9c
 	pub area_left: i32,
 	/// 0x3ea0
@@ -62,7 +63,7 @@ pub struct MapRenderer {
 	/// 0x3ea8
 	pub area_bottom: i32,
 	/// 0x3eac, the resources' pictures (Art\resources.pcx) by a GOOD
-	/// record's icon, or none (MapRenderer::load_images).
+	/// record's icon, or none (Civ3Painter::loadSprites).
 	#[hash(skip)]
 	pub resource_sprites: Option<Box<[Sprite]>>,
 	/// 0x3eb0, their shadows (Art\resources_shadows.pcx)
@@ -168,35 +169,35 @@ pub struct MapRenderer {
 
 /// The game's walk reads only its surface's class (its sprites and paths
 /// are the interface's art).
-impl Visit for MapRenderer {
+impl Visit for Civ3Painter {
 	fn visit(&self, h: &mut Hasher<'_>) {
-		self.surface.surface_vtable.visit(h);
+		self.surface.buffer_vtable.visit(h);
 	}
 }
 
-impl Default for MapRenderer {
+impl Default for Civ3Painter {
 	fn default() -> Self {
 		fn sprites<const N: usize>() -> [Sprite; N] {
 			std::array::from_fn(|_| Sprite::default())
 		}
-		MapRenderer {
-			surface: Surface::default(),
+		Civ3Painter {
+			surface: Buffer::default(),
 			grid: 0,
 			range_shown: 0,
 			grid_color: 0,
-			unknown_2c4: 0,
-			range_color: 0,
-			unknown_2cc: 0,
-			range: 0,
-			range_x: 0,
-			range_y: 0,
-			flags: 0,
+			grid_line_width: 0,
+			highlight_color: 0,
+			highlight_line_width: 0,
+			highlight_range: 0,
+			highlight_x: 0,
+			highlight_y: 0,
+			clean_map_layers: 0,
 			map_at: None,
 			cached_art_paths: [FixedString::new(); 47],
 			cached_river_paths: [FixedString::new(); 2],
 			cached_terrain_paths: [FixedString::new(); 9],
 			city: None,
-			unknown_3e98: 0,
+			unused_painter_word: 0,
 			area_left: 0,
 			area_top: 0,
 			area_right: 0,
@@ -255,146 +256,148 @@ impl Default for MapRenderer {
 	}
 }
 
-impl MapRenderer {
-	// The vtable's slots (thiscall), by C3X's names where it has them. The
+impl Civ3Painter {
+	// The WorldPainter and Civ3Painter slots (thiscall). The
 	// tile's layers take the player who looks, the tile, the surface and the
 	// tile's place on it; the pictures' slots the surface, the place and
 	// what to draw.
-	/// 5 () -> bool in al: the clean map is shown (MapRenderer::shows_clean_map)
-	pub const CLEAN_MAP_SLOT: u32 = 0x014;
+	/// 5 () -> bool in al: the clean map is shown (Civ3Painter::shouldDrawClean)
+	pub const SHOULD_DRAW_CLEAN: u32 = 0x014;
 	/// 6 (x, y, surface, px, py, neighbours)
-	pub const TERRAIN: u32 = 0x018;
+	pub const DRAW_BASE_TERRAIN: u32 = 0x018;
 	/// 7 (player, x, y, surface, px, py)
-	pub const CITY_AND_VICTORY: u32 = 0x01c;
+	pub const DRAW_CITY_SPRITES: u32 = 0x01c;
 	/// 8 (x, y, surface, px, py)
-	pub const FORESTS: u32 = 0x020;
+	pub const DRAW_FORESTS_AND_JUNGLES: u32 = 0x020;
 	/// 9 (player, x, y, surface, px, py)
-	pub const RESOURCES: u32 = 0x024;
+	pub const DRAW_GOODS: u32 = 0x024;
 	/// 10 (x, y, surface, px, py, layers)
-	pub const MOUNTAINS: u32 = 0x028;
+	pub const DRAW_HILLS_AND_MOUNTAINS: u32 = 0x028;
 	/// 11 (player, x, y, surface, px, py)
-	pub const IRRIGATION: u32 = 0x02c;
+	pub const DRAW_IRRIGATION: u32 = 0x02c;
 	/// 12 (player, x, y, surface, px, py)
-	pub const BUILDINGS: u32 = 0x030;
+	pub const DRAW_MISC_SPRITES: u32 = 0x030;
 	/// 13 (player, x, y, surface, px, py)
-	pub const POLLUTION: u32 = 0x034;
+	pub const DRAW_POLLUTION: u32 = 0x034;
 	/// 14 (player, x, y, surface, px, py)
-	pub const RAILROADS: u32 = 0x038;
+	pub const DRAW_RAILROADS: u32 = 0x038;
 	/// 15 (x, y, surface, px, py, layers)
-	pub const RIVERS: u32 = 0x03c;
+	pub const DRAW_RIVERS: u32 = 0x03c;
 	/// 16 (player, x, y, surface, px, py)
-	pub const ROADS: u32 = 0x040;
+	pub const DRAW_ROADS: u32 = 0x040;
 	/// 17 (x, y, surface, px, py)
-	pub const TERRITORY: u32 = 0x044;
+	pub const DRAW_TERRITORY_BOUNDARIES: u32 = 0x044;
 	/// 18 (x, y, surface, px, py)
-	pub const TNT: u32 = 0x048;
+	pub const DRAW_TUFTS_AND_ROCKS: u32 = 0x048;
 	/// 19 (player, px, py, surface, neighbours, x, y, layers)
-	pub const TILE: u32 = 0x04c;
+	pub const DRAW_VERT_TILE: u32 = 0x04c;
 	/// 20 (player, px, py, surface, rect, x, y): the layers' passes, the
 	/// player cleared where the debug bits show everything
-	pub const DRAW_AREA_SLOT: u32 = 0x050;
+	pub const REAL_PAINT: u32 = 0x050;
 	/// 21 (player, px, py, surface, rect, x, y, layers)
-	pub const TILES_SLOT: u32 = 0x054;
-	/// 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
-	pub const TERRAIN_IMAGES_SLOT: u32 = 0x060;
-	/// 27 (sides, surface, px, py)
-	pub const FLOOD_PLAINS_SLOT: u32 = 0x06c;
-	/// 28 (kind, picture, surface, px, py, landmark)
-	pub const FORESTS_LARGE_SLOT: u32 = 0x070;
-	/// 29
-	pub const FORESTS_PINES_SLOT: u32 = 0x074;
-	/// 30
-	pub const FORESTS_SMALL_SLOT: u32 = 0x078;
-	/// 35 (surface, x, y, px, py)
-	pub const GRID_OUTLINE: u32 = 0x08c;
-	/// 36 (surface, x, y, px, py)
-	pub const RANGE_OUTLINE: u32 = 0x090;
-	/// 37 (kind, corners, surface, px, py, landmark)
-	pub const HILLS_SLOT: u32 = 0x094;
-	/// 38 (base terrain, corners, surface, px, py)
-	pub const IRRIGATION_PICTURE: u32 = 0x098;
-	/// 39 (kind, picture, surface, px, py)
-	pub const JUNGLES_LARGE: u32 = 0x09c;
-	/// 40
-	pub const JUNGLES_SMALL: u32 = 0x0a0;
-	/// 42 (kind, corners, surface, px, py, landmark)
-	pub const MOUNTAINS_PICTURE_SLOT: u32 = 0x0a8;
-	/// 43 (kind, picture, surface, px, py)
-	pub const MARSH_LARGE: u32 = 0x0ac;
-	/// 44
-	pub const MARSH_SMALL: u32 = 0x0b0;
-	/// 45 (kind, corners, surface, px, py)
-	pub const VOLCANO_SLOT: u32 = 0x0b4;
-	/// 47 (picture, surface, px, py)
-	pub const POLAR_ICECAPS: u32 = 0x0bc;
-	/// 51 (sides, picture, surface, px, py)
-	pub const RIVERS_PICTURE_SLOT: u32 = 0x0cc;
-	/// 54 (player, surface, x, y, px, py)
-	pub const UNITS: u32 = 0x0d8;
-	/// 56 (player, surface, x, y, px, py)
-	pub const FOG: u32 = 0x0e0;
-	/// 58 (terrain, surface, px, py)
-	pub const LANDMARK_TERRAIN: u32 = 0x0e8;
-	/// 65 (player, x, y, surface, px, py)
-	pub const LAYER_10000: u32 = 0x104;
-	/// 68 (): the grid flipped (0x004c39a0) and its preference written
-	pub const TOGGLE_GRID_SLOT: u32 = 0x110;
-	/// 69 (map): the grid's and the range's colours by jgl's pixels, and the map
-	pub const SET_MAP_SLOT: u32 = 0x114;
+	pub const DELEGATE_PAINT: u32 = 0x054;
 	/// 22 (player, x, y, surface, px, py)
-	pub const AIRFIELD: u32 = 0x058;
+	pub const DRAW_AIRFIELD_SPRITE: u32 = 0x058;
 	/// 23 (tribe, surface, px, py)
-	pub const CAMP_SLOT: u32 = 0x05c;
+	pub const DRAW_BARBARIAN_CAMP_SPRITE: u32 = 0x05c;
+	/// 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
+	pub const DRAW_BASE_TERRAIN_SPRITE: u32 = 0x060;
 	/// 25 (player, x, y, surface, px, py)
-	pub const CITY_IMAGE: u32 = 0x064;
+	pub const DRAW_CITY: u32 = 0x064;
 	/// 26 (player, x, y, surface, px, py)
-	pub const COLONY: u32 = 0x068;
+	pub const DRAW_COLONY_SPRITE: u32 = 0x068;
+	/// 27 (sides, surface, px, py)
+	pub const DRAW_FLOOD_PLAIN_SPRITE: u32 = 0x06c;
+	/// 28 (kind, picture, surface, px, py, landmark)
+	pub const DRAW_FOREST_LARGE_SPRITE: u32 = 0x070;
+	/// 29
+	pub const DRAW_FOREST_PINE_SPRITE: u32 = 0x074;
+	/// 30
+	pub const DRAW_FOREST_SMALL_SPRITE: u32 = 0x078;
 	/// 31 (player, x, y, surface, px, py)
-	pub const FORTRESS: u32 = 0x07c;
+	pub const DRAW_FORTRESS_SPRITE: u32 = 0x07c;
 	/// 32 (player, x, y, surface, px, py)
-	pub const BARRICADE: u32 = 0x080;
+	pub const DRAW_BARRICADE_SPRITE: u32 = 0x080;
 	/// 33 (icon, player, x, y, surface, px, py)
-	pub const RESOURCE_ICON: u32 = 0x084;
+	pub const DRAW_GOOD_SPRITE: u32 = 0x084;
 	/// 34 (picture, surface, px, py)
-	pub const GOODY_HUT: u32 = 0x088;
+	pub const DRAW_GOODY_HUT_SPRITE: u32 = 0x088;
+	/// 35 (surface, x, y, px, py)
+	pub const DRAW_GRID: u32 = 0x08c;
+	/// 36 (surface, x, y, px, py)
+	pub const DRAW_HIGHLIGHT: u32 = 0x090;
+	/// 37 (kind, corners, surface, px, py, landmark)
+	pub const DRAW_HILL_SPRITE: u32 = 0x094;
+	/// 38 (base terrain, corners, surface, px, py)
+	pub const DRAW_IRRIGATION_SPRITE: u32 = 0x098;
+	/// 39 (kind, picture, surface, px, py)
+	pub const DRAW_JUNGLE_LARGE_SPRITE: u32 = 0x09c;
+	/// 40
+	pub const DRAW_JUNGLE_SMALL_SPRITE: u32 = 0x0a0;
 	/// 41 (surface, px, py)
-	pub const MINE_SLOT: u32 = 0x0a4;
+	pub const DRAW_MINE_SPRITE: u32 = 0x0a4;
+	/// 42 (kind, corners, surface, px, py, landmark)
+	pub const DRAW_MOUNTAIN_SPRITE: u32 = 0x0a8;
+	/// 43 (kind, picture, surface, px, py)
+	pub const DRAW_MARSH_LARGE_SPRITE: u32 = 0x0ac;
+	/// 44
+	pub const DRAW_MARSH_SMALL_SPRITE: u32 = 0x0b0;
+	/// 45 (kind, corners, surface, px, py)
+	pub const DRAW_VOLCANO_SPRITE: u32 = 0x0b4;
 	/// 46 (player, x, y, surface, px, py)
-	pub const OUTPOST: u32 = 0x0b8;
+	pub const DRAW_OUTPOST_SPRITE: u32 = 0x0b8;
+	/// 47 (picture, surface, px, py)
+	pub const DRAW_POLAR_ICE_SPRITE: u32 = 0x0bc;
 	/// 48 (picture, surface, px, py)
-	pub const POLLUTION_PICTURE: u32 = 0x0c0;
+	pub const DRAW_POLLUTION_SPRITE: u32 = 0x0c0;
 	/// 49 (picture, surface, px, py)
-	pub const CRATERS: u32 = 0x0c4;
+	pub const DRAW_CRATER_SPRITE: u32 = 0x0c4;
 	/// 50 (picture, surface, px, py)
-	pub const RAILROADS_PICTURE_SLOT: u32 = 0x0c8;
+	pub const DRAW_RAILROAD_SPRITE: u32 = 0x0c8;
+	/// 51 (sides, picture, surface, px, py)
+	pub const DRAW_RIVER_SPRITE: u32 = 0x0cc;
 	/// 52 (picture, surface, px, py)
-	pub const ROADS_PICTURE_SLOT: u32 = 0x0d0;
+	pub const DRAW_ROAD_SPRITE: u32 = 0x0d0;
 	/// 53 (picture, surface, px, py)
-	pub const RUINS: u32 = 0x0d4;
+	pub const DRAW_RUIN_SPRITE: u32 = 0x0d4;
+	/// 54 (player, surface, x, y, px, py), a no-op in the game.
+	pub const DRAW_START_LOCATION: u32 = 0x0d8;
 	/// 55 (player, side, outer, x, y, surface, px, py)
-	pub const BORDER_SLOT: u32 = 0x0dc;
+	pub const DRAW_TERRITORY_BOUNDARY_SPRITE: u32 = 0x0dc;
+	/// 56 (player, surface, x, y, px, py), a no-op in the game.
+	pub const DRAW_TEXT: u32 = 0x0e0;
 	/// 57 (player, x, y, surface, px, py)
-	pub const RADAR: u32 = 0x0e4;
+	pub const DRAW_TOWER_SPRITE: u32 = 0x0e4;
+	/// 58 (terrain, surface, px, py)
+	pub const DRAW_LANDMARK_OVERLAY_GRAPHIC: u32 = 0x0e8;
 	/// 59 (picture, surface, px, py, landmark)
-	pub const YIELDS_DESERT_SLOT: u32 = 0x0ec;
+	pub const DRAW_TUFTS_AND_ROCKS_DESERT_SPRITE: u32 = 0x0ec;
 	/// 60 (picture, surface, px, py)
-	pub const YIELDS_FLOOD_PLAIN: u32 = 0x0f0;
+	pub const DRAW_TUFTS_AND_ROCKS_FLOOD_PLAIN_SPRITE: u32 = 0x0f0;
 	/// 61 (picture, surface, px, py, landmark)
-	pub const YIELDS_GRASSLAND_SLOT: u32 = 0x0f4;
+	pub const DRAW_TUFTS_AND_ROCKS_GRASSLAND_SPRITE: u32 = 0x0f4;
 	/// 62
-	pub const YIELDS_SHIELD_GRASSLAND_SLOT: u32 = 0x0f8;
+	pub const DRAW_TUFTS_AND_ROCKS_GRASSLAND_SHIELD_SPRITE: u32 = 0x0f8;
 	/// 63
-	pub const YIELDS_PLAINS_SLOT: u32 = 0x0fc;
+	pub const DRAW_TUFTS_AND_ROCKS_PLAINS_SPRITE: u32 = 0x0fc;
 	/// 64 (picture, surface, px, py)
-	pub const YIELDS_TUNDRA: u32 = 0x100;
+	pub const DRAW_TUFTS_AND_ROCKS_TUNDRA_SPRITE: u32 = 0x100;
+	/// 65 (player, x, y, surface, px, py), a no-op in the game.
+	pub const DRAW_UNIT: u32 = 0x104;
 	/// 66 (player, x, y, surface, px, py)
-	pub const VICTORY_POINT: u32 = 0x108;
+	pub const DRAW_VICTORY_POINT_SPRITE: u32 = 0x108;
+	/// 67 (picture, surface, px, py)
+	pub const DRAW_WATERFALL_SPRITE: u32 = 0x10c;
+	/// 68 (): the grid flipped (0x004c39a0) and its preference written
+	pub const TOGGLE_GRID: u32 = 0x110;
+	/// 69 (map): the grid's and the range's colours by jgl's pixels, and the map
+	pub const INIT_PAINTER: u32 = 0x114;
 	/// 70 (player, px, py, surface, x, y)
-	pub const DRAW_INFO_TILE_SLOT: u32 = 0x118;
-	/// 72 (): MapRenderer::load_images
-	pub const LOAD_IMAGES_SLOT: u32 = 0x120;
+	pub const PAINT_TILE: u32 = 0x118;
 	/// 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
-	pub const DRAW_SCREEN_SLOT: u32 = 0x11c;
+	pub const PAINT_WORLD: u32 = 0x11c;
+	/// 72 (): Civ3Painter::loadSprites
+	pub const LOAD_SPRITES: u32 = 0x120;
 
 	// The tile's layers (the `layers` of slots 19 and 21), of which tiles of
 	// an odd x + y take the first four and those of an even one the rest
@@ -402,7 +405,7 @@ impl MapRenderer {
 	pub const ODD_LAYERS: u32 = 0xfffe000f;
 	pub const EVEN_LAYERS: u32 = 0xfffffff0;
 
-	pub fn surface(&mut self) -> &mut Surface {
+	pub fn surface(&mut self) -> &mut Buffer {
 		&mut self.surface
 	}
 	/// Its place on the screen, as a rectangle.

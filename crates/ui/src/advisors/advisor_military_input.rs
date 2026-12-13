@@ -2,33 +2,35 @@
 
 use civ3_base::x86::divide_error;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_engine::ui::map::regions::{region_map_add, region_map_at};
+use civ3_engine::ui::map::regions::{spot_add, spot_check};
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{City, CityRef};
+use civ3_game::game::Game;
 use civ3_game::game::clamp_int;
 use civ3_game::interface::Network;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{player, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_military::MilitaryAdvisor;
 use crate::advisor_military_text::debug_bit;
 use crate::advisor_text::{self, temp, temp_append, temp_append_int, temp_clear};
 use crate::advisors::advisor_base::{advisors, screen_player, sound};
 use crate::advisors::advisor_military::{rows_reset, screen, screen_mut};
 use crate::advisors::advisor_military_draw::{has_military_map, label};
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
-use crate::controls::Button;
+use crate::context_menu::PullDown;
+use crate::controls::FlatButton;
 use crate::controls::scroll_bar::scroll_bar_defaults_small;
-use crate::controls::window::window_close;
+use crate::controls::window::window_hide;
 use crate::dispatch;
 use crate::engine::form::Window;
 use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::main::main_screen::label_at;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::{STR_COLON_SHORT, STR_MOUSEOVERLEFTRIGHT, STR_MOUSEOVERRIGHT};
 use crate::state::UiCx;
@@ -41,9 +43,9 @@ use source_literals::STR_GCON_LEADERS;
 
 /// A menu's chosen item's value, or -1 for no item.
 fn chosen_value(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
-	let i = ContextMenu::chosen(cx, menu);
+	let i = PullDown::selected(cx, menu);
 	if (0..0x100).contains(&i) {
-		cx.ui.windows.part::<ContextMenu>(menu).items[i as usize].id
+		cx.ui.windows.part::<PullDown>(menu).items[i as usize].id
 	} else {
 		-1
 	}
@@ -52,17 +54,17 @@ fn chosen_value(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
 /// The advisors' form closed, where the advisor it shows may close.
 fn close_advisors(cx: &mut UiCx<'_>) {
 	let form = advisors(cx);
-	if Window::shown(cx, form) != 0 && AdvisorsForm::can_close_shown(cx, form) {
-		dispatch::end_modal(cx, form);
-		window_close(cx, form);
+	if Window::shown(cx, form) != 0 && AdvisorWindow::can_close_shown(cx, form) {
+		dispatch::release_modal(cx, form);
+		window_hide(cx, form);
 	}
 }
 
 /// The main screen's map centred on the unit.
 fn center_on(cx: &mut UiCx<'_>, unit: UnitRef) {
 	let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
-	let main = cx.ui.main_screen.id;
-	MainScreen::center_on(cx, main, x, y, 0, 0);
+	let main = cx.ui.console.id;
+	Console::center_on(cx, main, x, y, 0, 0);
 }
 
 fn hide_list_bars(cx: &mut UiCx<'_>, id: WindowId) {
@@ -71,8 +73,8 @@ fn hide_list_bars(cx: &mut UiCx<'_>, id: WindowId) {
 			let s = screen(cx, id);
 			(s.row_bars[0][k].id, s.row_bars[1][k].id)
 		};
-		dispatch::close(cx, ours);
-		dispatch::close(cx, theirs);
+		dispatch::hide(cx, ours);
+		dispatch::hide(cx, theirs);
 	}
 }
 
@@ -100,16 +102,16 @@ fn reset_row_scrolls(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The id of the region of the screen's map of regions at (x, y).
 fn region_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<u32> {
-	region_map_at(&screen(cx, id).hit_regions, x, y).map(|hit| hit.id)
+	spot_check(&screen(cx, id).hit_regions, x, y).map(|hit| hit.id)
 }
 
 /// A frame's context menu (the original's ZeroFilled one): made,
 /// constructed, given to `f`, then destructed and freed.
 fn frame_menu<T>(cx: &mut UiCx<'_>, f: impl FnOnce(&mut UiCx<'_>, WindowId) -> T) -> T {
-	let menu = cx.ui.windows.make::<ContextMenu>(cx.es).id;
-	ContextMenu::construct(cx, menu);
+	let menu = cx.ui.windows.make::<PullDown>(cx.es).id;
+	PullDown::construct(cx, menu);
 	let result = f(cx, menu);
-	ContextMenu::destruct(cx, menu);
+	PullDown::destruct(cx, menu);
 	cx.ui.windows.free(cx.es, menu);
 	result
 }
@@ -157,7 +159,7 @@ impl MilitaryAdvisor {
 				};
 				if wheel_value(page, limit, if delta <= 0 { -1 } else { 1 }) {
 					reset_row_scrolls(cx, id);
-					dispatch::refresh(cx, id);
+					dispatch::redraw(cx, id);
 				}
 				return;
 			}
@@ -197,7 +199,7 @@ impl MilitaryAdvisor {
 				&mut s.panel_columns[column - 24]
 			};
 			if wheel_value(position, limit, delta) {
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			}
 		}
 		// Or a bottom panel's.
@@ -219,25 +221,27 @@ impl MilitaryAdvisor {
 			false
 		};
 		if changed {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 	}
 
-	/// `void mouse_move(uint32_t, uint32_t)`, slot 0x6c (0x0056fbc0): the
+	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c (0x0056fbc0): the
 	/// word box's, the tabs lit, the player chooser lit, the leaders'
 	/// panel's cursor, and the unit or city under the pointer kept, with
 	/// their sounds.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		let (x, y) = (a0 as i32, a1 as i32);
 		// What the region and the hit test leave, where the original's frame
 		// has them.
 		let mut unit_at: Option<UnitRef>;
 		let mut city_at: Option<CityRef>;
 		let refresh = |cx: &mut UiCx<'_>| {
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		};
 		let pointer_cursor = |cx: &mut UiCx<'_>| {
-			if cx.gs.game.preferences & 0x80000 != 0 && screen(cx, id).map_cursor == 0 {
+			if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR != 0
+				&& screen(cx, id).map_cursor == 0
+			{
 				const CITY_CURSOR_INDEX: usize = 13;
 				let (sprite, hot_x, hot_y) = (
 					cx.ui.cursor_sprites[CITY_CURSOR_INDEX],
@@ -253,13 +257,13 @@ impl MilitaryAdvisor {
 				return;
 			}
 			screen_mut(cx, id).pointed_tab = which;
-			cx.ui.windows.part_mut::<Advisor>(id).mouse_away = -1;
+			cx.ui.windows.part_mut::<AdvisorChild>(id).mouse_away = -1;
 			if screen(cx, id).highlighted_tab != which {
 				screen_mut(cx, id).highlighted_tab = which;
 				refresh(cx);
 			}
 		};
-		Advisor::word_box_move(cx, x, y);
+		AdvisorChild::word_box_move(cx, x, y);
 		screen_mut(cx, id).pointed_tab = -1;
 		// The original leaves the unit and the city at 0 before its calls.
 		unit_at = None;
@@ -269,9 +273,9 @@ impl MilitaryAdvisor {
 		// The original reads its local even where the map found no region
 		// and left it unset; use -1 instead.
 		let region = found.map_or(-1, |region| region as i32);
-		let area = |cx: &UiCx<'_>| cx.ui.windows.part::<Advisor>(id).mouse_away;
+		let area = |cx: &UiCx<'_>| cx.ui.windows.part::<AdvisorChild>(id).mouse_away;
 		let set_area = |cx: &mut UiCx<'_>, v: i32| {
-			cx.ui.windows.part_mut::<Advisor>(id).mouse_away = v;
+			cx.ui.windows.part_mut::<AdvisorChild>(id).mouse_away = v;
 		};
 		if hit {
 			match region as u32 {
@@ -339,7 +343,7 @@ impl MilitaryAdvisor {
 			if screen(cx, id).chooser_pointed_at != 0 {}
 		}
 		if region != 6 && region != 7 && screen(cx, id).map_cursor != 0 {
-			Window::set_cursor(cx, id, 0x7f00);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 			screen_mut(cx, id).map_cursor = 0;
 		}
 		MilitaryAdvisor::hit(cx, id, x, y, &mut unit_at, &mut city_at);
@@ -368,24 +372,24 @@ impl MilitaryAdvisor {
 			refresh(cx);
 		}
 		let form = advisors(cx);
-		AdvisorsForm::hover_tabs(cx, form, x, y);
+		AdvisorWindow::hover_tabs(cx, form, x, y);
 	}
 
 	/// The player chooser's menu (0x00570e20): each other player in the
 	/// game that the player has met (or any, outside a network game with
 	/// the debug bits' 4); the one chosen shown.
 	pub fn choose_player(cx: &mut UiCx<'_>, id: WindowId) {
-		let saved = screen(cx, id).unknown_28d38;
+		let saved = screen(cx, id).menu_state;
 		let across = (cx.gs.scenario.screen_width - 0x400) / 2;
 		let down = (cx.gs.scenario.screen_height - 0x300) / 2;
 		frame_menu(cx, |cx, menu| {
-			screen_mut(cx, id).unknown_28d38 = 4;
-			dispatch::refresh(cx, id);
-			ContextMenu::create_menu(cx, menu, None);
+			screen_mut(cx, id).menu_state = 4;
+			dispatch::redraw(cx, id);
+			PullDown::init(cx, menu, None);
 			let mut count = 0;
 			for p in 1..32 {
 				let me = screen_player(cx);
-				let in_game = cx.gs.game.player_bits
+				let in_game = cx.gs.game.active_players
 					& (1u32 << (player(cx.gs, p as u32).id as u32 & 31))
 					!= 0;
 				if !in_game || p == me {
@@ -408,36 +412,42 @@ impl MilitaryAdvisor {
 				temp_append(cx, STR_SPACE.get());
 				temp_append(cx, STR_COLON_SHORT);
 				temp_append(cx, STR_SPACE.get());
-				let name = Player::civ_formal_name(&mut cx.rules(), p);
+				let name = Leader::civ_formal_name(&mut cx.rules(), p);
 				temp_append(cx, &name);
 				let text = temp(cx);
-				ContextMenu::add_item(cx, menu, p, Some(&text), false, None);
+				PullDown::add_item(cx, menu, p, Some(&text), false, None);
 				count += 1;
 			}
 			if count != 0 {
 				let chooser = screen(cx, id).chooser_box;
 				let x = (chooser.right as u32).wrapping_add(across as u32) as i32;
 				let y = (chooser.top as u32).wrapping_add(down as u32) as i32;
-				ContextMenu::run_at(cx, menu, x, y, None);
+				PullDown::show(cx, menu, x, y, None);
 				if chosen_value(cx, menu) >= 0 {
 					screen_mut(cx, id).shown_player = chosen_value(cx, menu);
 				}
 			}
-			screen_mut(cx, id).unknown_28d38 = saved;
+			screen_mut(cx, id).menu_state = saved;
 		});
 	}
 
 	/// A unit's menu (0x005711c0): for the player's own unit outside an
 	/// army, its strengths and moves (activating it), disband, fortify and
 	/// upgrade; its type's Civilopedia entry; and the chosen command done.
-	pub fn unit_menu(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, unit: Option<UnitRef>) {
+	pub fn unit_right_click_menu(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		unit: Option<UnitRef>,
+	) {
 		// The menu and its place, where the original's frame has them.
 		let (mut at_x, mut at_y) = (x, y);
 		frame_menu(cx, |cx, menu| {
-			ContextMenu::create_menu(cx, menu, None);
+			PullDown::init(cx, menu, None);
 			if let Some(u) = unit {
 				let can = |cx: &mut UiCx<'_>, command: u32| {
-					Unit::can_perform_command(&mut cx.rules(), u, command)
+					Unit::can_perform_action(&mut cx.rules(), u, command)
 				};
 				let r#type = cx.gs.units[u].r#type;
 				let type_name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
@@ -446,8 +456,15 @@ impl MilitaryAdvisor {
 					temp_clear(cx);
 					// The activation's label (Labels 0x400 or 0x3fc), empty
 					// where the labels have none.
-					let state = cx.gs.units[u].state;
-					let activate = label_at(cx, if state == 1 { 0x400 } else { 0x3fc });
+					let orders = cx.gs.units[u].orders;
+					let activate = label_at(
+						cx,
+						if orders == Unit::FORTIFIED {
+							0x400
+						} else {
+							0x3fc
+						},
+					);
 					temp_append(cx, &activate);
 					temp_append(cx, STR_SPACE.get());
 					let name = if cx.gs.units[u].name[0] != 0 {
@@ -473,27 +490,27 @@ impl MilitaryAdvisor {
 					let max = Unit::max_move_points(cx.gs, u);
 					let left = clamp_int(max - used, 0, 0x270f);
 					if rate == 0 {
-						divide_error("MilitaryAdvisor::unit_menu");
+						divide_error("MilitaryAdvisor::unit_right_click_menu");
 					}
 					temp_append_int(cx, (left + rate - 1) / rate);
 					temp_append(cx, STR_SLASH.get());
 					let rate2 = cx.gs.scenario.rules.road_movement_rate;
 					let most = Unit::max_move_points(cx.gs, u);
 					if rate2 == 0 {
-						divide_error("MilitaryAdvisor::unit_menu");
+						divide_error("MilitaryAdvisor::unit_right_click_menu");
 					}
 					temp_append_int(cx, most / rate2);
 					let text = temp(cx);
-					ContextMenu::add_item(cx, menu, 0, Some(&text), false, None);
+					PullDown::add_item(cx, menu, 0, Some(&text), false, None);
 					if can(cx, 8) {
 						let text = label(cx, id, 15);
-						ContextMenu::add_item(cx, menu, 2, Some(&text), false, None);
+						PullDown::add_item(cx, menu, 2, Some(&text), false, None);
 					}
-					if cx.gs.units[u].state != 1 && can(cx, 4) {
+					if cx.gs.units[u].orders != Unit::FORTIFIED && can(cx, 4) {
 						let text = label(cx, id, 16);
-						ContextMenu::add_item(cx, menu, 1, Some(&text), false, None);
+						PullDown::add_item(cx, menu, 1, Some(&text), false, None);
 					}
-					if can(cx, 0x10000100) {
+					if can(cx, UnitPrototype::UPGRADE_ACTION) {
 						temp_clear(cx);
 						let text = label(cx, id, 17);
 						temp_append(cx, &text);
@@ -512,7 +529,7 @@ impl MilitaryAdvisor {
 						let text = label(cx, id, 20);
 						temp_append(cx, &text);
 						let text = temp(cx);
-						ContextMenu::add_item(cx, menu, 3, Some(&text), false, None);
+						PullDown::add_item(cx, menu, 3, Some(&text), false, None);
 					}
 				}
 				temp_clear(cx);
@@ -523,10 +540,10 @@ impl MilitaryAdvisor {
 				let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 				temp_append(cx, &name);
 				let text = temp(cx);
-				ContextMenu::add_item(cx, menu, 8, Some(&text), false, None);
+				PullDown::add_item(cx, menu, 8, Some(&text), false, None);
 			}
 			Window::to_screen(cx, id, &mut at_x, &mut at_y);
-			ContextMenu::run_at(cx, menu, at_x, at_y, None);
+			PullDown::show(cx, menu, at_x, at_y, None);
 			let action = chosen_value(cx, menu);
 			let Some(unit) = unit else {
 				return;
@@ -534,13 +551,13 @@ impl MilitaryAdvisor {
 			let mp = |cx: &UiCx<'_>| is_multiplayer(cx.gs);
 			let send = |cx: &mut UiCx<'_>, command: u32| {
 				let unit_id = cx.gs.units[unit].id;
-				crate::net::senders::send_unit_command(cx, unit_id, command);
+				crate::net::senders::send_unit_action(cx, unit_id, command);
 			};
 			match action {
 				0 => {
 					close_advisors(cx);
 					if mp(cx) {
-						cx.ui.unit_wake(cx.gs, cx.es, unit);
+						cx.ui.send_unit_activate(cx.gs, cx.es, unit);
 					} else {
 						Unit::select(&mut cx.rules(), unit);
 						center_on(cx, unit);
@@ -550,41 +567,41 @@ impl MilitaryAdvisor {
 					if mp(cx) {
 						send(cx, 4);
 					} else {
-						Unit::set_state(&mut cx.rules(), unit, 1);
-						dispatch::refresh(cx, id);
+						Unit::set_orders(&mut cx.rules(), unit, Unit::FORTIFIED);
+						dispatch::redraw(cx, id);
 					}
 				}
 				2 => {
-					let main = cx.ui.main_screen.id;
-					if MainScreen::confirm_disband(cx, main, unit) != 0 {
+					let main = cx.ui.console.id;
+					if Console::confirm_disband(cx, main, unit) != 0 {
 						if mp(cx) {
 							send(cx, 8);
 							reset_lists(cx, id);
 						} else {
 							Unit::disband(&mut cx.rules(), unit);
 							reset_lists(cx, id);
-							dispatch::refresh(cx, id);
+							dispatch::redraw(cx, id);
 						}
 					}
 				}
 				3 => {
 					if mp(cx) {
-						send(cx, 0x10000100);
+						send(cx, UnitPrototype::UPGRADE_ACTION);
 						reset_lists(cx, id);
 					} else {
 						Unit::upgrade(&mut cx.rules(), unit, false);
 						reset_lists(cx, id);
-						dispatch::refresh(cx, id);
+						dispatch::redraw(cx, id);
 					}
 				}
 				8 => {
 					let civilopedia = cx.ui.civilopedia.id;
 					if Unit::has_ability(cx.gs, unit, 0x13) {
-						Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, true);
+						Civilopedia::view_entry_by_key(cx, civilopedia, STR_GCON_LEADERS, true);
 					} else {
 						let r#type = cx.gs.units[unit].r#type;
-						let link = Civilopedia::linked_entry(cx.ui, civilopedia, r#type, 9);
-						Civilopedia::show_entry(cx, civilopedia, link, true);
+						let link = Civilopedia::entry_index(cx.ui, civilopedia, r#type, 9);
+						Civilopedia::view_entry(cx, civilopedia, link, true);
 					}
 				}
 				_ => {}
@@ -606,19 +623,19 @@ impl MilitaryAdvisor {
 			if region == 6 {
 				let me = screen_player(cx);
 				let government = player(cx.gs, me as u32).government;
-				let link = Civilopedia::linked_entry(cx.ui, civilopedia, government, 4);
-				Civilopedia::show_entry(cx, civilopedia, link, true);
+				let link = Civilopedia::entry_index(cx.ui, civilopedia, government, 4);
+				Civilopedia::view_entry(cx, civilopedia, link, true);
 			} else if region == 7 && unit_at.is_none() {
-				Civilopedia::open_entry(cx, civilopedia, STR_GCON_LEADERS, true);
+				Civilopedia::view_entry_by_key(cx, civilopedia, STR_GCON_LEADERS, true);
 			}
 		}
 		if unit_at.is_some() {
-			MilitaryAdvisor::unit_menu(cx, id, x, y, unit_at);
+			MilitaryAdvisor::unit_right_click_menu(cx, id, x, y, unit_at);
 		} else if let Some(city) = city_at
 			&& i32::from(cx.gs.cities[city].owner) == screen_player(cx)
 		{
-			let main = cx.ui.main_screen.id;
-			MainScreen::production_menu(cx, main, city, x, y);
+			let main = cx.ui.console.id;
+			Console::production_menu(cx, main, city, x, y);
 		}
 	}
 
@@ -629,7 +646,7 @@ impl MilitaryAdvisor {
 	pub fn left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let mut unit_at: Option<UnitRef> = None;
 		let mut city_at: Option<CityRef> = None;
-		Advisor::word_box_click(cx, id, x, y);
+		AdvisorChild::word_box_click(cx, id, x, y);
 		let panel = screen(cx, id).leaders_panel;
 		// The leaders' panel: the map centred on each of the player's leaders.
 		if x >= panel.left && x <= panel.right && y <= panel.bottom && y >= panel.top {
@@ -651,7 +668,7 @@ impl MilitaryAdvisor {
 		let tab_sound = |cx: &mut UiCx<'_>| {
 			sound(cx, 0x1a);
 			hide_list_bars(cx, id);
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		};
 		if let Some(region) = region_at(cx, id, x, y) {
 			match region {
@@ -692,13 +709,13 @@ impl MilitaryAdvisor {
 					s.first_type_row[1] = 0;
 					for k in 0..6 {
 						let bar = screen(cx, id).row_bars[1][k].id;
-						dispatch::close(cx, bar);
+						dispatch::hide(cx, bar);
 						let s = screen_mut(cx, id);
 						s.row_columns[1][k] = 0;
 						s.row_columns[3][k] = 0;
 					}
 					hide_list_bars(cx, id);
-					dispatch::refresh(cx, id);
+					dispatch::redraw(cx, id);
 				}
 				_ => {}
 			}
@@ -716,22 +733,22 @@ impl MilitaryAdvisor {
 		if let Some(city) = city_at
 			&& i32::from(cx.gs.cities[city].owner) == screen_player(cx)
 		{
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 			City::zoom_to(&mut cx.rules(), city, 0x72);
 		}
 	}
 
-	/// `void advisor_screen_made()`, slot 0x184 (the screen's making): its
+	/// `void on_advisor_init()`, slot 0x184 (the screen's making): its
 	/// state cleared, its rectangles, regions and rows placed, its bars and
 	/// close button made.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 		let s = screen_mut(cx, id);
 		s.leader_count = 0;
 		s.first_leader = None;
 		rows_reset(cx, id, false);
 		rows_reset(cx, id, true);
 		let s = screen_mut(cx, id);
-		s.unknown_34b0 = 0;
+		s.unused_tip_text.data_mut()[0] = 0;
 		s.map_cursor = 0;
 		s.closing = 0;
 		let base = &mut s.advisor;
@@ -770,7 +787,7 @@ impl MilitaryAdvisor {
 		set_rect(&mut s.tabs[1], 0xc2, 0x141, 0xda, 0x14d);
 		set_rect(&mut s.tabs[2], 0x25a, 0x141, 0x272, 0x14d);
 		set_rect(&mut s.tabs[3], 0x27f, 0x141, 0x297, 0x14d);
-		set_rect(&mut s.unknown_10008, 0x29a, 0, 0x42a, 0x7d);
+		set_rect(&mut s.unused_header_box, 0x29a, 0, 0x42a, 0x7d);
 		set_rect(&mut s.leaders_panel, 0x26e, 0x90, 0x322, 0xc5);
 		set_rect(&mut s.leader_controls[3], 0x238, 0x104, 0x244, 0x11c);
 		set_rect(&mut s.chooser_box, 0x24c, 0x104, 0x260, 0x118);
@@ -790,7 +807,7 @@ impl MilitaryAdvisor {
 		];
 		for (k, rect) in regions.iter().enumerate() {
 			let map = &mut cx.ui.windows.part_mut::<MilitaryAdvisor>(id).hit_regions;
-			region_map_add(
+			spot_add(
 				cx.es,
 				map,
 				k as i32,
@@ -828,7 +845,7 @@ impl MilitaryAdvisor {
 		s.panel_columns = [0; 4];
 		s.our_cities = 1;
 		s.shown_cities = 0;
-		s.map_view = Some(advisors_form);
+		s.minimap = Some(advisors_form);
 		s.chooser_pointed_at = 0;
 		s.chooser_highlighted = 0;
 		let make_bar =
@@ -849,7 +866,7 @@ impl MilitaryAdvisor {
 			let x = ours.0[0];
 			make_bar(cx, bar, x, ours.0[1] - 2, ours.1[0] - x, 0xa, k as i32 + 4);
 			cx.ui.windows.part_mut::<ScrollBar>(bar).colors[1] = Some(list_bar);
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 			let other_x = theirs.0[0];
 			make_bar(
 				cx,
@@ -861,7 +878,7 @@ impl MilitaryAdvisor {
 				k as i32 + 0xc,
 			);
 			cx.ui.windows.part_mut::<ScrollBar>(other).colors[1] = Some(list_bar);
-			dispatch::close(cx, other);
+			dispatch::hide(cx, other);
 		}
 		for k in 0..4 {
 			let (bar, edge) = {
@@ -891,7 +908,7 @@ impl MilitaryAdvisor {
 			cx.ui.windows.part_mut::<ScrollBar>(bar).colors[1] = Some(list_bar);
 		}
 		let button = screen(cx, id).close_button.id;
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			button,
 			None,
@@ -905,7 +922,7 @@ impl MilitaryAdvisor {
 		);
 		let images = cx.ui.advisor_close_sprites;
 		for k in 0..3 {
-			cx.ui.windows.part_mut::<Button>(button).images[k] = Some(images[k]);
+			cx.ui.windows.part_mut::<FlatButton>(button).images[k] = Some(images[k]);
 		}
 		temp_clear(cx);
 		// "Exit" (Labels 0x6f0), empty where the labels have none, as the
@@ -913,7 +930,7 @@ impl MilitaryAdvisor {
 		let exit = label_at(cx, 0x6f0);
 		temp_append(cx, &exit);
 		let text = temp(cx);
-		Button::set_tooltip(cx, button, Some(&text));
-		dispatch::close(cx, button);
+		FlatButton::set_bubble_text(cx, button, Some(&text));
+		dispatch::hide(cx, button);
 	}
 }

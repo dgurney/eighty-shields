@@ -12,12 +12,12 @@
 
 use civ3_base::{Fields, FixedString};
 use civ3_engine::frame::SurfaceFrame;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::list_box::ListBox;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
@@ -29,7 +29,7 @@ pub const TAG_PTW: u32 = 0x58434942;
 /// "BIC "
 pub const TAG_CIV3: u32 = 0x20434942;
 
-/// `civ3::ScenarioScreen` (vtable scenario_screen_vtable, 0x0066eab0; its
+/// `FScenarioWin` (vtable scenario_screen_vtable, 0x0066eab0; its
 /// surface's scenario_screen_part_vtable, 0x0066ea98), 0x290c bytes, which
 /// 0x0059cc90 constructs on the stack of whoever opens it, with
 /// `scenarios`.
@@ -37,14 +37,14 @@ pub const TAG_CIV3: u32 = 0x20434942;
 #[save(none)]
 pub struct ScenarioScreen {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, the list box's frame: the corners, the edges, the middle and
 	/// its key 7
 	#[hash(skip)]
 	pub frame: Held<SurfaceFrame>,
 	/// 0x059c, the chosen scenario's map's picture
 	#[hash(skip)]
-	pub preview: Held<Surface>,
+	pub preview: Held<Buffer>,
 	/// 0x0854, the chosen scenario's file
 	pub path: FixedString<0x104>,
 	/// 0x0958, SCENARIO_WINDOW_LABELS
@@ -54,10 +54,10 @@ pub struct ScenarioScreen {
 	pub previewed: i32,
 	/// 0x1488
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
+	pub close_button: Embedded<FlatButton>,
 	/// 0x1b5c
 	#[hash(skip)]
-	pub ok_button: Embedded<Button>,
+	pub ok_button: Embedded<FlatButton>,
 	/// 0x2230
 	#[hash(skip)]
 	pub list: Embedded<ListBox>,
@@ -75,13 +75,13 @@ impl ScenarioScreen {
 impl WindowClass for ScenarioScreen {
 	const CLASS: ClassId = ClassId::ScenarioScreen;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let close_button = windows.make::<Button>(es);
-		let ok_button = windows.make::<Button>(es);
+		let close_button = windows.make::<FlatButton>(es);
+		let ok_button = windows.make::<FlatButton>(es);
 		let list = windows.make::<ListBox>(es);
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			frame: Held(es.surface_frames.insert(SurfaceFrame::default())),
-			preview: Held(es.surfaces.insert(Surface::default())),
+			preview: Held(es.surfaces.insert(Buffer::default())),
 			path: FixedString::new(),
 			labels: [FixedString::new(); 11],
 			previewed: 0,

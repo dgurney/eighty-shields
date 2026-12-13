@@ -8,6 +8,14 @@
 
 use crate::state::GameState;
 
+// The lobby's game types, in the order of the game type labels. Hotseat
+// and play by email use the last two values during setup.
+pub const SIMULTANEOUS_MOVES: i32 = 0;
+pub const TURN_BASED: i32 = 1;
+pub const TURNLESS: i32 = 2;
+pub const HOTSEAT: i32 = 3;
+pub const EMAIL: i32 = 4;
+
 /// The session's states (`multiplayer_state`): none, the layer started,
 /// hosting under way, joining under way, hosting, joined, and closing
 /// (0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940). The layer's header

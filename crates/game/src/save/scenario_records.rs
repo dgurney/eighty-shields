@@ -1,11 +1,11 @@
 //! The scenario's look-up of a section's record by its tag and index, which
-//! the map's slot scenario_record hands on to the game's scenario; and its
+//! the map's slot query_scenario_data hands on to the game's scenario; and its
 //! addition of a start location (SLOC). A record is named by its index in
 //! its section, the original's pointer to it.
 
 use civ3_base::fourcc;
 
-use crate::biq::map_objects::StartLocation;
+use crate::biq::map_objects::StartLocationInfo;
 use crate::biq::records::{new_block, record_at};
 use crate::scenario::Scenario;
 
@@ -52,7 +52,7 @@ impl Scenario {
 	/// section's count (1 for a section of one record, -1 for an unknown
 	/// tag). TILE's are the map's tiles, CONT's its landmasses, of the map's
 	/// count of them.
-	pub fn record(&self, tag: u32, index: i32, out: Option<&mut Option<i32>>) -> i32 {
+	pub fn query_scenario_data(&self, tag: u32, index: i32, out: Option<&mut Option<i32>>) -> i32 {
 		let mut count = -1;
 		let mut found = None;
 		let asks = out.is_some();
@@ -87,11 +87,11 @@ impl Scenario {
 	/// The array made anew of one more record (new[], each constructed), the
 	/// old records copied into it and the old array destroyed and deleted,
 	/// then `from` copied last.
-	pub fn add_start_location(&mut self, from: &StartLocation) {
+	pub fn add_start_location(&mut self, from: &StartLocationInfo) {
 		let n = self.start_location_count + 1;
 		// An array the heap refuses is none, its count kept, where the
 		// original copies through null (biq::records::new_block).
-		let Some(mut array) = new_block(n.max(0) as u32, StartLocation::new()) else {
+		let Some(mut array) = new_block(n.max(0) as u32, StartLocationInfo::new()) else {
 			self.start_locations = None;
 			self.start_location_count += 1;
 			return;

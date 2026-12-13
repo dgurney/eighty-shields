@@ -12,47 +12,47 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::picker::{HeldPicker, PickerClass};
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::picker::{ComboBoxClass, HeldComboBox};
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::MpFiltersPicker` (vtable mp_filters_picker_vtable, 0x00666e50):
+/// `FiltersComboBox` (vtable filters_combo_box_vtable, 0x00666e50):
 /// the ping's picker, a picker of no fields of its own, whose open is the
 /// click's sound and the picker's open, and whose choice is kept as the
 /// filters' ping (`mp_filters_ping_chosen`).
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 #[layout(size = 0x34bc)]
-pub struct MpFiltersPicker {}
+pub struct FiltersComboBox {}
 
-/// `civ3::MpFilters` (vtables mp_filters_vtable, 0x00666ce0, and its
-/// surface's mp_filters_surface_vtable, 0x00666cc8), 0x4b18 bytes.
+/// `FiltersWin` (vtables filters_window_vtable, 0x00666ce0, and its
+/// surface's filters_window_surface_vtable, 0x00666cc8), 0x4b18 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MpFilters {
+pub struct FiltersWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, art\Multiplayer\x_filters background.pcx
 	#[hash(skip)]
 	pub background: Held<Sprite>,
 	/// 0x05a0
 	#[hash(skip)]
-	pub ok_button: Embedded<Button>,
+	pub ok_button: Embedded<FlatButton>,
 	/// 0x0c74
 	#[hash(skip)]
-	pub cancel_button: Embedded<Button>,
+	pub cancel_button: Embedded<FlatButton>,
 	/// 0x1348, the ping's picker (its vtable 0x00666e50: its open's sound
 	/// and the choice kept as the ping, slot 8)
 	#[hash(skip)]
-	pub ping_picker: HeldPicker<MpFiltersPicker>,
+	pub ping_picker: HeldComboBox<FiltersComboBox>,
 	/// 0x4804, a dword of its class, 0 from the constructor and the set-up
-	pub ping_picker_unknown: i32,
+	pub ping_picker_index: i32,
 	/// 0x4808, the OK button's tooltip, "OK"
 	pub ok_tip: FixedString<0x104>,
 	/// 0x490c, the Cancel button's, "Cancel"
 	pub cancel_tip: FixedString<0x104>,
-	/// 0x4a10, the check boxes' places, by the box (`MpFilters`'s boxes):
+	/// 0x4a10, the check boxes' places, by the box (`FiltersWindow`'s boxes):
 	/// the box's sprite at the top left, its label 0x16 to the right
 	pub boxes: [UiRect; 15],
 	/// 0x4b00, whether each box is checked
@@ -64,7 +64,7 @@ pub struct MpFilters {
 	pub hovered: i32,
 }
 
-impl MpFilters {
+impl FiltersWindow {
 	pub const SIZE: u32 = 0x4b18;
 
 	/// The boxes, by their index in `boxes` and `checked`, and the bit of
@@ -77,16 +77,16 @@ impl MpFilters {
 	pub const RULES_FIRST: u32 = 8;
 }
 
-impl WindowClass for MpFilters {
-	const CLASS: ClassId = ClassId::MpFilters;
+impl WindowClass for FiltersWindow {
+	const CLASS: ClassId = ClassId::FiltersWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background: Held(es.sprites.insert(Sprite::default())),
-			ok_button: windows.make::<Button>(es),
-			cancel_button: windows.make::<Button>(es),
-			ping_picker: HeldPicker::new(windows.make_picker(es, PickerClass::MpFiltersPicker)),
-			ping_picker_unknown: 0,
+			ok_button: windows.make::<FlatButton>(es),
+			cancel_button: windows.make::<FlatButton>(es),
+			ping_picker: HeldComboBox::new(windows.make_picker(es, ComboBoxClass::FiltersComboBox)),
+			ping_picker_index: 0,
 			ok_tip: FixedString::new(),
 			cancel_tip: FixedString::new(),
 			boxes: [UiRect::default(); 15],

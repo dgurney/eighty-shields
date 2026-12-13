@@ -19,12 +19,12 @@ use civ3_base::crt::CrtFile;
 use civ3_core::process::debug_output;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 
-use crate::biq::difficulty::Difficulty;
-use crate::biq::espionage::Espionage;
+use crate::biq::difficulty::DifficultyLevel;
+use crate::biq::espionage::EspionageMission;
 use crate::biq::reader::read_header;
 use crate::biq::records::{read_record, record_at};
-use crate::biq::version::Version;
-use crate::biq::worker_job::WorkerJob;
+use crate::biq::version::ScenarioVersionInfo;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::biq::world_size::WorldSize;
 use crate::game::clamp_int;
 use crate::labels;
@@ -58,7 +58,7 @@ pub(crate) fn count_error(cx: &mut Cx<'_>, expected: i32, key: &[u8]) {
 /// A DIFF fix-up's value, clamped as the editor's setters do [guess].
 struct Clamped {
 	record: u32,
-	field: fn(&mut Difficulty) -> &mut i32,
+	field: fn(&mut DifficultyLevel) -> &mut i32,
 	value: i32,
 }
 
@@ -78,29 +78,29 @@ const OPTIMAL_2_07: [i32; 6] = [100, 94, 88, 81, 75, 69];
 /// The missions' base costs from 2.10.
 const ESPIONAGE_COSTS_2_10: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
 
-fn max_government_transition(d: &mut Difficulty) -> &mut i32 {
+fn max_government_transition(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.max_government_transition
 }
-fn ai_defensive_start_units(d: &mut Difficulty) -> &mut i32 {
+fn ai_defensive_start_units(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.ai_defensive_start_units
 }
-fn ai_offensive_start_units(d: &mut Difficulty) -> &mut i32 {
+fn ai_offensive_start_units(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.ai_offensive_start_units
 }
-fn extra_start_unit_1(d: &mut Difficulty) -> &mut i32 {
+fn extra_start_unit_1(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.extra_start_unit_1
 }
-fn extra_start_unit_2(d: &mut Difficulty) -> &mut i32 {
+fn extra_start_unit_2(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.extra_start_unit_2
 }
-fn additional_free_support(d: &mut Difficulty) -> &mut i32 {
+fn additional_free_support(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.additional_free_support
 }
-fn bonus_per_city(d: &mut Difficulty) -> &mut i32 {
+fn bonus_per_city(d: &mut DifficultyLevel) -> &mut i32 {
 	&mut d.bonus_per_city
 }
 
-const fn clamped(record: u32, field: fn(&mut Difficulty) -> &mut i32, value: i32) -> Clamped {
+const fn clamped(record: u32, field: fn(&mut DifficultyLevel) -> &mut i32, value: i32) -> Clamped {
 	Clamped {
 		record,
 		field,
@@ -160,9 +160,9 @@ impl Scenario {
 		for i in 0..self.difficulty_count {
 			read_record(&mut self.difficulties, i as usize, |r| r.read(file));
 		}
-		let version = Version::of(self);
+		let version = ScenarioVersionInfo::of(self);
 		let difficulties = &mut self.difficulties;
-		let mut set = |record: u32, value: &dyn Fn(&mut Difficulty)| {
+		let mut set = |record: u32, value: &dyn Fn(&mut DifficultyLevel)| {
 			if let Some(r) = record_at(difficulties, record as usize) {
 				value(r);
 			}
@@ -202,15 +202,15 @@ impl Scenario {
 	/// nine missions.
 	pub fn read_espionage(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
-		if count != Espionage::EXPECTED_COUNT as u32 {
-			count_error(cx, Espionage::EXPECTED_COUNT, STR_BIC_ERROR_ESPN);
+		if count != EspionageMission::EXPECTED_COUNT as u32 {
+			count_error(cx, EspionageMission::EXPECTED_COUNT, STR_BIC_ERROR_ESPN);
 		}
 		let s = &mut *cx.gs.scenario;
 		s.resize_espionage(count as i32);
 		for i in 0..s.espionage_count {
 			read_record(&mut s.espionage, i as usize, |r| r.read(file));
 		}
-		if Version::of(s).unrounded_below(2.10) {
+		if ScenarioVersionInfo::of(s).unrounded_below(2.10) {
 			debug_output(STR_ESPN_2_10);
 			for (k, cost) in ESPIONAGE_COSTS_2_10.into_iter().enumerate() {
 				if let Some(r) = record_at(&mut s.espionage, k) {
@@ -227,7 +227,7 @@ impl Scenario {
 		read_header(file);
 		self.rules.reset();
 		self.rules.read(file);
-		let version = Version::of(self);
+		let version = ScenarioVersionInfo::of(self);
 		let r = &mut self.rules;
 		if version.unrounded_below(2.09) {
 			debug_output(STR_RULE_2_09);
@@ -249,21 +249,28 @@ impl Scenario {
 	/// airfield, radar tower and outpost added at 9 to 11.
 	pub fn read_worker_jobs(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
-		if count as i32 > WorkerJob::COUNT {
-			count_error(cx, WorkerJob::COUNT, STR_BIC_ERROR_TFRM);
+		if count as i32 > TerraformImprovement::COUNT {
+			count_error(cx, TerraformImprovement::COUNT, STR_BIC_ERROR_TFRM);
 		} else {
-			cx.gs.scenario.resize_worker_jobs(WorkerJob::COUNT);
+			cx.gs
+				.scenario
+				.resize_worker_jobs(TerraformImprovement::COUNT);
 		}
 		let s = &mut *cx.gs.scenario;
 		for i in 0..count as i32 {
 			read_record(&mut s.worker_jobs, i as usize, |r| r.read(file));
 		}
-		if Version::of(s).unrounded_below(11.15) {
+		if ScenarioVersionInfo::of(s).unrounded_below(11.15) {
 			debug_output(STR_TFRM_11_15);
-			if count == WorkerJob::COUNT_BEFORE_11_15 as u32 {
-				add_job(cx, WorkerJob::AIRFIELD, STR_TFRM_AIRFIELD, 58);
-				add_job(cx, WorkerJob::RADAR_TOWER, STR_TFRM_RADAR_TOWER, 64);
-				add_job(cx, WorkerJob::OUTPOST, STR_TFRM_OUTPOST, 1);
+			if count == TerraformImprovement::COUNT_BEFORE_11_15 as u32 {
+				add_job(cx, TerraformImprovement::AIRFIELD, STR_TFRM_AIRFIELD, 58);
+				add_job(
+					cx,
+					TerraformImprovement::RADAR_TOWER,
+					STR_TFRM_RADAR_TOWER,
+					64,
+				);
+				add_job(cx, TerraformImprovement::OUTPOST, STR_TFRM_OUTPOST, 1);
 			}
 		}
 	}
@@ -302,7 +309,7 @@ impl Scenario {
 		for i in 0..self.unit_count {
 			read_record(&mut self.units, i as usize, |r| r.read(file));
 		}
-		if Version::of(self).unrounded_below(11.07) {
+		if ScenarioVersionInfo::of(self).unrounded_below(11.07) {
 			debug_output(STR_UNIT_11_07);
 			for i in 0..self.unit_count {
 				if let Some(u) = record_at(&mut self.units, i as usize) {
@@ -333,7 +340,8 @@ impl Scenario {
 /// not hold is empty.
 fn add_job(cx: &mut Cx<'_>, index: i32, entry: &[u8], tech: i32) {
 	let label = |k: i32| -> Vec<u8> {
-		let at = labels::WORKER_JOBS + 4 * (2 * (index - WorkerJob::AIRFIELD) + k) as u32;
+		let at =
+			labels::WORKER_JOBS + 4 * (2 * (index - TerraformImprovement::AIRFIELD) + k) as u32;
 		crate::state::labels::get(cx.gs, cx.es, at)
 			.unwrap_or_default()
 			.to_vec()

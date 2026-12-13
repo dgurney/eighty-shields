@@ -1,7 +1,7 @@
 //! Reference digests for the engine's drawing: FNV-1a 64 digests of the
-//! pixels and palettes produced by `Surface::read_pcx`, `Flc::open` with
-//! `FlcPlayer::decode`, `Sprite::capture8`, dotted line drawing, and
-//! `shade_tables_make` on the GOG Complete install. An FLC digest hashes
+//! pixels and palettes produced by `Buffer::load_pcx`, `FlicAnim::load` with
+//! `FlicSprite::seek_anim`, `Sprite::extract_8`, dotted line drawing, and
+//! `load_civ3_color_tables` on the GOG Complete install. An FLC digest hashes
 //! its frames' digests (each as 8 little-endian bytes) in decode order.
 //! PCX files are decoded by the run decoders alone, since full surface
 //! reads construct link tables via the engine's file and region code.
@@ -13,13 +13,13 @@ use civ3_base::Handle;
 use civ3_core::hash::fnv1a64;
 use civ3_engine::drawing::BitmapInfo;
 use civ3_engine::flc::{
-	ByteAt, Flc, FlcData, FlcHeader, Palette, PaletteRef, Sprite, with_sprite_pixels,
+	ByteAt, Civ3Palette, Civ3PaletteRef, FlcData, FlcHeader, FlicAnim, Sprite, with_sprite_pixels,
 };
 use civ3_engine::graphics::pcx::decode_runs;
 use civ3_engine::graphics::shade_tables::make_tables;
-use civ3_engine::pcx::{JglSurface, PcxHeader, Surface, with_surface_pixels};
+use civ3_engine::pcx::{Buffer, JglBuffer, PcxHeader, with_surface_pixels};
 use civ3_engine::state::EngineState;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
@@ -139,17 +139,17 @@ fn explosion_shade_tables() {
 	assert_eq!(fnv1a64(&bytes, FNV_BASIS), 0x8900_2b33_eb1c_7cad);
 }
 
-/// An FLC of the file's bytes, set up as `Flc::open` sets it up after its
+/// An FLC of the file's bytes, set up as `FlicAnim::load` sets it up after its
 /// file's load: the bytes copied (with the header that load makes up for
 /// another creator's file), a palette of its own made, its frames indexed
 /// and its player attached, of a cache where `cache` asks.
-fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine::flc::FlcRef {
+fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine::flc::FlicAnimRef {
 	let mut header = FlcHeader::read(&bytes);
 	if header.creator != FlcHeader::CIV3_CREATOR {
-		header.civ3_58 = FlcHeader::MADE_UP_58;
+		header.extension_size = FlcHeader::EXTENSION_SIZE;
 		header.frames_per_direction = header.frames;
 		header.directions = 1;
-		header.civ3_5c = 0;
+		header.extension_reserved = 0;
 		header.left = 0;
 		header.top = 0;
 		header.sprite_width = header.width;
@@ -157,17 +157,17 @@ fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine
 		header.creator = FlcHeader::CIV3_CREATOR;
 		header.write(&mut bytes);
 	}
-	let flc = es.flcs.insert(Flc::new());
-	let palette = es.palettes.insert(Palette::new());
+	let flc = es.flcs.insert(FlicAnim::new());
+	let palette = es.palettes.insert(Civ3Palette::new());
 	es.flcs[flc].own_palette = Some(palette);
-	Palette::make_palette(es, palette);
+	Civ3Palette::init(es, palette);
 	let f = &mut es.flcs[flc];
 	f.palette = Some(palette);
 	f.file_size = bytes.len() as u32;
 	f.data = Some(FlcData::Copy(bytes));
 	f.header = Some(ByteAt(0));
 	assert_eq!(
-		Flc::index(
+		FlicAnim::setup_anim_positions(
 			es,
 			flc,
 			u32::from(header.directions),
@@ -176,7 +176,7 @@ fn open_flc(es: &mut EngineState, mut bytes: Vec<u8>, cache: u32) -> civ3_engine
 		0
 	);
 	let mut player = std::mem::take(&mut es.flcs[flc].player);
-	player.attach(es, Some(flc), cache);
+	player.init(es, Some(flc), cache);
 	es.flcs[flc].player = player;
 	flc
 }
@@ -188,7 +188,7 @@ fn sprite_digest(es: &mut EngineState, sprite: &Sprite) -> u64 {
 	with_sprite_pixels(&mut es.jgl_state, graphics, |p| fnv1a64(&p[..n], FNV_BASIS)).unwrap()
 }
 
-fn entries_digest(es: &EngineState, palette: Option<PaletteRef>) -> u64 {
+fn entries_digest(es: &EngineState, palette: Option<Civ3PaletteRef>) -> u64 {
 	let mut buf = [0u8; 768];
 	if let Some(colours) = palette.and_then(|p| es.palettes[p].jgl_palette) {
 		es.jgl_state.palettes[colours].get_entries(&mut buf, 0, 256);
@@ -214,7 +214,7 @@ fn flc_frames() {
 		),
 		(
 			"Art/Units/warrior/warriorDefault.flc",
-			Flc::CACHE,
+			FlicAnim::CACHE,
 			0,
 			2,
 			0,
@@ -299,14 +299,14 @@ fn flc_frames() {
 			return;
 		};
 		let flc = open_flc(&mut es, file, cache);
-		let header = Flc::header_of(&es, flc);
+		let header = FlicAnim::header_of(&es, flc);
 		let directions = u32::from(header.directions).max(1);
 		let mut all = FNV_BASIS;
 		let mut nones = 0;
 		for d in 0..directions + extra_directions {
 			for f in 0..u32::from(header.frames_per_direction) + extra_frames {
 				let mut player = std::mem::take(&mut es.flcs[flc].player);
-				let found = player.decode(&mut es, d, f, None);
+				let found = player.seek_anim(&mut es, d, f, None);
 				es.flcs[flc].player = player;
 				if !found {
 					nones += 1;
@@ -341,31 +341,31 @@ fn flc_frames() {
 }
 
 /// An engine surface with a jgl surface of its own, `width` by `height` of
-/// `bits`, its pixels 0, as Surface::init makes one but for its tables.
-fn blank(es: &mut EngineState, width: u32, height: u32, bits: u32) -> Surface {
+/// `bits`, its pixels 0, as Buffer::init makes one but for its tables.
+fn blank(es: &mut EngineState, width: u32, height: u32, bits: u32) -> Buffer {
 	let graphics =
-		Graphsy::make_surface(&mut es.jgl_state, Some(Handle::from_parts(0, 0)), 1).unwrap();
+		JglSystem::get_buffer_data(&mut es.jgl_state, Some(Handle::from_parts(0, 0)), 1).unwrap();
 	assert_eq!(
-		JglSurface::create(&mut es.jgl_state, graphics, width, height, bits, 1),
+		JglBuffer::init(&mut es.jgl_state, graphics, width, height, bits, 1),
 		0
 	);
 	let s = &mut es.jgl_state.surfaces[graphics];
-	let at = s.bits8().unwrap().0 as usize;
+	let at = s.get_data_8().unwrap().0 as usize;
 	let n = (s.pitch() * height * bits / 8) as usize;
-	s.unlock(1);
+	s.release_data(1);
 	with_surface_pixels(&mut es.jgl_state, graphics, |p| p[at..at + n].fill(0));
-	Surface {
-		jgl_surface: Some(graphics),
-		..Surface::default()
+	Buffer {
+		jgl_buffer: Some(graphics),
+		..Buffer::default()
 	}
 }
 
-fn pixels_digest(es: &mut EngineState, s: &Surface, bits: u32) -> u64 {
-	let graphics = s.jgl_surface.unwrap();
+fn pixels_digest(es: &mut EngineState, s: &Buffer, bits: u32) -> u64 {
+	let graphics = s.jgl_buffer.unwrap();
 	let j = &mut es.jgl_state.surfaces[graphics];
-	let at = j.bits8().unwrap().0 as usize;
+	let at = j.get_data_8().unwrap().0 as usize;
 	let n = (j.pitch() * j.height() * bits / 8) as usize;
-	j.unlock(1);
+	j.release_data(1);
 	with_surface_pixels(&mut es.jgl_state, graphics, |p| {
 		fnv1a64(&p[at..at + n], FNV_BASIS)
 	})
@@ -384,15 +384,18 @@ fn dotted_lines() {
 	s.dotted_hline(&mut es, 0, 63, 2, 7);
 	s.dotted_vline(&mut es, 61, 0, 39, 7);
 	s.dotted_hline(&mut es, 9, 9, 12, 7);
-	s.draw_dotted_frame(&mut es, 12, 14, 30, 25, 7);
+	s.dotted_box(&mut es, 12, 14, 30, 25, 7);
 	assert_eq!(pixels_digest(&mut es, &s, 8), 0x843c_fe32_db2f_7a80);
 	// A line whose clipped ends are one pixel sets it.
 	let mut one = blank(&mut es, 8, 4, 8);
 	one.set_clip_size(&mut es, 0, 0, 4, 4);
 	one.dotted_hline(&mut es, 3, 7, 1, 5);
-	let graphics = one.jgl_surface.unwrap();
-	let at = es.jgl_state.surfaces[graphics].pixel8(0, 1).unwrap().0 as usize;
-	es.jgl_state.surfaces[graphics].unlock(1);
+	let graphics = one.jgl_buffer.unwrap();
+	let at = es.jgl_state.surfaces[graphics]
+		.get_data_8_at(0, 1)
+		.unwrap()
+		.0 as usize;
+	es.jgl_state.surfaces[graphics].release_data(1);
 	let row = with_surface_pixels(&mut es.jgl_state, graphics, |p| p[at..at + 8].to_vec()).unwrap();
 	assert_eq!(row, [0, 0, 0, 5, 0, 0, 0, 0]);
 }
@@ -404,13 +407,13 @@ fn dotted_lines_16() {
 		return;
 	};
 	let mut es = Box::new(EngineState::new());
-	let palette = es.palettes.insert(Palette::new());
+	let palette = es.palettes.insert(Civ3Palette::new());
 	let mut info = BitmapInfo::default();
 	let rgb = &file[file.len() - 0x300..];
 	for (i, quad) in info.colors.iter_mut().enumerate() {
 		(quad.red, quad.green, quad.blue) = (rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
 	}
-	Palette::set_quads(&mut es, palette, &info, 0, 256);
+	Civ3Palette::set_from_dib(&mut es, palette, &info, 0, 256);
 	es.default_palette = Some(palette);
 	let mut s = blank(&mut es, 64, 40, 16);
 	s.set_clip_size(&mut es, 4, 3, 56, 34);
@@ -418,7 +421,7 @@ fn dotted_lines_16() {
 	s.dotted_hline(&mut es, 50, 6, 9, 5);
 	s.dotted_vline(&mut es, 10, 0, 39, 200);
 	s.dotted_vline(&mut es, 20, 30, 8, 0x8000_7fff);
-	s.draw_dotted_frame(&mut es, 12, 14, 30, 25, 77);
+	s.dotted_box(&mut es, 12, 14, 30, 25, 77);
 	assert_eq!(pixels_digest(&mut es, &s, 16), 0x8022_b0bd_f860_c447);
 }
 
@@ -426,10 +429,10 @@ fn dotted_lines_16() {
 fn captures() {
 	let mut es = Box::new(EngineState::new());
 	let s = blank(&mut es, 32, 24, 8);
-	let graphics = s.jgl_surface.unwrap();
-	let at = es.jgl_state.surfaces[graphics].bits8().unwrap().0 as usize;
+	let graphics = s.jgl_buffer.unwrap();
+	let at = es.jgl_state.surfaces[graphics].get_data_8().unwrap().0 as usize;
 	let pitch = es.jgl_state.surfaces[graphics].pitch() as usize;
-	es.jgl_state.surfaces[graphics].unlock(1);
+	es.jgl_state.surfaces[graphics].release_data(1);
 	with_surface_pixels(&mut es.jgl_state, graphics, |p| {
 		for y in 0..24 {
 			for x in 0..32 {
@@ -469,9 +472,9 @@ fn captures() {
 	for ((x, y, w, h, ranged, trim), expected) in cases {
 		let mut sprite = Sprite::new();
 		let r = if ranged {
-			sprite.capture_scaled8(&mut es, Some(&s), x, y, w, h, 0xfe, 0xf8, 0xff, 1, trim)
+			sprite.extract_8_range(&mut es, Some(&s), x, y, w, h, 0xfe, 0xf8, 0xff, 1, trim)
 		} else {
-			sprite.capture8(&mut es, Some(&s), x, y, w, h, 1, trim)
+			sprite.extract_8(&mut es, Some(&s), x, y, w, h, 1, trim)
 		};
 		let pixels = if r == 0 {
 			sprite_digest(&mut es, &sprite)

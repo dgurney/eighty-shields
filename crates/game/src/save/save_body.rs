@@ -12,7 +12,7 @@
 //! (PALV), the history, the tutorial (TUTR), FAXX, the replay, from minor 1
 //! the network game's queue (NETQ) and object, then the airbases, the
 //! victory locations, the radar towers and the outposts. A write draws
-//! rand() once, for the GAME record's save_nonce, before the GAME record.
+//! rand() once, for the GAME record's save_id, before the GAME record.
 //!
 //! Only save_game (which sets the format to the current one, 0x18.0x0a) and
 //! load_game (which refuses majors below 0x0e) call it, and nothing else
@@ -33,25 +33,25 @@ use crate::city::{City, CityRef};
 use crate::engine::dataio::{self, DataIO, rest_mut};
 use crate::engine::graphics::unit_art::{AnimationAt, UnitArtRules};
 use crate::game::{Game, TheGame};
-use crate::id_list::{IdList, ListItem, deferred_deletions_flush, delete_object};
 use crate::map::map_life::{
 	airfield_construct, colony_construct, outpost_construct, radar_tower_construct,
 	victory_location_construct,
 };
 use crate::map::{TheMap, TileRef};
-use crate::net::mp_object::TheMpObject;
+use crate::net::civ3_peer::TheCiv3Peer;
 use crate::net::multiplayer::is_multiplayer;
 use crate::net::net_queue::TheNetQueue;
 use crate::palace::{Palace, PalaceAt};
-use crate::player::{Player, PlayerAt};
+use crate::path_manager::PathManager;
+use crate::player::{Leader, PlayerAt};
 use crate::replay::TheReplay;
 use crate::scenario::{Scenario, TheScenario};
-use crate::score::History;
+use crate::score::Histograph;
 use crate::source_literals::STR_BUILDING_TRADE_NETWORK;
 use crate::state::{Cx, GameState};
 use crate::tile::{MapBuilding, MapBuildingRef};
-use crate::trade_net::TradeNet;
-use crate::tutorial::{TheTutorial, Tutorial};
+use crate::trash_array::{ListItem, TrashArray, deferred_deletions_flush, delete_object};
+use crate::tutorial::{Civ3Tutorial, TheTutorial};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
@@ -88,7 +88,7 @@ const PIXELS_Y_SHIFT: u32 = 6;
 /// and last cleared, then where it has slots each one freed and its object,
 /// if any, deleted through its item (the item's scalar deleting
 /// destructor), the slot cleared after the deletion.
-fn clear<H: ListItem>(cx: &mut Cx<'_>, list: fn(&mut GameState) -> &mut IdList<H>) {
+fn clear<H: ListItem>(cx: &mut Cx<'_>, list: fn(&mut GameState) -> &mut TrashArray<H>) {
 	let l = list(cx.gs);
 	l.free_head = -1;
 	l.free_count = 0;
@@ -148,7 +148,7 @@ impl Records<'_> {
 	fn write_list<H: DataIO + ListItem>(
 		&mut self,
 		cx: &mut Cx<'_>,
-		list: fn(&mut GameState) -> &mut IdList<H>,
+		list: fn(&mut GameState) -> &mut TrashArray<H>,
 	) -> bool {
 		let mut id = 0;
 		while id <= list(cx.gs).last {
@@ -170,7 +170,7 @@ impl Records<'_> {
 	fn read_list<H: DataIO + ListItem>(
 		&mut self,
 		cx: &mut Cx<'_>,
-		list: fn(&mut GameState) -> &mut IdList<H>,
+		list: fn(&mut GameState) -> &mut TrashArray<H>,
 		count: fn(&GameState) -> i32,
 		make: impl Fn(&mut Cx<'_>) -> H,
 		id_of: fn(&GameState, H) -> i32,
@@ -202,7 +202,7 @@ impl Records<'_> {
 	}
 }
 
-/// GAME's save_nonce from rand(): its remainder by 1024 as the original's
+/// GAME's save_id from rand(): its remainder by 1024 as the original's
 /// signed modulo leaves it, of which the low word is kept.
 fn nonce(r: u32) -> i32 {
 	(r as i32 % 1024) & 0xffff
@@ -257,17 +257,17 @@ fn place_unit(cx: &mut Cx<'_>, u: UnitRef) -> bool {
 	if unit.animation.holds_art != 0 {
 		let (x, y) = (unit.x, unit.y);
 		let a = &mut unit.animation;
-		a.tile_y = y;
-		a.tile_x = x;
-		a.set_position(
+		a.status.tile_y = y;
+		a.status.tile_x = x;
+		a.set_current_xy(
 			((x as u32) << PIXELS_X_SHIFT) as i32 / 2,
 			((y as u32) << PIXELS_Y_SHIFT) as i32 / 2,
 		);
-		a.hold_position();
+		a.reset_requested_xy();
 		a.object = Some(civ3_engine::animation::AnimationObject::of(u));
 	}
-	if cx.gs.save_minor < FIRST_MINOR_WITH_NEW_STATES && unit.state >= FIRST_MOVED_STATE {
-		unit.state += MOVED_STATES_BY;
+	if cx.gs.save_minor < FIRST_MINOR_WITH_NEW_STATES && unit.orders >= FIRST_MOVED_STATE {
+		unit.orders += MOVED_STATES_BY;
 	}
 	unit.selected != 0
 }
@@ -316,7 +316,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		return 0;
 	}
 	if write {
-		cx.gs.game.save_nonce = nonce(cx.es.rand.rand());
+		cx.gs.game.save_id = nonce(cx.es.rand.rand());
 	} else {
 		r.progress(cx);
 	}
@@ -335,7 +335,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		}
 		r.progress(cx);
 	}
-	for i in 0..Player::COUNT {
+	for i in 0..Leader::COUNT {
 		if !r.serialize(cx, &mut PlayerAt(i as i32)) {
 			return 0;
 		}
@@ -442,7 +442,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		}
 	}
 	if write {
-		let n = History::write(cx.gs, r.here()) as i32 as u32;
+		let n = Histograph::write(cx.gs, r.here()) as i32 as u32;
 		if !r.add(n) {
 			return 0;
 		}
@@ -454,21 +454,21 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		cx.ui.reset_palace_view();
 		r.progress(cx);
 		cx.gs.history.clear();
-		let n = History::read(cx.gs, r.here()) as i32 as u32;
+		let n = Histograph::read(cx.gs, r.here()) as i32 as u32;
 		if !r.add(n) {
 			return 0;
 		}
 		r.progress(cx);
-		if !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
-			cx.gs.tutorial.unload();
+		if !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
+			cx.gs.tutorial.close();
 		}
 		let n = dataio::read(&mut TheTutorial, cx, r.here());
 		if !r.add(n) {
 			return 0;
 		}
-		if !is_multiplayer(cx.gs) && cx.gs.tutorial.on != 0 {
-			Tutorial::set_on(cx, false);
-			Tutorial::load(cx);
+		if !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
+			Civ3Tutorial::set_active(cx, false);
+			Civ3Tutorial::init(cx);
 		}
 		r.progress(cx);
 	}
@@ -490,12 +490,12 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	}
 	r.progress(cx);
 	if network {
-		let n = TheMpObject.serialize_record(cx, write, r.here());
+		let n = TheCiv3Peer.serialize_record(cx, write, r.here());
 		if n == 0 {
 			return 0;
 		}
 		if !write {
-			let rewound = &mut cx.gs.mp_object.step;
+			let rewound = &mut cx.gs.mp_peer.turn_slice;
 			let v = (*rewound as u32).wrapping_sub(MP_LOAD_REWIND) as i32;
 			*rewound = if v < 0 { 0 } else { v };
 		}
@@ -561,7 +561,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !cx.ui.turns_started() {
 		cx.ui.start_turns(cx.gs, cx.es);
 	}
-	rebuild_trade_network(cx);
+	setup_trade_network(cx);
 	cx.ui.reset_screens(cx.gs, cx.es);
 	r.progress(cx);
 	if cx.gs.game.flags & Game::KEEP_RANDOM_STATE == 0 {
@@ -576,46 +576,46 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 /// After a load's records (0x005d2150, a method of the map that reads none of
 /// it): each player's automatic improvements and trade connections computed
 /// again, the barbarians' (player 0) not, then the network's resources.
-pub fn rebuild_trade_network(cx: &mut Cx<'_>) {
+pub fn setup_trade_network(cx: &mut Cx<'_>) {
 	civ3_core::process::debug_output(STR_BUILDING_TRADE_NETWORK);
 	let in_game = |gs: &GameState, p: u32| {
 		let id = gs.players[p as usize].id;
-		gs.game.player_bits & (1u32 << ((id as u32) & 31)) != 0
+		gs.game.active_players & (1u32 << ((id as u32) & 31)) != 0
 	};
 	// Players 1 to 31: the barbarians have no network.
-	for i in 1..Player::COUNT {
+	for i in 1..Leader::COUNT {
 		if in_game(cx.gs, i) {
-			Player::recompute_auto_improvements(cx.gs, i as i32);
+			Leader::update_free_buildings(cx.gs, i as i32);
 		}
 	}
-	for i in 1..Player::COUNT {
+	for i in 1..Leader::COUNT {
 		if in_game(cx.gs, i) {
-			TradeNet::recompute_player_connections(cx, i as i32, false, false, -1);
+			PathManager::compute_city_net(cx, i as i32, false, false, -1);
 		}
 	}
-	TradeNet::recompute_resources(cx, true);
+	PathManager::recompute_all_trade(cx, true);
 }
 
-impl Tutorial {
+impl Civ3Tutorial {
 	/// Where it runs: its texts freed (none after) and it stopped, as
-	/// set_on(false) does; nothing where it does not.
-	pub fn unload(&mut self) {
-		if self.on == 0 {
+	/// set_active(false) does; nothing where it does not.
+	pub fn close(&mut self) {
+		if self.active == 0 {
 			return;
 		}
 		for text in self.texts.iter_mut() {
 			*text = None;
 		}
-		self.on = 0;
+		self.active = 0;
 	}
 
 	/// (0x005b0b50) Its texts loaded where it does not run yet: the four lines
 	/// after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
 	/// the name), each in a block of its own, and it running; 1 where the file
 	/// or the key is missing, which leaves it as it was, else 0.
-	pub fn load(cx: &mut Cx<'_>) -> bool {
+	pub fn init(cx: &mut Cx<'_>) -> bool {
 		let mut reader = TextReader::new();
-		if cx.gs.tutorial.on != 0 {
+		if cx.gs.tutorial.active != 0 {
 			reader.destruct();
 			return false;
 		}
@@ -633,19 +633,19 @@ impl Tutorial {
 			cx.gs.tutorial.texts[k] = Some(line);
 		}
 		reader.close();
-		cx.gs.tutorial.on = 1;
+		cx.gs.tutorial.active = 1;
 		reader.destruct();
 		false
 	}
 
-	/// It started (its texts loaded, load's result) where it does not
+	/// It started (its texts loaded, init's result) where it does not
 	/// run yet, or stopped (unload), as the preferences' check box and the
 	/// game's start and load ask (0x005b0b00); false but for the load.
-	pub fn set_on(cx: &mut Cx<'_>, on: bool) -> bool {
+	pub fn set_active(cx: &mut Cx<'_>, on: bool) -> bool {
 		if on {
-			return cx.gs.tutorial.on == 0 && Tutorial::load(cx);
+			return cx.gs.tutorial.active == 0 && Civ3Tutorial::init(cx);
 		}
-		cx.gs.tutorial.unload();
+		cx.gs.tutorial.close();
 		false
 	}
 }

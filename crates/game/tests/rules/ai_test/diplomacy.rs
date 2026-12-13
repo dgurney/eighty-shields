@@ -2,7 +2,7 @@
 //! queued meetings.
 
 use civ3_game::interface::Interface;
-use civ3_game::player::{Player, TripleList};
+use civ3_game::player::{Leader, OfferList};
 use civ3_game::state::{GameState, find_unit, scenario};
 
 use super::{SEED, city_list, gold, named, offer, owner, terms};
@@ -41,26 +41,26 @@ pub fn test_budget_rates(h: &mut Harness) {
 			"The AI ruler has at least one city",
 		);
 		// A lump-sum trade can spend the last gold
-		// (`civ3_game::diplomacy::diplomacy_deals`, apply_deal_item's
+		// (`civ3_game::diplomacy::diplomacy_deals`, start_deal's
 		// item_gold). Keep the save's rates and cities.
 		if depleted {
 			h.gs.players[ruler as usize].set_treasury(0);
 		}
 		h.set_game_rng(SEED);
-		let wars = Player::war_count(&mut h.gs, ruler, true);
-		let expenses = Player::expenses(&mut h.gs, ruler);
+		let wars = Leader::num_civs_at_war_with(&mut h.gs, ruler, true);
+		let expenses = Leader::treasury_expenses_per_turn(&mut h.gs, ruler);
 		let rates = |gs: &GameState| {
 			let p = &gs.players[ruler as usize];
 			format!("{},{},{}", p.tax_rate, p.science_rate, p.luxury_rate)
 		};
 		let before = rates(&h.gs);
-		let income_before = Player::compute_income(&mut h.gs, ruler);
+		let income_before = Leader::net_gold_per_turn(&mut h.gs, ruler);
 		// player_balance_rates at 0x00444cc0 transfers tenths between
 		// the three rates, recomputing the AI city's yields after each move.
-		Player::balance_rates(&mut h.gs, ruler);
+		Leader::ai_rate_upkeep(&mut h.gs, ruler);
 		let complete = h.gs.players[ruler as usize].research == h.gs.scenario.tech_count;
 		let after = rates(&h.gs);
-		let income_after = Player::compute_income(&mut h.gs, ruler);
+		let income_after = Leader::net_gold_per_turn(&mut h.gs, ruler);
 		let r = Record::new()
 			.add("wars", wars)
 			.add("expenses", expenses)
@@ -84,10 +84,10 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 			h.load_save(file);
 			let ai = rival as i32;
 			let government = h.gs.players[ai as usize].government;
-			let owed = Player::units_maintenance(&mut h.gs, ai, government);
+			let owed = Leader::unit_support_cost(&mut h.gs, ai, government);
 			let game = &h.gs.game;
 			h.require(
-				game.player_bits & (1 << rival) != 0
+				game.active_players & (1 << rival) != 0
 					&& game.human_players & (1 << rival) == 0
 					&& owed > 0
 					&& h.gs.players[ai as usize].difficulty > 0,
@@ -102,7 +102,7 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 			let chosen = if funded {
 				None
 			} else {
-				let unit = Player::unit_to_disband(&mut h.gs, ai);
+				let unit = Leader::ai_pick_unit_to_disband(&mut h.gs, ai);
 				h.require(
 					unit.is_some_and(|u| h.gs.units[u].owner == ai),
 					"The AI chooses one of its own units",
@@ -119,7 +119,7 @@ pub fn test_unit_maintenance(h: &mut Harness) {
 				h.check_in("player_unit_to_disband", "0x00445730", name, r);
 				Some(chosen)
 			};
-			Player::pay_unit_maintenance(&mut h.cx(), ai);
+			Leader::check_support(&mut h.cx(), ai);
 			let r = Record::new()
 				.add("player", rival)
 				.add("cost", owed)
@@ -145,7 +145,15 @@ pub fn test_pact_offer(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		// 0x0043d8c0 adds pact terms to both lists after the eligibility
 		// and price checks, then may add passage or gold per turn.
-		let offered = Player::ai_offer_pact(&mut h.gs, from, &mut theirs, &mut ours, to, 1, 0);
+		let offered = Leader::ai_create_mutual_protection_offer(
+			&mut h.gs,
+			from,
+			&mut theirs,
+			&mut ours,
+			to,
+			1,
+			0,
+		);
 		let r = Record::new()
 			.add("offered", offered)
 			.add("ours", terms(&ours))
@@ -174,18 +182,25 @@ pub fn test_passage_offer(h: &mut Harness) {
 		),
 	] {
 		h.load_save(save);
-		let knows = h.gs.players[1].contact[rival as usize] & Player::HAS_CONTACT != 0
+		let knows = h.gs.players[1].contact[rival as usize] & Leader::HAS_CONTACT != 0
 			&& h.gs.players[rival as usize].at_war[1] == 0
-			&& Player::would_meet_with(&mut h.gs, rival, 1)
-			&& Player::can_sign_passage(&h.gs, rival, 1);
+			&& Leader::ai_is_willing_to_talk(&mut h.gs, rival, 1)
+			&& Leader::can_sign_right_of_passage_treaty(&h.gs, rival, 1);
 		h.require(knows, "The known rival can discuss passage");
 		let (mut ours, mut theirs) = (offer(), offer());
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		let withholding = Player::third_of_relation_3(&mut h.gs, 1, rival);
+		let withholding = Leader::most_passage_violations_known_by(&mut h.gs, 1, rival);
 		// The original diplomacy choice asks the rival with these flags at 0x00508357.
-		let offered =
-			Player::propose_passage(&mut h.gs, rival, &mut ours, &mut theirs, 1, false, true);
+		let offered = Leader::ai_create_right_of_passage_offer(
+			&mut h.gs,
+			rival,
+			&mut ours,
+			&mut theirs,
+			1,
+			false,
+			true,
+		);
 		let r = Record::new()
 			.add("withholding", withholding)
 			.add("offered", offered)
@@ -204,7 +219,8 @@ pub fn test_peace_offer(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		// The single-player AI turn (0x00446840) asks the wartime offer
 		// to insist, so compensation can be added to the peace treaty.
-		let offered = Player::ai_offer_peace(&mut h.gs, from, &mut ask, &mut give, 1, true);
+		let offered =
+			Leader::ai_create_peace_treaty_offer(&mut h.gs, from, &mut ask, &mut give, 1, true);
 		let p = &h.gs.players[from as usize];
 		let r = Record::new()
 			.add("proposer", p.id)
@@ -249,14 +265,14 @@ pub fn test_tribute_demands(h: &mut Harness) {
 		let r = &h.gs.players[ruler as usize];
 		let ok = humans & (1 << HUMAN_ID) != 0
 			&& humans & (1 << ruler) == 0
-			&& r.contact[HUMAN_ID as usize] & Player::HAS_CONTACT != 0
+			&& r.contact[HUMAN_ID as usize] & Leader::HAS_CONTACT != 0
 			&& r.at_war[HUMAN_ID as usize] == 0
-			&& Player::would_meet_with(&mut h.gs, ruler as i32, HUMAN_ID as i32);
+			&& Leader::ai_is_willing_to_talk(&mut h.gs, ruler as i32, HUMAN_ID as i32);
 		h.require(ok, "The saved AI will meet its human partner in peace");
 		let (mut ask, mut give) = (offer(), offer());
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		let made = Player::demand_tribute(
+		let made = Leader::ai_create_tribute_demand(
 			&mut h.gs,
 			ruler as i32,
 			&mut ask,
@@ -275,7 +291,7 @@ pub fn test_tribute_demands(h: &mut Harness) {
 	}
 }
 
-type Propose = fn(&mut GameState, i32, &mut TripleList, &mut TripleList, i32, bool, bool) -> bool;
+type Propose = fn(&mut GameState, i32, &mut OfferList, &mut OfferList, i32, bool, bool) -> bool;
 
 pub fn test_proposals(h: &mut Harness) {
 	// The two saves have different map knowledge, spare luxuries and
@@ -288,8 +304,8 @@ pub fn test_proposals(h: &mut Harness) {
 		for id in rivals {
 			let ai = &h.gs.players[id as usize];
 			h.require(
-				h.gs.game.player_bits & (1 << id) != 0
-					&& ai.contact[1] & Player::HAS_CONTACT != 0
+				h.gs.game.active_players & (1 << id) != 0
+					&& ai.contact[1] & Leader::HAS_CONTACT != 0
 					&& ai.at_war[1] == 0,
 				"The saved rival knows the human and is at peace",
 			);
@@ -316,26 +332,26 @@ pub fn test_proposals(h: &mut Harness) {
 			};
 			proposal(
 				h,
-				Player::propose_luxury,
-				"player_ai_propose_luxury",
+				Leader::ai_create_luxury_trade_offer,
+				"leader_ai_create_luxury_trade_offer",
 				"0x0043c700",
 			);
 			proposal(
 				h,
-				Player::propose_tech,
-				"player_ai_propose_tech",
+				Leader::ai_create_tech_trade_offer,
+				"leader_ai_create_tech_trade_offer",
 				"0x0043c480",
 			);
 			proposal(
 				h,
-				Player::propose_map_0,
-				"player_ai_propose_map_0",
+				Leader::ai_create_world_map_trade_offer,
+				"leader_ai_create_world_map_trade_offer",
 				"0x0043cb50",
 			);
 			proposal(
 				h,
-				Player::propose_map_1,
-				"player_ai_propose_map_1",
+				Leader::ai_create_territory_map_trade_offer,
+				"leader_ai_create_territory_map_trade_offer",
 				"0x0043cd00",
 			);
 		}
@@ -347,12 +363,12 @@ pub fn test_loan_offers(h: &mut Harness) {
 	h.load_save(FIXTURE);
 	let (partner, lender) = (1, 8);
 	let lender_id = h.gs.players[lender as usize].id;
-	let ok = h.gs.players[lender as usize].contact[1] & Player::HAS_CONTACT != 0
+	let ok = h.gs.players[lender as usize].contact[1] & Leader::HAS_CONTACT != 0
 		&& h.gs.players[lender as usize].at_war[1] == 0
 		&& h.gs.players[lender as usize].city_count == 2
-		&& Player::compute_income(&mut h.gs, partner) >= 4
-		&& Player::count_wonders_with_small_flag(&h.gs, lender, 8, None) == 0
-		&& Player::third_of_relation_1(&mut h.gs, partner, lender_id) == -1;
+		&& Leader::net_gold_per_turn(&mut h.gs, partner) >= 4
+		&& Leader::count_wonders_with_small_flag(&h.gs, lender, 8, None) == 0
+		&& Leader::most_broken_deals_known_by(&mut h.gs, partner, lender_id) == -1;
 	h.require(
 		ok,
 		"The saved lender can take repayments and has a reserve of 32",
@@ -372,7 +388,7 @@ pub fn test_loan_offers(h: &mut Harness) {
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
 		let partner_id = h.gs.players[partner as usize].id;
-		let made = Player::propose_loan(
+		let made = Leader::ai_create_loan_offer(
 			&mut h.gs, lender, &mut ask, &mut give, partner_id, false, true,
 		);
 		let r = Record::new()
@@ -395,15 +411,15 @@ pub fn test_contact_offers(h: &mut Harness) {
 	let partner_id = h.gs.players[partner as usize].id;
 	let game = &h.gs.game;
 	h.require(
-		game.player_bits & (1u32 << proposer_id) != 0
+		game.active_players & (1u32 << proposer_id) != 0
 			&& game.human_players & (1u32 << proposer_id) == 0,
 		"The rival is present and AI controlled",
 	);
-	let players = game.player_bits;
-	let mut unmet = (3..Player::COUNT as i32).filter(|&id| {
+	let players = game.active_players;
+	let mut unmet = (3..Leader::COUNT as i32).filter(|&id| {
 		players & (1 << id) != 0
-			&& h.gs.players[proposer as usize].contact[id as usize] & Player::HAS_CONTACT == 0
-			&& h.gs.players[partner as usize].contact[id as usize] & Player::HAS_CONTACT == 0
+			&& h.gs.players[proposer as usize].contact[id as usize] & Leader::HAS_CONTACT == 0
+			&& h.gs.players[partner as usize].contact[id as usize] & Leader::HAS_CONTACT == 0
 	});
 	let (offered, requested) = (unmet.next(), unmet.next());
 	h.require(
@@ -413,7 +429,7 @@ pub fn test_contact_offers(h: &mut Harness) {
 	let (offered, requested) = (offered.unwrap(), requested.unwrap());
 	// The explorer's first meeting uses player_make_contact (0x00501cd0)
 	// for both sides. Set up the contact graph before checking any deal.
-	Player::make_contact(&mut h.cx(), proposer, partner_id, false);
+	Leader::meet_civ(&mut h.cx(), proposer, partner_id, false);
 	let make = |h: &mut Harness, name: &str| {
 		let (mut ask, mut give) = (offer(), offer());
 		let mut third = -1;
@@ -421,7 +437,7 @@ pub fn test_contact_offers(h: &mut Harness) {
 		h.set_crt_rng(SEED);
 		// Negotiation calls this proposal at 0x0043a215. The same deal
 		// lists carry either traded contact and any additional gold.
-		let made = Player::propose_communications(
+		let made = Leader::ai_create_communications_offer(
 			&mut h.gs, proposer, &mut ask, &mut give, partner_id, false, true, &mut third,
 		);
 		let r = Record::new()
@@ -434,7 +450,7 @@ pub fn test_contact_offers(h: &mut Harness) {
 		h.check(name, r);
 	};
 	h.require(
-		!Player::can_trade_communications(&h.gs, proposer, partner_id),
+		!Leader::can_trade_communications(&h.gs, proposer, partner_id),
 		"The stock early advances cannot trade contacts",
 	);
 	make(h, "technology_required");
@@ -442,7 +458,7 @@ pub fn test_contact_offers(h: &mut Harness) {
 	// Let an advance already known by Persia permit contact trades.
 	const TRADE_COMMUNICATIONS: u32 = 0x10000;
 	let rules = RuleEdits::new(h);
-	let known = (0..h.gs.scenario.tech_count).find(|&id| Player::has_tech(&h.gs, partner, id));
+	let known = (0..h.gs.scenario.tech_count).find(|&id| Leader::has_tech(&h.gs, partner, id));
 	if let Some(id) = known {
 		let value = scenario::tech(&h.gs, id).flags | TRADE_COMMUNICATIONS;
 		let at = id as u32 as usize;
@@ -453,15 +469,15 @@ pub fn test_contact_offers(h: &mut Harness) {
 		);
 	}
 	h.require(
-		known.is_some() && Player::can_trade_communications(&h.gs, proposer, partner_id),
+		known.is_some() && Leader::can_trade_communications(&h.gs, proposer, partner_id),
 		"The variant's advance allows the trade",
 	);
 	make(h, "no_new_contacts");
 	// The rival has a new contact to offer. Once both sides meet a
 	// third civilization, they can exchange the two contacts.
-	Player::make_contact(&mut h.cx(), proposer, offered, false);
+	Leader::meet_civ(&mut h.cx(), proposer, offered, false);
 	make(h, "contact_for_technology");
-	Player::make_contact(&mut h.cx(), partner, requested, false);
+	Leader::meet_civ(&mut h.cx(), partner, requested, false);
 	make(h, "reciprocal_contacts");
 	rules.restore(h);
 }
@@ -472,7 +488,7 @@ pub fn test_trade_markup(h: &mut Harness) {
 	let partner_id = h.gs.players[partner as usize].id;
 	h.require(
 		h.gs.players[rival as usize].city_count > 0
-			&& h.gs.players[rival as usize].contact[partner_id as usize] & Player::HAS_CONTACT != 0,
+			&& h.gs.players[rival as usize].contact[partner_id as usize] & Leader::HAS_CONTACT != 0,
 		"The saved rival knows the partner",
 	);
 	// A lump-sum gold trade contributes its amount to the deal. The
@@ -484,7 +500,7 @@ pub fn test_trade_markup(h: &mut Harness) {
 		("both", true, true),
 	] {
 		h.set_game_rng(SEED);
-		let asked = Player::ai_adjust_value(&mut h.gs, rival, partner_id, 137, haggle, attitude);
+		let asked = Leader::ai_diplo_factor(&mut h.gs, rival, partner_id, 137, haggle, attitude);
 		let r = Record::new().add("asked", asked).hex("rng", h.game_rng());
 		h.check(name, r);
 	}
@@ -494,7 +510,7 @@ pub fn test_trade_gold_balance(h: &mut Harness) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	let (_rival, partner) = (2, 1);
 	let partner_id = h.gs.players[partner as usize].id;
-	let ok = gold(&h.gs, partner) >= 40 && Player::compute_income(&mut h.gs, partner) >= 3;
+	let ok = gold(&h.gs, partner) >= 40 && Leader::net_gold_per_turn(&mut h.gs, partner) >= 3;
 	h.require(ok, "The partner can offer enough gold in cash or per turn");
 	// This original routine (0x0043a5d0) makes up a deal's gap from
 	// available gold. With round-up, it counts stream payments at 90%.
@@ -506,7 +522,7 @@ pub fn test_trade_gold_balance(h: &mut Harness) {
 	] {
 		let (mut offered, mut have, mut need) = (0, have, 137);
 		h.set_game_rng(SEED);
-		Player::ai_add_gold(
+		Leader::ai_sweeten_deal_with_gold(
 			&mut h.gs,
 			partner_id,
 			&mut offered,
@@ -526,8 +542,8 @@ pub fn test_trade_gold_balance(h: &mut Harness) {
 pub fn test_technology_choices(h: &mut Harness) {
 	h.load_save("saves/idle_workers_war_plan.SAV");
 	let game = &h.gs.game;
-	let rival = (2..Player::COUNT as i32).find(|&i| {
-		game.player_bits & (1 << i) != 0
+	let rival = (2..Leader::COUNT as i32).find(|&i| {
+		game.active_players & (1 << i) != 0
 			&& game.human_players & (1 << i) == 0
 			&& h.gs.players[i as usize].city_count > 0
 	});
@@ -535,7 +551,7 @@ pub fn test_technology_choices(h: &mut Harness) {
 	let rival = rival.unwrap();
 	let mut candidates = 0;
 	for tech in 0..h.gs.scenario.tech_count {
-		if !Player::can_research(&h.gs, rival, tech) {
+		if !Leader::tech_available(&h.gs, rival, tech) {
 			continue;
 		}
 		candidates += 1;
@@ -545,9 +561,9 @@ pub fn test_technology_choices(h: &mut Harness) {
 		// value.
 		h.set_game_rng(SEED);
 		h.set_crt_rng(SEED);
-		let research = Player::tech_value(&mut h.gs, rival, tech, true, false);
-		let trade = Player::tech_value(&mut h.gs, rival, tech, false, false);
-		let noisy = Player::tech_value(&mut h.gs, rival, tech, true, true);
+		let research = Leader::ai_tech_value(&mut h.gs, rival, tech, true, false);
+		let trade = Leader::ai_tech_value(&mut h.gs, rival, tech, false, false);
+		let noisy = Leader::ai_tech_value(&mut h.gs, rival, tech, true, true);
 		let r = Record::new()
 			.add("research", research)
 			.add("trade", trade)
@@ -576,21 +592,21 @@ pub fn test_untradeable_technology(h: &mut Harness) {
 	h.gs.scenario.techs.as_mut().unwrap()[philosophy as usize].flags |= 0x8_0000;
 	let rival = 2;
 	h.require(
-		h.gs.players[rival as usize].city_count > 0 && !Player::has_tech(&h.gs, rival, philosophy),
+		h.gs.players[rival as usize].city_count > 0 && !Leader::has_tech(&h.gs, rival, philosophy),
 		"A rival with cities can still learn Philosophy",
 	);
 	for prerequisite in scenario::tech(&h.gs, philosophy).prerequisites {
-		if prerequisite >= 0 && !Player::has_tech(&h.gs, rival, prerequisite) {
-			Player::unlock_technology(&mut h.cx(), rival, prerequisite, false, 1, false);
+		if prerequisite >= 0 && !Leader::has_tech(&h.gs, rival, prerequisite) {
+			Leader::tech_achieved(&mut h.cx(), rival, prerequisite, false, 1, false);
 		}
 	}
 	h.require(
-		Player::can_research(&h.gs, rival, philosophy),
+		Leader::tech_available(&h.gs, rival, philosophy),
 		"The rival can research Philosophy",
 	);
 	h.set_game_rng(SEED);
 	h.set_crt_rng(SEED);
-	let value = Player::tech_value(&mut h.gs, rival, philosophy, true, true);
+	let value = Leader::ai_tech_value(&mut h.gs, rival, philosophy, true, true);
 	let r = Record::new()
 		.add("value", value)
 		.hex("rng", h.game_rng())
@@ -604,7 +620,7 @@ pub fn test_hotseat_ai_first_meeting(h: &mut Harness) {
 	let game = &h.gs.game;
 	let ok = game.is_offline_mp != 0
 		&& game.human_players & 6 == 6
-		&& game.player_bits & 8 != 0
+		&& game.active_players & 8 != 0
 		&& game.human_players & 8 == 0
 		&& h.gs.players[3].city_count > 0
 		&& h.gs.players[human_id as usize].city_count > 0;
@@ -617,14 +633,14 @@ pub fn test_hotseat_ai_first_meeting(h: &mut Harness) {
 
 	// 0x00501cd0 makes contact and sets the AI's meeting bit.
 	// The offline AI turn queues this kind at 0x004470e7.
-	Player::make_contact(&mut h.cx(), 3, human_id, false);
+	Leader::meet_civ(&mut h.cx(), 3, human_id, false);
 	h.require(
 		h.gs.players[3].contact[human_id as usize] & 2 != 0,
 		"The AI wants to meet the person it knows",
 	);
 	h.set_game_rng(0x7fed_cba9);
 	h.set_crt_rng(0x7fed_cba9);
-	Player::queue_ai_contact(&mut h.gs, human_id, 3, 0);
+	Leader::queue_hotseat_contact(&mut h.gs, human_id, 3, 0);
 	let human = &h.gs.players[human_id as usize];
 	let r = Record::new()
 		.add("waiting", human.contact_waiting[3])
@@ -634,15 +650,15 @@ pub fn test_hotseat_ai_first_meeting(h: &mut Harness) {
 	h.check("ai_first_meeting_queued", r);
 
 	// The original hotseat turn handles the live greeting at 0x004f5b7b.
-	Player::ai_greet(&mut h.cx(), human_id, 3);
+	Leader::handle_queued_ai_contact(&mut h.cx(), human_id, 3);
 	let human = &h.gs.players[human_id as usize];
 	let r = Record::new()
 		.add("waiting", human.contact_waiting[3])
 		.add("kind", human.contact_kind[3])
 		.add("offer_pending", human.deal_waiting[3])
 		.add("message", human.deal_message[3])
-		.add("their_terms", human.hotseat_offers[3].count)
-		.add("our_terms", human.lists_1ed0[3].count)
+		.add("their_terms", human.hotseat_their_offers[3].count)
+		.add("our_terms", human.hotseat_our_offers[3].count)
 		.hex("rng", h.game_rng())
 		.hex("crt_rng", h.crt_rng());
 	h.check_in(
@@ -660,7 +676,7 @@ pub fn test_hotseat_ai_offer(h: &mut Harness) {
 	let game = &h.gs.game;
 	let ok = game.is_offline_mp != 0
 		&& game.human_players & 6 == 6
-		&& game.player_bits & 8 != 0
+		&& game.active_players & 8 != 0
 		&& game.human_players & 8 == 0
 		&& h.gs.players[RIVAL_ID].city_count > 0
 		&& h.gs.players[human_id as usize].city_count > 0
@@ -673,20 +689,20 @@ pub fn test_hotseat_ai_offer(h: &mut Harness) {
 	// calls 0x0043dfd0 using 0x0056b5e0. Spain can learn Pottery
 	// without a prerequisite (0x0056160c) and the debug treasury
 	// command can give India enough cash to buy it.
-	Player::make_contact(&mut h.cx(), RIVAL_ID as i32, human_id, false);
+	Leader::meet_civ(&mut h.cx(), RIVAL_ID as i32, human_id, false);
 	let pottery =
 		(0..h.gs.scenario.tech_count).find(|&t| scenario::tech(&h.gs, t).name.view() == b"Pottery");
 	h.require(
-		pottery.is_some_and(|pottery| Player::can_research(&h.gs, human_id, pottery)),
+		pottery.is_some_and(|pottery| Leader::tech_available(&h.gs, human_id, pottery)),
 		"India can learn Pottery",
 	);
 	let pottery = pottery.unwrap();
-	if !Player::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
+	if !Leader::has_tech(&h.gs, RIVAL_ID as i32, pottery) {
 		h.require(
-			Player::can_research(&h.gs, RIVAL_ID as i32, pottery),
+			Leader::tech_available(&h.gs, RIVAL_ID as i32, pottery),
 			"Spain can learn Pottery first",
 		);
-		Player::unlock_technology(&mut h.cx(), RIVAL_ID as i32, pottery, false, 1, true);
+		Leader::tech_achieved(&mut h.cx(), RIVAL_ID as i32, pottery, false, 1, true);
 	}
 	let money = gold(&h.gs, human_id);
 	h.gs.players[human_id as usize].set_treasury(money + 1000);
@@ -700,9 +716,12 @@ pub fn test_hotseat_ai_offer(h: &mut Harness) {
 
 	// A prompted meeting calls the proposal chooser at 0x0043e056.
 	// 0x00439cc9 delivers the proposal to the offline receiver's queue.
-	Player::hold_meeting(&mut h.cx(), RIVAL_ID as i32, human_id, true);
+	Leader::ai_first_contact(&mut h.cx(), RIVAL_ID as i32, human_id, true);
 	let human = &h.gs.players[human_id as usize];
-	let (ours, theirs) = (&human.lists_1ed0[RIVAL_ID], &human.hotseat_offers[RIVAL_ID]);
+	let (ours, theirs) = (
+		&human.hotseat_our_offers[RIVAL_ID],
+		&human.hotseat_their_offers[RIVAL_ID],
+	);
 	h.require(
 		human.deal_waiting[RIVAL_ID] != 0 && ours.count != 0 && theirs.count != 0,
 		"The AI queues a trade with terms on both sides",

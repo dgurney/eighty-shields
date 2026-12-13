@@ -5,9 +5,9 @@
 
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::frame::SurfaceFrameRef;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::UiRect;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::engine::form::SurfaceAt;
 use crate::state::UiCx;
@@ -26,7 +26,7 @@ pub trait SurfaceSpriteFrame {
 	) -> u32;
 }
 
-impl SurfaceSpriteFrame for Surface {
+impl SurfaceSpriteFrame for Buffer {
 	fn draw_sprite_frame(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
@@ -37,7 +37,7 @@ impl SurfaceSpriteFrame for Surface {
 			return 0;
 		};
 		if cx.es.jgl.is_some() {
-			Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+			JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 		}
 		let (left, top, right, bottom) = (rect.left, rect.top, rect.right, rect.bottom);
 		let frame = cx.es.surface_frames[frame];
@@ -45,7 +45,7 @@ impl SurfaceSpriteFrame for Surface {
 			if let Some(pattern) = frame.background {
 				let key = frame.key;
 				cx.with_surfaces(surface, SurfaceAt::Engine(pattern), |calls, s, pattern| {
-					s.tile_masked(
+					s.tile_mask(
 						calls.es(),
 						Some(pattern),
 						x as u32,
@@ -73,7 +73,10 @@ impl SurfaceSpriteFrame for Surface {
 						sprite.draw(calls, Some(s), x as u32, y as u32, None);
 					}),
 					SurfaceAt::Form(form) => {
-						let s = &ui.windows.part::<crate::engine::form::Form>(form).surface;
+						let s = &ui
+							.windows
+							.part::<crate::engine::form::GraphicWindow>(form)
+							.surface;
 						sprite.draw(calls, Some(s), x as u32, y as u32, None);
 					}
 				});
@@ -99,7 +102,7 @@ impl SurfaceSpriteFrame for Surface {
 					SurfaceAt::Form(form) => {
 						let s = &mut ui
 							.windows
-							.part_mut::<crate::engine::form::Form>(form)
+							.part_mut::<crate::engine::form::GraphicWindow>(form)
 							.surface;
 						s.tile_sprite(
 							calls,

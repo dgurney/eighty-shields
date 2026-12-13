@@ -1,5 +1,5 @@
 //! Continents (CONT records), landmass lists, and sorting. The map's array
-//! of landmasses (`Map::continents`) and the list's items are objects of
+//! of landmasses (`Civ3World::continents`) and the list's items are objects of
 //! the game state's arena of continents; the array that the reorder copies
 //! them into for a while is the frame's own.
 
@@ -11,17 +11,19 @@ use civ3_base::{record_code, vtable};
 
 use crate::engine::dataio::BlockBound;
 use crate::game::Game;
-use crate::id_list::{DeferredDeletions, IdList, IdSlot, LandmassList, ListItem, deferred_delete};
 use crate::list_classes::CONTINENT_ITEM_VTABLE;
-use crate::map::{CONTINENT_BLOCK, Continent, ContinentRef, Map};
+use crate::map::{CONTINENT_BLOCK, Civ3World, Continent, ContinentRef};
 use crate::object_lifetimes::{construct_dataio, frame_place, place_of, set_block_at};
 use crate::state::GameState;
+use crate::trash_array::{
+	DeferredDeletions, LandmassList, ListItem, TrashArray, TrashSlot, deferred_delete,
+};
 
 const STR_CONT: &[u8] = b"CONT";
 
 const FIRST_CAPACITY: i32 = 100;
 
-fn release_slots(deferred: &mut DeferredDeletions, list: &mut IdList<ContinentRef>) {
+fn release_slots(deferred: &mut DeferredDeletions, list: &mut TrashArray<ContinentRef>) {
 	let capacity = list.capacity.max(0) as usize;
 	if let Some(slots) = list.slots.as_mut() {
 		for slot in slots.iter_mut().take(capacity) {
@@ -34,7 +36,7 @@ fn release_slots(deferred: &mut DeferredDeletions, list: &mut IdList<ContinentRe
 	}
 }
 
-fn reset_counts(list: &mut IdList<ContinentRef>) {
+fn reset_counts(list: &mut TrashArray<ContinentRef>) {
 	list.free_head = -1;
 	list.free_count = 0;
 	list.last = -1;
@@ -62,16 +64,16 @@ impl LandmassList {
 	/// made at its first use and doubled where it is full. The landmass is
 	/// constructed in `continents`, the game's arena of them.
 	pub fn add(&mut self, continents: &mut Arena<Continent>) -> ContinentRef {
-		let list: &mut IdList<ContinentRef> = self;
+		let list: &mut TrashArray<ContinentRef> = self;
 		if list.slots.is_none() {
 			list.capacity = FIRST_CAPACITY;
-			list.slots = Some(vec![IdSlot::EMPTY; FIRST_CAPACITY as usize]);
+			list.slots = Some(vec![TrashSlot::EMPTY; FIRST_CAPACITY as usize]);
 			reset_counts(list);
 		}
 		if list.last == list.capacity - 1 && list.free_count == 0 {
 			list.capacity *= 2;
 			let mut slots = list.slots.take().unwrap_or_default();
-			slots.resize(list.capacity.max(0) as usize, IdSlot::EMPTY);
+			slots.resize(list.capacity.max(0) as usize, TrashSlot::EMPTY);
 			list.slots = Some(slots);
 		}
 		let slots = list.slots.as_mut().expect("the landmasses' slots");
@@ -85,7 +87,7 @@ impl LandmassList {
 			list.last
 		};
 		let item = new_continent(continents);
-		slots[id as usize] = IdSlot {
+		slots[id as usize] = TrashSlot {
 			next_free: -1,
 			item: Some(item),
 		};
@@ -94,11 +96,11 @@ impl LandmassList {
 }
 
 impl Game {
-	pub fn resize_continents(&mut self, count: i32) {
+	pub fn init_continents(&mut self, count: i32) {
 		self.continent_count = count;
 		// operator new's block of a negative count's bytes fails, which
 		// leaves none.
-		self.per_continent = (count > 0).then(|| vec![0; count as usize]);
+		self.cities_per_continent = (count > 0).then(|| vec![0; count as usize]);
 	}
 }
 
@@ -164,13 +166,13 @@ impl Continent {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	pub fn add_continent(gs: &mut GameState, from: &Continent) -> ContinentRef {
 		if gs.scenario.map.continent_count() == 0 {
-			let list: &mut IdList<ContinentRef> = &mut gs.scenario.map.landmasses;
+			let list: &mut TrashArray<ContinentRef> = &mut gs.scenario.map.landmasses;
 			release_slots(&mut gs.deferred_deletions, list);
 			list.capacity = 1;
-			list.slots = Some(vec![IdSlot::EMPTY; 1]);
+			list.slots = Some(vec![TrashSlot::EMPTY; 1]);
 			reset_counts(list);
 		}
 		let made = gs.scenario.map.landmasses.add(&mut gs.continents);
@@ -180,30 +182,30 @@ impl Map {
 
 	/// The base map's: the landmasses' numbers sorted (compare_continents'
 	/// order) and the tiles renumbered.
-	pub fn base_finish_sorted_continents(gs: &mut GameState) {
+	pub fn base_sort_continents(gs: &mut GameState) {
 		let mut order: Vec<i32> = (0..gs.scenario.map.continent_count().max(0)).collect();
 		qsort(&mut order, |a, b| compare_continents(gs, a, b));
-		Map::reorder_continents(gs, &order);
+		Civ3World::reorder_continents(gs, &order);
 		for t in 0..i32::from(gs.scenario.map.tile_count) {
 			let tile = gs.scenario.map.tile_unchecked(t);
-			let landmass = i32::from(gs.tiles[tile].landmass());
+			let landmass = i32::from(gs.tiles[tile].continent());
 			if let Some(j) = order.iter().position(|&number| number == landmass) {
-				gs.tiles[tile].set_landmass(j as i16);
+				gs.tiles[tile].set_continent(j as i16);
 			}
 		}
 	}
 
-	pub fn clear_continents(gs: &mut GameState) {
-		Map::make_continents(gs, 0);
+	pub fn init_continents(gs: &mut GameState) {
+		Civ3World::set_num_continents(gs, 0);
 		gs.scenario.map.largest_sea = -1;
 	}
 
 	/// The map's array of landmasses made anew for the list's landmasses, a
 	/// copy of each, and the list emptied, its landmasses handed to the
 	/// deferred deletion.
-	pub fn finish_continents(gs: &mut GameState) {
+	pub fn create_continent_array(gs: &mut GameState) {
 		let count = gs.scenario.map.continent_count();
-		Map::make_continents(gs, count);
+		Civ3World::set_num_continents(gs, count);
 		let list = &gs.scenario.map.landmasses;
 		let listed: Vec<ContinentRef> = (0..=list.last).filter_map(|i| list.object(i)).collect();
 		for (k, at) in (0..).zip(listed) {
@@ -211,7 +213,7 @@ impl Map {
 			let to = gs.scenario.map.continent(k);
 			copy_landmass(&mut gs.continents[to], &from);
 		}
-		let list: &mut IdList<ContinentRef> = &mut gs.scenario.map.landmasses;
+		let list: &mut TrashArray<ContinentRef> = &mut gs.scenario.map.landmasses;
 		reset_counts(list);
 		if list.slots.is_some() {
 			release_slots(&mut gs.deferred_deletions, list);
@@ -221,14 +223,14 @@ impl Map {
 	/// The landmasses put in order: the map's slot
 	/// finish_sorted_continents_slot, which copies the list's landmasses into
 	/// the map's records and empties the list, then the base map's.
-	pub fn finish_sorted_continents(gs: &mut GameState) {
-		Map::finish_continents(gs);
-		Map::base_finish_sorted_continents(gs);
+	pub fn sort_continents(gs: &mut GameState) {
+		Civ3World::create_continent_array(gs);
+		Civ3World::base_sort_continents(gs);
 	}
 
 	/// The map's array of landmasses ended and made anew for the count it
 	/// stores (`count`, or the list's for 0).
-	pub fn make_continents(gs: &mut GameState, count: i32) {
+	pub fn set_num_continents(gs: &mut GameState, count: i32) {
 		if let Some(array) = gs.scenario.map.continents.as_ref() {
 			if let Some(&first) = array.first() {
 				Continent::delete_array(gs, first);
@@ -264,7 +266,7 @@ impl Map {
 }
 
 /// qsort's comparison of two landmasses' numbers, of the map that
-/// finish_sorted_continents sorts (landmass_sort_map, always the game's): -1
+/// sort_continents sorts (landmass_sort_map, always the game's): -1
 /// where a's comes first (land before water, then the larger), 1 where b's
 /// does, else 0.
 pub fn compare_continents(gs: &GameState, a: &i32, b: &i32) -> i32 {

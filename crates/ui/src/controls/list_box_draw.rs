@@ -3,15 +3,15 @@
 //! the row, its place among those shown in `list_box_shown_row`.
 
 use civ3_base::x86::{checked_div, checked_rem};
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 use civ3_engine::ui::name_list::NameList;
-use civ3_jgl::surface::Surface as JglSurface;
+use civ3_jgl::surface::JglBuffer;
 
 use crate::controls::list_box::{list_box_id_at, set_part_font};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -21,8 +21,8 @@ use crate::list_box::{ListBox, ListBoxBase};
 use crate::state::UiCx;
 
 /// The window's flag that keeps the scroll bar's room out of the box's
-/// size (`ListBox::FLAG_40`).
-const BAR_INSIDE: u32 = ListBox::FLAG_40;
+/// size (`ListBox::CUSTOM_SCROLL_BARS`).
+const BAR_INSIDE: u32 = ListBox::CUSTOM_SCROLL_BARS;
 /// The window's flag under which the box's background is its parent's
 /// surface (as its paint's).
 pub(crate) const PARENT_BACKGROUND: u32 = 0x80000;
@@ -40,10 +40,10 @@ pub(crate) fn set_styles(cx: &mut UiCx<'_>, id: WindowId, color: Option<i32>) {
 		)
 	};
 	let (s0, s1, s2) = (style(0), style(1), style(2));
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	surface.set_style0(s0.0, s0.1, s0.2, s0.3);
-	surface.set_style_braces(s1.0, s1.1, s1.2, s1.3);
-	surface.set_style_brackets(s2.0, s2.1, s2.2, s2.3);
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	surface.set_text_color(s0.0, s0.1, s0.2, s0.3);
+	surface.set_text_color2(s1.0, s1.1, s1.2, s1.3);
+	surface.set_text_color3(s2.0, s2.1, s2.2, s2.3);
 }
 
 /// The cursor's row's text, none where the cursor is past the last.
@@ -88,7 +88,7 @@ pub(crate) fn draw_frame_lines(
 	for _ in 0..count {
 		let r = *rect;
 		cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-			s.draw_frame_rect(calls.es(), Some(&r), light, dark)
+			s.draw_box_rect(calls.es(), Some(&r), light, dark)
 		});
 		rect.left += 1;
 		rect.top += 1;
@@ -108,7 +108,7 @@ pub(crate) fn draw_background(cx: &mut UiCx<'_>, id: WindowId) {
 	let surface = SurfaceAt::Form(id);
 	if let Some(frame) = frame {
 		let area = surface_bounds(cx, surface);
-		Surface::draw_sprite_frame(cx, surface, area.as_ref(), Some(frame));
+		Buffer::draw_sprite_frame(cx, surface, area.as_ref(), Some(frame));
 	} else if flags & PARENT_BACKGROUND != 0
 		&& let Some(parent) = parent
 	{
@@ -119,7 +119,7 @@ pub(crate) fn draw_background(cx: &mut UiCx<'_>, id: WindowId) {
 			parent.copy_area(calls.es(), Some(s), x as u32, y as u32, 0, 0, width, height)
 		});
 	} else {
-		Form::clear(cx, id, background);
+		GraphicWindow::fill(cx, id, background);
 	}
 }
 
@@ -146,9 +146,9 @@ fn draw_text(cx: &mut UiCx<'_>, id: WindowId, rect: &mut UiRect) {
 			return;
 		}
 		if lines > 1 {
-			Surface::draw_wrapped_text(cx, surface, name, rect, None, None);
+			Buffer::draw_wrapped_text(cx, surface, name, rect, None, None);
 		} else if let Some(name) = name {
-			Surface::draw_text_left_in_rect(cx, surface, name, rect, name.len() as i32);
+			Buffer::draw_text_left_in_rect(cx, surface, name, rect, name.len() as i32);
 		}
 	};
 	let bar = name
@@ -161,7 +161,7 @@ fn draw_text(cx: &mut UiCx<'_>, id: WindowId, rect: &mut UiRect) {
 	let name = name.expect("a name with its '|'");
 	text(cx, rect, Some(&name[..split]));
 	let after = &name[split + 1..];
-	Surface::draw_text_right_in_rect(cx, surface, after, rect, after.len() as i32);
+	Buffer::draw_text_right_in_rect(cx, surface, after, rect, after.len() as i32);
 }
 
 impl ListBox {
@@ -176,8 +176,8 @@ impl ListBox {
 	/// fit (1 a box of columns, 2 of one). The rows of more than a line
 	/// wrapped to the column's width, each row's lines what the wrap left.
 	/// The window's width made even. 0.
-	pub fn draw_list(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		const FUNCTION: &str = "list_box_draw";
+	pub fn calculate_dimensions(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		const FUNCTION: &str = "list_box_calculate_dimensions";
 		let surface = SurfaceAt::Form(id);
 		let bar_outside = |cx: &UiCx<'_>| cx.ui.windows.window(id).flags & BAR_INSIDE == 0;
 		if cx.ui.windows.part::<ListBoxBase>(id).rows.list.count == 0 {
@@ -194,27 +194,27 @@ impl ListBox {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 			rows.list.advance(&cx.es.name_nodes);
 			let name = cursor_name(cx.es, rows);
-			let width = Surface::text_width(cx, surface, name.as_deref()) as i32;
+			let width = Buffer::text_width(cx, surface, name.as_deref()) as i32;
 			widest = widest.max(width);
 		}
-		let line_height = if cx.ui.windows.part::<ListBoxBase>(id).unknown_4c == -1 {
-			Surface::line_height(cx, surface) as i32
+		let line_height = if cx.ui.windows.part::<ListBoxBase>(id).fixed_row_height == -1 {
+			Buffer::line_height(cx, surface) as i32
 		} else {
 			0
 		};
 		let scroll_bar_width = cx.es.scroll_bar_width;
 		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		let box_unknown_40 = b.unknown_40;
+		let selected_frame_width = b.selected_frame_width;
 		let lines = b.lines;
 		let p = &mut b.part;
 		if widest == 0 {
 			widest = p.width;
 		}
-		p.column_width = p.gap + box_unknown_40 * 2 + 2 + p.text_indent + widest;
-		p.row_height = if p.unknown_4c == -1 {
+		p.column_width = p.gap + selected_frame_width * 2 + 2 + p.text_indent + widest;
+		p.row_height = if p.fixed_row_height == -1 {
 			line_height + p.gap
 		} else {
-			p.unknown_4c
+			p.fixed_row_height
 		};
 		let margins = p.margin * 2;
 		if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
@@ -246,12 +246,12 @@ impl ListBox {
 		if fixed_height {
 			p.window_height = p.height;
 			p.column_rows = checked_div(
-				p.window_height - p.unknown_40 - p.top_margin + p.gap,
+				p.window_height - p.bottom_margin - p.top_margin + p.gap,
 				p.row_height,
 				FUNCTION,
 			);
 		} else {
-			p.window_height = p.row_height * p.column_rows - p.gap + p.unknown_40 + p.top_margin;
+			p.window_height = p.row_height * p.column_rows - p.gap + p.bottom_margin + p.top_margin;
 		}
 		if fixed_height && bar_outside(cx) {
 			let p = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
@@ -269,7 +269,7 @@ impl ListBox {
 		let p = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
 		p.row_height -= p.gap;
 		let fit = checked_div(
-			p.window_height - p.unknown_40 - p.top_margin + p.gap,
+			p.window_height - p.bottom_margin - p.top_margin + p.gap,
 			p.row_height + p.gap,
 			FUNCTION,
 		);
@@ -311,7 +311,7 @@ impl ListBox {
 			if wrapped {
 				let name = cursor_name(cx.es, rows);
 				let width = p.column_width - p.text_indent;
-				Surface::wrap(cx, surface, name.as_deref(), width, None, None);
+				Buffer::wrap(cx, surface, name.as_deref(), width, None, None);
 				let lines = surface.get(cx).lines;
 				set_cursor_lines(cx.es, &cx.ui.windows.part::<ListBoxBase>(id).rows, lines);
 			}
@@ -338,7 +338,7 @@ impl ListBox {
 	/// hover); then the box's row callback, the text (in the background
 	/// colour or the box's own where it is chosen), and the chosen row's
 	/// frame lines, where no one else drew its background.
-	pub fn draw_list_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
+	pub fn draw_item(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
 		const FUNCTION: &str = "list_box_draw_row";
 		if row < 0 {
 			return;
@@ -378,13 +378,13 @@ impl ListBox {
 		if row >= p.rows.list.count {
 			return;
 		}
-		let chosen = if b.unknown_0c == 0 {
+		let chosen = if b.multi_select == 0 {
 			b.part.selected == row
 		} else {
 			let rows = &mut b.part.rows;
 			rows.seek(cx.es, row);
 			let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
-			cx.es.name_items[item].unknown_8 != 0
+			cx.es.name_items[item].metadata != 0
 		};
 		set_clip(cx, id, &rect);
 		let mut drawn = match cx.ui.windows.part::<ListBox>(id).draw_row_background {
@@ -400,10 +400,10 @@ impl ListBox {
 		if chosen {
 			set_clip(cx, id, &rect);
 			let b = cx.ui.windows.part::<ListBox>(id);
-			let color = if b.unknown_18 == -1 {
+			let color = if b.selected_text == -1 {
 				b.part.background as i32
 			} else {
-				b.unknown_18
+				b.selected_text
 			};
 			set_styles(cx, id, Some(color));
 		} else {
@@ -412,7 +412,7 @@ impl ListBox {
 		let row_id = list_box_id_at(cx, id, row);
 		if drawn == 0 {
 			if let Some(parent) = cx.ui.windows.window(id).parent {
-				drawn = dispatch::draw_control_row(cx, parent);
+				drawn = dispatch::on_dialog_item_back_draw(cx, parent);
 				if drawn == 0 {
 					draw_background(cx, id);
 				}
@@ -420,7 +420,7 @@ impl ListBox {
 			if drawn == 0 {
 				let mut frame = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
 				let p = cx.ui.windows.part::<ListBoxBase>(id);
-				let (count, light, dark) = (p.unknown_b8, p.frame_colors[0], p.frame_colors[1]);
+				let (count, light, dark) = (p.frame_width, p.frame_colors[0], p.frame_colors[1]);
 				draw_frame_lines(cx, id, &mut frame, count, light, dark);
 			}
 		}
@@ -441,13 +441,13 @@ impl ListBox {
 		if chosen && drawn == 0 && Window::is_focused(cx, id) != 0 {
 			set_clip(cx, id, &rect);
 			let b = cx.ui.windows.part::<ListBox>(id);
-			let (row_color, tint) = (b.row_color, b.unknown_20);
+			let (row_color, tint) = (b.row_color, b.selected_tint_percent);
 			if row_color != u32::MAX {
 				if tint > 0 {
 					if let Some(jgl) = jgl_surface_of(cx, SurfaceAt::Form(id)) {
 						let (state, mut global) =
 							civ3_engine::graphics::drawing::jgl_and_global(cx.es);
-						JglSurface::tint(
+						JglBuffer::tint(
 							state,
 							jgl,
 							Some(&rect),
@@ -457,7 +457,7 @@ impl ListBox {
 						);
 					}
 				} else {
-					Form::fill_area(cx, id, &mut rect, row_color);
+					GraphicWindow::fill_area(cx, id, &mut rect, row_color);
 				}
 				cx.ui.windows.part_mut::<ListBoxBase>(id).hovered_row = -1;
 			}
@@ -477,7 +477,7 @@ impl ListBox {
 		}
 		// The text inside the chosen row's frame and after the indent.
 		let b = cx.ui.windows.part::<ListBox>(id);
-		let inset = b.unknown_40 + 1;
+		let inset = b.selected_frame_width + 1;
 		let indent = b.part.text_indent;
 		rect.right -= inset;
 		rect.left += indent + inset;
@@ -490,7 +490,11 @@ impl ListBox {
 			return;
 		}
 		let b = cx.ui.windows.part::<ListBox>(id);
-		let (count, light, dark) = (b.unknown_40, b.unknown_38 as u32, b.unknown_3c as u32);
+		let (count, light, dark) = (
+			b.selected_frame_width,
+			b.selected_frame_light as u32,
+			b.selected_frame_dark as u32,
+		);
 		draw_frame_lines(cx, id, &mut rect, count, light, dark);
 	}
 }

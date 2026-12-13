@@ -2,19 +2,19 @@
 //! and ending, its rows' places, and the advisors' words' snippets.
 
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::pcx::Buffer;
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_game::state::player;
 use civ3_game::unit::UnitRef;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisors::AdvisorWords;
+use crate::advisors::AdvisorAi;
 use crate::advisors::advisor_base::set_class;
 use crate::advisors::advisor_military_rows::unit_rows_reset;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::engine::form::SurfaceAt;
 use crate::engine::graphics::snippets::process_text_snippet;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
@@ -29,17 +29,17 @@ pub(crate) fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Mili
 	cx.ui.windows.part_mut::<MilitaryAdvisor>(id)
 }
 
-impl AdvisorWords {
+impl AdvisorAi {
 	/// The advisor's word made the snippet's text; nothing for advisor 6,
 	/// which is none.
-	pub fn say_snippet(cx: &mut UiCx<'_>, advisor: i32, snippet: &[u8]) {
+	pub fn set_message_no_key(cx: &mut UiCx<'_>, advisor: i32, snippet: &[u8]) {
 		if advisor == 6 {
 			return;
 		}
-		let mut word = cx.ui.advisor_words.words[advisor as usize];
+		let mut word = cx.ui.advisor_ai.messages[advisor as usize];
 		word[0] = 0;
 		process_text_snippet(cx, snippet, word.data_mut());
-		cx.ui.advisor_words.words[advisor as usize] = word;
+		cx.ui.advisor_ai.messages[advisor as usize] = word;
 	}
 }
 
@@ -74,7 +74,7 @@ impl MilitaryAdvisor {
 	/// unit type), its buttons, its regions, its sprites and its scroll
 	/// bars; then no leaders, and both tables emptied and made anew.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Advisor::construct(cx, id);
+		AdvisorChild::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -83,12 +83,11 @@ impl MilitaryAdvisor {
 		);
 		let (buttons, bars) = screen(cx, id).held_windows();
 		for button in buttons {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
-			ui.windows.part_mut::<MilitaryAdvisor>(id).hit_regions =
-				RegionMap::new(graphics, calls);
+			ui.windows.part_mut::<MilitaryAdvisor>(id).hit_regions = Spot::new(graphics, calls);
 		});
 		for k in 0..2 {
 			screen_mut(cx, id).sprites_before_navigation[k] = Sprite::new();
@@ -143,17 +142,17 @@ impl MilitaryAdvisor {
 				.destruct(graphics, calls);
 		});
 		for button in buttons.into_iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
 		// The two tables' vectors freed.
 		let screen = screen_mut(cx, id);
 		screen.shown_rows.rows = Vec::new();
 		screen.our_rows.rows = Vec::new();
-		Advisor::destruct(cx, id);
+		AdvisorChild::destruct(cx, id);
 	}
 
-	/// `int32_t kind()`: the military advisor's, 2.
-	pub fn kind() -> i32 {
+	/// `int32_t advisor_type()`: the military advisor's, 2.
+	pub fn advisor_type() -> i32 {
 		2
 	}
 
@@ -201,13 +200,13 @@ pub(crate) fn rows_reset(cx: &mut UiCx<'_>, id: WindowId, shown: bool) {
 pub fn military_draw_text_in(
 	cx: &mut UiCx<'_>,
 	surface: SurfaceAt,
-	font: Option<DrawingFontRef>,
+	font: Option<FontRef>,
 	text: Option<&[u8]>,
 	rect: &mut UiRect,
 ) {
 	if let Some(text) = text {
 		let length = cstr::len(text) as u32 as i32;
-		Surface::draw_text_rect_with_font(cx, surface, font, text, rect, length);
+		Buffer::draw_text_rect_with_font(cx, surface, font, text, rect, length);
 	}
 }
 

@@ -8,11 +8,11 @@ use civ3_base::F32;
 use civ3_base::x86::{bit, divide_error, ftol};
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
-use civ3_game::city::{City, CityRef};
-use civ3_game::player::Player;
+use civ3_game::city::{Citizen, City, CityRef};
+use civ3_game::player::Leader;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{GameState, scenario};
 
@@ -20,13 +20,13 @@ use crate::advisor_demographics::Demographics;
 use crate::advisors::advisor_base::{screen_player, set_class, sound};
 use crate::art::interface_art::line_or_empty;
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::button_input::draw_sprite;
 use crate::controls::context_menu_items::window_dismiss;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -63,7 +63,7 @@ fn each_city(gs: &mut GameState, mut f: impl FnMut(&mut GameState, CityRef)) {
 /// barbarians.
 fn ranked(gs: &GameState, mine: i32, p: i32) -> bool {
 	let id = gs.players[p as usize].id;
-	gs.game.player_bits & bit(id) != 0 && p != mine && id != 0
+	gs.game.active_players & bit(id) != 0 && p != mine && id != 0
 }
 
 /// The rank: one more for each other for whom `better(p)` holds.
@@ -103,13 +103,13 @@ fn size(gs: &GameState, city: CityRef) -> i32 {
 }
 
 fn in_game(gs: &GameState, p: usize) -> bool {
-	gs.game.player_bits & bit(gs.players[p].id) != 0
+	gs.game.active_players & bit(gs.players[p].id) != 0
 }
 
 impl Demographics {
 	/// Its constructor: its form's and its button's, then its vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -117,7 +117,7 @@ impl Demographics {
 			civ3_base::vtable!(DEMOGRAPHICS_PART_VTABLE),
 		);
 		let exit = screen(cx, id).exit.id;
-		Button::construct(cx, exit);
+		FlatButton::construct(cx, exit);
 	}
 
 	/// Its destructor: its vtables, its button's, then its form's.
@@ -129,8 +129,8 @@ impl Demographics {
 			civ3_base::vtable!(DEMOGRAPHICS_PART_VTABLE),
 		);
 		let exit = screen(cx, id).exit.id;
-		Button::destruct(cx, exit);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, exit);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	pub fn approval(gs: &mut GameState, mine: i32) -> (f64, i32) {
@@ -140,10 +140,10 @@ impl Demographics {
 			let size = size(gs, city);
 			let owner = owner(gs, city);
 			citizens[owner] += size;
-			let idle = City::citizens_in_mood(gs, city, 2);
-			let content = City::citizens_in_mood(gs, city, 0);
+			let unhappy = City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
+			let happy = City::citizens_in_mood(gs, city, Citizen::HAPPY);
 			let r = &mut rate[owner];
-			*r = (f64::from(size - idle + content) + f64::from(*r)) as f32;
+			*r = (f64::from(size - unhappy + happy) + f64::from(*r)) as f32;
 		});
 		let m = mine as usize;
 		let own = (f64::from(rate[m]) * 50.0 / f64::from(citizens[m].max(1))) as f32;
@@ -158,7 +158,7 @@ impl Demographics {
 		each_city(gs, |gs, city| {
 			let size = f64::from(size(gs, city) as f32);
 			let owner = owner(gs, city);
-			let factor = Player::food_cost_factor(gs, owner as i32, false);
+			let factor = Leader::food_cost_factor(gs, owner as i32, false);
 			if factor == 0 {
 				divide_error("Demographics::population");
 			}
@@ -175,7 +175,7 @@ impl Demographics {
 		let mut gnp: PerPlayerF = [0.0; 32];
 		for (p, v) in gnp.iter_mut().enumerate() {
 			if in_game(gs, p) {
-				*v = Player::gnp(gs, p as i32) as f32;
+				*v = Leader::total_map_commerce(gs, p as i32) as f32;
 			}
 		}
 		let own = gnp[mine as usize];
@@ -232,7 +232,7 @@ impl Demographics {
 				}
 				if !has_university[owner]
 					&& characteristics & 4 != 0
-					&& Player::has_tech(gs, owner as i32, required_tech)
+					&& Leader::has_tech(gs, owner as i32, required_tech)
 				{
 					has_university[owner] = true;
 				}
@@ -427,7 +427,7 @@ impl Demographics {
 
 	/// The statistics' rows: each's name, its value with what goes before
 	/// and after it, and its rank, the first in rank standing out. The
-	/// colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
+	/// colours are RGB555's: the originals ask `JGLSys::screen_mask` (slot 0xb4)
 	/// for each, even for black, which answers 0.
 	pub fn draw_statistics(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
@@ -438,7 +438,7 @@ impl Demographics {
 		};
 		let draw_temp = |cx: &mut UiCx<'_>, x: u32, y: u32| {
 			let text = cx.es.temp_str.view().to_vec();
-			Surface::draw_text_centered_at(cx, surface, &text, x, y, text.len() as i32);
+			Buffer::draw_text_centered_at(cx, surface, &text, x, y, text.len() as i32);
 		};
 		const NAMES_X: u32 = 0x26c;
 		const VALUES_X: u32 = 0x31e;
@@ -527,7 +527,7 @@ impl Demographics {
 			cx.es.temp_str.assign(&text);
 			text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 			let text = cx.es.temp_str.view().to_vec();
-			Surface::draw_text(cx, surface, &text, x, 0x23, text.len() as i32);
+			Buffer::draw_text(cx, surface, &text, x, 0x23, text.len() as i32);
 		};
 		let text = screen(cx, id).labels[D::TOP_CITIES as usize]
 			.view()
@@ -536,17 +536,17 @@ impl Demographics {
 		let text = screen(cx, id).labels[D::TITLE as usize].view().to_vec();
 		heading(cx, text, 0x240);
 		let exit = screen(cx, id).exit.id;
-		Button::create_button(cx, exit, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, exit, None, 0, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let sprites = cx.ui.advisor_close_sprites;
-		cx.ui.windows.part_mut::<Button>(exit).images = sprites.map(Some);
+		cx.ui.windows.part_mut::<FlatButton>(exit).images = sprites.map(Some);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let text = civ3_game::state::labels::get(cx.gs, cx.es, LABEL_EXIT)
 			.unwrap_or_default()
 			.to_vec();
 		cx.es.temp_str.assign(&text);
 		let tip = cx.es.temp_str.view().to_vec();
-		Button::set_tooltip(cx, exit, Some(&tip));
-		dispatch::refresh(cx, exit);
+		FlatButton::set_bubble_text(cx, exit, Some(&tip));
+		dispatch::redraw(cx, exit);
 	}
 
 	/// The five best cities: each's picture, its name and size in a frame
@@ -560,7 +560,7 @@ impl Demographics {
 		let fill_rect = |cx: &mut UiCx<'_>, rect: &UiRect, color: u32, alpha: u32| {
 			if let Some(jgl) = jgl_surface_of(cx, surface) {
 				let (state, mut global) = civ3_engine::graphics::drawing::jgl_and_global(cx.es);
-				civ3_jgl::surface::Surface::tint(
+				civ3_jgl::surface::JglBuffer::tint(
 					state,
 					jgl,
 					Some(rect),
@@ -572,14 +572,14 @@ impl Demographics {
 		};
 		let text_in_rect = |cx: &mut UiCx<'_>, rect: &mut UiRect| {
 			let text = cx.es.temp_str.view().to_vec();
-			Surface::draw_text_in_rect(cx, surface, &text, rect, text.len() as i32);
+			Buffer::draw_text_in_rect(cx, surface, &text, rect, text.len() as i32);
 		};
 		let line = |cx: &mut UiCx<'_>, x0: i32, y0: i32, x1: i32, y1: i32| {
 			cx.es.opengl_renderer.draw_line(x0, y0, x1, y1);
 		};
 		let owner_color = |cx: &mut UiCx<'_>, city: CityRef| {
 			let owner = i32::from(cx.gs.cities[city].owner);
-			Player::color(&mut cx.rules(), owner)
+			Leader::text_dark_color(&mut cx.rules(), owner)
 		};
 		let rect = |left: i32, top: i32, right: i32, bottom: i32| UiRect {
 			left,
@@ -588,8 +588,8 @@ impl Demographics {
 			bottom,
 		};
 		let gl = &mut cx.es.opengl_renderer;
-		gl.set_opacity(0xff);
-		gl.set_color(0x80000000);
+		gl.set_line_alpha(0xff);
+		gl.set_line_color(0x80000000);
 		gl.set_line_width(1);
 		for k in 0..5 {
 			let y = 0xbc + k * 0x7a;
@@ -607,8 +607,8 @@ impl Demographics {
 			let name = cx.gs.cities[city].name.view().to_vec();
 			cx.es.temp_str.assign(&name);
 			let text = cx.es.temp_str.view().to_vec();
-			let half = Surface::text_width(cx, surface, Some(&text)) as i32 / 2;
-			let icon = City::has_hud_icon(&mut cx.rules(), city);
+			let half = Buffer::text_width(cx, surface, Some(&text)) as i32 / 2;
+			let icon = City::shows_espionage_icons(&mut cx.rules(), city);
 			let left = 0x6d - half;
 			let right = if icon { 0x1c } else { 5 } + half + 0x89;
 			let bottom = y + 0x15;
@@ -654,7 +654,7 @@ impl Demographics {
 				let colour = owner_color(cx, city);
 				fill_rect(cx, &rect(name_right, y, half + 0xa5, bottom), colour, 0x19);
 
-				crate::city::city_draw::draw_hud_icon(cx, city, surface, half + 0x8f, y + 2);
+				crate::city::city_draw::draw_espionage_icons(cx, city, surface, half + 0x8f, y + 2);
 			}
 			// Its wonders, eight to a row.
 			let mut wonders = 0;
@@ -665,7 +665,7 @@ impl Demographics {
 					continue;
 				}
 				let pedia = cx.ui.civilopedia.id;
-				let entry = Civilopedia::linked_entry(cx.ui, pedia, b, 0xa);
+				let entry = Civilopedia::entry_index(cx.ui, pedia, b, 0xa);
 				Civilopedia::draw_entry_icon(
 					cx,
 					entry,
@@ -678,12 +678,12 @@ impl Demographics {
 		}
 	}
 
-	/// `void paint()`, slot 0x58.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 		cx.with_surface(surface, |calls, s| {
-			lines.init(SurfaceOwner::es(calls), Some(s));
+			lines.set_draw_surface(BufferOwner::es(calls), Some(s));
 		});
 		cx.es.opengl_renderer = lines;
 		// The background, of the screen's showing, which its leaving deletes
@@ -708,9 +708,9 @@ impl Demographics {
 			sound(cx, 0x15);
 		}
 		delete_background(cx, id);
-		dispatch::end_modal(cx, id);
-		dispatch::close(cx, id);
-		Form::reset_form(cx, id);
+		dispatch::release_modal(cx, id);
+		dispatch::hide(cx, id);
+		GraphicWindow::close(cx, id);
 		if !leave {
 			screen_mut(cx, id).key_after = key;
 		}
@@ -721,9 +721,9 @@ impl Demographics {
 		if button != 0 {
 			return;
 		}
-		dispatch::end_modal(cx, id);
-		dispatch::close(cx, id);
-		Form::reset_form(cx, id);
+		dispatch::release_modal(cx, id);
+		dispatch::hide(cx, id);
+		GraphicWindow::close(cx, id);
 		delete_background(cx, id);
 	}
 
@@ -771,14 +771,14 @@ impl Demographics {
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 		// The surface and the text reader, where the original's frame has
 		// them.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		D::show_with(cx, id, &mut surface, &mut reader);
 		reader.destruct();
 		surface.destruct(cx);
 	}
 
-	fn show_with(cx: &mut UiCx<'_>, id: WindowId, surface: &mut Surface, reader: &mut TextReader) {
+	fn show_with(cx: &mut UiCx<'_>, id: WindowId, surface: &mut Buffer, reader: &mut TextReader) {
 		let menu = cx.ui.right_click_menu.id;
 		if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && Window::shown(cx, menu) != 0 {
 			window_dismiss(cx, menu);
@@ -802,14 +802,14 @@ impl Demographics {
 		shown.key_after = 0;
 		sound(cx, 0x15);
 		let art = resolve(cx, STR_ART_DEMOGRAPHICS);
-		surface.read_pcx(cx, &art, None, 0, 0x100, 1);
+		surface.load_pcx(cx, &art, None, 0, 0x100, 1);
 		let mut sprite = std::mem::take(&mut cx.es.sprites[background]);
-		sprite.copy_surface(cx.es, Some(surface), 0, 0, 0x400, 0x300, 1, 1);
+		sprite.extract_private_palette(cx.es, Some(surface), 0, 0, 0x400, 0x300, 1, 1);
 		cx.es.sprites[background] = sprite;
 		let centred = |screen: i32, size: i32| (screen - size) / 2;
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let main_screen = cx.ui.main_screen.id;
-		Form::create(
+		let main_screen = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			centred(width, 0x400),
@@ -823,9 +823,9 @@ impl Demographics {
 			None,
 		);
 		D::rank_cities(cx, id);
-		window_open(cx, id, 0);
+		window_show(cx, id, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		let key = screen(cx, id).key_after;
 		if key != 0 {
 			civ3_window::post_key_down(key as u32);
@@ -859,15 +859,15 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Demographics {
 fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.set_style0(colour, !0u32, 2, 2);
+		.set_text_color(colour, !0u32, 2, 2);
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::FontRef>) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(cx.es, font, None, None, None);
 }

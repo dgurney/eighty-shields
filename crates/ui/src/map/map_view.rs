@@ -5,30 +5,30 @@ use civ3_base::FixedString;
 use civ3_base::crt::strings::write_decimal;
 use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_DASH_DASH, STR_OPEN_PAREN, STR_SPACE};
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::{Clip, Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner, Clip};
 use civ3_engine::regions::WindowId;
 use civ3_game::city::{City, CityOrder};
 use civ3_game::game::{Game, clamp_int};
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{GameState, find_city, find_unit, units};
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::city::city_draw::draw_hud_icon;
+use crate::city::city_draw::draw_espionage_icons;
 use crate::controls::ui_styles::font_get;
 use crate::engine::form::{SurfaceAt, Window};
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_helpers::{jgl_surface_of, reset_clip, surface_clip};
 use crate::main::main_screen_mouse::player_has_explored_tile;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::map::map_renderer::{screen, set_clip, tile_height, tile_width, with_engine_sprite};
 use crate::source_literals::STR_COLON;
 use crate::state::UiCx;
 
-impl MainScreen {
+impl Console {
 	/// The screen's point of the tile (x, y): its place from the first tile
 	/// shown, wrapped once, and the short way round where that is more than
 	/// half the map; half a tile a step, less the middle tile's place within
@@ -37,9 +37,9 @@ impl MainScreen {
 		let gs = &*cx.gs;
 		let map = &gs.scenario.map;
 		let (width, height, flags) = (map.width, map.height, map.wrap_flags);
-		let screen = cx.ui.windows.part::<MainScreen>(id);
+		let screen = cx.ui.windows.part::<Console>(id);
 		let mut dx = (x as u32 - screen.screen_tile_left as u32) as i32;
-		if flags & civ3_game::map::Map::WRAPS_X != 0 {
+		if flags & civ3_game::map::Civ3World::WRAPS_X != 0 {
 			if dx < 0 {
 				dx += width;
 			} else if dx >= width {
@@ -47,7 +47,7 @@ impl MainScreen {
 			}
 		}
 		let mut dy = (y as u32 - screen.screen_tile_top as u32) as i32;
-		if flags & civ3_game::map::Map::WRAPS_Y != 0 {
+		if flags & civ3_game::map::Civ3World::WRAPS_Y != 0 {
 			if dy < 0 {
 				dy += height;
 			} else if dy >= height {
@@ -83,11 +83,11 @@ impl MainScreen {
 		// The tile's next unit's slot, where the original's frame has it.
 		let mut next = 0;
 		let (screen_player, current, in_battle) = {
-			let screen = cx.ui.windows.part::<MainScreen>(id);
+			let screen = cx.ui.windows.part::<Console>(id);
 			(
 				screen.screen_player,
 				screen.current_unit_holder.current_unit,
-				screen.animator.battle_shown & 1 != 0,
+				screen.render.battle_shown & 1 != 0,
 			)
 		};
 		let gs = &mut *cx.gs;
@@ -117,14 +117,16 @@ impl MainScreen {
 						break 'unit None;
 					}
 					let unit = &gs.units[u];
-					let active = unit.unknown_24e != 0 || unit.unknown_1dc != 0 || unit.moving != 0;
+					let active = unit.in_battle_animation != 0
+						|| unit.animating_action != 0
+						|| unit.moving != 0;
 					// While a battle is shown, a moving or fighting unit takes
 					// precedence over group-move hiding and over an idle
 					// selected unit earlier in the tile's stack.
 					if in_battle && active {
 						return Some(u);
 					}
-					if unit.group_move != 0 && unit.has_escorters() {
+					if unit.stack_move != 0 && unit.has_protectors() {
 						break 'unit None;
 					}
 					if active {
@@ -134,13 +136,13 @@ impl MainScreen {
 						if is_multiplayer(gs) {
 							gs.game.debug_bits &= !0xc;
 						}
-						let a = gs.units[u].animation.kind;
+						let a = gs.units[u].animation.status.current_animation;
 						if gs.game.debug_bits & 8 != 8 && a != 3 && a != 4 && a != 6 {
 							break 'unit None;
 						}
 					}
 					let unit = &gs.units[u];
-					let a = unit.animation.kind;
+					let a = unit.animation.status.current_animation;
 					if (3..=6).contains(&a) || a == 9 {
 						return Some(u);
 					}
@@ -162,11 +164,11 @@ impl MainScreen {
 					let class = civ3_game::state::scenario::unit_type(gs, r#type).unit_class;
 					if let Some(army) = Unit::containing_army(gs, u) {
 						bonus = Unit::fortification_bonus(gs, army);
-					} else if class == civ3_game::biq::unit_type::UnitType::LAND {
+					} else if class == civ3_game::biq::unit_type::UnitPrototype::LAND {
 						let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 						let m = &gs.scenario.map;
 						let t = m.tile(gs, m.tile_index(ux, uy));
-						if !gs.tiles[t].is_water() && gs.units[u].state == Unit::FORTIFIED {
+						if !gs.tiles[t].is_water() && gs.units[u].orders == Unit::FORTIFIED {
 							let used = gs.units[u].moves_used;
 							let left = Unit::max_move_points(gs, u) - used;
 							if clamp_int(left, 0, 9999) > 0 {
@@ -184,7 +186,7 @@ impl MainScreen {
 					Some((u, strength, class as usize))
 				};
 				if let Some((u, strength, class)) = considered
-					&& civ3_game::fighter::Fighter::prefer_defender(
+					&& civ3_game::battle_manager::BattleManager::is_best_defensive_unit(
 						gs,
 						u,
 						strength,
@@ -254,20 +256,20 @@ impl MainScreen {
 		cx.with_surface(target, |calls, s| {
 			let es = calls.es();
 			let mut gl = std::mem::take(&mut es.opengl_renderer);
-			gl.init(es, Some(s));
-			gl.set_opacity(0xff);
-			gl.set_color(0x8000_0000);
+			gl.set_draw_surface(es, Some(s));
+			gl.set_line_alpha(0xff);
+			gl.set_line_color(0x8000_0000);
 			gl.set_line_width(1);
 			es.opengl_renderer = gl;
 		});
-		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
+		// The colours are RGB555's: the original asks `JGLSys::screen_mask` (slot
 		// 0xb4) for each, even for black, which answers 0 (jgl's
-		// SurfaceFormat).
+		// BufferFormat).
 		const WHITE: u32 = 0x8000_7fff;
 		let style = |cx: &mut UiCx<'_>, color: u32| {
-			cx.with_surface(target, |_, s| s.set_style0(color, 0xffff_ffff, 2, 2));
+			cx.with_surface(target, |_, s| s.set_text_color(color, 0xffff_ffff, 2, 2));
 		};
-		let font = |cx: &mut UiCx<'_>, f: Option<DrawingFontRef>| {
+		let font = |cx: &mut UiCx<'_>, f: Option<FontRef>| {
 			cx.with_surface(target, |calls, s| {
 				s.set_font(calls.es(), f, None, None, None);
 			});
@@ -277,16 +279,16 @@ impl MainScreen {
 			font(cx, f);
 		};
 		let text_width = |cx: &mut UiCx<'_>, text: &[u8]| -> i32 {
-			Surface::text_width(cx, target, Some(text)) as i32
+			Buffer::text_width(cx, target, Some(text)) as i32
 		};
 		let draw_text = |cx: &mut UiCx<'_>, text: &[u8], rect: &mut Clip| {
 			let n = cstr::view(text).len() as i32;
-			Surface::draw_text_in_rect(cx, target, text, rect, n);
+			Buffer::draw_text_in_rect(cx, target, text, rect, n);
 		};
 		let tint = |cx: &mut UiCx<'_>, rect: &Clip, color: u32, percent: u32| {
 			if let Some(jgl) = jgl_surface_of(cx, target) {
 				let (state, mut global) = civ3_engine::graphics::drawing::jgl_and_global(cx.es);
-				civ3_jgl::surface::Surface::tint(
+				civ3_jgl::surface::JglBuffer::tint(
 					state,
 					jgl,
 					Some(rect),
@@ -306,7 +308,7 @@ impl MainScreen {
 			}
 		};
 		let (screen_player, tile_left, tile_right, tile_top, tile_bottom, scroll_x, scroll_y) = {
-			let s = cx.ui.windows.part::<MainScreen>(id);
+			let s = cx.ui.windows.part::<Console>(id);
 			(
 				s.screen_player,
 				s.screen_tile_left,
@@ -322,8 +324,8 @@ impl MainScreen {
 			(
 				m.width,
 				m.height,
-				m.wrap_flags & civ3_game::map::Map::WRAPS_X != 0,
-				m.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0,
+				m.wrap_flags & civ3_game::map::Civ3World::WRAPS_X != 0,
+				m.wrap_flags & civ3_game::map::Civ3World::WRAPS_Y != 0,
 			)
 		};
 		let (tw, th) = (tile_width(cx.gs), tile_height(cx.gs));
@@ -352,11 +354,11 @@ impl MainScreen {
 			let in_original = cx
 				.ui
 				.windows
-				.part::<MainScreen>(id)
+				.part::<Console>(id)
 				.tile_on_screen(cx.gs, city_x, city_y, 0, 0)
 				|| city_x == 0;
 			let original_point =
-				in_original.then(|| MainScreen::tile_to_point(cx, id, city_x, city_y));
+				in_original.then(|| Console::tile_to_point(cx, id, city_x, city_y));
 			for ty in Self::wrapped_coords(city_y, map_h, wraps_y, ty_min, ty_max) {
 				for tx in Self::wrapped_coords(city_x, map_w, wraps_x, tx_min, tx_max) {
 					let sx = ((tx as u32 - tile_left as u32 - 1) * (tw / 2) as u32
@@ -365,15 +367,15 @@ impl MainScreen {
 						- (scroll_y % (th / 2)) as u32) as i32;
 					let record_state = original_point == Some((sx, raw_sy));
 					let mut sy = raw_sy + 10;
-					let city_font = cx.ui.windows.part::<MainScreen>(id).city_font;
+					let city_font = cx.ui.windows.part::<Console>(id).city_font;
 					font(cx, city_font);
 					// Its name, and its civ's adjective.
 					let mut name_line = FixedString::<256>::new();
 					name_line.append(cx.gs.cities[city].name.view());
-					if cx.gs.game.preferences & 0x0020_0000 != 0 {
+					if cx.gs.game.preferences & Game::COLOR_BLIND_HELP != 0 {
 						name_line.append(STR_SPACE.get());
 						name_line.append(STR_OPEN_PAREN.get());
-						let adjective = Player::civ_adjective(cx.gs, owner_index);
+						let adjective = Leader::civ_adjective(cx.gs, owner_index);
 						name_line.append(cstr::view(&adjective));
 						name_line.append(STR_CLOSE_PAREN.get());
 					}
@@ -396,7 +398,7 @@ impl MainScreen {
 						let growth = if surplus <= 0 {
 							NEVER
 						} else {
-							let factor = Player::food_cost_factor(cx.gs, owner_index, false) as u32;
+							let factor = Leader::food_cost_factor(cx.gs, owner_index, false) as u32;
 							let food = cx.gs.cities[city].food as u32;
 							let level = City::size_level(cx.gs, city) as u32;
 							let mut growth = (((level + 1) * factor * 2 - food) as i32) / surplus;
@@ -449,7 +451,7 @@ impl MainScreen {
 						width += 1;
 					}
 					let half = width / 2;
-					let icon = City::has_hud_icon(&mut cx.rules(), city);
+					let icon = City::shows_espionage_icons(&mut cx.rules(), city);
 					let icon_width = if icon { 0x18 } else { 0 };
 					// The tile's size by the zoom, and the box's edges by it: the
 					// name's left and right, its line's top, and 0x15 below; the
@@ -481,18 +483,18 @@ impl MainScreen {
 					tint(cx, &name_box, 0x8000_0000, 0x32);
 					draw_text(cx, name_line.view(), &mut name_box);
 					let band = rect(left, right, top(0xa), top(0xb));
-					let owner_color = Player::color(&mut cx.rules(), owner_index);
+					let owner_color = Leader::text_dark_color(&mut cx.rules(), owner_index);
 					tint(cx, &band, owner_color, 0x19);
 					let mut order_box = rect(left, right, top(0xb), top(0x15));
 					tint(cx, &order_box, 0x8000_24a5, 0x19);
 					let mut size_box = rect(left - 0x18, left, top(0), top(0x15));
-					let owner_color = Player::color(&mut cx.rules(), owner_index);
+					let owner_color = Leader::text_dark_color(&mut cx.rules(), owner_index);
 					tint(cx, &size_box, owner_color, 0x19);
 					// A frame where the governor manages it [guess]: bit 0x10 the
 					// production, bit 1 the citizens.
 					let governor_frame = |cx: &mut UiCx<'_>, b: &Clip| {
 						cx.with_surface(target, |calls, s| {
-							s.draw_frame_at(
+							s.draw_box(
 								calls.es(),
 								(b.left - 1) as u32,
 								(b.top - 1) as u32,
@@ -505,7 +507,7 @@ impl MainScreen {
 					};
 					let governor = cx.gs.cities[city].governor;
 					if own {
-						if governor & 0x10 != 0 {
+						if governor & City::MANAGE_PRODUCTION != 0 {
 							governor_frame(cx, &order_box);
 						}
 						style(cx, WHITE);
@@ -516,7 +518,7 @@ impl MainScreen {
 					let mut digits = [0u8; 12];
 					write_decimal(&mut digits, cx.gs.cities[city].population.size);
 					size_text.append(cstr::view(&digits));
-					if cx.gs.game.preferences & 0x0200_0000 != 0 {
+					if cx.gs.game.preferences & Game::CITY_POPULATION_SHADOW != 0 {
 						shadow_font(cx, 1);
 						style(cx, 0x8000_0000);
 						draw_text(cx, size_text.view(), &mut size_box);
@@ -539,14 +541,14 @@ impl MainScreen {
 					draw_text(cx, size_text.view(), &mut size_box);
 					if icon {
 						let icon_box = rect(right, right + 0x18, top(0), top(0x15));
-						let owner_color = Player::color(&mut cx.rules(), owner_index);
+						let owner_color = Leader::text_dark_color(&mut cx.rules(), owner_index);
 						tint(cx, &icon_box, owner_color, 0x19);
 						let (y, x) = (top(2), right + 2);
 						let saved_hud = (!record_state).then(|| {
 							let c = &cx.gs.cities[city];
 							(c.hud_icons, c.hud_drawn)
 						});
-						draw_hud_icon(cx, city, target, x, y);
+						draw_espionage_icons(cx, city, target, x, y);
 						if let Some((hud_icons, hud_drawn)) = saved_hud {
 							let c = &mut cx.gs.cities[city];
 							c.hud_icons = hud_icons;
@@ -592,8 +594,8 @@ impl MainScreen {
 				}
 			}
 		}
-		cx.with_surface(target, |_, s| s.set_style0(WHITE, 0x8000_0000, 1, 1));
-		let map_font = cx.ui.windows.part::<MainScreen>(id).map_font;
+		cx.with_surface(target, |_, s| s.set_text_color(WHITE, 0x8000_0000, 1, 1));
+		let map_font = cx.ui.windows.part::<Console>(id).map_font;
 		font(cx, map_font);
 		set_clip(cx, target, Some(&clip));
 	}
@@ -620,8 +622,8 @@ pub fn screen_shake(cx: &mut UiCx<'_>) {
 	let blit = |cx: &mut UiCx<'_>, at: SurfaceAt| {
 		let jgl = jgl_surface_of(cx, at).expect("the screen's surfaces have their jgl surfaces");
 		let surface = &mut cx.es.jgl_state.surfaces[jgl];
-		let from = surface.hold_dc();
-		let to = surface.hold_dc();
+		let from = surface.get_hdc();
+		let to = surface.get_hdc();
 		let (x, y) = (cx.ui.shake_x, cx.ui.shake_y);
 		civ3_render2d::surface::blit(
 			to,
@@ -640,8 +642,8 @@ pub fn screen_shake(cx: &mut UiCx<'_>) {
 			},
 		);
 	};
-	let screen = cx.ui.main_screen.id;
-	let turn_window = cx.ui.windows.part::<MainScreen>(screen).turn_window.id;
+	let screen = cx.ui.console.id;
+	let turn_window = cx.ui.windows.part::<Console>(screen).turn_window.id;
 	blit(cx, SurfaceAt::Form(screen));
 	blit(cx, SurfaceAt::Form(turn_window));
 	cx.ui.shake_x_back = u8::from(cx.ui.shake_x_back == 0);
@@ -663,7 +665,7 @@ mod tests {
 	#[test]
 	fn wrapped_coords_finds_in_range_and_wrapped_copies() {
 		let collect = |coord, size, wraps, min, max| -> Vec<i32> {
-			MainScreen::wrapped_coords(coord, size, wraps, min, max).collect()
+			Console::wrapped_coords(coord, size, wraps, min, max).collect()
 		};
 		assert_eq!(collect(99, 100, true, -5, 22), vec![-1]);
 		assert_eq!(collect(50, 100, true, -5, 22), Vec::<i32>::new());

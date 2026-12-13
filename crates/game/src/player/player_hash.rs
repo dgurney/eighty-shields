@@ -4,7 +4,7 @@
 
 use crate::biq::building::Building;
 use crate::object_lifetimes::heap_array;
-use crate::player::{Player, PlayerHash, PlayerHashBucket};
+use crate::player::{Leader, PlayerHash, PlayerHashBucket};
 use crate::state::{GameState, find_city, scenario};
 
 const NONE: i32 = -1;
@@ -122,13 +122,13 @@ impl PlayerHash {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Its table of improvements without building them anew, from its great
 	/// wonders: for each great wonder of its government that it has and
 	/// whose obsolete_by tech it does not know, the improvement it gives
 	/// every city, and the one it gives its continent's, keyed by the
 	/// landmass.
-	pub fn recompute_auto_improvements(gs: &mut GameState, player: i32) {
+	pub fn update_free_buildings(gs: &mut GameState, player: i32) {
 		let p = player as usize;
 		if gs.players[p].hash.buckets.is_some() {
 			empty(&mut gs.players[p].hash);
@@ -144,10 +144,10 @@ impl Player {
 				continue;
 			}
 			let obsolete = bldg.obsolete_by;
-			if obsolete != -1 && Player::has_tech(gs, player, obsolete) {
+			if obsolete != -1 && Leader::has_tech(gs, player, obsolete) {
 				continue;
 			}
-			let Some(city) = find_city(gs, gs.game.wonder_city(b)) else {
+			let Some(city) = find_city(gs, gs.game.wonder_location(b)) else {
 				continue;
 			};
 			if i32::from(gs.cities[city].owner) != gs.players[p].id {
@@ -162,7 +162,7 @@ impl Player {
 			let map = &gs.scenario.map;
 			let c = &gs.cities[city];
 			let tile = map.tile(gs, map.tile_index(i32::from(c.x), i32::from(c.y)));
-			let landmass = i32::from(gs.tiles[tile].landmass());
+			let landmass = i32::from(gs.tiles[tile].continent());
 			let key = (landmass + 1) * gs.scenario.building_count + continent;
 			insert(&mut gs.players[p].hash, key, 0);
 		}

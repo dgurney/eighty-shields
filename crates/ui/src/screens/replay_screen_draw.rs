@@ -5,46 +5,46 @@
 use civ3_base::literals::source::STR_SPACE;
 use civ3_base::text::cstr;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
-use civ3_game::dates::date_format;
+use civ3_game::dates::say_date;
 use civ3_game::engine::dataio::BlockOwner;
-use civ3_game::game::Date;
+use civ3_game::game::GameDate;
 use civ3_game::labels;
-use civ3_game::player::Player;
-use civ3_game::replay::{Replay, ReplayEntryRef};
+use civ3_game::player::Leader;
+use civ3_game::replay::{ReplayEventRef, ReplaySystem};
 use civ3_game::state::labels as label_table;
 
 use crate::art_loader::draw_sprite;
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::graphics::snippets::process_text_snippet;
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
-use crate::engine::window::message_pump::pump_messages_idle;
+use crate::engine::window::message_pump::do_all_tasks;
 use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::map_view::MapView;
-use crate::popup::Popup;
-use crate::replay_screen::ReplayScreen as B;
+use crate::map_view::MiniMap;
+use crate::popup::BasePopup;
+use crate::replay_screen::ReplayScreen;
 use crate::screens::replay_screen::{clear_rows, screen, screen_mut, set_temp};
 use crate::state::UiCx;
-use crate::victory_status::VictoryStatus;
+use crate::victory_status::HistographView;
 
 mod source_literals {
 	pub const STR_REPLAY_WIN: &[u8] = b"REPLAY_WIN";
 }
 use source_literals::*;
 
-// The colours, RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
-// before each, which answers 0 (jgl's SurfaceFormat): black, and the
+// The colours, RGB555's: the originals ask `JGLSys::screen_mask` (slot 0xb4)
+// before each, which answers 0 (jgl's BufferFormat): black, and the
 // progress bar's part still to come, a dark blue.
 const BLACK: u32 = 0x8000_0000;
 const PROGRESS_LEFT: u32 = 0x8000_5a94;
-/// The map view's drawing's flags (MapView::draw's).
-const MAP_VIEW_FLAGS: u32 = 0x11;
+/// The map view's drawing's flags (MiniMap::redraw's).
+const MINIMAP_FLAGS: u32 = 0x11;
 // The histograph's place and size, and the last argument the graph is
 // drawn with.
 const GRAPH_X: i32 = 0xa6;
@@ -60,7 +60,7 @@ const PROGRESS_RIGHT: i32 = 0x2ce;
 const PROGRESS_BOTTOM: i32 = 0x174;
 /// The REPLAY_WIN popup's flags: not shown in a network game's AI turn,
 /// and no OK button.
-const POPUP_FLAGS: u32 = Popup::NOT_NOW | Popup::NO_OK;
+const POPUP_FLAGS: u32 = BasePopup::NONBLOCKING | BasePopup::NO_OK;
 /// The milliseconds the popup shows.
 const POPUP_MS: u32 = 1000;
 
@@ -73,14 +73,14 @@ fn set_font(cx: &mut UiCx<'_>, id: WindowId, size: i32) {
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
 
 fn draw_temp(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 	let text = temp(cx);
-	Surface::draw_text(cx, SurfaceAt::Form(id), &text, x, y, text.len() as i32);
+	Buffer::draw_text(cx, SurfaceAt::Form(id), &text, x, y, text.len() as i32);
 }
 
 /// The texts: the title in its box, spread out; the turn shown's date; the
@@ -99,11 +99,11 @@ fn draw_texts(cx: &mut UiCx<'_>, id: WindowId, title: &mut UiRect) {
 	set_temp(cx, labels::REPLAY_TITLE);
 	text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 	let text = temp(cx);
-	Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, title, text.len() as i32);
+	Buffer::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, title, text.len() as i32);
 	set_font(cx, id, 0x12);
 	set_temp(cx, labels::REPLAY_DATE);
 	cx.es.temp_str.append(STR_SPACE.get());
-	B::add_date(cx, id);
+	ReplayScreen::say_date(cx, id);
 	draw_temp(cx, id, 0x192, 0x70);
 	set_font(cx, id, 0xe);
 	set_temp(cx, labels::REPLAY_HISTOGRAPH_BY);
@@ -134,10 +134,10 @@ fn draw_button(cx: &mut UiCx<'_>, id: WindowId, pictures: u32, rect: u32, state:
 
 /// The map view's place cleared to black and the view drawn in it.
 fn draw_map(cx: &mut UiCx<'_>, id: WindowId) {
-	let mut rect = screen(cx, id).rects[B::MAP_RECT as usize];
-	Form::fill_area(cx, id, &mut rect, BLACK);
-	screen_mut(cx, id).rects[B::MAP_RECT as usize] = rect;
-	MapView::draw(cx, id, SurfaceAt::Form(id), &rect, MAP_VIEW_FLAGS);
+	let mut rect = screen(cx, id).rects[ReplayScreen::MAP_RECT as usize];
+	GraphicWindow::fill_area(cx, id, &mut rect, BLACK);
+	screen_mut(cx, id).rects[ReplayScreen::MAP_RECT as usize] = rect;
+	MiniMap::redraw(cx, id, SurfaceAt::Form(id), &rect, MINIMAP_FLAGS);
 }
 
 /// The turn shown found where there is none, the events then emptied (the
@@ -146,7 +146,7 @@ fn find_turn(cx: &mut UiCx<'_>, id: WindowId) {
 	if screen(cx, id).turn.is_some() {
 		return;
 	}
-	let turn = Replay::first_turn_caught_up(cx.gs);
+	let turn = ReplaySystem::first_turn_caught_up(cx.gs);
 	screen_mut(cx, id).turn = turn;
 	clear_rows(cx, id);
 }
@@ -158,17 +158,17 @@ fn find_turn(cx: &mut UiCx<'_>, id: WindowId) {
 /// address the drawing passes on.
 fn draw_progress(cx: &mut UiCx<'_>, id: WindowId, rest: &mut UiRect) {
 	find_turn(cx, id);
-	let status = cx.ui.victory_status.id;
+	let status = cx.ui.histograph_view.id;
 	let picker = screen(cx, id).picker.picker;
-	let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+	let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 	if chosen != -1 {
-		cx.ui.windows.part_mut::<VictoryStatus>(status).page = chosen;
+		cx.ui.windows.part_mut::<HistographView>(status).page = chosen;
 	}
 	let turn = {
 		let t = screen(cx, id).turn.expect("the replay shows a turn");
 		cx.gs.replay_turns[t].turn
 	};
-	VictoryStatus::draw_graph(
+	HistographView::draw_graph(
 		cx,
 		status,
 		0,
@@ -181,12 +181,12 @@ fn draw_progress(cx: &mut UiCx<'_>, id: WindowId, rest: &mut UiRect) {
 		true,
 	);
 	let events = screen(cx, id).events.id;
-	dispatch::refresh(cx, events);
+	dispatch::redraw(cx, events);
 	let mut last = 1;
-	if Replay::last_turn_number(cx.gs) >= 1 {
-		last = Replay::last_turn_number(cx.gs);
+	if ReplaySystem::final_turn_number(cx.gs) >= 1 {
+		last = ReplaySystem::final_turn_number(cx.gs);
 	}
-	let shown = Replay::cursor_turn_number(cx.gs);
+	let shown = ReplaySystem::current_turn_number(cx.gs);
 	*rest = UiRect {
 		left: ((shown as u32).wrapping_mul(PROGRESS_SPAN as u32) as i32) / last + PROGRESS_X,
 		top: PROGRESS_Y,
@@ -202,39 +202,75 @@ fn draw_progress(cx: &mut UiCx<'_>, id: WindowId, rest: &mut UiRect) {
 		PROGRESS_Y as u32,
 		None,
 	);
-	Form::fill_area(cx, id, rest, PROGRESS_LEFT);
+	GraphicWindow::fill_area(cx, id, rest, PROGRESS_LEFT);
 }
 
-impl B {
+impl ReplayScreen {
 	/// Its drawing (slot 0x58): its texts, its buttons (play's on while it
 	/// plays), its histograph and progress, and its map view. The title's
 	/// box and the progress bar's rest are locals at the original's places.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut rest = UiRect::default();
 		let mut title = UiRect::default();
 		tooltip_hide(cx);
 		draw_texts(cx, id, &mut title);
 		let hovered = |cx: &UiCx<'_>, place: i32| u32::from(screen(cx, id).hovered == place);
-		let state = hovered(cx, B::BACK);
-		draw_button(cx, id, B::BACK_PICTURES, B::BACK_RECT, state);
-		let state = hovered(cx, B::PLAY);
-		draw_button(cx, id, B::PLAY_PICTURES, B::PLAY_RECT, state);
+		let state = hovered(cx, ReplayScreen::BACK);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::BACK_PICTURES,
+			ReplayScreen::BACK_RECT,
+			state,
+		);
+		let state = hovered(cx, ReplayScreen::PLAY);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::PLAY_PICTURES,
+			ReplayScreen::PLAY_RECT,
+			state,
+		);
 		if screen(cx, id).playing != 0 {
-			draw_button(cx, id, B::PLAY_PICTURES, B::PLAY_RECT, 2);
+			draw_button(
+				cx,
+				id,
+				ReplayScreen::PLAY_PICTURES,
+				ReplayScreen::PLAY_RECT,
+				2,
+			);
 		}
-		let state = hovered(cx, B::STOP);
-		draw_button(cx, id, B::STOP_PICTURES, B::STOP_RECT, state);
-		let state = hovered(cx, B::FORWARD);
-		draw_button(cx, id, B::FORWARD_PICTURES, B::FORWARD_RECT, state);
-		let state = hovered(cx, B::REWIND);
-		draw_button(cx, id, B::REWIND_PICTURES, B::REWIND_RECT, state);
+		let state = hovered(cx, ReplayScreen::STOP);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::STOP_PICTURES,
+			ReplayScreen::STOP_RECT,
+			state,
+		);
+		let state = hovered(cx, ReplayScreen::FORWARD);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::FORWARD_PICTURES,
+			ReplayScreen::FORWARD_RECT,
+			state,
+		);
+		let state = hovered(cx, ReplayScreen::REWIND);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::REWIND_PICTURES,
+			ReplayScreen::REWIND_RECT,
+			state,
+		);
 		draw_progress(cx, id, &mut rest);
 		draw_map(cx, id);
 	}
 
 	/// (0x0058fa50) While its popup shows: after a second it closes, and
 	/// the screen is drawn again.
-	pub fn popup_tick(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn freeze_for_popup(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut rest = UiRect::default();
 		let mut title = UiRect::default();
 		if screen(cx, id).popup_open == 0 {
@@ -245,17 +281,47 @@ impl B {
 		}
 		tooltip_hide(cx);
 		let popup = screen(cx, id).popup_form.expect("the replay's popup form");
-		dispatch::close(cx, popup);
+		dispatch::hide(cx, popup);
 		screen_mut(cx, id).popup_open = 0;
 		draw_texts(cx, id, &mut title);
 		// The buttons plain, but play's on while it plays; the map before
 		// the histograph.
-		draw_button(cx, id, B::BACK_PICTURES, B::BACK_RECT, 0);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::BACK_PICTURES,
+			ReplayScreen::BACK_RECT,
+			0,
+		);
 		let play = if screen(cx, id).playing != 0 { 2 } else { 0 };
-		draw_button(cx, id, B::PLAY_PICTURES, B::PLAY_RECT, play);
-		draw_button(cx, id, B::STOP_PICTURES, B::STOP_RECT, 0);
-		draw_button(cx, id, B::FORWARD_PICTURES, B::FORWARD_RECT, 0);
-		draw_button(cx, id, B::REWIND_PICTURES, B::REWIND_RECT, 0);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::PLAY_PICTURES,
+			ReplayScreen::PLAY_RECT,
+			play,
+		);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::STOP_PICTURES,
+			ReplayScreen::STOP_RECT,
+			0,
+		);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::FORWARD_PICTURES,
+			ReplayScreen::FORWARD_RECT,
+			0,
+		);
+		draw_button(
+			cx,
+			id,
+			ReplayScreen::REWIND_PICTURES,
+			ReplayScreen::REWIND_RECT,
+			0,
+		);
 		draw_map(cx, id);
 		draw_progress(cx, id, &mut rest);
 	}
@@ -264,29 +330,29 @@ impl B {
 	/// (temp_str): the turn found where there is none, its events' rows
 	/// then emptied. The date is a local at the original's place below its
 	/// exception registration.
-	pub fn add_date(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn say_date(cx: &mut UiCx<'_>, id: WindowId) {
 		find_turn(cx, id);
 		let turn = {
 			let t = screen(cx, id).turn.expect("the replay shows a turn");
 			cx.gs.replay_turns[t].turn
 		};
-		let mut date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		date.set_turn(cx.gs, turn);
 		let mut out = *cx.es.temp_str;
-		date_format(&mut cx.rules(), out.data_mut(), &mut date);
+		say_date(&mut cx.rules(), out.data_mut(), &mut date);
 		*cx.es.temp_str = out;
 	}
 
-	/// (0x0058e560) An entry of the replay log drawn (replay_draw_turn) or
-	/// undrawn (replay_undraw_turn), with its turn: listed or its row taken
+	/// (0x0058e560) An entry of the replay log drawn (play_turn_forward) or
+	/// undrawn (play_turn_reverse), with its turn: listed or its row taken
 	/// off (`remove`), and where the location check box is checked the
 	/// REPLAY_WIN popup at its tile for a second, the screen drawn under it
 	/// meanwhile. The entry's place on the map view's picture and the
 	/// progress bar's rest are locals at the original's places.
-	pub fn show_entry(
+	pub fn event_occurred(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		entry: ReplayEntryRef,
+		entry: ReplayEventRef,
 		turn: i32,
 		remove: u8,
 	) {
@@ -297,19 +363,19 @@ impl B {
 			return;
 		}
 		let kind = cx.gs.replay_entries[entry].kind;
-		if kind == Replay::SCENARIO_PLACED {
-			dispatch::refresh(cx, id);
-		} else if kind != Replay::TERRITORY && kind != Replay::CITY_FOUNDED_0 {
-			B::list_entry(cx, id, entry, turn, remove);
+		if kind == ReplaySystem::SCENARIO_PLACED {
+			dispatch::redraw(cx, id);
+		} else if kind != ReplaySystem::TERRITORY && kind != ReplaySystem::SCENARIO_CITY {
+			ReplayScreen::decipher_string(cx, id, entry, turn, remove);
 			let locate = screen(cx, id).locate.id;
 			if cx.ui.windows.part::<ListBoxBase>(locate).selected != 0 {
 				// The REPLAY_WIN popup over a side of the screen, a line from
 				// it to the entry's tile on the view, for a second.
 				let popup = screen(cx, id).popup_form.expect("the replay's popup form");
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(cx, popup, &script, STR_REPLAY_WIN, -1, None, 0, None);
-				let flags = Popup::flags(cx, popup);
-				Popup::set_flags(cx, popup, flags | POPUP_FLAGS);
+				dispatch::start_popup(cx, popup, &script, STR_REPLAY_WIN, -1, None, 0, None);
+				let flags = BasePopup::flags(cx, popup);
+				BasePopup::set_flags(cx, popup, flags | POPUP_FLAGS);
 				let (ex, ey) = {
 					let e = &cx.gs.replay_entries[entry];
 					(i32::from(e.x as u16), i32::from(e.y as u16))
@@ -320,7 +386,7 @@ impl B {
 				let (px, py) =
 					civ3_game::map::map::minimap_place(cx.gs, ex, ey, vw, vh).unwrap_or((0, 0));
 				// The view's picture is centred in its box across or down, as
-				// the map's shape leaves it (MapView::lay_out's aspect).
+				// the map's shape leaves it (MiniMap::init's aspect).
 				let (mut dx, mut dy) = (0, 0);
 				if aspect > 1 {
 					dy = (box_h - vh) / 2;
@@ -339,14 +405,14 @@ impl B {
 					cx.es.opengl_renderer.draw_line(0x50, 0x50, end_x, end_y);
 					left += 10;
 				}
-				Popup::set_position(cx, popup, left, top + 0x1e);
-				Popup::show(cx, popup, 0, None);
+				BasePopup::set_position(cx, popup, left, top + 0x1e);
+				BasePopup::exec(cx, popup, 0, None);
 				let s = screen_mut(cx, id);
 				s.popup_at = civ3_core::timer::milliseconds();
 				s.popup_open = 1;
-				dispatch::open(cx, popup, 0);
+				dispatch::show(cx, popup, 0);
 				tooltip_hide(cx);
-				dispatch::present(cx, id);
+				dispatch::update(cx, id);
 			}
 			if screen(cx, id).popup_open == 0 {
 				draw_map(cx, id);
@@ -354,8 +420,8 @@ impl B {
 			}
 		}
 		while screen(cx, id).popup_open != 0 {
-			pump_messages_idle(cx);
-			B::popup_tick(cx, id);
+			do_all_tasks(cx);
+			ReplayScreen::freeze_for_popup(cx, id);
 		}
 	}
 
@@ -363,14 +429,14 @@ impl B {
 	/// added to the events, or the last row taken off; the last row
 	/// selected and scrolled to. The date is a local at the original's
 	/// place below its exception registration.
-	pub fn list_entry(
+	pub fn decipher_string(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		entry: ReplayEntryRef,
+		entry: ReplayEventRef,
 		turn: i32,
 		remove: u8,
 	) {
-		let mut date = Date::new(cx.gs, BlockOwner::Frame, 0);
+		let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		cx.es.temp_str.data_mut()[0] = 0;
 		tooltip_hide(cx);
 		let events = screen(cx, id).events.id;
@@ -387,9 +453,9 @@ impl B {
 		};
 		let who = |cx: &mut UiCx<'_>, formal: bool| {
 			if formal {
-				Player::civ_formal_name(&mut cx.rules(), owner)
+				Leader::civ_formal_name(&mut cx.rules(), owner)
 			} else {
-				Player::civ_noun(&mut cx.rules(), owner)
+				Leader::civ_noun(&mut cx.rules(), owner)
 			}
 		};
 		// The text of `offset` with the parameters set, into the text
@@ -405,16 +471,16 @@ impl B {
 		let mut dated = |cx: &mut UiCx<'_>| {
 			date.set_turn(cx.gs, turn);
 			let mut out = *cx.es.temp_str;
-			date_format(&mut cx.rules(), out.data_mut(), &mut date);
+			say_date(&mut cx.rules(), out.data_mut(), &mut date);
 			*cx.es.temp_str = out;
 		};
 		let mut listed = true;
 		match kind {
-			Replay::CITY_FOUNDED
-			| Replay::CITY_RAZED
-			| Replay::CITY_RAZED_OWN
-			| Replay::CITY_TAKEN
-			| Replay::WONDER => {
+			ReplaySystem::CITY_FOUNDED
+			| ReplaySystem::CITY_RAZED
+			| ReplaySystem::CITY_RAZED_OWN
+			| ReplaySystem::CITY_TAKEN
+			| ReplaySystem::WONDER => {
 				// A city's, or a wonder's: its name and the date.
 				dated(cx);
 				param(cx, 0, text.as_deref());
@@ -423,14 +489,14 @@ impl B {
 				text_of(
 					cx,
 					match kind {
-						Replay::CITY_FOUNDED => labels::REPLAY_FOUNDED,
-						Replay::CITY_TAKEN => labels::REPLAY_CAPTURED,
-						Replay::WONDER => labels::REPLAY_WONDER,
+						ReplaySystem::CITY_FOUNDED => labels::REPLAY_FOUNDED,
+						ReplaySystem::CITY_TAKEN => labels::REPLAY_CAPTURED,
+						ReplaySystem::WONDER => labels::REPLAY_WONDER,
 						_ => labels::REPLAY_DESTROYED,
 					},
 				);
 			}
-			Replay::KING => {
+			ReplaySystem::KING => {
 				// A king killed: his name, his civilization's noun and the
 				// date.
 				dated(cx);
@@ -441,7 +507,7 @@ impl B {
 				param(cx, 2, Some(&date_text));
 				text_of(cx, labels::REPLAY_KING_KILLED);
 			}
-			Replay::PRINCESS_CAPTURED | Replay::PRINCESS_PICKED_UP => {
+			ReplaySystem::PRINCESS_CAPTURED | ReplaySystem::PRINCESS_PICKED_UP => {
 				// A princess captured, or picked up: the civilization's noun
 				// and the date.
 				dated(cx);
@@ -451,17 +517,17 @@ impl B {
 				param(cx, 1, Some(&date_text));
 				text_of(
 					cx,
-					if kind == Replay::PRINCESS_CAPTURED {
+					if kind == ReplaySystem::PRINCESS_CAPTURED {
 						labels::REPLAY_PRINCESS_CAPTURED
 					} else {
 						labels::REPLAY_PRINCESS_PICKED_UP
 					},
 				);
 			}
-			Replay::PRINCESS_RESCUED
-			| Replay::LOCATION_TAKEN
-			| Replay::LOCATION_LOST
-			| Replay::GOLDEN_AGE => {
+			ReplaySystem::PRINCESS_RESCUED
+			| ReplaySystem::LOCATION_TAKEN
+			| ReplaySystem::LOCATION_LOST
+			| ReplaySystem::GOLDEN_AGE => {
 				// A princess rescued, a victory location secured or lost, a
 				// golden age: the civilization's formal name and the date.
 				dated(cx);
@@ -472,14 +538,14 @@ impl B {
 				text_of(
 					cx,
 					match kind {
-						Replay::PRINCESS_RESCUED => labels::REPLAY_PRINCESS_RESCUED,
-						Replay::LOCATION_TAKEN => labels::REPLAY_LOCATION_SECURED,
-						Replay::LOCATION_LOST => labels::REPLAY_LOCATION_LOST,
+						ReplaySystem::PRINCESS_RESCUED => labels::REPLAY_PRINCESS_RESCUED,
+						ReplaySystem::LOCATION_TAKEN => labels::REPLAY_LOCATION_SECURED,
+						ReplaySystem::LOCATION_LOST => labels::REPLAY_LOCATION_LOST,
 						_ => labels::REPLAY_GOLDEN_AGE,
 					},
 				);
 			}
-			Replay::LEADER => {
+			ReplaySystem::LEADER => {
 				// A great leader: the civilization's formal name, the leader's
 				// name and the date.
 				dated(cx);
@@ -500,7 +566,7 @@ impl B {
 				let row = screen(cx, id).rows;
 				screen_mut(cx, id).rows = row + 1;
 				let text = temp(cx);
-				ListBox::add(cx, events, Some(&text), row, 0);
+				ListBox::add_item(cx, events, Some(&text), row, 0);
 			} else {
 				// The last row taken off: the rows' cursor put on it and its
 				// node taken out. The original inlines both, but calls the
@@ -511,12 +577,12 @@ impl B {
 				rows.seek(cx.es, row);
 				rows.remove_cursor(cx.es);
 			}
-			ListBox::refresh_list(cx, events);
+			ListBox::update_changes(cx, events);
 		}
 		let rows = screen(cx, id).rows;
-		ListBox::select_row(cx, events, rows - 2, 1);
+		ListBox::set_selected_pos(cx, events, rows - 2, 1);
 		Window::scroll_v_to(cx, events, rows - 2);
-		dispatch::refresh(cx, events);
+		dispatch::redraw(cx, events);
 		let text = temp(cx);
 		param(cx, 0, Some(&text));
 	}

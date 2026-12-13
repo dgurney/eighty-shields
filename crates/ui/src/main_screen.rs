@@ -4,7 +4,7 @@
 //! map; and its interface (C3X's Main_GUI).
 
 use civ3_base::{Fields, FixedString, Vtable};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
@@ -14,36 +14,35 @@ use civ3_game::engine::dataio::DataIOBase;
 use civ3_game::unit::UnitRef;
 use civ3_game::unit_id_list::{UnitIdList, UnitIdNodeRef};
 
-use crate::animator_state::Animator;
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::engine::window::ProgressWindow;
-use crate::map_view::{MapView, Point16};
+use crate::animator_state::ConsoleRender;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::engine::window::ProgressBar;
+use crate::map_view::{MiniMap, Point16};
 use crate::popup::GamePopup;
 use crate::state::UiCx;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// A message shown on the map (C3X's MapMessage), 0x170 bytes: its text
+/// A message shown on the map (C3X's ConsoleMessage), 0x170 bytes: its text
 /// above a tile, shown from shown_at for `duration` milliseconds of
 /// timeGetTime's, and drawn by the animator while it is in its messages.
 /// Its constructor (0x004ee490) and its methods are
 /// `crate::main::map_messages`'s.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct MapMessage {
-	/// map_message_vtable (0x0066b6e0)
+pub struct ConsoleMessage {
+	/// console_message_vtable (0x0066b6e0)
 	pub vtable: Vtable,
 	/// 0x004, set for its first second, which a waiting show waits out
 	pub waiting: u8,
 	/// 0x008, the font its text is drawn in
 	#[layout(offset = 0x8)]
 	#[hash(skip)]
-	pub font: Option<DrawingFontRef>,
-	/// 0x00c, 0x80000000 as the turns start [what: not known]
-	pub flags: u32,
-	/// 0x010, its text style's second colour, -1 as the turns start
-	/// [guess: none]
-	pub back_color: i32,
+	pub font: Option<FontRef>,
+	/// 0x00c, `ConsoleMessage::initColors` sets this to black. Drawing ignores it.
+	pub unused_color: u32,
+	/// 0x010, -1 disables the text shadow
+	pub shadow_color: i32,
 	/// 0x014, white: 0x80007fff (RGB555's)
 	pub color: u32,
 	/// 0x018, the tile it is shown above
@@ -72,18 +71,25 @@ pub struct MapMessage {
 	pub duration: u32,
 }
 
-impl MapMessage {
+impl ConsoleMessage {
 	pub const SIZE: u32 = 0x170;
 	/// The offset of its timer in it.
 	pub const TIMER_OFFSET: u32 = 0x38;
+
+	pub fn init(&mut self, font: Option<FontRef>) {
+		self.unused_color = 0x8000_0000;
+		self.shadow_color = -1;
+		self.color = 0x8000_7fff;
+		self.font = font;
+	}
 }
 
-/// The selected unit, in an object of its own (current_unit_holder_vtable,
+/// The selected unit, in an object of its own (console_unit_vtable,
 /// 0x0066b548), as the main screen's constructor inlines it: no unit; its
 /// destructor (0x004ee550) puts its vtable back and clears the unit.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct CurrentUnitHolder {
+pub struct ConsoleUnit {
 	pub vtable: Vtable,
 	/// The selected unit, or null.
 	#[hash(reference)]
@@ -113,20 +119,19 @@ pub struct MapRedrawList {
 #[save(none)]
 pub struct CommandButton {
 	#[hash(skip)]
-	pub button: Button,
-	/// 0x6d4, UnitType::Actions' word and bit
+	pub button: FlatButton,
+	/// 0x6d4, UnitPrototype::Actions' word and bit
 	pub command: u32,
 	/// 0x6d8
 	pub text: i32,
 }
 
-/// What a notice's click runs (MainGui::show_notice's action, a cdecl
-/// function of an int): the summaries' callbacks, the culture advisor or
-/// the foreign one opened unless the summary was closed.
+/// The callbacks receive the result of the verbose popup. Both open their
+/// advisor only for result zero, even when the script orders its choices differently.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeAction {
-	SummaryOpenCultureAdvisor,
-	SummaryOpenForeignAdvisor,
+	TravelersReport,
+	CivDestroyed,
 }
 civ3_base::pointer_layout!(NoticeAction);
 
@@ -134,34 +139,37 @@ impl NoticeAction {
 	pub const fn address(self) -> u32 {
 		use civ3_base::symbols::functions;
 		match self {
-			NoticeAction::SummaryOpenCultureAdvisor => functions::SUMMARY_OPEN_CULTURE_ADVISOR,
-			NoticeAction::SummaryOpenForeignAdvisor => functions::SUMMARY_OPEN_FOREIGN_ADVISOR,
+			NoticeAction::TravelersReport => functions::ADVISOR_MSG_HANDLER_TRAVELERS_REPORT,
+			NoticeAction::CivDestroyed => functions::ADVISOR_MSG_HANDLER_CIV_DESTROYED,
 		}
 	}
 
-	pub fn call(self, cx: &mut UiCx<'_>, closed: i32) {
+	pub fn call(self, cx: &mut UiCx<'_>, popup_result: i32) {
 		match self {
-			NoticeAction::SummaryOpenCultureAdvisor => {
-				crate::main::travelers_report::summary_open_culture_advisor(cx, closed)
+			NoticeAction::TravelersReport => {
+				crate::main::travelers_report::advisor_msg_handler_travelers_report(
+					cx,
+					popup_result,
+				)
 			}
-			NoticeAction::SummaryOpenForeignAdvisor => {
-				crate::main::travelers_report::summary_open_foreign_advisor(cx, closed)
+			NoticeAction::CivDestroyed => {
+				crate::main::travelers_report::advisor_msg_handler_civ_destroyed(cx, popup_result)
 			}
 		}
 	}
 }
 
-/// `civ3::MainGui` (vtable main_gui_vtable, 0x0066b570; its surface's
-/// main_gui_part_vtable, 0x0066b558), the main screen's interface at its
+/// `Interface` (vtable game_interface_vtable, 0x0066b570; its surface's
+/// game_interface_part_vtable, 0x0066b558), the main screen's interface at its
 /// 0x5450 (C3X's Main_GUI, which the screen's code calls its units'
 /// control): a form with the command buttons, the map's navigator and the
 /// unit's status panel, 0x28cfc bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MainGui {
+pub struct GameInterface {
 	#[hash(skip)]
-	pub form: Form,
-	/// 0x00574, the notice it shows without waiting (MainGui::show_notice):
+	pub form: GraphicWindow,
+	/// 0x00574, the notice it shows without waiting (GameInterface::show_advisor_message):
 	/// the popup, set as it shows
 	#[hash(skip)]
 	pub notice: Option<WindowId>,
@@ -171,31 +179,29 @@ pub struct MainGui {
 	pub notice_mood: i32,
 	/// 0x0057c, that advisor (0 to 5, 6 for none)
 	pub notice_advisor: i32,
-	/// 0x00580, set as MainGui::open_progress opens its progress window,
-	/// which MainGui::log_progress steps
+	/// 0x00580, set as GameInterface::begin_progress_in_rect opens its progress window,
+	/// which GameInterface::update_progress steps
 	pub progress_open: u8,
 	/// 0x00581, the pointer is on the players' panel's toggle (its mouse's
 	/// move), cleared as the panel is laid out
 	pub toggle_hovered: u8,
 	/// 0x00582, the players' panel lists its rows (its toggle's)
 	pub players_expanded: u8,
-	/// 0x00583, set once MainGui::place_boxes placed its boxes
+	/// 0x00583, set once GameInterface::place_boxes placed its boxes
 	pub boxes_placed: u8,
-	/// 0x00584, the status panel's end of the turn is shown [guess]
-	pub unknown_584: u8,
+	/// 0x00584, the status panel is prompting the player to end the turn
+	pub end_turn_prompt_active: u8,
 	/// 0x00585, set once it opened (C3X's is_enabled)
 	pub open: u8,
 	/// 0x00586
 	pub notice_shown: u8,
-	/// 0x00587, which the left button's release anywhere clears (the
-	/// screen's and its own, MainGui::on_left_released), and the message
-	/// log's code sets [what: not known]
-	pub unknown_587: u8,
+	/// 0x00587, keeps moving the view until the left button is released
+	pub dragging_navigator: u8,
 	/// 0x00588, the pointer is on a mark of the players' panel (its
 	/// mouse's move)
 	pub mark_hovered: u8,
 	/// 0x0058c, how its command buttons are laid out, which Backspace
-	/// toggles (MainGui::toggle_units_control): 0 in rows of 14 on its
+	/// toggles (GameInterface::toggle_units_control): 0 in rows of 14 on its
 	/// third box, 1 in three columns of 14 at its fourth box's right;
 	/// others make none
 	#[layout(offset = 0x58c)]
@@ -205,14 +211,14 @@ pub struct MainGui {
 	/// slot 0, which holds the advisors' button's tooltip)
 	pub messages: [FixedString<0x100>; 13],
 	/// 0x01294, the texts of its own buttons, Text\labels.txt's
-	/// #INTERFACE_LABELS (MainGui::load_art)
+	/// #INTERFACE_LABELS (GameInterface::load_resources)
 	#[layout(offset = 0x1294)]
 	pub labels: [FixedString<0x104>; 26],
 	/// 0x02cfc, the menu's button's tooltip
 	pub menu_tooltip: FixedString<0x104>,
 	/// 0x02e00, the Civilopedia's button's tooltip
 	pub civilopedia_tooltip: FixedString<0x104>,
-	// The paths of the pictures that MainGui::load_art read last, each as
+	// The paths of the pictures that GameInterface::load_resources read last, each as
 	// the scenario resolved it: it reads one again only where the scenario
 	// resolves it to another path, case aside.
 	/// 0x02f0c, the x_cycle buttons' (normal, rollover, select, alpha)
@@ -233,7 +239,7 @@ pub struct MainGui {
 	// The commands' texts are at command_texts by CommandButton::text, a
 	// command's index among all 59 of them plus 6, which reaches
 	// unit_actions; the six before it are these paths
-	// (`MainGui::command_text`).
+	// (`GameInterface::command_text`).
 	/// 0x04258, the player list's parts'
 	pub loaded_player_list_parts: FixedString<0x104>,
 	/// 0x0435c, Text\labels.txt's
@@ -246,53 +252,53 @@ pub struct MainGui {
 	// Civilopedia's, then the map navigator's eight.
 	/// 0x0845c
 	#[hash(skip)]
-	pub advisors_button: Embedded<Button>,
+	pub advisors_button: Embedded<FlatButton>,
 	/// 0x08b30
 	#[hash(skip)]
-	pub menu_button: Embedded<Button>,
+	pub menu_button: Embedded<FlatButton>,
 	/// 0x09204
 	#[hash(skip)]
-	pub map_button: Embedded<Button>,
+	pub map_button: Embedded<FlatButton>,
 	/// 0x098d8
 	#[hash(skip)]
-	pub civilopedia_button: Embedded<Button>,
+	pub civilopedia_button: Embedded<FlatButton>,
 	/// 0x09fac: previous city, the cities' mode, next city, previous unit,
 	/// the units' mode, next unit, the group's move, the like units' move
 	#[hash(skip)]
-	pub navigator_buttons: [Embedded<Button>; 8],
+	pub navigator_buttons: [Embedded<FlatButton>; 8],
 	/// 0x0d64c, the buttons that open the diplomacy, espionage, palace,
-	/// victory status and spaceship screens and a new game
-	/// (MainGui::button_press's 1 to 6)
+	/// victory status, spaceship, and scenario introduction screens
+	/// (GameInterface::button_press's 1 to 6)
 	#[hash(skip)]
-	pub screen_buttons: [Embedded<Button>; 6],
-	/// 0x0ff44, closed with them by MainGui::close_gui [what: not known]
+	pub screen_buttons: [Embedded<FlatButton>; 6],
+	/// 0x0ff44, constructed as a seventh screen button but never opened.
 	#[hash(skip)]
-	pub button_ff44: Embedded<Button>,
-	/// 0x10618, its font of 12 points (font_get's, as MainGui::start
+	pub spare_screen_button: Embedded<FlatButton>,
+	/// 0x10618, its font of 12 points (font_get's, as GameInterface::init
 	/// opens it)
 	#[hash(skip)]
-	pub font_12: Option<DrawingFontRef>,
+	pub font_12: Option<FontRef>,
 	/// 0x1061c, of 16
 	#[hash(skip)]
-	pub font_16: Option<DrawingFontRef>,
-	/// 0x10620, three more of 12 points [what: not known]
+	pub font_16: Option<FontRef>,
+	/// 0x10620, the 12-point fonts for the nation, date, and turns left
 	#[hash(skip)]
-	pub fonts_12: [Option<DrawingFontRef>; 3],
-	/// 0x1062c, the cursor before MainGui::open_progress's wait cursor
+	pub status_fonts: [Option<FontRef>; 3],
+	/// 0x1062c, the cursor before GameInterface::begin_progress_in_rect's wait cursor
 	pub saved_cursor: u32,
 	/// 0x10630, the slot of the log's next message, 0 to 11
 	pub next_message: i32,
 	/// 0x10634, the times the unit box prompted the end of the turn in a
-	/// row, which sound the first three (MainGui::draw_unit_box)
+	/// row, which sound the first three (GameInterface::draw_leader_and_unit_info)
 	pub end_turn_alerts: i32,
 	/// 0x10638, the navigator's cities' mode, 0 or 1
 	pub city_mode: i32,
 	/// 0x1063c, the id of the selected unit as it last painted (-1 for
 	/// none)
 	pub painted_unit: i32,
-	/// 0x10640, -1 as MainGui::create_command_buttons makes its buttons
-	/// [what: not known]
-	pub unknown_10640: i32,
+	/// 0x10640, set to -1 by Interface::initButtons. Unlike the two
+	/// adjacent unit IDs, it is never read by storeActiveUnit or drawCargo.
+	pub unused_button_state: i32,
 	/// 0x10644, the unit its status panel's picture shows: -1 from a
 	/// change of the selected unit, which the picture's drawing sets again
 	pub picture_unit: i32,
@@ -305,7 +311,7 @@ pub struct MainGui {
 	/// 0x10650, and whether it is
 	pub end_turn_hover: i32,
 	/// 0x10654, the unit box's picture of the end of the turn, image 39 +
-	/// it: 0 waiting, 1 the prompt off, 2 on (MainGui::draw_unit_box); 1 as
+	/// it: 0 waiting, 1 the prompt off, 2 on (GameInterface::draw_leader_and_unit_info); 1 as
 	/// its navigator's buttons are made
 	pub end_turn_picture: i32,
 	/// 0x10658, the navigator's units' mode, 0 or 1
@@ -314,34 +320,34 @@ pub struct MainGui {
 	pub message_x: [i32; 12],
 	/// 0x1068c
 	pub message_y: [i32; 12],
-	/// 0x106bc, the next of them that Shift-J jumps to (MainGui::log_jump)
+	/// 0x106bc, the next of them that Shift-J jumps to (GameInterface::goto_next_event)
 	pub jump_at: i32,
 	/// 0x106c0, by slot, timeGetTime's as it was added
 	pub message_time: [u32; 12],
 	/// 0x106f0, by slot, the player who sent a chat message (0 to 31), or
-	/// the colour of another (MainGui::log_add's, negative); -1 for none
+	/// the colour of another (GameInterface::add_message's, negative); -1 for none
 	pub message_from: [i32; 12],
 	/// 0x10720, the map's navigator (globals::map_view)
 	#[hash(skip)]
-	pub navigator: MapView,
+	pub navigator: MiniMap,
 	/// 0x1123c, the popup a notice's action is run with
-	/// (MainGui::click_players_panel)
+	/// (GameInterface::click_players_panel)
 	#[hash(skip)]
 	pub notice_window: Embedded<GamePopup>,
-	/// 0x138f0, the progress window that MainGui::open_progress opens
+	/// 0x138f0, the progress window that GameInterface::begin_progress_in_rect opens
 	#[hash(skip)]
-	pub progress: Embedded<ProgressWindow>,
+	pub progress: Embedded<ProgressBar>,
 	/// 0x13f18, the players' panel's toggle of its rows, a RECT
-	/// (MainGui::lay_out_players_panel)
+	/// (GameInterface::init_player_list)
 	pub players_toggle: [i32; 4],
-	/// 0x13f28, a box beside it [what: not known]
-	pub players_box_13f28: [i32; 4],
+	/// 0x13f28, elapsed time or the paused message
+	pub multiplayer_clock_box: [i32; 4],
 	/// 0x13f38, where it draws the navigator
 	pub navigator_rect: [i32; 4],
 	/// 0x13f58, a square of 25 pixels inside its second box's corner, as
-	/// MainGui::create_command_buttons sets it [what: not known]
+	/// GameInterface::init_buttons sets it
 	#[layout(offset = 0x13f58)]
-	pub unknown_13f58: [i32; 4],
+	pub command_corner_box: [i32; 4],
 	/// 0x13f68, its eight rows' marks, which a click toggles
 	/// (mp_player_marks), each a RECT
 	pub players_marks: [[i32; 4]; 8],
@@ -353,12 +359,12 @@ pub struct MainGui {
 	pub status_right: i32,
 	/// 0x13ff4
 	pub status_bottom: i32,
-	/// 0x13ff8, the other six of the seven boxes that MainGui::place_boxes
+	/// 0x13ff8, the other six of the seven boxes that GameInterface::place_boxes
 	/// places (the status panel is the first), each its left, top, right
 	/// and bottom
 	pub boxes: [[i32; 4]; 6],
-	/// 0x14058, beside the marks [what: not known]
-	pub players_rows: [[i32; 4]; 8],
+	/// 0x14058, swatches filled with each player's civilization colour
+	pub player_color_boxes: [[i32; 4]; 8],
 	/// 0x140d8, the game's end's picture (Art\interface\gameEnd.pcx)
 	#[hash(skip)]
 	pub game_end_image: Held<Sprite>,
@@ -382,14 +388,14 @@ pub struct MainGui {
 	pub command_buttons: [Embedded<CommandButton>; 42],
 }
 
-impl MainGui {
+impl GameInterface {
 	// The command buttons' pictures: three rows (normal, under the mouse,
 	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
 	// buttons' alpha.
 	pub const COMMAND_ROW: u32 = 59;
 	pub const COMMAND_IMAGES: u32 = 60;
 	pub const ALPHA_IMAGE: u32 = 0;
-	// The other pictures that MainGui::load_art cuts, by their first index:
+	// The other pictures that GameInterface::load_resources cuts, by their first index:
 	// the menu buttons' third column, the console's buttons, the x_cycle
 	// buttons (eight parts, each of the four pictures), the next turn's
 	// states and their alpha, the menu buttons' alpha and their first two
@@ -406,7 +412,7 @@ impl MainGui {
 	pub const BOX_IMAGES: u32 = 54;
 	pub const GLOBAL_WARMING_IMAGES: u32 = 237;
 	pub const PLAYER_LIST_IMAGES: u32 = 240;
-	/// The buttons' indexes that MainGui::button_press takes past the
+	/// The buttons' indexes that GameInterface::button_press takes past the
 	/// command buttons' (C3X's Main_GUI_Buttons), from the map's.
 	pub const FIRST_BUTTON: i32 = 0x2a;
 	/// The offsets of its two timers in it.
@@ -432,7 +438,7 @@ impl MainGui {
 	}
 }
 
-/// The main screen's CNSL record (vtable main_screen_cnsl_vtable), its
+/// The main screen's CNSL record (vtable console_cnsl_vtable), its
 /// second base, at the screen's 0x574: a DataIO with no fields of its own,
 /// whose block is the screen's fields from 0x4dbc to 0x4e9f, which its
 /// transfer (`ui::console_fields`) moves one by one.
@@ -442,24 +448,24 @@ pub struct ConsoleRecord {
 	pub io: DataIOBase,
 }
 
-/// `civ3::MainScreen` (vtable main_screen_vtable, 0x0066b3d8; its surface's
-/// main_screen_part_vtable, 0x0066b3c4), its form and its CNSL record
+/// `Console` (vtable console_vtable, 0x0066b3d8; its surface's
+/// console_part_vtable, 0x0066b3c4), its form and its CNSL record
 /// (its second base, at 0x574), 0x2fca8 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MainScreen {
+pub struct Console {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	pub cnsl: ConsoleRecord,
 	/// 0x0590
 	#[hash(skip)]
-	pub map_messages: [MapMessage; 50],
+	pub console_messages: [ConsoleMessage; 50],
 	/// 0x4d70
-	pub current_unit_holder: CurrentUnitHolder,
+	pub current_unit_holder: ConsoleUnit,
 	// A click's: set by a double click, so that the left button's press it
 	// ends takes no other action; what the click came on, the part of a
-	// city's box (MainScreen::city_box_at's, -1 for none), its city and
+	// city's box (Console::city_box_at's, -1 for none), its city and
 	// the unit there; and the timer that waits out a double click before a
 	// click on a city's box selects the tile.
 	/// 0x4d78
@@ -481,7 +487,7 @@ pub struct MainScreen {
 	/// 0x4dbc, the player whose screen it is
 	pub screen_player: i32,
 	// The city site that a unit that can found a city shows
-	// (MainScreen::draw_city_site): the unit and the tile its sides were
+	// (Console::draw_city_radius_lines): the unit and the tile its sides were
 	// worked out for, the unit -1 as a unit is selected and at a new game;
 	// and of each of the site's 21 tiles, by neighbour index, the sides of
 	// the four diagonal neighbours on which the site's border runs.
@@ -502,7 +508,7 @@ pub struct MainScreen {
 	#[layout(offset = 0x4e24)]
 	#[hash(skip)]
 	pub hold_timer: EngineTimer,
-	/// 0x4e5c, the bounds of the tiles changed (MainScreen::extend_dirty):
+	/// 0x4e5c, the bounds of the tiles changed (Console::extend_dirty):
 	/// least x, most x, least y, most y; -1 at a new game
 	#[layout(offset = 0x4e5c)]
 	pub dirty_area: [i32; 4],
@@ -522,14 +528,13 @@ pub struct MainScreen {
 	/// y; -1s for none
 	pub drag: [i32; 4],
 	/// 0x4e94, cleared as a unit is selected, set as a shown battle ends
-	/// [guess: a redraw]
-	pub unknown_4e94: u8,
+	pub battle_just_ended: u8,
 	/// 0x4e95, set while J or X issues its command [guess]
 	pub joining: u8,
 	/// 0x4e96, whether the key had Ctrl
 	pub joining_ctrl: u8,
 	// The view's top-left corner on the map, in pixels
-	// (MainScreen::scroll_to).
+	// (Console::set_scroll_position).
 	/// 0x4e98
 	pub scroll_x: i32,
 	/// 0x4e9c
@@ -545,12 +550,12 @@ pub struct MainScreen {
 	pub mode_city: i32,
 	/// 0x4eb0, the cities' boxes' on the map
 	#[hash(skip)]
-	pub city_font: Option<DrawingFontRef>,
+	pub city_font: Option<FontRef>,
 	/// 0x4eb4, 10
 	pub city_font_size: i32,
 	/// 0x4eb8, the surface's after the boxes [guess: the map's]
 	#[hash(skip)]
-	pub map_font: Option<DrawingFontRef>,
+	pub map_font: Option<FontRef>,
 	/// 0x4ebc, 12
 	pub map_font_size: i32,
 	/// 0x4ec0, set where the cycle went round
@@ -565,22 +570,22 @@ pub struct MainScreen {
 	/// 0x4ecc, the mode of a command that takes a tile (C3X's
 	/// Mode_Action), or 0
 	pub mode: i32,
-	/// 0x4ed0, a mode that counts as 5 [guess]
-	pub mode_5: u8,
-	/// 0x4ed4, -1 as a unit is selected in a mode
+	/// 0x4ed0, the invalid-target cursor overrides the current order
+	pub invalid_target_cursor: u8,
+	/// 0x4ed4, the selected command's maximum target distance, -1 for no limit
 	#[layout(offset = 0x4ed4)]
-	pub unknown_4ed4: i32,
+	pub mode_range: i32,
 	/// 0x4ed8, a form over the whole screen, made as the screen's child at
 	/// its start-up, which the turn loop opens and clears between the
 	/// turns
 	#[hash(skip)]
-	pub turn_window: Embedded<Form>,
+	pub turn_window: Embedded<GraphicWindow>,
 	/// 0x5450, the main interface (C3X's Main_GUI): its vtable
 	/// (0x0066b570), whose object the message log's methods are called on
 	/// too, refreshed as a unit is selected
 	#[layout(offset = 0x5450)]
 	#[hash(skip)]
-	pub main_gui: Embedded<MainGui>,
+	pub game_interface: Embedded<GameInterface>,
 	/// 0x2e150, the units that cycle, nearest first
 	#[layout(offset = 0x2e150)]
 	#[hash(skip)]
@@ -599,7 +604,7 @@ pub struct MainScreen {
 	/// 0x2e199, set by a load and cleared once the turn loop resumed its
 	/// turn (C3X's is_now_loading_game)
 	pub loading: u8,
-	/// 0x2e19c, the tiles to redraw (MainScreen::redraw_tile adds them)
+	/// 0x2e19c, the tiles to redraw (Console::redraw_tile adds them)
 	#[layout(offset = 0x2e19c)]
 	#[hash(skip)]
 	pub map_list: MapRedrawList,
@@ -616,12 +621,12 @@ pub struct MainScreen {
 	pub mouse_y: i32,
 	/// 0x2e1b8, the animator
 	#[hash(skip)]
-	pub animator: Animator,
+	pub render: ConsoleRender,
 }
 
-impl MainScreen {
-	/// The mode that a selection leaves as it is.
-	pub const MODE_7F00: i32 = 0x7f00;
+impl Console {
+	/// The cursor used while a command cannot target the tile under the mouse.
+	pub const INVALID_TARGET: i32 = 5;
 	/// The offsets of its timers in it: a click's wait, a hold's and the
 	/// turn's.
 	pub const CLICK_TIMER_OFFSET: u32 = 0x4d88;
@@ -635,7 +640,7 @@ impl WindowClass for CommandButton {
 	const CLASS: ClassId = ClassId::CommandButton;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			button: Button::zeroed(windows, es),
+			button: FlatButton::zeroed(windows, es),
 			..Self::default()
 		}
 	}
@@ -661,7 +666,7 @@ pub struct MenuUnitItem {
 	pub in_army: u8,
 	/// 0x09, its type has ability 0x0d, its item coloured [guess]
 	pub colored: u8,
-	/// 0x0a, it has no orders (Unit::state 0)
+	/// 0x0a, it has no orders (Unit::orders 0)
 	pub idle: u8,
 }
 
@@ -702,20 +707,20 @@ impl MenuUnitItems {
 	}
 }
 
-impl WindowClass for MainGui {
-	const CLASS: ClassId = ClassId::MainGui;
+impl WindowClass for GameInterface {
+	const CLASS: ClassId = ClassId::GameInterface;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let advisors_button = windows.make::<Button>(es);
-		let menu_button = windows.make::<Button>(es);
-		let map_button = windows.make::<Button>(es);
-		let civilopedia_button = windows.make::<Button>(es);
-		let navigator_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let screen_buttons = std::array::from_fn(|_| windows.make::<Button>(es));
-		let button_ff44 = windows.make::<Button>(es);
-		let navigator = MapView::zeroed(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let advisors_button = windows.make::<FlatButton>(es);
+		let menu_button = windows.make::<FlatButton>(es);
+		let map_button = windows.make::<FlatButton>(es);
+		let civilopedia_button = windows.make::<FlatButton>(es);
+		let navigator_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let screen_buttons = std::array::from_fn(|_| windows.make::<FlatButton>(es));
+		let spare_screen_button = windows.make::<FlatButton>(es);
+		let navigator = MiniMap::zeroed(es);
 		let notice_window = windows.make::<GamePopup>(es);
-		let progress = windows.make::<ProgressWindow>(es);
+		let progress = windows.make::<ProgressBar>(es);
 		let game_end_image = Held(es.sprites.insert(Sprite::default()));
 		let player_list_divider = Held(es.sprites.insert(Sprite::default()));
 		let images = std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default())));
@@ -729,10 +734,10 @@ impl WindowClass for MainGui {
 			toggle_hovered: 0,
 			players_expanded: 0,
 			boxes_placed: 0,
-			unknown_584: 0,
+			end_turn_prompt_active: 0,
 			open: 0,
 			notice_shown: 0,
-			unknown_587: 0,
+			dragging_navigator: 0,
 			mark_hovered: 0,
 			units_control: 0,
 			messages: [FixedString::new(); 13],
@@ -756,16 +761,16 @@ impl WindowClass for MainGui {
 			civilopedia_button,
 			navigator_buttons,
 			screen_buttons,
-			button_ff44,
+			spare_screen_button,
 			font_12: None,
 			font_16: None,
-			fonts_12: [None; 3],
+			status_fonts: [None; 3],
 			saved_cursor: 0,
 			next_message: 0,
 			end_turn_alerts: 0,
 			city_mode: 0,
 			painted_unit: 0,
-			unknown_10640: 0,
+			unused_button_state: 0,
 			picture_unit: 0,
 			like_units: 0,
 			end_turn_hovered: 0,
@@ -781,16 +786,16 @@ impl WindowClass for MainGui {
 			notice_window,
 			progress,
 			players_toggle: [0; 4],
-			players_box_13f28: [0; 4],
+			multiplayer_clock_box: [0; 4],
 			navigator_rect: [0; 4],
-			unknown_13f58: [0; 4],
+			command_corner_box: [0; 4],
 			players_marks: [[0; 4]; 8],
 			status_left: 0,
 			status_top: 0,
 			status_right: 0,
 			status_bottom: 0,
 			boxes: [[0; 4]; 6],
-			players_rows: [[0; 4]; 8],
+			player_color_boxes: [[0; 4]; 8],
 			game_end_image,
 			player_list_divider,
 			images,
@@ -812,7 +817,7 @@ impl WindowClass for MainGui {
 			.iter()
 			.chain(&self.navigator_buttons)
 			.chain(&self.screen_buttons)
-			.chain([&self.button_ff44])
+			.chain([&self.spare_screen_button])
 			.map(|button| button.id),
 		);
 		out.push(self.notice_window.id);
@@ -830,17 +835,17 @@ impl WindowClass for MainGui {
 	}
 }
 
-impl WindowClass for MainScreen {
-	const CLASS: ClassId = ClassId::MainScreen;
+impl WindowClass for Console {
+	const CLASS: ClassId = ClassId::Console;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
-		let turn_window = windows.make::<Form>(es);
-		let main_gui = windows.make::<MainGui>(es);
+		let form = GraphicWindow::zeroed(windows, es);
+		let turn_window = windows.make::<GraphicWindow>(es);
+		let game_interface = windows.make::<GameInterface>(es);
 		Self {
 			form,
 			cnsl: ConsoleRecord::default(),
-			map_messages: std::array::from_fn(|_| MapMessage::default()),
-			current_unit_holder: CurrentUnitHolder::default(),
+			console_messages: std::array::from_fn(|_| ConsoleMessage::default()),
+			current_unit_holder: ConsoleUnit::default(),
 			double_clicked: 0,
 			clicked_city: None,
 			clicked_box_part: 0,
@@ -862,7 +867,7 @@ impl WindowClass for MainScreen {
 			screen_tile_bottom: 0,
 			dragging: 0,
 			drag: [0; 4],
-			unknown_4e94: 0,
+			battle_just_ended: 0,
 			joining: 0,
 			joining_ctrl: 0,
 			scroll_x: 0,
@@ -879,10 +884,10 @@ impl WindowClass for MainScreen {
 			ambient_sound: 0,
 			blink: 0,
 			mode: 0,
-			mode_5: 0,
-			unknown_4ed4: 0,
+			invalid_target_cursor: 0,
+			mode_range: 0,
 			turn_window,
-			main_gui,
+			game_interface,
 			selectable: UnitIdList::default(),
 			cycle_cursor: None,
 			turn_timer: EngineTimer::default(),
@@ -894,13 +899,13 @@ impl WindowClass for MainScreen {
 			city_site_drawn: 0,
 			mouse_x: 0,
 			mouse_y: 0,
-			animator: Animator::default(),
+			render: ConsoleRender::default(),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {
 		self.form.embedded(out);
 		out.push(self.turn_window.id);
-		out.push(self.main_gui.id);
+		out.push(self.game_interface.id);
 	}
 	fn dropped(&self, es: &mut EngineState) {
 		self.form.dropped(es);
@@ -923,23 +928,23 @@ mod tests {
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Box::new(InterfaceState::new(&mut es));
 		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
-		let screen = cx.ui.main_screen.id;
-		let gui = cx.ui.main_gui();
-		let s = cx.ui.windows.part::<MainScreen>(screen);
+		let screen = cx.ui.console.id;
+		let gui = cx.ui.game_interface();
+		let s = cx.ui.windows.part::<Console>(screen);
 		let message = |k: u32| {
-			MainScreen::MAP_MESSAGES_OFFSET + k * MapMessage::SIZE + MapMessage::TIMER_OFFSET
+			Console::MAP_MESSAGES_OFFSET + k * ConsoleMessage::SIZE + ConsoleMessage::TIMER_OFFSET
 		};
 		let mut expected: Vec<(WindowId, u32, *const EngineTimer)> = vec![
-			(screen, MainScreen::CLICK_TIMER_OFFSET, &s.click_timer),
-			(screen, MainScreen::HOLD_TIMER_OFFSET, &s.hold_timer),
-			(screen, MainScreen::TURN_TIMER_OFFSET, &s.turn_timer),
-			(screen, message(0), &s.map_messages[0].timer),
-			(screen, message(17), &s.map_messages[17].timer),
-			(screen, message(49), &s.map_messages[49].timer),
+			(screen, Console::CLICK_TIMER_OFFSET, &s.click_timer),
+			(screen, Console::HOLD_TIMER_OFFSET, &s.hold_timer),
+			(screen, Console::TURN_TIMER_OFFSET, &s.turn_timer),
+			(screen, message(0), &s.console_messages[0].timer),
+			(screen, message(17), &s.console_messages[17].timer),
+			(screen, message(49), &s.console_messages[49].timer),
 		];
-		let g = cx.ui.windows.part::<MainGui>(gui);
-		expected.push((gui, MainGui::TIMER_OFFSET, &g.timer));
-		expected.push((gui, MainGui::SECOND_TIMER_OFFSET, &g.second_timer));
+		let g = cx.ui.windows.part::<GameInterface>(gui);
+		expected.push((gui, GameInterface::TIMER_OFFSET, &g.timer));
+		expected.push((gui, GameInterface::SECOND_TIMER_OFFSET, &g.second_timer));
 		for (window, offset, timer) in expected {
 			let found = TimerAt::Window(window, offset)
 				.timer_mut(cx)

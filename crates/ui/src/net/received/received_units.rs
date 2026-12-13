@@ -2,23 +2,27 @@
 //! (`net::received`).
 
 use civ3_base::x86::bit;
-use civ3_game::fighter::Fighter;
+use civ3_game::battle_manager::BattleManager;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::game::Game;
 use civ3_game::game::clamp_int;
 use civ3_game::state::find_unit;
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::city_form::CityForm;
-use crate::main_screen::{MainGui, MainScreen};
+use crate::city_form::CityManagementWindow;
+use crate::main_screen::{Console, GameInterface};
 use crate::net::messages::{
-	AirBombardMessage, AttackMessage, BombardTileMessage, GoToMessage, JoinMessage, NukeMessage,
-	PillageMessage, RebaseMessage, UnitCommandMessage, UnitMessage, UnitSetStateMessage,
-	UnitTargetMessage, UnitWakeMessage,
+	AddUnitBattleMessage, AiActionMessage, BombardTileMessage, BombingRunMessage,
+	ChangeOrderMessage, CompleteBombardMessage, ConstructToMessage, GoToMessage,
+	LoadTransportMessage, NukeDetonateMessage, StackMovementMessage, UnitActionMessage,
+	UnitActivateMessage,
 };
+use crate::net::mp_setup;
 use crate::state::UiCx;
 
 /// The main screen's window.
 fn main_screen(cx: &UiCx<'_>) -> civ3_engine::regions::WindowId {
-	cx.ui.main_screen.id
+	cx.ui.console.id
 }
 
 /// The unit moved to (x, y), where it is elsewhere: the move that each of
@@ -33,23 +37,23 @@ fn move_to(cx: &mut UiCx<'_>, u: UnitRef, x: i32, y: i32) {
 /// states (mp_game_type 2, as every sender of a unit tests it) [guess: what
 /// the type is].
 fn sends_units(cx: &UiCx<'_>) -> bool {
-	cx.ui.net.mp_setup.game_type == 2
+	cx.ui.net.mp_setup.game_type == mp_setup::TURNLESS
 }
 
-/// The unit's state sent to the other players (mp_send_unit).
-fn send_unit(cx: &mut UiCx<'_>, u: UnitRef) {
-	crate::net::senders::send_unit(cx, u, 0);
+/// The unit's state sent to the other players (mp_send_ai_action).
+fn send_ai_action(cx: &mut UiCx<'_>, u: UnitRef) {
+	crate::net::senders::send_ai_action(cx, u, 0);
 }
 
-/// The unit's move sent to the other players (mp_send_unit_moved).
+/// The unit's move sent to the other players (mp_send_unit_upkeep).
 fn send_moved(cx: &mut UiCx<'_>, u: UnitRef) {
-	crate::net::senders::send_unit_moved(cx, u, 0);
+	crate::net::senders::send_unit_upkeep(cx, u, 0);
 }
 
 /// Whether a battle of the network game holds the unit: its opponent one the
 /// unit list holds (unit_opponent).
 fn in_battle(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	Unit::opponent(cx.gs, u).is_some()
+	Unit::enemy(cx.gs, u).is_some()
 }
 
 /// The hit points the unit has left, its type's and experience's less its
@@ -62,35 +66,35 @@ fn hit_points_left(cx: &UiCx<'_>, u: UnitRef) -> i32 {
 /// What the handlers of a unit's command do last: where the unit is the one
 /// the main screen has selected (or, the list no longer holding the unit,
 /// where none is selected), the next unit selected where the preference
-/// 0x40000000 is set, else this machine's wait for one (mp_unit_wait).
+/// 0x40000000 is set, else this machine's wait for one (mp_get_next_unit).
 fn after_command(cx: &mut UiCx<'_>, u: Option<UnitRef>) {
 	let main = main_screen(cx);
 	if cx
 		.ui
 		.windows
-		.part::<MainScreen>(main)
+		.part::<Console>(main)
 		.current_unit_holder
 		.current_unit
 		!= u
 	{
 		return;
 	}
-	if cx.gs.game.preferences & 0x4000_0000 != 0 {
-		MainScreen::select_unit(cx, main, None, 0);
+	if cx.gs.game.preferences & Game::NO_UNIT_CYCLE != 0 {
+		Console::set_active_unit(cx, main, None, 0);
 	} else {
-		crate::net::mp_screens::unit_wait(cx);
+		crate::net::mp_screens::get_next_unit(cx);
 	}
 }
 
-/// (0x00477590, mp_receive_unit_set_state) A unit's orders set and its turn
+/// (0x00477590, mp_receive_change_order) A unit's orders set and its turn
 /// taken.
-pub fn receive_unit_set_state(cx: &mut UiCx<'_>, message: &UnitSetStateMessage) {
+pub fn receive_change_order(cx: &mut UiCx<'_>, message: &ChangeOrderMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u {
-		Unit::set_state(&mut cx.rules(), u, message.state);
-		Unit::take_turn(&mut cx.rules(), u);
+		Unit::set_orders(&mut cx.rules(), u, message.orders);
+		Unit::ai_take_turn(&mut cx.rules(), u);
 		if sends_units(cx) {
-			send_unit(cx, u);
+			send_ai_action(cx, u);
 		}
 	}
 	after_command(cx, u);
@@ -102,35 +106,35 @@ pub fn receive_go_to(cx: &mut UiCx<'_>, message: &GoToMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u {
 		move_to(cx, u, message.x, message.y);
-		Unit::set_state(&mut cx.rules(), u, Unit::GO_TO);
+		Unit::set_orders(&mut cx.rules(), u, Unit::GO_TO);
 		cx.gs.units[u].goto_x = message.goto_x;
 		cx.gs.units[u].goto_y = message.goto_y;
-		Unit::take_turn(&mut cx.rules(), u);
+		Unit::ai_take_turn(&mut cx.rules(), u);
 		if sends_units(cx) {
-			send_unit(cx, u);
+			send_ai_action(cx, u);
 		}
 	}
 	after_command(cx, u);
 }
 
-/// (0x00478190, mp_receive_unit_target) A unit's command at a tile, as the
-/// main screen's mode of it.
-pub fn receive_unit_target(cx: &mut UiCx<'_>, message: &UnitTargetMessage) {
+/// (0x00478190, mp_receive_construct_to) The console interprets the orders
+/// as the action to take at the target tile.
+pub fn receive_construct_to(cx: &mut UiCx<'_>, message: &ConstructToMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u {
 		move_to(cx, u, message.x, message.y);
-		MainScreen::unit_target(cx, u, message.target_x, message.target_y, message.mode);
-		Unit::take_turn(&mut cx.rules(), u);
+		Console::set_road_or_colony_to(cx, u, message.target_x, message.target_y, message.orders);
+		Unit::ai_take_turn(&mut cx.rules(), u);
 		if sends_units(cx) {
-			send_unit(cx, u);
+			send_ai_action(cx, u);
 		}
 	}
 	after_command(cx, u);
 }
 
-/// (0x004784d0, mp_receive_join) A unit's joining of the units at a tile,
+/// (0x004784d0, mp_receive_stack_movement) A unit's joining of the units at a tile,
 /// none while the unit is in a battle or one is fought at either tile.
-pub fn receive_join(cx: &mut UiCx<'_>, message: &JoinMessage) {
+pub fn receive_stack_movement(cx: &mut UiCx<'_>, message: &StackMovementMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u {
 		move_to(cx, u, message.x, message.y);
@@ -140,7 +144,7 @@ pub fn receive_join(cx: &mut UiCx<'_>, message: &JoinMessage) {
 			return;
 		}
 		let fighting = |cx: &mut UiCx<'_>, x: i32, y: i32| {
-			crate::net::mp_screens::check_current_combat(cx, x, y)
+			crate::net::mp_screens::check_for_battles_in_tile(cx, x, y)
 		};
 		if fighting(cx, message.target_x, message.target_y) {
 			return;
@@ -151,7 +155,7 @@ pub fn receive_join(cx: &mut UiCx<'_>, message: &JoinMessage) {
 		}
 		let main = main_screen(cx);
 		if message.air != 0 {
-			MainScreen::join_air(
+			Console::join_air(
 				cx,
 				main,
 				u,
@@ -160,7 +164,7 @@ pub fn receive_join(cx: &mut UiCx<'_>, message: &JoinMessage) {
 				message.like,
 			);
 		} else {
-			MainScreen::join(
+			Console::join(
 				cx,
 				main,
 				u,
@@ -173,9 +177,9 @@ pub fn receive_join(cx: &mut UiCx<'_>, message: &JoinMessage) {
 	after_command(cx, u);
 }
 
-/// (0x00478900, mp_receive_nuke) A nuclear attack: shot down where the
+/// (0x00478900, mp_receive_nuke_detonate) A nuclear attack: shot down where the
 /// message says so, else its blast.
-pub fn receive_nuke(cx: &mut UiCx<'_>, message: &NukeMessage) {
+pub fn receive_nuke_detonate(cx: &mut UiCx<'_>, message: &NukeDetonateMessage) {
 	let Some(u) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
@@ -195,85 +199,83 @@ pub fn receive_nuke(cx: &mut UiCx<'_>, message: &NukeMessage) {
 	}
 }
 
-/// (0x00478ac0, mp_receive_air_bombard) An air unit's bombardment of a
+/// (0x00478ac0, mp_receive_bombing_run) An air unit's bombardment of a
 /// tile, its moves spent and its readiness set.
-pub fn receive_air_bombard(cx: &mut UiCx<'_>, message: &AirBombardMessage) {
+pub fn receive_bombing_run(cx: &mut UiCx<'_>, message: &BombingRunMessage) {
 	let Some(u) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
-	Fighter::bombard_tile(&mut cx.rules(), u, message.direction, message.x, message.y);
+	BattleManager::artillery_attack(&mut cx.rules(), u, message.direction, message.x, message.y);
 	cx.gs.units[u].status |= 4;
 	let rate = cx.gs.scenario.rules.road_movement_rate;
 	cx.gs.units[u].moves_used += rate;
 	Unit::set_network_ready(cx.gs, u, true);
 }
 
-/// (0x00476fb0, mp_receive_unit) A unit's state as its owner's machine has
+/// (0x00476fb0, mp_receive_ai_action) A unit's state as its owner's machine has
 /// it: its turn started and taken where no battle holds it, and its move or
 /// state sent on.
-pub fn receive_unit(cx: &mut UiCx<'_>, message: &UnitMessage) {
+pub fn receive_ai_action(cx: &mut UiCx<'_>, message: &AiActionMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u
 		&& !in_battle(cx, u)
 	{
-		Unit::start_turn(&mut cx.rules(), u);
-		Unit::take_turn(&mut cx.rules(), u);
+		Unit::upkeep(&mut cx.rules(), u);
+		Unit::ai_take_turn(&mut cx.rules(), u);
 		let owner = cx.gs.units[u].owner;
 		let person = cx.gs.game.human_players & bit(cx.gs.players[owner as usize].id) != 0;
 		let unit = &cx.gs.units[u];
-		if unit.state == Unit::NO_ORDERS && person && unit.automated == 0 {
+		if unit.orders == Unit::NO_ORDERS && person && unit.automated == 0 {
 			send_moved(cx, u);
-		} else if unit.group_move == 0 {
-			send_unit(cx, u);
+		} else if unit.stack_move == 0 {
+			send_ai_action(cx, u);
 		}
 	}
 	after_command(cx, u);
 }
 
-/// (0x00476e60, mp_receive_unit_command) A unit's command issued as the
+/// (0x00476e60, mp_receive_unit_action) A unit's command issued as the
 /// main screen issues it, and its turn taken where it stays on the map; the
 /// city screen's units scrolled where it is shown.
-pub fn receive_unit_command(cx: &mut UiCx<'_>, message: &UnitCommandMessage) {
+pub fn receive_unit_action(cx: &mut UiCx<'_>, message: &UnitActionMessage) {
 	let Some(u) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	move_to(cx, u, message.x, message.y);
 	let main = main_screen(cx);
-	let issued = MainScreen::issue_command(cx, main, message.command, Some(u)) != 0;
-	// The commands that take the unit off the map or out of the game
-	// (disband, the city's founding and joining, the upgrade, the
-	// pillage's 0x10000040 and 0x10000080) [guess: which each is], and the
-	// teleport's 0x10000100, which sends its move.
+	let issued = Console::issue_command(cx, main, message.command, Some(u)) != 0;
+	// These commands can consume or replace the unit. The original also
+	// checks for an upgrade inside the branch that excludes it.
 	let command = message.command;
 	let stays = command != 8
-		&& command != 0x2000_0001
-		&& command != 0x2000_1000
-		&& command != 0x1000_0040
-		&& command != 0x1000_0080
-		&& command != 0x1000_0100;
+		&& command != UnitPrototype::BUILD_COLONY_ACTION
+		&& command != UnitPrototype::JOIN_CITY_ACTION
+		&& command != UnitPrototype::BUILD_ARMY_ACTION
+		&& command != UnitPrototype::HURRY_PRODUCTION_ACTION
+		&& command != UnitPrototype::UPGRADE_ACTION;
 	let map = &cx.gs.scenario.map;
 	let unit = &cx.gs.units[u];
 	if stays && issued && unit.x >= 0 && unit.x < map.width && unit.y >= 0 && unit.y < map.height {
-		Unit::take_turn(&mut cx.rules(), u);
+		Unit::ai_take_turn(&mut cx.rules(), u);
 		if sends_units(cx) {
-			if message.command == 0x1000_0100 {
+			if message.command == UnitPrototype::UPGRADE_ACTION {
 				send_moved(cx, u);
 			} else {
-				send_unit(cx, u);
+				send_ai_action(cx, u);
 			}
 		}
 	}
-	let form = cx.ui.city_form.id;
+	let form = cx.ui.city_management.id;
 	if crate::engine::form::Window::shown(cx, form) != 0 {
-		CityForm::units_scroll(cx, form, 0, 0);
+		CityManagementWindow::units_scroll(cx, form, 0, 0);
 	}
 	after_command(cx, Some(u));
 }
 
-/// (0x004771a0, mp_receive_unit_wake) A unit woken where it has hit points
+/// (0x004771a0, mp_receive_unit_activate) A unit woken where it has hit points
 /// left: the selection dropped where its owner sits out, else moved to
 /// where it was and activated.
-pub fn receive_unit_wake(cx: &mut UiCx<'_>, message: &UnitWakeMessage) {
+pub fn receive_unit_activate(cx: &mut UiCx<'_>, message: &UnitActivateMessage) {
 	let Some(u) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
@@ -283,22 +285,22 @@ pub fn receive_unit_wake(cx: &mut UiCx<'_>, message: &UnitWakeMessage) {
 	}
 	let main = main_screen(cx);
 	let owner = cx.gs.units[u].owner;
-	if MainScreen::player_sits_out(cx, owner) != 0 {
-		MainScreen::select_unit(cx, main, None, 0);
+	if Console::player_sits_out(cx, owner) != 0 {
+		Console::set_active_unit(cx, main, None, 0);
 		return;
 	}
 	move_to(cx, u, message.x, message.y);
 	Unit::activate(&mut cx.rules(), u);
-	let gui = cx.ui.main_gui();
-	if cx.ui.windows.part::<MainGui>(gui).open != 0 {
-		crate::controls::window::window_refresh(cx, gui);
+	let gui = cx.ui.game_interface();
+	if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
+		crate::controls::window::window_redraw(cx, gui);
 	}
 }
 
-/// (0x00478250, mp_receive_unit_order) A unit's bombardment of a tile, where
-/// it has hit points left and has not bombarded: as the main screen's
-/// command its action and its state sent, else its move sent.
-pub fn receive_unit_order(cx: &mut UiCx<'_>, message: &BombardTileMessage) {
+/// (0x00478250, mp_receive_bombard) A unit's bombardment of a tile, where
+/// it has hit points left and has not bombarded. Auto-bombard sends the
+/// new unit state. A single bombard sends just its move.
+pub fn receive_bombard(cx: &mut UiCx<'_>, message: &BombardTileMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	if let Some(u) = u
 		&& hit_points_left(cx, u) != 0
@@ -306,9 +308,15 @@ pub fn receive_unit_order(cx: &mut UiCx<'_>, message: &BombardTileMessage) {
 		move_to(cx, u, message.x, message.y);
 		if cx.gs.units[u].status & 4 == 0 {
 			Unit::bombard(&mut cx.rules(), u, message.target_x, message.target_y);
-			if message.by_command != 0 {
-				MainScreen::unit_action(cx, Some(u), message.target_x, message.target_y, 0x1f);
-				send_unit(cx, u);
+			if message.auto_bombard != 0 {
+				Console::set_unit_auto_artillery(
+					cx,
+					Some(u),
+					message.target_x,
+					message.target_y,
+					Unit::AUTO_BOMBARD,
+				);
+				send_ai_action(cx, u);
 			} else {
 				send_moved(cx, u);
 			}
@@ -317,15 +325,15 @@ pub fn receive_unit_order(cx: &mut UiCx<'_>, message: &BombardTileMessage) {
 	after_command(cx, u);
 }
 
-/// (0x0047a670, mp_receive_rebase) A unit loaded into a carrier where the
+/// (0x0047a670, mp_receive_load_transport) A unit loaded into a carrier where the
 /// list holds both; then, for the screen player's unit, the next selected.
 /// A unit the list no longer holds stops there, where the original reads
 /// its owner through null.
-pub fn receive_rebase(cx: &mut UiCx<'_>, message: &RebaseMessage) {
+pub fn receive_load_transport(cx: &mut UiCx<'_>, message: &LoadTransportMessage) {
 	let u = find_unit(cx.gs, message.unit);
 	let carrier = find_unit(cx.gs, message.carrier);
 	if let (Some(u), Some(carrier)) = (u, carrier) {
-		Unit::load(&mut cx.rules(), u, carrier);
+		Unit::board_transport(&mut cx.rules(), u, carrier);
 	}
 	let Some(unit) = u else {
 		return;
@@ -336,21 +344,21 @@ pub fn receive_rebase(cx: &mut UiCx<'_>, message: &RebaseMessage) {
 	after_command(cx, u);
 }
 
-/// (0x0047a440, mp_receive_attack) A unit's attack of a person's queued:
+/// (0x0047a440, mp_receive_add_unit_battle) A unit's attack of a person's queued:
 /// moved to where it was, its direction set and its readiness cleared.
-pub fn receive_attack(cx: &mut UiCx<'_>, message: &AttackMessage) {
+pub fn receive_add_unit_battle(cx: &mut UiCx<'_>, message: &AddUnitBattleMessage) {
 	let Some(u) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	move_to(cx, u, message.x, message.y);
-	cx.gs.units[u].attack_direction = message.attack_direction;
+	cx.gs.units[u].battle.attack_direction = message.attack_direction;
 	Unit::set_network_ready(cx.gs, u, false);
 	let id = cx.gs.units[u].id;
-	cx.gs.mp_object.attacks.append(id);
+	cx.gs.mp_peer.attacks.insert_at_end(id);
 }
 
-/// (0x00479e00, mp_receive_pillage) A tile's improvements destroyed.
-pub fn receive_pillage(cx: &mut UiCx<'_>, message: &PillageMessage) {
+/// (0x00479e00, mp_receive_complete_bombard) A tile's improvements destroyed.
+pub fn receive_complete_bombard(cx: &mut UiCx<'_>, message: &CompleteBombardMessage) {
 	let Some(u) = find_unit(cx.gs, message.unit) else {
 		return;
 	};

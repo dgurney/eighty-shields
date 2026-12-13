@@ -4,21 +4,21 @@
 
 use civ3_engine::files::text_open;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceClass, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferClass, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_fields::{text_read_field, text_read_number};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::net::message::{MessageHead, TO_ALL};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{labels, player, player_mut, scenario};
 
 use crate::art_loader::{copy_from, destruct_sprite, draw_sprite, release_sprite};
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::context_menu_items::window_dismiss;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::main::main_screen::frame_popup;
 use crate::palace_view::{PalaceIndex, PalaceMessage, PalacePlace, PalaceView};
 use crate::popup::popup_reset::close_popups;
@@ -37,7 +37,7 @@ const NO_PART: u32 = 0xff;
 /// A style's most parts, and its button's pictures.
 const PARTS_MOST: i32 = 32;
 const PICTURES_PER_STYLE: u32 = 3;
-// The sounds played (play_sound_effect's interface sounds): the close
+// The sounds played (play_civ_sound's interface sounds): the close
 // button's, a style's button's, a part under the mouse that may be built and
 // a level built.
 const SOUND_CLOSE: u32 = 1;
@@ -65,7 +65,7 @@ const CLOSE_SIZE: i32 = 0x2a;
 const STYLE_X: i32 = 0x1d6;
 const STYLE_STEP: i32 = 0x6c;
 const STYLE_Y: i32 = 0x2af;
-/// The shade of the part under the mouse: Sprite::draw_tinted's 0.75f, as
+/// The shade of the part under the mouse: Sprite::draw_translucent's 0.75f, as
 /// its bits.
 const HOVER_SHADE: u32 = 0x3f40_0000;
 /// Each style's sections in Text\PalaceView.txt, by style.
@@ -174,11 +174,11 @@ fn draw_keyed(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u3
 	cx.engine(|calls, ui| {
 		calls.with_sprite(sprite, |calls, s| match at {
 			SurfaceAt::Engine(surface) => calls.with_surface(surface, |calls, dest| {
-				s.draw_keyed(calls, Some(dest), x, y, key, None)
+				s.draw_mono(calls, Some(dest), x, y, key, None)
 			}),
 			SurfaceAt::Form(form) => {
-				let dest = &ui.windows.part::<Form>(form).surface;
-				s.draw_keyed(calls, Some(dest), x, y, key, None)
+				let dest = &ui.windows.part::<GraphicWindow>(form).surface;
+				s.draw_mono(calls, Some(dest), x, y, key, None)
 			}
 		})
 	});
@@ -189,7 +189,7 @@ fn draw_tinted(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u
 	cx.with_surface(at, |calls, dest| {
 		let es = calls.es();
 		let mut lent = std::mem::take(&mut es.sprites[sprite]);
-		lent.draw_tinted(es, Some(dest), x, y, amount, None, 0);
+		lent.draw_translucent(es, Some(dest), x, y, amount, None, 0);
 		es.sprites[sprite] = lent;
 	});
 }
@@ -198,7 +198,7 @@ fn draw_tinted(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u
 fn pixel_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let surface = view(cx, id).surface.0;
 	cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
-		s.pixel(calls.es(), x as u32, y as u32)
+		s.get_pixel(calls.es(), x as u32, y as u32)
 	}) as i32
 }
 
@@ -208,7 +208,7 @@ fn make_close_button(cx: &mut UiCx<'_>, id: WindowId) {
 		let v = view(cx, id);
 		(v.close_button.id, v.close_box)
 	};
-	Button::create_button(
+	FlatButton::create_button(
 		cx,
 		button,
 		None,
@@ -221,7 +221,7 @@ fn make_close_button(cx: &mut UiCx<'_>, id: WindowId) {
 		0,
 	);
 	let images = cx.ui.exit_x_sprites.map(Some);
-	cx.ui.windows.part_mut::<Button>(button).images = images;
+	cx.ui.windows.part_mut::<FlatButton>(button).images = images;
 }
 
 /// The palace's view drawn with the parts its palace may build next, where
@@ -286,20 +286,20 @@ fn open(cx: &mut UiCx<'_>, key: &[u8]) -> bool {
 /// was read.
 fn read_picture(
 	cx: &mut UiCx<'_>,
-	pictures: &mut Surface,
+	pictures: &mut Buffer,
 	name: &[u8],
 	sprite: SpriteRef,
 	checked: bool,
 ) -> bool {
 	let path = resolve(cx, name);
-	let status = pictures.read_pcx(cx, &path, None, 0, 0x100, 1);
+	let status = pictures.load_pcx(cx, &path, None, 0, 0x100, 1);
 	if checked && status != 0 {
 		return false;
 	}
 	let (mut w, mut h) = (0, 0);
-	if let Some(jgl) = pictures.jgl_surface {
+	if let Some(jgl) = pictures.jgl_buffer {
 		h = cx.es.jgl_state.surfaces[jgl].height();
-		if let Some(again) = pictures.jgl_surface {
+		if let Some(again) = pictures.jgl_buffer {
 			w = cx.es.jgl_state.surfaces[again].width();
 		}
 	}
@@ -344,14 +344,14 @@ impl PalaceView {
 	/// (made here, before the helpers that use it; the original makes it
 	/// just after them, which only defines them), and the window's
 	/// rectangle.
-	pub fn load(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let mut pictures = Surface::new(cx);
+	pub fn load_art(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
+		let mut pictures = Buffer::new(cx);
 		let result = PalaceView::load_into(cx, id, &mut pictures);
 		pictures.destruct(cx);
 		result
 	}
 
-	fn load_into(cx: &mut UiCx<'_>, id: WindowId, pictures: &mut Surface) -> i32 {
+	fn load_into(cx: &mut UiCx<'_>, id: WindowId, pictures: &mut Buffer) -> i32 {
 		// A failed load's result.
 		const FAILED: i32 = 1;
 		view_mut(cx, id).loaded = 0;
@@ -370,7 +370,7 @@ impl PalaceView {
 			right: screen_w(cx),
 			bottom: screen_h(cx),
 		};
-		if Form::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
+		if GraphicWindow::set_rect(cx, id, Some(&mut rect), None, 0, None, None, None) != 0 {
 			return FAILED;
 		}
 		// The background's read is not checked.
@@ -470,7 +470,7 @@ impl PalaceView {
 			}
 		}
 		view_mut(cx, id).loaded = 1;
-		pictures.release_surface(cx.es);
+		pictures.close(cx.es);
 		let v = view_mut(cx, id);
 		v.close_box[0] = ox + CLOSE_X;
 		v.close_box[1] = oy + CLOSE_Y;
@@ -481,10 +481,10 @@ impl PalaceView {
 	}
 
 	/// (0x0057bff0) What the load made let go of, and the form reset.
-	pub fn unload(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn close_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = view(cx, id).surface.0;
 		cx.with_surface(SurfaceAt::Engine(surface), |calls, s| {
-			s.release_surface(calls.es());
+			s.close(calls.es());
 		});
 		let close = view(cx, id).close_button.id;
 		dispatch::reset(cx, close);
@@ -515,7 +515,7 @@ impl PalaceView {
 				release_sprite(cx, sprite);
 			}
 		}
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// (0x0057c0d0, its slot 0x58) Its paint: unless it loaded, closed;
@@ -526,10 +526,10 @@ impl PalaceView {
 	/// pictured as pressed) and the first time for the screen player
 	/// PALACE_INSTRUCTIONS on a game popup on the frame; else the styles'
 	/// buttons closed.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let (ox, oy) = (left_of(cx, id), top_of(cx, id));
 		if view(cx, id).loaded == 0 {
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 			return;
 		}
 		let surface = SurfaceAt::Form(id);
@@ -583,12 +583,12 @@ impl PalaceView {
 		}
 		make_close_button(cx, id);
 		let close = view(cx, id).close_button.id;
-		dispatch::refresh(cx, close);
+		dispatch::redraw(cx, close);
 		let palace = palace_of(cx, id);
 		if palace.levels_to_build == 0 || palace.levels_built >= view(cx, id).most_parts {
 			for k in 0..PalaceView::STYLES as usize {
 				let button = view(cx, id).style_buttons[k].id;
-				dispatch::close(cx, button);
+				dispatch::hide(cx, button);
 			}
 			return;
 		}
@@ -602,16 +602,16 @@ impl PalaceView {
 				(up.width, up.height)
 			};
 			let (x, y) = (ox + STYLE_X + STYLE_STEP * k as i32, oy + STYLE_Y);
-			Button::create_button(cx, button, None, k as i32, x, y, w, h, Some(id), 0);
+			FlatButton::create_button(cx, button, None, k as i32, x, y, w, h, Some(id), 0);
 			let label = labels::get(cx.gs, cx.es, STYLE_LABELS + 4 * k).map(<[u8]>::to_vec);
-			Button::set_tooltip(cx, button, label.as_deref());
+			FlatButton::set_bubble_text(cx, button, label.as_deref());
 			let images = if view(cx, id).style == k as i32 {
 				[pictures[2]; 3]
 			} else {
 				[pictures[0], pictures[1], pictures[1]]
 			};
-			cx.ui.windows.part_mut::<Button>(button).images = images.map(Some);
-			dispatch::refresh(cx, button);
+			cx.ui.windows.part_mut::<FlatButton>(button).images = images.map(Some);
+			dispatch::redraw(cx, button);
 		}
 		let viewer = cx.ui.screen_player();
 		if player(cx.gs, viewer as u32).flags & INSTRUCTIONS_SHOWN != 0 {
@@ -624,7 +624,7 @@ impl PalaceView {
 		// instructions.
 		frame_popup(cx, |cx, popup| {
 			crate::net::popup_text::set_base_script_text(cx, popup, STR_PALACE_INSTRUCTIONS, 0);
-			crate::popup::Popup::show(cx, popup, 0, None);
+			crate::popup::BasePopup::exec(cx, popup, 0, None);
 		});
 		let again = cx.ui.screen_player();
 		let p = player_mut(cx.gs, again as u32);
@@ -652,10 +652,10 @@ impl PalaceView {
 			let palace = palace_of(cx, id);
 			let (built, levels) = (palace.built, palace.levels_to_build);
 			if may_build(view(cx, id), built, view(cx, id).hover) && levels != 0 {
-				play_sound_effect(&mut cx.rules(), SOUND_HOVER);
+				play_civ_sound(&mut cx.rules(), SOUND_HOVER);
 			}
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// (0x0057c990, its slot 0x74) A click at (x, y): on the part under the
@@ -667,7 +667,7 @@ impl PalaceView {
 			return;
 		}
 		if palace_of(cx, id).levels_to_build != 0 {
-			play_sound_effect(&mut cx.rules(), SOUND_BUILD);
+			play_civ_sound(&mut cx.rules(), SOUND_BUILD);
 		}
 		let (style, part) = {
 			let v = view(cx, id);
@@ -692,7 +692,7 @@ impl PalaceView {
 				p.built,
 			);
 			let screen_player = cx.ui.screen_player();
-			mp_send_palace(
+			mp_send_palace_upgrade(
 				cx,
 				screen_player,
 				achievements,
@@ -705,7 +705,7 @@ impl PalaceView {
 		draw_choices(cx, id);
 		let hover = pixel_at(cx, id, x, y);
 		view_mut(cx, id).hover = hover;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// (0x0057c7c0, its slot 0x8c) A key: Return and Escape close it, as
@@ -713,8 +713,8 @@ impl PalaceView {
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		let kept = (KEY_F1..=KEY_F8).contains(&key) || key == KEY_F10 || key == KEY_F11;
 		if key == KEY_RETURN || key == KEY_ESCAPE || kept {
-			PalaceView::unload(cx, id);
-			dispatch::close(cx, id);
+			PalaceView::close_art(cx, id);
+			dispatch::hide(cx, id);
 			if kept {
 				view_mut(cx, id).pending_key = key;
 			}
@@ -728,21 +728,21 @@ impl PalaceView {
 	/// it has levels to build.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button == PalaceView::CLOSE_ID {
-			play_sound_effect(&mut cx.rules(), SOUND_CLOSE);
-			PalaceView::unload(cx, id);
-			dispatch::close(cx, id);
+			play_civ_sound(&mut cx.rules(), SOUND_CLOSE);
+			PalaceView::close_art(cx, id);
+			dispatch::hide(cx, id);
 			return;
 		}
 		if button < 0 || button >= PalaceView::STYLES as i32 {
 			return;
 		}
-		play_sound_effect(&mut cx.rules(), SOUND_STYLE);
+		play_civ_sound(&mut cx.rules(), SOUND_STYLE);
 		view_mut(cx, id).style = button;
 		if palace_of(cx, id).levels_to_build == 0 {
 			return;
 		}
 		draw_choices(cx, id);
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// (0x0057c8a0) The view of `palace`, shown and run: the right-click
@@ -764,11 +764,11 @@ impl PalaceView {
 			let group = scenario::civilization(cx.gs, race).culture_group;
 			view_mut(cx, id).style = group;
 		}
-		if PalaceView::load(cx, id) == 0 {
+		if PalaceView::load_art(cx, id) == 0 {
 			draw_choices(cx, id);
-			window_open(cx, id, 0);
+			window_show(cx, id, 0);
 			close_popups(cx, false);
-			dispatch::run(cx, id, 0, None, None);
+			dispatch::set_modal(cx, id, 0, None, None);
 		}
 		let key = view(cx, id).pending_key;
 		if key != 0 {
@@ -780,7 +780,11 @@ impl PalaceView {
 	/// The view's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(PALACE_VIEW_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(PALACE_VIEW_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -790,7 +794,7 @@ impl PalaceView {
 	/// button, its five styles' buttons and fifteen pictures, its picture
 	/// and its surface of the parts to choose.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		PalaceView::set_class(cx, id);
 		let (close, buttons, pictures, picture, surface) = {
 			let v = view(cx, id);
@@ -802,14 +806,14 @@ impl PalaceView {
 				v.surface,
 			)
 		};
-		Button::construct(cx, close);
+		FlatButton::construct(cx, close);
 		for button in buttons {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
 		for sprite in pictures.iter().chain([&picture]) {
 			cx.es.sprites[sprite.0] = Sprite::new();
 		}
-		let made = Surface::new(cx);
+		let made = Buffer::new(cx);
 		cx.es.surfaces[surface.0] = made;
 	}
 
@@ -845,10 +849,10 @@ impl PalaceView {
 			destruct_sprite(cx, sprite.0);
 		}
 		for button in buttons.into_iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
-		Button::destruct(cx, close);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, close);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// Its scalar deleting destructor, slot 0 of its vtable: its
@@ -881,7 +885,7 @@ pub fn palace_view_destroy(cx: &mut UiCx<'_>) {
 /// (0x0049b007), is none of those the original's switch (0x004758aa)
 /// sends in any state of the connection.
 #[allow(clippy::too_many_arguments)]
-pub fn mp_send_palace(
+pub fn mp_send_palace_upgrade(
 	cx: &mut UiCx<'_>,
 	player: i32,
 	achievements: u32,
@@ -905,7 +909,7 @@ pub fn mp_send_palace(
 	body.extend_from_slice(&levels_offered.to_le_bytes());
 	body.extend_from_slice(&levels_built.to_le_bytes());
 	body.extend_from_slice(&built.to_le_bytes());
-	if cx.gs.mp_object.started() {
+	if cx.gs.mp_peer.started() {
 		crate::net::layer_state::message_send(cx, 0, &mut head, &body, 8);
 	}
 }

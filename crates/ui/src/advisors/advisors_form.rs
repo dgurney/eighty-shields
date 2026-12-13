@@ -4,24 +4,24 @@
 
 use civ3_base::FixedString;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::player;
 
-use crate::advisor_tree::TechTree;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisor_tree::TechChooser;
+use crate::advisors_form::AdvisorWindow;
 use crate::art_loader::draw_sprite;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::context_menu_items::window_dismiss;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::{window_close, window_open, window_refresh};
+use crate::controls::window::{window_hide, window_redraw, window_show};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_tooltip::tooltip_hide;
-use crate::map_view::{MapView, MapViewHolder, MapViewTile, PointRefs};
+use crate::map_view::{MiniMap, MiniMapHolder, MiniMapTile, PointRefs};
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
 
@@ -32,12 +32,12 @@ const TAB_X: i32 = 4;
 const TAB_WIDTH: i32 = 0x40;
 const NO_TAB: i32 = -1;
 
-fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AdvisorsForm {
-	cx.ui.windows.part::<AdvisorsForm>(id)
+fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AdvisorWindow {
+	cx.ui.windows.part::<AdvisorWindow>(id)
 }
 
-fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AdvisorsForm {
-	cx.ui.windows.part_mut::<AdvisorsForm>(id)
+fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AdvisorWindow {
+	cx.ui.windows.part_mut::<AdvisorWindow>(id)
 }
 
 /// The screen shown, where its place has one.
@@ -70,18 +70,18 @@ fn tab_at(x: i32, y: i32) -> i32 {
 	NO_TAB
 }
 
-// The two below are AdvisorsForm::can_close_shown and
-// AdvisorsForm::refresh_shown as the compiler inlined them in most callers.
+// The two below are AdvisorWindow::can_close_shown and
+// AdvisorWindow::refresh_shown as the compiler inlined them in most callers.
 
 /// Whether the screen shown agrees to close; it is closed if so, and the
 /// map told to redraw.
 fn leave_screen(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 	if let Some(s) = screen(cx, id) {
-		if dispatch::may_close(cx, s) == 0 {
+		if dispatch::on_advisor_hide(cx, s) == 0 {
 			return false;
 		}
 		let s = shown_screen(cx, id);
-		dispatch::close(cx, s);
+		dispatch::hide(cx, s);
 		cx.ui.animator_mut().map_redraw = 1;
 	}
 	true
@@ -91,18 +91,18 @@ fn refresh_screen(cx: &mut UiCx<'_>, id: WindowId) {
 	if screen(cx, id).is_none() {
 		return;
 	}
-	window_refresh(cx, id);
+	window_redraw(cx, id);
 	let s = shown_screen(cx, id);
-	if dispatch::show_self(cx, s) != 0 {
+	if dispatch::on_advisor_show(cx, s) != 0 {
 		let s = shown_screen(cx, id);
-		dispatch::open(cx, s, 0);
+		dispatch::show(cx, s, 0);
 	}
 	if form(cx, id).current != 5 {
 		return;
 	}
-	window_refresh(cx, id);
+	window_redraw(cx, id);
 	let s = shown_screen(cx, id);
-	dispatch::refresh(cx, s);
+	dispatch::redraw(cx, s);
 }
 
 /// The screen chosen, where it is another and the one shown may close.
@@ -114,7 +114,7 @@ fn choose(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 	if !shown(cx, id) {
 		return;
 	}
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 	refresh_screen(cx, id);
 }
 
@@ -133,11 +133,11 @@ fn pass_mouse(cx: &mut UiCx<'_>, id: WindowId, slot: u32, test: i32, x: i32, y: 
 	}
 	let target = shown_screen(cx, id);
 	match slot {
-		AdvisorsForm::MOUSE_DOWN_SLOT => {
-			dispatch::left_button_up(cx, target, x, y);
+		AdvisorWindow::MOUSE_DOWN_SLOT => {
+			dispatch::on_left_click(cx, target, x, y);
 		}
-		AdvisorsForm::MOUSE_UP_SLOT => dispatch::right_up(cx, target, x as u32, y as u32),
-		AdvisorsForm::MOUSE_MOVE_SLOT => dispatch::mouse_move(cx, target, x as u32, y as u32),
+		AdvisorWindow::MOUSE_UP_SLOT => dispatch::on_right_click(cx, target, x as u32, y as u32),
+		AdvisorWindow::MOUSE_MOVE_SLOT => dispatch::on_mouse_move(cx, target, x as u32, y as u32),
 		_ => {}
 	}
 }
@@ -155,7 +155,7 @@ fn draw_tab(cx: &mut UiCx<'_>, id: WindowId, tab: i32, which: u32) {
 	);
 }
 
-impl AdvisorsForm {
+impl AdvisorWindow {
 	// A screen's slots that the form passes the mouse to.
 	pub const MOUSE_MOVE_SLOT: u32 = 0x6c;
 	pub const MOUSE_DOWN_SLOT: u32 = 0x74;
@@ -180,7 +180,7 @@ impl AdvisorsForm {
 		if let Some(s) = screen(cx, id)
 			&& form(cx, id).current != 6
 		{
-			dispatch::is_running_modal(cx, s);
+			dispatch::on_modal(cx, s);
 		}
 	}
 
@@ -189,7 +189,7 @@ impl AdvisorsForm {
 	/// be sent on to the main screen. Always 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, character: i32, key: i32) -> i32 {
 		if let Some(s) = screen(cx, id)
-			&& dispatch::key_down(cx, s, character as u32, key) != 0
+			&& dispatch::on_key_click(cx, s, character as u32, key) != 0
 		{
 			return 1;
 		}
@@ -198,14 +198,14 @@ impl AdvisorsForm {
 		const F7: i32 = 0x76;
 		const F11: i32 = 0x7a;
 		if key == 0xd || key == 0x1b {
-			play_sound_effect(&mut cx.rules(), 0x15);
-			dispatch::close(cx, id);
-			let gui = cx.ui.main_gui();
-			window_refresh(cx, gui);
+			play_civ_sound(&mut cx.rules(), 0x15);
+			dispatch::hide(cx, id);
+			let gui = cx.ui.game_interface();
+			window_redraw(cx, gui);
 			return 1;
 		}
 		if (F7..=F11).contains(&key) {
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 			form_mut(cx, id).key_after = key;
 			return 1;
 		}
@@ -216,10 +216,10 @@ impl AdvisorsForm {
 		if tab == form(cx, id).current {
 			return 1;
 		}
-		// F3, F4 and F5 call AdvisorsForm::can_close_shown; the others have it
+		// F3, F4 and F5 call AdvisorWindow::can_close_shown; the others have it
 		// inlined.
 		let may = if (2..=4).contains(&tab) {
-			AdvisorsForm::can_close_shown(cx, id)
+			AdvisorWindow::can_close_shown(cx, id)
 		} else {
 			leave_screen(cx, id)
 		};
@@ -228,8 +228,8 @@ impl AdvisorsForm {
 		}
 		form_mut(cx, id).current = tab;
 		if shown(cx, id) {
-			dispatch::refresh(cx, id);
-			AdvisorsForm::refresh_shown(cx, id);
+			dispatch::redraw(cx, id);
+			AdvisorWindow::refresh_shown(cx, id);
 		}
 		1
 	}
@@ -242,19 +242,19 @@ impl AdvisorsForm {
 		if tab != NO_TAB {
 			choose(cx, id, tab);
 		}
-		pass_mouse(cx, id, AdvisorsForm::MOUSE_DOWN_SLOT, y, x, y);
+		pass_mouse(cx, id, AdvisorWindow::MOUSE_DOWN_SLOT, y, x, y);
 	}
 
 	/// The mouse's move (slot 0x6c): the tab under it lit, and the move
 	/// passed on.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		AdvisorsForm::hover_tabs(cx, id, x, y);
-		pass_mouse(cx, id, AdvisorsForm::MOUSE_MOVE_SLOT, x, x, y);
+		AdvisorWindow::hover_tabs(cx, id, x, y);
+		pass_mouse(cx, id, AdvisorWindow::MOUSE_MOVE_SLOT, x, x, y);
 	}
 
 	/// The mouse's right release (slot 0x80), passed on.
 	pub fn right_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		pass_mouse(cx, id, AdvisorsForm::MOUSE_UP_SLOT, x, x, y);
+		pass_mouse(cx, id, AdvisorWindow::MOUSE_UP_SLOT, x, x, y);
 	}
 
 	/// The tab under the mouse lit with its tooltip, the last one put back.
@@ -301,9 +301,9 @@ impl AdvisorsForm {
 		let mut text = FixedString::<0x104>::new();
 		text.assign_truncated(&tip);
 		let font = font_get(cx, 0xc, 0);
-		let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+		let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 		surface.set_font(cx.es, font, None, None, None);
-		let width = Surface::text_width(cx, SurfaceAt::Form(id), Some(text.view()));
+		let width = Buffer::text_width(cx, SurfaceAt::Form(id), Some(text.view()));
 		form_mut(cx, id).tip.assign(text.view());
 		let mut rect = UiRect {
 			left: 0x42,
@@ -327,9 +327,9 @@ impl AdvisorsForm {
 		// a sound that nothing constructs or loads: its zeroed storage has no
 		// inner sound and no deferred flag, so whatever channel 0's state,
 		// the call does nothing and returns 0x14, which is dropped.
-		dispatch::close(cx, id);
-		let gui = cx.ui.main_gui();
-		window_refresh(cx, gui);
+		dispatch::hide(cx, id);
+		let gui = cx.ui.game_interface();
+		window_redraw(cx, gui);
 	}
 
 	/// Slot 0x64, for a screen that is shown.
@@ -338,7 +338,7 @@ impl AdvisorsForm {
 			&& shown(cx, s)
 		{
 			let s = shown_screen(cx, id);
-			dispatch::input_wheel(cx, s, a as i32, b as i32, d as i32);
+			dispatch::on_mouse_wheel(cx, s, a as i32, b as i32, d as i32);
 		}
 	}
 
@@ -347,8 +347,8 @@ impl AdvisorsForm {
 		if !shown(cx, id) || !leave_screen(cx, id) {
 			return;
 		}
-		dispatch::end_modal(cx, id);
-		window_close(cx, id);
+		dispatch::release_modal(cx, id);
+		window_hide(cx, id);
 	}
 
 	/// The advisor `which` chosen, and the form opened, run till it closes
@@ -364,10 +364,10 @@ impl AdvisorsForm {
 			return;
 		}
 		form_mut(cx, id).key_after = 0;
-		window_open(cx, id, 0);
+		window_show(cx, id, 0);
 		refresh_screen(cx, id);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		let key = form(cx, id).key_after;
 		if key != 0 {
 			civ3_window::post_key_down(key as u32);
@@ -375,17 +375,17 @@ impl AdvisorsForm {
 		}
 	}
 
-	/// `void paint()`, slot 0x58: the background of the screen, the
+	/// `void on_redraw()`, slot 0x58: the background of the screen, the
 	/// advisor's picture, the tabs and the screen.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		// One of the six, as nothing sets it to the others
-		// (AdvisorsForm::open_advisor's callers).
+		// (AdvisorWindow::open_advisor's callers).
 		let current = form(cx, id).current;
 		// The science advisor's background by the page it shows
 		// (science_advisor_page, the tech tree's era).
 		let background = if current == 5 {
-			let tree = cx.ui.tech_tree.id;
-			cx.ui.windows.part::<TechTree>(tree).era + 5
+			let tree = cx.ui.tech_chooser.id;
+			cx.ui.windows.part::<TechChooser>(tree).era + 5
 		} else {
 			current as u32
 		};
@@ -404,15 +404,19 @@ impl AdvisorsForm {
 			&& shown(cx, s)
 		{
 			let s = shown_screen(cx, id);
-			dispatch::refresh(cx, s);
+			dispatch::redraw(cx, s);
 		}
 	}
 
 	/// The form's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(ADVISORS_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(ADVISORS_PART_VTABLE),
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(ADVISOR_WINDOW_VTABLE);
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(ADVISOR_WINDOW_PART_VTABLE),
 			owner_window: Some(id),
 		};
 	}
@@ -421,8 +425,8 @@ impl AdvisorsForm {
 	/// close pictures, its dismiss button, its advisors' pictures and its
 	/// map; then nothing loaded and its screens.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
-		AdvisorsForm::set_class(cx, id);
+		GraphicWindow::construct(cx, id);
+		AdvisorWindow::set_class(cx, id);
 		let (before, dismiss, pictures) = {
 			let f = form(cx, id);
 			let before: Vec<_> = f
@@ -438,18 +442,18 @@ impl AdvisorsForm {
 		for sprite in before {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
-		Button::construct(cx, dismiss);
+		FlatButton::construct(cx, dismiss);
 		for sprite in pictures {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
-		MapView::construct(cx, id);
+		MiniMap::construct(cx, id);
 		let screens = [
 			Some(cx.ui.domestic_advisor.id),
 			Some(cx.ui.trade_advisor.id),
 			Some(cx.ui.military_advisor.id),
 			Some(cx.ui.foreign_advisor.id),
 			Some(cx.ui.culture_advisor.id),
-			Some(cx.ui.tech_tree.id),
+			Some(cx.ui.tech_chooser.id),
 		];
 		let f = form_mut(cx, id);
 		for k in 0..10 {
@@ -486,8 +490,8 @@ impl AdvisorsForm {
 	/// dismiss button, its close pictures, tabs and backgrounds), then the
 	/// form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		AdvisorsForm::set_class(cx, id);
-		MapView::destruct(cx, id);
+		AdvisorWindow::set_class(cx, id);
+		MiniMap::destruct(cx, id);
 		let (before, dismiss, pictures) = {
 			let f = form(cx, id);
 			let before: Vec<_> = f
@@ -503,17 +507,17 @@ impl AdvisorsForm {
 		for &sprite in pictures.iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		Button::destruct(cx, dismiss);
+		FlatButton::destruct(cx, dismiss);
 		for &sprite in before.iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		AdvisorsForm::destruct(cx, id);
+		AdvisorWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -521,7 +525,7 @@ impl AdvisorsForm {
 
 	/// `void delete_owned(uint32_t)`: the same through its surface's vtable.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		AdvisorsForm::delete_instance(cx, id, free);
+		AdvisorWindow::delete_instance(cx, id, free);
 	}
 }
 
@@ -532,7 +536,7 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: civ3_engine::flc::SpriteRef) {
 	cx.es.sprites[sprite] = lent;
 }
 
-impl MapViewTile {
+impl MiniMapTile {
 	/// A map view's tile record's destructor: its vector's storage freed
 	/// and its first, last and end cleared.
 	pub fn destruct(&mut self) {
@@ -540,19 +544,19 @@ impl MapViewTile {
 	}
 }
 
-impl MapView {
+impl MiniMap {
 	/// Its constructor (0x00577f80), of the view its holder holds: its four
 	/// surfaces made, no points and no tile records.
-	pub fn construct(cx: &mut UiCx<'_>, holder: MapViewHolder) {
-		let v = MapView::of(cx.ui, holder);
+	pub fn construct(cx: &mut UiCx<'_>, holder: MiniMapHolder) {
+		let v = MiniMap::of(cx.ui, holder);
 		let surfaces = [v.terrain.0, v.territory.0, v.shaded.0, v.drawn.0];
 		for surface in surfaces {
 			cx.engine(|calls, _| {
-				let made = Surface::new(calls);
-				civ3_engine::pcx::SurfaceOwner::es(calls).surfaces[surface] = made;
+				let made = Buffer::new(calls);
+				civ3_engine::pcx::BufferOwner::es(calls).surfaces[surface] = made;
 			});
 		}
-		let v = MapView::of_mut(cx.ui, holder);
+		let v = MiniMap::of_mut(cx.ui, holder);
 		v.tiles = None;
 		v.points = None;
 	}
@@ -560,8 +564,8 @@ impl MapView {
 	/// Its destructor (the advisors' form's at 0x41e0, the main screen's and
 	/// another's): its tile records' array, new[]'s, and its pixels' points
 	/// freed, then its four surfaces, the last first.
-	pub fn destruct(cx: &mut UiCx<'_>, holder: MapViewHolder) {
-		let v = MapView::of_mut(cx.ui, holder);
+	pub fn destruct(cx: &mut UiCx<'_>, holder: MiniMapHolder) {
+		let v = MiniMap::of_mut(cx.ui, holder);
 		if let Some(mut records) = v.tiles.take() {
 			for record in records.iter_mut().rev() {
 				record.destruct();

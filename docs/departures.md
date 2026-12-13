@@ -23,8 +23,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   same. Expanded saves begin with `CIVR` after decompression. The original
   game rejects both formats before it reads the expanded data. Ordinary
   rules and saves keep the original limit and file format.
-- **Invisible player names.** When a civilization's text colour (palette
-  entry `0x45`) matches the transparency key, use entry `0x44` for text.
+- **Invisible player names.** When the text contrast colour (palette
+  entry `0x45`) matches the transparency key, use the dark text colour
+  (entry `0x44`) for contrast.
 - **Diplomacy trade freeze:** A blocking map message (such as resistance ending
   after trading a city in diplomacy) shown while a queue drain mutes timers no
   longer hangs the game; its initial 1-second wait completes cleanly.
@@ -92,13 +93,13 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   whether moving the pointer to the map edge scrolls the view. Mouse wheel
   scrolling (including `Shift` + wheel) and all existing controls keep their
   original behaviour.
-- **City HUD labels near screen edges:** `MainScreen::draw_city_hud` draws
+- **City HUD labels near screen edges:** `Console::draw_city_hud` draws
   cities within a padded tile range around the viewport (including wrapped
   copies on wrapping maps) instead of culling strictly with `tile_on_screen`,
   so city name boxes and trade icons clip smoothly at screen edges rather than
   popping out while still visible.
 - **Stack-attack attacker animation:** While a battle is shown
-  (`Animator::battle_shown`), `MainScreen::unit_at` gives moving and fighting
+  (`ConsoleRender::battle_shown`), `Console::unit_at` gives moving and fighting
   units priority over both an idle `current_unit` earlier in the tile's stack
   and the `group_move` escort-hiding check (and `unit_draw` draws an actively
   fighting or moving group-move unit), so stack attacks show each attacker's
@@ -131,9 +132,9 @@ on the leftover value, the remaster uses a fixed deterministic value instead.
   and waste), and production order ID before the first `city_set_production`
   call (remaster: `-2`, so a `(0, -1)` call does not return early on stale
   `-1`).
-- **Newly spawned units:** Before `unit_init` calls `unit_set_state(0)`, the
-  original leaves `state` uninitialized. The remaster initializes it to `-1` so
-  `unit_set_state(0)` neither skips animation setup (on stale `0`) nor runs
+- **Newly spawned units:** Before `Unit::init` calls `Unit::set_orders(0)`, the
+  original leaves `orders` uninitialized. The remaster initializes it to `-1` so
+  `Unit::set_orders(0)` neither skips animation setup (on stale `0`) nor runs
   go-to cleanup (on stale `0x10`).
 - **Culturally linked random starts:** In single-player new games, the original
   checks neighbours' culture groups before `player_start` assigns their
@@ -150,10 +151,10 @@ on the leftover value, the remaster uses a fixed deterministic value instead.
 
 ### Map, saves, and replay
 
-- **Map region generation (`Map::make_regions`):** When an initial region
+- **Map region generation (`Civ3World::build_regions`):** When an initial region
   candidate has an off-map neighbour, the original leaves the chosen region ID
   uninitialized; the remaster picks no region.
-- **Map partial redraw bounds (`draw_changed`):** When redrawing a subset of
+- **Map partial redraw bounds (`update_fog_of_war`):** When redrawing a subset of
   changed tiles (with debug reveal-all off), the original unions their screen
   rectangles into an uninitialized stack rectangle; the remaster starts from an
   empty rectangle.
@@ -166,9 +167,9 @@ on the leftover value, the remaster uses a fixed deterministic value instead.
 - **Replay founded-city slots:** When the end-of-game replay grows its list of
   founded-city tile slots, the remaster fills new slots with `(-1, -1)` (free)
   instead of an uninitialized stack pair.
-- **Sentry animation after a shown battle:** When an attacker loses or breaks
-  off a battle against a sentry, the defender resets to idle instead of reading
-  an uninitialized next-animation value.
+- **Air superiority after a shown battle** — When an attacker loses or breaks
+  off a battle against a unit on air superiority, the defender keeps its orders
+  and returns to idle instead of reading an uninitialized next-animation value.
 
 ### Multiplayer
 

@@ -23,7 +23,7 @@ use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::save::TempFile;
 use civ3_game::scenario::Scenario;
 
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::image_strings::{
 	STR_MP_RULES_TEMP_NAME_TEXT, STR_MP_SAVE_TEMP_NAME_TEXT, STR_MP_SCENARIO_TMP,
 };
@@ -51,8 +51,8 @@ fn scenario_temp() -> &'static [u8] {
 	MP_SCENARIO_TEMP_NAME.get()
 }
 
-fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
-	cx.ui.windows.part_mut::<MpSession>(id)
+fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut NetSetupWindow {
+	cx.ui.windows.part_mut::<NetSetupWindow>(id)
 }
 
 /// The file at `name` compressed from `path` (decompressed first, as a
@@ -93,20 +93,20 @@ fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 }
 
 /// The log's line of a label in the session's black (the originals' ask of
-/// jgl's IsRGB565 before it answers 0: every surface is RGB555).
+/// `JGLSys::screen_mask` before it answers 0: every surface is RGB555).
 fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 	let text = label(cx, offset);
 	let s = session_mut(cx, id);
 	s.text.chars[0] = 0;
 	s.text.append(&text);
 	let line = s.text.view().to_vec();
-	MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
+	NetSetupWindow::add_chat(cx, id, &line, NetSetupWindow::LOG_BLACK);
 }
 
 /// The scenario loaded from `path` with the mask the originals give a
 /// network game's loads, which stays in the caller's frame.
 fn load_scenario(cx: &mut UiCx<'_>, path: &[u8], folder: Option<&[u8]>, mask: [u32; 5]) -> i32 {
-	Scenario::load(&mut cx.rules(), Some(path), folder, &mask, 0)
+	Scenario::load_custom(&mut cx.rules(), Some(path), folder, &mask, 0)
 }
 
 /// The file of `size` bytes read from `stream` into a buffer of its own;
@@ -117,7 +117,7 @@ fn read_all(stream: &mut CrtFile, size: u32) -> Vec<u8> {
 	data
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x00493300, mp_send_save_file) The saved game `path`, compressed into
 	/// iskeuvha.tmp, to the machine of record `to`, and this machine ready.
 	pub fn send_save_file(cx: &mut UiCx<'_>, id: WindowId, to: i32, path: &[u8]) {
@@ -167,7 +167,7 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	// Header padding and the trailing extra byte cleared, so that no unset
 	// byte goes out.
 	let mut message = RulesFileMessage::default();
-	message.defaults = i32::from(!Game::has_setup_kind(cx.gs, 2));
+	message.defaults = i32::from(!Game::is_mod(cx.gs, 2));
 	message.head.size = size.wrapping_add(RulesFileMessage::EXTRA);
 	message.head.kind = MessageKind::RulesFile as u32;
 	message.size = size;
@@ -180,7 +180,7 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	message_send(cx, to, &mut message.head, &body, GUARANTEED);
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x004935b0, mp_send_scenario_file) The scenario's file, compressed
 	/// into MPScenario.tmp, to the machine of record `to`, and this machine
 	/// ready.
@@ -227,7 +227,7 @@ impl MpSession {
 			session_mut(cx, id).custom_rules = 1;
 			return;
 		}
-		if !Game::has_setup_kind(cx.gs, 2) {
+		if !Game::is_mod(cx.gs, 2) {
 			return;
 		}
 		log_label(cx, id, labels::RECEIVING_DEFAULT_RULES);
@@ -245,7 +245,7 @@ impl MpSession {
 		if !write_file(scenario_temp(), data) {
 			return;
 		}
-		if cx.ui.windows.part::<MpSession>(id).custom_rules != 0 {
+		if cx.ui.windows.part::<NetSetupWindow>(id).custom_rules != 0 {
 			cx.gs.scenario.rules_file.assign_capped(rules_temp(), 0x104);
 		}
 		load_scenario(cx, scenario_temp(), Some(path), [!0; 5]);
@@ -254,7 +254,7 @@ impl MpSession {
 		line.assign_truncated(&label(cx, labels::SCENARIO));
 		line.append_truncated(STR_COLON_SPACE);
 		line.append_truncated(cx.gs.scenario.file.view());
-		MpSession::add_line(cx, id, &line.view().to_vec(), 0);
+		NetSetupWindow::add_chat(cx, id, &line.view().to_vec(), 0);
 		let s = session_mut(cx, id);
 		s.sends_scenario = 1;
 		s.from_save = 0;
@@ -267,17 +267,17 @@ impl MpSession {
 	/// cannot be made is not written, where the original writes through its
 	/// null stream.
 	pub fn receive_save_file(cx: &mut UiCx<'_>, id: WindowId, data: &[u8]) {
-		let had_no_setup = !Game::has_setup_kind(cx.gs, 2);
+		let had_no_setup = !Game::is_mod(cx.gs, 2);
 		let preferences = cx.gs.game.preferences;
 		let name = STR_MP_SAVE_TMP;
 		let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 		write_file(name, data);
-		MpSession::close_setup_pickers(cx, id);
+		NetSetupWindow::close_setup_pickers(cx, id);
 		let mut path = name.to_vec();
 		path.push(0);
 		crate::game::save::save_dialogs::load_game_dialog(cx, Some(&mut path));
 		session_mut(cx, id).redraw = 1;
-		let has_no_setup = !Game::has_setup_kind(cx.gs, 2);
+		let has_no_setup = !Game::is_mod(cx.gs, 2);
 		if had_no_setup && has_no_setup && !is_multiplayer_host(cx.gs) {
 			Scenario::load_default(&mut cx.rules(), false);
 		}
@@ -289,9 +289,9 @@ impl MpSession {
 	}
 }
 
-/// (0x0059aa50, scenario_file_is_tournament) Whether MPScenario.tmp's
-/// Adler-32 is one of five scenarios' [guess: the tournament's].
-pub fn scenario_file_is_tournament() -> bool {
+/// `Scenario::hasValidTournamentChecksum` (0x0059aa50) accepts the
+/// Adler-32 of any of the five tournament scenarios.
+pub fn has_valid_tournament_checksum() -> bool {
 	const CHUNK: u32 = 0x1000;
 	// The five scenarios' Adler-32s.
 	const KNOWN: [u32; 5] = [0x2e908e3a, 0x3c950bb0, 0xc2faa1a3, 0x974bfb87, 0x28ff4386];
@@ -340,5 +340,5 @@ pub fn scenario_load_temp(cx: &mut UiCx<'_>, path: Option<&[u8]>) {
 		Some(path) if path.first().is_some_and(|&b| b != 0) => path.to_vec(),
 		_ => cx.es.bic_in_tmp_name.get().to_vec(),
 	};
-	Scenario::load(&mut cx.rules(), Some(&from), None, &mask, 0);
+	Scenario::load_custom(&mut cx.rules(), Some(&from), None, &mask, 0);
 }

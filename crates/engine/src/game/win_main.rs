@@ -8,7 +8,7 @@
 pub mod unit_art {
 	use civ3_base::F32;
 
-	use crate::animation::{UnitArtPalettes, UnitArtSheets};
+	use crate::animation::{UnitArtInfoDisplays, UnitArtPalettes};
 
 	use crate::state::EngineState;
 
@@ -72,14 +72,11 @@ pub mod unit_art {
 		es.unit_art_mirror = [4, 3, 2, 1, 0, 7, 6, 5];
 	}
 
-	/// The palettes' list and the sheets' list [guess], where there are none
-	/// yet, and six empty sheets (0x00403730).
+	/// `CGameObj::init_class` (0x00403730) keeps existing lists and adds
+	/// six empty info display slots each time it runs.
 	pub fn init_lists(es: &mut EngineState) {
-		// Nothing reads these two.
-		es.unit_art_unread[0] = 30;
-		es.unit_art_unread[1] = 5;
-		// The palettes' list has room for 0xaf entries, and the sheets'
-		// starts empty.
+		es.unit_art_max_ramp = 30;
+		es.unit_art_ramp_increment = 5;
 		if es.unit_art_palettes.is_none() {
 			let mut list = UnitArtPalettes {
 				vtable: civ3_base::vtable!(UNIT_ART_PALETTES_VTABLE),
@@ -90,20 +87,18 @@ pub mod unit_art {
 			list.count = 0;
 			es.unit_art_palettes = Some(Box::new(list));
 		}
-		if es.unit_art_sheets.is_none() {
-			es.unit_art_sheets = Some(Box::new(UnitArtSheets {
-				vtable: civ3_base::vtable!(UNIT_ART_SHEETS_VTABLE),
+		if es.unit_art_info_displays.is_none() {
+			es.unit_art_info_displays = Some(Box::new(UnitArtInfoDisplays {
+				vtable: civ3_base::vtable!(UNIT_ART_INFO_DISPLAYS_VTABLE),
 				..Default::default()
 			}));
 		}
-		// Six empty sheets: the first three pushes inlined, the others the
-		// list's push.
-		let sheets = es
-			.unit_art_sheets
+		let displays = es
+			.unit_art_info_displays
 			.as_mut()
-			.expect("the sheets' list is made above");
+			.expect("the info display list is made above");
 		for _ in 0..6 {
-			sheets.push_dword(None);
+			displays.push(None);
 		}
 	}
 
@@ -113,8 +108,8 @@ pub mod unit_art {
 		let mut shade = vec![0u16; (DIM_TABLES * SHADE_TABLE_SIZE) as usize];
 		for t in 0..DIM_TABLES {
 			// Each step of 8 of a component scaled by (4 + t) / 8. The
-			// original asks jgl's IsRGB565 (slot 0xb4) for each index and
-			// value, which answers 0 (civ3_jgl::graphsy::is_rgb565).
+			// original asks `JGLSys::screen_mask` (slot 0xb4) for each index and
+			// value, which answers 0 (JglSystem::screen_mask).
 			let step = 0x400 + 0x100 * t;
 			let (mut r, mut rs) = (0u32, 0u32);
 			while r < 0x100 {
@@ -155,20 +150,25 @@ pub mod unit_art {
 			assert_eq!(es.unit_art_actions[8 * 9 + 5], 0);
 			assert_eq!(es.unit_art_actions[3 * 9], 4);
 			assert_eq!(es.unit_art_directions[7 * 9 + 6], 6);
-			assert_eq!(es.unit_art_unread, [30, 5]);
+			assert_eq!(es.unit_art_max_ramp, 30);
+			assert_eq!(es.unit_art_ramp_increment, 5);
 			let palettes = es.unit_art_palettes.as_ref().unwrap();
 			assert_eq!((palettes.capacity, palettes.count), (0xaf, 0));
-			let sheets = es.unit_art_sheets.as_ref().unwrap();
-			assert_eq!((sheets.capacity, sheets.count), (20, 6));
-			assert_eq!(sheets.vtable, civ3_base::vtable!(UNIT_ART_SHEETS_VTABLE));
+			let displays = es.unit_art_info_displays.as_ref().unwrap();
+			assert_eq!((displays.capacity, displays.count), (20, 6));
+			assert_eq!(displays.items(), &[None; 6]);
+			assert_eq!(
+				displays.vtable,
+				civ3_base::vtable!(UNIT_ART_INFO_DISPLAYS_VTABLE)
+			);
 			let shade = es.resource_shade.as_ref().unwrap();
 			assert_eq!(shade.len(), 4 * 0x8000);
 			// White at 4/8 and 7/8: each component 0x1f scaled down.
 			assert_eq!(shade[0x7fff], 0x3def);
 			assert_eq!(shade[3 * 0x8000 + 0x7fff], 0x6f7b);
-			// A second set-up keeps the lists it made and adds six sheets.
+			// A second set-up keeps the lists it made and adds six slots.
 			set_up(&mut es);
-			assert_eq!(es.unit_art_sheets.as_ref().unwrap().count, 12);
+			assert_eq!(es.unit_art_info_displays.as_ref().unwrap().count, 12);
 		}
 	}
 }

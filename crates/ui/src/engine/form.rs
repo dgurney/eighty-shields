@@ -1,19 +1,19 @@
-//! The engine's windows: `Window` (with its `WindowHooks` base), its list of
-//! child controls, and `Form` (`Window` + `Surface`), which the interface's
+//! The engine's windows: `Window` (with its `AutoSound` base), its list of
+//! child controls, and `GraphicWindow` (`Window` + `Buffer`), which the interface's
 //! controls and screens derive from.
 //!
 //! A window is an entry of the interface's window arena
 //! (`crate::windows::Windows`): its `Window` base, and its class with the
-//! class's data past the base (`Form` and what derives from it). Its
+//! class's data past the base (`GraphicWindow` and what derives from it). Its
 //! virtual slots are `crate::dispatch`'s functions.
 
 use civ3_base::{Fields, Vtable};
 use civ3_engine::arena::ArenaRef;
 use civ3_engine::audio::SoundRef;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::{Surface, SurfaceRef};
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::pcx::{Buffer, BufferRef};
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
 use crate::control_node::ControlNodeRef;
@@ -61,7 +61,7 @@ pub enum WindowCallback {}
 civ3_base::pointer_layout!(WindowCallback);
 
 /// The base UI window, 0x274 bytes (vtable window_vtable, 0x006713c8), with
-/// its `WindowHooks` base's fields first (window_hooks_vtable's slot 0 the
+/// its `AutoSound` base's fields first (auto_sound_vtable's slot 0 the
 /// scalar deleting destructor). Geometry in screen pixels.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
@@ -69,16 +69,16 @@ pub struct Window {
 	/// The original's vtable of the window's class, its identity: what its
 	/// constructors and destructors write.
 	pub vtable: Vtable,
-	/// 0x04
-	pub hook4: u32,
-	/// 0x08
-	pub hook8: u32,
+	/// 0x04, AutoSound::def_wave_on_move
+	pub move_hook: u32,
+	/// 0x08, AutoSound::def_wave_on_moving
+	pub moving_hook: u32,
 	/// 0x0c, the sound of its opening
 	#[hash(skip)]
-	pub opened_hook: Option<SoundRef>,
+	pub show_hook: Option<SoundRef>,
 	/// 0x10, of its closing
 	#[hash(skip)]
-	pub closed_hook: Option<SoundRef>,
+	pub hide_hook: Option<SoundRef>,
 	/// 0x14, the sounds played on its events
 	#[hash(skip)]
 	pub event_hooks: [Option<SoundRef>; 34],
@@ -86,12 +86,12 @@ pub struct Window {
 	pub flags: u32,
 	/// 0x0a0, Window::Style
 	pub style: u32,
-	/// 0x0a4, also used by hit testing
-	pub blit_alpha: u32,
-	/// 0x0a8, 0x0060297b
-	pub blit_filter: u32,
-	/// 0x0ac, 0x0060298c
-	pub blit_shade: u32,
+	/// 0x0a4, the destination lookup table, also used by hit testing
+	pub dest_table: u32,
+	/// 0x0a8, unsigned char* overload of draw_multi_table_dest (0x0060297b)
+	pub multi_table_dest_8: u32,
+	/// 0x0ac, unsigned short* overload of draw_multi_table_dest (0x0060298c)
+	pub multi_table_dest_16: u32,
 	/// 0x0b0
 	#[hash(skip)]
 	pub routing_root: Option<WindowId>,
@@ -99,10 +99,10 @@ pub struct Window {
 	pub routing_related: [u32; 2],
 	/// 0x0bc, hit targets for pointer events
 	#[hash(skip)]
-	pub regions: RegionMap,
+	pub regions: Spot,
 	/// 0x11c
 	#[hash(skip)]
-	pub frame_surfaces: [Option<SurfaceRef>; 4],
+	pub frame_surfaces: [Option<BufferRef>; 4],
 	/// 0x12c, moved with this window
 	#[hash(skip)]
 	pub companion: Option<WindowId>,
@@ -125,7 +125,7 @@ pub struct Window {
 	pub client_background_color: u32,
 	/// 0x164
 	#[hash(skip)]
-	pub title_font: Option<DrawingFontRef>,
+	pub title_font: Option<FontRef>,
 	/// 0x168
 	#[hash(skip)]
 	pub background_sprite: Option<SpriteRef>,
@@ -149,7 +149,7 @@ pub struct Window {
 	pub title_indent: i32,
 	/// 0x19c, 0x006081cf
 	#[hash(skip)]
-	pub client_background_surface: Option<SurfaceRef>,
+	pub client_background_surface: Option<BufferRef>,
 	/// 0x1a0, 0x00608309
 	pub center_client_background: u32,
 	/// 0x1a4
@@ -195,7 +195,7 @@ pub struct Window {
 	pub cursor_y: i32,
 	/// 0x214
 	#[hash(skip)]
-	pub cursor_214: Option<CursorHandle>,
+	pub cursor_handle: Option<CursorHandle>,
 	/// 0x218
 	pub system_cursor: u32,
 	/// 0x21c
@@ -213,17 +213,19 @@ pub struct Window {
 	/// 0x230, (width, height)
 	#[hash(skip)]
 	pub resize_callback: Option<WindowCallback>,
-	/// 0x234
-	pub unknown_234: u32,
+	/// 0x234, unused. The gap between resize and mouse move matches
+	/// the system-close event in `AutoSound`.
+	pub sys_close_callback: u32,
 	/// 0x238, (x, y)
 	#[hash(skip)]
-	pub unknown_238: Option<WindowCallback>,
-	/// 0x23c, cdecl callbacks called before the slots, each of its own type
-	/// by its event
+	pub mouse_move_callback: Option<WindowCallback>,
+	/// 0x23c, cdecl callbacks before dispatch. Left and right double clicks
+	/// come first, then click, down, and up for left, right, and keyboard.
 	#[hash(skip)]
 	pub input_callbacks: [Option<WindowCallback>; 11],
-	/// 0x268
-	pub unknown_268: u32,
+	/// 0x268, unused. Its position at the end of the client callbacks
+	/// matches the mouse-over event in `AutoSound`.
+	pub mouse_over_callback: u32,
 	/// 0x26c
 	#[hash(skip)]
 	pub scroll_v: Option<WindowId>,
@@ -236,19 +238,19 @@ impl Default for Window {
 	fn default() -> Self {
 		Self {
 			vtable: Vtable::NONE,
-			hook4: 0,
-			hook8: 0,
-			opened_hook: None,
-			closed_hook: None,
+			move_hook: 0,
+			moving_hook: 0,
+			show_hook: None,
+			hide_hook: None,
 			event_hooks: [None; 34],
 			flags: 0,
 			style: 0,
-			blit_alpha: 0,
-			blit_filter: 0,
-			blit_shade: 0,
+			dest_table: 0,
+			multi_table_dest_8: 0,
+			multi_table_dest_16: 0,
 			routing_root: None,
 			routing_related: [0; 2],
-			regions: RegionMap::default(),
+			regions: Spot::default(),
 			frame_surfaces: [None; 4],
 			companion: None,
 			parent: None,
@@ -289,7 +291,7 @@ impl Default for Window {
 			cursor_image: None,
 			cursor_x: 0,
 			cursor_y: 0,
-			cursor_214: None,
+			cursor_handle: None,
 			system_cursor: 0,
 			layout_state: 0,
 			state: 0,
@@ -297,10 +299,10 @@ impl Default for Window {
 			descendant_capacity: 0,
 			descendant_count: 0,
 			resize_callback: None,
-			unknown_234: 0,
-			unknown_238: None,
+			sys_close_callback: 0,
+			mouse_move_callback: None,
 			input_callbacks: [None; 11],
-			unknown_268: 0,
+			mouse_over_callback: 0,
 			scroll_v: None,
 			scroll_h: None,
 		}
@@ -310,9 +312,14 @@ impl Default for Window {
 impl Window {
 	pub const SIZE: u32 = 0x274;
 
+	pub const ARROW_CURSOR: i32 = 0x7f00;
+	pub const HAND_CURSOR: i32 = 0x7f89;
+
 	// Window::Style
 	pub const OPEN_STYLE: u32 = 0x1;
 	pub const CHILD: u32 = 0x2;
+	/// Draw above the other children and inherit the parent's clip.
+	pub const OVER_SIBLINGS: u32 = 0x20;
 	pub const MADE: u32 = 0x4;
 	pub const KEEPS_HOVER: u32 = 0x2;
 	// Window::State
@@ -345,20 +352,20 @@ pub mod slot {
 }
 
 /// A surface as the window code passes one: one of the engine's (its
-/// arena's), or a form's own, the `Surface` base of the form's part.
+/// arena's), or a form's own, the `Buffer` base of the form's part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceAt {
-	Engine(SurfaceRef),
+	Engine(BufferRef),
 	Form(WindowId),
 }
 civ3_base::pointer_layout!(SurfaceAt);
 
 impl SurfaceAt {
 	/// The surface itself, which a form keeps in its part.
-	pub fn get<'a>(self, cx: &'a mut UiCx<'_>) -> &'a mut Surface {
+	pub fn get<'a>(self, cx: &'a mut UiCx<'_>) -> &'a mut Buffer {
 		match self {
 			SurfaceAt::Engine(surface) => &mut cx.es.surfaces[surface],
-			SurfaceAt::Form(form) => &mut cx.ui.windows.part_mut::<Form>(form).surface,
+			SurfaceAt::Form(form) => &mut cx.ui.windows.part_mut::<GraphicWindow>(form).surface,
 		}
 	}
 }
@@ -368,7 +375,7 @@ impl SurfaceAt {
 /// the loop where it answers 0.
 #[derive(Clone, Copy, Debug)]
 pub enum ModalPoll {
-	DiplomacyFormIdle,
+	DiplomacyModalCallback,
 	PlayerSetupAnimate,
 	/// A test's own poll.
 	#[cfg(test)]
@@ -380,7 +387,7 @@ impl ModalPoll {
 	pub const fn address(self) -> u32 {
 		use civ3_base::symbols::functions;
 		match self {
-			ModalPoll::DiplomacyFormIdle => functions::DIPLOMACY_FORM_IDLE,
+			ModalPoll::DiplomacyModalCallback => functions::DIPLOMACY_MODAL_CALLBACK,
 			ModalPoll::PlayerSetupAnimate => functions::PLAYER_SETUP_ANIMATE,
 			#[cfg(test)]
 			ModalPoll::Test(_) => 0,
@@ -389,8 +396,8 @@ impl ModalPoll {
 
 	pub fn call(self, cx: &mut UiCx<'_>) -> u32 {
 		match self {
-			ModalPoll::DiplomacyFormIdle => {
-				crate::diplomacy::diplomacy_window::diplomacy_form_idle(cx)
+			ModalPoll::DiplomacyModalCallback => {
+				crate::diplomacy::diplomacy_window::diplomacy_modal_callback(cx)
 			}
 			ModalPoll::PlayerSetupAnimate => crate::screens::player_setup::player_setup_animate(cx),
 			#[cfg(test)]
@@ -440,23 +447,23 @@ pub enum DrawHook {}
 civ3_base::pointer_layout!(DrawHook);
 
 /// The part of a form past its `Window` base (constructor 0x00601e20, 0x574
-/// bytes with the base; vtables form_vtable, 0x00671218, and its surface's
-/// form_surface_vtable, 0x00671200): its `Surface` base, whose class field
+/// bytes with the base; vtables graphic_window_vtable, 0x00671218, and its surface's
+/// graphic_window_surface_vtable, 0x00671200): its `Buffer` base, whose class field
 /// holds the surface's vtable and the form as the surface's owner window,
 /// and the form's own fields.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct Form {
+pub struct GraphicWindow {
 	/// 0x274
 	#[layout(offset = 0x274)]
 	#[hash(skip)]
-	pub surface: Surface,
+	pub surface: Buffer,
 	/// 0x52c, the corners, edges and caption controls
 	#[hash(skip)]
 	pub frame_sprites: [Option<SpriteRef>; 15],
 	/// 0x568
 	#[hash(skip)]
-	pub background_surface: Option<SurfaceRef>,
+	pub background_surface: Option<BufferRef>,
 	/// 0x56c, cdecl
 	#[hash(skip)]
 	pub background_hook: Option<BackgroundHook>,
@@ -465,12 +472,12 @@ pub struct Form {
 	pub draw_hook: Option<DrawHook>,
 }
 
-impl Form {
+impl GraphicWindow {
 	pub const SIZE: u32 = 0x574;
 }
 
-impl WindowClass for Form {
-	const CLASS: ClassId = ClassId::Form;
+impl WindowClass for GraphicWindow {
+	const CLASS: ClassId = ClassId::GraphicWindow;
 	fn zeroed(_: &mut Windows, _: &mut EngineState) -> Self {
 		Self::default()
 	}

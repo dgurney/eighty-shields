@@ -10,21 +10,21 @@ use civ3_base::{Vtable, original_offset, vtable};
 use civ3_engine::state::EngineState;
 
 use super::*;
-use crate::city::{City, CityPopulation};
+use crate::city::{City, PopulationData};
 use crate::engine::dataio::{BlockBound, DataIOBase};
 use crate::game_statics::{self, remark_parse_command_line};
-use crate::id_list::IdList;
 use crate::list_classes::PLAYER_HASH_VTABLE;
 use crate::map::tile::{tile_record_size, tile_write};
 use crate::map::{Tile, TileRef};
 use crate::net::net_queue::NetQueue;
 use crate::palace::Palace;
-use crate::player::Player;
-use crate::player::{Culture, Espionage, PlayerHash, Ring};
+use crate::player::Leader;
+use crate::player::{Culture, Espionage, PlayerHash, TechQueue};
 use crate::state::GameState;
 use crate::testing::Headless;
 use crate::tile::MapBuilding;
-use crate::unit::{Unit, UnitEscorters};
+use crate::trash_array::TrashArray;
+use crate::unit::{IdList, Unit};
 
 fn vt(v: Vtable) -> u32 {
 	v.address()
@@ -77,20 +77,20 @@ fn tile_line(out: &mut String, gs: &GameState, name: &str, tile: TileRef) {
 		t.rivers,
 		t.territory,
 		t.resource,
-		t.unit,
-		t.art,
+		t.stack_index,
+		t.art_vert,
 		t.old_flags,
-		t.barbarian_tribe,
-		t.city,
-		t.building,
-		t.landmass,
+		t.barbarian_camp_id,
+		t.city_index,
+		t.satellite_index,
+		t.continent,
 		t.version,
 		t.victory_location,
-		t.unknown_24,
+		t.ruins,
 		t.flags[0],
 		t.flags[1],
 		t.flags[2],
-		t.unknown_34,
+		t.volcano_state,
 		t.shake
 	)
 	.unwrap();
@@ -120,7 +120,7 @@ fn tile_line(out: &mut String, gs: &GameState, name: &str, tile: TileRef) {
 	);
 }
 
-fn list_line<H: crate::id_list::ListItem>(out: &mut String, name: &str, l: &IdList<H>) {
+fn list_line<H: crate::trash_array::ListItem>(out: &mut String, name: &str, l: &TrashArray<H>) {
 	writeln!(
 		out,
 		"{name}={:08x} {} {} {} {} {}",
@@ -257,32 +257,31 @@ fn object_lifetimes_match_expected() {
 		ui: &mut ui,
 	};
 	for w in [7u32, 6, 5, 4, 3, 11, 2, 16, 1, 8, 9] {
-		Tile::add_improvement(cx, t, w);
+		Tile::add_overlay(cx, t, w);
 		let tile = &cx.gs.tiles[t];
 		writeln!(
 			out,
 			"add{w}={:08x},{:08x},{:08x} bt{} u24{}",
-			tile.flags[0], tile.flags[1], tile.flags[2], tile.barbarian_tribe, tile.unknown_24
+			tile.flags[0], tile.flags[1], tile.flags[2], tile.barbarian_camp_id, tile.ruins
 		)
 		.unwrap();
 	}
 	write!(out, "has=").unwrap();
 	for w in 0..19 {
-		write!(
-			out,
-			"{}",
-			u8::from(cx.gs.tiles[t].has_improvement(cx.gs, w))
-		)
-		.unwrap();
+		write!(out, "{}", u8::from(cx.gs.tiles[t].has_overlay(cx.gs, w))).unwrap();
 	}
 	writeln!(out).unwrap();
 	for w in [7u32, 2, 11, 0] {
-		Tile::remove_improvement(cx, t, w);
+		Tile::remove_overlay(cx, t, w);
 		let tile = &cx.gs.tiles[t];
 		writeln!(
 			out,
 			"remove{w}={:08x},{:08x},{:08x} bt{} b{}",
-			tile.flags[0], tile.flags[1], tile.flags[2], tile.barbarian_tribe, tile.building
+			tile.flags[0],
+			tile.flags[1],
+			tile.flags[2],
+			tile.barbarian_camp_id,
+			tile.satellite_index
 		)
 		.unwrap();
 	}
@@ -295,7 +294,7 @@ fn object_lifetimes_match_expected() {
 		Tile::HILLS,
 		Tile::ANY,
 	] {
-		Tile::set_terrain_at(cx, t, r#type, -1, -1);
+		Tile::change_terrain(cx, t, r#type, -1, -1);
 		let tile = &cx.gs.tiles[t];
 		writeln!(
 			out,
@@ -338,9 +337,9 @@ fn object_lifetimes_match_expected() {
 		for old in [0xE1F5_BF12u32, 0x0000_B000, 0x0000_A000, 0x0000_9000] {
 			let tile = &mut cx.gs.tiles[t];
 			tile.version = 3;
-			tile.unknown_34 = 9;
+			tile.volcano_state = 9;
 			tile.old_flags = old;
-			Tile::upgrade(cx, t, old_format);
+			Tile::convert_old_bit_data(cx, t, old_format);
 			let tile = &cx.gs.tiles[t];
 			writeln!(
 				out,
@@ -350,7 +349,7 @@ fn object_lifetimes_match_expected() {
 				tile.flags[1],
 				tile.flags[2],
 				tile.version,
-				tile.unknown_34
+				tile.volcano_state
 			)
 			.unwrap();
 		}
@@ -425,7 +424,7 @@ fn object_lifetimes_match_expected() {
 		z.tile,
 		z.tip.data()[0],
 		z.mood,
-		z.unknown_12c,
+		z.head_variant,
 		z.race_turn,
 		z.city_id,
 		z.index,
@@ -443,13 +442,13 @@ fn object_lifetimes_match_expected() {
 		bound(place_of(c), original_offset!(Citizen, "owner_turn")),
 	);
 	let city = gs.cities.insert(City::default());
-	gs.cities[city].population = CityPopulation::new();
+	gs.cities[city].population = PopulationData::new();
 	let pop = &gs.cities[city].population;
 	writeln!(out, "population={} {}", pop.specialists, pop.size).unwrap();
 	let pop_place = member_place(place_of(city), original_offset!(City, "population"));
 	let (first, last) = (
-		bound(pop_place, original_offset!(CityPopulation, "specialists")),
-		bound(pop_place, original_offset!(CityPopulation, "size")),
+		bound(pop_place, original_offset!(PopulationData, "specialists")),
+		bound(pop_place, original_offset!(PopulationData, "size")),
 	);
 	io(&mut out, "population", &pop.io, first, last);
 	gs.cities[city].population.specialists = 2;
@@ -457,11 +456,11 @@ fn object_lifetimes_match_expected() {
 	writeln!(
 		out,
 		"population.record_size={}",
-		CityPopulation::record_size(gs, city)
+		PopulationData::record_size(gs, city)
 	)
 	.unwrap();
 	let mut pop_record = [0u8; 0x20];
-	let n = CityPopulation::write(gs, city, &mut pop_record);
+	let n = PopulationData::write(gs, city, &mut pop_record);
 	bytes(&mut out, "population_write", &pop_record[..n as usize]);
 	io(
 		&mut out,
@@ -472,7 +471,7 @@ fn object_lifetimes_match_expected() {
 	);
 	gs.scenario.building_count = 3;
 	let buildings_place = member_place(place_of(city), original_offset!(City, "buildings"));
-	gs.cities[city].buildings = crate::city::CityBuildings::new(gs, buildings_place);
+	gs.cities[city].buildings = crate::city::BuildingInfo::new(gs, buildings_place);
 	let b = &gs.cities[city].buildings;
 	write!(out, "buildings={}", b.count).unwrap();
 	for e in b.entries.as_deref().unwrap() {
@@ -481,13 +480,13 @@ fn object_lifetimes_match_expected() {
 	writeln!(out).unwrap();
 	let count = bound(
 		buildings_place,
-		original_offset!(crate::city::CityBuildings, "count"),
+		original_offset!(crate::city::BuildingInfo, "count"),
 	);
 	io(&mut out, "buildings", &b.io, count, count);
 	writeln!(
 		out,
 		"buildings.record_size={}",
-		crate::city::CityBuildings::record_size(gs, city)
+		crate::city::BuildingInfo::record_size(gs, city)
 	)
 	.unwrap();
 	let b = &mut gs.cities[city].buildings;
@@ -501,26 +500,26 @@ fn object_lifetimes_match_expected() {
 	.unwrap();
 	gs.scenario.building_count = 0;
 
-	// A unit's escorters.
+	// A unit's protectors.
 	let unit = gs.units.insert(Unit::default());
-	gs.units[unit].escorters = UnitEscorters::new();
-	fn escorter_line(out: &mut String, e: &UnitEscorters, name: &str) {
-		write!(out, "{name}={} {} [", e.unknown_1c, e.count).unwrap();
+	gs.units[unit].protectors = IdList::new();
+	fn protector_line(out: &mut String, e: &IdList, name: &str) {
+		write!(out, "{name}={} {} [", e.list_header, e.count).unwrap();
 		for id in e.ids.items() {
 			write!(out, "{id},").unwrap();
 		}
-		writeln!(out, "] any{}", u8::from(e.any())).unwrap();
+		writeln!(out, "] any{}", u8::from(e.any_valid())).unwrap();
 	}
-	escorter_line(&mut out, &gs.units[unit].escorters, "escorters");
+	protector_line(&mut out, &gs.units[unit].protectors, "protectors");
 	io(
 		&mut out,
-		"escorters",
-		&gs.units[unit].escorters.io,
+		"protectors",
+		&gs.units[unit].protectors.io,
 		None,
 		None,
 	);
-	let e = &mut gs.units[unit].escorters;
-	let added = (e.add(5), e.add(7), e.add(5));
+	let e = &mut gs.units[unit].protectors;
+	let added = (e.add_id(5), e.add_id(7), e.add_id(5));
 	writeln!(
 		out,
 		"add={} {} {}",
@@ -529,31 +528,31 @@ fn object_lifetimes_match_expected() {
 		u8::from(added.2)
 	)
 	.unwrap();
-	escorter_line(&mut out, &gs.units[unit].escorters, "escorters_added");
+	protector_line(&mut out, &gs.units[unit].protectors, "protectors_added");
 	for id in 100..110 {
-		gs.units[unit].escorters.add(id);
+		gs.units[unit].protectors.add_id(id);
 	}
-	escorter_line(&mut out, &gs.units[unit].escorters, "escorters_grown");
-	let e = &mut gs.units[unit].escorters;
+	protector_line(&mut out, &gs.units[unit].protectors, "protectors_grown");
+	let e = &mut gs.units[unit].protectors;
 	let mut cursor = 0;
 	write!(out, "next=").unwrap();
-	let mut id = e.next(&mut cursor, true);
+	let mut id = e.next_id(&mut cursor, true);
 	while id != -1 {
 		write!(out, "{id}@{cursor},").unwrap();
-		id = e.next(&mut cursor, false);
+		id = e.next_id(&mut cursor, false);
 	}
 	writeln!(out, " end@{cursor}").unwrap();
 	writeln!(
 		out,
-		"escorters.record_size={}",
-		UnitEscorters::record_size(gs, unit)
+		"protectors.record_size={}",
+		IdList::record_size(gs, unit)
 	)
 	.unwrap();
 	let mut e_record = [0u8; 0x80];
-	let n = UnitEscorters::write(gs, unit, &mut e_record);
-	bytes(&mut out, "escorters_write", &e_record[..n as usize]);
-	gs.units[unit].escorters.reset();
-	escorter_line(&mut out, &gs.units[unit].escorters, "escorters_reset");
+	let n = IdList::write(gs, unit, &mut e_record);
+	bytes(&mut out, "protectors_write", &e_record[..n as usize]);
+	gs.units[unit].protectors.clear_all();
+	protector_line(&mut out, &gs.units[unit].protectors, "protectors_reset");
 
 	// A player's records and arrays.
 	let place = frame_place();
@@ -584,7 +583,7 @@ fn object_lifetimes_match_expected() {
 			bound(place, original_offset!(Espionage, "cost")),
 		);
 	}
-	let ring = Ring::new();
+	let ring = TechQueue::new();
 	writeln!(
 		out,
 		"ring={:08x} {} {} {}",
@@ -622,7 +621,7 @@ fn object_lifetimes_match_expected() {
 	gs.scenario.unit_type_count = 3;
 	gs.scenario.rules.spaceship_part_count = 2;
 	gs.scenario.resource_count = 1;
-	Player::allocate_arrays(gs, 2);
+	Leader::allocate_arrays(gs, 2);
 	let p = &gs.players[2];
 	writeln!(
 		out,
@@ -632,19 +631,19 @@ fn object_lifetimes_match_expected() {
 		p.small_wonder_cities.as_ref().unwrap()[1],
 		p.unit_type_counts.as_ref().unwrap()[2],
 		p.spaceship_parts.as_ref().unwrap()[1],
-		p.unknown_1614.as_ref().unwrap()[2],
-		p.unknown_1614.as_ref().unwrap()[95]
+		p.resource_trades.as_ref().unwrap()[2],
+		p.resource_trades.as_ref().unwrap()[95]
 	)
 	.unwrap();
-	bytes(&mut out, "trades", p.unknown_1614.as_ref().unwrap());
-	Player::clear_arrays(gs, 2);
+	bytes(&mut out, "trades", p.resource_trades.as_ref().unwrap());
+	Leader::clear_arrays(gs, 2);
 	let p = &mut gs.players[2];
 	writeln!(
 		out,
 		"cleared={} {} {} {}",
 		p.small_wonder_cities.as_ref().unwrap()[0],
 		p.small_wonder_cities.as_ref().unwrap()[1],
-		p.unknown_1614.as_ref().unwrap()[2],
+		p.resource_trades.as_ref().unwrap()[2],
 		p.spare_resources.as_ref().unwrap()[0]
 	)
 	.unwrap();
@@ -653,7 +652,7 @@ fn object_lifetimes_match_expected() {
 		out,
 		"landmass={} {}",
 		p.landmass_count,
-		u8::from(p.unknown_1608.is_some())
+		u8::from(p.target_city_by_landmass.is_some())
 	)
 	.unwrap();
 	p.free_arrays();
@@ -668,8 +667,8 @@ fn object_lifetimes_match_expected() {
 	.unwrap();
 
 	// The network queue.
-	gs.mp_object.queue = NetQueue::new();
-	io(&mut out, "queue", &gs.mp_object.queue.io, None, None);
+	gs.mp_peer.queue = NetQueue::new();
+	io(&mut out, "queue", &gs.mp_peer.queue.io, None, None);
 	for (due, time, kind, from) in [
 		(5, 10, 0x0e, 1),
 		(3, 4, 0x11, 2),
@@ -680,13 +679,13 @@ fn object_lifetimes_match_expected() {
 		(5, 10, 0x0e, 3),
 		(2, 50, 0x16, 1),
 	] {
-		gs.mp_object.queue.add(message(due, time, kind, from));
-		queue_line(&mut out, &gs.mp_object.queue);
+		gs.mp_peer.queue.add(message(due, time, kind, from));
+		queue_line(&mut out, &gs.mp_peer.queue);
 	}
-	gs.mp_object.step = 2;
-	writeln!(out, "queue.record_size={}", NetQueue::record_size(gs)).unwrap();
+	gs.mp_peer.turn_slice = 2;
+	writeln!(out, "queue.record_size={}", NetQueue::total_data_size(gs)).unwrap();
 	let mut q_record = [0u8; 0x200];
-	let n = NetQueue::write(gs, &mut q_record);
+	let n = NetQueue::write_data(gs, &mut q_record);
 	writeln!(
 		out,
 		"queue_write={n} count{}",
@@ -697,10 +696,10 @@ fn object_lifetimes_match_expected() {
 		m.as_ref()
 			.map_or(0, |m| u32::from_le_bytes(m[at..at + 4].try_into().unwrap()))
 	};
-	let taken = gs.mp_object.queue.take(3);
+	let taken = gs.mp_peer.queue.get(3);
 	writeln!(out, "take3={}", field(&taken, 0x28)).unwrap();
-	queue_line(&mut out, &gs.mp_object.queue);
-	let taken = gs.mp_object.queue.take(5);
+	queue_line(&mut out, &gs.mp_peer.queue);
+	let taken = gs.mp_peer.queue.get(5);
 	writeln!(
 		out,
 		"take5={} {} {}",
@@ -709,9 +708,9 @@ fn object_lifetimes_match_expected() {
 		field(&taken, 0x04)
 	)
 	.unwrap();
-	queue_line(&mut out, &gs.mp_object.queue);
+	queue_line(&mut out, &gs.mp_peer.queue);
 	let mut r = NetQueue::new();
-	writeln!(out, "read_bytes={}", r.read_bytes(&q_record)).unwrap();
+	writeln!(out, "read_bytes={}", r.read_data(&q_record)).unwrap();
 	queue_line(&mut out, &r);
 
 	// The remarks' switches.
@@ -765,7 +764,7 @@ fn deleting_destructors_free_their_objects() {
 		assert!(!cx.gs.tiles.contains(t));
 	}
 
-	let mut h = crate::score::History::new();
+	let mut h = crate::score::Histograph::new();
 	h.destruct();
 	assert_eq!(h.io.vtable, vtable!(DATAIO_VTABLE));
 }
@@ -795,7 +794,7 @@ fn overruns_take_the_sensible_reading() {
 	gs.scenario.resource_count = 7;
 	gs.players[2].building_counts = Some(vec![5; 2]);
 	gs.players[2].small_wonder_cities = Some(vec![5; 3]);
-	Player::clear_arrays(gs, 2);
+	Leader::clear_arrays(gs, 2);
 	assert_eq!(gs.players[2].building_counts.as_deref(), Some(&[0, 0][..]));
 	assert_eq!(
 		gs.players[2].small_wonder_cities.as_deref(),
@@ -804,10 +803,10 @@ fn overruns_take_the_sensible_reading() {
 	// A landmass count below 0: no arrays.
 	gs.players[2].allocate_landmass_arrays(-1);
 	assert_eq!(gs.players[2].landmass_count, -1);
-	assert!(gs.players[2].unknown_1608.is_none());
+	assert!(gs.players[2].target_city_by_landmass.is_none());
 
 	// A city's buildings whose bytes wrap at 32 bits: no entries.
-	let mut b = crate::city::CityBuildings::default();
+	let mut b = crate::city::BuildingInfo::default();
 	b.resize(0x1555_5556);
 	assert_eq!((b.count, b.entries.is_none()), (0x1555_5556, true));
 	b.resize(i32::MIN);
@@ -825,9 +824,9 @@ fn overruns_take_the_sensible_reading() {
 	gs.tiles[t].flags[Tile::OVERLAYS] = Tile::ROAD;
 	gs.tiles[t].territory = 40;
 	gs.players[3].at_war = [1; 32];
-	assert!(gs.tiles[t].has_road_for(gs, 3));
+	assert!(gs.tiles[t].is_trade_road(gs, 3));
 	gs.tiles[t].territory = 4;
-	assert!(!gs.tiles[t].has_road_for(gs, 3));
+	assert!(!gs.tiles[t].is_trade_road(gs, 3));
 
 	// A city's tile in a scenario without TFRM records: its road wants no
 	// tech. Its landmass past its owner's array, and an owner past the
@@ -837,26 +836,26 @@ fn overruns_take_the_sensible_reading() {
 	gs.cities[city].owner = 1;
 	let deferred = &mut gs.deferred_deletions;
 	gs.city_list.put(deferred, 0, city);
-	gs.tiles[t].city = 0;
+	gs.tiles[t].city_index = 0;
 	assert!(gs.tiles[t].has_road(gs, 0));
-	gs.tiles[t].landmass = 5;
-	gs.players[1].unknown_1608 = Some(vec![0; 2]);
-	assert!(!gs.tiles[t].is_landmass_city(gs, 1));
-	assert!(!gs.tiles[t].is_landmass_city(gs, 40));
-	gs.tiles[t].landmass = 1;
-	assert!(gs.tiles[t].is_landmass_city(gs, 1));
+	gs.tiles[t].continent = 5;
+	gs.players[1].target_city_by_landmass = Some(vec![0; 2]);
+	assert!(!gs.tiles[t].is_offensive_target(gs, 1));
+	assert!(!gs.tiles[t].is_offensive_target(gs, 40));
+	gs.tiles[t].continent = 1;
+	assert!(gs.tiles[t].is_offensive_target(gs, 1));
 
 	// The network queue: a message shorter than its head is held with zeros
 	// past its bytes, a save of a message whose head's size is more than its
 	// bytes writes zeros past them, and a read stops at a message past the
 	// save's end or shorter than its head, its node linked without one.
-	gs.mp_object.queue = NetQueue::new();
-	gs.mp_object.queue.add(vec![0x10, 0, 0, 0, 0x2e, 0, 0, 0]);
+	gs.mp_peer.queue = NetQueue::new();
+	gs.mp_peer.queue.add(vec![0x10, 0, 0, 0, 0x2e, 0, 0, 0]);
 	let mut long = message(9, 1, 0x2e, 2);
 	long[0] = 0x40;
-	gs.mp_object.queue.add(long);
+	gs.mp_peer.queue.add(long);
 	let mut saved = [0xffu8; 0x100];
-	let n = NetQueue::write(gs, &mut saved);
+	let n = NetQueue::write_data(gs, &mut saved);
 	// The short one first (its step 0), its head's 0x10 bytes of which it
 	// holds 8; then the long one's 0x40, of which it holds 0x30.
 	assert_eq!(n, 4 + 0x10 + 0x40);
@@ -871,14 +870,14 @@ fn overruns_take_the_sensible_reading() {
 	cut.extend(message(5, 1, 0x0e, 1));
 	cut.extend(&message(6, 1, 0x0e, 1)[..0x20]);
 	let mut q = NetQueue::new();
-	assert_eq!(q.read_bytes(&cut), 4 + 0x30);
+	assert_eq!(q.read_data(&cut), 4 + 0x30);
 	let first = q.head.unwrap();
 	let second = q.nodes[first].next.unwrap();
 	assert!(q.nodes[second].message.is_none());
 	let mut short = vec![1, 0, 0, 0];
 	short.extend([0x10, 0, 0, 0, 0x2e, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 	let mut q = NetQueue::new();
-	assert_eq!(q.read_bytes(&short), 4);
+	assert_eq!(q.read_data(&short), 4);
 	assert!(q.nodes[q.head.unwrap()].message.is_none());
 	// A message tied with the first by its step, time and kind, both of
 	// senders of 11 or more: first.

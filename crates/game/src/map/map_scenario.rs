@@ -15,16 +15,16 @@
 use civ3_base::FixedString;
 use civ3_window::input;
 
-use crate::biq::civilization::Civilization;
-use crate::biq::map_objects::StartLocation;
+use crate::biq::civilization::GameRace;
+use crate::biq::map_objects::StartLocationInfo;
 use crate::city::City;
-use crate::map::{Map, Tile, TileRef};
+use crate::map::{Civ3World, Tile, TileRef};
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
-use crate::replay::Replay;
+use crate::path_manager::PathManager;
+use crate::player::Leader;
+use crate::replay::ReplaySystem;
 use crate::scenario::Scenario;
 use crate::state::{Cx, GameState, find_city, player, player_mut, scenario};
-use crate::trade_net::TradeNet;
 
 const STR_PLACE_VICTORY_POINT: &[u8] = b"\tPlace victory point location...\n";
 const STR_PLACING_CITIES: &[u8] = b"Placing cities...\n";
@@ -54,7 +54,7 @@ const COLONY_OVERLAYS: u32 = Tile::AIRFIELD | Tile::RADAR | Tile::OUTPOST;
 const NO_TRIBE: i32 = 0x4b;
 /// The replay's entry of the scenario's things placed.
 const REPLAY_SCENARIO_PLACED: u8 = 0xf;
-const PLAYER_COUNT_MAX: i32 = Player::COUNT as i32;
+const PLAYER_COUNT_MAX: i32 = Leader::COUNT as i32;
 
 /// The slot of a player's record's owner: the LEAD record's index, one past
 /// the barbarians, as the original's `owner >= 0 ? owner + 1: owner`.
@@ -70,24 +70,24 @@ fn live(gs: &GameState, slot: i32) -> bool {
 		return false;
 	}
 	let id = player(gs, slot as u32).id as u32;
-	gs.game.player_bits & 1u32 << (id & 31) != 0
+	gs.game.active_players & 1u32 << (id & 31) != 0
 }
 
 /// A RACE record by its index: none past the scenario's, which the original
 /// reads past its records for.
-fn civilization_at(gs: &GameState, index: i32) -> Option<&Civilization> {
+fn civilization_at(gs: &GameState, index: i32) -> Option<&GameRace> {
 	gs.scenario
 		.civilizations
 		.as_ref()?
 		.get(usize::try_from(index).ok()?)
 }
 
-fn race_player(gs: &GameState, civ: &Civilization) -> i32 {
+fn race_player(gs: &GameState, civ: &GameRace) -> i32 {
 	civ.player(gs)
 }
 
-fn race_in_play(gs: &GameState, civ: &Civilization) -> bool {
-	civ.in_play(gs) != 0
+fn race_in_play(gs: &GameState, civ: &GameRace) -> bool {
+	civ.is_active_race(gs) != 0
 }
 
 fn log_step(cx: &mut Cx<'_>) {
@@ -152,7 +152,7 @@ fn record_tile(gs: &GameState, x: i32, y: i32) -> TileRef {
 	)
 }
 
-impl Player {
+impl Leader {
 	/// 0x0055f990: the tribe's byte of the game's at 0x70 set (none for a
 	/// tribe past the 76 there, which the original writes past them for); the
 	/// units are of the scenario's basic barbarian type, read for each.
@@ -167,7 +167,7 @@ impl Player {
 		}
 		for _ in 0..2 {
 			let r#type = cx.gs.scenario.rules.basic_barbarian;
-			let unit = Player::spawn_unit(cx, player, r#type, x, y, tribe, -1, 0, 0, -1);
+			let unit = Leader::spawn_unit(cx, player, r#type, x, y, tribe, -1, 0, 0, -1);
 			if let Some(unit) = unit {
 				cx.gs.units[unit].experience = 0;
 			}
@@ -175,32 +175,32 @@ impl Player {
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// 0x005d1840
-	pub fn set_up_scenario(cx: &mut Cx<'_>, player_count: i32, player_civs: &mut [i32]) {
+	pub fn config_loaded_world(cx: &mut Cx<'_>, player_count: i32, player_civs: &mut [i32]) {
 		let cursor = BusyCursor::new(cx, 0xf);
-		cx.gs.scenario.map.finalize_settings();
-		Map::progress(cx);
-		Map::alloc_resource_counts(cx.gs);
-		Map::progress(cx);
-		Map::place_scenario_start_locations(cx, player_count, player_civs);
-		Map::mark_chokepoints(cx);
-		Map::progress(cx);
+		cx.gs.scenario.map.pick_random_characteristics();
+		Civ3World::on_progress_change(cx);
+		Civ3World::alloc_resource_counts(cx.gs);
+		Civ3World::on_progress_change(cx);
+		Civ3World::setup_starting_locations(cx, player_count, player_civs);
+		Civ3World::find_choke_points(cx);
+		Civ3World::on_progress_change(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let p = cx.gs.scenario.map.tile_coords(i, "map_set_up_scenario");
-			Map::refresh_tile(
+			Civ3World::refresh_tile(
 				cx.gs,
 				(p.x as u32 & 0xffff) as i32,
 				(p.y as u32 & 0xffff) as i32,
 			);
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		cx.ui.redraw_screen();
 		let landmasses = cx.gs.scenario.map.continent_count() as u32;
-		cx.gs.game.resize_continents(landmasses as i32);
-		Map::progress(cx);
-		TradeNet::set_up(cx.gs);
-		Map::progress(cx);
+		cx.gs.game.init_continents(landmasses as i32);
+		Civ3World::on_progress_change(cx);
+		PathManager::init(cx.gs);
+		Civ3World::on_progress_change(cx);
 		cursor.end(cx);
 	}
 
@@ -214,15 +214,11 @@ impl Map {
 	/// not yet placed for a player of any civilization (-2), who becomes of
 	/// that one, the first free slot. A civilization past the scenario's is
 	/// one already placed.
-	pub fn place_scenario_start_locations(
-		cx: &mut Cx<'_>,
-		player_count: i32,
-		player_civs: &mut [i32],
-	) {
+	pub fn setup_starting_locations(cx: &mut Cx<'_>, player_count: i32, player_civs: &mut [i32]) {
 		if cx.gs.scenario.start_location_count == 0 {
-			Scenario::start_locations_from_tiles(cx.gs);
+			Scenario::rebuild_start_location_array(cx.gs);
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		let gs = &mut *cx.gs;
 		let count = gs.scenario.start_location_count;
 		let civilizations = gs.scenario.civilization_count;
@@ -232,15 +228,15 @@ impl Map {
 		for k in 0..32 {
 			gs.scenario.map.start_locations[k] = -1;
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		shuffle(cx.gs, &mut order, count);
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 
 		let gs = &mut *cx.gs;
-		let record = |gs: &GameState, i: i32| -> StartLocation {
+		let record = |gs: &GameState, i: i32| -> StartLocationInfo {
 			*scenario::record(gs.scenario.start_locations.as_deref(), order[i as usize])
 		};
-		let index_of = |gs: &GameState, r: &StartLocation| {
+		let index_of = |gs: &GameState, r: &StartLocationInfo| {
 			let map = &gs.scenario.map;
 			let index = (map.width >> 1) as u32 * r.y as u32 + ((r.x as u32 & 0xffff) >> 1);
 			(index & 0xffff) as i32
@@ -285,7 +281,7 @@ impl Map {
 			used[at] = 1;
 			i += 1;
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 
 		let gs = &mut *cx.gs;
 		let mut i = 0;
@@ -315,7 +311,7 @@ impl Map {
 				}
 			}
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 
 		let gs = &mut *cx.gs;
 		let mut i = 0;
@@ -348,19 +344,19 @@ impl Map {
 				}
 			}
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 		if placed < player_count {
 			let seed = cx.gs.game.random.draw(0xffff) & 0xffff;
-			Map::place_start_locations(cx, false, seed, -1, false, 0);
+			Civ3World::find_starting_locations(cx, false, seed, -1, false, 0);
 		}
-		Map::progress(cx);
+		Civ3World::on_progress_change(cx);
 	}
 
 	/// 0x005d1ea0
-	pub fn place_scenario_things(cx: &mut Cx<'_>) {
-		cx.gs.scenario.map.unknown_210 = 1;
+	pub fn place_map_objects(cx: &mut Cx<'_>) {
+		cx.gs.scenario.map.placing_scenario = 1;
 		let cursor = BusyCursor::new(cx, 8);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let label = crate::state::labels::get(cx.gs, cx.es, crate::labels::CONFIGURING_SCENARIO)
@@ -369,21 +365,21 @@ impl Map {
 		cx.es.temp_str.assign(&label);
 		let text = cx.es.temp_str.view().to_vec();
 		cx.ui.progress(cx.gs, cx.es, 0, &text);
-		Map::place_scenario_camps(cx);
+		Civ3World::setup_tile_objects(cx);
 		log_step(cx);
 		if cx.gs.scenario.colony_count != 0 {
 			debug(STR_PLACING_COLONIES);
-			Map::place_scenario_colonies(cx);
+			Civ3World::place_all_colonies(cx);
 		}
 		log_step(cx);
 		if cx.gs.scenario.city_count != 0 {
 			debug(STR_PLACING_CITIES);
-			Map::place_scenario_cities(cx);
+			Civ3World::place_all_cities(cx);
 		}
 		log_step(cx);
 		if cx.gs.scenario.unit_count != 0 {
 			debug(STR_PLACING_UNITS);
-			Map::place_scenario_units(cx);
+			Civ3World::place_all_units(cx);
 		}
 		log_step(cx);
 		let s = &mut cx.gs.scenario;
@@ -396,49 +392,49 @@ impl Map {
 		// The players but the barbarians.
 		for k in 1..PLAYER_COUNT_MAX {
 			if live(cx.gs, k) {
-				Player::recompute_auto_improvements(cx.gs, k);
+				Leader::update_free_buildings(cx.gs, k);
 			}
 		}
 		for k in 1..PLAYER_COUNT_MAX {
 			if live(cx.gs, k) {
-				TradeNet::recompute_player_connections(cx, k, false, false, -1);
+				PathManager::compute_city_net(cx, k, false, false, -1);
 			}
 		}
-		TradeNet::recompute_resources(cx, true);
+		PathManager::recompute_all_trade(cx, true);
 		log_step(cx);
 		let mut i = 0;
 		while i <= cx.gs.city_list.last {
 			if let Some(city) = find_city(cx.gs, i) {
-				City::ai_set_production(cx, city, true);
+				City::ai_base_reset(cx, city, true);
 			}
 			i += 1;
 		}
 		log_step(cx);
 		cursor.end(cx);
-		cx.gs.scenario.map.unknown_210 = 0;
+		cx.gs.scenario.map.placing_scenario = 0;
 	}
 
-	/// 0x005d21e0. A camp's tile tells its tribe (barbarian_tribe's word)
+	/// 0x005d21e0. A camp's tile tells its tribe (barbarian_camp_id's word)
 	/// and the victory point its victory location's id
 	/// (victory_location's); a victory location of the list with that id
 	/// at the tile's place, by the words of its x and y, leaves it alone, else
 	/// the tile's id is cleared and a new victory location made on the game's
 	/// map.
-	pub fn place_scenario_camps(cx: &mut Cx<'_>) {
+	pub fn setup_tile_objects(cx: &mut Cx<'_>) {
 		debug(STR_SETTING_UP_TILE_OBJECTS);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
-			if cx.gs.tiles[t].has_camp(0) {
-				if cx.gs.tiles[t].barbarian_tribe() as i16 == -1 {
-					cx.gs.tiles[t].set_barbarian_tribe(NO_TRIBE as i16);
+			if cx.gs.tiles[t].has_barbarian_camp(0) {
+				if cx.gs.tiles[t].barbarian_camp_id() as i16 == -1 {
+					cx.gs.tiles[t].set_barbarian_camp_id(NO_TRIBE as i16);
 				}
 				let p = cx
 					.gs
 					.scenario
 					.map
 					.tile_coords(i, "map_place_scenario_camps");
-				let tribe = i32::from(cx.gs.tiles[t].barbarian_tribe() as i16);
-				Player::place_camp_units(
+				let tribe = i32::from(cx.gs.tiles[t].barbarian_camp_id() as i16);
+				Leader::place_camp_units(
 					cx,
 					0,
 					tribe,
@@ -463,13 +459,13 @@ impl Map {
 				}
 			}
 			cx.gs.tiles[t].set_victory_location(-1);
-			Map::add_victory_location(cx.gs, x, y, -1);
+			Civ3World::init_victory_location(cx.gs, x, y, -1);
 			debug(STR_PLACE_VICTORY_POINT);
 		}
 	}
 
 	/// 0x005d2370
-	pub fn place_scenario_colonies(cx: &mut Cx<'_>) {
+	pub fn place_all_colonies(cx: &mut Cx<'_>) {
 		let count = cx.gs.scenario.colony_count;
 		let mut order = new_order(count);
 		shuffle(cx.gs, &mut order, count);
@@ -483,32 +479,32 @@ impl Map {
 				};
 				let player = race_player(cx.gs, civ);
 				if race_in_play(cx.gs, civ) {
-					Map::place_scenario_colony(cx, player, at);
+					Civ3World::place_colony(cx, player, at);
 				}
 			} else if owner_type == OWNER_PLAYER {
 				let slot = slot_of(owner);
 				if live(cx.gs, slot) {
-					Map::place_scenario_colony(cx, slot, at);
+					Civ3World::place_colony(cx, slot, at);
 				}
 			}
 		}
 	}
 
 	/// 0x005d24b0: the scenario's CLNY record at `record`.
-	pub fn place_scenario_colony(cx: &mut Cx<'_>, player: i32, record: i32) {
+	pub fn place_colony(cx: &mut Cx<'_>, player: i32, record: i32) {
 		let r = scenario::record(cx.gs.scenario.colonies.as_deref(), record);
 		let (x, y, improvement) = (r.x, r.y, r.improvement);
 		let t = record_tile(cx.gs, x, y);
 		Tile::clear_flags(cx, t, Tile::OVERLAYS as i32, COLONY_OVERLAYS, -1, -1);
 		match improvement as u32 {
 			0 => {
-				Player::add_colony(cx, player, x, y, -1, false);
+				Leader::init_colony(cx, player, x, y, -1, false);
 			}
 			1 => {
-				Player::add_airbase(cx, player, x, y, -1, false);
+				Leader::init_airbase(cx, player, x, y, -1, false);
 			}
-			2 => Player::add_radar_tower(cx, player, x, y, -1),
-			3 => Player::add_outpost(cx, player, x, y, -1),
+			2 => Leader::init_radar_tower(cx, player, x, y, -1),
+			3 => Leader::init_outpost(cx, player, x, y, -1),
 			_ => {}
 		}
 	}
@@ -519,7 +515,7 @@ impl Map {
 	/// anew for each, the civilizations' cities first for a wonder and the
 	/// players' first for the others, a great wonder until it is built and a
 	/// small one but where its player has it already.
-	pub fn place_scenario_cities(cx: &mut Cx<'_>) {
+	pub fn place_all_cities(cx: &mut Cx<'_>) {
 		let count = cx.gs.scenario.city_count;
 		for automatic in [false, true] {
 			for k in 0..count {
@@ -535,18 +531,18 @@ impl Map {
 					};
 					let player = race_player(cx.gs, record);
 					if race_in_play(cx.gs, record) {
-						Map::place_scenario_city(cx, player, civ, k);
+						Civ3World::place_city(cx, player, civ, k);
 					}
 				} else if owner_type == OWNER_PLAYER {
 					let slot = slot_of(owner);
 					if live(cx.gs, slot) {
 						let race = player(cx.gs, slot as u32).race;
-						Map::place_scenario_city(cx, slot, race, k);
+						Civ3World::place_city(cx, slot, race, k);
 					}
 				}
 			}
 		}
-		Replay::add(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
+		ReplaySystem::log_replay_event(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
 
 		let mut order = new_order(count);
 		for b in 0..cx.gs.scenario.building_count {
@@ -560,7 +556,7 @@ impl Map {
 			}
 			shuffle(cx.gs, &mut order, count);
 			for e in 0..count + count {
-				if characteristics & GREAT_WONDER != 0 && cx.gs.game.wonder_built(b) != 0 {
+				if characteristics & GREAT_WONDER != 0 && cx.gs.game.has_wonder_been_built(b) != 0 {
 					break;
 				}
 				let first_round = e < count;
@@ -612,47 +608,47 @@ impl Map {
 			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
 				continue;
 			};
-			City::recompute_cultural_level(cx, city, false, true, true);
+			City::recompute_borders(cx, city, false, true, true);
 			let c = &cx.gs.cities[city];
 			let (x, y, level) = (i32::from(c.x), i32::from(c.y), c.culture_level);
 			cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 		}
 		log_step(cx);
-		Map::recompute_borders(cx);
+		Civ3World::do_city_territory(cx);
 		for k in 0..count {
 			let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
 			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
 				continue;
 			};
-			City::assign_citizens(cx.gs, city, true);
+			City::ai_employ_citizens(cx.gs, city, true);
 			let c = &cx.gs.cities[city];
 			let (x, y, level) = (i32::from(c.x), i32::from(c.y), c.culture_level);
 			cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 		}
-		Replay::add(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
+		ReplaySystem::log_replay_event(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
 	}
 
 	/// 0x005d2b20: the scenario's CITY record at `record`. The name, for a
 	/// record named automatically, is the player's next. The city's culture
 	/// for its owner is the record's, at least 0, and the player's total gains
 	/// it, at least 0 after.
-	pub fn place_scenario_city(cx: &mut Cx<'_>, player: i32, civ: i32, record: i32) {
+	pub fn place_city(cx: &mut Cx<'_>, player: i32, civ: i32, record: i32) {
 		let mut name = FixedString::<0x18>::new();
 		let r = scenario::record(cx.gs.scenario.cities.as_deref(), record).clone();
 		if r.use_auto_name != 0 {
-			Player::name_next_city(cx, player, name.data_mut(), None);
+			Leader::name_next_city(cx, player, name.data_mut(), None);
 		}
 		let chosen = if r.use_auto_name != 0 {
 			name.view().to_vec()
 		} else {
 			r.name.view().to_vec()
 		};
-		let Some(city) = Player::create_city(cx, player, r.x, r.y, civ, -1, &chosen, false) else {
+		let Some(city) = Leader::create_city(cx, player, r.x, r.y, civ, -1, &chosen, false) else {
 			return;
 		};
 		if is_multiplayer(cx.gs) {
 			let id = cx.gs.cities[city].id;
-			cx.ui.send_city(cx.gs, cx.es, id, 0);
+			cx.ui.send_city_upkeep(cx.gs, cx.es, id, 0);
 		}
 		if r.size > 1 {
 			City::add_population(cx.gs, city, r.size - 1, -1);
@@ -688,11 +684,11 @@ impl Map {
 				City::add_or_remove_improvement(cx, city, b, 1, 1);
 			}
 		}
-		City::ai_set_production(cx, city, true);
+		City::ai_base_reset(cx, city, true);
 	}
 
 	/// 0x005d2cc0
-	pub fn place_scenario_units(cx: &mut Cx<'_>) {
+	pub fn place_all_units(cx: &mut Cx<'_>) {
 		let count = cx.gs.scenario.unit_count;
 		let mut order = new_order(count);
 		shuffle(cx.gs, &mut order, count);
@@ -703,7 +699,7 @@ impl Map {
 			if owner_type == OWNER_BARBARIANS {
 				let in_play = civilization_at(cx.gs, 0).is_some_and(|civ| race_in_play(cx.gs, civ));
 				if live(cx.gs, 0) && in_play {
-					Map::place_scenario_unit(cx, 0, at);
+					Civ3World::place_unit(cx, 0, at);
 				}
 			} else if owner_type == OWNER_CIVILIZATION {
 				let Some(civ) = civilization_at(cx.gs, owner) else {
@@ -711,12 +707,12 @@ impl Map {
 				};
 				let player = race_player(cx.gs, civ);
 				if race_in_play(cx.gs, civ) {
-					Map::place_scenario_unit(cx, player, at);
+					Civ3World::place_unit(cx, player, at);
 				}
 			} else if owner_type == OWNER_PLAYER {
 				let slot = slot_of(owner);
 				if live(cx.gs, slot) {
-					Map::place_scenario_unit(cx, slot, at);
+					Civ3World::place_unit(cx, slot, at);
 				}
 			}
 		}
@@ -730,7 +726,7 @@ impl Map {
 	/// those for n; with one, the type where it has that strategy's bit (a
 	/// shift by its low five bits), else the first of those records with the
 	/// bit; none where none is.
-	pub fn place_scenario_unit(cx: &mut Cx<'_>, player: i32, record: i32) {
+	pub fn place_unit(cx: &mut Cx<'_>, player: i32, record: i32) {
 		let use_civ_king = scenario::record(cx.gs.scenario.units.as_deref(), record).use_civ_king;
 		if use_civ_king != 0 {
 			let race = crate::state::player(cx.gs, player as u32).race;
@@ -788,7 +784,7 @@ impl Map {
 		} else {
 			-1
 		};
-		let Some(unit) = Player::spawn_unit(cx, player, r#type, r.x, r.y, tribe, -1, 0, 0, -1)
+		let Some(unit) = Leader::spawn_unit(cx, player, r#type, r.x, r.y, tribe, -1, 0, 0, -1)
 		else {
 			return;
 		};
@@ -801,16 +797,16 @@ impl Map {
 
 	/// 0x005d3030. The shift by the player's id is by its low five bits; the
 	/// map's tile at an index outside it is the dummy tile.
-	pub fn reveal(cx: &mut Cx<'_>, all: bool) {
+	pub fn set_map_explored(cx: &mut Cx<'_>, all: bool) {
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile(cx.gs, i);
-			if !all && !cx.gs.tiles[t].has_feature_15() {
+			if !all && !cx.gs.tiles[t].is_initially_revealed() {
 				continue;
 			}
 			let p = cx.gs.scenario.map.tile_coords(i, "map_reveal");
 			for k in 0..PLAYER_COUNT_MAX {
 				if live(cx.gs, k) {
-					Player::reveal_tile(
+					Leader::reveal_tile(
 						cx,
 						k,
 						(p.x as u32 & 0xffff) as i32,
@@ -828,14 +824,14 @@ impl Scenario {
 	/// the tile's place for each tile with a start's feature; the old records
 	/// are destroyed and freed as the resizes do. The tiles are the game's
 	/// map's, unchecked.
-	pub fn start_locations_from_tiles(gs: &mut GameState) {
-		let mut r = StartLocation::new();
+	pub fn rebuild_start_location_array(gs: &mut GameState) {
+		let mut r = StartLocationInfo::new();
 		gs.scenario.start_locations = None;
 		gs.scenario.start_location_count = 0;
 		for i in 0..i32::from(gs.scenario.map.tile_count) {
 			let map = &gs.scenario.map;
 			let t = map.tiles.as_ref().expect("the map's tiles")[i as usize];
-			if !gs.tiles[t].has_feature_19() {
+			if !gs.tiles[t].has_start_location() {
 				continue;
 			}
 			r.owner_type = 0;

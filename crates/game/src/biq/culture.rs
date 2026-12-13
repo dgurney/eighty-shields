@@ -11,7 +11,7 @@ use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Culture {
+pub struct CulturalOpinion {
 	/// 0x00, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x04
@@ -30,7 +30,7 @@ pub struct Culture {
 	pub continued_resistance_chance: i32,
 }
 
-impl Culture {
+impl CulturalOpinion {
 	pub const TAG: u32 = fourcc(b"CULT");
 
 	/// The record reader (reader.rs): the name, then the rest as one group.
@@ -64,10 +64,10 @@ impl Culture {
 }
 
 impl Scenario {
-	/// find_lowest_culture_ratio(): the first record of the lowest
+	/// determine_default_culture_ratio(): the first record of the lowest
 	/// ratio_percent (signed), and its index, unless the loader's -1 is an
 	/// index already and none is lower.
-	pub fn find_lowest_culture_ratio(&mut self) {
+	pub fn determine_default_culture_ratio(&mut self) {
 		// The records of the count, as far as the array has them: the resize
 		// stores a count it makes no array for where the allocation fails.
 		let records = self.cultures.as_deref().unwrap_or_default();
@@ -87,7 +87,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<Culture>(
+		crate::engine::check_layout::<CulturalOpinion>(
 			0x5c,
 			&[
 				("unread", 0x00),
@@ -112,7 +112,7 @@ mod tests {
 		}
 		s.lowest_culture_ratio = 0;
 		s.lowest_culture_ratio_index = -1;
-		s.find_lowest_culture_ratio();
+		s.determine_default_culture_ratio();
 		assert_eq!(
 			(s.lowest_culture_ratio, s.lowest_culture_ratio_index),
 			(50, 1)

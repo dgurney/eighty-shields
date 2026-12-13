@@ -1,9 +1,9 @@
-//! The advisors' screens' showing (each advisor's `show_self`), a script
+//! The advisors' screens' showing (each advisor's `on_advisor_show`), a script
 //! line's condition, and what the advisors say: their words on their
 //! screens, their rare quips and the foreign advisor's word on the
 //! diplomacy screen, from the script's sections.
 //!
-//! The script's parse position (`prefs_value`) is a place in the global
+//! The script's parse position (`prefs_line_cursor`) is a place in the global
 //! text reader's line, which the readers below move past a line's '#' and
 //! back.
 
@@ -15,36 +15,36 @@ use civ3_core::timer::{local_time, milliseconds};
 use civ3_engine::files::{TextReader, string_trim_start, text_open, text_read_line};
 use civ3_engine::flc::{ByteAt, Sprite, SpriteRef};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::city::City;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{player, scenario};
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_domestic::DomesticAdvisor;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_science::ScienceAdvisor;
+use crate::advisor_soren::SorenAdvisor;
 use crate::advisor_trade::TradeAdvisor;
 use crate::advisors::advisor_culture::culture_compare_text;
 use crate::advisors::advisor_military_rows::unit_rows_reset;
-use crate::advisors::{AdvisorWords, WordAt};
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors::{AdvisorAi, AdvisorMessageAt};
+use crate::advisors_form::AdvisorWindow;
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{copy_art_line, copy_from, cut_from};
 use crate::check_box::CheckBoxState;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_part::list_part_set_bounds;
 use crate::controls::ui_styles::font_get;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::graphics::snippets::process_text_snippet;
-use crate::map_view::MapView;
+use crate::map_view::MiniMap;
 use crate::popup::game_popup_slots::script_line_condition;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
@@ -112,17 +112,17 @@ fn script(cx: &mut UiCx<'_>) -> Vec<u8> {
 
 // ------------------------------------------------------------ the script's parse position
 
-/// The parse position (prefs_value): its place in the global reader's line.
+/// The parse position (prefs_line_cursor): its place in the global reader's line.
 fn parse_at(cx: &UiCx<'_>) -> usize {
 	let ByteAt(at) = cx
 		.es
-		.prefs_value
-		.expect("the start-up's statics point prefs_value into the reader's line");
+		.prefs_line_cursor
+		.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 	at as usize
 }
 
 fn set_parse(cx: &mut UiCx<'_>, at: usize) {
-	cx.es.prefs_value = Some(ByteAt(at as u32));
+	cx.es.prefs_line_cursor = Some(ByteAt(at as u32));
 }
 
 /// The reader's line from the parse position, to its NUL.
@@ -157,20 +157,20 @@ fn step_back(cx: &mut UiCx<'_>) {
 
 /// `input`'s snippets processed into the text of the advisors' words at
 /// `into`.
-fn say_into(cx: &mut UiCx<'_>, input: &[u8], into: WordAt) {
-	let mut text = *cx.ui.advisor_words.text(into);
+fn say_into(cx: &mut UiCx<'_>, input: &[u8], into: AdvisorMessageAt) {
+	let mut text = *cx.ui.advisor_ai.text(into);
 	process_text_snippet(cx, input, text.data_mut());
-	*cx.ui.advisor_words.text_mut(into) = text;
+	*cx.ui.advisor_ai.text_mut(into) = text;
 }
 
 /// The global advisors' form, whose mood a condition sets (advice_value).
 fn set_advice_value(cx: &mut UiCx<'_>, value: i32) {
 	let advisors = cx.ui.advisors.id;
-	cx.ui.windows.part_mut::<AdvisorsForm>(advisors).mood = value;
+	cx.ui.windows.part_mut::<AdvisorWindow>(advisors).mood = value;
 }
 
 fn advice_value(cx: &UiCx<'_>) -> i32 {
-	cx.ui.windows.part::<AdvisorsForm>(cx.ui.advisors.id).mood
+	cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id).mood
 }
 
 fn param(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
@@ -182,7 +182,7 @@ fn screen_player(cx: &UiCx<'_>) -> i32 {
 }
 
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	cx.gs.game.player_bits & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
+	cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
 }
 
 fn met(cx: &UiCx<'_>, p: i32) -> bool {
@@ -193,7 +193,7 @@ fn rand(cx: &mut UiCx<'_>) -> i32 {
 	cx.es.rand.rand() as i32
 }
 
-impl AdvisorsForm {
+impl AdvisorWindow {
 	/// A script line's condition (0x0049dca0) read from `line`: up to
 	/// twice, an advisor's name (one of the six tabs') and a mood (one of
 	/// the four), each where the line starts with it, case aside, and then
@@ -201,7 +201,7 @@ impl AdvisorsForm {
 	/// the mood's (0 where none is found).
 	pub fn evaluate(cx: &mut UiCx<'_>, id: WindowId, line: &[u8]) -> (i32, i32) {
 		let (tabs, moods) = {
-			let form = cx.ui.windows.part::<AdvisorsForm>(id);
+			let form = cx.ui.windows.part::<AdvisorWindow>(id);
 			(form.tab_names, form.mood_names)
 		};
 		// The line, with its NUL, which the trims copy within.
@@ -231,20 +231,20 @@ impl AdvisorsForm {
 	}
 }
 
-impl AdvisorWords {
+impl AdvisorAi {
 	/// The foreign advisor's next word on the diplomacy screen with `other`
 	/// (0x0042b2a0) into its trade word: the condition's value cleared, then
 	/// each kind in turn after the last (0 after 10) until one is said.
-	pub fn say(cx: &mut UiCx<'_>, other: i32) {
+	pub fn next_diplo_message(cx: &mut UiCx<'_>, other: i32) {
 		set_advice_value(cx, 0);
-		cx.ui.advisor_words.trade_word.data_mut()[0] = 0;
+		cx.ui.advisor_ai.diplo_message.data_mut()[0] = 0;
 		loop {
-			let words = &mut cx.ui.advisor_words;
-			words.kind += 1;
-			if words.kind > 10 {
-				words.kind = 0;
+			let words = &mut cx.ui.advisor_ai;
+			words.diplo_message_index += 1;
+			if words.diplo_message_index > 10 {
+				words.diplo_message_index = 0;
 			}
-			if AdvisorWords::foreign_word(cx, WordAt::Trade, other) {
+			if AdvisorAi::parse_diplo_message(cx, AdvisorMessageAt::Diplomacy, other) {
 				break;
 			}
 		}
@@ -253,18 +253,18 @@ impl AdvisorWords {
 	/// An advisor's word (0x0042b520, not for advisor 6, which has none): its
 	/// text emptied, then the first line of the script's section `name`,
 	/// where it opens.
-	pub fn say_key(cx: &mut UiCx<'_>, advisor: i32, name: &[u8]) {
+	pub fn set_message(cx: &mut UiCx<'_>, advisor: i32, name: &[u8]) {
 		if advisor == 6 {
 			return;
 		}
-		cx.ui.advisor_words.words[advisor as usize].data_mut()[0] = 0;
+		cx.ui.advisor_ai.messages[advisor as usize].data_mut()[0] = 0;
 		let script = script(cx);
 		if text_open(cx.es, Some(&script), Some(name)) {
 			return;
 		}
 		text_read_line(cx.es);
 		let input = parse_text(cx);
-		say_into(cx, &input, WordAt::Word(advisor));
+		say_into(cx, &input, AdvisorMessageAt::Advisor(advisor));
 	}
 
 	/// The foreign advisor's word on the diplomacy screen with `other`
@@ -274,40 +274,42 @@ impl AdvisorWords {
 	/// the other's best unit (5); its acts of aggression at peace (6); its
 	/// culture against the player's (7); its science (8); and the player's
 	/// best unit, which it fears (9). Whether one was said.
-	pub fn foreign_word(cx: &mut UiCx<'_>, text: WordAt, other: i32) -> bool {
+	pub fn parse_diplo_message(cx: &mut UiCx<'_>, text: AdvisorMessageAt, other: i32) -> bool {
 		// The scripts' parse position and their conditions' results, where
 		// the original's frame has them.
 		let mut line_at = Vec::new();
 		let (mut other_at, mut value_at) = (0, 0);
 		let me = screen_player(cx);
-		let adjective = |cx: &mut UiCx<'_>, p: i32| Player::civ_adjective(cx.gs, p);
+		let adjective = |cx: &mut UiCx<'_>, p: i32| Leader::civ_adjective(cx.gs, p);
 		let skipping = |cx: &mut UiCx<'_>, name: &[u8]| {
 			advisor_say_skipping(cx, name, text);
 			true
 		};
-		let kind = cx.ui.advisor_words.kind;
+		let kind = cx.ui.advisor_ai.diplo_message_index;
 		match kind {
 			// A player not met, one who broke its word, or one who betrayed.
 			0 => {
 				if !met(cx, other) {
 					return skipping(cx, STR_DIPL_FOREIGN_HAVE_NOT_MET);
 				}
-				if player(cx.gs, me as u32).relations[other as usize][1] > 0 {
-					let name = Player::leader_name(&mut cx.rules(), other);
+				if player(cx.gs, me as u32).relations[other as usize][Leader::DEALS_BROKEN as usize]
+					> 0
+				{
+					let name = Leader::leader_name(&mut cx.rules(), other);
 					param(cx, 0, &name);
 					// The possessive is written into the pronoun's buffer.
 					let mut pronoun = [0u8; 0xa];
-					Player::leader_possessive(&mut cx.rules(), other, &mut pronoun, 0xa);
+					Leader::leader_possessive(&mut cx.rules(), other, &mut pronoun, 0xa);
 					param(cx, 1, cstr::view(&pronoun));
 					skipping(cx, STR_DIPL_FOREIGN_LIAR)
 				} else {
-					let betrayed = Player::third_of_relation_1(cx.gs, other, me);
+					let betrayed = Leader::most_broken_deals_known_by(cx.gs, other, me);
 					if betrayed == -1 {
 						return false;
 					}
-					let name = Player::leader_name(&mut cx.rules(), other);
+					let name = Leader::leader_name(&mut cx.rules(), other);
 					param(cx, 0, &name);
-					let noun = Player::civ_noun(&mut cx.rules(), betrayed);
+					let noun = Leader::civ_noun(&mut cx.rules(), betrayed);
 					param(cx, 1, &noun);
 					skipping(cx, STR_DIPL_FOREIGN_BETRAYAL)
 				}
@@ -315,7 +317,7 @@ impl AdvisorWords {
 			// A trade of the two: what one has to spare that the other lacks,
 			// or what the other can import.
 			1 => {
-				if !Player::trade_route_to(cx.gs, me, other, true) {
+				if !Leader::can_trade_with(cx.gs, me, other, true) {
 					return false;
 				}
 				let way = rand(cx) % 3;
@@ -323,7 +325,7 @@ impl AdvisorWords {
 				let goods = |cx: &UiCx<'_>| cx.gs.scenario.resource_count;
 				let amount = |cx: &mut UiCx<'_>, g: i32| {
 					let _trade = cx.ui.trade_advisor.id;
-					TradeAdvisor::net_resource_amount(cx, g, from, to) as i32
+					TradeAdvisor::total_goods(cx, g, from, to) as i32
 				};
 				let count = (0..goods(cx)).filter(|&g| amount(cx, g) > 1).count() as i32;
 				if count == 0 {
@@ -334,8 +336,10 @@ impl AdvisorWords {
 					if amount(cx, g) <= 1 {
 						continue;
 					}
-					if way == 2 && !Player::can_import_from(cx.gs, other, me, g, false, false, true)
-					{
+					if way == 2
+						&& !Leader::can_import_resource_from(
+							cx.gs, other, me, g, false, false, true,
+						) {
 						continue;
 					}
 					if pick != 0 {
@@ -345,13 +349,13 @@ impl AdvisorWords {
 					let good = scenario::resource(cx.gs, g).name;
 					if way == 2 {
 						let n = amount(cx, g);
-						let noun = Player::civ_noun(&mut cx.rules(), other);
+						let noun = Leader::civ_noun(&mut cx.rules(), other);
 						param(cx, 0, &noun);
 						param(cx, 1, good.view());
 						text_param_int(cx.es, 0, n);
 						return skipping(cx, STR_DIPL_TRADE_HAS_ROUTE_SURPLUS);
 					}
-					let noun = Player::civ_noun(&mut cx.rules(), other);
+					let noun = Leader::civ_noun(&mut cx.rules(), other);
 					param(cx, 0, &noun);
 					param(cx, 1, good.view());
 					return skipping(
@@ -430,7 +434,7 @@ impl AdvisorWords {
 			// fears (9).
 			5 | 9 => {
 				let whose = if kind == 5 { other } else { me };
-				let best = Player::best_unit(cx.gs, whose);
+				let best = Leader::ai_best_military_land_unit(cx.gs, whose);
 				if best == -1 {
 					return false;
 				}
@@ -452,7 +456,7 @@ impl AdvisorWords {
 				if mine.at_war[other as usize] != 0 {
 					return false;
 				}
-				if mine.relations[other as usize][5] <= 0 {
+				if mine.relations[other as usize][Leader::INCIDENTS as usize] <= 0 {
 					return false;
 				}
 				let adjective = adjective(cx, other);
@@ -504,12 +508,12 @@ impl AdvisorWords {
 	/// An advisor's rare quip (0x0042a9b0), one time in 500 of rand: from
 	/// one of eight that rand picks, then each after it, the first that
 	/// applies, in the advisor's word. Whether one was said.
-	pub fn quip(cx: &mut UiCx<'_>, advisor: i32) -> bool {
+	pub fn parse_random_message(cx: &mut UiCx<'_>, advisor: i32) -> bool {
 		// The locals, where the original's frame has them: the scripts' parse
 		// position and their conditions' results.
 		let (mut other, mut value) = (0, 0);
 		let mut line_at = Vec::new();
-		let word = WordAt::Word(advisor);
+		let word = AdvisorMessageAt::Advisor(advisor);
 		// One time in 500.
 		if rand(cx) % 500 != 0 {
 			return false;
@@ -535,12 +539,12 @@ impl AdvisorWords {
 				// The cultural advisor's mystery.
 				2 => {
 					if advisor == 4 {
-						advisor_say_skipping(cx, STR_QUIP_MYSTERIOUS, WordAt::Word(4));
+						advisor_say_skipping(cx, STR_QUIP_MYSTERIOUS, AdvisorMessageAt::Advisor(4));
 					}
 					advisor == 4
 				}
 				// The foreign advisor on another civilization the player has met.
-				3 => advisor == 3 && AdvisorWords::quip_good_evil(cx, me),
+				3 => advisor == 3 && AdvisorAi::quip_good_evil(cx, me),
 				// The military advisor on a wonder that is built, or one of the
 				// player's cities has, and is not obsolete for the last city
 				// seen.
@@ -558,7 +562,7 @@ impl AdvisorWords {
 								(record.wonder_flags, record.characteristics);
 							if wonder_flags & 0x100 != 0 {
 								if characteristics & 4 == 4 {
-									if cx.gs.game.wonder_built(b) != 0 {
+									if cx.gs.game.has_wonder_been_built(b) != 0 {
 										said = true;
 									}
 								} else if characteristics & 8 == 8 {
@@ -608,7 +612,7 @@ impl AdvisorWords {
 							advisor_say_script(
 								cx,
 								STR_QUIP_DISORDERNEWS,
-								WordAt::Word(0),
+								AdvisorMessageAt::Advisor(0),
 								&mut line_at,
 								&mut other,
 								&mut value,
@@ -625,7 +629,7 @@ impl AdvisorWords {
 						advisor_say_script(
 							cx,
 							STR_QUIP_CARROT,
-							WordAt::Word(5),
+							AdvisorMessageAt::Advisor(5),
 							&mut line_at,
 							&mut other,
 							&mut value,
@@ -639,7 +643,7 @@ impl AdvisorWords {
 						advisor_say_script(
 							cx,
 							STR_QUIP_ADVISORANGRY,
-							WordAt::Word(1),
+							AdvisorMessageAt::Advisor(1),
 							&mut line_at,
 							&mut other,
 							&mut value,
@@ -687,7 +691,7 @@ impl AdvisorWords {
 			let race = player(cx.gs, p as u32).race;
 			let theirs = scenario::civilization(cx.gs, race).name(cx.es).to_vec();
 			param(cx, 1, &theirs);
-			advisor_say_skipping(cx, STR_QUIP_GOODEVIL, WordAt::Word(3));
+			advisor_say_skipping(cx, STR_QUIP_GOODEVIL, AdvisorMessageAt::Advisor(3));
 			return true;
 		}
 		false
@@ -701,7 +705,7 @@ impl AdvisorWords {
 	/// word waiting for it, else, on its first, its text of the player's
 	/// rank, or the first line of FOREIGNADVICERANK in the script whose
 	/// condition holds.
-	pub fn advice(cx: &mut UiCx<'_>, advisor: i32) {
+	pub fn next_message(cx: &mut UiCx<'_>, advisor: i32) {
 		if advisor == 6 {
 			return;
 		}
@@ -709,28 +713,28 @@ impl AdvisorWords {
 		// where the original's frame has them.
 		let mut line_at = Vec::new();
 		let (mut other_at, mut value_at) = (0, 0);
-		let text = WordAt::Word(advisor);
-		cx.ui.advisor_words.words[advisor as usize].data_mut()[0] = 0;
+		let text = AdvisorMessageAt::Advisor(advisor);
+		cx.ui.advisor_ai.messages[advisor as usize].data_mut()[0] = 0;
 		set_advice_value(cx, 0);
-		// How many of each advisor's words it says before starting over.
+		// AdvisorAI::getNumMessages gives the last category for each advisor.
 		const LIMITS: [i32; 6] = [5, 6, 4, 1, 6, 3];
 		loop {
-			if AdvisorWords::quip(cx, advisor) {
+			if AdvisorAi::parse_random_message(cx, advisor) {
 				return;
 			}
 			let known = (0..=5).contains(&advisor);
-			let said = &mut cx.ui.advisor_words.said[advisor as usize];
-			*said += 1;
-			if *said > if known { LIMITS[advisor as usize] } else { 0 } {
-				*said = 0;
+			let index = &mut cx.ui.advisor_ai.message_index[advisor as usize];
+			*index += 1;
+			if *index > if known { LIMITS[advisor as usize] } else { 0 } {
+				*index = 0;
 			}
 			if !known {
 				return;
 			}
 			let done = match advisor {
-				0 => AdvisorWords::domestic_advice(cx, text),
-				1 => AdvisorWords::trade_advice(cx, text),
-				2 => AdvisorWords::military_advice(cx, text),
+				0 => AdvisorAi::parse_domestic_message(cx, text),
+				1 => AdvisorAi::parse_trade_message(cx, text),
+				2 => AdvisorAi::parse_military_message(cx, text),
 				// The foreign advisor: a word of its own where one waits; else,
 				// the first time round, its text of the player's rank, or the
 				// line of FOREIGNADVICERANK in the script whose condition holds.
@@ -739,11 +743,11 @@ impl AdvisorWords {
 					let pending = ForeignAdvisor::first_spoken(cx, foreign);
 					if pending != 0 {
 						let kind = ForeignAdvisor::next_word_kind(cx, foreign);
-						ForeignAdvisor::advice_text(cx, foreign, pending, kind);
+						ForeignAdvisor::give_message(cx, foreign, pending, kind);
 						return;
 					}
-					let first = cx.ui.advisor_words.said[3] == 0;
-					if first && !ForeignAdvisor::advice_text(cx, foreign, -1, 0) {
+					let first = cx.ui.advisor_ai.message_index[3] == 0;
+					if first && !ForeignAdvisor::give_message(cx, foreign, -1, 0) {
 						advisor_say_script(
 							cx,
 							STR_FOREIGN_ADVICE_RANK,
@@ -755,8 +759,8 @@ impl AdvisorWords {
 					}
 					first
 				}
-				4 => AdvisorWords::culture_advice(cx, text),
-				_ => AdvisorWords::science_advice(cx, text),
+				4 => AdvisorAi::parse_cultural_message(cx, text),
+				_ => AdvisorAi::parse_science_message(cx, text),
 			};
 			if done {
 				return;
@@ -786,13 +790,13 @@ fn compared(
 /// The section `name` of the script, read where it opens, its lines (past
 /// a leading '#') walked for the first one whose condition is not one
 /// (script_line_condition gives -1) and that one's text made `into`; the
-/// conditions' values kept (advice_value) from AdvisorsForm::evaluate's
+/// conditions' values kept (advice_value) from AdvisorWindow::evaluate's
 /// second result (at `value_at`, its first at `other_at`), with the line
 /// after its condition at `line_at`. Whether the section opened.
 pub fn advisor_say_script(
 	cx: &mut UiCx<'_>,
 	name: &[u8],
-	into: WordAt,
+	into: AdvisorMessageAt,
 	line_at: &mut Vec<u8>,
 	other_at: &mut i32,
 	value_at: &mut i32,
@@ -814,7 +818,7 @@ pub fn advisor_say_script(
 		if kind == 0 {
 			let advisors = cx.ui.advisors.id;
 			let line = line_at.clone();
-			(*other_at, *value_at) = AdvisorsForm::evaluate(cx, advisors, &line);
+			(*other_at, *value_at) = AdvisorWindow::evaluate(cx, advisors, &line);
 			set_advice_value(cx, *value_at);
 		}
 		step_back(cx);
@@ -825,7 +829,7 @@ pub fn advisor_say_script(
 /// The section `name` of the script, its lines (past a leading '#')
 /// skipped while script_line_skip says so, the next one's text made
 /// `into`.
-pub fn advisor_say_skipping(cx: &mut UiCx<'_>, name: &[u8], into: WordAt) {
+pub fn advisor_say_skipping(cx: &mut UiCx<'_>, name: &[u8], into: AdvisorMessageAt) {
 	let script = script(cx);
 	if text_open(cx.es, Some(&script), Some(name)) {
 		return;
@@ -848,15 +852,15 @@ pub fn advisor_say_skipping(cx: &mut UiCx<'_>, name: &[u8], into: WordAt) {
 
 /// The advisor's sound and word when shown, with its fade reset.
 fn announce(cx: &mut UiCx<'_>, id: WindowId, sound: u32) {
-	if dispatch::kind(cx, id) == 6 {
+	if dispatch::advisor_type(cx, id) == 6 {
 		return;
 	}
-	play_sound_effect(&mut cx.rules(), sound);
-	let advisor = cx.ui.windows.part_mut::<Advisor>(id);
+	play_civ_sound(&mut cx.rules(), sound);
+	let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 	advisor.said_at = milliseconds();
 	advisor.fading = 0;
-	let kind = dispatch::kind(cx, id);
-	AdvisorWords::advice(cx, kind);
+	let kind = dispatch::advisor_type(cx, id);
+	AdvisorAi::next_message(cx, kind);
 }
 
 /// A section of Text\labels.txt, where it opens, read a line at a time
@@ -881,17 +885,17 @@ fn read_section(
 /// with 0) or hidden (8).
 fn show_button(cx: &mut UiCx<'_>, button: WindowId, shown: bool) {
 	if shown {
-		dispatch::open(cx, button, 0);
+		dispatch::show(cx, button, 0);
 	} else {
-		dispatch::close(cx, button);
+		dispatch::hide(cx, button);
 	}
 }
 
 /// A picture read where the scenario resolves `name`, of the palette's
 /// `mode`.
-fn read_picture(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8], mode: u32) {
+fn read_picture(cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8], mode: u32) {
 	let path = resolve(cx, name);
-	surface.read_pcx(cx, &path, None, 0, 0x100, mode);
+	surface.load_pcx(cx, &path, None, 0, 0x100, mode);
 }
 
 /// A sprite made in a block of the heap: an entry of the engine's sprites.
@@ -910,9 +914,9 @@ impl TradeAdvisor {
 	/// #TRADE_ADVISOR_BUTTONS, 4 at 0x1d14) read from Text\labels.txt where
 	/// it opens; where the screen's slot 0x170 says another advisor than 6,
 	/// its sound (0x15), the time it opened (0x5ac) and the advisor's word
-	/// on it (AdvisorWords::advice, by that slot's advisor); its button
+	/// on it (AdvisorAi::next_message, by that slot's advisor); its button
 	/// (0x22e8) shown. It returns whether 0x22e5 is 0.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		// The text reader, where the original's frame has it.
 		let mut reader = TextReader::new();
 		reader.init(0x104);
@@ -923,39 +927,39 @@ impl TradeAdvisor {
 		read_section(cx, &mut reader, STR_TRADE_ADVISOR_BUTTONS, &mut buttons);
 		cx.ui.windows.part_mut::<TradeAdvisor>(id).button_text = buttons;
 		announce(cx, id, 0x15);
-		dispatch::kind(cx, id);
+		dispatch::advisor_type(cx, id);
 		let close = cx.ui.windows.part::<TradeAdvisor>(id).close.id;
-		dispatch::open(cx, close, 0);
+		dispatch::show(cx, close, 0);
 		let shown = cx.ui.windows.part::<TradeAdvisor>(id).busy == 0;
 		reader.destruct();
 		u8::from(shown)
 	}
 }
 
-impl ScienceAdvisor {
-	/// The science advisor's screen shown (0x005a2e40): #SOREN_ADVISOR (14
+impl SorenAdvisor {
+	/// The Soren advisor shown (0x005a2e40): #SOREN_ADVISOR (14
 	/// lines at 0x5b8) and #SOREN_ADVISOR_BUTTONS (4 at 0x13f0) read, the
 	/// advisor announced as the trade advisor's is; the other players in
 	/// the game listed (0x25e0, their count at 0x25de) from the first
 	/// (0x25dc, cleared), its back button (0x1ed4) shown past the first and
 	/// its next (0x1800) where more than 8 follow. It returns 1.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		let mut reader = TextReader::new();
 		reader.init(0x104);
-		let mut texts = cx.ui.windows.part::<ScienceAdvisor>(id).player_texts;
+		let mut texts = cx.ui.windows.part::<SorenAdvisor>(id).player_texts;
 		read_section(cx, &mut reader, STR_SOREN_ADVISOR, &mut texts);
-		cx.ui.windows.part_mut::<ScienceAdvisor>(id).player_texts = texts;
-		let mut arrows = cx.ui.windows.part::<ScienceAdvisor>(id).arrow_texts;
+		cx.ui.windows.part_mut::<SorenAdvisor>(id).player_texts = texts;
+		let mut arrows = cx.ui.windows.part::<SorenAdvisor>(id).arrow_texts;
 		read_section(cx, &mut reader, STR_SOREN_ADVISOR_BUTTONS, &mut arrows);
-		cx.ui.windows.part_mut::<ScienceAdvisor>(id).arrow_texts = arrows;
+		cx.ui.windows.part_mut::<SorenAdvisor>(id).arrow_texts = arrows;
 		reader.close();
 		announce(cx, id, 0x15);
-		dispatch::kind(cx, id);
+		dispatch::advisor_type(cx, id);
 		// The other players in the game, whose pages its arrows turn
 		// [guess]: the first shown (0x25dc) and their list (0x25e0, as many
 		// as 0x25de).
 		{
-			let screen = cx.ui.windows.part_mut::<ScienceAdvisor>(id);
+			let screen = cx.ui.windows.part_mut::<SorenAdvisor>(id);
 			screen.first = 0;
 			screen.count = 0;
 		}
@@ -965,7 +969,7 @@ impl ScienceAdvisor {
 				continue;
 			}
 			// Its reset fills 16 dwords, but the list holds 32 halfwords.
-			let screen = cx.ui.windows.part_mut::<ScienceAdvisor>(id);
+			let screen = cx.ui.windows.part_mut::<SorenAdvisor>(id);
 			let at = screen.count as usize;
 			let word = &mut screen.players[at / 2];
 			let shift = 16 * (at % 2);
@@ -973,7 +977,7 @@ impl ScienceAdvisor {
 			screen.count += 1;
 		}
 		let (back, next, first, count) = {
-			let screen = cx.ui.windows.part::<ScienceAdvisor>(id);
+			let screen = cx.ui.windows.part::<SorenAdvisor>(id);
 			(
 				screen.back_arrow().id,
 				screen.next_arrow().id,
@@ -997,10 +1001,10 @@ impl CultureAdvisor {
 	/// the culture meter); the city view's button made with them, shown
 	/// unless the game set-up's 0x1a72, and the other button (0x53f0) shown.
 	/// It returns whether 0x31c9 is 0.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 		// The picture's surface and the text reader, where the original's
 		// frame has them.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		let map = cx
 			.ui
@@ -1008,10 +1012,10 @@ impl CultureAdvisor {
 			.part::<CultureAdvisor>(id)
 			.map
 			.expect("the cultural advisor's map is the advisors' from its making");
-		MapView::redraw_tiles(cx, map, 0);
-		MapView::update(cx, map);
+		MiniMap::update_all_fog(cx, map, 0);
+		MiniMap::map_update(cx, map);
 		announce(cx, id, 0x15);
-		dispatch::kind(cx, id);
+		dispatch::advisor_type(cx, id);
 		// Its labels and art, unless it has them (0x31c9): the city view's
 		// button's three pictures (an array of the heap, 0x5c3c), the arrow's
 		// dot (0x5c34) and the meter (0x5c38).
@@ -1037,7 +1041,7 @@ impl CultureAdvisor {
 			cx.ui.windows.part_mut::<CultureAdvisor>(id).meter = Some(meter);
 			read_picture(cx, &mut surface, STR_ART_CULTUREOMETER, 1);
 			copy_from(cx, meter, &mut surface, 1, 1, 0x49, 0xd, 1, 1);
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		// The city view's button, made anew with its pictures and hidden,
 		// shown but in the game set-up's 0x1a72; and the other button
@@ -1046,16 +1050,16 @@ impl CultureAdvisor {
 			let screen = cx.ui.windows.part::<CultureAdvisor>(id);
 			(screen.view_button.id, screen.close_button.id)
 		};
-		Button::create_button(cx, city_view, None, 0, 0x38e, 0xfd, 0x24, 0x1a, Some(id), 0);
+		FlatButton::create_button(cx, city_view, None, 0, 0x38e, 0xfd, 0x24, 0x1a, Some(id), 0);
 		let icons = cx.ui.windows.part::<CultureAdvisor>(id).view_icons.clone();
 		let icons = icons.expect("the city view's pictures are cut before its button is made");
-		let images = &mut cx.ui.windows.part_mut::<Button>(city_view).images;
+		let images = &mut cx.ui.windows.part_mut::<FlatButton>(city_view).images;
 		for (image, &icon) in images.iter_mut().zip(&icons) {
 			*image = Some(icon);
 		}
 		show_button(cx, city_view, false);
 		show_button(cx, close, true);
-		let intro = cx.gs.scenario.game_setup.unknown_1a72;
+		let intro = cx.gs.scenario.game_setup.is_scenario;
 		show_button(cx, city_view, intro == 0);
 		let shown = cx.ui.windows.part::<CultureAdvisor>(id).keeps_art == 0;
 		reader.destruct();
@@ -1070,13 +1074,13 @@ impl DomesticAdvisor {
 	/// (0x7c04), #DOMESTIC_ADVISOR (55 lines at 0x5b8) read and its
 	/// pictures cut (the plus's and the minus's three each, three buttons'
 	/// from one picture read anew each time); its parts arranged
-	/// (DomesticAdvisor::arrange) and five buttons shown. It returns whether
+	/// (DomesticAdvisor::init_buttons) and five buttons shown. It returns whether
 	/// 0x7c04 is 0.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		let mut surface = Surface::new(cx);
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		announce(cx, id, 0x15);
-		dispatch::kind(cx, id);
+		dispatch::advisor_type(cx, id);
 		// Its labels and art, unless it has them (0x7c04): the plus's and the
 		// minus's three pictures each (arrays of the heap, 0x59cc and
 		// 0x59c8), and the three buttons' (0x459c, from one picture read anew
@@ -1096,16 +1100,16 @@ impl DomesticAdvisor {
 				cut_from(cx, plus[k], &surface, x, 2, 0xc, 6, 1, 1);
 				cut_from(cx, minus[k], &surface, x, 9, 0xc, 0xc, 1, 1);
 			}
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 			for (k, y) in (0..0x4e).step_by(0x1a).enumerate() {
 				let icon = new_sprite(cx);
 				cx.ui.windows.part_mut::<DomesticAdvisor>(id).button_art[k] = Some(icon);
 				read_picture(cx, &mut surface, STR_ART_DOMESTIC_BUTTON, 2);
 				cut_from(cx, icon, &surface, 0, y, 0x92, 0x1a, 1, 1);
-				surface.release_surface(cx.es);
+				surface.close(cx.es);
 			}
 		}
-		DomesticAdvisor::arrange(cx, id);
+		DomesticAdvisor::init_buttons(cx, id);
 		for index in [0usize, 2, 1, 3, 4] {
 			let screen = cx.ui.windows.part::<DomesticAdvisor>(id);
 			let button = if index < 4 {
@@ -1132,8 +1136,8 @@ impl MilitaryAdvisor {
 	/// the advisor announced as the trade advisor's is, a button (0x3604)
 	/// shown, and its two tables of the unit types (0x5b8, 0x5d4) made a
 	/// row per type anew. It returns whether 0x28d35 is 0.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		let mut surface = Surface::new(cx);
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		// The navigation's three arrows.
 		read_picture(cx, &mut surface, STR_ART_MILITARY_NAV, 2);
@@ -1152,14 +1156,14 @@ impl MilitaryAdvisor {
 			.ui
 			.windows
 			.part::<MilitaryAdvisor>(id)
-			.map_view
+			.minimap
 			.expect("the military advisor's map is the advisors' from its making");
-		MapView::redraw_tiles(cx, map, 0);
-		MapView::update(cx, map);
+		MiniMap::update_all_fog(cx, map, 0);
+		MiniMap::map_update(cx, map);
 		// The player it shows (0x35c4): kept while in the game, else the
 		// first other player in it that the player has met, or any outside a
 		// network game with the debug bits' 4.
-		cx.ui.windows.part_mut::<MilitaryAdvisor>(id).unknown_28d38 = 2;
+		cx.ui.windows.part_mut::<MilitaryAdvisor>(id).menu_state = 2;
 		let mut shown = cx.ui.windows.part::<MilitaryAdvisor>(id).shown_player;
 		if shown != -1 && !in_game(cx, shown) {
 			shown = -1;
@@ -1185,7 +1189,7 @@ impl MilitaryAdvisor {
 		cx.ui.windows.part_mut::<MilitaryAdvisor>(id).shown_player = shown;
 		MilitaryAdvisor::arrange(cx, id);
 		announce(cx, id, 0x15);
-		dispatch::kind(cx, id);
+		dispatch::advisor_type(cx, id);
 		let close = cx.ui.windows.part::<MilitaryAdvisor>(id).close_button.id;
 		show_button(cx, close, true);
 		let military = cx.ui.windows.part_mut::<MilitaryAdvisor>(id);
@@ -1221,8 +1225,8 @@ impl ForeignAdvisor {
 	/// (0x5d4); its scroll bar made, hidden; the advisor announced as the
 	/// trade advisor's is; and its parts arranged and refreshed. It returns
 	/// whether 0x37f0 is 0.
-	pub fn show_self(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
-		let mut surface = Surface::new(cx);
+	pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		// Its labels and art, unless it has them (0x37f0): the leader's
 		// highlight, twice (0x35f4, 0x35f8), from one picture read anew.
@@ -1249,7 +1253,7 @@ impl ForeignAdvisor {
 				read_picture(cx, &mut surface, STR_ART_LEADER_HIGHLIGHT, 1);
 				copy_from(cx, highlight, &mut surface, x, 1, 0x7e, 0x7e, 1, 1);
 			}
-			surface.release_surface(cx.es);
+			surface.close(cx.es);
 		}
 		// Its button (0x38f0) made anew in its box (0x38e0) with the advisors'
 		// button's pictures, its font of size 0xc, its text and tooltip, and
@@ -1264,7 +1268,7 @@ impl ForeignAdvisor {
 		};
 		screen.more_civs_box = b;
 		let button = screen.more_civs_button.id;
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			button,
 			None,
@@ -1277,17 +1281,17 @@ impl ForeignAdvisor {
 			0,
 		);
 		let pictures = cx.ui.advisor_button_sprites;
-		cx.ui.windows.part_mut::<Button>(button).images = pictures.map(Some);
+		cx.ui.windows.part_mut::<FlatButton>(button).images = pictures.map(Some);
 		let font = font_get(cx, 0xc, 0);
-		let surface_of = &mut cx.ui.windows.part_mut::<Form>(button).surface;
+		let surface_of = &mut cx.ui.windows.part_mut::<GraphicWindow>(button).surface;
 		surface_of.set_font(cx.es, font, None, None, None);
-		dispatch::refresh(cx, button);
+		dispatch::redraw(cx, button);
 		let (text, tip) = {
 			let labels = &cx.ui.windows.part::<ForeignAdvisor>(id).labels;
 			(labels[44], labels[45])
 		};
-		Button::set_text(cx, button, Some(text.view()));
-		Button::set_tooltip(cx, button, Some(tip.view()));
+		FlatButton::set_text(cx, button, Some(text.view()));
+		FlatButton::set_bubble_text(cx, button, Some(tip.view()));
 		show_button(cx, button, false);
 
 		// The players it compares (0x5d8, eight, -1 for none), each with two
@@ -1373,21 +1377,21 @@ impl ForeignAdvisor {
 						screen.record.mode_1_boxes[index]
 					},
 				);
-				CheckBoxState::reset_control(cx, check_box);
+				CheckBoxState::close(cx, check_box);
 				list_part_set_bounds(cx, check_box, 0x2e9, y, 0x1c, 0x23, 0);
-				CheckBoxState::set_text(cx, check_box, Some(STR_NONE), 0, 1);
+				CheckBoxState::add_item(cx, check_box, Some(STR_NONE), 0, 1);
 				dispatch::attach_to(cx, check_box, Some(id), 0x2e9, y, 0x1000120);
 				show_button(cx, check_box, shown);
-				CheckBoxState::set_checked(cx, check_box, u32::from(checked));
+				CheckBoxState::set_state_flags(cx, check_box, u32::from(checked));
 			}
 		}
 		let bar = cx.ui.windows.part::<ForeignAdvisor>(id).deals_bar.id;
 		ScrollBar::create(cx, bar, 0x3bd, 0x155, 0x14, 0xb2, Some(id), 0, 0);
 		show_button(cx, bar, false);
 		announce(cx, id, 0x15);
-		dispatch::kind(cx, id);
+		dispatch::advisor_type(cx, id);
 		ForeignAdvisor::arrange(cx, id);
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 		let result = cx.ui.windows.part::<ForeignAdvisor>(id).in_diplomacy == 0;
 		reader.destruct();
 		surface.destruct(cx);

@@ -1,17 +1,17 @@
 //! The unit vtable's small slots (Unit's slot constants): its sea,
 //! whether a player or a unit is its enemy, its AI's upgrade, the target
-//! of its type's strategy, whether an escorter is with it, its orders'
+//! of its type's strategy, whether a protector is with it, its orders'
 //! clearing, and its AI's values of a target unit, of a telepad's site
 //! and of a tile.
 
 use civ3_base::x86::ftol;
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::City;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::occupancy::{combat_occupier_at, holder_at};
-use crate::map::{Map, wrap_coord};
-use crate::player::Player;
+use crate::map::{Civ3World, wrap_coord};
+use crate::player::Leader;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_unit, map, player, scenario};
 use crate::unit::{Unit, UnitRef};
@@ -23,36 +23,27 @@ mod source_literals {
 	pub const DOUBLE_1_5: f64 = f64::from_bits(0x3ff8_0000_0000_0000);
 }
 
-/// The special actions of a telepad and of a teleport (C3X's telepad
-/// flags), and three of their word's others that a target's value counts.
-const TELEPAD: u32 = 0x1000_4000;
-const TELEPORTS: u32 = 0x1000_8000;
-/// The upgrade's command, and the AI strategy that upgrades a leader-like
-/// unit anyway, and the one whose type sets a target.
-const UPGRADE_COMMAND: u32 = 0x1000_0100;
-const STRATEGY_UPGRADES: u32 = 1 << 1;
-const STRATEGY_TARGETS: u32 = 1 << 13;
-/// The status bits that clearing the orders drops.
-const CLEARED_STATUS: u32 = 0x180;
+const DEFENCE_STRATEGY: u32 = 1 << 1;
+const SETTLE_STRATEGY: u32 = 1 << UnitPrototype::SETTLE;
 
 fn special_actions(gs: &GameState, r#type: i32) -> u32 {
-	scenario::unit_type(gs, r#type).actions[UnitType::SPECIAL_ACTIONS as usize]
+	scenario::unit_type(gs, r#type).actions[UnitPrototype::SPECIAL_ACTIONS as usize]
 }
 
 impl Unit {
-	pub fn set_target(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) {
-		if scenario::unit_type(gs, gs.units[unit].r#type).ai_strategies & STRATEGY_TARGETS == 0 {
+	pub fn ai_exit_transport(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) {
+		if scenario::unit_type(gs, gs.units[unit].r#type).ai_strategies & SETTLE_STRATEGY == 0 {
 			return;
 		}
 		if !Unit::site_unclaimed(gs, unit, x, y) {
 			return;
 		}
 		let u = &mut gs.units[unit];
-		u.target_x = x;
-		u.target_y = y;
+		u.ai_target_x = x;
+		u.ai_target_y = y;
 	}
 
-	pub fn adjacent_sea(gs: &mut GameState, unit: UnitRef) -> i32 {
+	pub fn ai_water_continent(gs: &mut GameState, unit: UnitRef) -> i32 {
 		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		if let Some(city) = city_at(gs, x, y) {
 			return City::largest_adjacent_sea(gs, city);
@@ -61,7 +52,7 @@ impl Unit {
 		if !t.is_water() {
 			return -1;
 		}
-		i32::from(t.landmass())
+		i32::from(t.continent())
 	}
 
 	/// A telepad's site for its AI where its type is a telepad (the closer, the
@@ -69,8 +60,8 @@ impl Unit {
 	/// its AI may drop at (by sea for a sea unit) and no one else holds, with a
 	/// point more for each neighbour no enemy is on. The original tests the
 	/// place itself, not the neighbour, against the map's bounds.
-	pub fn ai_site_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
-		let land = scenario::unit_type(gs, gs.units[unit].r#type).unit_class == UnitType::LAND;
+	pub fn ai_teleport_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
+		let land = scenario::unit_type(gs, gs.units[unit].r#type).unit_class == UnitPrototype::LAND;
 		if !Unit::ai_can_drop_at(gs, unit, x, y, land) {
 			return 0;
 		}
@@ -82,13 +73,13 @@ impl Unit {
 		let map = &gs.scenario.map;
 		let d = map.distance(x, y, gs.units[unit].x, gs.units[unit].y);
 		let actions = special_actions(gs, gs.units[unit].r#type);
-		let mut value = if actions & TELEPAD != 0 {
-			if actions & TELEPORTS != 0 {
+		let mut value = if actions & UnitPrototype::TELEPAD_ACTION != 0 {
+			if actions & UnitPrototype::TELEPORT_ACTION != 0 {
 				0
 			} else {
 				1000 / (d / 5 + 1)
 			}
-		} else if actions & TELEPORTS != 0 {
+		} else if actions & UnitPrototype::TELEPORT_ACTION != 0 {
 			0
 		} else {
 			return 0;
@@ -99,8 +90,8 @@ impl Unit {
 		}
 		for k in 1..9 {
 			let (dx, dy) = neighbor_offset(k);
-			let nx = wrap_coord(dx + x, width, wraps & Map::WRAPS_X != 0);
-			let ny = wrap_coord(dy + y, height, wraps & Map::WRAPS_Y != 0);
+			let nx = wrap_coord(dx + x, width, wraps & Civ3World::WRAPS_X != 0);
+			let ny = wrap_coord(dy + y, height, wraps & Civ3World::WRAPS_Y != 0);
 			if combat_occupier_at(gs, nx, ny, owner, true) == -1 {
 				value += 1;
 			}
@@ -112,31 +103,31 @@ impl Unit {
 	/// shields, one for a transport and one, with 1.2, 1.5 or 1.25 times the
 	/// target's attack and 1.1 times its defence added for some of its special
 	/// actions, rounded down each step by _ftol, and three more for a telepad.
-	pub fn ai_target_value(gs: &mut GameState, unit: UnitRef, target: UnitRef) -> i32 {
+	pub fn ai_assassin_target_value(gs: &mut GameState, unit: UnitRef, target: UnitRef) -> i32 {
 		let t = scenario::unit_type(gs, gs.units[target].r#type);
 		let defence = t.defence;
 		let value = t.shield_cost / 50 + i32::from(t.capacity > 0) + 1;
 		if scenario::unit_type(gs, gs.units[unit].r#type).attack < defence {
 			return 1;
 		}
-		let actions = t.actions[UnitType::SPECIAL_ACTIONS as usize];
+		let actions = t.actions[UnitPrototype::SPECIAL_ACTIONS as usize];
 		let mut v = value;
 		let mut add = |base: i32, factor: f64| {
 			v = ftol(f64::from(base) * factor + f64::from(v));
 		};
-		if actions & 0x1002_0000 != 0 {
+		if actions & UnitPrototype::CHARM_ACTION != 0 {
 			add(t.attack, source_literals::DOUBLE_1_2);
 		}
-		if actions & 0x1004_0000 != 0 {
+		if actions & UnitPrototype::ENSLAVE_ACTION != 0 {
 			add(t.attack, source_literals::DOUBLE_1_5);
 		}
-		if actions & 0x1001_0000 != 0 {
+		if actions & UnitPrototype::STEALTH_ATTACK_ACTION != 0 {
 			add(t.attack, source_literals::DOUBLE_1_25);
 		}
-		if actions & TELEPORTS != 0 {
+		if actions & UnitPrototype::TELEPORT_ACTION != 0 {
 			add(defence, source_literals::DOUBLE_1_1);
 		}
-		if actions & TELEPAD != 0 {
+		if actions & UnitPrototype::TELEPAD_ACTION != 0 {
 			v += 3;
 		}
 		v
@@ -146,8 +137,8 @@ impl Unit {
 	/// enemy's, nor with another player's unit there, half for each telepad of
 	/// its own there; then two for each of the 24 tiles around in another's
 	/// territory and four more for an enemy's.
-	pub fn ai_tile_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
-		let mut value = Unit::ai_site_value(gs, unit, x, y);
+	pub fn ai_telepad_value(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
+		let mut value = Unit::ai_teleport_value(gs, unit, x, y);
 		let owner = gs.units[unit].owner;
 		let here = i32::from(gs.tiles[map::tile_at(gs, x, y)].territory());
 		if here != owner && !player(gs, owner as u32).is_at_war_with(here as u32) {
@@ -165,7 +156,8 @@ impl Unit {
 					if gs.units[v].owner != owner {
 						return 0;
 					}
-					if special_actions(gs, gs.units[v].r#type) & TELEPAD != 0 {
+					if special_actions(gs, gs.units[v].r#type) & UnitPrototype::TELEPAD_ACTION != 0
+					{
 						value /= 2;
 					}
 				}
@@ -175,7 +167,7 @@ impl Unit {
 		for k in 1..25 {
 			let (dx, dy) = neighbor_offset(k);
 			let nx = map.wrap_x(dx + x);
-			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Civ3World::WRAPS_Y != 0);
 			if !map.in_bounds(nx, ny) {
 				continue;
 			}
@@ -193,13 +185,13 @@ impl Unit {
 	/// A unit that starts a golden age upgrades only of the strategy that lets
 	/// it, or once its owner's golden age has been.
 	pub fn ai_upgrade(cx: &mut Cx<'_>, unit: UnitRef) {
-		if !Unit::can_perform_command(cx, unit, UPGRADE_COMMAND) {
+		if !Unit::can_perform_action(cx, unit, UnitPrototype::UPGRADE_ACTION) {
 			return;
 		}
 		let gs = &*cx.gs;
 		let u = &gs.units[unit];
-		if Unit::has_ability(gs, unit, UnitType::STARTS_GOLDEN_AGE as i32)
-			&& scenario::unit_type(gs, u.r#type).ai_strategies & STRATEGY_UPGRADES == 0
+		if Unit::has_ability(gs, unit, UnitPrototype::STARTS_GOLDEN_AGE as i32)
+			&& scenario::unit_type(gs, u.r#type).ai_strategies & DEFENCE_STRATEGY == 0
 			&& player(gs, u.owner as u32).golden_age_end == -1
 		{
 			return;
@@ -207,25 +199,25 @@ impl Unit {
 		Unit::upgrade(cx, unit, false);
 	}
 
-	pub fn clear_orders(cx: &mut Cx<'_>, unit: UnitRef) {
-		Unit::set_state(cx, unit, Unit::NO_ORDERS);
+	pub fn ai_wake(cx: &mut Cx<'_>, unit: UnitRef) {
+		Unit::set_orders(cx, unit, Unit::NO_ORDERS);
 		let u = &mut cx.gs.units[unit];
-		let grouped = u.group_move != 0;
+		let grouped = u.stack_move != 0;
 		u.automated = 0;
-		u.status &= !CLEARED_STATUS;
+		u.status &= !Unit::SENTRY_FLAGS;
 		if grouped {
-			Unit::leave_group(cx, unit);
+			Unit::remove_from_stack(cx, unit);
 		}
 		let u = &mut cx.gs.units[unit];
-		u.target_x = -1;
-		u.target_y = -1;
-		u.ai_city = -1;
-		Unit::set_escortee(cx, unit, -1);
+		u.ai_target_x = -1;
+		u.ai_target_y = -1;
+		u.worker_city_id = -1;
+		Unit::set_protected_unit(cx, unit, -1);
 	}
 
-	pub fn escorter_here(gs: &mut GameState, unit: UnitRef) -> bool {
+	pub fn ai_being_protected(gs: &mut GameState, unit: UnitRef) -> bool {
 		let mut cursor = 0;
-		let mut id = gs.units[unit].next_escorter(&mut cursor, true);
+		let mut id = gs.units[unit].next_protector(&mut cursor, true);
 		while id != -1 {
 			if let Some(v) = find_unit(gs, id)
 				&& gs.units[v].x == gs.units[unit].x
@@ -233,7 +225,7 @@ impl Unit {
 			{
 				return true;
 			}
-			id = gs.units[unit].next_escorter(&mut cursor, false);
+			id = gs.units[unit].next_protector(&mut cursor, false);
 		}
 		false
 	}
@@ -241,12 +233,7 @@ impl Unit {
 	/// With `by_contact`, the owner's war or its contact's bit 5 with the player;
 	/// else its war. A unit of hidden nationality is also the enemy of a player
 	/// its owner's mood is not 0 toward.
-	pub fn is_enemy_of_player(
-		gs: &GameState,
-		unit: UnitRef,
-		player: i32,
-		by_contact: bool,
-	) -> bool {
+	pub fn ai_attack_whom(gs: &GameState, unit: UnitRef, player: i32, by_contact: bool) -> bool {
 		let owner = gs.units[unit].owner;
 		let o = crate::state::player(gs, owner as u32);
 		if by_contact {
@@ -256,15 +243,16 @@ impl Unit {
 		} else if o.is_at_war_with(player as u32) {
 			return true;
 		}
-		if !Unit::has_ability(gs, unit, UnitType::HIDDEN_NATIONALITY as i32) || owner == player {
+		if !Unit::has_ability(gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32) || owner == player
+		{
 			return false;
 		}
-		Player::mood_toward(gs, owner, player, false) != 0
+		Leader::ai_anger_at_level(gs, owner, player, false) != 0
 	}
 
-	/// Through the vtable's is_enemy_of_player: of the barbarians (0) for a unit
+	/// Through the vtable's ai_attack_whom: of the barbarians (0) for a unit
 	/// of hidden nationality of another player, else of its owner.
-	pub fn is_enemy_of_unit(
+	pub fn ai_attack_whom_unit(
 		gs: &GameState,
 		unit: UnitRef,
 		other: Option<UnitRef>,
@@ -272,13 +260,13 @@ impl Unit {
 	) -> bool {
 		let other = other.expect("the unit it may be the enemy of");
 		let owner = gs.units[unit].owner;
-		let hidden = Unit::has_ability(gs, other, UnitType::HIDDEN_NATIONALITY as i32);
+		let hidden = Unit::has_ability(gs, other, UnitPrototype::HIDDEN_NATIONALITY as i32);
 		let other_owner = gs.units[other].owner;
 		let player = if hidden && owner != -1 && owner != 0 && owner != other_owner {
 			0
 		} else {
 			other_owner
 		};
-		Unit::is_enemy_of_player(gs, unit, player, by_contact)
+		Unit::ai_attack_whom(gs, unit, player, by_contact)
 	}
 }

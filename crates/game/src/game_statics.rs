@@ -12,8 +12,8 @@ use civ3_base::crt::format::{Arg, Arguments, vsnprintf};
 use civ3_base::literals::Text;
 use civ3_base::text::{cstr, until_nul};
 use civ3_base::{record_code, vtable};
-use civ3_engine::drawing::LineRenderer;
-use civ3_engine::flc::Palette;
+use civ3_engine::drawing::GlSystem;
+use civ3_engine::flc::Civ3Palette;
 use civ3_engine::state::EngineState;
 use civ3_engine::timer::EngineTimer;
 use civ3_engine::timer::TimerSink;
@@ -21,23 +21,23 @@ use civ3_engine::unit_art::UnitArt;
 
 use crate::audio_policy;
 use crate::engine::dataio::DataIOBase;
-use crate::game::{Date, Game, Plague};
+use crate::game::{Game, GameDate, PlagueInfo};
 use crate::hall_of_fame::CampaignRecord;
-use crate::id_list::{
-	AirbaseIdList, CityIdList, ColonyIdList, DeferredDeletions, OutpostIdList, RadarTowerIdList,
-	UnitList, VictoryLocationIdList,
-};
 use crate::interface::Interface;
-use crate::list_classes::{HISTORY_TURN_VTABLE, NodeStore};
+use crate::list_classes::{HISTOGRAPH_ITEM_VTABLE, NodeStore};
 use crate::map::{Tile, TileRef};
 use crate::object_lifetimes::{self, destruct_dataio, global_place, member_place, set_block_at};
 use crate::palace::{PALACE_BLOCK, Palace};
-use crate::path_finder::PathFinder;
-use crate::player::Player;
-use crate::replay::Replay;
-use crate::score::{History, HistoryTurn, HistoryTurnRef};
+use crate::path_manager::PathManager;
+use crate::player::Leader;
+use crate::replay::ReplaySystem;
+use crate::score::{Histograph, HistographItem, HistographItemRef};
 use crate::state::{Cx, GameState};
-use crate::trade_net::TradeNet;
+use crate::target_finder::TargetFinder;
+use crate::trash_array::{
+	AirbaseIdList, CityIdList, ColonyIdList, DeferredDeletions, OutpostIdList, RadarTowerIdList,
+	UnitList, VictoryLocationIdList,
+};
 use crate::unit::TileUnits;
 
 const GUID_NULL: [u8; 16] = [0; 16];
@@ -53,11 +53,11 @@ const STR_REMARK_GROUP_NOT_FOUND: &[u8] = b"Remark Group \"%s\" *** NOT FOUND **
 pub enum Destroyer {
 	UnitArtDestroy,
 	TrivialStaticDestroy,
-	MpObjectEnd,
+	Civ3PeerEnd,
 	CampaignRecordDestroy,
 	InputTimerDestroy,
 	LavaDestroy,
-	PathFinderDestroy,
+	TargetFinderDestroy,
 	CityListDestroy,
 	ColonyListDestroy,
 	AirbaseListDestroy,
@@ -71,14 +71,14 @@ pub enum Destroyer {
 	HistoryDestroy,
 	StaticPaletteDestroy,
 	PalacesDestroy,
-	TradeNetDestroy,
+	PathManagerDestroy,
 	ReplayCityTilesDestroy,
 	ReplayDestroy,
 	DeferredDeletionsDestroy,
 	FlakUnitsDestroy,
 	StealthTargetCandidatesDestroy,
 	DummyTileDestroy,
-	UnusedPlaylistDestroy,
+	BuildMusicStreamDestroy,
 	MenuSoundDestroy,
 	CreditsSoundDestroy,
 	UnitSoundsDestroy,
@@ -120,7 +120,7 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 	match destroy {
 		Destroyer::UnitArtDestroy => civ3_engine::graphics::unit_art::unit_art_destroy(cx.es),
 		Destroyer::TrivialStaticDestroy => trivial_static_destroy(),
-		Destroyer::MpObjectEnd => crate::net::mp_object::end(cx.gs),
+		Destroyer::Civ3PeerEnd => crate::net::civ3_peer::end(cx.gs),
 		Destroyer::CampaignRecordDestroy => campaign_record_destroy(cx.gs),
 		Destroyer::InputTimerDestroy => {
 			unreachable!("the input timer's destroyer is run with its event sink")
@@ -128,7 +128,7 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 		Destroyer::LavaDestroy => {
 			lava_destroy(cx.gs);
 		}
-		Destroyer::PathFinderDestroy => path_finder_destroy(),
+		Destroyer::TargetFinderDestroy => target_finder_destroy(),
 		Destroyer::CityListDestroy => object_lifetimes::city_list_destroy(cx),
 		Destroyer::ColonyListDestroy => object_lifetimes::colony_list_destroy(cx),
 		Destroyer::AirbaseListDestroy => object_lifetimes::airbase_list_destroy(cx),
@@ -144,7 +144,7 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 		Destroyer::HistoryDestroy => history_destroy(cx.gs),
 		Destroyer::StaticPaletteDestroy => static_palette_destroy(cx),
 		Destroyer::PalacesDestroy => palaces_destroy(cx.gs),
-		Destroyer::TradeNetDestroy => trade_net_destroy(cx.gs),
+		Destroyer::PathManagerDestroy => path_manager_destroy(cx.gs),
 		Destroyer::ReplayCityTilesDestroy => {
 			replay_city_tiles_destroy(cx.gs);
 		}
@@ -157,7 +157,9 @@ pub fn run_exit_destroyer(cx: &mut Cx<'_>, destroy: Destroyer) {
 			crate::unit::unit_life::stealth_target_candidates_destroy(cx.gs);
 		}
 		Destroyer::DummyTileDestroy => dummy_tile_destroy(cx),
-		Destroyer::UnusedPlaylistDestroy => audio_policy::unused_playlist_destroy(cx.gs, cx.es),
+		Destroyer::BuildMusicStreamDestroy => {
+			audio_policy::build_music_stream_destroy(cx.gs, cx.es)
+		}
 		Destroyer::MenuSoundDestroy => audio_policy::menu_sound_destroy(cx.gs, cx.es),
 		Destroyer::CreditsSoundDestroy => audio_policy::credits_sound_destroy(cx.gs, cx.es),
 		Destroyer::UnitSoundsDestroy => audio_policy::unit_sounds_destroy(cx.gs, cx.es),
@@ -209,7 +211,7 @@ impl DeferredDeletions {
 
 /// The plague's fields as its reset leaves them: its dates at the start and
 /// no plague yet.
-fn plague_reset(p: &mut Plague, gs: &GameState) {
+fn plague_reset(p: &mut PlagueInfo, gs: &GameState) {
 	// The game's only plague, at the game's place.
 	let game = global_place(civ3_base::symbols::globals::GAME);
 	let checked = member_place(game, civ3_base::original_offset!(Game, "plague.checked"));
@@ -217,27 +219,27 @@ fn plague_reset(p: &mut Plague, gs: &GameState) {
 	p.checked.reset_to_start(gs, checked.owner, checked.offset);
 	p.start.reset_to_start(gs, start.owner, start.offset);
 	p.occurrences = 0;
-	p.unknown_1c = 0;
+	p.record_version = 0;
 }
 
-impl Plague {
+impl PlagueInfo {
 	/// The plague: its DataIO and its two dates, then "PLGI" and its reset.
 	/// The game's only, so its place is the game's.
 	pub fn new(gs: &mut GameState) -> Self {
 		let game = global_place(civ3_base::symbols::globals::GAME);
-		let mut p = Plague {
+		let mut p = PlagueInfo {
 			io: DataIOBase::new(),
-			start: Date::at(
+			start: GameDate::at(
 				gs,
 				member_place(game, civ3_base::original_offset!(Game, "plague.start")),
 			),
-			checked: Date::at(
+			checked: GameDate::at(
 				gs,
 				member_place(game, civ3_base::original_offset!(Game, "plague.checked")),
 			),
-			..Plague::default()
+			..PlagueInfo::default()
 		};
-		p.io.vtable = vtable!(PLAGUE_VTABLE);
+		p.io.vtable = vtable!(PLAGUE_INFO_VTABLE);
 		p.io.fourcc = record_code(STR_PLGI, true);
 		plague_reset(&mut p, gs);
 		p
@@ -261,52 +263,52 @@ impl Game {
 		let game = global_place(civ3_base::symbols::globals::GAME);
 		let mut g = Game {
 			io: DataIOBase::new(),
-			date: Date::at(
+			date: GameDate::at(
 				gs,
 				member_place(game, civ3_base::original_offset!(Game, "date")),
 			),
-			plague: Plague::new(gs),
+			plague: PlagueInfo::new(gs),
 			..Game::default()
 		};
 		g.io.vtable = vtable!(GAME_BASE_VTABLE);
 		g.random.state = 0;
 		g.io.fourcc = record_code(STR_GAME_FOURCC, true);
 		g.ai_patrol = 1;
-		g.per_continent = None;
-		g.per_tech_1 = None;
+		g.cities_per_continent = None;
+		g.players_with_tech = None;
 		g.wonder_cities = None;
 		g.wonders_built = None;
-		g.building_kinds = None;
-		g.building_kinds_often = None;
-		g.unit_type_kinds = None;
-		g.unit_type_kinds_often = None;
-		g.tech_kinds = None;
+		g.building_governor_flags = None;
+		g.building_governor_flags_often = None;
+		g.unit_governor_flags = None;
+		g.unit_governor_flags_often = None;
+		g.tech_governor_flags = None;
 		g.last_player = 0;
 		g.continent_count = 0;
 		g.airbase_count = 0;
 		g.victory_location_count = 0;
-		g.unknown_340[3] = 0x42;
-		g.unknown_340[4] = 0x42;
+		g.victory_conditions[3] = 0x42;
+		g.victory_conditions[4] = 0x42;
 		g.record_version = 5;
-		g.unknown_340[7] = 5;
+		g.victory_conditions[7] = 5;
 		g.radar_tower_count = 0;
 		g.outpost_count = 0;
-		g.unknown_158 = 0;
+		g.offline_mp_player = 0;
 		g.is_offline_mp = 0;
 		g.is_pbem = 0;
 		g.password.data_mut()[0] = 0;
 		g.time_limit = 0;
 		g.victory_point_limit = 50000;
 		g.turn_limit = 540;
-		g.play_time = 0;
-		g.unknown_340[0] = 1;
-		g.unknown_340[1] = 20000;
-		g.unknown_340[2] = 100000;
-		g.unknown_340[5] = 10;
-		g.unknown_340[6] = 10;
-		g.unknown_340[8] = 100;
-		g.unknown_340[9] = 25;
-		g.unknown_340[10] = 1000;
+		g.elapsed_time_ms = 0;
+		g.victory_conditions[0] = 1;
+		g.victory_conditions[1] = 20000;
+		g.victory_conditions[2] = 100000;
+		g.victory_conditions[5] = 10;
+		g.victory_conditions[6] = 10;
+		g.victory_conditions[8] = 100;
+		g.victory_conditions[9] = 25;
+		g.victory_conditions[10] = 1000;
 		g.gold_for_capture = 0;
 		g.aggression = 2;
 		let date = member_place(
@@ -354,7 +356,7 @@ impl Palace {
 	}
 }
 
-impl HistoryTurn {
+impl HistographItem {
 	/// Its five arrays freed.
 	pub fn destruct(&mut self) {
 		self.players = None;
@@ -366,9 +368,9 @@ impl HistoryTurn {
 
 	/// Slot 0, its scalar deleting destructor (0x00541d10): the destructor,
 	/// and where `free` the turn freed from the history's turns.
-	pub fn delete_with(turns: &mut NodeStore<HistoryTurn>, turn: HistoryTurnRef, free: bool) {
+	pub fn delete_with(turns: &mut NodeStore<HistographItem>, turn: HistographItemRef, free: bool) {
 		let t = &mut turns[turn];
-		t.vtable = HISTORY_TURN_VTABLE;
+		t.vtable = HISTOGRAPH_ITEM_VTABLE;
 		t.destruct();
 		if free {
 			turns.remove(turn);
@@ -376,14 +378,14 @@ impl HistoryTurn {
 	}
 }
 
-impl History {
+impl Histograph {
 	/// The history: its DataIO, no turns, no players, "HIST".
 	pub fn new() -> Self {
-		let mut h = History {
+		let mut h = Histograph {
 			io: DataIOBase::new(),
-			..History::default()
+			..Histograph::default()
 		};
-		h.io.vtable = vtable!(HISTORY_VTABLE);
+		h.io.vtable = vtable!(HISTOGRAPH_VTABLE);
 		h.first = None;
 		h.last = None;
 		h.turn_count = 0;
@@ -406,7 +408,7 @@ impl History {
 		h.players = 0;
 		while let Some(first) = h.first {
 			let next = h.turns[first].next;
-			HistoryTurn::delete_with(&mut h.turns, first, true);
+			HistographItem::delete_with(&mut h.turns, first, true);
 			h.first = next;
 		}
 		h.last = None;
@@ -651,17 +653,17 @@ pub fn trivial_static_destroy() {}
 
 // The path finder's and the trade network's constructors, inlined, and
 // their destructors.
-pub fn path_finder_initialize(gs: &mut GameState) {
-	gs.path_finder = PathFinder::new();
-	at_exit(gs, Destroyer::PathFinderDestroy);
+pub fn target_finder_initialize(gs: &mut GameState) {
+	gs.target_finder = TargetFinder::new();
+	at_exit(gs, Destroyer::TargetFinderDestroy);
 }
 
 /// The path finder's destructor, which holds nothing to release.
-pub fn path_finder_destroy() {}
+pub fn target_finder_destroy() {}
 
-pub fn trade_net_initialize(gs: &mut GameState) {
-	gs.trade_net = TradeNet::new();
-	at_exit(gs, Destroyer::TradeNetDestroy);
+pub fn path_manager_initialize(gs: &mut GameState) {
+	gs.path_manager = PathManager::new();
+	at_exit(gs, Destroyer::PathManagerDestroy);
 }
 
 /// The stealth attack's candidates (unit_choose_stealth_target), an empty
@@ -674,8 +676,8 @@ pub fn stealth_target_candidates_initialize(gs: &mut GameState) {
 // The arrays of objects, each element constructed in order, as the C
 // runtime's array iterator does.
 pub fn players_initialize(gs: &mut GameState) {
-	for i in 0..Player::COUNT as i32 {
-		gs.players[i as usize] = Player::new(i);
+	for i in 0..Leader::COUNT as i32 {
+		gs.players[i as usize] = Leader::new(i);
 	}
 	at_exit(gs, Destroyer::PlayersDestroy);
 }
@@ -717,17 +719,17 @@ pub fn game_initialize(gs: &mut GameState) {
 }
 
 pub fn opengl_renderer_initialize(cx: &mut Cx<'_>) {
-	cx.es.opengl_renderer = LineRenderer::new();
+	cx.es.opengl_renderer = GlSystem::new();
 }
 
 pub fn history_initialize(gs: &mut GameState) {
-	gs.history = History::new();
+	gs.history = Histograph::new();
 	at_exit(gs, Destroyer::HistoryDestroy);
 }
 
 pub fn static_palette_initialize(cx: &mut Cx<'_>) {
 	let palette = cx.es.static_palette;
-	cx.es.palettes[palette] = Palette::new();
+	cx.es.palettes[palette] = Civ3Palette::new();
 	at_exit(cx.gs, Destroyer::StaticPaletteDestroy);
 }
 
@@ -754,7 +756,7 @@ pub fn campaign_record_initialize(cx: &mut Cx<'_>) {
 }
 
 pub fn replay_initialize(gs: &mut GameState) {
-	Replay::construct(gs);
+	ReplaySystem::construct(gs);
 	at_exit(gs, Destroyer::ReplayDestroy);
 }
 
@@ -782,7 +784,7 @@ pub fn history_destroy(gs: &mut GameState) {
 
 pub fn static_palette_destroy(cx: &mut Cx<'_>) {
 	let palette = cx.es.static_palette;
-	Palette::destruct(cx.es, palette);
+	Civ3Palette::destruct(cx.es, palette);
 }
 
 /// The vector's storage freed. 0.
@@ -791,7 +793,7 @@ pub fn replay_city_tiles_destroy(gs: &mut GameState) {
 }
 
 pub fn replay_destroy(gs: &mut GameState) {
-	Replay::destroy(gs);
+	ReplaySystem::destroy(gs);
 }
 
 /// The dummy tile's destructor: its effect released.
@@ -802,6 +804,6 @@ pub fn dummy_tile_destroy(cx: &mut Cx<'_>) {
 
 /// The trade network's destructor, inlined: its own vtable, then its arrays
 /// freed.
-pub fn trade_net_destroy(gs: &mut GameState) {
-	gs.trade_net.destroy();
+pub fn path_manager_destroy(gs: &mut GameState) {
+	gs.path_manager.destroy();
 }

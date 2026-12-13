@@ -5,23 +5,24 @@ use civ3_base::FixedString;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::snippets::{text_param_link, text_param_string};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::biq::building::civilopedia_kind;
 use civ3_game::city::CityRef;
-use civ3_game::player::Player;
+use civ3_game::game::Game;
+use civ3_game::player::Leader;
 use civ3_game::player::player_names::leader_title;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario;
 
-use crate::aerial_view::AerialView;
+use crate::aerial_view::CityView;
 use crate::city::city_form_methods::city_form;
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
-use crate::controls::window::window_open;
+use crate::controls::FlatButton;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::state::UiCx;
 use crate::wonder_splash::WonderSplash;
 
@@ -58,16 +59,16 @@ fn new_sprite(cx: &mut UiCx<'_>) -> SpriteRef {
 /// The sprite of the whole surface, as its jgl surface's size gives it,
 /// none without one; the original reads the jgl surface again before the
 /// width.
-fn whole(cx: &mut UiCx<'_>, surface: &mut Surface, sprite: SpriteRef) {
+fn whole(cx: &mut UiCx<'_>, surface: &mut Buffer, sprite: SpriteRef) {
 	let (mut width, mut height) = (0, 0);
-	if let Some(jgl) = surface.jgl_surface {
+	if let Some(jgl) = surface.jgl_buffer {
 		height = cx.es.jgl_state.surfaces[jgl].height();
-		if let Some(jgl) = surface.jgl_surface {
+		if let Some(jgl) = surface.jgl_buffer {
 			width = cx.es.jgl_state.surfaces[jgl].width();
 		}
 	}
 	let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-	s.copy_surface(
+	s.extract_private_palette(
 		cx.es,
 		Some(surface),
 		0,
@@ -96,12 +97,12 @@ impl WonderSplash {
 	pub fn play(cx: &mut UiCx<'_>, id: WindowId, building: i32, city: Option<CityRef>) {
 		// Every caller passes the city that built the wonder.
 		let city = city.expect("the wonder's city");
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		let mut line = FixedString::<LINE_SIZE>::new();
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let main = cx.ui.main_screen.id;
-		Form::create(
+		let main = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			(sw - SPLASH_W) / 2,
@@ -121,7 +122,7 @@ impl WonderSplash {
 		s.faded = 0;
 		s.city_cursor_set = 0;
 		let path = resolve(cx, STR_WONDER_BACKGROUND);
-		surface.read_pcx(cx, &path, None, 0, 0x100, 1);
+		surface.load_pcx(cx, &path, None, 0, 0x100, 1);
 		let background = new_sprite(cx);
 		splash_mut(cx, id).background = Some(background);
 		whole(cx, &mut surface, background);
@@ -142,7 +143,7 @@ impl WonderSplash {
 			let text = reader.read_line().unwrap_or_default().to_vec();
 			civ3_io::cp1252::copy_bounded(line.data_mut(), &text);
 			let path = resolve(cx, line.view());
-			if surface.read_pcx(cx, &path, None, 0, 0x100, 1) == 0 {
+			if surface.load_pcx(cx, &path, None, 0, 0x100, 1) == 0 {
 				let picture = new_sprite(cx);
 				splash_mut(cx, id).picture = Some(picture);
 				whole(cx, &mut surface, picture);
@@ -159,14 +160,14 @@ impl WonderSplash {
 		}
 		let own = i32::from(cx.gs.cities[city].owner);
 		let government = cx.gs.players[own as usize].government;
-		let gender = Player::leader_gender(cx.gs, own);
+		let gender = Leader::leader_gender(cx.gs, own);
 		let title = leader_title(&mut cx.rules(), government, gender).to_vec();
 		text_param_string(cx.es, 0, &title, NONE as i32, NONE as i32);
 		let name = cx.gs.cities[city].name.view().to_vec();
 		text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 		let kind = civilopedia_kind(cx.gs, building as u32);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, building, kind as i32) as u32;
+		let link = Civilopedia::entry_index(cx.ui, pedia, building, kind as i32) as u32;
 		let name = scenario::building(cx.gs, building).name.view().to_vec();
 		text_param_link(cx.es, 0, &name, link as i32);
 		let script_file = cx.es.script_file.get();
@@ -185,11 +186,11 @@ impl WonderSplash {
 		s.text.data_mut()[0] = 0;
 		s.text.append(&text);
 		let path = resolve(cx, STR_WONDERS_EYE);
-		surface.read_pcx(cx, &path, None, 0, 0x100, 2);
+		surface.load_pcx(cx, &path, None, 0, 0x100, 2);
 		let eye = splash(cx, id).eye;
 		for (k, sprite) in eye.iter().enumerate() {
 			let mut s = std::mem::take(&mut cx.es.sprites[sprite.0]);
-			s.from_surface(
+			s.extract(
 				cx.es,
 				Some(&surface),
 				1,
@@ -205,7 +206,7 @@ impl WonderSplash {
 			let c = &cx.gs.cities[city];
 			(i32::from(c.x), i32::from(c.y))
 		};
-		crate::main_screen::MainScreen::center_on(cx, main, x, y, 0, 0);
+		crate::main_screen::Console::center_on(cx, main, x, y, 0, 0);
 		// Each button made the size of a sprite, its three pictures from
 		// `images`, hidden until the window is open.
 		let make_button = |cx: &mut UiCx<'_>,
@@ -219,7 +220,7 @@ impl WonderSplash {
 				let s = &cx.es.sprites[size];
 				(s.width, s.height)
 			};
-			Button::create_button(
+			FlatButton::create_button(
 				cx,
 				button,
 				None,
@@ -231,15 +232,15 @@ impl WonderSplash {
 				Some(id),
 				0,
 			);
-			cx.ui.windows.part_mut::<Button>(button).images = images.map(Some);
-			dispatch::close(cx, button);
+			cx.ui.windows.part_mut::<FlatButton>(button).images = images.map(Some);
+			dispatch::hide(cx, button);
 		};
 		let eye_button = splash(cx, id).eye_button.id;
 		let eye_size = {
 			let screen = city_form(cx);
 			cx.ui
 				.windows
-				.part::<crate::city_form::CityForm>(screen)
+				.part::<crate::city_form::CityManagementWindow>(screen)
 				.city_view_pictures[0]
 				.0
 		};
@@ -256,16 +257,16 @@ impl WonderSplash {
 			close_images,
 		);
 		splash_mut(cx, id).fade_started = civ3_core::timer::milliseconds();
-		play_sound_effect(&mut cx.rules(), SPLASH_SOUND);
-		window_open(cx, id, 0);
-		if cx.gs.scenario.game_setup.unknown_1a72 != 0 {
-			dispatch::close(cx, eye_button);
+		play_civ_sound(&mut cx.rules(), SPLASH_SOUND);
+		window_show(cx, id, 0);
+		if cx.gs.scenario.game_setup.is_scenario != 0 {
+			dispatch::hide(cx, eye_button);
 		} else {
-			dispatch::open(cx, eye_button, 0);
+			dispatch::show(cx, eye_button, 0);
 		}
-		dispatch::open(cx, close_button, 0);
+		dispatch::show(cx, close_button, 0);
 		crate::popup::popup_reset::close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		reader.destruct();
 		surface.destruct(cx);
 	}
@@ -285,9 +286,9 @@ fn close_splash(cx: &mut UiCx<'_>, id: WindowId) {
 	let s = splash_mut(cx, id);
 	s.picture = None;
 	s.background = None;
-	dispatch::close(cx, id);
-	dispatch::end_modal(cx, id);
-	Form::reset_form(cx, id);
+	dispatch::hide(cx, id);
+	dispatch::release_modal(cx, id);
+	GraphicWindow::close(cx, id);
 }
 
 fn in_movie(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
@@ -300,12 +301,12 @@ impl WonderSplash {
 	/// sound 0; where the start-up's byte 0x1a72 is set Enter closes it
 	/// with both, the second finding nothing left to delete.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> i32 {
-		if key == 0x1b || (key == 0xd && cx.gs.scenario.game_setup.unknown_1a72 != 0) {
-			play_sound_effect(&mut cx.rules(), 1);
+		if key == 0x1b || (key == 0xd && cx.gs.scenario.game_setup.is_scenario != 0) {
+			play_civ_sound(&mut cx.rules(), 1);
 			close_splash(cx, id);
 		}
 		if key == 0xd {
-			play_sound_effect(&mut cx.rules(), 0);
+			play_civ_sound(&mut cx.rules(), 0);
 			close_splash(cx, id);
 		}
 		1
@@ -315,10 +316,10 @@ impl WonderSplash {
 	/// sound 7; either closes it.
 	pub fn button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		if button == 0 {
-			play_sound_effect(&mut cx.rules(), 7);
-			let aerial = cx.ui.aerial_view.id;
+			play_civ_sound(&mut cx.rules(), 7);
+			let aerial = cx.ui.city_view.id;
 			let city = splash(cx, id).city;
-			AerialView::open_on(cx, aerial, city);
+			CityView::goto_city(cx, aerial, city);
 		}
 		close_splash(cx, id);
 	}
@@ -331,7 +332,7 @@ impl WonderSplash {
 		if s.faded == 0 && civ3_core::timer::milliseconds().wrapping_sub(s.fade_started) > 0x50 {
 			let fade = s.fade.get();
 			splash_mut(cx, id).fade = civ3_base::F32::new((f64::from(fade) + 0.0625) as f32);
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			splash_mut(cx, id).fade_started = civ3_core::timer::milliseconds();
 		}
 		1
@@ -341,7 +342,9 @@ impl WonderSplash {
 	/// the preferences' 0x80000 has it, the arrow off it.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		if in_movie(cx, id, x, y) {
-			if cx.gs.game.preferences & 0x80000 == 0 || splash(cx, id).city_cursor_set != 0 {
+			if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR == 0
+				|| splash(cx, id).city_cursor_set != 0
+			{
 				return;
 			}
 			let index = crate::city_form::CITY_CURSOR_INDEX as usize;
@@ -357,7 +360,7 @@ impl WonderSplash {
 		if splash(cx, id).city_cursor_set == 0 {
 			return;
 		}
-		Window::set_cursor(cx, id, 0x7f00);
+		Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		splash_mut(cx, id).city_cursor_set = 0;
 	}
 
@@ -370,7 +373,7 @@ impl WonderSplash {
 		let building = splash(cx, id).building as u32;
 		let kind = civilopedia_kind(cx.gs, building);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::linked_entry(cx.ui, pedia, building as i32, kind as i32) as u32;
-		Civilopedia::show_entry(cx, pedia, link as i32, true);
+		let link = Civilopedia::entry_index(cx.ui, pedia, building as i32, kind as i32) as u32;
+		Civilopedia::view_entry(cx, pedia, link as i32, true);
 	}
 }

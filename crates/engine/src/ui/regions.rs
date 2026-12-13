@@ -3,6 +3,6 @@
 //! timer's method are the interface's.
 
 pub use crate::ui::map::regions::{
-	rect_contains, region_entry_clear, region_map_add, region_map_at, region_map_clear,
-	region_map_grow, region_map_hover, region_map_initialize, region_map_reset, table_delete,
+	hot_spot_clear, rect_contains, spot_add, spot_check, spot_increase_spots, spot_init,
+	spot_on_move, spot_reset, spot_shutdown, table_delete,
 };

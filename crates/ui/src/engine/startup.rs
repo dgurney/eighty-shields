@@ -7,8 +7,8 @@ use crate::state::UiCx;
 
 impl Window {
 	/// The window made the one that takes the input where no window holds
-	/// it (ui_defaults+0x98).
-	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.ui_defaults.fallback_input = Some(id);
+	/// it (window_system+0x98).
+	pub fn set_default_focus(cx: &mut UiCx<'_>, id: WindowId) {
+		cx.ui.window_system.default_focus_window = Some(id);
 	}
 }

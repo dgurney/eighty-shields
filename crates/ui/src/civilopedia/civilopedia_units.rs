@@ -6,18 +6,18 @@
 
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::labels;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::scenario;
 
-use crate::civilopedia::{CivilopediaEntry, Entry, RecordAt};
+use crate::civilopedia::{Entry, PediaItem, RecordAt};
 use crate::civilopedia_page::{
 	self as page, Page, allow, allow_by, draw_file, draw_scaled_ref, entry, form_surface, label,
 	record_at, resource, resource_kind, small_ground, temp, the_civilopedia, the_civilopedia_mut,
 	window_surface,
 };
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 /// The units' icon of the type, which stands for a picture it has no file
@@ -33,7 +33,7 @@ fn unit_icon(cx: &UiCx<'_>, place: i32) -> Option<SpriteRef> {
 }
 
 impl Entry {
-	pub fn unit_draw_page(cx: &mut UiCx<'_>, place: i32) {
+	pub fn unit_display(cx: &mut UiCx<'_>, place: i32) {
 		let page = Page::new(cx);
 		let record = entry(cx, place).record;
 		if let Some(at) = the_civilopedia_mut(cx).entry_mut(place).record_at_mut() {
@@ -46,7 +46,7 @@ impl Entry {
 			page.more_paragraphs(cx, place, 0x36);
 			return;
 		}
-		let t: UnitType = scenario::unit_type(cx.gs, record).clone();
+		let t: UnitPrototype = scenario::unit_type(cx.gs, record).clone();
 		let heading = page.font(cx, page::HEADING_FONT);
 		let plain = page.font(cx, page::TEXT_FONT);
 		let requires = label(cx, labels::REQUIRES_HEADING);
@@ -55,7 +55,7 @@ impl Entry {
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, y - 1);
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		let tech = link(cx, CivilopediaEntry::TECH, t.required_tech);
+		let tech = link(cx, PediaItem::TECH, t.required_tech);
 		if let Some(at) = tech {
 			page.draw_link(cx, at, 0xf2, y, 0);
 			page.add_link(cx, at, 0xf2, y);
@@ -90,7 +90,7 @@ impl Entry {
 		y = wrapped(cx, 0x33, y);
 		page.format_number(cx, labels::DEFENSE, t.defence);
 		y = wrapped(cx, 0x33, y);
-		if t.unit_class == UnitType::AIR {
+		if t.unit_class == UnitPrototype::AIR {
 			page.format_number(cx, labels::OPERATIONAL_RANGE, t.operational_range);
 		} else {
 			page.format_number(cx, labels::MOVEMENT, t.movement);
@@ -123,12 +123,12 @@ impl Entry {
 		// player's civilization may build, or the barbarians', where it may
 		// not build this one.
 		let may_build = |cx: &mut UiCx<'_>, player: i32, r#type: i32| {
-			Player::may_build_unit_type(cx.gs, player, r#type)
+			Leader::may_build_unit_type(cx.gs, player, r#type)
 		};
 		let screen_player = cx
 			.ui
 			.windows
-			.part::<MainScreen>(cx.ui.main_screen.id)
+			.part::<Console>(cx.ui.console.id)
 			.screen_player;
 		let mut upgrade = t.upgrade_to;
 		while upgrade != -1 {
@@ -142,7 +142,7 @@ impl Entry {
 			}
 			upgrade = scenario::unit_type(cx.gs, upgrade).upgrade_to;
 		}
-		let upgrade_link = link(cx, CivilopediaEntry::UNIT, upgrade);
+		let upgrade_link = link(cx, PediaItem::UNIT, upgrade);
 		let upgrade_width = match upgrade_link {
 			Some(at) => {
 				page.format_link(cx, labels::UPGRADES_TO, at);
@@ -172,9 +172,9 @@ impl Entry {
 		}
 	}
 
-	pub fn unit_link_entry(cx: &mut UiCx<'_>, place: i32) {
+	pub fn unit_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
 		let t = scenario::unit_type(cx.gs, record_at(cx, place)).clone();
-		allow_by(cx, place, CivilopediaEntry::TECH, t.required_tech);
+		allow_by(cx, place, PediaItem::TECH, t.required_tech);
 		// Its resources, up to the first that is none.
 		for needed in t.required_resources {
 			if needed == -1 {
@@ -187,7 +187,7 @@ impl Entry {
 		}
 	}
 
-	pub fn unit_draw_picture(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
+	pub fn unit_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {
 		let target = form_surface(cx);
 		let e = entry(cx, place);
 		if e.large_picture.is_empty() {
@@ -200,7 +200,13 @@ impl Entry {
 		}
 	}
 
-	pub fn unit_draw_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32, window: WindowId) {
+	pub fn unit_display_small_icon(
+		cx: &mut UiCx<'_>,
+		place: i32,
+		x: i32,
+		y: i32,
+		window: WindowId,
+	) {
 		small_ground(cx, window, x, y, page::BLUE);
 		let e = entry(cx, place);
 		if e.small_picture.is_empty() {

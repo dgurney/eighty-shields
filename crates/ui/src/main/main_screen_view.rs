@@ -5,26 +5,26 @@
 use civ3_base::literals::source::FLOAT_HALF;
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::{TimerCallback, Word};
-use civ3_game::map::{Map, wrap_coord};
+use civ3_game::map::{Civ3World, wrap_coord};
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::{GameState, find_unit, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 use civ3_io::config::EdgeScroll;
 
-use crate::animator_state::Animator;
-use crate::city_form::CityForm;
+use crate::animator_state::ConsoleRender;
+use crate::city_form::CityManagementWindow;
 use crate::dispatch;
 use crate::engine::form::Window;
 use crate::engine::window::event_sink::{TimerAt, reset_timer, set_timer};
 use crate::engine::window::message_pump::game_prepare_screens;
-use crate::main_screen::{MainGui, MainScreen};
-use crate::preferences_screen::AudioPreferences;
+use crate::main_screen::{Console, GameInterface};
+use crate::preferences_screen::PreferencesWindow;
 use crate::state::{InterfaceState, UiCx};
 
 /// The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much
 /// zoomed out.
 fn tile_width(gs: &GameState) -> i32 {
-	if gs.scenario.map.zoomed(gs) {
+	if gs.scenario.map.is_zoomed(gs) {
 		0x40
 	} else {
 		0x80
@@ -32,19 +32,19 @@ fn tile_width(gs: &GameState) -> i32 {
 }
 
 fn tile_height(gs: &GameState) -> i32 {
-	if gs.scenario.map.zoomed(gs) {
+	if gs.scenario.map.is_zoomed(gs) {
 		0x20
 	} else {
 		0x40
 	}
 }
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
-	cx.ui.windows.part::<MainScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
+	cx.ui.windows.part::<Console>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
-	cx.ui.windows.part_mut::<MainScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Console {
+	cx.ui.windows.part_mut::<Console>(id)
 }
 
 /// A tile of the diagonal grid for (x, y), whose x and y must be both even
@@ -70,7 +70,7 @@ fn map_rect(gs: &GameState) -> (i32, i32, i32, i32) {
 	(r.area_left, r.area_top, r.area_right, r.area_bottom)
 }
 
-impl MainScreen {
+impl Console {
 	/// The middle of the tiles shown, on the diagonal grid.
 	pub(crate) fn middle_tile(&self) -> (i32, i32) {
 		onto_grid(
@@ -111,8 +111,8 @@ impl MainScreen {
 			let first = if first > 0 { first - size } else { first };
 			(v, first)
 		};
-		let (tx, left) = across(wraps & Map::WRAPS_X != 0, left, right, x, map.width);
-		let (ty, top) = across(wraps & Map::WRAPS_Y != 0, top, bottom, y, map.height);
+		let (tx, left) = across(wraps & Civ3World::WRAPS_X != 0, left, right, x, map.width);
+		let (ty, top) = across(wraps & Civ3World::WRAPS_Y != 0, top, bottom, y, map.height);
 		tx > left && tx < right && ty > top && ty < bottom
 	}
 
@@ -126,7 +126,7 @@ impl MainScreen {
 	/// The tile under the point (sx, sy) of the map, and whether it is on
 	/// the map (0x004e3d69): floor divisions of the point's two diagonals by
 	/// a cell.
-	pub fn tile_from_point(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) -> (i32, i32, bool) {
+	pub fn pixel_to_tile(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) -> (i32, i32, bool) {
 		let hh = tile_height(cx.gs) / 2;
 		let hw = tile_width(cx.gs) / 2;
 		let s = screen(cx, id);
@@ -146,9 +146,9 @@ impl MainScreen {
 		let down = b / cell;
 		let map = &cx.gs.scenario.map;
 		let x = down + across - 1;
-		let x = wrap_coord(x, map.width, map.wrap_flags & Map::WRAPS_X != 0);
+		let x = wrap_coord(x, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0);
 		let y = down - across - 1;
-		let y = wrap_coord(y, map.height, map.wrap_flags & Map::WRAPS_Y != 0);
+		let y = wrap_coord(y, map.height, map.wrap_flags & Civ3World::WRAPS_Y != 0);
 		(x, y, map.in_bounds(x, y))
 	}
 
@@ -157,7 +157,7 @@ impl MainScreen {
 		let hidden = !screen(cx, id).tile_on_screen(cx.gs, x, y, 4, 6);
 		if hidden {
 			screen_mut(cx, id).blink = 0;
-			MainScreen::center_on(cx, id, x, y, 0, 0);
+			Console::center_on(cx, id, x, y, 0, 0);
 			game_prepare_screens(cx);
 		}
 		hidden
@@ -167,7 +167,7 @@ impl MainScreen {
 	/// unless `always`. A tile off the diagonal grid is taken for the one
 	/// beside it.
 	pub fn center_on(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, force: i32, always: u8) {
-		let city_form = cx.ui.city_form.id;
+		let city_form = cx.ui.city_management.id;
 		if Window::shown(cx, city_form) != 0 && is_multiplayer(cx.gs) && always == 0 {
 			return;
 		}
@@ -175,7 +175,7 @@ impl MainScreen {
 		let px = (x + 1) * (tile_width(cx.gs) / 2);
 		let py = (y + 1) * (tile_height(cx.gs) / 2);
 		let (left, top, right, bottom) = map_rect(cx.gs);
-		MainScreen::scroll_to(
+		Console::set_scroll_position(
 			cx,
 			id,
 			px - (right - left) / 2,
@@ -188,12 +188,12 @@ impl MainScreen {
 	/// (0x004df700, which stores them at 0x004df721 and 0x004df727), kept on
 	/// it but under the city screen; the tiles shown set and the map redrawn
 	/// where it moved, or with `force`. Its third argument is not read.
-	pub fn scroll_to(cx: &mut UiCx<'_>, id: WindowId, px: i32, py: i32, force: u8) {
+	pub fn set_scroll_position(cx: &mut UiCx<'_>, id: WindowId, px: i32, py: i32, force: u8) {
 		let tw = tile_width(cx.gs);
 		let th = tile_height(cx.gs);
 		let city_open = {
-			let form = cx.ui.city_form.id;
-			cx.ui.windows.part::<CityForm>(form).is_open != 0
+			let form = cx.ui.city_management.id;
+			cx.ui.windows.part::<CityManagementWindow>(form).is_open != 0
 		};
 		let map = &cx.gs.scenario.map;
 		let (left, top, right, bottom) = map_rect(cx.gs);
@@ -210,7 +210,7 @@ impl MainScreen {
 		// wraps, else within half a tile of its edges (or, with the flag 4
 		// [guess: no poles], from 0 to its edge).
 		if !city_open {
-			if wraps & Map::WRAPS_X == 0 {
+			if wraps & Civ3World::WRAPS_X == 0 {
 				let last = left - right + map_width;
 				s.scroll_x = s.scroll_x.min(last).max(tw / 2);
 			} else if s.scroll_x < 0 {
@@ -219,7 +219,7 @@ impl MainScreen {
 				s.scroll_x -= map_width;
 			}
 			let y = s.scroll_y;
-			if wraps & Map::WRAPS_Y != 0 {
+			if wraps & Civ3World::WRAPS_Y != 0 {
 				if y < 0 {
 					s.scroll_y = y + map_height;
 				} else if y > map_height {
@@ -240,7 +240,7 @@ impl MainScreen {
 		let (x, y) = (s.scroll_x, s.scroll_y);
 		s.screen_tile_left = (left + x) / (tw / 2) - 1;
 		s.screen_tile_right = (right + x) / (tw / 2) + 1;
-		s.animator.map_redraw = 1;
+		s.render.map_redraw = 1;
 		s.screen_tile_top = (top + y) / (th / 2) - 1;
 		s.screen_tile_bottom = (bottom + y) / (th / 2) + 1;
 	}
@@ -287,12 +287,11 @@ impl MainScreen {
 		u8::from(leader.skip_first_turn > cx.gs.game.turn)
 	}
 
-	/// The units' 0x24c and the cycle's list cleared, the list's nodes
-	/// deleted by their vtables' first slot.
+	/// Clear the selection cycle and each unit's membership flag.
 	pub fn reset_units(cx: &mut UiCx<'_>, id: WindowId) {
 		for unit_id in 0..=cx.gs.unit_list.last {
 			if let Some(u) = find_unit(cx.gs, unit_id) {
-				cx.gs.units[u].unknown_24c = 0;
+				cx.gs.units[u].in_selection_cycle = 0;
 			}
 		}
 		let s = screen_mut(cx, id);
@@ -300,14 +299,14 @@ impl MainScreen {
 		s.clear_selectable();
 	}
 
-	/// The preferences screen run (AudioPreferences::run_prefs) and the
+	/// The preferences screen run (PreferencesWindow::run_prefs) and the
 	/// interface refreshed where it is open.
 	pub fn preferences(cx: &mut UiCx<'_>, id: WindowId) {
 		let prefs = cx.ui.preferences_screen.id;
-		AudioPreferences::run_prefs(cx, prefs);
-		let gui = screen(cx, id).main_gui.id;
-		if cx.ui.windows.part::<MainGui>(gui).open != 0 {
-			dispatch::refresh(cx, gui);
+		PreferencesWindow::run_prefs(cx, prefs);
+		let gui = screen(cx, id).game_interface.id;
+		if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
+			dispatch::redraw(cx, gui);
 		}
 	}
 
@@ -334,7 +333,7 @@ impl MainScreen {
 		if !(0..across).contains(&px) || !(0..down).contains(&py) {
 			return;
 		}
-		let (w, h) = MainScreen::tile_size(cx, id);
+		let (w, h) = Console::tile_size(cx, id);
 		if (0..0x10).contains(&px) {
 			x += -(w / (px + 1)) * 2;
 		}
@@ -349,7 +348,7 @@ impl MainScreen {
 		}
 		let s = screen(cx, id);
 		if x != s.scroll_x || y != s.scroll_y {
-			MainScreen::scroll_to(cx, id, x, y, 0);
+			Console::set_scroll_position(cx, id, x, y, 0);
 		}
 	}
 
@@ -364,18 +363,18 @@ impl MainScreen {
 		cx.ui.input_tick_now = civ3_core::timer::counter();
 		let s = screen(cx, id);
 		if s.turn_waiting != 0 && s.current_unit_holder.current_unit.is_none() && !modal_open(cx) {
-			let gui = s.main_gui.id;
+			let gui = s.game_interface.id;
 			blink_tick(cx, frequency, gui);
 		}
-		civ3_game::audio_policy::map_music_poll(&mut cx.rules());
-		Animator::run(cx);
+		civ3_game::audio_policy::auto_update_build_music(&mut cx.rules());
+		ConsoleRender::update_states(cx);
 	}
 
 	/// The main screen left for the menu: its quit's popup, and back to the
 	/// menu where the game is quitting. Returns what the original leaves:
 	/// the quit's flag.
 	pub fn leave(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		MainScreen::cancel(cx, id);
+		Console::cancel(cx, id);
 		let quitting = cx.gs.quit_game as u32;
 		if quitting != 0 {
 			cx.gs.back_to_menu = 1;
@@ -386,7 +385,7 @@ impl MainScreen {
 
 /// Whether a modal window is open (the window system's count).
 fn modal_open(cx: &UiCx<'_>) -> bool {
-	cx.ui.ui_defaults.modal_count != 0
+	cx.ui.window_system.modal_count != 0
 }
 
 /// The selected unit's blink flipped and the main interface `gui`
@@ -399,8 +398,8 @@ fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 	let half = f64::from(FLOAT_HALF);
 	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
 	if elapsed >= half {
-		dispatch::refresh(cx, gui);
-		let screen = cx.ui.main_screen.id;
+		dispatch::redraw(cx, gui);
+		let screen = cx.ui.console.id;
 		let s = screen_mut(cx, screen);
 		s.blink = i32::from(s.blink == 0);
 		cx.ui.input_blink_since = civ3_core::timer::counter();
@@ -424,19 +423,18 @@ pub fn input_tick(cx: &mut UiCx<'_>) {
 	}
 	let frequency = civ3_core::timer::frequency();
 	cx.ui.input_tick_now = civ3_core::timer::counter();
-	let screen = cx.ui.main_screen.id;
-	let waiting = |cx: &UiCx<'_>| {
-		cx.ui.windows.part::<MainScreen>(screen).turn_waiting != 0 && !modal_open(cx)
-	};
-	let s = cx.ui.windows.part::<MainScreen>(screen);
+	let screen = cx.ui.console.id;
+	let waiting =
+		|cx: &UiCx<'_>| cx.ui.windows.part::<Console>(screen).turn_waiting != 0 && !modal_open(cx);
+	let s = cx.ui.windows.part::<Console>(screen);
 	if waiting(cx) && s.current_unit_holder.current_unit.is_none() {
-		let gui = s.main_gui.id;
+		let gui = s.game_interface.id;
 		blink_tick(cx, frequency, gui);
 	}
-	civ3_game::audio_policy::map_music_poll(&mut cx.rules());
-	Animator::run(cx);
+	civ3_game::audio_policy::auto_update_build_music(&mut cx.rules());
+	ConsoleRender::update_states(cx);
 	if waiting(cx) {
-		MainScreen::edge_scroll(cx, screen);
+		Console::edge_scroll(cx, screen);
 	}
 }
 
@@ -461,13 +459,13 @@ pub fn input_resume(cx: &mut UiCx<'_>) {
 /// The map view to be drawn anew (the main screen's map view's flags' bit
 /// 0).
 pub fn request_redraw(ui: &mut InterfaceState) {
-	let gui = ui.windows.part::<MainScreen>(ui.main_screen.id).main_gui.id;
-	ui.windows.part_mut::<MainGui>(gui).navigator.laid_out |= 1;
+	let gui = ui.windows.part::<Console>(ui.console.id).game_interface.id;
+	ui.windows.part_mut::<GameInterface>(gui).navigator.laid_out |= 1;
 }
 
 /// The main screen's exit destructor: its destructor, its storage the
 /// interface's.
 pub fn main_screen_destroy(cx: &mut UiCx<'_>) {
-	let screen = cx.ui.main_screen.id;
-	MainScreen::destruct(cx, screen);
+	let screen = cx.ui.console.id;
+	Console::destruct(cx, screen);
 }

@@ -6,33 +6,33 @@
 //! copy's NUL past its field going on into the field after it.
 //!
 //! A browser is reached by the file window that holds it (`window`, its
-//! `FileWindow::browser`).
+//! `AlphaSave::browser`).
 
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::literals::source::{STR_BACKSLASH, STR_DOT, STR_JACKAL_PCX};
 use civ3_base::text::until_nul;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_part::list_part_set_bounds_rect;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
-use crate::file_browser::{FileBrowser, FileBrowserSettings};
-use crate::file_window::FileWindow;
+use crate::file_browser::{FileWindow, FileWindowSettings};
+use crate::file_window::AlphaSave;
 use crate::list_box::{ListBox, ListBoxBase, ListRowDraw};
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
 /// The longest file and folder the browser takes, without the NUL.
 const PATH_MAX: usize = 0x104;
 
 /// The browser of the file window `window`.
-fn browser<'a>(cx: &'a mut UiCx<'_>, window: WindowId) -> &'a mut FileBrowser {
-	&mut cx.ui.windows.part_mut::<FileWindow>(window).browser
+fn browser<'a>(cx: &'a mut UiCx<'_>, window: WindowId) -> &'a mut FileWindow {
+	&mut cx.ui.windows.part_mut::<AlphaSave>(window).browser
 }
 
 /// strcpy as the compiler inlines it, into a field just emptied: `s` and its
@@ -87,7 +87,7 @@ fn construct_icon(cx: &mut UiCx<'_>, icon: Icon) -> SpriteRef {
 fn release_icon(cx: &mut UiCx<'_>, icon: Icon) {
 	let sprite = icon.sprite(cx);
 	let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-	s.release(cx.es);
+	s.close(cx.es);
 	cx.es.sprites[sprite] = s;
 }
 
@@ -113,17 +113,17 @@ fn clear_strings(cx: &mut UiCx<'_>, window: WindowId) {
 	copy_spilling(b.start_folder.data_mut(), &mut b.pad2, STR_DOT.get());
 }
 
-impl FileBrowser {
+impl FileWindow {
 	/// Its constructor: its sprite, its buttons, its text field and its
 	/// list, then no strings, window or list window.
 	pub fn construct(cx: &mut UiCx<'_>, window: WindowId) {
 		let b = browser(cx, window);
-		b.vtable = civ3_base::vtable!(FILE_BROWSER_VTABLE);
+		b.vtable = civ3_base::vtable!(FILE_WINDOW_VTABLE);
 		b.sprite = Sprite::new();
 		let (ok, cancel, field, list) = (b.ok_button.id, b.cancel_button.id, b.field.id, b.list.id);
-		Button::construct(cx, ok);
-		Button::construct(cx, cancel);
-		TextField::construct(cx, field);
+		FlatButton::construct(cx, ok);
+		FlatButton::construct(cx, cancel);
+		EditBox::construct(cx, field);
 		ListBox::construct(cx, list);
 		clear_strings(cx, window);
 		let b = browser(cx, window);
@@ -138,8 +138,8 @@ impl FileBrowser {
 		let (ok, cancel, field, list) = (b.ok_button.id, b.cancel_button.id, b.field.id, b.list.id);
 		dispatch::reset(cx, ok);
 		dispatch::reset(cx, cancel);
-		TextField::clear_field(cx, field);
-		ListBox::clear(cx, list);
+		EditBox::close(cx, field);
+		ListBox::close(cx, list);
 		clear_strings(cx, window);
 		for icon in Icon::ALL {
 			release_icon(cx, icon);
@@ -158,11 +158,11 @@ impl FileBrowser {
 		let Some(extension) = extension else {
 			return 0x10;
 		};
-		let at = (FileBrowser::EXTENSION_SIZE as i32 * b.extension_count) as usize;
-		let slot = &mut b.extensions.data_mut()[at..at + FileBrowser::EXTENSION_SIZE as usize];
+		let at = (FileWindow::EXTENSION_SIZE as i32 * b.extension_count) as usize;
+		let slot = &mut b.extensions.data_mut()[at..at + FileWindow::EXTENSION_SIZE as usize];
 		slot[0] = 0;
 		let extension = until_nul(extension);
-		if extension.len() as u32 > FileBrowser::EXTENSION_SIZE - 1 {
+		if extension.len() as u32 > FileWindow::EXTENSION_SIZE - 1 {
 			return 3;
 		}
 		copy_spilling(slot, &mut [], extension);
@@ -230,7 +230,7 @@ impl FileBrowser {
 			}
 			folder
 		});
-		FileBrowser::set_start_folder(cx, window, folder.as_deref());
+		FileWindow::set_start_folder(cx, window, folder.as_deref());
 		0
 	}
 
@@ -256,14 +256,14 @@ impl FileBrowser {
 	/// Cancel (0x0062abc0): cancelled, and its window's modal run ended.
 	pub fn cancel_pressed(cx: &mut UiCx<'_>, window: WindowId) -> u32 {
 		let b = browser(cx, window);
-		b.state = FileBrowser::CANCELLED;
+		b.state = FileWindow::CANCELLED;
 		let open = b.window.expect("an open browser has its window");
-		dispatch::end_modal(cx, open)
+		dispatch::release_modal(cx, open)
 	}
 
 	/// OK (0x0062ac80): the file accepted.
 	pub fn ok_pressed(cx: &mut UiCx<'_>, window: WindowId) {
-		FileBrowser::accept(cx, window);
+		FileWindow::accept(cx, window);
 	}
 
 	/// open(_, parent, layout, flags): the browser made in `parent` (the
@@ -279,11 +279,11 @@ impl FileBrowser {
 		cx: &mut UiCx<'_>,
 		window: WindowId,
 		parent: Option<WindowId>,
-		settings: Option<&FileBrowserSettings>,
+		settings: Option<&FileWindowSettings>,
 		flags: u32,
 	) -> u32 {
 		// The scratch surface the original constructs (and nothing uses).
-		let mut scratch = Surface::new(cx);
+		let mut scratch = Buffer::new(cx);
 		let result = open_with(cx, window, parent, settings, flags);
 		scratch.destruct(cx);
 		result
@@ -305,20 +305,20 @@ fn open_with(
 	cx: &mut UiCx<'_>,
 	window: WindowId,
 	parent: Option<WindowId>,
-	settings: Option<&FileBrowserSettings>,
+	settings: Option<&FileWindowSettings>,
 	flags: u32,
 ) -> u32 {
 	let (Some(layout), Some(_)) = (settings, parent) else {
 		return 0x10;
 	};
 	let layout = *layout;
-	FileBrowser::close(cx, window);
+	FileWindow::close(cx, window);
 	cx.ui.file_browser_settings = layout;
 	browser(cx, window).window = parent;
 	if cx.es.jgl.is_some() {
-		Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+		JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}
-	if flags & FileBrowser::OWN_ICONS != 0 {
+	if flags & FileWindow::OWN_ICONS != 0 {
 		let error = file_browser_load_icons(cx) as u32;
 		if error != 0 {
 			return error;
@@ -330,30 +330,30 @@ fn open_with(
 	b.list_rect = layout.list;
 	let (field, ok, cancel, list) = (b.field.id, b.ok_button.id, b.cancel_button.id, b.list.id);
 	let [fx, fy, fw, fh] = place(&layout.field);
-	TextField::create(cx, field, fx, fy, fw as i32, fh, parent, 0);
-	TextField::set_limit(cx, field, 0x104);
-	dispatch::open(cx, field, 0);
+	EditBox::init(cx, field, fx, fy, fw as i32, fh, parent, 0);
+	EditBox::set_text_limit(cx, field, 0x104);
+	dispatch::show(cx, field, 0);
 	let button = |cx: &mut UiCx<'_>, button: WindowId, id: i32, rect: &UiRect| {
 		let [x, y, w, h] = place(rect);
-		Button::create_button(
+		FlatButton::create_button(
 			cx, button, None, id, x as i32, y as i32, w as i32, h as i32, parent, 0,
 		) as u32
 	};
 	let images = |cx: &mut UiCx<'_>, button: WindowId, first: usize| {
 		let images = cx.ui.popup_button_images[first / 3];
-		cx.ui.windows.part_mut::<Button>(button).images = images;
+		cx.ui.windows.part_mut::<FlatButton>(button).images = images;
 	};
-	let error = button(cx, ok, FileBrowser::OK, &layout.ok);
+	let error = button(cx, ok, FileWindow::OK, &layout.ok);
 	if error != 0 {
 		return error;
 	}
 	images(cx, ok, 0);
-	let error = button(cx, cancel, FileBrowser::CANCEL, &layout.cancel);
+	let error = button(cx, cancel, FileWindow::CANCEL, &layout.cancel);
 	images(cx, cancel, 3);
 	if error != 0 {
 		return error;
 	}
-	ListBox::clear(cx, list);
+	ListBox::close(cx, list);
 	let list_rect = browser(cx, window).list_rect;
 	let e = list_part_set_bounds_rect(cx, list, Some(&list_rect), 0);
 	if e != 0 {
@@ -362,7 +362,7 @@ fn open_with(
 	// The rows' text starts one and a half file icons in.
 	let icon = cx.es.sprites[cx.ui.file_browser_file_icon].width;
 	cx.ui.windows.part_mut::<ListBoxBase>(list).text_indent = icon * 3 / 2;
-	cx.ui.windows.part_mut::<ListBox>(list).row_draw = Some(ListRowDraw::FileBrowserRowIcon);
+	cx.ui.windows.part_mut::<ListBox>(list).row_draw = Some(ListRowDraw::FileWindowRowIcon);
 	// The original makes a hidden LISTBOX window here, which it only keeps
 	// (list_window) and destroys on closing; it fails only where that window
 	// cannot be made.
@@ -374,14 +374,14 @@ fn open_with(
 /// read. The first error, or 0.
 pub fn file_browser_load_icons(cx: &mut UiCx<'_>) -> i32 {
 	// The scratch surface jackal.pcx is read into.
-	let mut surface = Surface::new(cx);
-	let error = surface.read_pcx(cx, STR_JACKAL_PCX, None, 10, 0xec, 0);
+	let mut surface = Buffer::new(cx);
+	let error = surface.load_pcx(cx, STR_JACKAL_PCX, None, 10, 0xec, 0);
 	let mut result = 0;
 	if error != 0 {
 		for icon in Icon::ALL {
 			let sprite = icon.sprite(cx);
 			let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-			s.create_screen(cx.es, 16, 16);
+			s.create_blank(cx.es, 16, 16);
 			cx.es.sprites[sprite] = s;
 		}
 	} else {
@@ -389,7 +389,7 @@ pub fn file_browser_load_icons(cx: &mut UiCx<'_>) -> i32 {
 		for icon in Icon::ALL {
 			let sprite = icon.sprite(cx);
 			let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-			result = s.from_surface(cx.es, Some(&surface), x, 1, 16, 16, 1, 1);
+			result = s.extract(cx.es, Some(&surface), x, 1, 16, 16, 1, 1);
 			cx.es.sprites[sprite] = s;
 			if result != 0 {
 				break;
@@ -414,7 +414,7 @@ pub fn file_browser_folder_icon_construct(cx: &mut UiCx<'_>) -> SpriteRef {
 }
 
 pub fn file_browser_folder_icon_register(cx: &mut UiCx<'_>) {
-	at_exit(cx, ExitDestroyer::FileBrowserFolderIconDestroy);
+	at_exit(cx, ExitDestroyer::FileWindowFolderIconDestroy);
 }
 
 pub fn file_browser_folder_icon_destroy(cx: &mut UiCx<'_>) {
@@ -431,7 +431,7 @@ pub fn file_browser_file_icon_construct(cx: &mut UiCx<'_>) -> SpriteRef {
 }
 
 pub fn file_browser_file_icon_register(cx: &mut UiCx<'_>) {
-	at_exit(cx, ExitDestroyer::FileBrowserFileIconDestroy);
+	at_exit(cx, ExitDestroyer::FileWindowFileIconDestroy);
 }
 
 pub fn file_browser_file_icon_destroy(cx: &mut UiCx<'_>) {
@@ -448,7 +448,7 @@ pub fn file_browser_up_icon_construct(cx: &mut UiCx<'_>) -> SpriteRef {
 }
 
 pub fn file_browser_up_icon_register(cx: &mut UiCx<'_>) {
-	at_exit(cx, ExitDestroyer::FileBrowserUpIconDestroy);
+	at_exit(cx, ExitDestroyer::FileWindowUpIconDestroy);
 }
 
 pub fn file_browser_up_icon_destroy(cx: &mut UiCx<'_>) {
@@ -460,7 +460,7 @@ pub fn file_browser_up_icon_destroy(cx: &mut UiCx<'_>) {
 /// (1) or the folder above (2) into the form's surface, a quarter of the
 /// folder icon's width into the row and centred in the row's height by its
 /// own, after jgl's slot 0x9c.
-pub fn file_browser_row_icon(
+pub fn file_window_row_icon(
 	cx: &mut UiCx<'_>,
 	form: Option<WindowId>,
 	kind: i32,
@@ -472,7 +472,7 @@ pub fn file_browser_row_icon(
 		return;
 	}
 	if cx.es.jgl.is_some() {
-		Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+		JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 	}
 	let icon = match kind as u32 {
 		0 => Icon::Folder,
@@ -485,7 +485,7 @@ pub fn file_browser_row_icon(
 	let top = (height - cx.es.sprites[sprite].height) / 2 + y;
 	cx.engine(|calls, ui| {
 		calls.with_sprite(sprite, |calls, s| {
-			let dest = form.map(|form| &ui.windows.part::<Form>(form).surface);
+			let dest = form.map(|form| &ui.windows.part::<GraphicWindow>(form).surface);
 			s.draw(calls, dest, left as u32, top as u32, None);
 		});
 	});
@@ -493,7 +493,7 @@ pub fn file_browser_row_icon(
 
 /// (0x004a00f0) The game's file window's row callback: the browser's while
 /// the window is open.
-pub fn file_window_row_icon(
+pub fn alpha_save_row_icon(
 	cx: &mut UiCx<'_>,
 	form: Option<WindowId>,
 	kind: i32,
@@ -502,7 +502,7 @@ pub fn file_window_row_icon(
 	height: i32,
 ) {
 	if cx.ui.list_box_drawing.is_some() && cx.ui.file_window_open.is_some() {
-		file_browser_row_icon(cx, form, kind, x, y, height);
+		file_window_row_icon(cx, form, kind, x, y, height);
 	}
 }
 

@@ -9,10 +9,10 @@ use civ3_game::engine::saved_fields::SavedFields;
 use civ3_game::state::Cx;
 
 use crate::advisor_foreign::{FOREIGN_BLOCK, ForeignAdvisor};
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::{InterfaceState, UiCx};
 
-/// The main screen's CNSL record (main_screen_cnsl_vtable), which the save
+/// The main screen's CNSL record (console_cnsl_vtable), which the save
 /// reaches through `Interface::console_record`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TheConsoleRecord;
@@ -25,8 +25,8 @@ pub struct TheForeignRecord;
 impl DataIO for TheConsoleRecord {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		let ui = InterfaceState::of(cx);
-		let screen = ui.main_screen.id;
-		&mut ui.windows.part_mut::<MainScreen>(screen).cnsl.io
+		let screen = ui.console.id;
+		&mut ui.windows.part_mut::<Console>(screen).cnsl.io
 	}
 	/// Slot 0: the main screen's DataIO part's deleting destructor.
 	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {

@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 use std::sync::MutexGuard;
 
 use civ3_core::hash::{FNV_BASIS, fnv1a64};
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_game::interface::Interface;
 use civ3_game::testing::load::{Scratch, Session};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::engine::engine_start::engine_start;
 use crate::engine::form::SurfaceAt;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::{InterfaceState, UiCx};
 
 /// A save loaded, with its scratch folder and the platform's files held.
@@ -77,8 +77,11 @@ pub fn load(
 		before(&mut cx);
 		assert_eq!(engine_start(&mut cx, Some(b"jgl.dll"), 0x9a87), 0);
 		let graphics = cx.es.window_graphics().expect("the engine's graphics");
-		assert_eq!(Graphsy::set_mode(&mut cx, graphics, 1024, 768, 16), 0);
-		Graphsy::start(&mut cx);
+		assert_eq!(
+			JglSystem::init_display_quick(&mut cx, graphics, 1024, 768, 16),
+			0
+		);
+		JglSystem::show_app(&mut cx);
 		after(&mut cx);
 	}
 	assert_eq!(
@@ -88,9 +91,9 @@ pub fn load(
 	);
 	// The player whose screen it is, which the save's CNSL record gave the
 	// headless interface and gives the main screen in the game's load.
-	let main = loaded.ui.main_screen.id;
+	let main = loaded.ui.console.id;
 	let player = Interface::screen_player(&loaded.session.ui);
-	loaded.ui.windows.part_mut::<MainScreen>(main).screen_player = player;
+	loaded.ui.windows.part_mut::<Console>(main).screen_player = player;
 	loaded
 }
 
@@ -148,7 +151,7 @@ pub fn pixels_digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> u64 {
 	let mut hash = FNV_BASIS;
 	cx.with_surface(at, |calls, s| {
 		let es = calls.es();
-		let Some(jgl) = s.jgl_surface else {
+		let Some(jgl) = s.jgl_buffer else {
 			return;
 		};
 		let (w, h) = {
@@ -159,7 +162,7 @@ pub fn pixels_digest(cx: &mut UiCx<'_>, at: SurfaceAt) -> u64 {
 		for y in 0..h {
 			row.clear();
 			for x in 0..w {
-				row.extend_from_slice(&s.pixel(es, x, y).to_le_bytes());
+				row.extend_from_slice(&s.get_pixel(es, x, y).to_le_bytes());
 			}
 			hash = fnv1a64(&row, hash);
 		}

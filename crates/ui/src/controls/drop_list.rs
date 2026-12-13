@@ -5,19 +5,20 @@
 use civ3_engine::regions::WindowId;
 
 use crate::controls::list_box_form::{
-	list_box_chosen, list_box_notice_78, list_box_notice_98, list_box_wheel,
+	list_box_chosen, list_box_notify_left_button_down, list_box_notify_left_double_click,
+	list_box_wheel,
 };
 use crate::controls::list_box_input::{list_box_mouse_down, list_box_mouse_move};
 use crate::dispatch;
-use crate::drop_list::DropList;
+use crate::drop_list::ComboBoxListBox;
 use crate::list_box::ListBox;
 use crate::state::UiCx;
 
-impl DropList {
+impl ComboBoxListBox {
 	/// The destructor (0x00621fb0): no picker, then the list box's
 	/// destructor.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.part_mut::<DropList>(id).picker = None;
+		cx.ui.windows.part_mut::<ComboBoxListBox>(id).picker = None;
 		ListBox::destruct(cx, id);
 	}
 }
@@ -25,7 +26,7 @@ impl DropList {
 /// The drop list's deleting destructor, through its form's, surface's and
 /// list part's vtables.
 pub fn delete_drop_list(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
-	DropList::destruct(cx, form);
+	ComboBoxListBox::destruct(cx, form);
 	if free {
 		cx.ui.windows.free(cx.es, form);
 	}
@@ -40,32 +41,32 @@ pub fn drop_list_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 		.window(form)
 		.parent
 		.expect("a drop list is in its picker's parent");
-	dispatch::focus(cx, parent, Some(form));
+	dispatch::set_dialog_focus(cx, parent, Some(form));
 	list_box_mouse_move(cx, form, x, y);
 }
 
 /// The choice: the list closed, then the list box's choice.
 pub fn drop_list_chosen(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
-	dispatch::close(cx, form);
+	dispatch::hide(cx, form);
 	list_box_chosen(cx, form, x as u32, y as u32);
 }
 
-pub fn drop_list_slot_64(cx: &mut UiCx<'_>, form: WindowId, delta: i32, x: i32, y: i32) {
+pub fn drop_list_input_wheel(cx: &mut UiCx<'_>, form: WindowId, delta: i32, x: i32, y: i32) {
 	list_box_wheel(cx, form, delta, x as u32, y as u32);
 }
 
-pub fn drop_list_slot_78(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
+pub fn drop_list_left_button_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	list_box_mouse_down(cx, form, x, y);
 }
 
-pub fn drop_list_slot_84(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	list_box_notice_78(cx, form, x as u32, y as u32)
+pub fn drop_list_right_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+	list_box_notify_left_button_down(cx, form, x as u32, y as u32)
 }
 
-pub fn drop_list_slot_98(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
+pub fn drop_list_left_double_click(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	drop_list_chosen(cx, form, x, y);
 }
 
-pub fn drop_list_slot_9c(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
-	list_box_notice_98(cx, form, x as u32, y as u32)
+pub fn drop_list_right_double_click(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) -> u32 {
+	list_box_notify_left_double_click(cx, form, x as u32, y as u32)
 }

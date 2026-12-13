@@ -138,16 +138,17 @@ impl Game {
 	/// The kinds of builds that a BLDG record is, those its often counts for
 	/// with `often`; recursively including kinds from buildings gained free
 	/// in every city or on the continent.
-	pub fn kinds_of_building(gs: &GameState, building: i32, often: bool) -> i32 {
+	/// GameAI::AI_facGovFlags.
+	pub fn building_governor_flags(gs: &GameState, building: i32, often: bool) -> i32 {
 		let b = scenario::building(gs, building);
 		let (every, continent) = (b.gain_in_every_city, b.gain_on_continent);
 		let mut k = if every != -1 {
-			Game::kinds_of_building(gs, every, often)
+			Game::building_governor_flags(gs, every, often)
 		} else {
 			0
 		};
 		if continent != -1 {
-			k |= Game::kinds_of_building(gs, continent, often);
+			k |= Game::building_governor_flags(gs, continent, often);
 		}
 		k |= of(b.flags, often, &BUILDING_FLAGS);
 		k |= of(b.wonder_flags, often, &WONDER_FLAGS);
@@ -180,7 +181,8 @@ impl Game {
 	}
 
 	/// The kinds of builds that a PRTO record is, by its AI strategies.
-	pub fn kinds_of_unit_type(gs: &GameState, r#type: i32, often: bool) -> i32 {
+	/// GameAI::AI_protoGovFlags.
+	pub fn unit_governor_flags(gs: &GameState, r#type: i32, often: bool) -> i32 {
 		of(
 			scenario::unit_type(gs, r#type).ai_strategies,
 			often,
@@ -195,7 +197,8 @@ impl Game {
 	/// A worker job past the scenario's TFRM records, of an edited scenario
 	/// with fewer than the map's 13, needs no tech, where the original
 	/// reads its tech past the records.
-	pub fn kinds_of_tech(gs: &GameState, tech: i32) -> i32 {
+	/// GameAI::AI_techGovFlags.
+	pub fn tech_governor_flags(gs: &GameState, tech: i32) -> i32 {
 		let s = &gs.scenario;
 		let mut k = of(scenario::tech(gs, tech).flags, false, &TECH_FLAGS);
 		let jobs = s.worker_jobs.as_deref().unwrap_or(&[]);
@@ -221,7 +224,7 @@ impl Game {
 		}
 		for i in 0..s.unit_type_count {
 			if scenario::unit_type(gs, i).required_tech == tech {
-				k |= Game::kinds_of_unit_type(gs, i, true);
+				k |= Game::unit_governor_flags(gs, i, true);
 			}
 		}
 		for i in 0..s.government_count {
@@ -238,7 +241,7 @@ impl Game {
 		}
 		for i in 0..s.building_count {
 			if scenario::building(gs, i).required_tech == tech {
-				k |= Game::kinds_of_building(gs, i, true);
+				k |= Game::building_governor_flags(gs, i, true);
 			}
 		}
 		for i in 0..s.citizen_count {

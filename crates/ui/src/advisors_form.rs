@@ -2,23 +2,23 @@
 //! advisors' screens and the tabs that choose among them.
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::map_view::MapView;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::map_view::MiniMap;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::AdvisorsForm` (vtable advisors_vtable, 0x006688b8; its surface's
-/// advisors_part_vtable, 0x006688a0), 0x4cfc bytes.
+/// `AdvisorWin` (vtable advisor_window_vtable, 0x006688b8; its surface's
+/// advisor_window_part_vtable, 0x006688a0), 0x4cfc bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct AdvisorsForm {
+pub struct AdvisorWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, by index, six and two empty places
 	#[hash(skip)]
 	pub screens: [Option<WindowId>; 8],
@@ -49,10 +49,10 @@ pub struct AdvisorsForm {
 	pub key_after: i32,
 	/// 0x2520, of size 10, from its start-up
 	#[hash(skip)]
-	pub plain_font: Option<DrawingFontRef>,
+	pub plain_font: Option<FontRef>,
 	/// 0x2524
 	#[hash(skip)]
-	pub bold_font: Option<DrawingFontRef>,
+	pub bold_font: Option<FontRef>,
 	// Its place on the screen, 1024 by 768 in the screen's middle, which its
 	// screens take as theirs.
 	/// 0x2528
@@ -74,32 +74,32 @@ pub struct AdvisorsForm {
 	pub close_pictures: [Held<Sprite>; 3],
 	/// 0x2a8c
 	#[hash(skip)]
-	pub dismiss_button: Embedded<Button>,
+	pub dismiss_button: Embedded<FlatButton>,
 	/// 0x3160, by advisor, era and mood (advisor_sprites)
 	#[hash(skip)]
 	pub advisor_pictures: [Held<Sprite>; 96],
 	/// 0x41e0, the advisors' map (globals::advisor_map_view)
 	#[hash(skip)]
-	pub advisor_map: MapView,
+	pub advisor_map: MiniMap,
 }
 
-impl AdvisorsForm {
+impl AdvisorWindow {
 	pub const SIZE: u32 = 0x4cfc;
 	/// The tabs' count, and the place of the tabs' names' word after them.
 	pub const TAB_COUNT: usize = 6;
 }
 
-impl WindowClass for AdvisorsForm {
-	const CLASS: ClassId = ClassId::AdvisorsForm;
+impl WindowClass for AdvisorWindow {
+	const CLASS: ClassId = ClassId::AdvisorWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let dismiss_button = windows.make::<Button>(es);
+		let dismiss_button = windows.make::<FlatButton>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let background_sprites = std::array::from_fn(|_| sprite());
 		let tab_sprites = std::array::from_fn(|_| std::array::from_fn(|_| sprite()));
 		let close_pictures = std::array::from_fn(|_| sprite());
 		let advisor_pictures = std::array::from_fn(|_| sprite());
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			screens: [None; 8],
 			tab_names: [FixedString::new(); 7],
 			mood_names: [FixedString::new(); 4],
@@ -124,7 +124,7 @@ impl WindowClass for AdvisorsForm {
 			close_pictures,
 			dismiss_button,
 			advisor_pictures,
-			advisor_map: MapView::zeroed(es),
+			advisor_map: MiniMap::zeroed(es),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {

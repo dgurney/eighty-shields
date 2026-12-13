@@ -6,7 +6,7 @@ use civ3_base::x86::bit;
 use crate::biq::building::Building;
 use crate::city::City;
 use crate::palace::Palace;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_queries::array_at;
 use crate::state::{Cx, GameState, game, player, scenario};
 
@@ -96,10 +96,10 @@ impl Palace {
 	/// status, and the others' sizes and status, their levels and their
 	/// wonders. The original keeps the count of a resource's holders in the
 	/// player's argument slot.
-	pub fn add_levels(gs: &mut GameState, palace: i32, player: i32) {
+	pub fn check_for_upgrades(gs: &mut GameState, palace: i32, player: i32) {
 		let earn = |gs: &mut GameState, a: u32| gs.palaces[palace as usize].earn_upgrade(a);
 
-		if Player::gnp(gs, player) > 500 {
+		if Leader::total_map_commerce(gs, player) > 500 {
 			earn(gs, RICH);
 		}
 		let culture = gs.players[player as usize].culture.total;
@@ -138,7 +138,7 @@ impl Palace {
 					if !luxury && !good.is_strategic() {
 						continue;
 					}
-					if !Player::imports_resource(gs, player, g) {
+					if !Leader::has_resource(gs, player, g) {
 						if luxury {
 							luxuries = false;
 						} else {
@@ -248,9 +248,9 @@ impl Palace {
 			earn(gs, WORLD_DISCOVERED);
 		}
 
-		for q in 0..Player::COUNT as i32 {
+		for q in 0..Leader::COUNT as i32 {
 			let id = gs.players[q as usize].id;
-			if gs.game.player_bits & bit(id) == 0 || q == player || id == 0 {
+			if gs.game.active_players & bit(id) == 0 || q == player || id == 0 {
 				continue;
 			}
 			let p = &gs.players[player as usize];
@@ -265,21 +265,21 @@ impl Palace {
 
 		for g in 0..gs.scenario.resource_count {
 			if !scenario::resource(gs, g).is_tradable()
-				|| Player::count_resource_spare(gs, player, g) != 0
+				|| Leader::count_resource_imports(gs, player, g) != 0
 			{
 				continue;
 			}
-			let mut held = i32::from(Player::imports_resource(gs, player, g));
+			let mut held = i32::from(Leader::has_resource(gs, player, g));
 			let p = &gs.players[player as usize];
 			held += i32::from(array_at(p.spare_resources.as_deref(), g).unwrap_or(0));
-			if Player::count_resource_offers(gs, player, g) != 0 {
-				for q in 0..Player::COUNT as i32 {
+			if Leader::count_resource_exports(gs, player, g) != 0 {
+				for q in 0..Leader::COUNT as i32 {
 					if !game::player_in_game(gs, player_id(gs, q)) {
 						continue;
 					}
 					let at = (g * 32 + q) * 3;
 					let p = &gs.players[player as usize];
-					if array_at(p.unknown_1614.as_deref(), at).unwrap_or(0) != 0 {
+					if array_at(p.resource_trades.as_deref(), at).unwrap_or(0) != 0 {
 						held += 1;
 					}
 				}

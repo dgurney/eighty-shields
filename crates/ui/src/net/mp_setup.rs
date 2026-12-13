@@ -2,7 +2,7 @@
 //! map's and the rules' choices, the saved game that the host loads, the
 //! session's address, the victory conditions and the version, which the host
 //! sends whole to every machine (the setup's game message) and the game's
-//! start takes (`MpSession::start_game`). After it, its eight slots as the
+//! start takes (`NetSetupWindow::setup_hotseat_game`). After it, its eight slots as the
 //! main menu resets them (`screens::front_end`): each a name (mp_slot_names,
 //! 0x104 bytes each) and two words (`NetworkState`'s).
 //!
@@ -15,28 +15,20 @@ use civ3_base::{Fields, FixedString};
 /// The number of the setup's slots.
 pub const SLOTS: u32 = 8;
 
-// The game's type (mp_game_type): the main menu's hotseat and e-mail games;
-// the others are the lobby's.
-pub const HOTSEAT: i32 = 3;
-pub const EMAIL: i32 = 4;
+pub use civ3_game::net::multiplayer::{EMAIL, HOTSEAT, SIMULTANEOUS_MOVES, TURN_BASED, TURNLESS};
 
-// What the game starts from (`game_kind`, mp_game_kind): a new map, a
-// scenario of the host's, a saved game, or a scenario that the host checks
-// as one of the tournament's (scenario_file_is_tournament, 0x0059aa50)
-// [guess: from LOAD_TOURNAMENT_ERROR]. It is the game mode picker's choice
-// (0x00484ea5), whose choices are these four (0x0048ad72 to 0x0048add4, the
-// labels 0x198 to 0x1a4 that the screen draws for it, 0x00488d6c), and new
-// map where the scenario's load fails (0x00485109) or the saved game's
-// choice is cancelled (0x0048570c).
+// The four setup choices (0x0048ad72). The host checks a tournament
+// scenario against five checksums (0x0059aa50). A failed scenario load
+// or a cancelled save selection switches back to a new map.
 pub const NEW_MAP: i32 = 0;
 pub const SCENARIO: i32 = 1;
 pub const SAVED_GAME: i32 = 2;
 pub const TOURNAMENT: i32 = 3;
 
-/// `civ3::mp_setup::MpSetup`, 0x390 bytes.
+/// `civ3::mp_setup::SessionData`, 0x390 bytes.
 #[derive(Fields, Clone, Debug, Default)]
-pub struct MpSetup {
-	/// 0x000, mp_game_type, a type (`hotseat`, `email`,...)
+pub struct SessionData {
+	/// 0x000, mp_game_type, the turn mode or offline game type
 	pub game_type: i32,
 	/// 0x004, mp_game_kind, a kind (`NEW_MAP`,...)
 	pub game_kind: i32,
@@ -104,7 +96,7 @@ pub struct MpSetup {
 	pub pad1: [u8; 0x35c - 0x359],
 	/// 0x35c, the GAME record's victory conditions (from 0x009c4150,
 	/// 0x00493f7c), each 0 for the game's own (the start's defaults), into
-	/// Game::unknown_340, the gold for capturing a flag unit and the AI's
+	/// Game::victory_conditions, the gold for capturing a flag unit and the AI's
 	/// aggression
 	pub victory: [i32; 11],
 	/// 0x388
@@ -113,7 +105,7 @@ pub struct MpSetup {
 	pub aggression: i32,
 }
 
-impl MpSetup {
+impl SessionData {
 	pub const SIZE: u32 = 0x390;
 }
 
@@ -124,7 +116,7 @@ mod tests {
 
 	#[test]
 	fn layouts() {
-		assert_eq!(MpSetup::LAYOUT.size, MpSetup::SIZE);
+		assert_eq!(SessionData::LAYOUT.size, SessionData::SIZE);
 		for (path, at) in [
 			("game_kind", 0x004),
 			("aridity", 0x00c),
@@ -147,7 +139,7 @@ mod tests {
 			("aggression", 0x38c),
 		] {
 			assert_eq!(
-				civ3_base::layout::offset_of(&MpSetup::LAYOUT, path),
+				civ3_base::layout::offset_of(&SessionData::LAYOUT, path),
 				at,
 				"{path}"
 			);

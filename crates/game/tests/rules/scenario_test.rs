@@ -4,14 +4,14 @@
 
 use civ3_base::FixedString;
 use civ3_base::crt::streams::{fclose, fopen, fseek, fwrite};
-use civ3_game::biq::terrain::Terrain;
-use civ3_game::biq::unit_type::UnitType;
-use civ3_game::biq::worker_job::WorkerJob;
+use civ3_game::biq::terrain::TerrainInfo;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::biq::worker_job::TerraformImprovement;
 use civ3_game::engine::dataio::BlockOwner;
-use civ3_game::game::Date;
-use civ3_game::map::{Map, Tile};
-use civ3_game::player::Player;
-use civ3_game::random::Random;
+use civ3_game::game::GameDate;
+use civ3_game::map::{Civ3World, Tile};
+use civ3_game::player::Leader;
+use civ3_game::random::Civ3Random;
 use civ3_game::save::load;
 use civ3_game::save::save::load_game;
 use civ3_game::scenario::{BiqVersion, Scenario};
@@ -36,7 +36,7 @@ fn test_write_reset_version(h: &mut Harness) {
 	previous.title.assign_padded(&title);
 	let description = vec![b'D'; FixedString::<640>::CAPACITY - 1];
 	previous.description.assign_padded(&description);
-	Scenario::set_up(&mut h.cx());
+	Scenario::reset(&mut h.cx());
 
 	let file = fopen(br"C:\Civ3\Conquests\rule-version.biq", b"w+b");
 	h.require(
@@ -74,20 +74,20 @@ fn test_legacy_terrains(h: &mut Harness) {
 		("ptw", &br"C:\Civ3\civ3PTW\civ3X.bix"[..]),
 	];
 	let indices = [
-		Terrain::DESERT,
-		Terrain::FLOOD_PLAIN,
-		Terrain::JUNGLE,
-		Terrain::MARSH,
-		Terrain::VOLCANO,
-		Terrain::COAST,
-		Terrain::OCEAN,
+		TerrainInfo::DESERT,
+		TerrainInfo::FLOOD_PLAIN,
+		TerrainInfo::JUNGLE,
+		TerrainInfo::MARSH,
+		TerrainInfo::VOLCANO,
+		TerrainInfo::COAST,
+		TerrainInfo::OCEAN,
 	];
 	for (name, path) in files {
-		let r = Scenario::reload(&mut h.cx(), path, &mask);
+		let r = Scenario::preview(&mut h.cx(), path, &mask);
 		h.require(r == 0, "The original rules file can be read");
 		let s = &h.gs.scenario;
 		h.require(
-			s.terrain_count == Terrain::COUNT as i32 && s.old_format != 0,
+			s.terrain_count == TerrainInfo::COUNT as i32 && s.old_format != 0,
 			"Twelve legacy records expand to fourteen",
 		);
 		for index in indices {
@@ -119,11 +119,11 @@ fn test_legacy_terrains(h: &mut Harness) {
 
 fn test_legacy_unit_actions(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// load_sequence passes this five-word mask when it reloads just the rules.
+	// load_scenario passes this five-word mask when it reloads just the rules.
 	let sections = [u32::MAX, 0, 0, 0, 0];
 	// The PRTO reader calls the original action translation at
 	// 0x00595d2b for the orders and air missions of formats before 10.0.
-	let r = Scenario::reload(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
+	let r = Scenario::preview(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
 	h.require(r == 0, "The installed Civ3 rules load");
 	h.require(
 		h.gs.scenario.version.major < 10,
@@ -140,11 +140,14 @@ fn test_legacy_unit_actions(h: &mut Harness) {
 		);
 		let t = scenario::unit_type(&h.gs, index);
 		let rec = Record::new()
-			.hex("orders", t.actions[UnitType::ORDERS as usize])
-			.hex("special", t.actions[UnitType::SPECIAL_ACTIONS as usize])
-			.hex("worker", t.actions[UnitType::WORKER_ACTIONS as usize])
-			.hex("air", t.actions[UnitType::AIR_MISSIONS as usize])
-			.hex("mixed", t.actions[UnitType::ACTIONS_MIX as usize])
+			.hex("orders", t.actions[UnitPrototype::ORDERS as usize])
+			.hex(
+				"special",
+				t.actions[UnitPrototype::SPECIAL_ACTIONS as usize],
+			)
+			.hex("worker", t.actions[UnitPrototype::WORKER_ACTIONS as usize])
+			.hex("air", t.actions[UnitPrototype::AIR_MISSIONS as usize])
+			.hex("mixed", t.actions[UnitPrototype::ACTIONS_MIX as usize])
 			.hex("old_orders", t.old_orders)
 			.hex("old_air", t.old_air_missions);
 		h.check(name, rec);
@@ -160,7 +163,7 @@ fn test_weekly_calendar(h: &mut Harness) {
 	rules.set(
 		h,
 		|gs| &mut gs.scenario.game_setup.base_time_unit,
-		Date::WEEKS,
+		GameDate::WEEKS,
 	);
 	rules.set(h, |gs| &mut gs.scenario.game_setup.start_year, 1939);
 	rules.set(h, |gs| &mut gs.scenario.game_setup.start_week, 52);
@@ -189,8 +192,8 @@ fn test_weekly_calendar(h: &mut Harness) {
 		("end_of_schedule", 8),
 		("after_schedule", 9),
 	] {
-		let mut date = Date::new(&h.gs, BlockOwner::Frame, 0);
-		let week_number = date.set_turn_weeks(&h.gs, turn);
+		let mut date = GameDate::new(&h.gs, BlockOwner::Frame, 0);
+		let week_number = date.week_at_turn(&h.gs, turn);
 		h.check(
 			name,
 			Record::new()
@@ -270,7 +273,7 @@ fn test_continent_order(h: &mut Harness) {
 		// have the same kind and size and compare equal at 0x005ebd20.
 		h.set_game_rng(0x1357_9bdf);
 		h.set_crt_rng(0x1357_9bdf);
-		Map::find_landmasses(&mut h.gs);
+		Civ3World::find_continents(&mut h.gs);
 		let map = &h.gs.scenario.map;
 		let count = map.continent_count();
 		h.require(
@@ -280,7 +283,7 @@ fn test_continent_order(h: &mut Harness) {
 		let mut first_tile = vec![-1i32; count as usize];
 		for index in 0..i32::from(map.tile_count) {
 			let tile = &h.gs.tiles[map.tile_unchecked(index)];
-			let number = i32::from(tile.landmass());
+			let number = i32::from(tile.continent());
 			h.require(
 				number >= 0 && number < count,
 				"The tile belongs to a discovered landmass",
@@ -312,7 +315,7 @@ fn test_random_draw(h: &mut Harness) {
 	// (0x005f2095) and draws against the tile count on the first shuffle
 	// step (0x005f20e8). The map seed 0x7fadadd5 gives a product just
 	// below 4431, which a float would round up before truncation.
-	let mut map_rng = Random {
+	let mut map_rng = Civ3Random {
 		state: 0x7fad_add5u32.wrapping_add(0x8cf78),
 	};
 	let shuffle = map_rng.draw(tiles);
@@ -383,12 +386,13 @@ fn test_map_coordinates(h: &mut Harness) {
 	// The WMAP reader (0x005d9580) accepts independent east-west and
 	// north-south wrap flags. Rule searches wrap a coordinate one
 	// tile beyond either end before checking bounds (0x00442480).
-	let flags_without_wrap = h.gs.scenario.map.wrap_flags & !(Map::WRAPS_X | Map::WRAPS_Y);
+	let flags_without_wrap =
+		h.gs.scenario.map.wrap_flags & !(Civ3World::WRAPS_X | Civ3World::WRAPS_Y);
 	let wrap = RuleEdits::new(h);
 	wrap.set(
 		h,
 		|gs| &mut gs.scenario.map.wrap_flags,
-		flags_without_wrap | Map::WRAPS_X,
+		flags_without_wrap | Civ3World::WRAPS_X,
 	);
 	let map = &h.gs.scenario.map;
 	let rec = Record::new()
@@ -396,7 +400,7 @@ fn test_map_coordinates(h: &mut Harness) {
 		.add("east", map.wrap_x(width))
 		.add("south_stays", map.wrap_y(height));
 	h.check_in("map_wrap_x", "0x00426c00", "east_west_seam", rec);
-	h.gs.scenario.map.wrap_flags = flags_without_wrap | Map::WRAPS_Y;
+	h.gs.scenario.map.wrap_flags = flags_without_wrap | Civ3World::WRAPS_Y;
 	let map = &h.gs.scenario.map;
 	let rec = Record::new()
 		.add("north", map.wrap_y(-2))
@@ -430,7 +434,7 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	h.load_save("saves/rome_borders_buildings.SAV");
 	let romans = h.gs.players[1].id;
 	const PLANT_FOREST_COMMAND: u32 = 0x2000_0200;
-	let job = WorkerJob::PLANT_FOREST;
+	let job = TerraformImprovement::PLANT_FOREST;
 	let mut worker = None;
 	for id in 0..=h.gs.unit_list.last {
 		let Some(unit) = find_unit(&h.gs, id) else {
@@ -444,8 +448,8 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 		let (x, y) = (u.x, u.y);
 		let ground = &gs.tiles[tile_at(gs, x, y)];
 		if ground.terrain_type() == Tile::GRASSLAND
-			&& Unit::can_perform_command(&mut h.cx(), unit, PLANT_FOREST_COMMAND)
-			&& Player::can_do_worker_job(&mut h.cx(), romans, job, x, y, false)
+			&& Unit::can_perform_action(&mut h.cx(), unit, PLANT_FOREST_COMMAND)
+			&& Leader::can_terraform(&mut h.cx(), romans, job, x, y, false)
 		{
 			worker = Some(unit);
 			break;
@@ -472,17 +476,17 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	h.set_game_rng(0x1357_9bdf);
 	h.set_crt_rng(0x1357_9bdf);
 	// The Plant Forest command sets the job state. The state's turn
-	// dispatch at 0x004677e0 calls unit_work_simple_job (0x00461470).
-	Unit::set_state(&mut h.cx(), worker, Unit::FIRST_JOB + job);
+	// dispatch at 0x004677e0 calls unit_ai_do_terraform (0x00461470).
+	Unit::set_orders(&mut h.cx(), worker, Unit::FIRST_JOB + job);
 	let mut worked = 0;
-	while h.gs.units[worker].state != Unit::NO_ORDERS && worked < 12 {
-		Unit::start_turn(&mut h.cx(), worker);
-		Unit::carry_out_orders(&mut h.cx(), worker);
+	while h.gs.units[worker].orders != Unit::NO_ORDERS && worked < 12 {
+		Unit::upkeep(&mut h.cx(), worker);
+		Unit::ai_action(&mut h.cx(), worker);
 		worked += 1;
 	}
 	// The finished job clears the landmark at the original 0x00461907.
 	h.require(
-		h.gs.units[worker].state == Unit::NO_ORDERS
+		h.gs.units[worker].orders == Unit::NO_ORDERS
 			&& h.gs.tiles[tile].terrain_type() == Tile::FOREST,
 		"The legal worker order finishes and creates a forest",
 	);
@@ -493,7 +497,7 @@ fn test_plant_forest_clears_landmark(h: &mut Harness) {
 	let (w, t) = (&h.gs.units[worker], &h.gs.tiles[tile]);
 	let rec = Record::new()
 		.add("turns", worked)
-		.add("job_complete", w.job == -1 && w.state == Unit::NO_ORDERS)
+		.add("job_complete", w.job == -1 && w.orders == Unit::NO_ORDERS)
 		.add("forest", t.terrain_type() == Tile::FOREST)
 		.add("landmark", t.is_landmark() != 0)
 		.hex("rng", h.game_rng())

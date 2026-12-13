@@ -6,7 +6,7 @@
 use civ3_window::input::{button, key};
 use civ3_window::{Event, EventKind, Filter};
 
-use crate::graphsy::{EventSink, Graphsy};
+use crate::graphsy::{EventSink, JglSystem};
 use crate::rect::Rect;
 
 /// The numeric keypad's keys (VK_NUMPAD0 to VK_DIVIDE), whose characters a
@@ -16,7 +16,7 @@ const LAST_PAD_KEY: u32 = key::DIVIDE;
 
 /// The window's handler: jgl.dll's window procedure (0x1003c730), which
 /// gives `e` to the exe's event sink.
-pub fn handle(sink: &mut dyn EventSink, e: &Event) {
+pub fn window_proc(sink: &mut dyn EventSink, e: &Event) {
 	match e.kind {
 		EventKind::Size => {
 			sink.size(e.width as u32, e.height as u32);
@@ -94,5 +94,5 @@ pub fn on_key(sink: &mut dyn EventSink, key: u32, down: bool) {
 		while civ3_window::peek(sink, Filter::CHARACTER, true).is_some() {} // 0x102..0x102
 		return;
 	}
-	while Graphsy::pump_char(sink) {}
+	while JglSystem::do_char(sink) {}
 }

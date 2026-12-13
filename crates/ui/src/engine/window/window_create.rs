@@ -4,12 +4,12 @@
 //! title and frame, its scroll bars; a form's frame sprites, background
 //! surface and its own surface at its client size.
 
-use civ3_engine::pcx::{Surface, SurfaceOwner, SurfaceRef};
+use civ3_engine::pcx::{Buffer, BufferOwner, BufferRef};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_window::dialog::{self, Buttons, Icon};
 
 use crate::dispatch;
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::window::WindowFrameMetrics;
 use crate::engine::window::window_manager::window_register_root;
 use crate::scroll_bar::ScrollBar;
@@ -26,9 +26,9 @@ const MAX_ROOTS: i32 = 0x80;
 
 /// A new standalone surface of the engine's arena (the original's `new
 /// Surface` on the heap, which the game never sees fail).
-pub(crate) fn make_engine_surface(cx: &mut UiCx<'_>) -> SurfaceRef {
+pub(crate) fn make_engine_surface(cx: &mut UiCx<'_>) -> BufferRef {
 	cx.engine(|calls, _| {
-		let surface = Surface::new(calls);
+		let surface = Buffer::new(calls);
 		calls.es().surfaces.insert(surface)
 	})
 }
@@ -114,7 +114,7 @@ impl Window {
 			let surface = make_engine_surface(cx);
 			cx.ui.windows.window_mut(id).frame_surfaces[i] = Some(surface);
 		}
-		if flags & 0xf0000000 != 0 && !dispatch::has_drawing_surface(cx, id) {
+		if flags & 0xf0000000 != 0 && !dispatch::is_graphic_window(cx, id) {
 			return NOT_A_FORM;
 		}
 		if flags & 0x80000 != 0 {
@@ -149,7 +149,7 @@ impl Window {
 				(None, None) => (y as u32 - height as u32) as i32,
 			};
 		}
-		let parent = parent.or(cx.ui.window_host);
+		let parent = parent.or(cx.ui.main_window);
 		let w = cx.ui.windows.window_mut(id);
 		w.flags = flags;
 		w.parent = parent;
@@ -163,7 +163,7 @@ impl Window {
 		match parent {
 			Some(parent) => Window::add_child(cx, parent, Some(id)),
 			None => {
-				if cx.ui.window_root_count == MAX_ROOTS {
+				if cx.ui.num_parents == MAX_ROOTS {
 					Window::reset_window(cx, id);
 					dialog::message(
 						source_literals::STR_TOO_MANY_PARENTS,
@@ -215,7 +215,7 @@ impl Window {
 		}
 		w.initial_area = area(w);
 		Window::set_title(cx, id, title);
-		dispatch::draw_frame(cx, id);
+		dispatch::set_rects(cx, id);
 		if let Some(refreshed) = refreshed {
 			let error = dispatch::attach_window(cx, refreshed, Some(id));
 			if error != 0 {
@@ -227,14 +227,14 @@ impl Window {
 		let flags = w.flags;
 		if flags & 0x10 != 0 {
 			w.caption_hit_height = w.frame_width;
-		} else if flags & 0x20 == 0 {
+		} else if flags & Window::OVER_SIBLINGS == 0 {
 			w.caption_hit_height = w.frame_top;
 		}
 		w.resize_hit_width = if flags & 0x400 != 0 { w.frame_top } else { 0 };
 		let bar = cx.es.scroll_bar_width as u32;
 		if flags & 4 != 0 {
 			if flags & 0x40 != 0 {
-				let inherited = dispatch::inherited_scroll_bar(cx, id);
+				let inherited = dispatch::on_scroll_create(cx, id);
 				cx.ui.windows.window_mut(id).scroll_h = inherited;
 			}
 			if cx.ui.windows.window(id).scroll_h.is_none() {
@@ -249,12 +249,12 @@ impl Window {
 				let y = (w.area_bottom as u32 - bar) as i32;
 				ScrollBar::create_child_horizontal(cx, scroll, 0, y, span as i32, Some(id), -2);
 				let scroll_h = cx.ui.windows.window(id).scroll_h;
-				dispatch::open(cx, scroll_h.expect("the bar just made"), 0);
+				dispatch::show(cx, scroll_h.expect("the bar just made"), 0);
 			}
 		}
 		if cx.ui.windows.window(id).flags & 8 != 0 {
 			if cx.ui.windows.window(id).flags & 0x40 != 0 {
-				let inherited = dispatch::inherited_scroll_bar(cx, id);
+				let inherited = dispatch::on_scroll_create(cx, id);
 				cx.ui.windows.window_mut(id).scroll_v = inherited;
 			}
 			if cx.ui.windows.window(id).scroll_v.is_none() {
@@ -269,11 +269,11 @@ impl Window {
 				let x = (w.area_right as u32 - bar) as i32;
 				ScrollBar::create_child_vertical(cx, scroll, x, 0, span as i32, Some(id), -1);
 				let scroll_v = cx.ui.windows.window(id).scroll_v;
-				dispatch::open(cx, scroll_v.expect("the bar just made"), 0);
+				dispatch::show(cx, scroll_v.expect("the bar just made"), 0);
 			}
 		}
 		Window::clear_caption_buttons(cx, id);
-		cx.ui.ui_defaults.handling = Some(id);
+		cx.ui.window_system.event_window = Some(id);
 		if cx.ui.windows.window(id).flags & 0x100000 != 0 {
 			Window::register_control(cx, id, parent);
 		}
@@ -282,14 +282,14 @@ impl Window {
 	}
 }
 
-impl Form {
+impl GraphicWindow {
 	/// A form made (`Window::create_base`'s arguments): its frame sprites
 	/// from the defaults (flags 0x30000000), its background surface
 	/// (0x40000000), the window, then its surface at its client size (with
 	/// its scroll bars' room, or its outer size less its frame for flag
 	/// 0x800), of 16 bits for flag 0x80000000, in the windows' palette
-	/// (`Form::make_surface`).
-	pub fn create(
+	/// (`GraphicWindow::make_surface`).
+	pub fn init(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		x: i32,
@@ -302,20 +302,23 @@ impl Form {
 		refreshed: Option<WindowId>,
 		frame: Option<&WindowFrameMetrics>,
 	) -> u32 {
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 		if flags & 0x30000000 != 0 {
 			// The defaults' order: the title's corners and edge, the
 			// bottom's, the sides', the top's.
 			const FROM: [usize; 11] = [0, 1, 2, 3, 6, 7, 5, 4, 9, 8, 10];
 			let defaults = cx.ui.window_frame_defaults;
-			let form = cx.ui.windows.part_mut::<Form>(id);
+			let form = cx.ui.windows.part_mut::<GraphicWindow>(id);
 			for (sprite, &from) in form.frame_sprites.iter_mut().zip(&FROM) {
 				*sprite = defaults[from];
 			}
 		}
 		if flags & 0x40000000 != 0 {
 			let background = make_engine_surface(cx);
-			cx.ui.windows.part_mut::<Form>(id).background_surface = Some(background);
+			cx.ui
+				.windows
+				.part_mut::<GraphicWindow>(id)
+				.background_surface = Some(background);
 		}
 		let error = Window::create_base(
 			cx, id, x, y, width, height, title, flags, parent, refreshed, frame,
@@ -323,11 +326,11 @@ impl Form {
 		if error != 0 {
 			return error;
 		}
-		Form::measure_frame(cx, id);
-		Form::make_surface(cx, id, width, height, flags)
+		GraphicWindow::compute_min_size(cx, id);
+		GraphicWindow::make_surface(cx, id, width, height, flags)
 	}
 
-	/// Form::create's last part: the form's surface made at its client size
+	/// GraphicWindow::init's last part: the form's surface made at its client size
 	/// for an outer size of `width` by `height`, in the windows' palette.
 	pub fn make_surface(
 		cx: &mut UiCx<'_>,
@@ -350,7 +353,7 @@ impl Form {
 			}
 		}
 		let error = cx.engine(|calls, ui| {
-			let surface = &mut ui.windows.part_mut::<Form>(id).surface;
+			let surface = &mut ui.windows.part_mut::<GraphicWindow>(id).surface;
 			surface.init(calls, ws as u32, hs as u32, flags >> 28 & 8, 1, 0)
 		});
 		if error != 0 {
@@ -359,9 +362,9 @@ impl Form {
 		let palette = cx.ui.window_palette;
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.set_palette(cx.es, palette);
+			.sync_to_palette(cx.es, palette);
 		0
 	}
 }

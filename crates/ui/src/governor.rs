@@ -17,17 +17,17 @@ use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
 use crate::check_box::CheckBox;
-use crate::engine::form::Form;
-use crate::picker::{HeldPicker, PickerClass};
+use crate::engine::form::GraphicWindow;
+use crate::picker::{ComboBoxClass, HeldComboBox};
 use crate::windows::{ClassId, Embedded, WindowClass, Windows};
 
-/// `civ3::GovernorPicker` (constructor 0x0053e0a0, vtable
-/// governor_picker_vtable, 0x0066d000), 0x34c0 bytes: a picker that knows
+/// `GovernorComboBox` (constructor 0x0053e0a0, vtable
+/// governor_combo_box_vtable, 0x0066d000), 0x34c0 bytes: a picker that knows
 /// which of the dialog's rows and columns it is, whose open (slot 0) and
 /// choice (slot 8) are the dialog's. Its fields lie past the picker's base.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
-pub struct GovernorPicker {
+pub struct GovernorComboBox {
 	/// 0x34bc, the control's id: of the General tab's choices 0 to 6 and
 	/// of their cities 7 to 13, of the Production tab's choices 14 to 28
 	/// and of their cities 29 to 43; 0 from the constructor
@@ -35,11 +35,11 @@ pub struct GovernorPicker {
 	pub id: i32,
 }
 
-impl GovernorPicker {
+impl GovernorComboBox {
 	pub const SIZE: u32 = 0x34c0;
 }
 
-/// `civ3::Governor` (constructor 0x0053ab00; vtables governor_vtable,
+/// `GovernorWin` (constructor 0x0053ab00; vtables governor_vtable,
 /// 0x0066ce90, and its surface's governor_surface_vtable, 0x0066ce78),
 /// 0x943d8 bytes: the global `governor`, whose dialog only the city screen
 /// and the main screen open.
@@ -47,7 +47,7 @@ impl GovernorPicker {
 #[save(none)]
 pub struct Governor {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x00574, "Default Setting for New Cities"
 	#[hash(skip)]
 	pub defaults_box: Embedded<CheckBox>,
@@ -76,11 +76,11 @@ pub struct Governor {
 	/// 0x031e4, the General tab's pickers, by row: the choices in 0 to 6
 	/// and their cities in 7 to 13
 	#[hash(skip)]
-	pub general_pickers: [HeldPicker<GovernorPicker>; 14],
+	pub general_pickers: [HeldComboBox<GovernorComboBox>; 14],
 	/// 0x31464, the Production tab's: the choices in 0 to 14 and their
 	/// cities in 15 to 29
 	#[hash(skip)]
-	pub production_pickers: [HeldPicker<GovernorPicker>; 30],
+	pub production_pickers: [HeldComboBox<GovernorComboBox>; 30],
 	/// 0x942e4, what each shows: the General tab's 0 No or 1 Yes, the
 	/// Production tab's 0 Never, 1 Sometimes or 2 Often, and their cities'
 	/// scope
@@ -149,14 +149,14 @@ impl Governor {
 }
 
 /// A governor's picker held by value, made with its holder.
-fn picker(windows: &mut Windows, es: &mut EngineState) -> HeldPicker<GovernorPicker> {
-	HeldPicker::new(windows.make_picker(es, PickerClass::GovernorPicker(Box::default())))
+fn picker(windows: &mut Windows, es: &mut EngineState) -> HeldComboBox<GovernorComboBox> {
+	HeldComboBox::new(windows.make_picker(es, ComboBoxClass::GovernorComboBox(Box::default())))
 }
 
 impl WindowClass for Governor {
 	const CLASS: ClassId = ClassId::Governor;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let form = Form::zeroed(windows, es);
+		let form = GraphicWindow::zeroed(windows, es);
 		let defaults_box = windows.make::<CheckBox>(es);
 		let general_pickers = std::array::from_fn(|_| picker(windows, es));
 		let production_pickers = std::array::from_fn(|_| picker(windows, es));

@@ -16,26 +16,26 @@
 
 use civ3_base::{record_code, vtable};
 
-use crate::biq::game_rules::{GameSetup, Rules};
+use crate::battle_manager::BattleManager;
+use crate::biq::game_rules::{Rules, ScenarioGameInfo};
 use crate::biq::saved_scenario::remove_temp_files;
 use crate::engine::dataio::DataIOBase;
-use crate::fighter::Fighter;
 use crate::game::clamp_int;
-use crate::id_list::LandmassList;
-use crate::map::{Map, MapJob, Tile};
+use crate::map::{Civ3World, TerrainImp, Tile};
 use crate::scenario::{BiqVersion, Scenario};
 use crate::state::{Cx, GameState, MapPlace};
-use crate::turn_loop::game_loop;
+use crate::trash_array::LandmassList;
+use crate::turn_loop::control_game;
 
 mod source_literals {
 	pub const STR_WRLD: &[u8] = b"wrld";
 }
 
-impl Fighter {
+impl BattleManager {
 	/// The battle, cleared.
 	pub fn new() -> Self {
-		let mut f = Fighter::default();
-		construct_fighter(&mut f);
+		let mut f = BattleManager::default();
+		construct_battle_manager(&mut f);
 		f
 	}
 }
@@ -56,14 +56,14 @@ impl Scenario {
 		let s = &mut cx.gs.scenario;
 		s.io = DataIOBase::new();
 		s.io.vtable = vtable!(SCENARIO_BASE_VTABLE);
-		s.game_setup = GameSetup::new();
+		s.game_setup = ScenarioGameInfo::new();
 		s.rules = Rules::new();
 		for loaded in s.sections_loaded.iter_mut() {
 			*loaded = 0xffff_ffff;
 		}
 		let version = &mut s.version;
 		version.unread = 0;
-		version.unknown_8 = 0;
+		version.reserved = 0;
 		version.major = 12;
 		version.minor = 8;
 		version.description.assign_padded(b"");
@@ -72,7 +72,7 @@ impl Scenario {
 		let s = &mut cx.gs.scenario;
 		s.io.fourcc = civ3_base::fourcc(b"BIC ");
 		s.path_changed = 0;
-		s.unknown_331 = 0;
+		s.loaded_from_stream = 0;
 		s.from_saved_game = 0;
 		s.loaded = 0;
 		s.buildings = None;
@@ -100,14 +100,14 @@ impl Scenario {
 		s.file[0] = 0;
 		s.load_path[0] = 0;
 		s.rules_file[0] = 0;
-		Scenario::set_up(cx);
+		Scenario::reset(cx);
 	}
 
 	/// The BIQ data's destructor (0x004c9340), which the whole object's
 	/// inlines: the BIQ data's reset, its temporary files removed, RULE's and
 	/// GAME's ends and its DataIO's.
 	pub fn destroy_base(cx: &mut Cx<'_>) {
-		Scenario::set_up(cx);
+		Scenario::reset(cx);
 		remove_temp_files(cx.es);
 		cx.gs.scenario.rules.delete_with();
 		cx.gs.scenario.game_setup.set_playable_civ_count(0);
@@ -125,8 +125,8 @@ impl Scenario {
 	pub fn construct(cx: &mut Cx<'_>) {
 		Scenario::construct_base(cx);
 		cx.gs.scenario.io.vtable = vtable!(SCENARIO_VTABLE);
-		cx.gs.scenario.fighter = Fighter::new();
-		Map::construct(cx);
+		cx.gs.scenario.battle_manager = BattleManager::new();
+		Civ3World::construct(cx);
 		cx.gs.scenario.explosion_palette = None;
 	}
 
@@ -134,7 +134,7 @@ impl Scenario {
 	/// its vtable: the map's (its renderer, landmasses, DataIO and base) as a
 	/// member's, then the BIQ data's. The game's scenario is never freed.
 	pub fn delete_this(cx: &mut Cx<'_>) {
-		Map::delete(cx);
+		Civ3World::delete(cx);
 		Scenario::destroy_base(cx);
 	}
 
@@ -146,15 +146,15 @@ impl Scenario {
 		cx.gs.scenario.screen_height = height;
 		cx.gs.scenario.screen_width = width;
 		if Scenario::start_up(cx) {
-			game_loop(cx, quick_start);
+			control_game(cx, quick_start);
 		}
 		cx.ui.free_scenario_art(cx.gs, cx.es);
-		Map::free_all(cx);
+		Civ3World::delete_world(cx);
 		cx.gs.scenario.explosion_palette = None;
 	}
 }
 
-impl Map {
+impl Civ3World {
 	/// The map's base built (0x005f3a80): every world setting 1 and the
 	/// world's size 2, no tiles, regions or resource counts, a 100 by 100
 	/// map, a civilization distance of 1 and 8 civilizations (each through
@@ -163,7 +163,7 @@ impl Map {
 	/// which is a Map once its own constructor has run.
 	pub fn construct_base(gs: &mut GameState) {
 		let map = &mut gs.scenario.map;
-		map.vtable = vtable!(MAP_BASE_VTABLE);
+		map.vtable = vtable!(WORLD_MAP_VTABLE);
 		let w = &mut map.world;
 		w.aridity = 1;
 		w.final_aridity = 1;
@@ -181,7 +181,7 @@ impl Map {
 		// The jobs' records built for no job, then again for theirs below, as
 		// the original's array constructor and loop do.
 		for job in map.jobs.iter_mut() {
-			construct_job(job, -1);
+			init_terrain_imp(job, -1);
 		}
 		map.landmass_regions = None;
 		map.tile_regions = None;
@@ -195,16 +195,16 @@ impl Map {
 		map.height = (side & !1) as i32;
 		map.civ_distance = clamp_int(1, 1, 362);
 		map.civ_count = clamp_int(8, 1, 31);
-		map.wrap_flags = 5;
-		map.unknown_164 = 0;
+		map.wrap_flags = Civ3World::DEFAULT_WRAP_FLAGS;
+		map.reserved_map_word = 0;
 		map.seed = 0;
 		for location in map.start_locations.iter_mut() {
 			*location = -1;
 		}
 		for (i, job) in map.jobs.iter_mut().enumerate() {
-			construct_job(job, i as i32);
+			init_terrain_imp(job, i as i32);
 		}
-		Map::set_tile_map(gs);
+		Civ3World::set_tile_map(gs);
 	}
 
 	/// The map the tiles' methods ask (globals::tile_map, 0x005ea600), which
@@ -216,7 +216,7 @@ impl Map {
 	/// The map built (0x005d8990): its base, its DataIO ("WRLD"), its list
 	/// of landmasses empty, its renderer and no landmasses.
 	pub fn construct(cx: &mut Cx<'_>) {
-		Map::construct_base(cx.gs);
+		Civ3World::construct_base(cx.gs);
 		let map = &mut cx.gs.scenario.map;
 		map.world_record = DataIOBase::new();
 		map.world_record.vtable = vtable!(MAP_IO_VTABLE);
@@ -224,8 +224,8 @@ impl Map {
 		cx.ui
 			.construct_map_renderer(cx.es, &mut cx.gs.scenario.map.renderer);
 		let map = &mut cx.gs.scenario.map;
-		map.vtable = vtable!(MAP_VTABLE);
-		map.unknown_210 = 0;
+		map.vtable = vtable!(CIV3_WORLD_VTABLE);
+		map.placing_scenario = 0;
 		map.continents = None;
 		map.world_record.fourcc = record_code(source_literals::STR_WRLD, true);
 	}
@@ -233,7 +233,7 @@ impl Map {
 
 /// The battle cleared (0x004a0ea0): no units, no animations, no directions, and
 /// every place -1.
-pub fn construct_fighter(f: &mut Fighter) {
+pub fn construct_battle_manager(f: &mut BattleManager) {
 	f.attacker = None;
 	f.defender = None;
 	f.play_animations = 0;
@@ -245,18 +245,16 @@ pub fn construct_fighter(f: &mut Fighter) {
 	f.defender_y = -1;
 }
 
-/// A worker job's record (0x005e89d0), by the job's index (-1 for none): what
-/// it adds, takes off and needs of a tile's overlays, and the terrain it
-/// changes to (Tile::forest for clearing a jungle or a marsh, Tile::any for
-/// clearing a forest or a jungle's), as biq::WorkerJob numbers the jobs. Its
-/// callers read nothing of eax, which the original leaves at the index.
-pub fn construct_job(job: &mut MapJob, index: i32) {
-	job.changes_terrain = -1;
+/// `TerrainImp::init` (0x005e89d0) records the overlay changes and
+/// prerequisites of a worker job. Planting a forest changes the terrain to
+/// forest. Clearing vegetation reveals the tile's base terrain.
+pub fn init_terrain_imp(job: &mut TerrainImp, index: i32) {
+	job.terrain_change_to = -1;
 	job.adds = 0;
 	job.removes = 0;
 	job.needs = 0;
 	job.worker_job = index;
-	// By biq::WorkerJob's jobs: what each job builds, what it removes, and
+	// By biq::TerraformImprovement's jobs: what each job builds, what it removes, and
 	// what it needs of the tile (Tile's overlays).
 	match index {
 		// a mine: no irrigation
@@ -284,10 +282,10 @@ pub fn construct_job(job: &mut MapJob, index: i32) {
 		// a forest planted: no mine or irrigation
 		5 => {
 			job.removes = Tile::MINE | Tile::IRRIGATION;
-			job.changes_terrain = Tile::FOREST;
+			job.terrain_change_to = Tile::FOREST;
 		}
 		// a forest or a jungle cleared
-		6 | 7 => job.changes_terrain = Tile::ANY,
+		6 | 7 => job.terrain_change_to = Tile::ANY,
 		// pollution cleaned
 		8 => job.removes = Tile::POLLUTION,
 		// an airfield: none of the others, nor a fortress, mine or irrigation

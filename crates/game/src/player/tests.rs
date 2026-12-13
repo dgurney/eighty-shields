@@ -12,14 +12,14 @@ use civ3_engine::state::EngineState;
 
 use crate::city::{Citizen, City};
 use crate::game::Game;
-use crate::map::{Map, Tile};
+use crate::map::{Civ3World, Tile};
 use crate::palace::Palace;
 use crate::player::player_economy::unit_support;
 use crate::player::player_government::anarchy_length;
 use crate::player::player_queries::viewer_has_tech;
-use crate::player::score::turn_score;
-use crate::player::{CustomText, Player};
-use crate::score::{History, HistoryTurn};
+use crate::player::score::compute_score;
+use crate::player::{CustomText, Leader};
+use crate::score::{Histograph, HistographItem};
 use crate::state::{Cx, GameState, find_city, find_unit};
 use crate::testing::{Headless, Lcg, assert_expected};
 use crate::unit::Unit;
@@ -175,7 +175,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 	ru.golden_age_turns = 20;
 
 	let game = &mut cx.gs.game;
-	game.per_tech_1 = Some((0..T).map(|_| (r.next() & 0xff) as i32).collect());
+	game.players_with_tech = Some((0..T).map(|_| (r.next() & 0xff) as i32).collect());
 	let mut cities = Vec::new();
 	let mut built = Vec::new();
 	for _ in 0..B {
@@ -188,31 +188,31 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 	}
 	game.wonder_cities = Some(cities);
 	game.wonders_built = Some(built);
-	game.player_bits = 0xff & !(1u32 << (2 + r.below(5)));
+	game.active_players = 0xff & !(1u32 << (2 + r.below(5)));
 	game.human_players = 1 << 1;
 	game.difficulty = r.below(D);
 	game.flags = r.next() & (0x200 | 0x2 | 0x4 | 0x26000 | 0x80 | 0x1800);
 	game.turn = 40 + r.below(40);
 	game.last_player = NP - 1;
-	game.races = r.next();
+	game.active_races = r.next();
 	for k in 0..11 {
-		game.unknown_340[k] = r.below(300000);
+		game.victory_conditions[k] = r.below(300000);
 	}
-	cx.gs.scenario.game_setup.unknown_1a72 = 0;
+	cx.gs.scenario.game_setup.is_scenario = 0;
 
 	// The start-up's: a lookup outside the slots gives no unit.
 	cx.gs.tile_units.no_unit = -1;
 	let map = &mut cx.gs.scenario.map;
 	map.width = MW;
 	map.height = MH;
-	map.wrap_flags = Map::WRAPS_X;
+	map.wrap_flags = Civ3World::WRAPS_X;
 	map.world.world_size = r.below(W);
 	map.world.barbarian_activity = r.below(3);
-	assert!(Map::allocate_tiles(cx, (MW / 2 * MH) as u32));
+	assert!(Civ3World::set_num_tiles(cx, (MW / 2 * MH) as u32));
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let t = cx.gs.scenario.map.tile(cx.gs, i);
 		let t = &mut cx.gs.tiles[t];
-		t.landmass = r.below(L) as i16;
+		t.continent = r.below(L) as i16;
 		t.territory = r.below(NP + 1) as u8;
 		for k in 0..3 {
 			t.visible[k] = r.next();
@@ -222,7 +222,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		if r.below(5) == 0 {
 			t.flags[Tile::OVERLAYS] |= Tile::CAMP;
 		}
-		t.barbarian_tribe = r.below(10) as i16;
+		t.barbarian_camp_id = r.below(10) as i16;
 	}
 
 	let turn = cx.gs.game.turn;
@@ -241,8 +241,8 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 			p.at_war[q] = r.below(2) as u8;
 			p.treaties[q] = r.next() & 7;
 			p.alliances[q] = u32::from(r.below(4) == 0);
-			p.unknown_e30[q] = r.below(5);
-			p.unknown_cb0[q] = r.below(100);
+			p.gold_per_turn_paid[q] = r.below(5);
+			p.war_weariness_by_player[q] = r.below(100);
 			p.relations[q][13] = r.below(6);
 			p.relations[q][14] = r.below(5);
 		}
@@ -256,8 +256,8 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		p.research_turns = r.below(20);
 		p.age_flags = r.next() & 1;
 		p.science_age_end = turn + r.below(10) - 5;
-		p.unknown_24 = r.below(32);
-		p.unknown_28 = r.below(100);
+		p.power_rank = r.below(32);
+		p.power = r.below(100);
 		p.mobilized = r.below(2);
 		p.difficulty = r.below(D);
 		p.flags = r.next();
@@ -270,8 +270,8 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		p.score = civ3_base::F32::new(r.below(1000) as f32 / 3.0);
 		p.victory_points[0] = r.below(500);
 		p.capital = r.below(NC + 1) - 1;
-		Player::allocate_arrays(gs, i);
-		Player::clear_arrays(gs, i);
+		Leader::allocate_arrays(gs, i);
+		Leader::clear_arrays(gs, i);
 		let p = &mut gs.players[i as usize];
 		for b in 0..B as usize {
 			p.building_counts.as_mut().unwrap()[b] = r.below(3) as i16;
@@ -290,7 +290,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 			p.spare_resources.as_mut().unwrap()[g] = r.below(3) as u8;
 			for q in 0..32 {
 				for k in 0..3 {
-					p.unknown_1614.as_mut().unwrap()[(g * 32 + q) * 3 + k] =
+					p.resource_trades.as_mut().unwrap()[(g * 32 + q) * 3 + k] =
 						u8::from(r.below(3) == 0);
 				}
 			}
@@ -317,7 +317,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		c.owner = r.below(NP) as u8;
 		// Each on a tile of its own.
 		let mut at = r.below(tiles);
-		while gs.tiles[gs.scenario.map.tile(gs, at)].city != -1 {
+		while gs.tiles[gs.scenario.map.tile(gs, at)].city_index != -1 {
 			at = (at + 1) % tiles;
 		}
 		let y = at / (MW / 2);
@@ -325,7 +325,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		c.y = y as i16;
 		c.x = ((y & 1) + 2 * (at % (MW / 2))) as i16;
 		let t = gs.scenario.map.tile(gs, at);
-		gs.tiles[t].city = id as i16;
+		gs.tiles[t].city_index = id as i16;
 		let c = &mut gs.cities[city];
 		c.population.size = 1 + r.below(20);
 		c.culture_level = r.below(6);
@@ -389,7 +389,7 @@ fn build(cx: &mut Cx<'_>, r: &mut Lcg) {
 		let y = r.below(MH);
 		unit.y = y;
 		unit.x = (y & 1) + 2 * r.below(MW / 2);
-		unit.state = r.below(20);
+		unit.orders = r.below(20);
 		unit.status = r.next() & 0x1ff;
 		unit.damage = r.below(3);
 	}
@@ -423,15 +423,15 @@ fn queries(gs: &mut GameState) -> String {
 			writeln!(
 				out,
 				"has_tech player={p} tech={t} known={}",
-				Player::has_tech(gs, p, t)
+				Leader::has_tech(gs, p, t)
 			)
 			.unwrap();
 		}
 		for f in [0, 1, 0x20000, 0x40_0000, 0x2001] {
 			writeln!(
 				out,
-				"knows_tech_with_flags player={p} flags=0x{f:x} known={}",
-				Player::knows_tech_with_flags(gs, p, f)
+				"has_tech_flag player={p} flags=0x{f:x} known={}",
+				Leader::has_tech_flag(gs, p, f)
 			)
 			.unwrap();
 		}
@@ -440,20 +440,20 @@ fn queries(gs: &mut GameState) -> String {
 			writeln!(
 				out,
 				"wonder_count player={p} flags=0x{f:x} wonder_flag_count={} small_wonder_flag_count={} only_city={p} wonder_flag_count_in_only_city={} small_wonder_flag_count_in_only_city={}",
-				Player::count_wonders_with_flag(gs, p, f, None),
-				Player::count_wonders_with_small_flag(gs, p, f, None),
-				Player::count_wonders_with_flag(gs, p, f, own),
-				Player::count_wonders_with_small_flag(gs, p, f, own)
+				Leader::count_wonders_with_flag(gs, p, f, None),
+				Leader::count_wonders_with_small_flag(gs, p, f, None),
+				Leader::count_wonders_with_flag(gs, p, f, own),
+				Leader::count_wonders_with_small_flag(gs, p, f, own)
 			)
 			.unwrap();
 		}
 		for b in -1..B {
-			let doubles = Player::has_wonder_doubling_happiness_of(gs, p, b);
+			let doubles = Leader::has_wonder_doubling_happiness_of(gs, p, b);
 			if b >= 0 {
 				writeln!(
 					out,
 					"wonder player={p} building={b} doubles_happiness={doubles} present={}",
-					Player::has_wonder(gs, p, b)
+					Leader::has_wonder(gs, p, b)
 				)
 				.unwrap();
 			} else {
@@ -469,14 +469,14 @@ fn queries(gs: &mut GameState) -> String {
 			writeln!(
 				out,
 				"tile_visibility player={p} x={x} y={y} visible={}",
-				Player::sees_tile(gs, p, x, y)
+				Leader::sees_tile(gs, p, x, y)
 			)
 			.unwrap();
 		}
 		writeln!(
 			out,
 			"happiness player={p} value={}",
-			Player::happiness(gs, p)
+			Leader::happiness(gs, p)
 		)
 		.unwrap();
 		for st in (0..20).step_by(3) {
@@ -485,7 +485,7 @@ fn queries(gs: &mut GameState) -> String {
 					out,
 					"units_at player={p} state={st} x={} y={i} count={}",
 					i * 2,
-					Player::units_in_state_at(gs, p, st, i * 2, i)
+					Leader::ai_num_units_with_orders_at(gs, p, st, i * 2, i)
 				)
 				.unwrap();
 			}
@@ -493,7 +493,7 @@ fn queries(gs: &mut GameState) -> String {
 				writeln!(
 					out,
 					"units_on_landmass player={p} state={st} landmass={l} count={}",
-					Player::units_in_state_on(gs, p, st, l)
+					Leader::ai_num_units_with_orders_on_continent(gs, p, st, l)
 				)
 				.unwrap();
 			}
@@ -501,15 +501,15 @@ fn queries(gs: &mut GameState) -> String {
 		writeln!(
 			out,
 			"capital_landmass player={p} landmass={}",
-			Player::capital_landmass(gs, p)
+			Leader::capital_landmass(gs, p)
 		)
 		.unwrap();
 		for l in 0..L {
 			writeln!(
 				out,
 				"landmass_occupancy player={p} landmass={l} rivals={} foreign_cities={}",
-				Player::rivals_on_landmass(gs, p, l),
-				Player::foreign_cities_on(gs, p, l)
+				Leader::rivals_on_landmass(gs, p, l),
+				Leader::foreign_cities_on(gs, p, l)
 			)
 			.unwrap();
 		}
@@ -518,7 +518,7 @@ fn queries(gs: &mut GameState) -> String {
 				writeln!(
 					out,
 					"hostile_unit player={p} unit={i} hostile={}",
-					Player::is_hostile_unit(gs, p, u)
+					Leader::at_war_or_surprise_attack_unit(gs, p, u)
 				)
 				.unwrap();
 			}
@@ -535,11 +535,11 @@ fn queries(gs: &mut GameState) -> String {
 	}
 	for p in 0..NP {
 		for o in 0..NP {
-			Player::count_aggression(gs, p, o, 1 + p);
+			Leader::count_aggression(gs, p, o, 1 + p);
 		}
 	}
 	for p in 0..NP {
-		Player::unit_type_lost(gs, p, p % U, 3);
+		Leader::unit_type_lost(gs, p, p % U, 3);
 		for o in 0..NP as usize {
 			writeln!(
 				out,
@@ -568,19 +568,19 @@ fn builds(gs: &mut GameState) -> String {
 			writeln!(
 				out,
 				"food_cost_factor player={p} full={full} factor={}",
-				Player::food_cost_factor(gs, p, full)
+				Leader::food_cost_factor(gs, p, full)
 			)
 			.unwrap();
 		}
 		for b in 0..B {
 			writeln!(
 				out,
-				"improvement_build player={p} building={b} plain={} cost={} full_cost={} can_build={} can_build_full={}",
-				Player::improvement_is_plain(gs, b),
-				Player::improvement_cost(gs, p, b, false),
-				Player::improvement_cost(gs, p, b, true),
-				Player::can_build_improvement(gs, p, b, false),
-				Player::can_build_improvement(gs, p, b, true)
+				"improvement_build player={p} building={b} can_add_shields={} cost={} full_cost={} can_build={} can_build_full={}",
+				Leader::can_add_shields(gs, b),
+				Leader::improvement_cost(gs, p, b, false),
+				Leader::improvement_cost(gs, p, b, true),
+				Leader::can_build_improvement(gs, p, b, false),
+				Leader::can_build_improvement(gs, p, b, true)
 			)
 			.unwrap();
 		}
@@ -589,10 +589,10 @@ fn builds(gs: &mut GameState) -> String {
 			writeln!(
 				out,
 				"unit_build player={p} unit_type={t} full={full} cost={} may_build={} can_build={} can_build_full={}",
-				Player::unit_cost(gs, p, t, full),
-				Player::may_build_unit_type(gs, p, t),
-				Player::can_build_unit(gs, p, t, false),
-				Player::can_build_unit(gs, p, t, true)
+				Leader::unit_cost(gs, p, t, full),
+				Leader::may_build_unit_type(gs, p, t),
+				Leader::can_build_unit(gs, p, t, false),
+				Leader::can_build_unit(gs, p, t, true)
 			)
 			.unwrap();
 		}
@@ -606,14 +606,14 @@ fn economy(gs: &mut GameState) -> String {
 		writeln!(
 			out,
 			"economy player={p} cities_gold={} corruption={} gold_paid={} computed_income={} gnp={} total_income={} expenses={} maintenance_free_units={}",
-			Player::cities_gold(gs, p),
-			Player::cities_corruption(gs, p),
-			Player::gold_paid(gs, p),
-			Player::compute_income(gs, p),
-			Player::gnp(gs, p),
-			Player::total_income(gs, p),
-			Player::expenses(gs, p),
-			Player::maintenance_free_units(gs, p)
+			Leader::gold_from_tax_collectors(gs, p),
+			Leader::total_corruption(gs, p),
+			Leader::payment_to_other_civs(gs, p),
+			Leader::net_gold_per_turn(gs, p),
+			Leader::total_map_commerce(gs, p),
+			Leader::total_income_per_turn(gs, p),
+			Leader::treasury_expenses_per_turn(gs, p),
+			Leader::maintenance_free_units(gs, p)
 		)
 		.unwrap();
 		for g in 0..G {
@@ -621,16 +621,16 @@ fn economy(gs: &mut GameState) -> String {
 			writeln!(
 				out,
 				"government_support player={p} government={g} free_units={} spare_support={} units_maintenance={} improvements_maintenance={} support_cost={} support_free={}",
-				Player::free_unit_count(gs, p, g),
-				Player::spare_unit_support(gs, p, g),
-				Player::units_maintenance(gs, p, g),
-				Player::improvements_maintenance(gs, p, g),
+				Leader::units_supported_for_free(gs, p, g),
+				Leader::extra_free_units(gs, p, g),
+				Leader::unit_support_cost(gs, p, g),
+				Leader::city_maintenance_cost(gs, p, g),
 				support.cost,
 				support.free
 			)
 			.unwrap();
 		}
-		Player::recompute_maintenance(gs, p);
+		Leader::recompute_all_maintenance(gs, p);
 		for c in 0..=gs.city_list.last {
 			if let Some(city) = find_city(gs, c) {
 				writeln!(
@@ -651,9 +651,9 @@ fn research(gs: &mut GameState) -> String {
 		writeln!(
 			out,
 			"research_income player={p} cities_science={} in_science_age={} research_income={}",
-			Player::cities_science(gs, p),
-			Player::in_science_age(gs, p),
-			Player::research_income(gs, p)
+			Leader::total_money_for_science(gs, p),
+			Leader::is_age_of_science_active(gs, p),
+			Leader::total_science(gs, p)
 		)
 		.unwrap();
 		for t in -1..=T {
@@ -662,24 +662,24 @@ fn research(gs: &mut GameState) -> String {
 				write!(
 					out,
 					" tech_cost={} full_tech_cost={}",
-					Player::tech_cost(gs, p, t, false),
-					Player::tech_cost(gs, p, t, true)
+					Leader::tech_cost(gs, p, t, false),
+					Leader::tech_cost(gs, p, t, true)
 				)
 				.unwrap();
 			}
 			write!(
 				out,
 				" research_cost={} turns_left={} turns_total={}",
-				Player::research_cost(gs, p, t, false),
-				Player::turns_to_research(gs, p, t, true),
-				Player::turns_to_research(gs, p, t, false)
+				Leader::adjusted_tech_cost(gs, p, t, false),
+				Leader::tech_turns_left(gs, p, t, true),
+				Leader::tech_turns_left(gs, p, t, false)
 			)
 			.unwrap();
 			if t < T {
-				write!(out, " can_research={}", Player::can_research(gs, p, t)).unwrap();
+				write!(out, " can_research={}", Leader::tech_available(gs, p, t)).unwrap();
 			}
 			if (0..T).contains(&t) {
-				write!(out, " reachable={}", Player::tech_reachable(gs, p, t)).unwrap();
+				write!(out, " reachable={}", Leader::can_get_tech(gs, p, t)).unwrap();
 			}
 			writeln!(out).unwrap();
 		}
@@ -693,7 +693,7 @@ fn choices(gs: &mut GameState) -> String {
 		writeln!(
 			out,
 			"best_unit player={p} unit_type={}",
-			Player::best_unit(gs, p)
+			Leader::ai_best_military_land_unit(gs, p)
 		)
 		.unwrap();
 		for st in (0..20).step_by(4) {
@@ -701,7 +701,7 @@ fn choices(gs: &mut GameState) -> String {
 				writeln!(
 					out,
 					"strategy_units player={p} state={st} landmass={l} count={}",
-					Player::strategy_units_on(gs, p, st, l)
+					Leader::ai_num_units_with_plan_on_continent(gs, p, st, l)
 				)
 				.unwrap();
 			}
@@ -710,21 +710,21 @@ fn choices(gs: &mut GameState) -> String {
 			write!(
 				out,
 				"espionage_target player={p} other={o} sabotage_city={}",
-				Player::ai_sabotage_target(gs, o)
+				Leader::ai_pick_city_to_sabotage_production(gs, o)
 			)
 			.unwrap();
 			if o != p {
 				write!(
 					out,
 					" propaganda_city={}",
-					Player::ai_propaganda_target(gs, p, o)
+					Leader::ai_pick_city_to_initiate_propaganda(gs, p, o)
 				)
 				.unwrap();
 			}
 			writeln!(out).unwrap();
 		}
 		for l in -1..L {
-			match Player::city_for_message(gs, p, l) {
+			match Leader::city_for_message(gs, p, l) {
 				Some((city, tribe)) => writeln!(
 					out,
 					"city_for_message player={p} landmass={l} city={} tribe={tribe}",
@@ -743,24 +743,24 @@ fn choices(gs: &mut GameState) -> String {
 				writeln!(
 					out,
 					"unit_choice player={p} unit={i} enemy={} military={}",
-					Player::is_enemy_unit(gs, p, u),
+					Leader::at_war_with_unit(gs, p, u),
 					Unit::has_military_ability(gs, u)
 				)
 				.unwrap();
 			}
 		}
-		let war_weariness = Player::war_weariness(gs, p);
-		let leader_gender = Player::leader_gender(gs, p);
+		let war_weariness = Leader::average_at_war_counter(gs, p);
+		let leader_gender = Leader::leader_gender(gs, p);
 		let civ = &gs.scenario.civilizations.as_ref().unwrap()[p as usize];
-		let (civ_player, civ_in_play) = (civ.player(gs), civ.in_play(gs));
-		let adjective = Player::civ_adjective(gs, p);
+		let (civ_player, civ_in_play) = (civ.player(gs), civ.is_active_race(gs));
+		let adjective = Leader::civ_adjective(gs, p);
 		writeln!(
 			out,
 			"civilization player={p} war_weariness={war_weariness} leader_gender={leader_gender} civilization_player={civ_player} in_play={civ_in_play} adjective={:?}",
 			std::str::from_utf8(&adjective).unwrap()
 		)
 		.unwrap();
-		let (score, parts) = turn_score(gs, p);
+		let (score, parts) = compute_score(gs, p);
 		writeln!(
 			out,
 			"turn_score player={p} score={score} happy_citizens={} content_citizens={} territory={} future_techs={}",
@@ -768,7 +768,7 @@ fn choices(gs: &mut GameState) -> String {
 		)
 		.unwrap();
 		let requested = p * 3 - 1;
-		let result = gs.players[p as usize].set_research(requested);
+		let result = gs.players[p as usize].set_researching(requested);
 		writeln!(
 			out,
 			"set_research player={p} requested={requested} result={result} selected={}",
@@ -779,8 +779,8 @@ fn choices(gs: &mut GameState) -> String {
 	gs.game.random.state = 0x2468_ace0;
 	for p in 0..NP {
 		let anarchy = anarchy_length(gs, p);
-		let other_era = Player::era_free_tech(gs, p, false);
-		let this_era = Player::era_free_tech(gs, p, true);
+		let other_era = Leader::pick_random_tech(gs, p, false);
+		let this_era = Leader::pick_random_tech(gs, p, true);
 		writeln!(
 			out,
 			"government_and_free_tech player={p} anarchy_length={anarchy} other_era_free_tech={other_era} this_era_free_tech={this_era}"
@@ -793,13 +793,18 @@ fn choices(gs: &mut GameState) -> String {
 		gs.game.random.state
 	)
 	.unwrap();
-	writeln!(out, "culture_to_win value={}", Game::culture_to_win(gs)).unwrap();
-	History::rank_cities(gs);
+	writeln!(
+		out,
+		"culture_to_win value={}",
+		Game::civ_culture_limit_for_map(gs)
+	)
+	.unwrap();
+	Histograph::update_cities(gs);
 	for (rank, city) in gs.history.top_cities.into_iter().enumerate() {
 		writeln!(out, "city_rank rank={rank} city={city}").unwrap();
 	}
-	let count = (gs.game.player_bits & !1).count_ones() as i32;
-	let turn = HistoryTurn::new_turn(gs, 3, 1940, count);
+	let count = (gs.game.active_players & !1).count_ones() as i32;
+	let turn = HistographItem::new_turn(gs, 3, 1940, count);
 	writeln!(
 		out,
 		"history_turn turn=3 year=1940 requested_players={count} recorded_players={}",
@@ -823,7 +828,7 @@ fn choices(gs: &mut GameState) -> String {
 		}
 		writeln!(out).unwrap();
 	}
-	Game::update_averages(gs);
+	Game::compute_scores(gs);
 	for p in 0..NP as usize {
 		let pl = &gs.players[p];
 		writeln!(
@@ -855,7 +860,7 @@ fn choices(gs: &mut GameState) -> String {
 fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 	let mut out = String::new();
 	for p in 0..NP {
-		Player::recompute_auto_improvements(cx.gs, p);
+		Leader::update_free_buildings(cx.gs, p);
 		let ph = &cx.gs.players[p as usize].hash;
 		writeln!(
 			out,
@@ -962,16 +967,16 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 	for k in 0..8 {
 		cx.gs.players[3].copy_custom_text(fields[k], texts[k].as_bytes());
 		let [adjective, noun, formal_name, leader_name, leader_title] = [
-			Player::civ_adjective(cx.gs, 3),
-			Player::civ_noun(cx, 3),
-			Player::civ_formal_name(cx, 3),
-			Player::leader_name_text(cx, 3),
-			Player::leader_title_text(cx, 3),
+			Leader::civ_adjective(cx.gs, 3),
+			Leader::civ_noun(cx, 3),
+			Leader::civ_formal_name(cx, 3),
+			Leader::leader_name_text(cx, 3),
+			Leader::leader_title_text(cx, 3),
 		];
 		let p = &cx.gs.players[3];
 		writeln!(
 			out,
-			"custom_text step={k} field={:?} input={:?} adjective={:?} noun={:?} formal_name={:?} leader_name={:?} leader_title={:?} custom_gender={} custom_198={} arrays_allocated={} destroyed_by={} victory_points={:?}",
+			"custom_text step={k} field={:?} input={:?} adjective={:?} noun={:?} formal_name={:?} leader_name={:?} leader_title={:?} custom_gender={} custom_leader_marker={} arrays_allocated={} destroyed_by={} victory_points={:?}",
 			fields[k],
 			texts[k],
 			std::str::from_utf8(&adjective).unwrap(),
@@ -980,7 +985,7 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 			std::str::from_utf8(&leader_name).unwrap(),
 			std::str::from_utf8(&leader_title).unwrap(),
 			p.custom_gender,
-			p.custom_198,
+			p.custom_leader_marker,
 			p.arrays_allocated,
 			p.destroyed_by,
 			p.victory_points
@@ -1015,7 +1020,7 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 fn turn(gs: &mut GameState) -> String {
 	let mut out = String::new();
 	for p in 0..NP {
-		Player::collect_income(gs, p);
+		Leader::city_gold_and_science(gs, p);
 		writeln!(
 			out,
 			"collect_income player={p} research_bulbs={} treasury={}",
@@ -1041,7 +1046,7 @@ fn turn(gs: &mut GameState) -> String {
 		pl.science_rate = (p * 3) % 9;
 		pl.tax_rate = p % 7;
 		let before = (pl.luxury_rate, pl.science_rate, pl.tax_rate);
-		Player::limit_rates(gs, p);
+		Leader::rate_upkeep(gs, p);
 		let pl = &gs.players[p as usize];
 		writeln!(
 			out,
@@ -1060,7 +1065,7 @@ fn turn(gs: &mut GameState) -> String {
 		let pal = &mut gs.palaces[p as usize];
 		pal.reset();
 		pal.levels_built = p;
-		Palace::add_levels(gs, p, p);
+		Palace::check_for_upgrades(gs, p, p);
 		let pal = &gs.palaces[p as usize];
 		writeln!(
 			out,
@@ -1202,17 +1207,17 @@ fn a_tech_and_arrays_past_their_records_are_none() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
 	gs.scenario.resize_techs(4);
-	gs.game.per_tech_1 = Some(vec![-1; 4]);
-	assert!(Player::has_tech(&gs, 1, 3));
-	assert!(!Player::has_tech(&gs, 1, 4));
-	assert!(!Player::has_tech(&gs, 1, 9));
-	assert!(!Player::has_tech(&gs, 1, -7));
+	gs.game.players_with_tech = Some(vec![-1; 4]);
+	assert!(Leader::has_tech(&gs, 1, 3));
+	assert!(!Leader::has_tech(&gs, 1, 4));
+	assert!(!Leader::has_tech(&gs, 1, 9));
+	assert!(!Leader::has_tech(&gs, 1, -7));
 	for i in 0..3 {
 		gs.players[i].id = i as i32;
 	}
-	gs.game.player_bits = 0b111;
+	gs.game.active_players = 0b111;
 	gs.players[1].free_landmass_arrays();
-	assert_eq!(Player::rivals_on_landmass(&mut gs, 2, 1), 0);
+	assert_eq!(Leader::rivals_on_landmass(&mut gs, 2, 1), 0);
 }
 
 /// A ruler's title is read among the eight as the original reads it, and

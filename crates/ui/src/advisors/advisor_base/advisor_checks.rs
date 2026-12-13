@@ -23,8 +23,8 @@ use crate::advisors::advisor_domestic::{
 	player_tribute_income,
 };
 use crate::advisors::advisor_espionage::player_knows_building_with_flags;
-use crate::advisors_form::AdvisorsForm;
-use crate::main_screen::MainScreen;
+use crate::advisors_form::AdvisorWindow;
+use crate::main_screen::Console;
 use crate::state::{InterfaceState, UiCx};
 
 const SAVES: [&str; 5] = [
@@ -51,16 +51,16 @@ fn clear_params(cx: &mut UiCx<'_>) {
 }
 
 fn in_game(cx: &UiCx<'_>, p: usize) -> bool {
-	cx.gs.game.player_bits & civ3_base::x86::bit(cx.gs.players[p].id) != 0
+	cx.gs.game.active_players & civ3_base::x86::bit(cx.gs.players[p].id) != 0
 }
 
 fn set_mood(cx: &mut UiCx<'_>, mood: i32) {
 	let form = cx.ui.advisors.id;
-	cx.ui.windows.part_mut::<AdvisorsForm>(form).mood = mood;
+	cx.ui.windows.part_mut::<AdvisorWindow>(form).mood = mood;
 }
 
 fn mood(cx: &UiCx<'_>) -> i32 {
-	cx.ui.windows.part::<AdvisorsForm>(cx.ui.advisors.id).mood
+	cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id).mood
 }
 
 fn domestic_ids(cx: &UiCx<'_>, id: WindowId) -> Vec<i32> {
@@ -79,7 +79,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 	let me = cx
 		.ui
 		.windows
-		.part::<MainScreen>(cx.ui.main_screen.id)
+		.part::<Console>(cx.ui.console.id)
 		.screen_player;
 	writeln!(out, "save saves/{save} player {me}").unwrap();
 	let demographics = cx.ui.demographics.id;
@@ -210,7 +210,7 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		clear_params(cx);
 		cx.es.rand.srand(seed);
 		set_mood(cx, 7);
-		let city = DomesticAdvisor::city_advice(cx, domestic);
+		let city = DomesticAdvisor::city_size_advice(cx, domestic);
 		writeln!(
 			out,
 			"domestic city_advice {seed} {} {}{}",
@@ -320,8 +320,8 @@ fn advisor_calculations() {
 		let r = s.load(b"Saves\\RuleTest\\test.SAV");
 		assert_eq!(r, load::LOADED, "{save} loads");
 		let me = s.ui.screen_player();
-		let main_screen = ui.main_screen.id;
-		ui.windows.part_mut::<MainScreen>(main_screen).screen_player = me;
+		let main_screen = ui.console.id;
+		ui.windows.part_mut::<Console>(main_screen).screen_player = me;
 		let cx = &mut UiCx::new(&mut s.gs, &mut s.es, &mut ui);
 		dump(cx, save, &mut out);
 	}

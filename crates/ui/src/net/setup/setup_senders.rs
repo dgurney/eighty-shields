@@ -9,11 +9,11 @@ use civ3_base::text::cstr;
 use civ3_engine::regions::WindowId;
 use civ3_game::labels;
 use civ3_game::net::message::{GUARANTEED, MessageKind, TO_ALL, TO_HOST};
-use civ3_game::net::mp_player::{self, Record};
+use civ3_game::net::mp_player::{self, PlayerData};
 use civ3_game::net::multiplayer::is_multiplayer_host;
 
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::mp_setup_screen::{MpSession, MpSetupSlot};
+use crate::mp_setup_screen::{NetSetupComboBox, NetSetupWindow};
 use crate::net::layer_state::message_send;
 use crate::net::messages::Message;
 use crate::net::mp_setup;
@@ -22,18 +22,18 @@ use crate::net::setup::setup_records::local_slot;
 use crate::net::setup_messages::{
 	SetupChatMessage, SetupGameMessage, SetupLeaveMessage, SetupPlayerMessage, SetupRecordsMessage,
 };
-use crate::picker::Picker;
+use crate::picker::ComboBox;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
 const STR_CHAT_PROMPT: &[u8] = b":>  ";
 
-fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
-	cx.ui.windows.part::<MpSession>(id)
+fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a NetSetupWindow {
+	cx.ui.windows.part::<NetSetupWindow>(id)
 }
 
-fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
-	cx.ui.windows.part_mut::<MpSession>(id)
+fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut NetSetupWindow {
+	cx.ui.windows.part_mut::<NetSetupWindow>(id)
 }
 
 /// A label's text, as StringPool::check_ptr gives it.
@@ -83,7 +83,7 @@ fn name_line(cx: &mut UiCx<'_>, id: WindowId, record: u32, offset: u32) -> Vec<u
 	text.view().to_vec()
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x0048fa60, mp_send_game_setup) On the host, the setup with this
 	/// version to every machine, once for each record that has a machine.
 	/// The argument is not read.
@@ -141,7 +141,7 @@ impl MpSession {
 	/// every record to every machine, and on the host the files owed to
 	/// those that joined (the rules for a new map, the scenario for a
 	/// scenario's).
-	pub fn send_records(cx: &mut UiCx<'_>, id: WindowId, mode: i32) {
+	pub fn update_all(cx: &mut UiCx<'_>, id: WindowId, mode: i32) {
 		if mode == 2 {
 			cx.ui.net.mp_records_pending = 1;
 			return;
@@ -152,7 +152,7 @@ impl MpSession {
 			}
 			cx.ui.net.mp_records_pending = 0;
 		}
-		MpSession::send_game_setup(cx);
+		NetSetupWindow::send_game_setup(cx);
 		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id == 0 {
 				continue;
@@ -176,7 +176,7 @@ impl MpSession {
 					if session(cx, id).joined[k as usize] == 0 {
 						session_mut(cx, id).owes_scenario[k as usize] = 1;
 					} else {
-						MpSession::send_scenario_file(cx, id, k as i32);
+						NetSetupWindow::send_scenario_file(cx, id, k as i32);
 					}
 				}
 			}
@@ -216,17 +216,17 @@ impl MpSession {
 			head.from = 1;
 			head.to = TO_HOST;
 			head.send_flags = 0;
-			head.to_id = player;
+			head.peer_id = player;
 			crate::net::layer::send(cx, &mut head, &[]);
 			return;
 		}
 		let civilizations = cx.gs.scenario.civilization_count;
-		let r: &mut Record = cx.ui.net.record_mut(slot);
+		let r: &mut PlayerData = cx.ui.net.record_mut(slot);
 		r.slot = slot as i32;
 		r.player = slot as i32;
 		r.civ = civilizations;
-		r.unknown_628 = 2;
-		r.unknown_51c.assign(STR_NONE);
+		r.reserved = PlayerData::DEFAULT_RESERVED;
+		r.unused_text.assign(STR_NONE);
 		r.ready = 0;
 		r.kind = mp_player::REMOTE;
 		// strcpy: a name of 0x104 bytes, the most the layer carries (the
@@ -243,9 +243,9 @@ impl MpSession {
 		session_mut(cx, id).owes_files[slot as usize] = 1;
 		let line = name_line(cx, id, slot, labels::HAS_JOINED);
 		if slot == 1 {
-			MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
+			NetSetupWindow::add_chat(cx, id, &line, NetSetupWindow::LOG_BLACK);
 		} else {
-			line_to_machines(cx, id, &line, MpSession::LOG_BLACK);
+			line_to_machines(cx, id, &line, NetSetupWindow::LOG_BLACK);
 		}
 		session_mut(cx, id).joined_at[slot as usize] = civ3_core::timer::milliseconds() as i32;
 		if slot as i32 == local_slot(cx) {
@@ -287,9 +287,9 @@ impl MpSession {
 		}
 		let line = name_line(cx, id, slot as u32, labels::HAS_LEFT);
 		if slot == 1 {
-			MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
+			NetSetupWindow::add_chat(cx, id, &line, NetSetupWindow::LOG_BLACK);
 		} else {
-			line_to_machines(cx, id, &line, MpSession::LOG_BLACK);
+			line_to_machines(cx, id, &line, NetSetupWindow::LOG_BLACK);
 		}
 		let mut message = SetupLeaveMessage::default();
 		make_message(cx, &mut message);
@@ -300,12 +300,12 @@ impl MpSession {
 	/// (0x00492c10, mp_session_send_chat) The chat's field, where it is not
 	/// empty, sent as "<name>:> <text>" to every machine with its record,
 	/// and the field emptied.
-	pub fn send_chat(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn send_dialog(cx: &mut UiCx<'_>, id: WindowId) {
 		let field = session(cx, id).chat_field.id;
 		let chat = cx
 			.ui
 			.windows
-			.part::<TextField>(field)
+			.part::<EditBox>(field)
 			.text
 			.as_deref()
 			.map(|text| cstr::view(text).to_vec())
@@ -324,22 +324,22 @@ impl MpSession {
 		let room = 0x103usize.wrapping_sub(line.len());
 		line.extend_from_slice(&chat[..room.min(chat.len())]);
 		let mut none = STR_NONE.to_vec();
-		TextField::set_text(cx, field, Some(&mut none));
-		// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for
+		EditBox::set_text(cx, field, Some(&mut none));
+		// The chat's colour, RGB555's (the original asks `JGLSys::screen_mask` for
 		// each, which answers 0).
 		line_to_machines(cx, id, &line, 0x8000_7fd9);
 	}
 
 	/// (0x0048aaf0, mp_session_make_speed_picker) On the host, the picker of
-	/// the game's speed made anew: Slow, Normal and Fast, and None but in a
-	/// game of type 2, the setup's speed chosen.
-	pub fn make_speed_picker(cx: &mut UiCx<'_>, id: WindowId) {
+	/// the game's speed offers Slow, Normal, and Fast. Only turnless play
+	/// excludes None. The current setup supplies the initial selection.
+	pub fn initialize_speed_combo_box(cx: &mut UiCx<'_>, id: WindowId) {
 		if !is_multiplayer_host(cx.gs) {
 			return;
 		}
 		let p = session(cx, id).speed_picker();
 		// The drop list's choices emptied.
-		let list = cx.ui.windows.pickers[p].picker.drop_list.id;
+		let list = cx.ui.windows.pickers[p].picker.list_box.id;
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(list);
 		base.rows.clear_names(cx.es);
 		base.selected = 0;
@@ -352,24 +352,24 @@ impl MpSession {
 			let text = label(cx, l);
 			session_mut(cx, id).text.assign(&text);
 			let text = session(cx, id).text.view().to_vec();
-			Picker::add(cx, p, Some(&text), choice);
+			ComboBox::add_item(cx, p, Some(&text), choice);
 			l += 4;
 			choice += 1;
 		}
-		if cx.ui.net.mp_setup.game_type != 2 {
+		if cx.ui.net.mp_setup.game_type != mp_setup::TURNLESS {
 			let text = label(cx, labels::NONE);
 			session_mut(cx, id).text.assign(&text);
 			let text = session(cx, id).text.view().to_vec();
-			Picker::add(cx, p, Some(&text), choice);
+			ComboBox::add_item(cx, p, Some(&text), choice);
 		}
-		Picker::create(cx, p, 0x2c, 0x104, 0x111, 0x96, Some(id), 0);
+		ComboBox::init(cx, p, 0x2c, 0x104, 0x111, 0x96, Some(id), 0);
 		let font = crate::controls::ui_styles::font_get(cx, 0xe, 0);
-		let field = cx.ui.windows.pickers[p].picker.field.id;
+		let field = cx.ui.windows.pickers[p].picker.top_bar.id;
 		crate::advisor_text::set_font(cx, crate::engine::form::SurfaceAt::Form(field), font);
 		// The dword after the picker, of the screen's slot of it.
-		MpSetupSlot::set_id(&mut cx.ui.windows, p, 2);
+		NetSetupComboBox::set_id(&mut cx.ui.windows, p, 2);
 		let timer = cx.ui.net.mp_setup.turn_timer;
-		Picker::select(cx, p, timer);
-		Picker::reset(cx, p);
+		ComboBox::set_selected_id(cx, p, timer);
+		ComboBox::show(cx, p);
 	}
 }

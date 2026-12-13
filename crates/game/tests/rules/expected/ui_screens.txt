@@ -15,7 +15,7 @@ ui_screens choice_grid_paint 0x006157c0 city_resources | result=5 pictures=5 sel
 ui_screens choice_grid_refresh 0x00615a80 focused_as_opened | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
 ui_screens choice_grid_draw_item 0x00615150 second_picture_on_screen | at=376 185
 ui_screens choice_grid_select_at 0x00615560 click_second_picture | result=4 pictures=5 selected=1 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
-ui_screens choice_grid_press_80 0x00615680 right_click_second_picture | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_right_up 0x00615680 right_click_second_picture | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
 ui_screens choice_grid_select_at 0x00615560 click_between_pictures | result=4 pictures=5 selected=1 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
 ui_screens choice_grid_key 0x00615890 down_down_up | result=4 pictures=5 selected=1 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
 ui_screens choice_grid_key 0x00615890 up_at_first | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
@@ -57,19 +57,19 @@ ui_screens espionage_screen_on_wheel 0x0052b230 cities_up_from_end | civs=6 citi
 ui_screens foreign_advisor_knows_triple 0x005345a0 alliance_triple | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0
 ui_screens check_box_toggle 0x0061e1d0 alliance_space_ticks | before=false after=true cursor_row=0
 ui_screens foreign_advisor_draw_triangle 0x0052ed60 alliance_lines | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0 lines=0>2:1,2>0:1,2>3:1,2>5:1,3>2:1,5>2:1, unticked=0x39a9377e pixels=0x7132b992
-ui_screens check_box_slot_98 0x0061f3f0 alliance_double_click | marked=true cursor_row=0
+ui_screens check_box_left_double_click 0x0061f3f0 alliance_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_knows_triple 0x005345a0 celts_alliance_triple | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0
 ui_screens check_box_toggle 0x0061e1d0 celts_alliance_space_ticks | before=false after=true cursor_row=0
 ui_screens foreign_advisor_draw_triangle 0x0052ed60 celts_alliance_lines | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0 lines=0>4:1,4>0:1,4>5:1,4>6:1,4>7:1,5>4:1,6>4:1,7>4:1, unticked=0xd084db6c pixels=0xfed3dc74
-ui_screens check_box_slot_98 0x0061f3f0 celts_alliance_double_click | marked=true cursor_row=0
+ui_screens check_box_left_double_click 0x0061f3f0 celts_alliance_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_knows_triple 0x005345a0 embargo_triple | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1
 ui_screens check_box_toggle 0x0061e1d0 embargo_space_ticks | before=false after=true cursor_row=0
 ui_screens foreign_advisor_draw_triangle 0x0052ed60 embargo_lines | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1 lines=1>4:1,2>4:1,2>5:1,4>1:1,4>2:1,4>5:1,5>2:1,5>4:1, unticked=0x4eac2f20 pixels=0x013f477a
-ui_screens check_box_slot_98 0x0061f3f0 embargo_double_click | marked=true cursor_row=0
+ui_screens check_box_left_double_click 0x0061f3f0 embargo_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_knows_triple 0x005345a0 trade_freeze_embargo_triple | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1
 ui_screens check_box_toggle 0x0061e1d0 trade_freeze_embargo_space_ticks | before=false after=true cursor_row=0
 ui_screens foreign_advisor_draw_triangle 0x0052ed60 trade_freeze_embargo_lines | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1 lines=1>6:1,6>1:1, unticked=0x6ccbd83b pixels=0xc64f0f7e
-ui_screens check_box_slot_98 0x0061f3f0 trade_freeze_embargo_double_click | marked=true cursor_row=0
+ui_screens check_box_left_double_click 0x0061f3f0 trade_freeze_embargo_double_click | marked=true cursor_row=0
 ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_down | mode=2 deals_of=6 bar_shown=true maximum=35 position=1 scroll=1
 ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_down_again | mode=2 deals_of=6 bar_shown=true maximum=35 position=2 scroll=2
 ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_up | mode=2 deals_of=6 bar_shown=true maximum=35 position=1 scroll=1
@@ -84,7 +84,7 @@ ui_screens military_advisor_wheel 0x00575fa0 right_list | shown_player=8 menu_st
 ui_screens military_advisor_wheel 0x00575fa0 our_first_row | shown_player=8 menu_state=2 first_type0=0 first_city0=2 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 ui_screens military_advisor_wheel 0x00575fa0 left_panel | shown_player=8 menu_state=2 first_type0=0 first_city0=3 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 ui_screens military_advisor_scrolled 0x0056f970 close_button | form_shown=false
-ui_screens ring_remove_at 0x005aa060 known_goal_dropped_on_close | goals=34,28, count=2 changed=0 research=34 page=0 tree_shown=false known=0 first=34 last=28
+ui_screens tech_queue_remove_cell 0x005aa060 known_goal_dropped_on_close | goals=34,28, count=2 changed=0 research=34 page=0 tree_shown=false known=0 first=34 last=28
 ui_screens spaceship_screen_right_click 0x005a5300 away_from_spots | pedia_shown=false pedia_entry_kept=true screen_shown=true
 ui_screens trade_draw_city_goods 0x005ad320 first_unconnected_rows | row0=0x7a78858d row1=0xdfa1da11 row2=0x87304c06 row3=0xfa3c425c row4=0xb939db98 row5=0xb80197ad row6=0x7a709e92 skipped=0
 ui_screens trade_wheel 0x005afd40 unconnected_list_kept_by_connected_count | skipped=0 connected_skipped=0

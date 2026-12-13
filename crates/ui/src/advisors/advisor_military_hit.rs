@@ -3,11 +3,11 @@
 //! lost, and the lists' rows.
 
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_game::biq::unit_type::UnitType;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{City, CityRef};
 use civ3_game::game::Game;
 use civ3_game::int_vector::vector_out_of_range;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{player, scenario};
 use civ3_game::unit::{Unit, UnitRef};
 
@@ -18,7 +18,7 @@ use crate::advisors::advisor_military::{screen, screen_mut};
 use crate::advisors::advisor_military_draw::live_unit;
 use crate::advisors::advisor_military_panels::race_of;
 use crate::advisors::advisor_military_rows::unit_rows_at;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 fn shown(cx: &UiCx<'_>, id: WindowId) -> i32 {
@@ -31,7 +31,7 @@ fn shown(cx: &UiCx<'_>, id: WindowId) -> i32 {
 /// is no unit and no city.
 fn contact(cx: &UiCx<'_>, q: i32) -> bool {
 	let me = screen_player(cx);
-	(0..32).contains(&q) && player(cx.gs, me as u32).contact[q as usize] & Player::MILITARY_MAP != 0
+	(0..32).contains(&q) && player(cx.gs, me as u32).contact[q as usize] & Leader::MILITARY_MAP != 0
 }
 
 fn spy(cx: &UiCx<'_>, q: i32) -> bool {
@@ -245,7 +245,7 @@ impl MilitaryAdvisor {
 	/// of p's cities, the units on its tile in their order, then the unit it
 	/// builds.
 	#[allow(clippy::too_many_arguments)]
-	pub fn city_row_hit(
+	pub fn find_unit_in_row_by_city(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		p: i32,
@@ -261,7 +261,7 @@ impl MilitaryAdvisor {
 		// The row's city: the (page + row)th of p's. The row can be one past
 		// p's last city: the hit test (0x005701c0) bounds the row on the page
 		// by the list's count (0x0057055f, 0x005705fb), which
-		// MilitaryAdvisor::draw_cities (0x00572190) writes as all the cities
+		// MilitaryAdvisor::draw_units_by_city (0x00572190) writes as all the cities
 		// it counted from the list's first, or the player's city count once
 		// its page is full (0x005722c4 to 0x00572324), not as the rows past
 		// the page. Then the original takes the object the list's last slot
@@ -316,7 +316,7 @@ impl MilitaryAdvisor {
 				.wrapping_add(u32::from(x as u16) >> 1))
 				& 0xffff;
 			let tile = map.tile(cx.gs, index as i32);
-			let first = cx.gs.tiles[tile].unit();
+			let first = cx.gs.tiles[tile].stack_index();
 			let mut unit_id = cx.gs.tile_units.get(first, next);
 			while unit_id != -1 {
 				if let Some(u) = cx.gs.unit_list.object(unit_id) {
@@ -356,7 +356,7 @@ impl MilitaryAdvisor {
 	/// units as the list made them, else the units of the row's type or
 	/// its kin, then the cities building one.
 	#[allow(clippy::too_many_arguments)]
-	pub fn type_row_hit(
+	pub fn find_unit_in_row_by_unit_type(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		p: i32,
@@ -382,8 +382,8 @@ impl MilitaryAdvisor {
 			let Some(unit) = unit else {
 				return;
 			};
-			let main = cx.ui.main_screen.id;
-			if MainScreen::hides_unit(cx, main, unit) != 0 {
+			let main = cx.ui.console.id;
+			if Console::hides_unit(cx, main, unit) != 0 {
 				*out_unit = None;
 			}
 		};
@@ -432,7 +432,7 @@ impl MilitaryAdvisor {
 			// hidden nationality.
 			let me = screen_player(cx);
 			let owner = cx.gs.units[at].owner;
-			let hidden = Unit::has_ability(cx.gs, at, UnitType::HIDDEN_NATIONALITY as i32);
+			let hidden = Unit::has_ability(cx.gs, at, UnitPrototype::HIDDEN_NATIONALITY as i32);
 			let seen = if hidden && me != -1 && me != 0 && me != owner {
 				0
 			} else {
@@ -513,7 +513,7 @@ impl MilitaryAdvisor {
 		match list {
 			0 => {
 				let c = column(cx, 0);
-				MilitaryAdvisor::city_row_hit(
+				MilitaryAdvisor::find_unit_in_row_by_city(
 					cx,
 					id,
 					me,
@@ -526,11 +526,20 @@ impl MilitaryAdvisor {
 			}
 			1 => {
 				let c = column(cx, 1);
-				MilitaryAdvisor::city_row_hit(cx, id, q, first_city[1], row, c, out_unit, out_city);
+				MilitaryAdvisor::find_unit_in_row_by_city(
+					cx,
+					id,
+					q,
+					first_city[1],
+					row,
+					c,
+					out_unit,
+					out_city,
+				);
 			}
 			2 => {
 				let c = column(cx, 2);
-				MilitaryAdvisor::type_row_hit(
+				MilitaryAdvisor::find_unit_in_row_by_unit_type(
 					cx,
 					id,
 					me,
@@ -543,7 +552,16 @@ impl MilitaryAdvisor {
 			}
 			3 => {
 				let c = column(cx, 3);
-				MilitaryAdvisor::type_row_hit(cx, id, q, first_type[1], row, c, out_unit, out_city);
+				MilitaryAdvisor::find_unit_in_row_by_unit_type(
+					cx,
+					id,
+					q,
+					first_type[1],
+					row,
+					c,
+					out_unit,
+					out_city,
+				);
 			}
 			_ => {}
 		}

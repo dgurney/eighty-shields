@@ -12,7 +12,7 @@ use crate::biq::writer::RecordWriter;
 use crate::scenario::Scenario;
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Citizen {
+pub struct CitizenType {
 	/// 0x00, the record's length, then what is left of it
 	pub unread: u32,
 	/// 0x04, the scenario's default_citizen is the last with it set
@@ -37,7 +37,7 @@ pub struct Citizen {
 	pub construction: i32,
 }
 
-impl Citizen {
+impl CitizenType {
 	pub const TAG: u32 = fourcc(b"CTZN");
 
 	/// Not the default, no names, no tech, no effects.
@@ -57,7 +57,7 @@ impl Citizen {
 			&& r.field_of(&mut self.civilopedia)
 			&& r.field_of(&mut self.plural);
 		r.field_of(&mut self.required_tech);
-		r.span(&mut *self, original_offset!(Citizen, "luxury"), 0xc);
+		r.span(&mut *self, original_offset!(CitizenType, "luxury"), 0xc);
 		let _ = r.field_of(&mut self.corruption) && r.field_of(&mut self.construction);
 		self.unread = r.left();
 		r.finish();
@@ -72,7 +72,7 @@ impl Citizen {
 		w.one_field(&self.civilopedia);
 		w.one_field(&self.plural);
 		w.one_field(&self.required_tech);
-		w.span(self, original_offset!(Citizen, "luxury"), 0xc);
+		w.span(self, original_offset!(CitizenType, "luxury"), 0xc);
 		w.one_field(&self.corruption);
 		w.one_field(&self.construction);
 		w.finish();
@@ -88,7 +88,7 @@ impl Scenario {
 			&mut self.citizens,
 			&mut self.citizen_count,
 			count,
-			Citizen::new,
+			CitizenType::new,
 		);
 	}
 }
@@ -99,7 +99,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<Citizen>(
+		crate::engine::check_layout::<CitizenType>(
 			0x80,
 			&[
 				("unread", 0x00),

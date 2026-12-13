@@ -6,12 +6,12 @@
 
 use std::fmt::Write as _;
 
-use civ3_game::map::Map;
+use civ3_game::map::Civ3World;
 use civ3_game::state::find_unit;
 use civ3_game::unit::UnitRef;
 
 use crate::main::main_screen_mouse::player_has_explored_tile;
-use crate::main_screen::{MainGui, MainScreen};
+use crate::main_screen::{Console, GameInterface};
 use crate::state::{InterfaceState, UiCx};
 
 /// A view: the screen's tiles (left, right, top, bottom) and its scroll.
@@ -39,8 +39,8 @@ fn set_area(cx: &mut UiCx<'_>, area: [i32; 4]) {
 	r.area_bottom = area[3];
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>) -> &'a mut MainScreen {
-	cx.ui.windows.part_mut::<MainScreen>(cx.ui.main_screen.id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>) -> &'a mut Console {
+	cx.ui.windows.part_mut::<Console>(cx.ui.console.id)
 }
 
 fn units_of(cx: &UiCx<'_>, player: i32, most: usize) -> Vec<UnitRef> {
@@ -59,7 +59,7 @@ fn bit(value: bool) -> char {
 /// at every scroll speed, for three views and both zoom levels.
 fn tile_projection(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	let (width, height) = {
 		let m = &cx.gs.scenario.map;
 		(m.width, m.height)
@@ -68,14 +68,14 @@ fn tile_projection(cx: &mut UiCx<'_>) -> String {
 	let s = screen_mut(cx);
 	s.current_unit_holder.current_unit = None;
 	s.mode = 0;
-	s.mode_5 = 0;
+	s.invalid_target_cursor = 0;
 	set_area(cx, [0, 0, 1024, 768]);
 
 	for (view, v) in VIEWS.into_iter().enumerate() {
 		set_view(cx, v);
 		for zoomed in 0..2 {
 			cx.gs.scenario.map_zoomed = zoomed;
-			let s = cx.ui.windows.part::<MainScreen>(id);
+			let s = cx.ui.windows.part::<Console>(id);
 			for y in -3..height + 3 {
 				let mut rows = [
 					String::with_capacity((width + 6) as usize),
@@ -103,7 +103,7 @@ fn tile_projection(cx: &mut UiCx<'_>) -> String {
 			}
 			for sy in (-64..800).step_by(29) {
 				for sx in (-64..1100).step_by(37) {
-					let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+					let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 					writeln!(
 						out,
 						"view={view} zoomed={zoomed} point={sx},{sy} tile={tx},{ty} on_map={on_map}"
@@ -113,7 +113,7 @@ fn tile_projection(cx: &mut UiCx<'_>) -> String {
 			}
 			for speed in -1..4 {
 				screen_mut(cx).scroll_speed = speed;
-				let (w, h) = MainScreen::tile_size(cx, id);
+				let (w, h) = Console::tile_size(cx, id);
 				let scroll_speed = screen_mut(cx).scroll_speed;
 				writeln!(
 					out,
@@ -130,7 +130,7 @@ fn tile_projection(cx: &mut UiCx<'_>) -> String {
 /// areas and both zoom levels.
 fn scrolling(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	let (width, height) = {
 		let m = &cx.gs.scenario.map;
 		(m.width, m.height)
@@ -149,8 +149,8 @@ fn scrolling(cx: &mut UiCx<'_>) -> String {
 				[-99999, -5, 1],
 				[700, 9000, 0],
 			] {
-				screen_mut(cx).animator.map_redraw = 0;
-				MainScreen::scroll_to(cx, id, p[0], p[1], p[2] as u8);
+				screen_mut(cx).render.map_redraw = 0;
+				Console::set_scroll_position(cx, id, p[0], p[1], p[2] as u8);
 				let s = screen_mut(cx);
 				writeln!(
 					out,
@@ -169,14 +169,14 @@ fn scrolling(cx: &mut UiCx<'_>) -> String {
 					s.screen_tile_right,
 					s.screen_tile_top,
 					s.screen_tile_bottom,
-					s.animator.map_redraw
+					s.render.map_redraw
 				)
 				.unwrap();
 			}
 			for y in (-2..height + 2).step_by(7) {
 				for x in (-3..width + 3).step_by(5) {
 					let force = (x + y) & 1;
-					MainScreen::center_on(cx, id, x, y, force, 0);
+					Console::center_on(cx, id, x, y, force, 0);
 					let s = screen_mut(cx);
 					writeln!(
 						out,
@@ -196,7 +196,7 @@ fn scrolling(cx: &mut UiCx<'_>) -> String {
 			}
 			for delta in [-360, -120, 120, 240] {
 				screen_mut(cx).scroll_speed = 1;
-				MainScreen::wheel(cx, id, delta);
+				Console::wheel(cx, id, delta);
 				let s = screen_mut(cx);
 				writeln!(
 					out,
@@ -216,7 +216,7 @@ fn scrolling(cx: &mut UiCx<'_>) -> String {
 /// every map tile's explored state for those players.
 fn visibility(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	let (width, height) = {
 		let m = &cx.gs.scenario.map;
 		(m.width, m.height)
@@ -227,9 +227,9 @@ fn visibility(cx: &mut UiCx<'_>) -> String {
 			let Some(u) = find_unit(cx.gs, unit_id) else {
 				continue;
 			};
-			let hidden = MainScreen::hides_unit(cx, id, u);
+			let hidden = Console::hides_unit(cx, id, u);
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			let s = cx.ui.windows.part::<MainScreen>(id);
+			let s = cx.ui.windows.part::<Console>(id);
 			let watched_here = s.watches_unit_at(cx.gs, x, y, u);
 			let watched_x_plus_2 = s.watches_unit_at(cx.gs, x + 2, y, u);
 			writeln!(
@@ -243,7 +243,7 @@ fn visibility(cx: &mut UiCx<'_>) -> String {
 		writeln!(
 			out,
 			"player={p} sits_out={}",
-			MainScreen::player_sits_out(cx, p)
+			Console::player_sits_out(cx, p)
 		)
 		.unwrap();
 	}
@@ -263,7 +263,7 @@ fn visibility(cx: &mut UiCx<'_>) -> String {
 /// player 1, for every selected mode and target range.
 fn targets(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	screen_mut(cx).screen_player = 1;
 	set_view(cx, VIEWS[0]);
 	for u in units_of(cx, 1, 24) {
@@ -272,7 +272,7 @@ fn targets(cx: &mut UiCx<'_>) -> String {
 		for mode in [0, 4, 6, 7, 8, 0xa, 0xb, 0xc, 0xf, 0x10, 0x11, 0x13, 0x14] {
 			screen_mut(cx).mode = mode;
 			for range in [-1, 3] {
-				screen_mut(cx).unknown_4ed4 = range;
+				screen_mut(cx).mode_range = range;
 				for dy in -4..=4 {
 					let mut target_row = String::with_capacity(9);
 					let mut goto_row = String::with_capacity(9);
@@ -284,7 +284,7 @@ fn targets(cx: &mut UiCx<'_>) -> String {
 							m.wrap_y(cx.gs.units[u].y + dy),
 						);
 						target_y = y;
-						target_row.push(bit(MainScreen::mode_target(cx, id, x, y)));
+						target_row.push(bit(Console::mode_target(cx, id, x, y)));
 						write!(goto_row, "{}", screen_mut(cx).goto_shown).unwrap();
 					}
 					writeln!(
@@ -300,14 +300,14 @@ fn targets(cx: &mut UiCx<'_>) -> String {
 	let s = screen_mut(cx);
 	s.current_unit_holder.current_unit = None;
 	s.mode = 0;
-	s.unknown_4ed4 = -1;
+	s.mode_range = -1;
 	out
 }
 
 /// Forward and backward city cycling, with and without the city filter.
 fn city_cycling(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	for p in 1..5 {
 		screen_mut(cx).screen_player = p;
 		for way in 0..4 {
@@ -315,7 +315,7 @@ fn city_cycling(cx: &mut UiCx<'_>) -> String {
 			set_view(cx, VIEWS[way % 3]);
 			for step in 0..9 {
 				let (back, filter) = ((way & 1) as u32, (way >> 1) as i32);
-				MainScreen::zoom_key(cx, id, back, filter);
+				Console::zoom_key(cx, id, back, filter);
 				let city = cx.ui.zoom_city;
 				let s = screen_mut(cx);
 				writeln!(
@@ -338,9 +338,9 @@ fn message_logs(cx: &mut UiCx<'_>) -> String {
 		let m = &cx.gs.scenario.map;
 		(m.width, m.height)
 	};
-	let gui = cx.ui.main_gui();
+	let gui = cx.ui.game_interface();
 	{
-		let g = cx.ui.windows.part_mut::<MainGui>(gui);
+		let g = cx.ui.windows.part_mut::<GameInterface>(gui);
 		for k in 0..13 {
 			g.messages[k].data_mut()[0] = 0;
 		}
@@ -373,9 +373,9 @@ fn message_logs(cx: &mut UiCx<'_>) -> String {
 	for (n, text) in texts.into_iter().enumerate() {
 		let n = n as i32;
 		let (x, y) = ((n * 7) % (width + 6) - 3, (n * 5) % (height + 4) - 2);
-		MainGui::log_add(cx, gui, text, x, y);
+		GameInterface::add_message(cx, gui, text, x, y);
 	}
-	let g = cx.ui.windows.part::<MainGui>(gui);
+	let g = cx.ui.windows.part::<GameInterface>(gui);
 	for k in 0..13 {
 		let message = &g.messages[k];
 		let trailing_nonzero: Vec<_> = message.data()[message.size()..]
@@ -401,8 +401,8 @@ fn message_logs(cx: &mut UiCx<'_>) -> String {
 	}
 	writeln!(out, "next_message={} jump_at={}", g.next_message, g.jump_at).unwrap();
 	for jump in 0..15 {
-		MainGui::log_jump(cx, gui);
-		let jump_at = cx.ui.windows.part::<MainGui>(gui).jump_at;
+		GameInterface::goto_next_event(cx, gui);
+		let jump_at = cx.ui.windows.part::<GameInterface>(gui).jump_at;
 		let s = screen_mut(cx);
 		writeln!(
 			out,
@@ -417,7 +417,7 @@ fn message_logs(cx: &mut UiCx<'_>) -> String {
 /// Dragged goto path costs around the first twelve units of player 1.
 fn goto_costs(cx: &mut UiCx<'_>) -> String {
 	let mut out = String::new();
-	let id = cx.ui.main_screen.id;
+	let id = cx.ui.console.id;
 	screen_mut(cx).screen_player = 1;
 	set_view(cx, VIEWS[0]);
 	for u in units_of(cx, 1, 12) {
@@ -428,9 +428,9 @@ fn goto_costs(cx: &mut UiCx<'_>) -> String {
 		s.drag[1] = uy;
 		for dy in (-6..=6).step_by(2) {
 			for dx in (-8..=8).step_by(4) {
-				let m: &Map = &cx.gs.scenario.map;
+				let m: &Civ3World = &cx.gs.scenario.map;
 				let (tx, ty) = (m.wrap_x(ux + dx), m.wrap_y(uy + dy));
-				let cost = MainScreen::draw_goto_path(cx, id, tx, ty);
+				let cost = Console::draw_goto_path(cx, id, tx, ty);
 				writeln!(
 					out,
 					"unit={} origin={ux},{uy} delta={dx},{dy} target={tx},{ty} cost={cost}",

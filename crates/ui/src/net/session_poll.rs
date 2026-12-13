@@ -10,7 +10,7 @@ use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 
 use crate::engine::form::{SurfaceAt, Window};
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::layer_state::message_send;
 use crate::net::message::read_head;
 use crate::net::messages::Message;
@@ -38,12 +38,12 @@ const SEND_MS: u32 = 5000;
 const REDRAW_PERIOD_MS: u32 = 6000;
 const REDRAW_HALF_MS: u32 = 3000;
 
-fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MpSession {
-	cx.ui.windows.part::<MpSession>(id)
+fn session<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a NetSetupWindow {
+	cx.ui.windows.part::<NetSetupWindow>(id)
 }
 
-fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MpSession {
-	cx.ui.windows.part_mut::<MpSession>(id)
+fn session_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut NetSetupWindow {
+	cx.ui.windows.part_mut::<NetSetupWindow>(id)
 }
 
 /// Whether a message of the kind is the setup's, which the poll hands to
@@ -79,7 +79,7 @@ fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 	s.text.chars[0] = 0;
 	s.text.append(&text);
 	let line = s.text.view().to_vec();
-	MpSession::add_line(cx, id, &line, MpSession::LOG_BLACK);
+	NetSetupWindow::add_chat(cx, id, &line, NetSetupWindow::LOG_BLACK);
 	session_mut(cx, id).redraw = 1;
 }
 
@@ -95,16 +95,16 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 				&& cx.ui.net.record(k as u32).id != 0
 				&& session(cx, id).joined[k] == 0)
 		{
-			MpSession::send_player(cx, k as i32);
+			NetSetupWindow::send_player(cx, k as i32);
 			session_mut(cx, id).owes_record[k] = 0;
 		}
 		if session(cx, id).owes_scenario[k] != 0 {
-			MpSession::send_scenario_file(cx, id, k as i32);
+			NetSetupWindow::send_scenario_file(cx, id, k as i32);
 			session_mut(cx, id).owes_scenario[k] = 0;
 		}
 	}
 	if session(cx, id).hosting != 0 {
-		MpSession::send_game_setup(cx);
+		NetSetupWindow::send_game_setup(cx);
 		session_mut(cx, id).hosting = 0;
 	}
 	for k in 0..mp_player::RECORDS as usize {
@@ -120,7 +120,7 @@ fn send_due(cx: &mut UiCx<'_>, id: WindowId) {
 		session_mut(cx, id).owes_save_query[k] = 0;
 	}
 	session_mut(cx, id).opened_at = now();
-	MpSession::send_records(cx, id, 1);
+	NetSetupWindow::update_all(cx, id, 1);
 }
 
 /// The countdown's end: the game starts.
@@ -128,7 +128,7 @@ fn start(cx: &mut UiCx<'_>, id: WindowId) {
 	session_mut(cx, id).result = STARTED;
 	let popup = crate::popup::popup::popup_form(cx);
 	if Window::shown(cx, popup) != 0 {
-		crate::dispatch::close(cx, popup);
+		crate::dispatch::hide(cx, popup);
 	}
 	let s = &mut cx.ui.net.mp_setup;
 	cx.gs.game.ai_patrol = s.ai_patrol as u8;
@@ -139,7 +139,7 @@ fn start(cx: &mut UiCx<'_>, id: WindowId) {
 	if s.game_kind == mp_setup::TOURNAMENT {
 		s.ocean_coverage = 4;
 	}
-	crate::dispatch::end_modal(cx, id);
+	crate::dispatch::release_modal(cx, id);
 }
 
 /// The countdown: cancelled by a person at a machine who is not ready, else
@@ -175,13 +175,13 @@ fn count_down(cx: &mut UiCx<'_>, id: WindowId) {
 		let seconds = now().wrapping_sub(session(cx, id).countdown_began as u32) / 1000;
 		session_mut(cx, id).countdown_seconds = seconds as i32;
 		if seconds == 0 || seconds == 5 {
-			civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), SOUND_COUNTDOWN_MARK);
+			civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), SOUND_COUNTDOWN_MARK);
 		}
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), SOUND_COUNTDOWN_TICK);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), SOUND_COUNTDOWN_TICK);
 	}
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// (0x0048b7e0, mp_session_poll) The staging screen's tick while no game
 	/// runs (GamePopup::poll): the network's messages taken in (the layer's
 	/// receive, 0x00495b00, which ends the tick where it says so), the
@@ -197,8 +197,8 @@ impl MpSession {
 			cx.ui.net.mp_session_poll_once |= 1;
 			cx.ui.net.mp_session_poll_ticks = now();
 		}
-		cx.with_surface(SurfaceAt::Form(id), |calls, s| s.reset_links(calls));
-		if crate::net::departures::departures_handle(cx) != 0 {
+		cx.with_surface(SurfaceAt::Form(id), |calls, s| s.clear_links(calls));
+		if crate::net::departures::check_for_link_loss(cx) != 0 {
 			return 1;
 		}
 		// The widgets of the slots from 2 that a machine holds, shown again
@@ -211,8 +211,8 @@ impl MpSession {
 			{
 				continue;
 			}
-			crate::dispatch::open(cx, widget, 0);
-			crate::dispatch::refresh(cx, widget);
+			crate::dispatch::show(cx, widget, 0);
+			crate::dispatch::redraw(cx, widget);
 		}
 		// The screen drawn as the clock passes each half of six seconds.
 		let last_check = cx.ui.net.mp_session_poll_ticks;
@@ -226,7 +226,7 @@ impl MpSession {
 		cx.ui.net.mp_session_poll_ticks = now();
 		if session(cx, id).redraw != 0 && Window::shown(cx, id) != 0 {
 			session_mut(cx, id).redraw = 0;
-			crate::dispatch::refresh(cx, id);
+			crate::dispatch::redraw(cx, id);
 		}
 		if now().wrapping_sub(session(cx, id).opened_at) > SEND_MS {
 			send_due(cx, id);
@@ -240,8 +240,8 @@ impl MpSession {
 			&& setup_kind(read_head(&m).kind)
 		{
 			crate::net::layer_state::message_next(cx, 0);
-			MpSession::handle(cx, id, &m);
-			crate::net::layer::give_back(cx, &m);
+			NetSetupWindow::receive_message(cx, id, &m);
+			crate::net::layer::free_message(cx, &m);
 			civ3_core::process::debug_output(STR_RECEIVING_SETUP_MESSAGE);
 		}
 		if session(cx, id).counting_down != 0 {

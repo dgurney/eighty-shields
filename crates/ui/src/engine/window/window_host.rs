@@ -1,10 +1,10 @@
 //! The window that the game's own (host) window takes its frame from
-//! (0x00cad30c), set by `window_set_host`, which moves the host window over
+//! (0x00cad30c), set by `set_main_window`, which moves the host window over
 //! its outer rectangle; and the pointer's conversion to a window's
 //! coordinates, which subtracts the host window's corner for that window.
 
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::engine::form::Window;
 use crate::state::UiCx;
@@ -15,14 +15,14 @@ impl Window {
 	/// window. Shutdown leaves no jgl, so the corner remains zero there.
 	pub fn from_pointer(cx: &mut UiCx<'_>, id: WindowId, x: &mut i32, y: &mut i32) {
 		if cx.es.window_graphics().is_some() {
-			Graphsy::screen_to_client(cx, x, y);
+			JglSystem::get_cursor_pos(cx, x, y);
 		}
 		Window::from_screen(cx, id, x, y);
-		if Some(id) != cx.ui.window_host {
+		if Some(id) != cx.ui.main_window {
 			return;
 		}
 		let corner = if cx.es.window_graphics().is_some() {
-			Graphsy::window_rect().unwrap_or_default()
+			JglSystem::window_rect().unwrap_or_default()
 		} else {
 			UiRect::default()
 		};
@@ -33,8 +33,8 @@ impl Window {
 
 /// (0x00609d90) The host window set: the game's window placed over its
 /// outer rectangle, then the host moved to the game window's origin.
-pub fn window_set_host(cx: &mut UiCx<'_>, window: Option<WindowId>) {
-	cx.ui.window_host = window;
+pub fn set_main_window(cx: &mut UiCx<'_>, window: Option<WindowId>) {
+	cx.ui.main_window = window;
 	let Some(window) = window else {
 		return;
 	};
@@ -52,8 +52,8 @@ pub fn window_set_host(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	let top = bounds.top as u32 + w.top as u32;
 	let bottom = bounds.bottom as u32 + w.top as u32;
 	if cx.es.window_graphics().is_some() {
-		Graphsy::place_window(cx, left, top, right - left, bottom - top);
+		JglSystem::set_window_pos(cx, left, top, right - left, bottom - top);
 	}
-	let host = cx.ui.window_host.expect("the host just set");
+	let host = cx.ui.main_window.expect("the host just set");
 	Window::r#move(cx, host, 0, 0);
 }

@@ -14,16 +14,17 @@
 //! the bar's callbacks (+0x13b8, +0x13bc) the same; its event hooks 28 and
 //! 29 through their slot 0x1c.
 
+use crate::engine::auto_sound::event;
 use civ3_base::x86::{checked_div, divide_error};
 use civ3_core::timer;
 use civ3_engine::audio::SoundProxy;
-use civ3_engine::pcx::{SurfaceClass, SurfaceOwner};
+use civ3_engine::pcx::{BufferClass, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
-use crate::controls::{Button, Control};
+use crate::controls::{BaseButton, FlatButton};
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_capture::engine_primary_mouse_down;
 use crate::engine::window::window_helpers::{surface_bounds, surface_height, surface_width};
 use crate::scroll_bar::ScrollBar;
@@ -97,9 +98,9 @@ fn tell(cx: &mut UiCx<'_>, id: WindowId, dragging: bool) {
 	let bar = cx.ui.windows.part::<ScrollBar>(id);
 	let (bar_id, v) = (bar.id, value(bar));
 	if dragging {
-		dispatch::scroll_moved(cx, parent, bar_id, v as i32);
+		dispatch::on_scrolling(cx, parent, bar_id, v as i32);
 	} else {
-		dispatch::scroll_tracked(cx, parent, bar_id, v as i32);
+		dispatch::on_scrolled(cx, parent, bar_id, v as i32);
 	}
 	let bar = cx.ui.windows.part::<ScrollBar>(id);
 	if let Some(callback) = if dragging { bar.on_drag } else { bar.on_change } {
@@ -108,14 +109,18 @@ fn tell(cx: &mut UiCx<'_>, id: WindowId, dragging: bool) {
 	let Some(parent) = parent_of(cx, id) else {
 		return;
 	};
-	let hook = cx.ui.windows.window(parent).event_hooks[if dragging { 29 } else { 28 }];
+	let hook = cx.ui.windows.window(parent).event_hooks[if dragging {
+		event::SCROLLING
+	} else {
+		event::SCROLLED
+	}];
 	if let Some(hook) = hook {
 		SoundProxy::play(cx.es, hook);
 	}
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
-	dispatch::refresh(cx, id);
+	dispatch::redraw(cx, id);
 }
 
 /// The settings, delay and pictures that an arrow button takes from the
@@ -128,29 +133,29 @@ fn set_arrow(cx: &mut UiCx<'_>, id: WindowId, arrow: WindowId, first_image: usiz
 		bar.colors[first_image + 2],
 	];
 	let (repeat_delay, settings) = (bar.repeat_delay, bar.settings);
-	cx.ui.windows.part_mut::<Button>(arrow).images = images;
-	let control = cx.ui.windows.part_mut::<Control>(arrow);
-	control.setting_5fc = repeat_delay;
-	control.setting_608 = settings[1] as i32;
-	control.setting_600 = settings[2] as i32;
-	control.setting_604 = settings[3] as i32;
+	cx.ui.windows.part_mut::<FlatButton>(arrow).images = images;
+	let control = cx.ui.windows.part_mut::<BaseButton>(arrow);
+	control.back_color = repeat_delay;
+	control.bevel_thickness = settings[1] as i32;
+	control.upper_bevel_color = settings[2] as i32;
+	control.lower_bevel_color = settings[3] as i32;
 	control.min_press = 0;
 	control.repeat_delay = 50;
-	dispatch::close(cx, arrow);
+	dispatch::hide(cx, arrow);
 }
 
 impl ScrollBar {
 	/// The constructor: its form, its vtables, its two arrows, then its
 	/// defaults.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		ScrollBar::set_vtables(cx, id);
 		let (first, last) = {
 			let bar = cx.ui.windows.part::<ScrollBar>(id);
 			(bar.first.id, bar.last.id)
 		};
-		Button::construct(cx, first);
-		Button::construct(cx, last);
+		FlatButton::construct(cx, first);
+		FlatButton::construct(cx, last);
 		set_defaults(cx, id);
 		cx.ui.windows.part_mut::<ScrollBar>(id).pointer_entered = 0;
 	}
@@ -158,7 +163,11 @@ impl ScrollBar {
 	/// Its class's vtables, which its constructor and destructor write.
 	fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(SCROLL_BAR_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(SCROLL_BAR_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -174,7 +183,7 @@ impl ScrollBar {
 		};
 		dispatch::reset(cx, first);
 		dispatch::reset(cx, last);
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// The destructor: its vtables, its reset, its two arrows' destructors,
@@ -186,9 +195,9 @@ impl ScrollBar {
 			let bar = cx.ui.windows.part::<ScrollBar>(id);
 			(bar.first.id, bar.last.id)
 		};
-		Button::destruct(cx, last);
-		Button::destruct(cx, first);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, last);
+		FlatButton::destruct(cx, first);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The bar's window in `parent`, of `flags`' bits added to its
@@ -227,7 +236,8 @@ impl ScrollBar {
 		} else {
 			0x1020
 		};
-		let error = Form::create(cx, id, x, y, width, height, None, style, parent, None, None);
+		let error =
+			GraphicWindow::init(cx, id, x, y, width, height, None, style, parent, None, None);
 		if error != 0 {
 			return error;
 		}
@@ -238,7 +248,8 @@ impl ScrollBar {
 			let bs = bar.button_size;
 			let side = if inset { bs - 2 } else { bs };
 			let at = i32::from(inset);
-			let error = Button::create_button(cx, first, None, 1, at, at, side, side, Some(id), 0);
+			let error =
+				FlatButton::create_button(cx, first, None, 1, at, at, side, side, Some(id), 0);
 			if error != 0 {
 				return error as u32;
 			}
@@ -271,7 +282,8 @@ impl ScrollBar {
 			};
 			let button_size = cx.ui.windows.part::<ScrollBar>(id).button_size;
 			let lside = if inset { button_size - 2 } else { button_size };
-			let error = Button::create_button(cx, last, None, 2, lx, ly, lside, lside, Some(id), 0);
+			let error =
+				FlatButton::create_button(cx, last, None, 2, lx, ly, lside, lside, Some(id), 0);
 			if error != 0 {
 				return error as u32;
 			}
@@ -281,10 +293,10 @@ impl ScrollBar {
 		bar.drag = -1;
 		bar.position = bar.minimum;
 		let bare = bar.background & 2 != 0;
-		dispatch::open(cx, id, 0);
+		dispatch::show(cx, id, 0);
 		if !bare {
-			dispatch::open(cx, first, 0);
-			dispatch::open(cx, last, 0);
+			dispatch::show(cx, first, 0);
+			dispatch::show(cx, last, 0);
 		}
 		cx.ui.scroll_bar_child = 0;
 		0
@@ -430,33 +442,33 @@ impl ScrollBar {
 		cx.ui.windows.part_mut::<ScrollBar>(id).thumb = *rect;
 	}
 
-	/// `void paint()`, slot 0x58: its arrows refreshed, its frame (inset by
+	/// `void on_redraw()`, slot 0x58: its arrows refreshed, its frame (inset by
 	/// its border), the thumb's place, its track's picture tiled, the
 	/// thumb's picture centred on it and the thumb's frames.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		if cx.es.jgl.is_some() {
-			Graphsy::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+			JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 		}
 		let (first, last) = {
 			let bar = cx.ui.windows.part::<ScrollBar>(id);
 			(bar.first.id, bar.last.id)
 		};
-		dispatch::refresh(cx, first);
-		dispatch::refresh(cx, last);
+		dispatch::redraw(cx, first);
+		dispatch::redraw(cx, last);
 		let settings = cx.ui.windows.part::<ScrollBar>(id).settings;
-		Form::clear(cx, id, settings[0]);
+		GraphicWindow::fill(cx, id, settings[0]);
 		let surface = SurfaceAt::Form(id);
 		let border = cx.ui.windows.part::<ScrollBar>(id).border;
 		if border != -1 {
 			let area = surface_bounds(cx, surface);
 			let border = border as u32 & 0xff;
 			cx.with_surface(surface, |calls, s| {
-				s.draw_frame_rect(calls.es(), area.as_ref(), border, border)
+				s.draw_box_rect(calls.es(), area.as_ref(), border, border)
 			});
 		}
 		let mut rect = UiRect::default();
 		ScrollBar::thumb_rect(cx, id, &mut rect);
-		Form::fill_area(cx, id, &mut rect, settings[0]);
+		GraphicWindow::fill_area(cx, id, &mut rect, settings[0]);
 		let (track, picture) = {
 			let bar = cx.ui.windows.part::<ScrollBar>(id);
 			(bar.colors[1], bar.colors[0])
@@ -466,7 +478,7 @@ impl ScrollBar {
 			let w = width_of(cx, id);
 			cx.engine(|calls, ui| {
 				calls.with_sprite(track, |calls, sprite| {
-					let s = &mut ui.windows.part_mut::<Form>(id).surface;
+					let s = &mut ui.windows.part_mut::<GraphicWindow>(id).surface;
 					s.tile_sprite(calls, Some(sprite), 0, 0, 0, 0, w as u32, h as u32);
 				});
 			});
@@ -480,14 +492,14 @@ impl ScrollBar {
 			let px = rect.left + (rect.right - pw - rect.left) / 2;
 			cx.engine(|calls, ui| {
 				calls.with_sprite(picture, |calls, sprite| {
-					let s = &ui.windows.part::<Form>(id).surface;
+					let s = &ui.windows.part::<GraphicWindow>(id).surface;
 					sprite.draw(calls, Some(s), px as u32, py as u32, None);
 				});
 			});
 		}
 		for _ in 0..settings[1] as i32 {
 			cx.with_surface(surface, |calls, s| {
-				s.draw_frame_rect(calls.es(), Some(&rect), settings[2], settings[3])
+				s.draw_box_rect(calls.es(), Some(&rect), settings[2], settings[3])
 			});
 			rect.left += 1;
 			rect.top += 1;
@@ -533,9 +545,9 @@ impl ScrollBar {
 		if cx.ui.windows.part::<ScrollBar>(id).pointer_entered == 0 {
 			cx.ui.windows.part_mut::<ScrollBar>(id).pointer_entered = 1;
 		}
-		let state = &cx.ui.ui_defaults;
-		let holder = state.hovered_window.or(state.secondary_hovered_window);
-		if holder != Some(id) || state.left_pressed == 0 {
+		let state = &cx.ui.window_system;
+		let holder = state.internal_capture.or(state.nc_internal_capture);
+		if holder != Some(id) || state.internal_capture_which == 0 {
 			return;
 		}
 		cx.ui.scroll_bar_keyed = 0;
@@ -610,7 +622,7 @@ impl ScrollBar {
 			Window::from_pointer(cx, id, &mut px, &mut py);
 			engine_primary_mouse_down(cx);
 		}
-		cx.ui.ui_defaults.handling = parent_of(cx, id);
+		cx.ui.window_system.event_window = parent_of(cx, id);
 		if before != cx.ui.windows.part::<ScrollBar>(id).position {
 			tell(cx, id, true);
 		}
@@ -639,33 +651,33 @@ impl ScrollBar {
 			let bar = cx.ui.windows.part_mut::<ScrollBar>(id);
 			bar.repeat_direction = if p < near { -1 } else { 1 };
 			bar.repeating = 0;
-			dispatch::mouse_move(cx, id, x as u32, y as u32);
+			dispatch::on_mouse_move(cx, id, x as u32, y as u32);
 		} else {
 			cx.ui.windows.part_mut::<ScrollBar>(id).repeat_direction = 0;
 		}
-		let state = &mut cx.ui.ui_defaults;
-		if state.input_holder.is_none() {
-			state.input_holder = Some(id);
-			state.secondary_input_holder = None;
+		let state = &mut cx.ui.window_system;
+		if state.mouse_capture.is_none() {
+			state.mouse_capture = Some(id);
+			state.nc_mouse_capture = None;
 		}
 	}
 
 	/// The release: refreshed, the sound stopped and the input let go.
 	pub fn release_drag(cx: &mut UiCx<'_>, id: WindowId) {
 		refresh(cx, id);
-		if cx.ui.ui_defaults.input_holder == Some(id) {
-			cx.ui.ui_defaults.input_holder = None;
-			dispatch::released(cx, id);
+		if cx.ui.window_system.mouse_capture == Some(id) {
+			cx.ui.window_system.mouse_capture = None;
+			dispatch::on_lose_mouse_capture(cx, id);
 		}
-		if cx.ui.ui_defaults.secondary_input_holder == Some(id) {
-			cx.ui.ui_defaults.secondary_input_holder = None;
+		if cx.ui.window_system.nc_mouse_capture == Some(id) {
+			cx.ui.window_system.nc_mouse_capture = None;
 		}
 	}
 
 	/// The end of a drag or a repeat: the parent told of the value.
 	pub fn drop(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.scroll_bar_keyed = 0;
-		cx.ui.ui_defaults.handling = parent_of(cx, id);
+		cx.ui.window_system.event_window = parent_of(cx, id);
 		tell(cx, id, false);
 		cx.ui.windows.part_mut::<ScrollBar>(id).drag = -1;
 		refresh(cx, id);
@@ -706,7 +718,7 @@ impl ScrollBar {
 		} else {
 			return 0;
 		}
-		cx.ui.ui_defaults.handling = parent_of(cx, id);
+		cx.ui.window_system.event_window = parent_of(cx, id);
 		tell(cx, id, false);
 		cx.ui.windows.part_mut::<ScrollBar>(id).drag = -1;
 		refresh(cx, id);
@@ -737,7 +749,7 @@ impl ScrollBar {
 		} else if arrow == 2 && bar.position < bar.maximum {
 			bar.position = before + 1;
 		}
-		cx.ui.ui_defaults.handling = parent_of(cx, id);
+		cx.ui.window_system.event_window = parent_of(cx, id);
 		if before != cx.ui.windows.part::<ScrollBar>(id).position {
 			tell(cx, id, true);
 		}
@@ -758,7 +770,7 @@ impl ScrollBar {
 	/// An arrow clicked (1 back, 2 on): a step, the parent told.
 	pub fn arrow_click(cx: &mut UiCx<'_>, id: WindowId, arrow: u32) {
 		cx.ui.windows.part_mut::<ScrollBar>(id).repeating = 0;
-		cx.ui.ui_defaults.handling = parent_of(cx, id);
+		cx.ui.window_system.event_window = parent_of(cx, id);
 		cx.ui.scroll_bar_keyed = 0;
 		let bar = cx.ui.windows.part_mut::<ScrollBar>(id);
 		if arrow == 1 && bar.position > bar.minimum {

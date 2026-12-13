@@ -19,11 +19,11 @@ pub struct WindowMetrics {
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 pub struct ControlSettings {
-	pub setting_5fc: i32,
-	pub setting_600: i32,
-	pub setting_604: i32,
+	pub back_color: i32,
+	pub upper_bevel_color: i32,
+	pub lower_bevel_color: i32,
 	/// 0xc
-	pub setting_608: i32,
+	pub bevel_thickness: i32,
 	/// 0x10
 	pub min_press: u32,
 }
@@ -31,10 +31,10 @@ pub struct ControlSettings {
 impl ControlSettings {
 	/// Its initial value in the image.
 	pub const INITIAL: Self = Self {
-		setting_5fc: 247,
-		setting_600: 7,
-		setting_604: 248,
-		setting_608: 2,
+		back_color: 247,
+		upper_bevel_color: 7,
+		lower_bevel_color: 248,
+		bevel_thickness: 2,
 		min_press: 125,
 	};
 }
@@ -44,7 +44,7 @@ impl ControlSettings {
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 pub struct ControlSettingDefaults {
-	pub setting_60c: i32,
+	pub border_color: i32,
 	/// 4
-	pub setting_610: i32,
+	pub focus_box_color: i32,
 }

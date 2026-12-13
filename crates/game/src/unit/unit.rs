@@ -12,7 +12,7 @@ use crate::object_lifetimes::{
 	place_of, read_record_at, save_block, save_tail, set_block_at, write_record_at,
 };
 use crate::state::{Cx, GameState, find_unit};
-use crate::unit::{TileUnitSlot, TileUnits, Unit, UnitEscorters, UnitRef};
+use crate::unit::{IdList, TileUnitSlot, TileUnits, Unit, UnitBattleState, UnitRef};
 
 const STR_IDLS: &[u8] = b"idls";
 const STR_UNIT: &[u8] = b"unit";
@@ -21,29 +21,29 @@ const STR_UNIT: &[u8] = b"unit";
 // today, before it shorter ones, and before 0x12 one of the first fields
 // with the rest copied without a header after it (from 0x10, with a path of
 // 0x80 bytes before).
-const FIRST_MAJOR_WITH_ESCORTERS: i32 = 0x18;
-const FIRST_MAJOR_WITH_UNKNOWN_1ED: i32 = 0x13;
+const FIRST_MAJOR_WITH_PROTECTORS: i32 = 0x18;
+const FIRST_MAJOR_WITH_CHARM: i32 = 0x13;
 const FIRST_MAJOR_AS_ONE_RECORD: i32 = 0x12;
 const FIRST_MAJOR_WITH_LONG_PATH: i32 = 0x10;
 
 // The record of today, and the shorter ones of older saves.
 const RECORD: SavedRange = saved!(Unit, "id", "leader_kind");
-const RECORD_TO_UNKNOWN_1ED: SavedRange = saved!(Unit, "id", "unknown_1ed");
-const RECORD_TO_CAPTIVE_RACE: SavedRange = saved!(Unit, "id", "captive_race");
+const RECORD_THROUGH_CHARM: SavedRange = saved!(Unit, "id", "charmed");
+const RECORD_TO_PRINCESS_RACE: SavedRange = saved!(Unit, "id", "princess_race");
 // The first fields of the oldest records (the name's first 0x20 bytes), and
 // what is copied after them: the go-to and the path's first 0x80 bytes
 // before the save format 0x10, then the path's length on, or from 0x10 the
-// go-to on, either to captive_race, or in a save of minor 0, which lacks the
-// fields from 0x1dd on, to unknown_1dc.
+// go-to on. Minor version 0 ends at animating_action, just before 0x1dd.
+// Later versions also include the fields through princess_race.
 const OLDEST_RECORD: SavedRange = saved!(Unit, "id", "name", 0x20);
 const OLDEST_GOTO_AND_SHORT_PATH: SavedRange = saved!(Unit, "goto_x", "path", 0x80);
 const OLDEST_GOTO: [SavedRange; 2] = [
-	saved!(Unit, "goto_x", "unknown_1dc"),
-	saved!(Unit, "goto_x", "captive_race"),
+	saved!(Unit, "goto_x", "animating_action"),
+	saved!(Unit, "goto_x", "princess_race"),
 ];
 const OLDEST_PATH_LENGTH: [SavedRange; 2] = [
-	saved!(Unit, "path_length", "unknown_1dc"),
-	saved!(Unit, "path_length", "captive_race"),
+	saved!(Unit, "path_length", "animating_action"),
+	saved!(Unit, "path_length", "princess_race"),
 ];
 
 /// Which of the oldest records' ends a save has.
@@ -59,27 +59,27 @@ fn read_unit_record(gs: &mut GameState, unit: UnitRef, range: &SavedRange, bytes
 	n
 }
 
-impl UnitEscorters {
-	/// The escorters' record: no slots, then ten free ones, "IDLS".
+impl IdList {
+	/// The protectors' record: no slots, then ten free ones, "IDLS".
 	pub fn new() -> Self {
-		let mut e = UnitEscorters {
+		let mut e = IdList {
 			io: DataIOBase::new(),
-			..UnitEscorters::default()
+			..IdList::default()
 		};
-		e.io.vtable = vtable!(UNIT_ESCORTERS_VTABLE);
+		e.io.vtable = vtable!(ID_LIST_VTABLE);
 		e.io.fourcc = record_code(STR_IDLS, true);
-		e.reset();
-		e.unknown_1c = 1;
+		e.clear_all();
+		e.list_header = 1;
 		e
 	}
 }
 
 impl Unit {
 	/// The base's constructor of the unit `unit` will be: the DataIO, the
-	/// list item, the escorters (reset to ten free slots), the animation,
+	/// list item, the protectors (reset to ten free slots), the animation,
 	/// whose idle wait draws from the C runtime's rand, then the vtables,
 	/// the FOURCC "UNIT" and the fields of the base's own. The game's fields
-	/// keep what the memory held. The base writes 0 for the escorters'
+	/// keep what the memory held. The base writes 0 for the protectors'
 	/// allocator, which nothing reads, where the original copies a byte of
 	/// its frame that nothing writes.
 	pub fn new_base(es: &mut EngineState, unit: UnitRef) -> Self {
@@ -88,12 +88,15 @@ impl Unit {
 		let mut u = Unit {
 			io: DataIOBase::new(),
 			item_vtable: UNIT_BASE_ITEM_VTABLE,
-			escorters: UnitEscorters::new(),
+			protectors: IdList::new(),
 			animation: Animation::new(es),
-			attack_direction: -1,
-			opponent: -1,
-			captive_type: -1,
-			captive_race: -1,
+			battle: UnitBattleState {
+				attack_direction: -1,
+				enemy_id: -1,
+				..UnitBattleState::default()
+			},
+			princess_type: -1,
+			princess_race: -1,
 			attack_target_holder: -1,
 			bombard_x: -1,
 			bombard_y: -1,
@@ -105,20 +108,20 @@ impl Unit {
 		u.io.fourcc = record_code(STR_UNIT, true);
 		// The block of the records of the save formats 0x13 to 0x17, which
 		// write and read set again.
-		set_block_at(&mut u.io, place_of(unit), &RECORD_TO_UNKNOWN_1ED);
+		set_block_at(&mut u.io, place_of(unit), &RECORD_THROUGH_CHARM);
 		u
 	}
 
-	/// The record's size: the UNIT record's, and the escorters', through their
+	/// The record's size: the UNIT record's, and the protectors', through their
 	/// vtable.
 	pub fn record_size(gs: &mut GameState, unit: UnitRef) -> u32 {
 		let u = &mut gs.units[unit];
 		set_block_at(&mut u.io, place_of(unit), &RECORD);
 		let n = u.io.block_record_size();
-		n.wrapping_add(UnitEscorters::record_size(gs, unit))
+		n.wrapping_add(IdList::record_size(gs, unit))
 	}
 
-	/// write(bytes): the UNIT record, of today's version, then the escorters'
+	/// write(bytes): the UNIT record, of today's version, then the protectors'
 	/// after it, even after a failed write. Returns the bytes written.
 	pub fn write(gs: &mut GameState, unit: UnitRef, bytes: &mut [u8]) -> u32 {
 		let u = &mut gs.units[unit];
@@ -126,50 +129,50 @@ impl Unit {
 		let mut io = u.io;
 		let n = write_record_at(&mut io, place_of(unit), &*u, &RECORD, bytes);
 		u.io = io;
-		n.wrapping_add(UnitEscorters::write(gs, unit, &mut bytes[n as usize..]))
+		n.wrapping_add(IdList::write(gs, unit, &mut bytes[n as usize..]))
 	}
 
-	/// read(bytes): the units it was escorted by are let go and its escorters
-	/// reset, then the record of the save's format. Today's has the escorters
+	/// read(bytes): the units it was escorted by are let go and its protectors
+	/// reset, then the record of the save's format. Today's has the protectors
 	/// after it from the record's version 2 on, and a record of version 1
-	/// escorts nothing. The older ones' escorter, old_escorter, is added again.
+	/// escorts nothing. The older ones' protector, old_protector, is added again.
 	/// Returns the bytes read; for the oldest records, their first record's size
 	/// and the bytes copied after it, whatever the record's read gives.
 	pub fn read(cx: &mut Cx<'_>, unit: UnitRef, bytes: &[u8]) -> u32 {
 		// Each escort let go frees its slot, so the slots are read anew.
 		let mut i = 0;
-		while let Some(&id) = cx.gs.units[unit].escorters.ids.items().get(i) {
+		while let Some(&id) = cx.gs.units[unit].protectors.ids.items().get(i) {
 			if id != -1
-				&& let Some(escorter) = find_unit(cx.gs, id)
+				&& let Some(protector) = find_unit(cx.gs, id)
 			{
-				Unit::set_escortee(cx, escorter, -1);
+				Unit::set_protected_unit(cx, protector, -1);
 			}
 			i += 1;
 		}
-		cx.gs.units[unit].escorters.reset();
+		cx.gs.units[unit].protectors.clear_all();
 		let major = cx.gs.save_major;
-		if major >= FIRST_MAJOR_WITH_ESCORTERS {
+		if major >= FIRST_MAJOR_WITH_PROTECTORS {
 			let n = read_unit_record(cx.gs, unit, &RECORD, bytes);
 			let u = &mut cx.gs.units[unit];
 			if u.record_version < Unit::CURRENT_RECORD_VERSION {
-				u.old_escorter = -1;
-				u.escortee = -1;
+				u.old_protector = -1;
+				u.protected_unit_id = -1;
 				return n;
 			}
-			return n.wrapping_add(UnitEscorters::read(cx.gs, unit, save_tail(bytes, n)));
+			return n.wrapping_add(IdList::read(cx.gs, unit, save_tail(bytes, n)));
 		}
 		if major >= FIRST_MAJOR_AS_ONE_RECORD {
-			let range = if major >= FIRST_MAJOR_WITH_UNKNOWN_1ED {
-				&RECORD_TO_UNKNOWN_1ED
+			let range = if major >= FIRST_MAJOR_WITH_CHARM {
+				&RECORD_THROUGH_CHARM
 			} else {
-				&RECORD_TO_CAPTIVE_RACE
+				&RECORD_TO_PRINCESS_RACE
 			};
 			let n = read_unit_record(cx.gs, unit, range, bytes);
-			if major < FIRST_MAJOR_WITH_UNKNOWN_1ED {
-				cx.gs.units[unit].unknown_1ed = 0;
+			if major < FIRST_MAJOR_WITH_CHARM {
+				cx.gs.units[unit].charmed = 0;
 			}
-			let old = cx.gs.units[unit].old_escorter;
-			Unit::add_escorter(cx, unit, old);
+			let old = cx.gs.units[unit].old_protector;
+			Unit::add_protector(cx, unit, old);
 			return n;
 		}
 		// The oldest: a record of the first fields, then the rest copied as it
@@ -192,8 +195,8 @@ impl Unit {
 			copy(u, &OLDEST_GOTO_AND_SHORT_PATH);
 			copy(u, &OLDEST_PATH_LENGTH[end]);
 		}
-		let old = cx.gs.units[unit].old_escorter;
-		Unit::add_escorter(cx, unit, old);
+		let old = cx.gs.units[unit].old_protector;
+		Unit::add_protector(cx, unit, old);
 		n
 	}
 
@@ -211,10 +214,10 @@ impl Unit {
 	/// arrival and the save's reader inline it.
 	pub fn enter(gs: &mut GameState, unit: UnitRef, t: TileRef) {
 		let id = gs.units[unit].id;
-		let first = gs.tiles[t].unit();
+		let first = gs.tiles[t].stack_index();
 		let list = &mut gs.tile_units;
 		let Some(slots) = list.slots.as_mut() else {
-			gs.tiles[t].unit = -1;
+			gs.tiles[t].stack_index = -1;
 			return;
 		};
 		if list.last == list.capacity - 1 && list.free_count == 0 {
@@ -241,7 +244,7 @@ impl Unit {
 		};
 		slots[slot as usize].next = first;
 		slots[slot as usize].unit = id;
-		gs.tiles[t].unit = slot;
+		gs.tiles[t].stack_index = slot;
 	}
 }
 

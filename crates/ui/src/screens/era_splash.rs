@@ -11,22 +11,22 @@ use civ3_core::timer::milliseconds;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::{Sprite, SpriteRef};
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::{Surface, SurfaceClass, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferClass, BufferOwner};
 use civ3_engine::regions::WindowId;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::player::player_names::leader_title;
 use civ3_game::scenario::Scenario;
 
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{Art, draw_sprite};
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_box::{list_box_selected_id, list_part_select_id};
 use crate::controls::list_part::{choice_list_add, list_part_set_bounds};
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::graphics::snippets::process_text_snippet;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::window::frame_draw::SurfaceSpriteFrame;
@@ -34,7 +34,7 @@ use crate::engine::window::window_helpers::surface_bounds;
 use crate::era_splash::EraSplash;
 use crate::popup::error_message::error_message;
 use crate::popup::popup_reset::close_popups;
-use crate::radio_list::{RadioList, RadioListChoice, RadioListState};
+use crate::radio_list::{RadioButton, RadioButtonChoice, RadioButtonState};
 use crate::state::UiCx;
 
 mod source_literals {
@@ -86,22 +86,22 @@ fn delete_pictures(cx: &mut UiCx<'_>, id: WindowId) {
 fn take(cx: &mut UiCx<'_>, advisor: bool) {
 	if advisor {
 		let p = cx.ui.screen_player();
-		let tech = Player::era_free_tech(cx.gs, p, true);
+		let tech = Leader::pick_random_tech(cx.gs, p, true);
 		let again = cx.ui.screen_player();
-		cx.gs.players[again as usize].set_research(tech);
+		cx.gs.players[again as usize].set_researching(tech);
 		let advisors = cx.ui.advisors.id;
-		AdvisorsForm::open_advisor(cx, advisors, SCIENCE_ADVISOR);
+		AdvisorWindow::open_advisor(cx, advisors, SCIENCE_ADVISOR);
 	}
 	let g = cx.ui.era_splash.id;
 	delete_pictures(cx, g);
-	dispatch::close(cx, g);
-	dispatch::end_modal(cx, g);
+	dispatch::hide(cx, g);
+	dispatch::release_modal(cx, g);
 }
 
 fn take_and_clear(cx: &mut UiCx<'_>, advisor: bool) {
 	take(cx, advisor);
 	let g = cx.ui.era_splash.id;
-	Form::reset_form(cx, g);
+	GraphicWindow::close(cx, g);
 }
 
 fn advisor_chosen(cx: &mut UiCx<'_>, id: WindowId) -> bool {
@@ -111,13 +111,13 @@ fn advisor_chosen(cx: &mut UiCx<'_>, id: WindowId) -> bool {
 
 /// A picture read into the surface and copied into a new sprite: the
 /// sprite, none where it could not be read.
-fn picture(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]) -> Option<SpriteRef> {
+fn picture(cx: &mut UiCx<'_>, surface: &mut Buffer, name: &[u8]) -> Option<SpriteRef> {
 	let path = Art::resolve(cx, name);
-	if surface.read_pcx(cx, &path, None, 0, 0x100, 1) != 0 {
+	if surface.load_pcx(cx, &path, None, 0, 0x100, 1) != 0 {
 		return None;
 	}
 	let sprite = cx.es.sprites.insert(Sprite::new());
-	let (w, h) = match surface.jgl_surface {
+	let (w, h) = match surface.jgl_buffer {
 		Some(jgl) => {
 			let image = &cx.es.jgl_state.surfaces[jgl];
 			(image.width() as i32, image.height() as i32)
@@ -125,7 +125,7 @@ fn picture(cx: &mut UiCx<'_>, surface: &mut Surface, name: &[u8]) -> Option<Spri
 		None => (0, 0),
 	};
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-	lent.copy_surface(cx.es, Some(surface), 0, 0, w, h, 1, 1);
+	lent.extract_private_palette(cx.es, Some(surface), 0, 0, w, h, 1, 1);
 	cx.es.sprites[sprite] = lent;
 	Some(sprite)
 }
@@ -134,7 +134,11 @@ impl EraSplash {
 	/// The splash's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(ERA_SPLASH_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(ERA_SPLASH_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -143,12 +147,12 @@ impl EraSplash {
 	/// The splash's constructor: its form, its choices and its two buttons,
 	/// the vtables of its window and surface, and no pictures.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		let s = splash(cx, id);
 		let (choices, ok, close) = (s.choices.id, s.ok.id, s.close_button.id);
-		RadioList::construct(cx, choices);
-		Button::construct(cx, ok);
-		Button::construct(cx, close);
+		RadioButton::construct(cx, choices);
+		FlatButton::construct(cx, ok);
+		FlatButton::construct(cx, close);
 		EraSplash::set_class(cx, id);
 		let s = splash_mut(cx, id);
 		s.picture = None;
@@ -161,10 +165,10 @@ impl EraSplash {
 		EraSplash::set_class(cx, id);
 		let s = splash(cx, id);
 		let (choices, ok, close) = (s.choices.id, s.ok.id, s.close_button.id);
-		Button::destruct(cx, close);
-		Button::destruct(cx, ok);
-		RadioList::destruct(cx, choices);
-		Form::destruct(cx, id);
+		FlatButton::destruct(cx, close);
+		FlatButton::destruct(cx, ok);
+		RadioButton::destruct(cx, choices);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its scalar deleting
@@ -187,9 +191,9 @@ impl EraSplash {
 	/// script's TECH_NEW_ERA text with the screen player's title and era,
 	/// the choices of the science advisor or not, and its two buttons; run
 	/// until it closes.
-	pub fn show(cx: &mut UiCx<'_>, id: WindowId, era: i32) {
+	pub fn show_splash(cx: &mut UiCx<'_>, id: WindowId, era: i32) {
 		let mut reader = TextReader::new();
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut name = FixedString::<0x104>::new();
 		let mut first_path = FixedString::<0x104>::new();
 		let mut number = FixedString::<16>::new();
@@ -198,8 +202,8 @@ impl EraSplash {
 		s.faded = 0;
 		s.alpha = F32::new(1.0);
 		let (sw, sh) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let main_screen = cx.ui.main_screen.id;
-		Form::create(
+		let main_screen = cx.ui.console.id;
+		GraphicWindow::init(
 			cx,
 			id,
 			(sw - 0x29e) / 2,
@@ -215,7 +219,7 @@ impl EraSplash {
 		let canvas = SurfaceAt::Form(id);
 		let bounds = surface_bounds(cx, canvas);
 		let frame = cx.ui.popup_frame;
-		Surface::draw_sprite_frame(cx, canvas, bounds.as_ref(), Some(frame));
+		Buffer::draw_sprite_frame(cx, canvas, bounds.as_ref(), Some(frame));
 		reader.init(0x820);
 
 		let key_of = |cx: &UiCx<'_>, name: &mut FixedString<0x104>, k: i32| {
@@ -275,11 +279,11 @@ impl EraSplash {
 		// TECH_NEW_ERA1 or 2.
 		let s = cx.ui.screen_player();
 		let gov = cx.gs.players[s as usize].government;
-		let gender = Player::leader_gender(cx.gs, s);
+		let gender = Leader::leader_gender(cx.gs, s);
 		let title = leader_title(&mut cx.rules(), gov, gender).to_vec();
 		text_param_string(cx.es, 0, &title, -1, -1);
 		let own_era = cx.gs.players[cx.ui.screen_player() as usize].era;
-		let era_name = Scenario::researcher_name(&mut cx.rules(), own_era as u32).to_vec();
+		let era_name = Scenario::wise_men_name(&mut cx.rules(), own_era as u32).to_vec();
 		text_param_string(cx.es, 1, &era_name, -1, -1);
 		cx.es.temp_str.data_mut()[0] = 0;
 		cx.es.temp_str.assign(STR_TECH_NEW_ERA);
@@ -303,7 +307,7 @@ impl EraSplash {
 
 		// The choices: the science advisor's label and the other's.
 		let list = splash(cx, id).choices.id;
-		RadioListState::reset_list(cx, list);
+		RadioButtonState::reset_list(cx, list);
 		list_part_set_bounds(cx, list, 0xf, 0x22b, 0x118, 0x50, 0);
 		for (offset, row) in [(0x2c0, 0), (0x2bc, 1)] {
 			cx.es.temp_str.data_mut()[0] = 0;
@@ -316,13 +320,13 @@ impl EraSplash {
 		}
 		let radio = &cx.ui.round_button_sprites[6..9];
 		let images = [Some(radio[0]), Some(radio[2]), Some(radio[1])];
-		let state = RadioListState::of_mut(&mut cx.ui.windows, list);
+		let state = RadioButtonState::of_mut(&mut cx.ui.windows, list);
 		state.images = images;
 		list_part_select_id(cx, list, 1);
-		RadioListState::of_mut(&mut cx.ui.windows, list).on_choice =
-			Some(RadioListChoice::EraSplashAnswer);
+		RadioButtonState::of_mut(&mut cx.ui.windows, list).on_choice =
+			Some(RadioButtonChoice::EraSplashAnswer);
 		dispatch::attach_to(cx, list, Some(id), 0xf, 0x22b, 0x20);
-		dispatch::close(cx, list);
+		dispatch::hide(cx, list);
 
 		// The buttons, OK (0) and close (1), with their sprites.
 		let button = |cx: &mut UiCx<'_>,
@@ -334,12 +338,12 @@ impl EraSplash {
 				let normal = &cx.es.sprites[sprites[0]];
 				(normal.width, normal.height)
 			};
-			Button::create_button(cx, control, None, button_id, x, 0x262, w, h, Some(id), 0);
-			let b = cx.ui.windows.part_mut::<Button>(control);
+			FlatButton::create_button(cx, control, None, button_id, x, 0x262, w, h, Some(id), 0);
+			let b = cx.ui.windows.part_mut::<FlatButton>(control);
 			for k in 0..3 {
 				b.images[k] = Some(sprites[k]);
 			}
-			dispatch::close(cx, control);
+			dispatch::hide(cx, control);
 		};
 		let (ok, close) = (splash(cx, id).ok.id, splash(cx, id).close_button.id);
 		let sprites = cx.ui.ok_button_sprites;
@@ -349,25 +353,25 @@ impl EraSplash {
 
 		splash_mut(cx, id).last_step = milliseconds();
 		splash_mut(cx, id).opened = milliseconds();
-		civ3_game::audio_policy::play_sound_effect(&mut cx.rules(), 0x28);
-		window_open(cx, id, 0);
-		dispatch::open(cx, ok, 0);
-		dispatch::open(cx, close, 0);
-		dispatch::open(cx, list, 0);
+		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 0x28);
+		window_show(cx, id, 0);
+		dispatch::show(cx, ok, 0);
+		dispatch::show(cx, close, 0);
+		dispatch::show(cx, list, 0);
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 		surface.destruct(cx);
 		reader.destruct();
 	}
 
-	/// `void paint()`, slot 0x58: the popup's frame, the era's picture
+	/// `void on_redraw()`, slot 0x58: the popup's frame, the era's picture
 	/// (alone for its first two seconds), the next era's over it by the
 	/// fade's share, or alone once faded, and the text.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let bounds = surface_bounds(cx, at);
 		let frame = cx.ui.popup_frame;
-		Surface::draw_sprite_frame(cx, at, bounds.as_ref(), Some(frame));
+		Buffer::draw_sprite_frame(cx, at, bounds.as_ref(), Some(frame));
 		let (picture, next_picture) = (splash(cx, id).picture, splash(cx, id).next_picture);
 		if let Some(picture) = picture
 			&& milliseconds().wrapping_sub(splash(cx, id).opened) < EraSplash::HOLD_MS
@@ -391,7 +395,7 @@ impl EraSplash {
 			let tint = (share as f32).to_bits();
 			let mut sprite = std::mem::take(&mut cx.es.sprites[next_picture]);
 			cx.with_surface(at, |calls, s| {
-				sprite.draw_tinted(SurfaceOwner::es(calls), Some(s), 0xf, 0xf, tint, None, 0)
+				sprite.draw_translucent(BufferOwner::es(calls), Some(s), 0xf, 0xf, tint, None, 0)
 			});
 			cx.es.sprites[next_picture] = sprite;
 		} else if let Some(next_picture) = next_picture {
@@ -401,11 +405,11 @@ impl EraSplash {
 		let es: &civ3_engine::state::EngineState = cx.es;
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_font(es, font, None, None, None);
 		let text = splash(cx, id).text.view().to_vec();
-		Surface::draw_wrapped_at(cx, at, Some(&text), 0xf, 0x1fe, 0x280);
+		Buffer::draw_wrapped_at(cx, at, Some(&text), 0xf, 0x1fe, 0x280);
 	}
 
 	/// A key (its vtable's slot 0x8c): Escape closes it without the
@@ -413,9 +417,9 @@ impl EraSplash {
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == KEY_ESCAPE {
 			delete_pictures(cx, id);
-			dispatch::close(cx, id);
-			dispatch::end_modal(cx, id);
-			Form::reset_form(cx, id);
+			dispatch::hide(cx, id);
+			dispatch::release_modal(cx, id);
+			GraphicWindow::close(cx, id);
 		} else if key == KEY_RETURN {
 			let advisor = advisor_chosen(cx, id);
 			take_and_clear(cx, advisor);
@@ -454,7 +458,7 @@ impl EraSplash {
 			s.alpha = F32::new(1.0);
 			s.faded += 1;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 		splash_mut(cx, id).last_step = milliseconds();
 		1
 	}
@@ -464,7 +468,7 @@ impl EraSplash {
 fn draw_direct(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u32) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 	cx.with_surface(at, |calls, s| {
-		lent.draw_direct(SurfaceOwner::es(calls), Some(s), x, y, None)
+		lent.draw_254(BufferOwner::es(calls), Some(s), x, y, None)
 	});
 	cx.es.sprites[sprite] = lent;
 }
@@ -475,5 +479,5 @@ fn draw_direct(cx: &mut UiCx<'_>, sprite: SpriteRef, at: SurfaceAt, x: u32, y: u
 pub fn era_splash_answer(cx: &mut UiCx<'_>, choice: i32) {
 	take(cx, choice == 0);
 	let g = cx.ui.era_splash.id;
-	Form::reset_form(cx, g);
+	GraphicWindow::close(cx, g);
 }

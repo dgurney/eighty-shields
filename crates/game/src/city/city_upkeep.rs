@@ -1,4 +1,4 @@
-//! A city's turn: the parts of its upkeep that do_upkeep takes in turn, and
+//! A city's turn: the parts of its upkeep that base_upkeep takes in turn, and
 //! the experience of the units it makes.
 
 use civ3_base::x86::divide_error;
@@ -13,7 +13,7 @@ use crate::engine::graphics::unit_art::AnimationAt;
 use crate::interface::{NoticeAction, Screen};
 use crate::map::occupancy::count_units_at;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::Player;
+use crate::player::Leader;
 use crate::state::{Cx, GameState, player, scenario};
 
 const STR_BLDG_PRODS_UNIT: &[u8] = b"BLDG_PRODS_UNIT";
@@ -43,7 +43,7 @@ fn has_with(gs: &GameState, city: CityRef, flag: u32) -> bool {
 	for b in 0..gs.scenario.building_count {
 		if City::has_improvement(gs, city, b, true) && scenario::building(gs, b).flags & flag != 0 {
 			let tech = scenario::building(gs, b).obsolete_by;
-			if tech < 0 || !Player::has_tech(gs, owner, tech) {
+			if tech < 0 || !Leader::has_tech(gs, owner, tech) {
 				found = true;
 			}
 		}
@@ -77,9 +77,9 @@ impl City {
 	/// as many times as its owner's difficulty's quelled citizens, ask the
 	/// first resisting citizen again whether it resists; the screen's player
 	/// hears how many stopped where some still resist.
-	pub fn quell_resistance(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn quell_resistance_check(cx: &mut Cx<'_>, city: CityRef) {
 		let gs = &mut *cx.gs;
-		let mut resisting = City::resisting_citizens(gs, city, -1);
+		let mut resisting = City::num_resisters(gs, city, -1);
 		let c = &gs.cities[city];
 		let per_unit =
 			scenario::difficulty(gs, player(gs, u32::from(c.owner)).difficulty).quelled_citizens;
@@ -131,7 +131,7 @@ impl City {
 	///
 	/// A building past the city's timers makes none, where the original
 	/// counts through their null.
-	pub fn produce_units(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn check_for_wonder_unit_production(cx: &mut Cx<'_>, city: CityRef) {
 		for b in 0..cx.gs.scenario.building_count {
 			let at = b;
 			let gs = &mut *cx.gs;
@@ -140,7 +140,7 @@ impl City {
 			}
 			let owner = i32::from(gs.cities[city].owner);
 			let tech = scenario::building(gs, at).obsolete_by;
-			if tech >= 0 && Player::has_tech(gs, owner, tech) {
+			if tech >= 0 && Leader::has_tech(gs, owner, tech) {
 				continue;
 			}
 			let bldg = scenario::building(gs, at);
@@ -181,7 +181,7 @@ impl City {
 			gs.cities[city].timer_vector.items_mut()[at as usize] = 0;
 			let c = &gs.cities[city];
 			let (x, y) = (i32::from(c.x), i32::from(c.y));
-			let Some(u) = Player::spawn_unit(
+			let Some(u) = Leader::spawn_unit(
 				cx,
 				owner,
 				r#type,
@@ -227,7 +227,7 @@ impl City {
 	/// An art that did not load has no frames, which ends the game with the
 	/// divide error of the original's divide by none, where the original
 	/// reads the frames through the null art.
-	pub fn animation_setup(cx: &mut Cx<'_>, city: CityRef, kind: i32, random_start: bool) {
+	pub fn attach_animation(cx: &mut Cx<'_>, city: CityRef, kind: i32, random_start: bool) {
 		const FACING: i32 = 5;
 		let c = &mut cx.gs.cities[city];
 		if c.animation.holds_art != 0 && c.animation_id != 0 {
@@ -239,30 +239,27 @@ impl City {
 		let c = &mut cx.gs.cities[city];
 		let (x, y) = (i32::from(c.x), i32::from(c.y));
 		let a = &mut c.animation;
-		a.tile_x = x;
-		a.tile_y = y;
+		a.status.tile_x = x;
+		a.status.tile_y = y;
 		// The map's pixels of the tile, halved as the original divides them.
 		let px = |v: i32, shift: u32| ((v as u32) << shift) as i32 / 2;
-		a.set_position(px(x, 7), px(y, 6));
-		a.set_target(px(x, 7), px(y, 6));
-		a.direction = FACING;
+		a.set_current_xy(px(x, 7), px(y, 6));
+		a.set_requested_xy(px(x, 7), px(y, 6));
+		a.status.required_direction = FACING;
 		if !random_start {
 			return;
 		}
-		a.kind = Animation::ATTACK;
+		a.status.current_animation = Animation::ATTACK;
 		let frames = a.info.map_or(0, |info| {
-			cx.es.unit_type_arts[info].frame_count(Animation::ATTACK)
+			cx.es.unit_type_arts[info].anim_length(Animation::ATTACK)
 		});
 		let drawn = cx.es.rand.rand() as i32;
 		if frames == 0 {
-			divide_error("City::animation_setup");
+			divide_error("City::attach_animation");
 		}
 		let a = &mut cx.gs.cities[city].animation;
 		a.frame = drawn % frames;
-		// The original clears it through a 4-byte setter that the linker
-		// folded with method_set_dword_at_8 (0x00403cc0), of the object at
-		// its 4.
-		a.queued_kind = 0;
+		a.status.set_required_animation(Animation::BLANK);
 	}
 
 	/// Its turn's upkeep (0x004be970, C3X's City_do_upkeep): its citizens
@@ -278,18 +275,15 @@ impl City {
 	/// plague's animation released where the plague is over; the aerial view
 	/// redrawn where it shows the city; and the city screen opened where a
 	/// popup asked to zoom to it.
-	pub fn do_upkeep(cx: &mut Cx<'_>, city: CityRef) {
-		// Its status bit that the upkeep clears [what: not known], and the
-		// plague's animation.
-		const STATUS_4: u32 = 4;
+	pub fn base_upkeep(cx: &mut Cx<'_>, city: CityRef) {
 		const PLAGUE_ANIMATION: i32 = 0xb;
 		cx.gs.zoom_to_city = 0;
-		City::assign_citizens(cx.gs, city, false);
-		if City::culture_flip(cx, city) {
+		City::ai_employ_citizens(cx.gs, city, false);
+		if City::conversion_check(cx, city) {
 			return;
 		}
 		let c = &mut cx.gs.cities[city];
-		c.status &= !STATUS_4;
+		c.status &= !City::AIRLIFTED;
 		c.teleports = 0;
 		c.draft_count = 0;
 		for f in [
@@ -301,7 +295,7 @@ impl City {
 				*f -= 1;
 			}
 		}
-		City::produce_units(cx, city);
+		City::check_for_wonder_unit_production(cx, city);
 		for b in 0..cx.gs.scenario.building_count {
 			let at = b;
 			let gs = &mut *cx.gs;
@@ -339,17 +333,17 @@ impl City {
 			}
 			i += 1;
 		}
-		City::quell_resistance(cx, city);
-		City::spawn_pollution(cx, city);
-		City::disease(cx, city);
-		City::meltdown(cx, city);
-		City::disorder(cx, city);
-		City::celebration(cx, city);
+		City::quell_resistance_check(cx, city);
+		City::pollution_check(cx, city);
+		City::disease_check(cx, city);
+		City::meltdown_check(cx, city);
+		City::handle_civil_disorder(cx, city);
+		City::handle_we_love_king(cx, city);
 		let gs = &mut *cx.gs;
 		let eaten = if gs.cities[city].status & City::CIVIL_DISORDER != 0 {
 			gs.cities[city].tile_yields[0]
 		} else {
-			let resisting = City::resisting_citizens(gs, city, -1);
+			let resisting = City::num_resisters(gs, city, -1);
 			((gs.cities[city].population.size - resisting) as u32)
 				.wrapping_mul(gs.scenario.rules.food_per_citizen as u32) as i32
 		};
@@ -360,27 +354,27 @@ impl City {
 		City::recompute_production(gs, city);
 		City::recompute_commerce(gs, city);
 		City::recompute_happiness(gs, city);
-		City::grow(cx, city);
+		City::base_growth(cx, city);
 		if cx.gs.cities[city].population.size == 0 {
 			return;
 		}
 		let id = player(cx.gs, u32::from(cx.gs.cities[city].owner)).id;
 		if cx.gs.game.human_players & (1u32 << (id as u32 & 31)) == 0 {
-			City::sell_replaced(cx, city);
-			City::ai_manage(cx, city);
+			City::ai_base_scrap(cx, city);
+			City::ai_base_manage(cx, city);
 		}
-		City::do_production(cx, city);
+		City::base_production(cx, city);
 		if cx.gs.cities[city].population.size == 0 {
 			return;
 		}
-		City::update_culture(cx, city);
+		City::culture_upkeep(cx, city);
 		let c = &mut cx.gs.cities[city];
-		if c.ctpg.infected == 0 && c.animation_id == PLAGUE_ANIMATION {
+		if c.plague.infected == 0 && c.animation_id == PLAGUE_ANIMATION {
 			UnitArt::release_animation(cx.es, &mut c.animation);
 			c.animation_id = 0;
 		}
-		if cx.ui.aerial_city() == Some(city) && cx.gs.scenario.game_setup.unknown_1a72 == 0 {
-			cx.ui.refresh(cx.gs, cx.es, Screen::Aerial);
+		if cx.ui.aerial_city() == Some(city) && cx.gs.scenario.game_setup.is_scenario == 0 {
+			cx.ui.refresh(cx.gs, cx.es, Screen::CityView);
 		}
 		if cx.gs.zoom_to_city != 0 {
 			cx.ui.open_city(cx.gs, cx.es, city, 0);

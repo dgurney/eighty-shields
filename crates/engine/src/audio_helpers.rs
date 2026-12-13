@@ -3,8 +3,7 @@
 //! smaller methods and the static playlist proxy's lifetime.
 
 use crate::audio::{
-	SOUND_PLAYLIST_PROXY_CLASS, Sound, SoundAmb, SoundPlaylistProxy, SoundProxy, SoundRef,
-	SoundStream, SoundWave,
+	Ambience, MPEG_STREAM_CLASS, Midi, MpegStream, Sound, SoundProxy, SoundRef, Wave,
 };
 use crate::state::EngineState;
 
@@ -27,7 +26,7 @@ impl SoundProxy {
 	}
 }
 
-impl SoundAmb {
+impl Ambience {
 	pub fn open_amb_file(
 		es: &mut EngineState,
 		sound: SoundRef,
@@ -45,7 +44,7 @@ impl SoundAmb {
 	}
 }
 
-impl SoundStream {
+impl Midi {
 	/// The frame its AMB set's animation shows, given to its inner sound.
 	pub fn set_external_position(es: &mut EngineState, sound: SoundRef, position: u32) {
 		if let Some(inner) = es.sounds[sound].proxy().inner {
@@ -54,13 +53,13 @@ impl SoundStream {
 	}
 }
 
-impl SoundPlaylistProxy {
+impl MpegStream {
 	/// The playlist: a wave, no tracks.
 	pub fn new() -> Self {
 		Self {
 			wave: SoundProxy {
-				vtable: SOUND_PLAYLIST_PROXY_CLASS,
-				..SoundWave::new()
+				vtable: MPEG_STREAM_CLASS,
+				..Wave::new()
 			},
 			..Self::default()
 		}
@@ -68,9 +67,9 @@ impl SoundPlaylistProxy {
 
 	/// Its tracks' names freed, then the wave's destructor.
 	pub fn destruct(es: &mut EngineState, sound: SoundRef) {
-		if let Sound::PlaylistProxy(playlist) = &mut es.sounds[sound] {
+		if let Sound::MpegStream(playlist) = &mut es.sounds[sound] {
 			playlist.tracks.fill(None);
 		}
-		SoundWave::destruct(es, sound);
+		Wave::destruct(es, sound);
 	}
 }

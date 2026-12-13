@@ -16,8 +16,8 @@ pub struct TileEffect {
 	pub kind: i32,
 	/// 0x00c
 	pub animation: Animation,
-	/// 0x194
-	pub unknown_194: i32,
+	/// 0x194, non-looping effects stay visible for 500 ms after completion
+	pub expires_at_ms: i32,
 	/// 0x198
 	#[hash(reference)]
 	pub next: Option<TileEffectRef>,

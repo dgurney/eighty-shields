@@ -7,40 +7,41 @@ use civ3_base::text::cstr;
 use civ3_core::timer;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 use civ3_game::engine::dataio::{BlockOwner, DataIOBase};
+use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::{Player, TripleNodeRef};
+use civ3_game::player::{Leader, OfferNodeRef};
 use civ3_game::state::game::player_in_game;
 use civ3_game::state::scenario;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_foreign::{FOREIGN_BLOCK, ForeignAdvisor};
-use crate::advisors::AdvisorWords;
+use crate::advisors::AdvisorAi;
 use crate::advisors::advisor_base::{advisors, screen_player, set_class, sound};
 use crate::advisors::advisor_culture::culture_compare_text;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::check_box::{CheckBox, CheckBoxState};
 use crate::city::city_form_methods::player_palette;
 use crate::civilopedia::Civilopedia;
-use crate::context_menu::ContextMenu;
-use crate::controls::Button;
+use crate::context_menu::PullDown;
+use crate::controls::FlatButton;
 use crate::controls::button_input::draw_sprite;
 use crate::controls::scroll_bar::scroll_bar_defaults_large;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::{window_open, window_refresh};
-use crate::diplomacy_form::DiplomacyForm;
+use crate::controls::window::{window_redraw, window_show};
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_helpers::{reset_clip, surface_height, surface_width};
 use crate::engine::window::window_tooltip::tooltip_hide;
 use crate::popup::popup::popup_form;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
@@ -110,7 +111,7 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut ForeignAdvisor 
 	cx.ui.windows.part_mut::<ForeignAdvisor>(id)
 }
 
-fn player<'a>(cx: &'a UiCx<'_>, p: i32) -> &'a Player {
+fn player<'a>(cx: &'a UiCx<'_>, p: i32) -> &'a Leader {
 	&cx.gs.players[p as u32 as usize]
 }
 
@@ -130,11 +131,11 @@ fn met(cx: &UiCx<'_>, a: i32, b: i32) -> bool {
 /// The first of `a`'s deals with `b`. A player outside the players (an
 /// empty place's -1) has none, where the original reads past the players'
 /// lists.
-fn deals(cx: &UiCx<'_>, a: i32, b: i32) -> Option<TripleNodeRef> {
+fn deals(cx: &UiCx<'_>, a: i32, b: i32) -> Option<OfferNodeRef> {
 	if !(0..32).contains(&a) || !(0..32).contains(&b) {
 		return None;
 	}
-	player(cx, a).lists[b as usize].head
+	player(cx, a).active_deals[b as usize].head
 }
 
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
@@ -164,20 +165,20 @@ fn temp(cx: &UiCx<'_>) -> Vec<u8> {
 }
 
 /// A solid colour of the screen's surface's first style, without a shadow.
-/// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+/// The colours are RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4)
 /// for each, even for those of both formats, which answers 0.
 fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.set_style0(colour, !0u32, 2, 2);
+		.set_text_color(colour, !0u32, 2, 2);
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::FontRef>) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(cx.es, font, None, None, None);
 }
@@ -271,7 +272,7 @@ impl ForeignAdvisor {
 			return false;
 		}
 		let mine = &mut cx.gs.players[m as usize];
-		mine.embassy_or_spy(a) || mine.embassy_or_spy(b)
+		mine.has_diplomatic_connection_with(a) || mine.has_diplomatic_connection_with(b)
 	}
 
 	pub fn knows_triple(cx: &mut UiCx<'_>, a: i32, b: i32, d: i32) -> bool {
@@ -286,7 +287,9 @@ impl ForeignAdvisor {
 			return false;
 		}
 		let mine = &mut cx.gs.players[m as usize];
-		mine.embassy_or_spy(a) || mine.embassy_or_spy(b) || mine.embassy_or_spy(d)
+		mine.has_diplomatic_connection_with(a)
+			|| mine.has_diplomatic_connection_with(b)
+			|| mine.has_diplomatic_connection_with(d)
 	}
 
 	/// The lines that a triangle of three places crosses counted, so that
@@ -323,7 +326,7 @@ impl ForeignAdvisor {
 		}
 		let gl = &mut cx.es.opengl_renderer;
 		gl.set_line_width(3);
-		gl.set_color(color);
+		gl.set_line_color(color);
 		gl.draw_line(x1, y1, x2, y2);
 		for at in [b + a * 8, a + b * 8] {
 			let count = &mut screen_mut(cx, id).line_counts[at as usize];
@@ -364,11 +367,11 @@ impl ForeignAdvisor {
 		ForeignAdvisor::count_crossing(cx, id, a, b, d);
 		let gl = &mut cx.es.opengl_renderer;
 		gl.set_line_width(3);
-		gl.set_color(color);
-		gl.stipple_on();
+		gl.set_line_color(color);
+		gl.set_line_dashed();
 		gl.draw_line(x1, y1, to_x, to_y);
 		gl.draw_line(x2, y2, to_x, to_y);
-		gl.stipple_off();
+		gl.set_line_continuous();
 		gl.draw_line(x3, y3, to_x, to_y);
 	}
 
@@ -421,7 +424,7 @@ impl ForeignAdvisor {
 			let flag =
 				|cx: &UiCx<'_>, k: i32| screen(cx, id).record.compared_flags[k as usize] != 0;
 			let boxes = |cx: &UiCx<'_>, k: usize| screen(cx, id).record.mode_1_boxes[k] != 0;
-			let trades = |cx: &mut UiCx<'_>| Player::trades_resource_with(cx.gs, a, b);
+			let trades = |cx: &mut UiCx<'_>| Leader::trades_resource_with(cx.gs, a, b);
 			if trades(cx)
 				&& (flag(cx, ia) || flag(cx, ib))
 				&& boxes(cx, 0)
@@ -430,7 +433,7 @@ impl ForeignAdvisor {
 				ForeignAdvisor::draw_line(cx, id, ia, ib, 0x8000001f);
 			}
 			if met(cx, a, b)
-				&& Player::trade_route_to(cx.gs, a, b, true)
+				&& Leader::can_trade_with(cx.gs, a, b, true)
 				&& !trades(cx)
 				&& (flag(cx, ia) || flag(cx, ib))
 				&& boxes(cx, 1)
@@ -511,7 +514,7 @@ impl ForeignAdvisor {
 				draw(cx, id, Some(sprite), leader_x(k), leader_y(k));
 				continue;
 			}
-			match Player::mood_toward(cx.gs, p, m, false) {
+			match Leader::ai_anger_at_level(cx.gs, p, m, false) {
 				0 | 1 => face = 0,
 				2 => face = 1,
 				3 | 4 => face = 2,
@@ -521,8 +524,8 @@ impl ForeignAdvisor {
 			draw(cx, id, sprite, leader_x(k), leader_y(k));
 			let sp = screen_player(cx);
 			let known = slot(cx, k);
-			if cx.gs.players[sp as usize].embassy_or_spy(known) {
-				let embassy = cx.ui.city_icon_sprites[2];
+			if cx.gs.players[sp as usize].has_diplomatic_connection_with(known) {
+				let embassy = cx.ui.espionage_icons[2];
 				draw(cx, id, Some(embassy), leader_x(k) - 10, leader_y(k) - 10);
 			}
 		}
@@ -556,7 +559,9 @@ impl ForeignAdvisor {
 				if a == b || !in_game(cx, b) {
 					continue;
 				}
-				if Player::can_sign_pact(cx.gs, a, b, false) || treaties(cx, a, b) & 5 != 0 {
+				if Leader::can_sign_mutual_protection_pact(cx.gs, a, b, false)
+					|| treaties(cx, a, b) & 5 != 0
+				{
 					any = true;
 				}
 			}
@@ -577,7 +582,9 @@ impl ForeignAdvisor {
 				if a == b || !in_game(cx, b) {
 					continue;
 				}
-				if Player::can_sign_passage(cx.gs, a, b) || treaties(cx, a, b) & 2 != 0 {
+				if Leader::can_sign_right_of_passage_treaty(cx.gs, a, b)
+					|| treaties(cx, a, b) & 2 != 0
+				{
 					any = true;
 				}
 			}
@@ -602,7 +609,7 @@ impl ForeignAdvisor {
 					if d == a || d == b || !in_game(cx, d) {
 						continue;
 					}
-					if Player::can_sign_alliance(cx.gs, a, b, d, false)
+					if Leader::can_sign_military_alliance(cx.gs, a, b, d, false)
 						|| player(cx, a).alliances[d as usize] & civ3_base::x86::bit(b) != 0
 					{
 						any = true;
@@ -655,7 +662,7 @@ impl ForeignAdvisor {
 					if d == a || d == b || !in_game(cx, d) {
 						continue;
 					}
-					if Player::can_sign_embargo(cx.gs, a, b, d, false)
+					if Leader::can_sign_trade_embargo(cx.gs, a, b, d, false)
 						|| player(cx, a).embargoes[d as usize] & civ3_base::x86::bit(b) != 0
 					{
 						any = true;
@@ -689,7 +696,7 @@ impl ForeignAdvisor {
 			let label = label_text(cx, id, text);
 			set_temp(cx, &label);
 			let text = temp(cx);
-			Surface::draw_wrapped_at(cx, surface, Some(&text), 0x2e9, y, width);
+			Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x2e9, y, width);
 		};
 		let chosen = screen(cx, id).deals_of;
 		if chosen == -1 {
@@ -710,13 +717,13 @@ impl ForeignAdvisor {
 		let mut ours = deals(cx, m, other);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_clip_size(cx.es, 0x2e9, 0x155, 0xcc, 0xb2);
 		let mut y = top;
 		// A node of a list of deals: its three words and the next.
-		let node = |cx: &UiCx<'_>, owner: i32, to: i32, at: TripleNodeRef| {
-			let n = &player(cx, owner).lists[to as usize].nodes[at];
+		let node = |cx: &UiCx<'_>, owner: i32, to: i32, at: OfferNodeRef| {
+			let n = &player(cx, owner).active_deals[to as usize].nodes[at];
 			(n.item, n.next)
 		};
 		// A deal's item: its colour fades as its turns run out; its turns
@@ -743,17 +750,17 @@ impl ForeignAdvisor {
 				cx.es.temp_str.append(STR_SPACE.get());
 			}
 			let mut out = temp(cx);
-			let form = cx.ui.diplomacy_form.id;
-			DiplomacyForm::deal_item_text(cx, form, &mut out, words[0], words[1], words[2]);
+			let form = cx.ui.diplomacy_window.id;
+			DiplomacyWindow::parse_offer_data(cx, form, &mut out, words[0], words[1], words[2]);
 			cx.es.temp_str.assign(&out);
 			let text = temp(cx);
 			let n = text.len() as i32;
 			if right {
-				Surface::draw_text_right(cx, surface, &text, 0x3b5, *y as u32, n);
+				Buffer::draw_text_right(cx, surface, &text, 0x3b5, *y as u32, n);
 			} else {
-				Surface::draw_text(cx, surface, &text, 0x2e9, *y as u32, n);
+				Buffer::draw_text(cx, surface, &text, 0x2e9, *y as u32, n);
 			}
-			*y += Surface::line_height(cx, surface) as i32;
+			*y += Buffer::line_height(cx, surface) as i32;
 		};
 		// Each deal's head gives its two counts and its last turn; a list
 		// shorter than its counts ends the drawing, where the original reads
@@ -786,8 +793,8 @@ impl ForeignAdvisor {
 						break;
 					}
 					if ours.is_some() {
-						Form::fill_rect(cx, id, 0x2e9, y as u32, 0xcc, 4, 0x80007e94);
-						y += Surface::baseline_height(cx, surface) as i32;
+						GraphicWindow::fill_rect(cx, id, 0x2e9, y as u32, 0xcc, 4, 0x80007e94);
+						y += Buffer::baseline_height(cx, surface) as i32;
 					}
 				}
 			}
@@ -799,18 +806,18 @@ impl ForeignAdvisor {
 			ScrollBar::set_range(cx, bar, 0, y - top - 0xb2);
 			let scroll = screen(cx, id).deals_scroll;
 			ScrollBar::set_position(cx, bar, scroll);
-			dispatch::open(cx, bar, 0);
+			dispatch::show(cx, bar, 0);
 		}
 		if deals(cx, other, m).is_some() {
 			style(cx, id, 0x8000001f);
 			cx.es.temp_str.data_mut()[0] = 0;
-			let name = Player::leader_name(&mut cx.rules(), other);
+			let name = Leader::leader_name(&mut cx.rules(), other);
 			cx.es.temp_str.append(cstr::view(&name));
 			cx.es.temp_str.append(STR_SPACE.get());
 			let label = game_label(cx, 0x344);
 			cx.es.temp_str.append(cstr::view(&label));
 			let text = temp(cx);
-			Surface::draw_text(cx, surface, &text, 0x2e9, 0x145, text.len() as i32);
+			Buffer::draw_text(cx, surface, &text, 0x2e9, 0x145, text.len() as i32);
 		}
 		if deals(cx, m, other).is_none() {
 			return;
@@ -823,7 +830,7 @@ impl ForeignAdvisor {
 		let label = game_label(cx, 0x340);
 		cx.es.temp_str.append(cstr::view(&label));
 		let text = temp(cx);
-		Surface::draw_text_right(cx, surface, &text, 0x3b5, 0x145, text.len() as i32);
+		Buffer::draw_text_right(cx, surface, &text, 0x3b5, 0x145, text.len() as i32);
 	}
 
 	pub fn draw_title(cx: &mut UiCx<'_>, id: WindowId) {
@@ -848,7 +855,7 @@ impl ForeignAdvisor {
 			back.copy_same_area(calls.es(), Some(s), 0, 0x15, width, 0x2f - 0x15)
 		});
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
+		Buffer::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
 	}
 
 	pub fn draw_names(cx: &mut UiCx<'_>, id: WindowId) {
@@ -856,20 +863,20 @@ impl ForeignAdvisor {
 		let font = font_get(cx, 0xc, 1);
 		let name_of = |cx: &mut UiCx<'_>, p: i32| {
 			cx.es.temp_str.data_mut()[0] = 0;
-			let title = Player::leader_title(&mut cx.rules(), p);
+			let title = Leader::leader_title(&mut cx.rules(), p);
 			cx.es.temp_str.append(cstr::view(&title));
 			cx.es.temp_str.append(STR_SPACE.get());
-			let name = Player::leader_name(&mut cx.rules(), p);
+			let name = Leader::leader_name(&mut cx.rules(), p);
 			cx.es.temp_str.append(cstr::view(&name));
 			cx.es.temp_str.append(STR_SPACE.get());
 			let of = label_text(cx, id, label::OF);
 			cx.es.temp_str.append(&of);
 			cx.es.temp_str.append(STR_SPACE.get());
-			let formal = Player::civ_formal_name(&mut cx.rules(), p);
+			let formal = Leader::civ_formal_name(&mut cx.rules(), p);
 			cx.es.temp_str.append(cstr::view(&formal));
 		};
 		let color_of = |cx: &mut UiCx<'_>, p: i32| {
-			let color = Player::text_color(&mut cx.rules(), p);
+			let color = Leader::text_contrast_color(&mut cx.rules(), p);
 			style(cx, id, color);
 		};
 		// The name's box, where the original's frame has it; the calls go
@@ -882,7 +889,7 @@ impl ForeignAdvisor {
 				bottom: b,
 			};
 			let text = temp(cx);
-			Surface::draw_wrapped_text_with_font(cx, surface, font, &text, &mut rect);
+			Buffer::draw_wrapped_text_with_font(cx, surface, font, &text, &mut rect);
 		};
 		let m = screen_player(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
@@ -925,7 +932,7 @@ impl ForeignAdvisor {
 		set_temp(cx, &all);
 		let text = temp(cx);
 		let mut rect = screen(cx, id).box_all;
-		Surface::draw_text_left_rect_with_font(
+		Buffer::draw_text_left_rect_with_font(
 			cx,
 			surface,
 			font,
@@ -941,7 +948,7 @@ impl ForeignAdvisor {
 		set_temp(cx, &none);
 		let text = temp(cx);
 		let mut rect = screen(cx, id).box_none;
-		Surface::draw_text_right_rect_with_font(
+		Buffer::draw_text_right_rect_with_font(
 			cx,
 			surface,
 			font,
@@ -961,19 +968,19 @@ impl ForeignAdvisor {
 		let surface = SurfaceAt::Form(id);
 		for k in 0..6 {
 			let one = screen(cx, id).check_boxes[k].id;
-			let marked = CheckBoxState::marked_id(cx, one, 0);
+			let marked = CheckBoxState::state_id(cx, one, 0);
 			screen_mut(cx, id).record.mode_0_boxes[k] = u8::from(marked);
 		}
 		for k in 0..3 {
 			let one = screen(cx, id).check_boxes[k + 6].id;
-			let marked = CheckBoxState::marked_id(cx, one, 0);
+			let marked = CheckBoxState::state_id(cx, one, 0);
 			screen_mut(cx, id).record.mode_1_boxes[k] = u8::from(marked);
 		}
 		let clear = match crate::engine::window::window_helpers::jgl_surface_of(cx, surface) {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),
 			None => 0xff,
 		};
-		Form::clear(cx, id, clear);
+		GraphicWindow::fill(cx, id, clear);
 		let back = SurfaceAt::Form(advisors(cx));
 		let height = surface_height(cx, back);
 		let width = surface_width(cx, back) as i32;
@@ -983,10 +990,10 @@ impl ForeignAdvisor {
 		ForeignAdvisor::draw_title(cx, id);
 		let mut lines = std::mem::take(&mut cx.es.opengl_renderer);
 		cx.with_surface(surface, |calls, s| {
-			lines.init(calls.es(), Some(s));
+			lines.set_draw_surface(calls.es(), Some(s));
 		});
 		cx.es.opengl_renderer = lines;
-		cx.es.opengl_renderer.set_opacity(0x80);
+		cx.es.opengl_renderer.set_line_alpha(0x80);
 		ForeignAdvisor::draw_names(cx, id);
 		let mode = screen(cx, id).record.mode;
 		if mode == 0 {
@@ -1003,7 +1010,7 @@ impl ForeignAdvisor {
 			ForeignAdvisor::draw_deals_panel(cx, id);
 		}
 		ForeignAdvisor::draw_buttons(cx, id);
-		Advisor::paint(cx, id);
+		AdvisorChild::on_redraw(cx, id);
 	}
 
 	/// Its poll (slot 0x118): the network's, a change of a check box's mark
@@ -1011,10 +1018,10 @@ impl ForeignAdvisor {
 	pub fn poll(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 		crate::net::poll::poll(cx);
 		let changed = |cx: &mut UiCx<'_>, one: WindowId, flag: u8| {
-			if CheckBoxState::marked_id(cx, one, 0) != (flag != 0) {
+			if CheckBoxState::state_id(cx, one, 0) != (flag != 0) {
 				sound(cx, 0xd);
-				dispatch::refresh(cx, id);
-				dispatch::present(cx, id);
+				dispatch::redraw(cx, id);
+				dispatch::update(cx, id);
 			}
 		};
 		for k in 0..6 {
@@ -1031,7 +1038,7 @@ impl ForeignAdvisor {
 			};
 			changed(cx, one, flag);
 		}
-		Advisor::poll_words(cx, id);
+		AdvisorChild::poll_words(cx, id);
 		1
 	}
 
@@ -1044,7 +1051,7 @@ impl ForeignAdvisor {
 			let hover = screen_mut(cx, id).highlight_hover.take();
 			delete_sprite(cx, hover);
 			let bar = screen(cx, id).deals_bar.id;
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		}
 		true
 	}
@@ -1064,10 +1071,10 @@ impl ForeignAdvisor {
 	/// leaders, a leader's words on coming onto one, the buttons and tabs
 	/// lit.
 	pub fn on_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_move(cx, x, y);
+		AdvisorChild::word_box_move(cx, x, y);
 		let mut over_tab = false;
 		let mut over_leader = false;
-		let cursors = cx.gs.game.preferences & 0x80000 != 0;
+		let cursors = cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR != 0;
 		let tab_row = (0x122..0x136).contains(&y);
 		if (0x2df..0x327).contains(&x) && tab_row {
 			if cursors {
@@ -1103,14 +1110,14 @@ impl ForeignAdvisor {
 						s.said = 0;
 					}
 					let said = s.said;
-					ForeignAdvisor::advice_text(cx, id, k, said);
+					ForeignAdvisor::give_message(cx, id, k, said);
 				}
 				let s = screen_mut(cx, id);
 				s.hover_leader = k;
 				if s.shown_leader != k {
 					s.shown_leader = k;
 				}
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			}
 			over_leader = true;
 		}
@@ -1119,7 +1126,7 @@ impl ForeignAdvisor {
 			s.hover_leader = -1;
 			if s.shown_leader != -1 {
 				s.shown_leader = -1;
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			}
 		}
 		if !over_tab {
@@ -1128,7 +1135,7 @@ impl ForeignAdvisor {
 					set_city_cursor(cx, id);
 				}
 			} else if screen(cx, id).cursor_set != 0 {
-				Window::set_cursor(cx, id, 0x7f00);
+				Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 				screen_mut(cx, id).cursor_set = 0;
 			}
 		}
@@ -1139,14 +1146,14 @@ impl ForeignAdvisor {
 		s.hover_all = u8::from(over);
 		if (s.was_all != 0) != over {
 			s.was_all = u8::from(over);
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		let over = in_box(&screen(cx, id).box_none, x, y);
 		let s = screen_mut(cx, id);
 		s.hover_none = u8::from(over);
 		if (s.was_none != 0) != over {
 			s.was_none = u8::from(over);
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		let boxes = screen(cx, id).tab_boxes;
 		let tab = if in_box(&boxes[1], x, y) {
@@ -1162,21 +1169,21 @@ impl ForeignAdvisor {
 		s.hover_tab = tab;
 		if s.shown_tab != tab {
 			s.shown_tab = tab;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		if !over_leader {
 			screen_mut(cx, id).spoken = [0; 8];
 		}
 		let form = advisors(cx);
-		if !AdvisorsForm::hover_tabs(cx, form, x, y) && !over_leader {
+		if !AdvisorWindow::hover_tabs(cx, form, x, y) && !over_leader {
 			tooltip_hide(cx);
 		}
 	}
 
-	/// `void advisor_screen_made()`, slot 0x184: no word said, none
+	/// `void on_advisor_init()`, slot 0x184: no word said, none
 	/// compared, its tabs' and buttons' boxes, fonts and colours, no best
 	/// unit known, and its close button made, hidden.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 		let s = screen_mut(cx, id);
 		s.said = 0;
 		s.first_input = 0;
@@ -1228,7 +1235,7 @@ impl ForeignAdvisor {
 		s.was_none = 0;
 		s.best_unit = [-1; 0x20];
 		let button = s.close_button.id;
-		Button::create_button(
+		FlatButton::create_button(
 			cx,
 			button,
 			None,
@@ -1242,13 +1249,13 @@ impl ForeignAdvisor {
 		);
 		for k in 0..3 {
 			let sprite = cx.ui.advisor_close_sprites[k];
-			cx.ui.windows.part_mut::<Button>(button).images[k] = Some(sprite);
+			cx.ui.windows.part_mut::<FlatButton>(button).images[k] = Some(sprite);
 		}
 		let exit = game_label(cx, 0x6f0);
 		set_temp(cx, &exit);
 		let tooltip = temp(cx);
-		Button::set_tooltip(cx, button, Some(&tooltip));
-		dispatch::close(cx, button);
+		FlatButton::set_bubble_text(cx, button, Some(&tooltip));
+		dispatch::hide(cx, button);
 	}
 
 	/// A left release: a tab chosen, a leader's place chosen (with shift,
@@ -1260,7 +1267,7 @@ impl ForeignAdvisor {
 			for k in 0..n {
 				let window = screen(cx, id).check_boxes[first + k].id;
 				if Window::shown(cx, window) != 0 {
-					dispatch::close(cx, window);
+					dispatch::hide(cx, window);
 				}
 			}
 		};
@@ -1270,16 +1277,16 @@ impl ForeignAdvisor {
 				if Window::shown(cx, window) != 0 {
 					continue;
 				}
-				dispatch::open(cx, window, 0);
+				dispatch::show(cx, window, 0);
 				if refresh {
-					dispatch::refresh(cx, window);
+					dispatch::redraw(cx, window);
 				}
 			}
 		};
 		let tabs = screen(cx, id).tab_boxes;
 		if in_box(&tabs[1], x, y) {
 			let bar = screen(cx, id).deals_bar.id;
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 			sound(cx, 0x15);
 			hide(cx, relation_box::WAR, 6);
 			show(cx, relation_box::TRADING, 3, true);
@@ -1287,7 +1294,7 @@ impl ForeignAdvisor {
 		}
 		if in_box(&tabs[0], x, y) {
 			let bar = screen(cx, id).deals_bar.id;
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 			sound(cx, 0x15);
 			hide(cx, relation_box::TRADING, 3);
 			show(cx, relation_box::WAR, 6, false);
@@ -1314,7 +1321,7 @@ impl ForeignAdvisor {
 				continue;
 			}
 			let bar = screen(cx, id).deals_bar.id;
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 			sound(cx, 0x19);
 			screen_mut(cx, id).deals_scroll = 0;
 			let was = screen(cx, id).record.compared_flags[k];
@@ -1364,16 +1371,16 @@ impl ForeignAdvisor {
 			for k in 0..n {
 				let one = screen(cx, id).check_boxes[first + k].id;
 				if Window::shown(cx, one) != 0 {
-					CheckBoxState::set_checked(cx, one, on);
+					CheckBoxState::set_state_flags(cx, one, on);
 				}
 			}
 		};
 		let (all, none) = (screen(cx, id).box_all, screen(cx, id).box_none);
 		mark(cx, all, 1);
 		mark(cx, none, 0);
-		Advisor::word_box_click(cx, id, x, y);
-		dispatch::refresh(cx, id);
-		dispatch::present(cx, id);
+		AdvisorChild::word_box_click(cx, id, x, y);
+		dispatch::redraw(cx, id);
+		dispatch::update(cx, id);
 	}
 
 	/// Its buttons: the close button's to the advisors' form; a tab's box
@@ -1382,10 +1389,10 @@ impl ForeignAdvisor {
 	pub fn on_button(cx: &mut UiCx<'_>, id: WindowId, button: i32) {
 		// The menu, a window of the original's frame, which ends at each
 		// return.
-		let menu = cx.ui.windows.make::<ContextMenu>(cx.es).id;
-		ContextMenu::construct(cx, menu);
+		let menu = cx.ui.windows.make::<PullDown>(cx.es).id;
+		PullDown::construct(cx, menu);
 		on_button_with(cx, id, button, menu);
-		ContextMenu::destruct(cx, menu);
+		PullDown::destruct(cx, menu);
 		cx.ui.windows.free(cx.es, menu);
 	}
 
@@ -1401,47 +1408,38 @@ impl ForeignAdvisor {
 			if p(cx) == -1 || !met(cx, sp, p(cx)) {
 				continue;
 			}
-			let diplomacy = cx.ui.diplomacy_form.id;
+			let diplomacy = cx.ui.diplomacy_window.id;
 			let parent = cx.ui.windows.window(id).parent;
-			if cx.ui.windows.part::<DiplomacyForm>(diplomacy).is_open != 0 {
-				if p(cx) == cx.ui.windows.part::<DiplomacyForm>(diplomacy).other
+			if cx.ui.windows.part::<DiplomacyWindow>(diplomacy).is_open != 0 {
+				if p(cx) == cx.ui.windows.part::<DiplomacyWindow>(diplomacy).other
 					&& let Some(parent) = parent
 				{
-					dispatch::close(cx, parent);
+					dispatch::hide(cx, parent);
 				}
 				continue;
 			}
 			let them = p(cx);
-			if !Player::would_meet_with(cx.gs, them, sp) {
+			if !Leader::ai_is_willing_to_talk(cx.gs, them, sp) {
 				let form = popup_form(cx);
-				let noun = Player::civ_noun(&mut cx.rules(), them);
+				let noun = Leader::civ_noun(&mut cx.rules(), them);
 				text_param_string(cx.es, 0, &noun, -1, -1);
 				let flag = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(
-					cx,
-					form,
-					&script,
-					STR_NO_DIPLOMACY,
-					-1,
-					None,
-					flag,
-					None,
-				);
-				Popup::show(cx, form, 0, None);
+				dispatch::start_popup(cx, form, &script, STR_NO_DIPLOMACY, -1, None, flag, None);
+				BasePopup::exec(cx, form, 0, None);
 				continue;
 			}
 			screen_mut(cx, id).in_diplomacy = 1;
 			if let Some(parent) = cx.ui.windows.window(id).parent {
-				dispatch::close(cx, parent);
+				dispatch::hide(cx, parent);
 			}
-			dispatch::close(cx, id);
+			dispatch::hide(cx, id);
 			let them = p(cx);
-			DiplomacyForm::do_diplomacy(cx, diplomacy, -1, 0, them, 1, 0, 0, None, None);
+			DiplomacyWindow::start_diplomacy(cx, diplomacy, -1, 0, them, 1, 0, 0, None, None);
 			let form = advisors(cx);
-			dispatch::run(cx, form, 2, None, None);
-			window_open(cx, form, 0);
-			window_open(cx, id, 0);
+			dispatch::set_modal(cx, form, 2, None, None);
+			window_show(cx, form, 0);
+			window_show(cx, id, 0);
 			screen_mut(cx, id).in_diplomacy = 0;
 		}
 	}
@@ -1451,10 +1449,10 @@ impl ForeignAdvisor {
 	/// leader's place.
 	pub fn on_right(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		// The menu, a window of the original's frame.
-		let menu = cx.ui.windows.make::<ContextMenu>(cx.es).id;
-		ContextMenu::construct(cx, menu);
+		let menu = cx.ui.windows.make::<PullDown>(cx.es).id;
+		PullDown::construct(cx, menu);
 		on_right_with(cx, id, x, y, menu);
-		ContextMenu::destruct(cx, menu);
+		PullDown::destruct(cx, menu);
 		cx.ui.windows.free(cx.es, menu);
 	}
 
@@ -1481,7 +1479,7 @@ impl ForeignAdvisor {
 	/// 2 its culture against the player's; on the trade's, 1 a good it could
 	/// sell the player and 2 one the player could sell it. Whether a word
 	/// could be chosen.
-	pub fn advice_text(cx: &mut UiCx<'_>, id: WindowId, which: i32, kind: i32) -> bool {
+	pub fn give_message(cx: &mut UiCx<'_>, id: WindowId, which: i32, kind: i32) -> bool {
 		let (mut which, mut kind) = (which, kind);
 		// Its frame's 0x14 bytes and four registers saved.
 		let compared = |cx: &UiCx<'_>, k: i32| screen(cx, id).record.compared[k as usize];
@@ -1519,28 +1517,28 @@ impl ForeignAdvisor {
 		if !(0..32).contains(&other) {
 			return false;
 		}
-		cx.with_surface(SurfaceAt::Form(id), |calls, s| s.reset_links(calls));
+		cx.with_surface(SurfaceAt::Form(id), |calls, s| s.clear_links(calls));
 		// The text parameters' last two arguments go on the stack before the
 		// text is asked for.
 		let param = |cx: &mut UiCx<'_>, n: u32, text: &[u8]| {
 			text_param_string(cx.es, n, text, -1, -1);
 		};
-		let adjective = |cx: &mut UiCx<'_>| Player::civ_adjective(cx.gs, other);
-		let noun = |cx: &mut UiCx<'_>| Player::civ_noun(&mut cx.rules(), other);
+		let adjective = |cx: &mut UiCx<'_>| Leader::civ_adjective(cx.gs, other);
+		let noun = |cx: &mut UiCx<'_>| Leader::civ_noun(&mut cx.rules(), other);
 		let advisor_key = |cx: &mut UiCx<'_>, key: &[u8]| {
-			let advisor = dispatch::kind(cx, id);
-			AdvisorWords::say_key(cx, advisor, key);
+			let advisor = dispatch::advisor_type(cx, id);
+			AdvisorAi::set_message(cx, advisor, key);
 		};
 		let opened = |cx: &mut UiCx<'_>| {
 			let now = timer::milliseconds();
-			let a = cx.ui.windows.part_mut::<Advisor>(id);
+			let a = cx.ui.windows.part_mut::<AdvisorChild>(id);
 			a.said_at = now;
 			a.fading = 0;
 		};
 		let say = |cx: &mut UiCx<'_>, key: &[u8]| {
 			opened(cx);
 			advisor_key(cx, key);
-			window_refresh(cx, id);
+			window_redraw(cx, id);
 			true
 		};
 		let relations = screen(cx, id).record.mode as u32 == 0;
@@ -1550,13 +1548,13 @@ impl ForeignAdvisor {
 			let text = noun(cx);
 			param(cx, 0, &text);
 			let sp = screen_player(cx);
-			let mood = Player::mood_toward(cx.gs, other, sp, false);
+			let mood = Leader::ai_anger_at_level(cx.gs, other, sp, false);
 			let mood_word = |cx: &mut UiCx<'_>, k: usize, value: i32, key: &[u8]| {
 				let line = label_text(cx, id, k);
 				param(cx, 1, &line);
 				let form = advisors(cx);
-				cx.ui.windows.part_mut::<AdvisorsForm>(form).mood = value;
-				window_refresh(cx, form);
+				cx.ui.windows.part_mut::<AdvisorWindow>(form).mood = value;
+				window_redraw(cx, form);
 				advisor_key(cx, key);
 			};
 			if mood == 0 || mood == 1 {
@@ -1568,7 +1566,7 @@ impl ForeignAdvisor {
 				mood_word(cx, 0x1f + usize::from(mood != 3), 2, STR_FA_HAPPINESS_2);
 			}
 			opened(cx);
-			window_refresh(cx, id);
+			window_redraw(cx, id);
 			return true;
 		}
 		let mine = screen_player(cx);
@@ -1597,7 +1595,7 @@ impl ForeignAdvisor {
 				let seen = at.visible[0] | at.visible[1] | on.visible[2] | on.visible_by_recon;
 				let mine_id = cx.gs.players[mine as usize].id;
 				if seen & civ3_base::x86::bit(mine_id) == 0
-					&& !cx.gs.players[mine as usize].embassy_or_spy(other)
+					&& !cx.gs.players[mine as usize].has_diplomatic_connection_with(other)
 				{
 					continue;
 				}
@@ -1636,7 +1634,7 @@ impl ForeignAdvisor {
 		}
 		// Trade: a good that they could sell the player (1) or the player
 		// them (2), with a trade route between them.
-		if !Player::trade_route_to(cx.gs, mine, other, true) {
+		if !Leader::can_trade_with(cx.gs, mine, other, true) {
 			let text = adjective(cx);
 			param(cx, 0, &text);
 			return say(cx, STR_FA_NO_CAN_TRADE);
@@ -1645,7 +1643,7 @@ impl ForeignAdvisor {
 		let seller = if kind == 1 { other } else { mine };
 		let buyer = if kind == 1 { sp } else { other };
 		for g in 0..cx.gs.scenario.resource_count {
-			if !Player::can_export(cx.gs, seller, buyer, g, true, true, true) {
+			if !Leader::can_export_resource_to(cx.gs, seller, buyer, g, true, true, true) {
 				continue;
 			}
 			let text = noun(cx);
@@ -1677,9 +1675,9 @@ impl ForeignAdvisor {
 	/// button where the player has met more than seven.
 	pub fn arrange(cx: &mut UiCx<'_>, id: WindowId) {
 		let close = screen(cx, id).close_button.id;
-		dispatch::open(cx, close, 0);
+		dispatch::show(cx, close, 0);
 		let sp = screen_player(cx);
-		let bits = cx.gs.game.player_bits;
+		let bits = cx.gs.game.active_players;
 		let mut met = 0;
 		for p in 0..32 {
 			let pid = player(cx, p).id;
@@ -1693,7 +1691,7 @@ impl ForeignAdvisor {
 		}
 		if met > 7 {
 			let more = screen(cx, id).more_civs_button.id;
-			dispatch::open(cx, more, 0);
+			dispatch::show(cx, more, 0);
 		}
 	}
 
@@ -1703,7 +1701,7 @@ impl ForeignAdvisor {
 	/// its labels, colours, people, leaders' places and boxes, and its
 	/// record's block.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Advisor::construct(cx, id);
+		AdvisorChild::construct(cx, id);
 		let io = &mut screen_mut(cx, id).record.io;
 		// The DataIO's constructor leaves last_error, which a new object has
 		// zero.
@@ -1713,8 +1711,8 @@ impl ForeignAdvisor {
 		io.vtable = civ3_base::vtable!(FOREIGN_ADVISOR_DATAIO_VTABLE);
 		set_vtables(cx, id);
 		let (more, close, boxes, bar) = members(cx, id);
-		Button::construct(cx, more);
-		Button::construct(cx, close);
+		FlatButton::construct(cx, more);
+		FlatButton::construct(cx, close);
 		for one in boxes {
 			CheckBox::construct(cx, one);
 		}
@@ -1774,11 +1772,11 @@ impl ForeignAdvisor {
 		for one in boxes.into_iter().rev() {
 			CheckBox::destruct(cx, one);
 		}
-		Button::destruct(cx, close);
-		Button::destruct(cx, more);
+		FlatButton::destruct(cx, close);
+		FlatButton::destruct(cx, more);
 		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(FOREIGN_ADVISOR_DATAIO_VTABLE);
 		screen_mut(cx, id).record.io.vtable = civ3_base::vtable!(DATAIO_VTABLE);
-		Advisor::destruct(cx, id);
+		AdvisorChild::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
@@ -1979,7 +1977,7 @@ fn clear_lines(cx: &mut UiCx<'_>, id: WindowId) {
 /// change.
 struct Legend {
 	id: WindowId,
-	font: Option<civ3_engine::drawing::DrawingFontRef>,
+	font: Option<civ3_engine::drawing::FontRef>,
 }
 
 impl Legend {
@@ -1991,7 +1989,7 @@ impl Legend {
 		let surface = SurfaceAt::Form(self.id);
 		style(cx, self.id, colour);
 		let buffer = cstr::view(text).to_vec();
-		Surface::draw_text_centered_in(
+		Buffer::draw_text_centered_in(
 			cx,
 			surface,
 			self.font,
@@ -2001,18 +1999,18 @@ impl Legend {
 			0xb4,
 			buffer.len() as i32,
 		);
-		let width = Surface::text_width(cx, surface, Some(&buffer)) as i32;
+		let width = Buffer::text_width(cx, surface, Some(&buffer)) as i32;
 		let inset = (0x9b - width) / 2;
 		let gl = &mut cx.es.opengl_renderer;
-		gl.set_color(colour);
+		gl.set_line_color(colour);
 		let left = inset + 0x302;
 		let right = 0x3b6 - inset;
 		if dashed {
-			gl.stipple_on();
+			gl.set_line_dashed();
 		}
 		gl.draw_line(0x302, y + 5, left, y + 5);
 		if dashed {
-			gl.stipple_off();
+			gl.set_line_continuous();
 		}
 		gl.set_line_width(1);
 		gl.draw_line(left, y, left, y + 10);
@@ -2026,7 +2024,7 @@ impl Legend {
 		let surface = SurfaceAt::Form(self.id);
 		self.font = font_get(cx, 10, 0);
 		let buffer = label_text(cx, self.id, label::TRIANGLE);
-		Surface::draw_text_at(
+		Buffer::draw_text_at(
 			cx,
 			surface,
 			self.font,
@@ -2036,7 +2034,7 @@ impl Legend {
 			buffer.len() as i32,
 		);
 		let buffer = label_text(cx, self.id, label::TRIANGLE_RIGHT);
-		Surface::draw_text_right_width_with_font(
+		Buffer::draw_text_right_width_with_font(
 			cx,
 			surface,
 			self.font,
@@ -2051,18 +2049,18 @@ impl Legend {
 
 fn refresh_box(cx: &mut UiCx<'_>, id: WindowId, k: usize) {
 	let one = screen(cx, id).check_boxes[k].id;
-	dispatch::refresh(cx, one);
+	dispatch::redraw(cx, one);
 }
 
 fn show_box(cx: &mut UiCx<'_>, id: WindowId, k: usize) {
 	let one = screen(cx, id).check_boxes[k].id;
-	dispatch::open(cx, one, 0);
+	dispatch::show(cx, one, 0);
 	refresh_box(cx, id, k);
 }
 
 fn close_box(cx: &mut UiCx<'_>, id: WindowId, k: usize) {
 	let one = screen(cx, id).check_boxes[k].id;
-	dispatch::close(cx, one);
+	dispatch::hide(cx, one);
 }
 
 fn tab_sprite(cx: &mut UiCx<'_>, id: WindowId, sprite: SpriteRef) {
@@ -2073,7 +2071,7 @@ fn tab_sprite(cx: &mut UiCx<'_>, id: WindowId, sprite: SpriteRef) {
 fn tab_title(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	font: Option<civ3_engine::drawing::DrawingFontRef>,
+	font: Option<civ3_engine::drawing::FontRef>,
 	text: usize,
 	x: i32,
 	hover: i32,
@@ -2087,7 +2085,7 @@ fn tab_title(
 	};
 	style(cx, id, color);
 	let text = temp(cx);
-	Surface::draw_text_at(
+	Buffer::draw_text_at(
 		cx,
 		SurfaceAt::Form(id),
 		font,
@@ -2102,7 +2100,7 @@ fn tab_title(
 fn this_tab(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	font: Option<civ3_engine::drawing::DrawingFontRef>,
+	font: Option<civ3_engine::drawing::FontRef>,
 	text: usize,
 	x: i32,
 ) {
@@ -2111,7 +2109,7 @@ fn this_tab(
 	let label = label_text(cx, id, text);
 	cx.es.temp_str.append(&label);
 	let text = temp(cx);
-	Surface::draw_text_at(
+	Buffer::draw_text_at(
 		cx,
 		SurfaceAt::Form(id),
 		font,
@@ -2143,11 +2141,11 @@ fn each_unlisted(cx: &mut UiCx<'_>, id: WindowId, mut f: impl FnMut(&mut UiCx<'_
 /// The menu's civilizations: each unlisted one's formal name added as an
 /// item: their count.
 fn add_unlisted(cx: &mut UiCx<'_>, id: WindowId, menu: WindowId) -> i32 {
-	ContextMenu::create_menu(cx, menu, None);
+	PullDown::init(cx, menu, None);
 	let mut items = 0;
 	each_unlisted(cx, id, |cx, p| {
-		let name = Player::civ_formal_name(&mut cx.rules(), p);
-		ContextMenu::add_item(cx, menu, items, Some(&name), false, None);
+		let name = Leader::civ_formal_name(&mut cx.rules(), p);
+		PullDown::add_item(cx, menu, items, Some(&name), false, None);
 		items += 1;
 		false
 	});
@@ -2156,9 +2154,9 @@ fn add_unlisted(cx: &mut UiCx<'_>, id: WindowId, menu: WindowId) -> i32 {
 
 /// The menu's choice's item id, -1 for none.
 fn chosen_item(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
-	let chosen = ContextMenu::chosen(cx, menu);
+	let chosen = PullDown::selected(cx, menu);
 	if (0..0x100).contains(&chosen) {
-		cx.ui.windows.part::<ContextMenu>(menu).items[chosen as usize].id
+		cx.ui.windows.part::<PullDown>(menu).items[chosen as usize].id
 	} else {
 		-1
 	}
@@ -2173,7 +2171,7 @@ fn take_place(cx: &mut UiCx<'_>, id: WindowId, k: usize, item: i32) {
 			return false;
 		}
 		screen_mut(cx, id).record.compared[k] = p;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 		true
 	});
 }
@@ -2181,7 +2179,7 @@ fn take_place(cx: &mut UiCx<'_>, id: WindowId, k: usize, item: i32) {
 fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) {
 	if button == 0x17 {
 		if let Some(parent) = cx.ui.windows.window(id).parent {
-			dispatch::invoke_button(cx, parent, 0);
+			dispatch::on_button_clicked(cx, parent, 0);
 		}
 		return;
 	}
@@ -2209,7 +2207,7 @@ fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) 
 					alone = k as i32;
 				}
 			}
-			ContextMenu::run_at(cx, menu, 0x50, 0x7e, None);
+			PullDown::show(cx, menu, 0x50, 0x7e, None);
 			let item = chosen_item(cx, menu);
 			if alone > 0 {
 				if item > -1 {
@@ -2221,26 +2219,26 @@ fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) 
 				let popup = cx.ui.windows.make::<GamePopup>(cx.es).id;
 				GamePopup::construct(cx, popup);
 				let script = cx.ui.script_path.view().to_vec();
-				dispatch::set_script_text(cx, popup, &script, STR_MORE_CIVS, -1, None, 0, None);
-				Popup::show(cx, popup, 0, None);
+				dispatch::start_popup(cx, popup, &script, STR_MORE_CIVS, -1, None, 0, None);
+				BasePopup::exec(cx, popup, 0, None);
 				GamePopup::destruct(cx, popup);
 				cx.ui.windows.free(cx.es, popup);
 			}
 		}
 	}
-	dispatch::refresh(cx, id);
-	dispatch::present(cx, id);
+	dispatch::redraw(cx, id);
+	dispatch::update(cx, id);
 }
 
 fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId) {
 	let row = (0x122..0x136).contains(&y);
 	let pedia = cx.ui.civilopedia.id;
 	if row && (0x2df..0x327).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, true);
+		Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_AGREEMENTS, true);
 	} else if row && (0x32b..0x373).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, STR_GCON_TRADE, true);
+		Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_TRADE, true);
 	} else if row && (0x377..0x3bf).contains(&x) {
-		Civilopedia::open_entry(cx, pedia, STR_GCON_AGREEMENTS, true);
+		Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_AGREEMENTS, true);
 	} else {
 		for k in 0..8 {
 			if !in_box(&screen(cx, id).leader_boxes[k], x, y) {
@@ -2249,7 +2247,7 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 			if civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT) && k != 0 {
 				let items = add_unlisted(cx, id, menu);
 				if items > 0 {
-					ContextMenu::run_at(cx, menu, x, y, None);
+					PullDown::show(cx, menu, x, y, None);
 					let item = chosen_item(cx, menu);
 					take_place(cx, id, k, item);
 				}
@@ -2258,8 +2256,8 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 				let sp = screen_player(cx);
 				if p == sp || met(cx, sp, p) {
 					let race = player(cx, p).race;
-					let link = Civilopedia::linked_entry(cx.ui, pedia, race, 0xc);
-					Civilopedia::show_entry(cx, pedia, link, true);
+					let link = Civilopedia::entry_index(cx.ui, pedia, race, 0xc);
+					Civilopedia::view_entry(cx, pedia, link, true);
 				}
 			}
 			break;
@@ -2275,7 +2273,7 @@ pub fn foreign_advisor_kind() -> i32 {
 /// A scroll bar's tracking (slot 0xe4, of this form and of others): taken
 /// as its setting, slot 0xe8 of the same window.
 pub fn window_scroll_tracked(cx: &mut UiCx<'_>, window: WindowId, bar: u32, position: u32) -> u32 {
-	dispatch::scroll_moved(cx, window, bar as i32, position as i32)
+	dispatch::on_scrolling(cx, window, bar as i32, position as i32)
 }
 
 /// The same from its DataIO base's vtable (0x66c908, slot 0), the base at
@@ -2339,9 +2337,9 @@ mod tests {
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Box::new(InterfaceState::new(&mut es));
 		let id = ui.foreign_advisor.id;
-		let main = ui.main_screen.id;
+		let main = ui.console.id;
 		ui.windows
-			.part_mut::<crate::main_screen::MainScreen>(main)
+			.part_mut::<crate::main_screen::Console>(main)
 			.screen_player = 1;
 		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 		ForeignAdvisor::construct(cx, id);

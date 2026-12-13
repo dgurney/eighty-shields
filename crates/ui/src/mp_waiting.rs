@@ -1,5 +1,5 @@
 //! The popup that a network game shows while it waits for its players (the
-//! global `mp_wait_dialog`): "Waiting for players." or "Waiting on Player
+//! global `link_loss_window`): "Waiting for players." or "Waiting on Player
 //! #%d (%s).", with the seconds left of a minute. After half a minute it
 //! shows its button "Drop Player" where it waits on one player; at a
 //! minute, or at the button, it drops the player it waits on (or this
@@ -13,20 +13,20 @@ use civ3_engine::flc::Sprite;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::MpWaiting` (vtables mp_waiting_vtable, 0x00666e78, and its
-/// surface's mp_waiting_surface_vtable, 0x00666e60), 0xce8 bytes.
+/// `LinkLossWin` (vtables link_loss_window_vtable, 0x00666e78, and its
+/// surface's link_loss_window_surface_vtable, 0x00666e60), 0xce8 bytes.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct MpWaiting {
+pub struct LinkLossWindow {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x574
 	#[hash(skip)]
-	pub drop_button: Embedded<Button>,
+	pub drop_button: Embedded<FlatButton>,
 	/// 0xc48, the button's images
 	#[hash(skip)]
 	pub drop_sprites: [Held<Sprite>; 3],
@@ -41,7 +41,7 @@ pub struct MpWaiting {
 	pub seconds: i32,
 }
 
-impl MpWaiting {
+impl LinkLossWindow {
 	pub const SIZE: u32 = 0xce8;
 	/// The seconds it waits, and those after which it offers to drop the
 	/// player.
@@ -51,12 +51,12 @@ impl MpWaiting {
 	pub const LINE_WIDTH: i32 = 0x118;
 }
 
-impl WindowClass for MpWaiting {
-	const CLASS: ClassId = ClassId::MpWaiting;
+impl WindowClass for LinkLossWindow {
+	const CLASS: ClassId = ClassId::LinkLossWindow;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
 		Self {
-			form: Form::zeroed(windows, es),
-			drop_button: windows.make::<Button>(es),
+			form: GraphicWindow::zeroed(windows, es),
+			drop_button: windows.make::<FlatButton>(es),
 			drop_sprites: std::array::from_fn(|_| Held(es.sprites.insert(Sprite::default()))),
 			player: 0,
 			rect: UiRect::default(),

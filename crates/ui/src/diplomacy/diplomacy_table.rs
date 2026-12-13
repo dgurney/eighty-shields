@@ -3,13 +3,13 @@
 
 use civ3_base::x86::checked_div;
 use civ3_engine::regions::WindowId;
-use civ3_game::diplomacy::diplomacy::item_lasts;
+use civ3_game::diplomacy::diplomacy::is_annual_offer;
 use civ3_game::labels;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 
 use crate::diplomacy::diplomacy_form::draw_sprite;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::diplomacy_text::{
 	append_number, deals, draw_text, draw_text_centered, draw_text_right, form, has_deals,
 	items_of, line_height, offers, pixel, set_font, set_text, style, style_black, style_blue,
@@ -86,9 +86,9 @@ fn draw_acceptance(cx: &mut UiCx<'_>, id: WindowId) {
 	let surface = surface_of(id);
 	let not_accepted = |cx: &UiCx<'_>, we: bool, by: i32, of: i32| {
 		let flag = if we {
-			cx.gs.mp_object.we_have_not_accepted
+			cx.gs.mp_peer.we_have_not_accepted
 		} else {
-			cx.gs.mp_object.they_have_not_accepted
+			cx.gs.mp_peer.they_have_not_accepted
 		};
 		if is_multiplayer(cx.gs) && flag == 1 {
 			return true;
@@ -197,7 +197,7 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 				}
 				temp_clear(cx);
 				let mut text = Vec::new();
-				DiplomacyForm::deal_item_text(cx, id, &mut text, kind, sub, amount);
+				DiplomacyWindow::parse_offer_data(cx, id, &mut text, kind, sub, amount);
 				temp_append(cx, &text);
 				if ours {
 					draw_text_right(cx, surface, 0x2ce, y as i32);
@@ -207,7 +207,7 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 				y = y.wrapping_add(line_height(cx, surface) as u32);
 			}
 		}
-		if item_lasts(kind, sub) {
+		if is_annual_offer(kind, sub) {
 			lasts = true;
 		}
 	}
@@ -237,7 +237,7 @@ fn draw_duration(cx: &mut UiCx<'_>, id: WindowId, theirs_last: bool, ours_last: 
 	let text = if !(theirs_last && ours_last) {
 		labels::LASTS_TWENTY_TURNS
 	} else if form(cx, id)
-		.item(DiplomacyForm::TREATIES, 0)
+		.item(DiplomacyWindow::TREATIES, 0)
 		.is_some_and(|peace| peace.offered != 0)
 	{
 		labels::LASTS_UNTIL_WAR
@@ -255,11 +255,11 @@ fn draw_offer_heads(cx: &mut UiCx<'_>, id: WindowId) {
 	let has = |cx: &UiCx<'_>, ours: bool| offers(cx, id, ours).count != 0;
 	let other = form(cx, id).other;
 	let we = |cx: &UiCx<'_>| label_at(cx, labels::WE);
-	let leader = |cx: &mut UiCx<'_>| Player::leader_name(&mut cx.rules(), other);
+	let leader = |cx: &mut UiCx<'_>| Leader::leader_name(&mut cx.rules(), other);
 	if form(cx, id).outcome == 3 {
 		let they = |cx: &mut UiCx<'_>| {
 			if with_person(cx, id) {
-				Player::civ_formal_name(&mut cx.rules(), other)
+				Leader::civ_formal_name(&mut cx.rules(), other)
 			} else {
 				label_at(cx, labels::THEY)
 			}
@@ -304,8 +304,8 @@ fn draw_offer_heads(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The grey of a deal's item that still binds: the fewer turns, the
 /// darker. Its level is 0x8000294a's green, RGB555's: the original asks
-/// jgl's IsRGB565 (slot 0xb4) seven times, which answers 0
-/// (`civ3_jgl::graphsy::is_rgb565`).
+/// `JGLSys::screen_mask` (slot 0xb4) seven times, which answers 0
+/// (`JglSystem::screen_mask`).
 fn binding_grey(cx: &UiCx<'_>, end_turn: i32) -> u32 {
 	const LEVEL: u32 = (0x8000_294a_u32 >> 2) & 0xf8;
 	let turn = cx.gs.game.turn;
@@ -397,7 +397,7 @@ fn draw_deals(cx: &mut UiCx<'_>, id: WindowId) {
 						temp_append(cx, literals::STR_SPACE.get());
 					}
 					let mut text = Vec::new();
-					DiplomacyForm::deal_item_text(cx, id, &mut text, kind, sub, amount);
+					DiplomacyWindow::parse_offer_data(cx, id, &mut text, kind, sub, amount);
 					temp_append(cx, &text);
 					if our_side {
 						draw_text_right(cx, surface, 0x2ce, *y as i32);
@@ -434,7 +434,7 @@ fn draw_deals(cx: &mut UiCx<'_>, id: WindowId) {
 	}
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// The table (0x00519500). While the two trade: with a person the
 	/// buttons' words and who has accepted; the tabs; the offers of both
 	/// sides from their first rows shown, the one under the mouse blue (a
@@ -470,7 +470,7 @@ impl DiplomacyForm {
 			draw_deals(cx, id);
 			let (screen, other) = (cx.ui.screen_player(), form(cx, id).other);
 			if has_deals(cx, other, screen) {
-				let leader = Player::leader_name(&mut cx.rules(), other);
+				let leader = Leader::leader_name(&mut cx.rules(), other);
 				draw_head(cx, surface, false, &leader, labels::GIVES);
 			}
 			if has_deals(cx, screen, other) {

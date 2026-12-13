@@ -9,7 +9,7 @@ use civ3_engine::animation::Animation;
 use crate::engine::graphics::animation::UnitArtEffects;
 use crate::engine::graphics::unit_art::AnimationAt;
 use crate::map::tile_methods::{
-	AsBase, TileCalls, base_set_terrain_at_in, set_terrain_in, upgrade_in,
+	AsBase, TileCalls, base_change_terrain_in, convert_old_bit_data_in, set_terrain_in,
 };
 use crate::map::{Tile, TileRef};
 use crate::object_lifetimes::{
@@ -31,9 +31,9 @@ const RANDOM_START_KIND: i32 = 3;
 const EFFECT_DIRECTION: i32 = 5;
 
 const BLOCKS: [SavedRange; 4] = [
-	saved!(Tile, "rivers", "unknown_24"),
+	saved!(Tile, "rivers", "ruins"),
 	saved!(Tile, "flags", "flags"),
-	saved!(Tile, "unknown_34", "unknown_34"),
+	saved!(Tile, "volcano_state", "volcano_state"),
 	saved!(Tile, "explored", "radar_cover"),
 ];
 
@@ -48,8 +48,8 @@ fn remove_effect(cx: &mut Cx<'_>, t: TileRef) {
 /// The base's reset: its fields, the version and the terrain, its virtual
 /// calls by `c`.
 fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	// set_stage stores 0 for any value outside 2..4.
-	c.gs().tiles[t].set_stage(6);
+	// set_version stores 0 for any value outside 2..4.
+	c.gs().tiles[t].set_version(6);
 	c.gs().tiles[t].rivers = 0;
 	c.clear_flags(t, Tile::FEATURES as i32, RIVER_FEATURES, NOWHERE, NOWHERE);
 	if c.gs().tiles[t].terrain_type() == Tile::FLOOD_PLAIN {
@@ -59,20 +59,20 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 		let tile = &mut c.gs().tiles[t];
 		tile.territory = 0;
 		tile.resource = -1;
-		tile.unit = -1;
-		tile.art = 0;
+		tile.stack_index = -1;
+		tile.art_vert = 0;
 		tile.old_flags = 0;
 		tile.flags = [0; 3];
-		tile.barbarian_tribe = -1;
-		tile.city = -1;
-		tile.building = -1;
-		tile.landmass = -1;
+		tile.barbarian_camp_id = -1;
+		tile.city_index = -1;
+		tile.satellite_index = -1;
+		tile.continent = -1;
 		tile.victory_location = -1;
-		tile.unknown_24 = 0;
+		tile.ruins = 0;
 		tile.version = Tile::CURRENT_VERSION;
 	}
-	base_set_terrain_at_in(c, t, r#type);
-	c.gs().tiles[t].set_unknown_34(0);
+	base_change_terrain_in(c, t, r#type);
+	c.gs().tiles[t].set_volcano_state(0);
 	c.gs().tiles[t].shake = 0;
 }
 
@@ -155,7 +155,7 @@ impl Tile {
 			let effect = &mut cx.gs.tile_effect_arena[e];
 			effect.x = x;
 			effect.y = y;
-			effect.unknown_194 = 0;
+			effect.expires_at_ms = 0;
 			effect.random_start = random_start;
 			effect.kind = kind;
 			effect.next = None;
@@ -165,18 +165,18 @@ impl Tile {
 		let px = (x << 7) / 2;
 		let py = (y << 6) / 2;
 		let a = &mut cx.gs.tile_effect_arena[e].animation;
-		a.tile_y = y;
-		a.tile_x = x;
-		a.set_position(px, py);
-		a.set_target(px, py);
-		a.direction = EFFECT_DIRECTION;
+		a.status.tile_y = y;
+		a.status.tile_x = x;
+		a.set_current_xy(px, py);
+		a.set_requested_xy(px, py);
+		a.status.required_direction = EFFECT_DIRECTION;
 		if random_start != 0 {
-			a.kind = RANDOM_START_KIND;
+			a.status.current_animation = RANDOM_START_KIND;
 			// An effect whose art did not load has no frames, and ends the
 			// game as the original's divide of none does, where the
 			// original reads its frames through the null art.
 			let frames = a.info.map_or(0, |info| {
-				cx.es.unit_type_arts[info].frame_count(RANDOM_START_KIND)
+				cx.es.unit_type_arts[info].anim_length(RANDOM_START_KIND)
 			});
 			let r = cx.es.rand.rand() as i32;
 			if frames == 0 {
@@ -184,7 +184,7 @@ impl Tile {
 			}
 			let a = &mut cx.gs.tile_effect_arena[e].animation;
 			a.frame = r % frames;
-			a.queued_kind = 0;
+			a.status.set_required_animation(0);
 		}
 		let Some(mut last) = cx.gs.tile_effects else {
 			cx.gs.tile_effects = Some(e);
@@ -293,7 +293,7 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 		offset += GAP_BEFORE_VIEW;
 	}
 	let old_format = gs.scenario.old_format != 0;
-	upgrade_in(cx, tile, old_format);
+	convert_old_bit_data_in(cx, tile, old_format);
 	let gs = &mut *cx.gs;
 	if !gs.tiles[tile].has_valid_terrain(gs.scenario.terrain_count) {
 		gs.tiles[tile].flags[Tile::TERRAIN] = previous_terrain;
@@ -303,7 +303,7 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 	if r == 0 {
 		return 0;
 	}
-	gs.tiles[tile].unit = -1;
+	gs.tiles[tile].stack_index = -1;
 	r + offset
 }
 

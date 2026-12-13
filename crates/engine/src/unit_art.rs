@@ -7,7 +7,7 @@
 use civ3_base::{F32, Fields, Vtable};
 
 use crate::animation::UnitTypeArt;
-use crate::flc::PaletteRef;
+use crate::flc::Civ3PaletteRef;
 use crate::list_template::ListNodeRef;
 use crate::state::EngineState;
 
@@ -31,7 +31,7 @@ pub struct UnitArt {
 	pub vtable: Vtable,
 	/// 0x04, by colour scheme, which unit_art_load_palettes makes
 	#[hash(skip)]
-	pub palettes: [Option<PaletteRef>; 32],
+	pub palettes: [Option<Civ3PaletteRef>; 32],
 	/// 0x84, the seconds of the last step (UnitArt::step_animations), at
 	/// most 0.5
 	pub step: F32,

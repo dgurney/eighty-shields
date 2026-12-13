@@ -2,7 +2,7 @@
 //! dispatch them through the event sink, the interface's context.
 //! `timer_flush_messages` is the engine's.
 
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::state::UiCx;
 
@@ -23,22 +23,22 @@ fn drain(cx: &mut UiCx<'_>, step: fn(&mut UiCx<'_>) -> u32, mask: u32, traces: u
 }
 
 pub fn pump_frame(cx: &mut UiCx<'_>) -> u32 {
-	Graphsy::pump_frame(cx)
+	JglSystem::wait_task(cx)
 }
 
 pub fn pump_messages_step(cx: &mut UiCx<'_>) -> u32 {
 	trace(2);
-	Graphsy::pump_message(cx)
+	JglSystem::do_task(cx)
 }
 
 /// (0x00626860)
-pub fn pump_messages_idle(cx: &mut UiCx<'_>) {
+pub fn do_all_tasks(cx: &mut UiCx<'_>) {
 	drain(cx, pump_messages_step, 0x3f, 1);
 }
 
 pub fn cursor_update(cx: &mut UiCx<'_>) -> u32 {
 	trace(2);
-	Graphsy::pump_other(cx)
+	JglSystem::do_non_input(cx)
 }
 
 pub fn pump_messages(cx: &mut UiCx<'_>) {
@@ -47,7 +47,7 @@ pub fn pump_messages(cx: &mut UiCx<'_>) {
 
 pub fn pump_paint_step(cx: &mut UiCx<'_>) -> u32 {
 	trace(2);
-	Graphsy::pump_paint(cx)
+	JglSystem::do_draw(cx)
 }
 
 pub fn flush_paint_messages(cx: &mut UiCx<'_>) {
@@ -56,7 +56,7 @@ pub fn flush_paint_messages(cx: &mut UiCx<'_>) {
 
 pub fn pump_keyboard_step(cx: &mut UiCx<'_>) -> u32 {
 	trace(1);
-	Graphsy::pump_key(cx)
+	JglSystem::do_key(cx)
 }
 
 pub fn pump_keyboard(cx: &mut UiCx<'_>) {
@@ -65,7 +65,7 @@ pub fn pump_keyboard(cx: &mut UiCx<'_>) {
 
 pub fn pump_mouse_step(cx: &mut UiCx<'_>) -> u32 {
 	trace(1);
-	Graphsy::pump_mouse(cx)
+	JglSystem::do_mouse(cx)
 }
 
 pub fn pump_mouse(cx: &mut UiCx<'_>) {
@@ -79,14 +79,14 @@ pub fn game_prepare_screens(cx: &mut UiCx<'_>) {
 
 pub fn pump_discard_keys(cx: &mut UiCx<'_>) {
 	if cx.es.window_graphics().is_some() {
-		Graphsy::do_discard_keys(cx);
+		JglSystem::do_flush_keyboard(cx);
 	}
 }
 
 pub fn pump_discard_mouse(cx: &mut UiCx<'_>) {
 	if cx.es.window_graphics().is_some() {
-		Graphsy::do_discard_mouse(cx);
+		JglSystem::do_flush_mouse(cx);
 	}
-	cx.ui.ui_defaults.hovered_window = None;
-	cx.ui.ui_defaults.secondary_hovered_window = None;
+	cx.ui.window_system.internal_capture = None;
+	cx.ui.window_system.nc_internal_capture = None;
 }

@@ -4,18 +4,18 @@
 
 use civ3_base::literals::source::STR_MOUSEOVERLEFT;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::{Surface, SurfaceClass, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferClass, BufferOwner};
 use civ3_engine::regions::WindowId;
-use civ3_engine::ui::map::regions::region_map_at;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_engine::ui::map::regions::spot_check;
+use civ3_game::audio_policy::play_civ_sound;
 
 use crate::civilopedia::civilopedia_entry::civilopedia_first_letter;
-use crate::civilopedia::{Civilopedia, CivilopediaEntry, CivilopediaStepRef, Entry};
+use crate::civilopedia::{Civilopedia, CivilopediaStepRef, Entry, PediaItem};
 use crate::civilopedia_page::label;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::list_box::list_box_selected_id;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::popup::GamePopup;
 use crate::scroll_bar::ScrollBar;
@@ -35,10 +35,6 @@ const EFFECTS_LABEL: u32 = 0x5e4;
 const PREVIOUS_LABEL: u32 = 0x5e8;
 /// "More"
 const MORE_LABEL: u32 = 0x4a0;
-
-// The cursors: the arrow and the hand.
-const ARROW_CURSOR: i32 = 0x7f00;
-const HAND_CURSOR: i32 = 0x7f89;
 
 fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Civilopedia {
 	cx.ui.windows.part::<Civilopedia>(id)
@@ -84,8 +80,8 @@ fn unlight(cx: &mut UiCx<'_>, id: WindowId) {
 		return;
 	}
 	form_mut(cx, id).hover_letter = -1;
-	Civilopedia::draw_alphabet(cx, id);
-	Form::blit(cx, id);
+	Civilopedia::draw_nav_box(cx, id);
+	GraphicWindow::blit(cx, id);
 }
 
 /// A step of the history taken, where there is one.
@@ -96,7 +92,7 @@ fn go(cx: &mut UiCx<'_>, id: WindowId, step: Option<CivilopediaStepRef>) {
 	let pedia = form_mut(cx, id);
 	pedia.step = Some(step);
 	let entry = pedia.steps[step].entry;
-	Civilopedia::show_entry(cx, id, entry, false);
+	Civilopedia::view_entry(cx, id, entry, false);
 }
 
 /// The history's step's next and previous.
@@ -112,7 +108,11 @@ fn step_links(
 /// The window's identity: its class's vtables.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(CIVILOPEDIA_VTABLE);
-	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+	cx.ui
+		.windows
+		.part_mut::<GraphicWindow>(id)
+		.surface
+		.buffer_vtable = BufferClass {
 		vtable: civ3_base::vtable!(CIVILOPEDIA_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
@@ -132,18 +132,18 @@ impl Civilopedia {
 		let current = pedia.current;
 		if current == -1 {
 			let main = pedia.section(Civilopedia::MAIN);
-			Civilopedia::show_entry(cx, id, main, true);
+			Civilopedia::view_entry(cx, id, main, true);
 			return;
 		}
 		let kind = pedia.entry(current).entry().kind;
-		if kind == CivilopediaEntry::MAIN_SECTION {
+		if kind == PediaItem::MAIN_SECTION {
 			return;
 		}
 		let next = (current + 1..pedia.count)
 			.chain(0..=current)
 			.find(|&i| pedia.entry(i).entry().kind == kind)
 			.expect("the shown entry is of its own kind");
-		Civilopedia::show_entry(cx, id, next, true);
+		Civilopedia::view_entry(cx, id, next, true);
 	}
 
 	/// The section the shown entry is of (0x004cbf00): an entry's section's
@@ -155,13 +155,13 @@ impl Civilopedia {
 			Civilopedia::MAIN
 		} else {
 			match pedia.entry(pedia.current).entry().kind {
-				CivilopediaEntry::RESOURCE_SECTION => Civilopedia::RESOURCES,
-				CivilopediaEntry::SECTION | CivilopediaEntry::MAIN_SECTION => Civilopedia::MAIN,
+				PediaItem::RESOURCE_SECTION => Civilopedia::RESOURCES,
+				PediaItem::SECTION | PediaItem::MAIN_SECTION => Civilopedia::MAIN,
 				kind => section_of(kind),
 			}
 		};
 		let head = pedia.section(section);
-		Civilopedia::show_entry(cx, id, head, true);
+		Civilopedia::view_entry(cx, id, head, true);
 	}
 
 	/// Slot 0x58: its own drawing. Its background (by the shown entry's
@@ -169,14 +169,14 @@ impl Civilopedia {
 	/// buttons (the arrows lit only where they lead somewhere), and the
 	/// entry's page with the button of its second page where it has a
 	/// description; "Invalid Entry" for none shown.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
-		cx.with_surface(surface, |calls, s| s.reset_links(calls));
-		let clear = match cx.ui.windows.part::<Form>(id).surface.jgl_surface {
+		cx.with_surface(surface, |calls, s| s.clear_links(calls));
+		let clear = match cx.ui.windows.part::<GraphicWindow>(id).surface.jgl_buffer {
 			Some(graphics) => cx.es.jgl_state.surfaces[graphics].clear_colour(),
 			None => 0xff,
 		};
-		Form::clear(cx, id, clear);
+		GraphicWindow::fill(cx, id, clear);
 		// The background of the entry's kind; the first for none and for a
 		// second page.
 		let pedia = form(cx, id);
@@ -194,7 +194,7 @@ impl Civilopedia {
 		draw(cx, id, background, 0, 0);
 		if let Some(title) = label(cx, TITLE_LABEL) {
 			let font = form(cx, id).fonts[0];
-			Surface::draw_text_right_with_font(
+			Buffer::draw_text_right_with_font(
 				cx,
 				surface,
 				font,
@@ -204,7 +204,7 @@ impl Civilopedia {
 				title.len() as i32,
 			);
 		}
-		Civilopedia::draw_alphabet(cx, id);
+		Civilopedia::draw_nav_box(cx, id);
 
 		let create = |cx: &mut UiCx<'_>,
 		              button: WindowId,
@@ -214,7 +214,7 @@ impl Civilopedia {
 		              y: i32,
 		              width: i32,
 		              height: i32| {
-			Button::create_button(
+			FlatButton::create_button(
 				cx,
 				button,
 				text,
@@ -229,7 +229,7 @@ impl Civilopedia {
 		};
 		// A button's pictures: normal, lit and pressed.
 		let pictures = |cx: &mut UiCx<'_>, button: WindowId, sprites: [SpriteRef; 3]| {
-			cx.ui.windows.part_mut::<Button>(button).images = sprites.map(Some);
+			cx.ui.windows.part_mut::<FlatButton>(button).images = sprites.map(Some);
 		};
 		let size = |cx: &UiCx<'_>, sprite: SpriteRef| {
 			let s = &cx.es.sprites[sprite];
@@ -249,7 +249,7 @@ impl Civilopedia {
 			h,
 		);
 		pictures(cx, close_button, close_sprites);
-		dispatch::refresh(cx, close_button);
+		dispatch::redraw(cx, close_button);
 		// The arrows among the entries, which the main section shows unlit.
 		let arrow = |cx: &mut UiCx<'_>,
 		             button: WindowId,
@@ -263,12 +263,12 @@ impl Civilopedia {
 			let pedia = form(cx, id);
 			if pedia.current == pedia.section(Civilopedia::MAIN) {
 				pictures(cx, button, [first; 3]);
-				cx.ui.windows.part_mut::<Button>(button).sound = Some(STR_MOUSEOVERLEFT);
+				cx.ui.windows.part_mut::<FlatButton>(button).sound = Some(STR_MOUSEOVERLEFT);
 			} else {
 				pictures(cx, button, sprites);
-				cx.ui.windows.part_mut::<Button>(button).sound = None;
+				cx.ui.windows.part_mut::<FlatButton>(button).sound = None;
 			}
-			dispatch::refresh(cx, button);
+			dispatch::redraw(cx, button);
 		};
 		let pedia = form(cx, id);
 		let (ups, backs, nexts) = (
@@ -318,12 +318,12 @@ impl Civilopedia {
 			create(cx, button, None, button_id, x, 0x17, 0x10, 0x18);
 			if step.is_some() {
 				pictures(cx, button, sprites);
-				cx.ui.windows.part_mut::<Button>(button).sound = Some(STR_MOUSEOVERLEFT);
+				cx.ui.windows.part_mut::<FlatButton>(button).sound = Some(STR_MOUSEOVERLEFT);
 			} else {
 				pictures(cx, button, [sprites[2]; 3]);
-				cx.ui.windows.part_mut::<Button>(button).sound = None;
+				cx.ui.windows.part_mut::<FlatButton>(button).sound = None;
 			}
-			dispatch::refresh(cx, button);
+			dispatch::redraw(cx, button);
 		};
 		let pedia = form(cx, id);
 		let (forwards, backwards) = (
@@ -353,28 +353,25 @@ impl Civilopedia {
 		let more = form(cx, id).more_button.id;
 		let current = form(cx, id).current;
 		if current == -1 {
-			dispatch::close(cx, more);
-			let bar = form(cx, id).bars[CivilopediaEntry::INVALID as usize].0;
+			dispatch::hide(cx, more);
+			let bar = form(cx, id).bars[PediaItem::INVALID as usize].0;
 			draw(cx, id, bar, 0x1a, 0x3b);
 			if let Some(text) = label(cx, INVALID_ENTRY_LABEL) {
 				let font = form(cx, id).fonts[1];
-				Surface::draw_text_at(cx, surface, font, &text, 0x33, 0x41, text.len() as i32);
+				Buffer::draw_text_at(cx, surface, font, &text, 0x33, 0x41, text.len() as i32);
 			}
 			return;
 		}
-		Entry::draw_page(cx, current);
+		Entry::display(cx, current);
 		let current = form(cx, id).current;
 		let e = form(cx, id).entry(current).entry();
 		if e.more_count <= 0 {
-			dispatch::close(cx, more);
+			dispatch::hide(cx, more);
 			return;
 		}
 		// The second page's button: a concept's and a civilization's have
 		// more text, the others a description.
-		let text_only = matches!(
-			e.kind,
-			CivilopediaEntry::CONCEPT_KIND | CivilopediaEntry::CIVILIZATION
-		);
+		let text_only = matches!(e.kind, PediaItem::CONCEPT_KIND | PediaItem::CIVILIZATION);
 		let name = match (text_only, e.shown_more != 0) {
 			(true, true) => PREVIOUS_LABEL,
 			(true, false) => MORE_LABEL,
@@ -394,13 +391,13 @@ impl Civilopedia {
 		);
 		let pictures_of = form(cx, id).more_pictures.map(|s| s.0);
 		pictures(cx, more, pictures_of);
-		dispatch::refresh(cx, more);
+		dispatch::redraw(cx, more);
 	}
 
 	/// Its alphabet drawn (0x004cc600): 26 letters, four in a row, the one
 	/// the pointer is on lit, and the shown entry's (a head's list's chosen
 	/// row's) marked.
-	pub fn draw_alphabet(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_nav_box(cx: &mut UiCx<'_>, id: WindowId) {
 		// The shown entry's letter: a head's is its list's chosen row's.
 		let current = form(cx, id).current;
 		let marked_entry = if current == -1 {
@@ -425,8 +422,8 @@ impl Civilopedia {
 		for i in 0..26 {
 			cx.es.temp_str.chars[1] = 0;
 			cx.es.temp_str.chars[0] = b'A' + i as u8;
-			// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
-			// answers 0 (SurfaceFormat in jgl's surface).
+			// RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4), which
+			// answers 0 (BufferFormat in jgl's surface).
 			let colour = if hover - i32::from(b'A') == i {
 				0x80005960
 			} else if marked.map(|letter| i32::from(letter) - i32::from(b'A')) == Some(i) {
@@ -436,11 +433,11 @@ impl Civilopedia {
 			};
 			cx.ui
 				.windows
-				.part_mut::<Form>(id)
+				.part_mut::<GraphicWindow>(id)
 				.surface
-				.set_style0(colour, !0, 2, 2);
+				.set_text_color(colour, !0, 2, 2);
 			let text = cx.es.temp_str.view().to_vec();
-			Surface::draw_text_centered_at_with_font(
+			Buffer::draw_text_centered_at_with_font(
 				cx,
 				surface,
 				font,
@@ -452,15 +449,15 @@ impl Civilopedia {
 		}
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.set_style0(0x80000000, !0, 2, 2);
+			.set_text_color(0x80000000, !0, 2, 2);
 	}
 
 	/// Slot 0x8c: a key. Escape closes it; left and right (and 4 and 6 of
 	/// the number pad) go back and forward in the history; up (and 8) goes
 	/// up. 1.
-	pub fn key_down(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		match key {
 			0x1b => Civilopedia::close_civilopedia(cx, id),
 			0x25 | 0x64 => {
@@ -505,40 +502,44 @@ impl Civilopedia {
 		let place = section.entry.place;
 		// The game's one Civilopedia, whichever this is.
 		let the = cx.ui.civilopedia.id;
-		Civilopedia::show_entry(cx, the, place, true);
+		Civilopedia::view_entry(cx, the, place, true);
 	}
 
 	/// Slot 0x6c: the pointer moved: the letter it is on lit (with a
 	/// sound), or the hand's cursor over a link of the page's text.
-	pub fn mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		let (x, y) = (a0 as i32, a1 as i32);
 		let hit = form(cx, id).hit_surface.0;
 		let pixel = cx.with_surface(SurfaceAt::Engine(hit), |calls, s| {
-			s.pixel(calls.es(), x as u32, y as u32)
+			s.get_pixel(calls.es(), x as u32, y as u32)
 		});
 		if let Some(letter) = letter_at(x, y) {
 			if letter > b'Z' as i8 {
 				unlight(cx, id);
 			} else if form(cx, id).hover_letter != letter {
 				form_mut(cx, id).hover_letter = letter;
-				Civilopedia::draw_alphabet(cx, id);
-				Form::blit(cx, id);
+				Civilopedia::draw_nav_box(cx, id);
+				GraphicWindow::blit(cx, id);
 			}
-			Window::set_cursor(cx, id, ARROW_CURSOR);
+			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 			form_mut(cx, id).hover = pixel as i32;
 			return;
 		}
 		unlight(cx, id);
 		// The link of the page's text under the pointer.
-		let link = region_map_at(&cx.ui.windows.part::<Form>(id).surface.link_spots, x, y)
-			.map_or(-1, |hit| hit.index);
+		let link = spot_check(
+			&cx.ui.windows.part::<GraphicWindow>(id).surface.link_spots,
+			x,
+			y,
+		)
+		.map_or(-1, |hit| hit.index);
 		Window::set_cursor(
 			cx,
 			id,
 			if link == -1 {
-				ARROW_CURSOR
+				Window::ARROW_CURSOR
 			} else {
-				HAND_CURSOR
+				Window::HAND_CURSOR
 			},
 		);
 		form_mut(cx, id).hover = link;
@@ -546,15 +547,15 @@ impl Civilopedia {
 
 	/// Slot 0x164: a link of the page's text followed by an entry's key
 	/// (none shown where no entry has it). 0.
-	pub fn follow_name_link(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) -> u32 {
+	pub fn on_name_link_clicked(cx: &mut UiCx<'_>, id: WindowId, key: &[u8]) -> u32 {
 		let found = form(cx, id).place_of_key(key).unwrap_or(-1);
-		Civilopedia::show_entry(cx, id, found, true);
+		Civilopedia::view_entry(cx, id, found, true);
 		0
 	}
 
 	/// Slot 0x160: a link followed by its entry's place. 0.
-	pub fn follow_number_link(cx: &mut UiCx<'_>, id: WindowId, index: i32) -> u32 {
-		Civilopedia::show_entry(cx, id, index, true);
+	pub fn on_number_link_clicked(cx: &mut UiCx<'_>, id: WindowId, index: i32) -> u32 {
+		Civilopedia::view_entry(cx, id, index, true);
 		0
 	}
 
@@ -564,7 +565,7 @@ impl Civilopedia {
 			if turns {
 				form_mut(cx, id).page_sound = 0;
 			}
-			play_sound_effect(&mut cx.rules(), effect);
+			play_civ_sound(&mut cx.rules(), effect);
 		};
 		match button_id {
 			Civilopedia::CLOSE_ID => {
@@ -580,11 +581,11 @@ impl Civilopedia {
 				let current = pedia.current;
 				if current == -1 {
 					let main = pedia.section(Civilopedia::MAIN);
-					Civilopedia::show_entry(cx, id, main, true);
+					Civilopedia::view_entry(cx, id, main, true);
 					return;
 				}
 				let kind = pedia.entry(current).entry().kind;
-				if kind == CivilopediaEntry::MAIN_SECTION {
+				if kind == PediaItem::MAIN_SECTION {
 					return;
 				}
 				let back = (0..current)
@@ -592,7 +593,7 @@ impl Civilopedia {
 					.chain((current..pedia.count).rev())
 					.find(|&i| pedia.entry(i).entry().kind == kind)
 					.expect("the shown entry is of its own kind");
-				Civilopedia::show_entry(cx, id, back, true);
+				Civilopedia::view_entry(cx, id, back, true);
 			}
 			Civilopedia::UP_ID => {
 				Civilopedia::up(cx, id);
@@ -610,21 +611,21 @@ impl Civilopedia {
 				let current = pedia.current;
 				let e = pedia.entry_mut(current).entry_mut();
 				e.shown_more = u8::from(e.shown_more == 0);
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			}
 			_ => {}
 		}
 	}
 
 	/// Slot 0xe8: a scroll bar moved: its position kept, the form redrawn.
-	pub fn scroll_moved(cx: &mut UiCx<'_>, id: WindowId, which: i32, position: i32) -> u32 {
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, which: i32, position: i32) -> u32 {
 		let pedia = form_mut(cx, id);
 		if which == 0 {
 			pedia.row = position;
 		} else {
 			pedia.column = position;
 		}
-		dispatch::refresh(cx, id)
+		dispatch::redraw(cx, id)
 	}
 
 	/// The Civilopedia closed (0x004cd590): its buttons hidden, its art and
@@ -645,7 +646,7 @@ impl Civilopedia {
 		}
 		let release = |cx: &mut UiCx<'_>, sprite: SpriteRef| {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-			lent.release(cx.es);
+			lent.close(cx.es);
 			cx.es.sprites[sprite] = lent;
 		};
 		for k in 0..3 {
@@ -688,12 +689,12 @@ impl Civilopedia {
 		let (row_bar, column_bar) = (form(cx, the).row_scroll.id, form(cx, the).column_scroll.id);
 		ScrollBar::reset_bar(cx, row_bar);
 		ScrollBar::reset_bar(cx, column_bar);
-		dispatch::end_modal(cx, id);
+		dispatch::release_modal(cx, id);
 		let current = form(cx, id).current;
 		if current != -1 {
-			Entry::leave_page(cx, current);
+			Entry::hide(cx, current);
 		}
-		Form::reset_form(cx, id);
+		GraphicWindow::close(cx, id);
 	}
 
 	/// The Civilopedia's constructor (0x004d71c0): its form, its popup, its
@@ -701,7 +702,7 @@ impl Civilopedia {
 	/// of 9), its buttons, its hit surface and its two scroll bars, then no
 	/// entries and no files read.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_vtables(cx, id);
 		let popup = form(cx, id).popup.id;
 		GamePopup::construct(cx, popup);
@@ -709,10 +710,10 @@ impl Civilopedia {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
 		for button in buttons(cx, id) {
-			Button::construct(cx, button);
+			FlatButton::construct(cx, button);
 		}
 		let hit = form(cx, id).hit_surface.0;
-		cx.es.surfaces[hit] = Surface::new(cx);
+		cx.es.surfaces[hit] = Buffer::new(cx);
 		let (row_bar, column_bar) = (form(cx, id).row_scroll.id, form(cx, id).column_scroll.id);
 		ScrollBar::construct(cx, row_bar);
 		ScrollBar::construct(cx, column_bar);
@@ -736,7 +737,7 @@ impl Civilopedia {
 		surface.destruct(cx);
 		cx.es.surfaces[hit] = surface;
 		for button in buttons(cx, id).into_iter().rev() {
-			Button::destruct(cx, button);
+			FlatButton::destruct(cx, button);
 		}
 		for sprite in sprites(cx, id).into_iter().rev() {
 			let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
@@ -745,7 +746,7 @@ impl Civilopedia {
 		}
 		let popup = form(cx, id).popup.id;
 		GamePopup::destruct(cx, popup);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// Its deleting destructor (slot 0, 0x004d77c0).

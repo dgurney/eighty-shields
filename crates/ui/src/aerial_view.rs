@@ -1,7 +1,7 @@
 //! The City View (the global aerial view, the window of class 0x00665538): a
 //! city drawn from above, which the city screen's button, the tile's menu,
 //! the cultural advisor and the domestic advisor open
-//! (`AerialView::open_on`). Its art is loaded as it opens
+//! (`CityView::goto_city`). Its art is loaded as it opens
 //! (`city::aerial_view_art`) and drawn as it paints
 //! (`city::aerial_view_draw`); its window's methods are in
 //! `city::aerial_view`.
@@ -16,17 +16,17 @@
 
 use civ3_base::Fields;
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 use civ3_game::city::CityRef;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::AerialView` (vtable aerial_view_vtable, 0x00665538; its surface's
-/// aerial_view_surface_vtable, 0x00665520), 0x2954 bytes as far as its code
+/// `CityView` (vtable city_view_vtable, 0x00665538; its surface's
+/// city_view_surface_vtable, 0x00665520), 0x2954 bytes as far as its code
 /// reads it: a form, its close button, the surface its buildings are drawn
 /// on by index for the mouse (`hit_map`), its art and its city's plan.
 ///
@@ -37,35 +37,35 @@ use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 /// them.
 #[derive(Fields, Clone, Debug)]
 #[save(none)]
-pub struct AerialView {
+pub struct CityView {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574
 	#[hash(skip)]
-	pub close_button: Embedded<Button>,
-	/// 0x0c48, the towers' storeys drawn so far (`AerialView::draw_lot`),
+	pub close_button: Embedded<FlatButton>,
+	/// 0x0c48, the towers' storeys drawn so far (`CityView::draw_building`),
 	/// each the next of its pictures: the lower's and the upper's.
 	pub low_towers_drawn: i32,
 	/// 0x0c4c
 	pub high_towers_drawn: i32,
 	/// 0x0c50, 1 where a tile in the city's radius has a river
-	/// (`AerialView::read_site`).
+	/// (`CityView::compute_city_terrain_and_water`).
 	pub near_river: i32,
 	/// 0x0c54, each building's index drawn in its pixels' colour, 255
 	/// elsewhere.
 	#[hash(skip)]
-	pub hit_map: Held<Surface>,
+	pub hit_map: Held<Buffer>,
 	/// 0x0f0c, the building under the mouse, -1 for none
 	pub hovered: i32,
 	/// 0x0f10, the one the mouse was last told of
 	pub last_hovered: i32,
 	/// 0x0f14, left, top, right, bottom
 	pub close_box: [i32; 4],
-	/// 0x0f24, the backgrounds (`AerialView::load_background`) loaded, by
+	/// 0x0f24, the backgrounds (`CityView::set_background_art`) loaded, by
 	/// terrain and layout: never read.
 	pub backgrounds_loaded: [u8; 12],
 	/// 0x0f30, the flood plain's river (`Water::flood_plain`) meets water
-	/// next to the city (`AerialView::read_site`).
+	/// next to the city (`CityView::compute_city_terrain_and_water`).
 	pub river_mouth: u8,
 	/// 0x0f31, the city cursor shown over a building
 	pub cursor_set: u8,
@@ -98,22 +98,23 @@ pub struct AerialView {
 	#[hash(skip)]
 	pub road_sprites: [Option<SpriteRef>; 18],
 	/// 0x1810, the walls', palisade's, trees' and harbour's pieces, each a
-	/// sprite of the heap or null (`AerialView::load_walls`, `load_wonders`,
-	/// `load_cultures`; their order in `city::aerial_view_draw`). The
+	/// sprite of the heap or null (`CityView::load_walls`, `load_wonders`,
+	/// `load_buildings_by_culture`; their order in `city::aerial_view_draw`). The
 	/// original's constructor makes a sprite in place at 0x1820, the fifth's
 	/// place, and its destructor releases what is left there as a sprite
-	/// (`AerialView::destruct`).
+	/// (`CityView::destruct`).
 	#[hash(skip)]
 	pub pieces: [Option<SpriteRef>; 14],
-	/// 0x1848
-	pub unknown_1848: u32,
+	/// The sprite at 0x1820 overlaps `pieces[4..14]`. Only its flags
+	/// at 0x1820 + 0x28 lie beyond the array.
+	pub overlaid_sprite_flags: u32,
 	/// 0x184c, a sprite that the constructor makes and the destructor
 	/// releases, which nothing else uses.
 	#[hash(skip)]
 	pub spare_sprite: Held<Sprite>,
 	/// 0x1878, by the terrain: the river in front of the city, the river
 	/// behind it, no river, the coast to the right, the coast behind, the
-	/// island to the left and the harbour (`AerialView::load_terrain`).
+	/// island to the left and the harbour (`CityView::load_water_art`).
 	#[hash(skip)]
 	pub terrain_sprites: [[Held<Sprite>; 7]; 4],
 	/// 0x1d48, the towers' storeys of the industrial and modern eras
@@ -144,7 +145,7 @@ pub struct AerialView {
 	/// start-up, the open and the keys that close it fill it, and nothing
 	/// else writes it.
 	pub lot_override: [i32; 13 * 17],
-	/// 0x214c, by building index: `AerialView::draw_landmark` draws a
+	/// 0x214c, by building index: `CityView::check_and_draw_full_page` draws a
 	/// building twice where it is positive, which it never is: the start-up
 	/// and the open fill it with -1, and nothing else writes it.
 	pub landmark_twice: [i32; 0xff],
@@ -160,15 +161,15 @@ pub struct AerialView {
 	/// 0x2558, the roads' grid, 14 rows of 18 corners around the lots: -1
 	/// where no road may run, 0 where none does, 1 where one does.
 	pub roads: [i32; 14 * 18],
-	/// 0x2948, 0 from `AerialView::set_city`
-	pub unknown_2948: i32,
+	/// 0x2948, 0 from `CityView::set_city`
+	pub word_after_roads: i32,
 	/// 0x294c, `Terrain`: the background's
 	pub terrain: i32,
 	/// 0x2950, `Water`: the river and the coast
 	pub water: i32,
 }
 
-impl AerialView {
+impl CityView {
 	pub const SIZE: u32 = 0x2954;
 
 	pub const ROWS: i32 = 13;
@@ -188,7 +189,7 @@ impl AerialView {
 	pub const TUNDRA: i32 = 2;
 	pub const PLAINS: i32 = 3;
 
-	// The water around the city (Water, AerialView::read_site): none; a
+	// The water around the city (Water, CityView::compute_city_terrain_and_water): none; a
 	// river in its 21 tiles; water tiles next to it, 1 or 2, 3 or 4, or
 	// more; a river, and sea within the 21 but none next to it; a river
 	// through a flood plain that the city stands in or by. One more where
@@ -206,9 +207,9 @@ impl AerialView {
 	// (Lot).
 	/// The main road's lots, of its own pictures (`road_sprites` 15 to
 	/// 17). The city's roads lead to its ends and to its other lots
-	/// (`AerialView::nearest_road`); no road joins those from above or
+	/// (`CityView::nearest_road`); no road joins those from above or
 	/// below, nor the third kind, and none an end from below
-	/// (`AerialView::draw_roads`).
+	/// (`CityView::draw_roads`).
 	pub const ROAD_PIECE: i32 = -3;
 	pub const ROAD_END: i32 = -4;
 	pub const ROAD_MAIN: i32 = -5;
@@ -222,23 +223,23 @@ impl AerialView {
 	pub const TOWER_HIGH: i32 = -9;
 	/// Its lower part.
 	pub const TOWER_LOW: i32 = -10;
-	/// What `AerialView::draw_lot` draws besides these and buildings: a
+	/// What `CityView::draw_building` draws besides these and buildings: a
 	/// house, and a building's empty plot.
 	pub const HOUSE: i32 = -1;
 	pub const EMPTY_PLOT: i32 = -11;
 }
 
-impl WindowClass for AerialView {
-	const CLASS: ClassId = ClassId::AerialView;
+impl WindowClass for CityView {
+	const CLASS: ClassId = ClassId::CityView;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let close_button = windows.make::<Button>(es);
+		let close_button = windows.make::<FlatButton>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let background = sprite();
 		let spare_sprite = sprite();
 		let terrain_sprites = std::array::from_fn(|_| std::array::from_fn(|_| sprite()));
-		let hit_map = Held(es.surfaces.insert(Surface::default()));
+		let hit_map = Held(es.surfaces.insert(Buffer::default()));
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			close_button,
 			low_towers_drawn: 0,
 			high_towers_drawn: 0,
@@ -259,7 +260,7 @@ impl WindowClass for AerialView {
 			house_shadows: [None; 12],
 			road_sprites: [None; 18],
 			pieces: [None; 14],
-			unknown_1848: 0,
+			overlaid_sprite_flags: 0,
 			spare_sprite,
 			terrain_sprites,
 			low_tower_sprites: [None; 6],
@@ -275,7 +276,7 @@ impl WindowClass for AerialView {
 			culture: 0,
 			layout: 0,
 			roads: [0; 14 * 18],
-			unknown_2948: 0,
+			word_after_roads: 0,
 			terrain: 0,
 			water: 0,
 		}

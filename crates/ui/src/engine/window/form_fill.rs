@@ -1,14 +1,12 @@
-//! A form's surface cleared or a rectangle of it filled (`Form::clear`,
-//! `Form::fill_area`), and its making at a rectangle (`Form::set_rect`). A
-//! form of flag 0x80000 inside another form instead has its surface copied
-//! into its parent's at its place, and outlined in the debug colour where
-//! one is set.
+//! GraphicWindow fills its buffer with a colour unless flag 0x80000
+//! tells it to copy the area behind it from the parent. It then passes
+//! the clear table, when present, to Buffer::map_colors.
 
-use civ3_engine::pcx::SurfaceOwner;
+use civ3_engine::pcx::BufferOwner;
 use civ3_engine::regions::{UiRect, WindowId};
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::window::WindowFrameMetrics;
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
@@ -23,10 +21,10 @@ fn drawing_parent(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 		return None;
 	}
 	let parent = w.parent?;
-	dispatch::has_drawing_surface(cx, parent).then_some(parent)
+	dispatch::is_graphic_window(cx, parent).then_some(parent)
 }
 
-impl Form {
+impl GraphicWindow {
 	pub fn fill_area(cx: &mut UiCx<'_>, id: WindowId, area: &mut UiRect, colour: u32) -> u32 {
 		let surface = SurfaceAt::Form(id);
 		let Some(parent) = drawing_parent(cx, id) else {
@@ -51,16 +49,16 @@ impl Form {
 				a.bottom as u32 - a.top as u32,
 			);
 		});
-		let debug = cx.ui.window_debug_outline;
-		if debug != 0 {
+		let table = cx.ui.window_clear_table;
+		if table != 0 {
 			cx.with_surface(surface, |calls, s| {
-				s.outline(calls.es(), debug);
+				s.map_colors(calls.es(), table);
 			});
 		}
 		0
 	}
 
-	pub fn clear(cx: &mut UiCx<'_>, id: WindowId, colour: u32) -> u32 {
+	pub fn fill(cx: &mut UiCx<'_>, id: WindowId, colour: u32) -> u32 {
 		let surface = SurfaceAt::Form(id);
 		let Some(parent) = drawing_parent(cx, id) else {
 			cx.with_surface(surface, |calls, s| s.clear(calls.es(), colour));
@@ -74,14 +72,14 @@ impl Form {
 		cx.with_surfaces(SurfaceAt::Form(parent), surface, |calls, parent, s| {
 			parent.copy_area(calls.es(), Some(s), x, y, 0, 0, width, height);
 		});
-		let debug = cx.ui.window_debug_outline;
-		if debug == 0 {
+		let table = cx.ui.window_clear_table;
+		if table == 0 {
 			return 0;
 		}
-		cx.with_surface(surface, |calls, s| s.outline(calls.es(), debug))
+		cx.with_surface(surface, |calls, s| s.map_colors(calls.es(), table))
 	}
 
-	/// The form made at `rect` (`Form::create`'s other arguments): 0x10
+	/// The form made at `rect` (`GraphicWindow::init`'s other arguments): 0x10
 	/// without one.
 	pub fn set_rect(
 		cx: &mut UiCx<'_>,
@@ -97,7 +95,7 @@ impl Form {
 			return 0x10;
 		};
 		let area = *area;
-		Form::create(
+		GraphicWindow::init(
 			cx,
 			id,
 			area.left,

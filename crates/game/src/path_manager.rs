@@ -59,7 +59,7 @@ impl OriginalLayout for Connections {
 #[derive(Fields, Clone, Default)]
 #[save(none)]
 #[hash(custom)]
-pub struct TradeNet {
+pub struct PathManager {
 	pub vtable: Vtable,
 	/// 0x04
 	pub map_width: i32,
@@ -103,7 +103,7 @@ pub struct TradeNet {
 /// that clears them on (before, they are the heap's), and the cities'
 /// connections, a row each in the dump. A search's working storage (steps,
 /// frontier, count and per_tile) is not the game's.
-impl Visit for TradeNet {
+impl Visit for PathManager {
 	fn visit(&self, h: &mut Hasher<'_>) {
 		h.fields(self);
 		// Despawn unlinks the unit before deferred deletion: at a hash in
@@ -132,7 +132,7 @@ impl Visit for TradeNet {
 	}
 }
 
-/// The path search's flags (trade_net::PathFlag).
+/// The path search's flags (path_manager::PathFlag).
 pub struct PathFlag;
 
 impl PathFlag {
@@ -156,13 +156,13 @@ impl PathFlag {
 	pub const NEW_PATH: u32 = 0x100;
 	/// Allow undefended units near feared enemies.
 	pub const NEAR_ENEMIES: u32 = 0x200;
-	/// Avoid the territory of players with threats above 0.
-	pub const LIKED_GROUND: u32 = 0x400;
+	/// Avoid entering territory whose owner has issued a border threat.
+	pub const AVOID_BORDER_THREATS: u32 = 0x400;
 	pub const AWAY_FROM_ENEMIES: u32 = 0x800;
 	/// Avoid tiles held by enemy units.
 	pub const NO_WAR_UNITS: u32 = 0x1000;
 	/// Cap the cost on unexplored tiles.
-	pub const UNKNOWN_CAPPED: u32 = 0x2000;
+	pub const CAP_UNEXPLORED_COST: u32 = 0x2000;
 	/// The terrain's cost only, ignoring unit and player rules.
 	pub const TERRAIN_ONLY: u32 = 0x8000_0000;
 }

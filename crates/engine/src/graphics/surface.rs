@@ -1,27 +1,27 @@
 //! The engine's surface, which holds one of jgl's surfaces, which the PCX
 //! decoders and most of the engine's drawing work on: its constructor,
-//! destructors and release, the making of its jgl surface, and the PCX
+//! destructors and `close`, the making of its jgl surface, and the PCX
 //! reader, through which the game loads most of its art: the file mapped
 //! whole and decoded into the surface, with the palette that the reader's
 //! flags pick.
 //!
 //! Making a surface and ending it reset its link and drop-down tables
-//! (`RegionMap`), whose timers' resets flush the posted timer ticks through
+//! (`Spot`), whose timers' resets flush the posted timer ticks through
 //! the event sink, so those take the sink.
 
 use civ3_base::FixedString;
-use civ3_jgl::graphsy::Graphsy;
+use civ3_jgl::graphsy::JglSystem;
 
 use crate::files::MappedFile;
-use crate::flc::{Palette, PaletteList, PaletteRef};
-use crate::pcx::{JglSurface, SURFACE_HOLDER, Surface, SurfaceClass, SurfaceOwner};
-use crate::regions::RegionMap;
+use crate::flc::{Civ3Palette, Civ3PaletteRef, PaletteList};
+use crate::pcx::{Buffer, BufferClass, BufferOwner, JglBuffer, SURFACE_HOLDER};
+use crate::regions::Spot;
 use crate::state::EngineState;
 
-/// What the constructor and release write to the fields after `jgl_flags`,
+/// What the constructor and `close` write to the fields after `jgl_flags`,
 /// but for the first font and those that only the constructor clears, which
 /// the code writes itself.
-fn reset_fields(s: &mut Surface, markup: u32) {
+fn reset_fields(s: &mut Buffer, markup: u32) {
 	s.draw_text_hook = None;
 	s.paragraph_hook = None;
 	s.indent = 0;
@@ -53,7 +53,7 @@ fn reset_fields(s: &mut Surface, markup: u32) {
 
 /// The flags that init makes the jgl surface with: its own, or the
 /// surface's, or 1 if neither is given.
-fn jgl_flags(s: &mut Surface, flags: u32) -> u32 {
+fn jgl_flags(s: &mut Buffer, flags: u32) -> u32 {
 	if flags != 0 {
 		s.jgl_flags = flags;
 	} else if s.jgl_flags == 0 {
@@ -73,22 +73,22 @@ fn has_extension(name: &[u8], length: u32) -> bool {
 
 /// A palette that a surface owned deleted: its destructor, then its place in
 /// the arena.
-pub(crate) fn delete_palette(es: &mut EngineState, palette: PaletteRef) {
-	Palette::destruct(es, palette);
+pub(crate) fn delete_palette(es: &mut EngineState, palette: Civ3PaletteRef) {
+	Civ3Palette::destruct(es, palette);
 	es.palettes.remove(palette);
 }
 
-impl Surface {
+impl Buffer {
 	/// The constructor: the base's (its class's vtable, the standalone
 	/// surface's), the two tables', and the fields cleared, the default font
 	/// the first.
-	pub fn new(owner: &mut dyn SurfaceOwner) -> Self {
+	pub fn new(owner: &mut dyn BufferOwner) -> Self {
 		let graphics = owner.es().jgl;
-		let link_spots = RegionMap::new(graphics, owner);
-		let dropdown_spots = RegionMap::new(graphics, owner);
+		let link_spots = Spot::new(graphics, owner);
+		let dropdown_spots = Spot::new(graphics, owner);
 		let mut s = Self {
-			surface_vtable: SurfaceClass {
-				vtable: civ3_base::vtable!(SURFACE_VTABLE),
+			buffer_vtable: BufferClass {
+				vtable: civ3_base::vtable!(BUFFER_VTABLE),
 				owner_window: None,
 			},
 			link_spots,
@@ -96,7 +96,7 @@ impl Surface {
 			..Self::default()
 		};
 		let es = owner.es();
-		s.jgl_surface = None;
+		s.jgl_buffer = None;
 		for i in 0..0x28 {
 			s.link_names[i] = None;
 			s.link_targets[i] = -2;
@@ -113,41 +113,41 @@ impl Surface {
 	/// The scalar deleting destructor used for a form's owned background
 	/// (slot 3): the destructor; the block it frees is the surface's place,
 	/// its owner's.
-	pub fn delete_owned(&mut self, owner: &mut dyn SurfaceOwner) {
+	pub fn delete_owned(&mut self, owner: &mut dyn BufferOwner) {
 		self.destruct(owner);
 	}
 
 	/// The destructor: its class the standalone surface's again, which has
-	/// no owner window; `release_surface`, then the tables' destructors, last
+	/// no owner window; `close`, then the tables' destructors, last
 	/// member first.
-	pub fn destruct(&mut self, owner: &mut dyn SurfaceOwner) {
-		self.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(SURFACE_VTABLE),
+	pub fn destruct(&mut self, owner: &mut dyn BufferOwner) {
+		self.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(BUFFER_VTABLE),
 			owner_window: None,
 		};
-		self.release_surface(owner.es());
+		self.close(owner.es());
 		let graphics = owner.es().jgl;
 		self.dropdown_spots.destruct(graphics, owner);
 		self.link_spots.destruct(graphics, owner);
 	}
 
 	/// The jgl surface destroyed through jgl's object (whose destructor
-	/// clears `jgl_surface`), the own palette deleted unless Surface::create
+	/// clears `jgl_buffer`), the own palette deleted unless Buffer::resize
 	/// is making a jgl surface, the links' names freed, and the fields
 	/// cleared, but for `jgl_flags`, the tables' and those only the
 	/// constructor clears. Returns the -1 that the original's fields take.
-	pub fn release_surface(&mut self, es: &mut EngineState) -> u32 {
-		if let Some(graphics) = self.jgl_surface {
+	pub fn close(&mut self, es: &mut EngineState) -> u32 {
+		if let Some(graphics) = self.jgl_buffer {
 			// graphsy's delete slot (0x8c): the jgl surface's scalar deleting
-			// destructor, whose clearing of `jgl_surface` through its holder
+			// destructor, whose clearing of `jgl_buffer` through its holder
 			// is the line after. One that graphsy's release deleted is gone,
 			// as its destructor cleared the original's pointer to it.
 			if es.jgl_state.surfaces.contains(graphics) {
-				JglSurface::delete(&mut es.jgl_state, graphics, None);
+				JglBuffer::delete(&mut es.jgl_state, graphics, None);
 			}
-			self.jgl_surface = None;
+			self.jgl_buffer = None;
 		}
-		if es.surface_creating == 0
+		if es.buffer_resizing == 0
 			&& let Some(palette) = self.own_palette
 		{
 			delete_palette(es, palette);
@@ -171,19 +171,20 @@ impl Surface {
 	/// surface's error, the surface released again.
 	pub fn init(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		width: u32,
 		height: u32,
 		bits: u32,
 		flags: u32,
 		kind: u32,
 	) -> u32 {
-		self.release_surface(owner.es());
+		self.close(owner.es());
 		let flags = jgl_flags(self, flags);
 		let es = owner.es();
-		self.jgl_surface = Graphsy::make_surface(&mut es.jgl_state, Some(SURFACE_HOLDER), flags);
-		let graphics = self.jgl_surface.expect("graphsy makes the surface");
-		let made = JglSurface::create(
+		self.jgl_buffer =
+			JglSystem::get_buffer_data(&mut es.jgl_state, Some(SURFACE_HOLDER), flags);
+		let graphics = self.jgl_buffer.expect("graphsy makes the surface");
+		let made = JglBuffer::init(
 			&mut es.jgl_state,
 			graphics,
 			width,
@@ -192,38 +193,36 @@ impl Surface {
 			self.jgl_flags,
 		);
 		if made != 0 {
-			self.release_surface(owner.es());
+			self.close(owner.es());
 			return made;
 		}
-		self.reset_links(owner);
+		self.clear_links(owner);
 		self.reset_dropdowns(owner);
 		let es = owner.es();
 		self.set_font(es, es.default_font, None, None, None);
 		self.kind = kind;
-		Surface::OK
+		Buffer::OK
 	}
 
-	/// Slot 1, create(width, height, bits): a jgl surface of the size and
-	/// bits, made by init with the surface's kind, or by its owner window's
-	/// resize, if its class has one, as a surface of flags 1.
-	/// `surface_creating` is set meanwhile. Returns init's or the resize's
-	/// result.
-	pub fn create(
+	/// Slot 1 (resize_buffer) uses the owning window's resize when
+	/// present. Otherwise it calls init with the current buffer kind.
+	/// The resizing flag keeps close from deleting the owned palette.
+	pub fn resize(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		width: u32,
 		height: u32,
 		bits: u32,
 	) -> u32 {
-		owner.es().surface_creating = 1;
-		let r = match self.surface_vtable.owner_window {
+		owner.es().buffer_resizing = 1;
+		let r = match self.buffer_vtable.owner_window {
 			Some(window) => owner.resize(window, self, width as i32, height as i32, 1, bits),
 			None => {
 				let kind = self.kind;
 				self.init(owner, width, height, bits, 0, kind)
 			}
 		};
-		owner.es().surface_creating = 0;
+		owner.es().buffer_resizing = 0;
 		r
 	}
 
@@ -231,17 +230,17 @@ impl Surface {
 	/// (".pcx" added if its name has no dot) mapped and decoded into the
 	/// surface, which the decoder makes of the image's size, with the
 	/// file's colours `first` to `first + count - 1` loaded into the
-	/// palette: with Surface::own_palette_mode the surface's own (made once,
-	/// and no palette may be given), with Surface::from_list a new one of the
+	/// palette: with Buffer::own_palette_mode the surface's own (made once,
+	/// and no palette may be given), with Buffer::from_list a new one of the
 	/// engine's palette list (the own one deleted), otherwise `given`. With
 	/// either mode the jgl surface then takes the palette. Returns 3 with a
 	/// palette given in own mode, 6 if the file cannot be mapped, or the
 	/// decoder's result.
-	pub fn read_pcx(
+	pub fn load_pcx(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		path: &[u8],
-		given: Option<PaletteRef>,
+		given: Option<Civ3PaletteRef>,
 		first: u32,
 		count: u32,
 		flags: u32,
@@ -251,21 +250,21 @@ impl Surface {
 		let r = 'read: {
 			let mut palette = given;
 			let es = owner.es();
-			if flags & Surface::OWN_PALETTE_MODE != 0 {
+			if flags & Buffer::OWN_PALETTE_MODE != 0 {
 				if given.is_some() {
-					break 'read Surface::BAD_ARGUMENT;
+					break 'read Buffer::BAD_ARGUMENT;
 				}
 				let own = match self.own_palette {
 					Some(own) => own,
 					None => {
-						let own = es.palettes.insert(Palette::new());
+						let own = es.palettes.insert(Civ3Palette::new());
 						self.own_palette = Some(own);
 						own
 					}
 				};
 				palette = Some(own);
-				Palette::make_palette(es, own);
-			} else if flags & Surface::FROM_LIST != 0 {
+				Civ3Palette::init(es, own);
+			} else if flags & Buffer::FROM_LIST != 0 {
 				if let Some(own) = self.own_palette {
 					delete_palette(es, own);
 					self.own_palette = None;
@@ -277,8 +276,8 @@ impl Surface {
 					.made
 					.expect("the palette list's add makes a palette");
 				palette = Some(made);
-				Palette::make_palette(es, made);
-				es.pcx_list_palette = Some(made);
+				Civ3Palette::init(es, made);
+				es.buffer_last_public_palette = Some(made);
 			}
 			// strcat(name, path) of an empty name, and ".pcx" after it
 			// without a dot. The path is a file's, of at most MAX_PATH bytes
@@ -290,18 +289,18 @@ impl Surface {
 				name.append(civ3_base::literals::source::STR_PCX);
 			}
 			let Some(view) = mapped.open(&mut es.search_paths, name.view()) else {
-				break 'read Surface::NOT_FOUND;
+				break 'read Buffer::NOT_FOUND;
 			};
 			// The view is the file whole: GetFileSize's.
 			let size = view.len() as u32;
-			let decoded = self.decode_pcx(owner, view, size, palette, first, count);
+			let decoded = self.load_pcx_bytes(owner, view, size, palette, first, count);
 			let es = owner.es();
-			if decoded == 0 && flags & (Surface::OWN_PALETTE_MODE | Surface::FROM_LIST) != 0 {
+			if decoded == 0 && flags & (Buffer::OWN_PALETTE_MODE | Buffer::FROM_LIST) != 0 {
 				let graphics = self
-					.jgl_surface
+					.jgl_buffer
 					.expect("a decoded surface has its jgl surface");
 				let colours = es.palettes[palette.expect("a mode's palette")].jgl_palette;
-				JglSurface::set_palette(&mut es.jgl_state, graphics, colours);
+				JglBuffer::set_current_palette(&mut es.jgl_state, graphics, colours);
 			}
 			decoded
 		};
@@ -311,7 +310,7 @@ impl Surface {
 
 	/// The surface's width: its jgl surface's, or 0 without one.
 	pub fn pixel_width(&self, es: &EngineState) -> u32 {
-		match self.jgl_surface {
+		match self.jgl_buffer {
 			Some(graphics) => es.jgl_state.surfaces[graphics].width(),
 			None => 0,
 		}
@@ -320,8 +319,8 @@ impl Surface {
 	/// Its jgl surface's 16-bit pixels, locked (bits16, a tail call): their
 	/// byte offset, or none for a surface without a jgl surface.
 	pub fn bits16(&mut self, es: &mut EngineState) -> Option<civ3_jgl::surface::PixelAt> {
-		let graphics = self.jgl_surface?;
-		es.jgl_state.surfaces[graphics].bits16()
+		let graphics = self.jgl_buffer?;
+		es.jgl_state.surfaces[graphics].get_data_16()
 	}
 }
 

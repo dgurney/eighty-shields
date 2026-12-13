@@ -8,10 +8,10 @@ use crate::biq::building::Building;
 use crate::city::city_queries::building_entry;
 use crate::city::{City, CityRef};
 use crate::interface::{Popup, PopupKind};
-use crate::map::Map;
+use crate::map::Civ3World;
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::player_names::leader_title;
-use crate::player::{Culture, Player};
+use crate::player::{Culture, Leader};
 use crate::source_literals::FLOAT_0_51;
 use crate::state::{Cx, GameState, player, scenario};
 
@@ -23,7 +23,7 @@ const CATASTROPHIC: i32 = 4;
 
 fn points(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
 	let owner = i32::from(gs.cities[city].owner);
-	Culture::building_points(gs, owner, b, city)
+	Culture::adjusted_building_culture_value(gs, owner, b, city)
 }
 
 fn earns(gs: &mut GameState, city: CityRef, b: i32) -> bool {
@@ -47,7 +47,7 @@ fn add_income(gs: &mut GameState, city: CityRef) {
 
 impl City {
 	/// The culture its buildings earn it a turn.
-	pub fn recompute_culture_income(gs: &mut GameState, city: CityRef) {
+	pub fn recompute_culture(gs: &mut GameState, city: CityRef) {
 		add_income(gs, city);
 	}
 
@@ -57,7 +57,7 @@ impl City {
 	///
 	/// A city without its buildings' entries gathers none in them, where
 	/// the original writes through their null.
-	pub fn update_culture(cx: &mut Cx<'_>, city: CityRef) {
+	pub fn culture_upkeep(cx: &mut Cx<'_>, city: CityRef) {
 		let gs = &mut *cx.gs;
 		add_income(gs, city);
 		let owner = i32::from(gs.cities[city].owner);
@@ -88,7 +88,7 @@ impl City {
 		let c = &mut gs.cities[city];
 		let own = usize::from(c.owner);
 		c.culture[own] = (c.culture[own] + c.culture_income).max(0);
-		City::recompute_cultural_level(cx, city, false, false, false);
+		City::recompute_borders(cx, city, false, false, false);
 	}
 
 	/// Its cultural level from its owner's culture in it (0x004b0c60): the
@@ -97,7 +97,7 @@ impl City {
 	/// them, its citizens put to work anew below the third level, and the
 	/// screen's player told (the popup the first time) of a level its city
 	/// gained or lost.
-	pub fn recompute_cultural_level(
+	pub fn recompute_borders(
 		cx: &mut Cx<'_>,
 		city: CityRef,
 		force: bool,
@@ -110,7 +110,7 @@ impl City {
 	}
 }
 
-/// The body of recompute_cultural_level, with its game popup.
+/// The body of recompute_borders, with its game popup.
 fn cultural_level(
 	cx: &mut Cx<'_>,
 	popup: &mut Popup,
@@ -140,11 +140,11 @@ fn cultural_level(
 	let x = i32::from(cx.gs.cities[city].x);
 	let y = i32::from(cx.gs.cities[city].y);
 	if !keep_borders {
-		Map::recompute_borders(cx);
+		Civ3World::do_city_territory(cx);
 		cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 	}
 	if old <= 2 && level <= 2 {
-		City::assign_citizens(cx.gs, city, true);
+		City::ai_employ_citizens(cx.gs, city, true);
 	}
 	let screen = cx.ui.screen_player();
 	let owner = i32::from(cx.gs.cities[city].owner);
@@ -155,13 +155,13 @@ fn cultural_level(
 				cx.ui.map_message(cx.gs, cx.es, x, y, STR_CULTURE_BORDER, 1);
 			} else {
 				let government = player(cx.gs, owner as u32).government;
-				let gender = Player::leader_gender(cx.gs, owner);
+				let gender = Leader::leader_gender(cx.gs, owner);
 				let title = leader_title(cx, government, gender).to_vec();
 				text_param_string(cx.es, 0, &title, -1, -1);
 				let name = cx.gs.cities[city].name.view().to_vec();
 				text_param_string(cx.es, 1, &name, -1, -1);
 				let networked = if is_multiplayer(cx.gs) {
-					Popup::NOT_NOW
+					Popup::NONBLOCKING
 				} else {
 					0
 				};
@@ -198,7 +198,7 @@ impl Culture {
 	/// catastrophic corruption; else its cities' income of the turn, never
 	/// below none, added to the total, never below none, and the total's
 	/// level.
-	pub fn add_turn(gs: &mut GameState, player: i32) {
+	pub fn culture_upkeep(gs: &mut GameState, player: i32) {
 		let p = gs.players[player as u32 as usize].culture.owner;
 		let gov = crate::state::player(gs, p as u32).government;
 		if scenario::government(gs, gov).corruption == CATASTROPHIC {

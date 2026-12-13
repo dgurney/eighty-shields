@@ -3,14 +3,14 @@
 //! art's folder (art\city view\) into the view's sprites.
 
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::{GameState, player};
 
-use crate::aerial_view::AerialView;
+use crate::aerial_view::CityView;
 use crate::aerial_view_parts::{owner_era, view_lot};
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 pub mod source_literals {
@@ -148,26 +148,26 @@ const AERIAL_VIEW_BACKGROUND_PATHS: [&[u8]; 12] = [
 ];
 
 /// The PCX reader's flags of the view's reads: the surface's own palette.
-const OWN_PALETTE: u32 = Surface::OWN_PALETTE_MODE;
+const OWN_PALETTE: u32 = Buffer::OWN_PALETTE_MODE;
 
 /// The work of one loader: the surface of its frame, constructed as the
 /// loader starts and destroyed as it ends (`end`), on the view `id`.
 struct Loader {
 	id: WindowId,
-	surface: Surface,
+	surface: Buffer,
 }
 
 impl Loader {
 	fn new(cx: &mut UiCx<'_>, id: WindowId) -> Self {
 		Self {
 			id,
-			surface: Surface::new(cx),
+			surface: Buffer::new(cx),
 		}
 	}
 
 	/// The surface released, at its loader's end, before its destructor.
 	fn finish(&mut self, cx: &mut UiCx<'_>) {
-		self.surface.release_surface(cx.es);
+		self.surface.close(cx.es);
 	}
 
 	/// The surface's destructor, where the loader's frame ends.
@@ -182,7 +182,7 @@ impl Loader {
 	fn read(&mut self, cx: &mut UiCx<'_>, name: &[u8], fatal: bool) -> bool {
 		let file = Scenario::resolve(&mut cx.rules(), name, fatal).to_vec();
 		self.surface
-			.read_pcx(cx, &file, None, 0, 0x100, OWN_PALETTE)
+			.load_pcx(cx, &file, None, 0, 0x100, OWN_PALETTE)
 			== 0
 	}
 
@@ -197,7 +197,7 @@ impl Loader {
 	) {
 		let sprite = sprite.expect("a sprite of the City View's art");
 		let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-		s.copy_surface(cx.es, Some(&mut self.surface), x, y, w, h, 1, 1);
+		s.extract_private_palette(cx.es, Some(&mut self.surface), x, y, w, h, 1, 1);
 		cx.es.sprites[sprite] = s;
 	}
 
@@ -212,14 +212,14 @@ impl Loader {
 	) {
 		let sprite = sprite.expect("a sprite of the City View's art");
 		let mut s = std::mem::take(&mut cx.es.sprites[sprite]);
-		s.from_surface(cx.es, Some(&self.surface), x, y, w, h, 1, 1);
+		s.extract(cx.es, Some(&self.surface), x, y, w, h, 1, 1);
 		cx.es.sprites[sprite] = s;
 	}
 
 	/// The whole picture (its jgl surface's height asked first, then its
 	/// width; none without one).
 	fn copy_whole(&mut self, cx: &mut UiCx<'_>, sprite: Option<SpriteRef>) {
-		let (w, h) = match self.surface.jgl_surface {
+		let (w, h) = match self.surface.jgl_buffer {
 			Some(jgl) => {
 				let s = &cx.es.jgl_state.surfaces[jgl];
 				(s.width() as i32, s.height() as i32)
@@ -235,12 +235,12 @@ fn build(folder: &[u8], name: &[u8]) -> Vec<u8> {
 	[folder, name].concat()
 }
 
-fn view<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a AerialView {
-	cx.ui.windows.part::<AerialView>(id)
+fn view<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a CityView {
+	cx.ui.windows.part::<CityView>(id)
 }
 
-fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AerialView {
-	cx.ui.windows.part_mut::<AerialView>(id)
+fn view_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut CityView {
+	cx.ui.windows.part_mut::<CityView>(id)
 }
 
 /// A sprite made in a block of the heap: an entry of the engine's sprites.
@@ -287,21 +287,18 @@ enum Into {
 	Shadows,
 }
 
-fn building_slot(view: &AerialView, into: Into, b: i32) -> Option<SpriteRef> {
+fn building_slot(view: &CityView, into: Into, b: i32) -> Option<SpriteRef> {
 	match into {
 		Into::Pictures => view.building_sprites[b as usize],
 		Into::Shadows => view.building_shadows[b as usize],
 	}
 }
 
-/// Building `b` claims `art` (`AerialView::claim_art`, as the original
+/// Building `b` claims `art` (`CityView::claim_art`, as the original
 /// inlines it here).
 fn claim(cx: &mut UiCx<'_>, id: WindowId, b: i32, art: i32) -> bool {
 	let gs: &GameState = cx.gs;
-	cx.ui
-		.windows
-		.part_mut::<AerialView>(id)
-		.claim_art(gs, b, art)
+	cx.ui.windows.part_mut::<CityView>(id).claim_art(gs, b, art)
 }
 
 /// Each cell's art claimed by its building, and its picture cut into the
@@ -382,13 +379,13 @@ fn single(
 	}
 }
 
-/// The cultures' folder suffixes (`Civilization::culture_group`: American,
+/// The cultures' folder suffixes (`GameRace::culture_group`: American,
 /// European, Roman, Middle Eastern, Far Eastern).
 const CULTURE_NAMES: [&[u8]; 5] = [b"AMR", b"EUR", b"ROM", b"MEA", b"FEA"];
 
 /// The towers' storeys of the industrial and modern eras, by the plan's
 /// size (counted again for each, as the original does).
-fn low_towers(view: &AerialView) -> i32 {
+fn low_towers(view: &CityView) -> i32 {
 	let (era, layout) = (view.era, view.layout);
 	if era == 2 {
 		return match layout {
@@ -407,7 +404,7 @@ fn low_towers(view: &AerialView) -> i32 {
 	0
 }
 
-fn high_towers(view: &AerialView) -> i32 {
+fn high_towers(view: &CityView) -> i32 {
 	if view.era < 3 {
 		return 0;
 	}
@@ -418,15 +415,15 @@ fn high_towers(view: &AerialView) -> i32 {
 	}
 }
 
-impl AerialView {
+impl CityView {
 	/// The terrain's river, coast and harbour by its water (0x00407c30):
 	/// none inland; each of the terrain's folder's pictures that its water
 	/// takes read (where the scenario resolves it, or the game ends) and
 	/// copied whole into the terrain's sprite.
-	pub fn load_terrain(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn load_water_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut l = Loader::new(cx, id);
 		let water = view(cx, id).water;
-		if water <= AerialView::INLAND {
+		if water <= CityView::INLAND {
 			l.end(cx);
 			return;
 		}
@@ -448,12 +445,12 @@ impl AerialView {
 			let file = build(&folder, name);
 			let resolved = Scenario::resolve(&mut cx.rules(), &file, true).to_vec();
 			l.surface
-				.read_pcx(cx, &resolved, None, 0, 0x100, OWN_PALETTE);
+				.load_pcx(cx, &resolved, None, 0, 0x100, OWN_PALETTE);
 			let part = view(cx, id).terrain_sprites[terrain as usize][k].0;
 			l.copy_whole(cx, Some(part));
 		};
-		let flood_plain = water == AerialView::FLOOD_PLAIN
-			|| water == AerialView::FLOOD_PLAIN + AerialView::WATER_TRADE;
+		let flood_plain = water == CityView::FLOOD_PLAIN
+			|| water == CityView::FLOOD_PLAIN + CityView::WATER_TRADE;
 		load(
 			cx,
 			&mut l,
@@ -464,9 +461,9 @@ impl AerialView {
 			},
 			RIVER_FRONT,
 		);
-		if water == AerialView::BY_RIVER || water == AerialView::RIVER_AND_SEA {
+		if water == CityView::BY_RIVER || water == CityView::RIVER_AND_SEA {
 			load(cx, &mut l, b"RiverBack.pcx", RIVER_BACK);
-			if water == AerialView::RIVER_AND_SEA {
+			if water == CityView::RIVER_AND_SEA {
 				load(cx, &mut l, b"IslandLeft.pcx", ISLAND_LEFT);
 			}
 		} else {
@@ -489,10 +486,10 @@ impl AerialView {
 	/// The background of the terrain and the plan's size read into its
 	/// sprite (0x00408600; none for a terrain other than the four), and the
 	/// roads' grid made anew from the plan unless `keep_roads`.
-	pub fn load_background(cx: &mut UiCx<'_>, id: WindowId, keep_roads: bool) {
+	pub fn set_background_art(cx: &mut UiCx<'_>, id: WindowId, keep_roads: bool) {
 		// Two surfaces of its frame; the second is only made and released.
 		let mut l = Loader::new(cx, id);
-		let mut unused = Surface::new(cx);
+		let mut unused = Buffer::new(cx);
 		let layout = view(cx, id).layout;
 		// The pictures by terrain, from plains' back to grassland's, each of
 		// the three sizes, and their loaded flags by terrain and size.
@@ -516,13 +513,13 @@ impl AerialView {
 			// closed.
 			view_mut(cx, id).roads = [-1; 14 * 18];
 			let corner = |row: i32, column: i32| (row * 18 + column) as usize;
-			for row in 0..AerialView::ROWS {
-				for column in 0..AerialView::COLUMNS {
+			for row in 0..CityView::ROWS {
+				for column in 0..CityView::COLUMNS {
 					let what = view_lot(cx.ui, view(cx, id), row, column);
-					if what != AerialView::HOUSES
-						&& what != AerialView::PARK
-						&& what != AerialView::TOWER_LOW
-						&& what != AerialView::TOWER_HIGH
+					if what != CityView::HOUSES
+						&& what != CityView::PARK
+						&& what != CityView::TOWER_LOW
+						&& what != CityView::TOWER_HIGH
 					{
 						continue;
 					}
@@ -543,10 +540,10 @@ impl AerialView {
 					}
 				}
 			}
-			for row in 0..AerialView::ROWS {
-				for column in 0..AerialView::COLUMNS {
+			for row in 0..CityView::ROWS {
+				for column in 0..CityView::COLUMNS {
 					let what = view_lot(cx.ui, view(cx, id), row, column);
-					if what != AerialView::ROAD_MAIN && what != AerialView::ROAD_END {
+					if what != CityView::ROAD_MAIN && what != CityView::ROAD_END {
 						continue;
 					}
 					let turns = row & 1 == 0 || (column - 1) & 1 == 0;
@@ -556,8 +553,8 @@ impl AerialView {
 				}
 			}
 		}
-		l.surface.release_surface(cx.es);
-		unused.release_surface(cx.es);
+		l.surface.close(cx.es);
+		unused.close(cx.es);
 		unused.destruct(cx);
 		l.end(cx);
 	}
@@ -631,14 +628,14 @@ impl AerialView {
 		}
 		// Every building's picture made anew (the old ones are kept nowhere),
 		// and no art taken.
-		for k in 0..AerialView::ART_SLOTS as usize {
+		for k in 0..CityView::ART_SLOTS as usize {
 			let sprite = new_sprite(cx);
 			let shadow = new_sprite(cx);
 			let v = view_mut(cx, id);
 			v.building_sprites[k] = sprite;
 			v.building_shadows[k] = shadow;
 			v.art_taken[k] = 0;
-			v.art_of[k] = AerialView::NO_ART;
+			v.art_of[k] = CityView::NO_ART;
 		}
 		for k in 0..12 {
 			ensure!(cx, id, house_sprites[k]);
@@ -890,18 +887,18 @@ impl AerialView {
 				cut_plots(cx, &mut l, true);
 			}
 		}
-		AerialView::load_harbor_towers(cx, id);
-		AerialView::load_walls(cx, id);
-		AerialView::load_wonders(cx, id);
+		CityView::load_buildings_based_on_terrain(cx, id);
+		CityView::load_walls(cx, id);
+		CityView::load_wonders(cx, id);
 		if view(cx, id).culture > -1 {
-			AerialView::load_cultures(cx, id);
+			CityView::load_buildings_by_culture(cx, id);
 		}
 		l.finish(cx);
 		l.end(cx);
 	}
 }
 
-/// A building of a picture of its own (claimed as `AerialView::claim_art`,
+/// A building of a picture of its own (claimed as `CityView::claim_art`,
 /// which the original inlines here): its picture and its shadow, whole,
 /// into the building's slots.
 fn whole_single(cx: &mut UiCx<'_>, l: &mut Loader, art: i32, name: &[u8], shadow: &[u8]) {
@@ -919,7 +916,7 @@ fn whole_single(cx: &mut UiCx<'_>, l: &mut Loader, art: i32, name: &[u8], shadow
 	}
 }
 
-/// The walls' pieces, whole, by their place among `AerialView::pieces`.
+/// The walls' pieces, whole, by their place among `CityView::pieces`.
 fn whole_piece(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], k: usize) {
 	if l.read(cx, name, false) {
 		let sprite = view(cx, l.id).pieces[k];
@@ -935,7 +932,7 @@ fn owner_palace_stage(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 	cx.gs.palaces[owner].stage()
 }
 
-impl AerialView {
+impl CityView {
 	/// The walls' art (0x0040e830): the offshore platform's, the
 	/// lighthouse's and the SDI's pictures, the walls' and palisade's left
 	/// shadows, the walls' shadow without the coastal fortress or with it,
@@ -989,7 +986,7 @@ impl AerialView {
 	/// The harbour's and the towers' art (0x0040efb0): the harbour of the
 	/// era where it is claimed, and the towers' storeys of the city's
 	/// variants in the industrial and modern eras.
-	pub fn load_harbor_towers(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn load_buildings_based_on_terrain(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut l = Loader::new(cx, id);
 		// The era's tag of the pictures' names.
 		const TAGS: [&[u8]; 4] = [b"ANC", b"REN", b"IND", b"MOD"];
@@ -1015,8 +1012,8 @@ impl AerialView {
 				}
 			}
 		}
-		// The towers, the city's variants of them (`City::variants` for the
-		// lower storeys, `variants_too` for the upper) in the sheet's
+		// The towers, the city's variants of them (`City::low_tower_variants` for the
+		// lower storeys, `high_tower_variants` for the upper) in the sheet's
 		// columns, as many as the plan has. The
 		// upper storeys' pictures count their columns in the tag's own four
 		// bytes (0x0040f5b5 to 0x0040f64d), so that their shadows' name after
@@ -1053,10 +1050,10 @@ impl AerialView {
 				let v = view(cx, id);
 				let c = &cx.gs.cities[city];
 				let (variant, sprite) = match storeys {
-					Storeys::LowPictures => (c.variants[k], v.low_tower_sprites[k]),
-					Storeys::LowShadows => (c.variants[k], v.low_tower_shadows[k]),
-					Storeys::HighPictures => (c.variants_too[k], v.high_tower_sprites[k]),
-					Storeys::HighShadows => (c.variants_too[k], v.high_tower_shadows[k]),
+					Storeys::LowPictures => (c.low_tower_variants[k], v.low_tower_sprites[k]),
+					Storeys::LowShadows => (c.low_tower_variants[k], v.low_tower_shadows[k]),
+					Storeys::HighPictures => (c.high_tower_variants[k], v.high_tower_sprites[k]),
+					Storeys::HighShadows => (c.high_tower_variants[k], v.high_tower_shadows[k]),
 				};
 				let x = variant * 0x4c + 1;
 				if k == 0 {
@@ -1221,7 +1218,7 @@ impl AerialView {
 				let screen = cx
 					.ui
 					.windows
-					.part::<MainScreen>(cx.ui.main_screen.id)
+					.part::<Console>(cx.ui.console.id)
 					.screen_player;
 				let industrial = player(cx.gs, screen as u32).era < 3;
 				let name = [
@@ -1286,7 +1283,7 @@ impl AerialView {
 	/// The culture's art (0x0040cfd0): its column of the cultures' sheets,
 	/// the palace's by its owner's palace's stage, the fourth sheets', and
 	/// its walls' pieces 5 to 13.
-	pub fn load_cultures(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn load_buildings_by_culture(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut l = Loader::new(cx, id);
 		let culture = view(cx, id).culture;
 		// Whether it is one of the five that have names. Its caller passes any
@@ -1427,7 +1424,7 @@ impl AerialView {
 				Cut::FirstCopied,
 			);
 		}
-		// The culture's walls: their pieces 5 to 13 (`AerialView::pieces`).
+		// The culture's walls: their pieces 5 to 13 (`CityView::pieces`).
 		if named {
 			let folder = [
 				b"art\\city view\\City Walls\\Wall".as_slice(),

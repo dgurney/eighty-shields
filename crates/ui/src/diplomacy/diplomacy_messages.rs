@@ -9,14 +9,14 @@ use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::flc::ByteAt;
 use civ3_engine::regions::WindowId;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::scenario::Scenario;
 use civ3_game::state::scenario;
 
-use crate::advisors::WordAt;
+use crate::advisors::AdvisorMessageAt;
 use crate::advisors::advisors::{advisor_say_script, advisor_say_skipping};
 use crate::diplomacy::diplomacy_form::city_name;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::diplomacy_text::{form, form_mut, offers};
 use crate::engine::graphics::snippets::process_text_snippet;
 use crate::popup::game_popup_slots::script_line_condition;
@@ -38,7 +38,7 @@ pub(crate) struct TradeAnswer {
 	pub third: i32,
 }
 
-/// The AI's answer to the offers on the table (Player::consider_trade's
+/// The AI's answer to the offers on the table (Leader::ai_consider_offer's
 /// slot 0x94, as the screen asks it: no random adjustment, by its
 /// attitude). The table's two lists are lent to it.
 pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
@@ -49,7 +49,7 @@ pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
 	let mut ours = std::mem::take(&mut f.our_offers[at]);
 	let mut theirs = std::mem::take(&mut f.their_offers[at]);
 	let (mut shortfall, mut lasting_shortfall, mut third) = (0, 0, 0);
-	let answer = Player::consider_trade(
+	let answer = Leader::ai_consider_offer(
 		&mut cx.rules(),
 		other,
 		&mut ours,
@@ -73,7 +73,7 @@ pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
 	}
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// The words of a section of Text\diplomacy.txt in temp_str. The
 	/// section's lines: those of its head (#civ, #power, #mood and #random,
 	/// script_line_condition's 1 to 4) say how its lines group, by the
@@ -124,8 +124,8 @@ impl DiplomacyForm {
 			// The player's power [guess: a rank] against the other's: one
 			// above, one below, or otherwise (but further above, which adds
 			// none).
-			let mine = cx.gs.players[me as usize].unknown_24;
-			let theirs = cx.gs.players[other as usize].unknown_24;
+			let mine = cx.gs.players[me as usize].power_rank;
+			let theirs = cx.gs.players[other as usize].power_rank;
 			if mine > theirs {
 				if mine == theirs + 1 {
 					skip = skip.wrapping_add(moods.wrapping_mul(count));
@@ -137,7 +137,7 @@ impl DiplomacyForm {
 			}
 		}
 		if by_mood {
-			let mood = Player::mood_toward(cx.gs, other, me, false);
+			let mood = Leader::ai_anger_at_level(cx.gs, other, me, false);
 			if mood == 4 {
 				skip = skip.wrapping_add(2u32.wrapping_mul(count));
 			} else if mood != 0 {
@@ -150,11 +150,11 @@ impl DiplomacyForm {
 		}
 		cx.es.temp_str.chars[0] = 0;
 		// The snippet's text is the line the reader read last, where the
-		// preferences' value points (prefs_value, the line's start).
+		// preferences' value points (prefs_line_cursor, the line's start).
 		let ByteAt(at) = cx
 			.es
-			.prefs_value
-			.expect("the start-up's statics point prefs_value into the reader's line");
+			.prefs_line_cursor
+			.expect("the start-up's statics point prefs_line_cursor into the reader's line");
 		let line = cstr::view(
 			&cx.es
 				.text_reader
@@ -182,7 +182,7 @@ impl DiplomacyForm {
 	/// the other's leader, the offers of a side or a city where the words
 	/// take one as their parameter, and their section of
 	/// Text\diplomacy.txt, read as the AI's are.
-	pub fn print_message(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
+	pub fn user_comment(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
 		// The name of the script's section, made where the original's frame
 		// has it.
 		let mut section = FixedString::<0x100>::new();
@@ -195,12 +195,12 @@ impl DiplomacyForm {
 		// to it.
 		let leader = |cx: &mut UiCx<'_>| {
 			let other = form(cx, id).other;
-			let text = Player::leader_name(&mut cx.rules(), other);
+			let text = Leader::leader_name(&mut cx.rules(), other);
 			param(cx, &text);
 		};
 		let offers_param = |cx: &mut UiCx<'_>, ours: bool| {
 			let list = offers(cx, id, ours).clone();
-			DiplomacyForm::param_offers(cx, id, 0, &list, false);
+			DiplomacyWindow::parse_deal(cx, id, 0, &list, false);
 		};
 		match message {
 			0x35 => name("USERACCEPT"),
@@ -264,7 +264,7 @@ impl DiplomacyForm {
 			}
 			_ => {}
 		}
-		DiplomacyForm::print_section(cx, id, &section);
+		DiplomacyWindow::print_section(cx, id, &section);
 	}
 
 	/// The foreign advisor's word on the trade (0x00517b70): emptied, then
@@ -272,9 +272,9 @@ impl DiplomacyForm {
 	/// section of that answer (accepted, or rejected weakly, neutrally or
 	/// strongly), or for any other answer the total rejection's lines with
 	/// script_line_skip. The words then stay their longer time, from now.
-	pub fn ai_answer(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.advisor_words.trade_word.chars[0] = 0;
-		let into = WordAt::Trade;
+	pub fn advisor_assess_deal(cx: &mut UiCx<'_>, id: WindowId) {
+		cx.ui.advisor_ai.diplo_message.chars[0] = 0;
+		let into = AdvisorMessageAt::Diplomacy;
 		let section = match consider_trade(cx, id).answer {
 			0x24 => Some(STR_ADVICE_DEAL_ACCEPT),
 			0x25 => Some(STR_ADVICE_DEAL_WEAK_REJECT),
@@ -284,7 +284,7 @@ impl DiplomacyForm {
 		};
 		match section {
 			Some(section) => {
-				// The script's line parse position and AdvisorsForm::evaluate's
+				// The script's line parse position and AdvisorWindow::evaluate's
 				// two results, where the original's frame has them.
 				let (mut line_at, mut other_at, mut value_at) = (Vec::new(), 0, 0);
 				advisor_say_script(
@@ -307,11 +307,10 @@ impl DiplomacyForm {
 	/// times its attitude toward the player, within 20 and 80, then by what
 	/// it makes of the offers on the table (20 more for those it accepts,
 	/// none, 10 or 20 less by how far it is from that), within 0 and 100.
-	pub fn ai_mood(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn calculate_head(cx: &mut UiCx<'_>, id: WindowId) {
 		let me = cx.ui.screen_player();
 		let other = form(cx, id).other;
-		let mut mood =
-			(0x32 - 3 * Player::attitude_toward(cx.gs, other, me, false)).clamp(0x14, 0x50);
+		let mut mood = (0x32 - 3 * Leader::ai_anger_at(cx.gs, other, me, false)).clamp(0x14, 0x50);
 		// The AI's answer to the trade, as a message: its acceptance, or one
 		// of its four rejections.
 		match consider_trade(cx, id).answer {
@@ -321,6 +320,6 @@ impl DiplomacyForm {
 			_ => mood -= 0xa,
 		}
 		mood = mood.clamp(0, 100);
-		form_mut(cx, id).leader.set_mood(mood);
+		form_mut(cx, id).leader.set_happy_percent(mood);
 	}
 }

@@ -79,10 +79,10 @@ fn set_defaults(cx: &mut UiCx<'_>, id: WindowId) {
 	part.selected = 0;
 	part.hovered_row = -1;
 	part.top_margin = 0;
-	part.unknown_40 = 0;
+	part.bottom_margin = 0;
 	part.margin = live.margin as i32;
 	part.gap = image.gap as i32;
-	part.unknown_4c = -1;
+	part.fixed_row_height = -1;
 	part.text_indent = live.text_indent;
 	part.column_count = image.column_count as i32;
 	part.most_column_rows = image.most_column_rows as i32;
@@ -94,7 +94,7 @@ fn set_defaults(cx: &mut UiCx<'_>, id: WindowId) {
 	part.row_height = 0;
 	part.background = image.background;
 	part.frame_colors = live.frame_colors;
-	part.unknown_b8 = live.unknown_b8 as i32;
+	part.frame_width = live.frame_width as i32;
 	part.focus_color = live.focus_color;
 	part.fonts = live.fonts;
 	part.text_colors = image.colors;
@@ -222,7 +222,7 @@ pub fn choice_list_add(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>, row
 	};
 	let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 	rows.name = Some(text.to_vec());
-	rows.unknown_20 = civ3_engine::timer::Word::Integer(0);
+	rows.pending_metadata = civ3_engine::timer::Word::Integer(0);
 	rows.tag = 1;
 	rows.add(cx.es, row_id);
 	0

@@ -3,7 +3,7 @@
 
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::{STR_COLON_SPACE, STR_COMMA_SPACE, STR_ELLIPSIS};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
 
@@ -18,14 +18,14 @@ use crate::mp::mp_lobby::lobby;
 use crate::mp::{
 	draw_sprite, label, line_height, set_font, set_style, set_temp, temp, temp_append, text_width,
 };
-use crate::mp_lobby::MpLobby;
+use crate::mp_lobby::NetLobbyWindow;
 use crate::scroll_bar::ScrollBar;
 use crate::source_literals::STR_COMMA;
 use crate::state::UiCx;
 
 const STR_PLAYERS_OF: &[u8] = b"%d / %d";
 
-// RGB555's colours (jgl's IsRGB565 is always false).
+// RGB555's colours (`JGLSys::screen_mask` is always false).
 const BLACK: u32 = 0x80000000;
 const HOVER: u32 = 0x80005960;
 const PLAIN: u32 = 0x80007ff9;
@@ -58,13 +58,13 @@ fn fit_with_dots(cx: &mut UiCx<'_>, id: WindowId, most: i32) {
 /// temp_str drawn in the rectangle (a copy of it).
 fn temp_in_rect(cx: &mut UiCx<'_>, id: WindowId, mut rect: UiRect) {
 	let text = temp(cx);
-	Surface::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
+	Buffer::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
 }
 
 /// temp_str drawn from (x, y).
 fn temp_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let text = temp(cx);
-	Surface::draw_text(
+	Buffer::draw_text(
 		cx,
 		SurfaceAt::Form(id),
 		&text,
@@ -74,21 +74,21 @@ fn temp_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	);
 }
 
-impl MpLobby {
+impl NetLobbyWindow {
 	/// The lobby drawn (slot 0x58): the background, its texts, the games
 	/// and the chat.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = lobby(cx, id).background;
 		draw_sprite(cx, background.0, id, 0, 0);
-		MpLobby::draw_texts(cx, id);
-		MpLobby::draw_games(cx, id);
-		MpLobby::draw_chat(cx, id);
+		NetLobbyWindow::draw_standard(cx, id);
+		NetLobbyWindow::draw_games(cx, id);
+		NetLobbyWindow::draw_chat(cx, id);
 	}
 
 	/// Its texts and buttons (0x0047f560): the title, the nick, the
 	/// columns' headings with the sort's arrow, the buttons' labels, the
 	/// filters' summary.
-	pub fn draw_texts(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_standard(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		set_style(cx, id, BLACK);
 		set_font(cx, id, 0x18);
@@ -96,7 +96,7 @@ impl MpLobby {
 		set_temp(cx, 0x118);
 		text_spread(cx.es.temp_str.data_mut(), 0x20, 2);
 		let text = temp(cx);
-		Surface::draw_text_centered(cx, surface, &text, 0, 0x19, 0x400, text.len() as i32);
+		Buffer::draw_text_centered(cx, surface, &text, 0, 0x19, 0x400, text.len() as i32);
 		if lobby(cx, id).location == 1 {
 			set_font(cx, id, 0xe);
 			let (hovered, password) = {
@@ -104,7 +104,7 @@ impl MpLobby {
 				(l.hovered, l.password)
 			};
 			let check = cx.ui.check_box_sprites;
-			let sprite = if hovered == MpLobby::PASSWORD_SPOT {
+			let sprite = if hovered == NetLobbyWindow::PASSWORD_SPOT {
 				check[1]
 			} else if password != 0 {
 				check[2]
@@ -116,7 +116,7 @@ impl MpLobby {
 			temp_at(cx, id, 0x2c, 0x4a);
 			let text = temp(cx);
 			let w = text_width(cx, id, &text);
-			lobby(cx, id).spots[MpLobby::PASSWORD_SPOT as usize] = UiRect {
+			lobby(cx, id).spots[NetLobbyWindow::PASSWORD_SPOT as usize] = UiRect {
 				left: 0x1a,
 				top: 0x48,
 				right: w + 0x46,
@@ -125,7 +125,7 @@ impl MpLobby {
 		}
 		set_font(cx, id, 0x10);
 		for column in 0..6 {
-			let spot_k = MpLobby::SORT_NAME + column;
+			let spot_k = NetLobbyWindow::SORT_NAME + column;
 			let hovered = lobby(cx, id).hovered;
 			set_style(cx, id, if hovered == spot_k { HOVER } else { BLACK });
 			set_temp(cx, HEADINGS[column as usize]);
@@ -157,7 +157,7 @@ impl MpLobby {
 		set_style(
 			cx,
 			id,
-			if hovered == MpLobby::NICK_SPOT {
+			if hovered == NetLobbyWindow::NICK_SPOT {
 				HOVER
 			} else {
 				BLACK
@@ -166,7 +166,7 @@ impl MpLobby {
 		let nick = lobby(cx, id).nick;
 		cx.es.temp_str.assign(nick.view());
 		fit_with_dots(cx, id, 0xb4);
-		let spot = lobby(cx, id).spots[MpLobby::NICK_SPOT as usize];
+		let spot = lobby(cx, id).spots[NetLobbyWindow::NICK_SPOT as usize];
 		temp_in_rect(cx, id, spot);
 		// Host, Join, Refresh/Cancel Refresh, Location, LAN/Internet,
 		// Filters.
@@ -246,7 +246,7 @@ impl MpLobby {
 		add(cx, rules & 1 != 0, comma_space, 0x194);
 		add(cx, rules & 0x40 != 0, comma_space, 0x19c);
 		let text = temp(cx);
-		Surface::draw_wrapped_at(cx, surface, Some(&text), 0x19, 0x177, 0xb4);
+		Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x19, 0x177, 0xb4);
 	}
 
 	/// The chat drawn (0x00480b80), from its last line up.
@@ -254,14 +254,14 @@ impl MpLobby {
 		let surface = SurfaceAt::Form(id);
 		let kept = surface_clip(cx, surface).unwrap_or_default();
 		let field = lobby(cx, id).chat_field.id;
-		dispatch::refresh(cx, field);
+		dispatch::redraw(cx, field);
 		let f2 = font_get(cx, 0x10, 2);
 		let f1 = font_get(cx, 0x10, 1);
 		let f0 = font_get(cx, 0x10, 0);
 		let es = &*cx.es;
 		cx.ui
 			.windows
-			.part_mut::<crate::engine::form::Form>(id)
+			.part_mut::<crate::engine::form::GraphicWindow>(id)
 			.surface
 			.set_font(es, f0, f1, f2, None);
 		set_style(cx, id, CHAT_COLOUR);
@@ -290,7 +290,7 @@ impl MpLobby {
 		if lines == -1 {
 			let t = text(cx, line);
 			let y = 0x2c0 - line_height(cx, id);
-			let bottom = Surface::draw_wrapped_at(cx, surface, Some(&t), 0x2a, y, 0x3aa) as i32;
+			let bottom = Buffer::draw_wrapped_at(cx, surface, Some(&t), 0x2a, y, 0x3aa) as i32;
 			if bottom > 0x2c0 {
 				let lh = line_height(cx, id);
 				let n = (lh - 0x2c0 + bottom) / line_height(cx, id);
@@ -304,7 +304,7 @@ impl MpLobby {
 		} else {
 			let t = text(cx, line);
 			let y = 0x2c0 - line_height(cx, id) * lines;
-			Surface::draw_wrapped_at(cx, surface, Some(&t), 0x2a, y, 0x3aa);
+			Buffer::draw_wrapped_at(cx, surface, Some(&t), 0x2a, y, 0x3aa);
 		}
 		let mut y = 0x2c0 - line_height(cx, id) * lobby(cx, id).chat_lines[line as usize];
 		if y > 0x266 {
@@ -316,7 +316,7 @@ impl MpLobby {
 				}
 				let t = text(cx, line);
 				let at = y - line_height(cx, id) * n;
-				Surface::draw_wrapped_at(cx, surface, Some(&t), 0x2a, at, 0x3aa);
+				Buffer::draw_wrapped_at(cx, surface, Some(&t), 0x2a, at, 0x3aa);
 				y -= line_height(cx, id) * lobby(cx, id).chat_lines[line as usize];
 				if y < 0x267 {
 					break;
@@ -332,7 +332,7 @@ impl MpLobby {
 		set_font(cx, id, 0xe);
 		set_style(cx, id, GAMES_COLOUR);
 		let (mut shown, mut row) = (0, 0);
-		for k in 0..MpLobby::GAMES_MAX as i32 {
+		for k in 0..NetLobbyWindow::GAMES_MAX as i32 {
 			let (empty, scrolled) = {
 				let l = lobby(cx, id);
 				(l.games[k as usize].name.is_empty(), l.games_scrolled)
@@ -340,8 +340,8 @@ impl MpLobby {
 			if empty {
 				continue;
 			}
-			if scrolled <= shown && shown < scrolled + MpLobby::ROWS {
-				MpLobby::draw_game(cx, id, k, row, shown);
+			if scrolled <= shown && shown < scrolled + NetLobbyWindow::ROWS {
+				NetLobbyWindow::draw_game(cx, id, k, row, shown);
 				row += 1;
 			}
 			shown += 1;
@@ -351,13 +351,13 @@ impl MpLobby {
 			let l = lobby(cx, id);
 			(l.games_scroll.id, l.games_scrolled)
 		};
-		if shown > MpLobby::ROWS {
-			ScrollBar::set_range(cx, bar, 0, shown - MpLobby::ROWS);
+		if shown > NetLobbyWindow::ROWS {
+			ScrollBar::set_range(cx, bar, 0, shown - NetLobbyWindow::ROWS);
 			ScrollBar::set_position(cx, bar, scrolled);
-			dispatch::open(cx, bar, 0);
+			dispatch::show(cx, bar, 0);
 			return;
 		}
-		dispatch::close(cx, bar);
+		dispatch::hide(cx, bar);
 	}
 
 	/// A game's row (0x00480ff0): the game of index `game` in row `row`, of
@@ -366,14 +366,17 @@ impl MpLobby {
 	/// shown, not the slot (0x00480ff8).
 	pub fn draw_game(cx: &mut UiCx<'_>, id: WindowId, game: i32, row: i32, shown: i32) {
 		let g = lobby(cx, id).games[game as usize];
-		let y = row * MpLobby::ROW_HEIGHT;
+		let y = row * NetLobbyWindow::ROW_HEIGHT;
 		if lobby(cx, id).selected == shown {
 			let bar = lobby(cx, id).bar;
 			cx.engine(|calls, ui| {
 				calls.with_sprite(bar.0, |calls, s| {
-					let dest = &ui.windows.part::<crate::engine::form::Form>(id).surface;
-					s.draw_tinted(
-						civ3_engine::pcx::SurfaceOwner::es(calls),
+					let dest = &ui
+						.windows
+						.part::<crate::engine::form::GraphicWindow>(id)
+						.surface;
+					s.draw_translucent(
+						civ3_engine::pcx::BufferOwner::es(calls),
 						Some(dest),
 						0xe4,
 						(y + 0x81) as u32,
@@ -433,7 +436,7 @@ impl MpLobby {
 		cx.es.temp_str.assign(&number);
 		set_style(cx, id, BLACK);
 		let text = temp(cx);
-		Surface::draw_text_in(
+		Buffer::draw_text_in(
 			cx,
 			SurfaceAt::Form(id),
 			&text,
@@ -448,7 +451,7 @@ impl MpLobby {
 
 	/// The pointer's move (slot 0x6c): the spot or game under it, with its
 	/// tooltip.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+	pub fn handle_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let was = lobby(cx, id).hovered;
 		let spots = lobby(cx, id).spots;
 		let at = |k: i32| {
@@ -461,7 +464,11 @@ impl MpLobby {
 		let mut found = -2;
 		for k in ORDER {
 			if at(k) {
-				found = if k == MpLobby::LOCATION_LABEL { -1 } else { k };
+				found = if k == NetLobbyWindow::LOCATION_LABEL {
+					-1
+				} else {
+					k
+				};
 				break;
 			}
 		}
@@ -491,7 +498,7 @@ impl MpLobby {
 			lobby(cx, id).hovered = found;
 		} else if x > 0xec && x < 0x3c2 && y > 0x84 && y < 0x232 {
 			let k = crate::mp::mp_lobby::game_at(lobby(cx, id), y);
-			let spot = k + MpLobby::GAME_SPOT;
+			let spot = k + NetLobbyWindow::GAME_SPOT;
 			let (selected, empty) = {
 				let l = lobby(cx, id);
 				(l.selected, l.games[k as usize].name.is_empty())
@@ -518,11 +525,11 @@ impl MpLobby {
 		if hovered == was {
 			return;
 		}
-		if hovered < MpLobby::GAME_SPOT {
+		if hovered < NetLobbyWindow::GAME_SPOT {
 			lobby(cx, id).tip_shown = -1;
 			tooltip_hide(cx);
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 }
 
@@ -530,6 +537,6 @@ impl MpLobby {
 fn set_clip(cx: &mut UiCx<'_>, id: WindowId, rect: &UiRect) {
 	let rect = *rect;
 	cx.with_surface(SurfaceAt::Form(id), |calls, s| {
-		s.set_clip(civ3_engine::pcx::SurfaceOwner::es(calls), Some(&rect))
+		s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&rect))
 	});
 }

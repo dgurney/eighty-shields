@@ -12,13 +12,14 @@
 //! calls the LEAD record's two accessors (0x005e4a80 and 0x005e4a90), which
 //! only read them.
 
+use crate::biq::civilization::GameRace;
 use civ3_base::F32;
 use civ3_base::x86::{bit, divide_error};
 
-use crate::biq::leader::Leader;
+use crate::biq::leader::LeaderInfo;
 use crate::city::City;
-use crate::map::Map;
-use crate::player::Player;
+use crate::map::Civ3World;
+use crate::player::Leader;
 use crate::player::player_economy::split_treasury;
 use crate::player::player_queries::{array_at_mut, tech_mask};
 use crate::player::player_techs::{leader_at, leader_tech};
@@ -49,11 +50,8 @@ const START_FLAGS: u32 = 4;
 // before minor 1 and two more, not all 32.
 const STRATEGIES_CLEARED: usize = 20;
 // The record version that its record's write writes.
-const RECORD_VERSION: i32 = Player::CURRENT_RECORD_VERSION;
-// The trait of the civilizations that start with a scout (C3X's bit 2,
-// expansionist).
-const EXPANSIONIST: i32 = 2;
-// The free techs of a civilization (Civilization::free_tech's slots).
+const RECORD_VERSION: i32 = Leader::CURRENT_RECORD_VERSION;
+// The free techs of a civilization (GameRace::free_tech's slots).
 const FREE_TECH_COUNT: i32 = 4;
 // The deal every player starts with toward each other: its header for no
 // more turns than the present, then one item of kind 0 [guess: peace].
@@ -71,7 +69,7 @@ fn has_leaders(gs: &GameState) -> bool {
 /// Its LEAD record by its id less one; a record the scenario lacks reads as
 /// one of zeros: no civilization of its own, no start techs or units and
 /// the first era.
-fn leader(gs: &GameState, index: i32) -> Option<&Leader> {
+fn leader(gs: &GameState, index: i32) -> Option<&LeaderInfo> {
 	leader_at(gs, index)
 }
 
@@ -86,7 +84,7 @@ fn knows(gs: &GameState, player: i32, t: i32) -> bool {
 }
 
 fn give(cx: &mut Cx<'_>, player: i32, t: i32) {
-	Player::unlock_technology(cx, player, t, false, 1, false);
+	Leader::tech_achieved(cx, player, t, false, 1, false);
 }
 
 /// The unit type it starts with for `type`: the last of the types that
@@ -95,7 +93,7 @@ fn best_upgrade(gs: &GameState, player: i32, r#type: i32) -> i32 {
 	let mut best = r#type;
 	let mut next = scenario::unit_type(gs, r#type).upgrade_to;
 	while next != -1 {
-		if Player::can_build_unit(gs, player, next, false) {
+		if Leader::can_build_unit(gs, player, next, false) {
 			best = next;
 		}
 		next = scenario::unit_type(gs, next).upgrade_to;
@@ -104,7 +102,7 @@ fn best_upgrade(gs: &GameState, player: i32, r#type: i32) -> i32 {
 }
 
 fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: u32, y: u32) {
-	Player::spawn_unit(
+	Leader::spawn_unit(
 		cx,
 		player,
 		r#type,
@@ -119,8 +117,8 @@ fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: u32, y: u32) {
 }
 
 fn enter_eras(cx: &mut Cx<'_>, player: i32) {
-	while Player::advance_era(cx, player) {
-		Player::enter_new_era(cx, player, 1, 1);
+	while Leader::tech_check_for_era_advancement(cx, player) {
+		Leader::advance_era(cx, player, 1, 1);
 	}
 }
 
@@ -141,7 +139,7 @@ fn remove_holdings(cx: &mut Cx<'_>, player: i32) {
 		if let Some(u) = cx.gs.unit_list.object(i)
 			&& cx.gs.units[u].owner == id_of(cx.gs, player)
 		{
-			Unit::despawn(cx, u, 0, false, false, false, false, false, false);
+			Unit::kill(cx, u, 0, false, false, false, false, false, false);
 		}
 		i += 1;
 	}
@@ -176,22 +174,22 @@ fn reset_relations(gs: &mut GameState, player: i32, k: i32) {
 	for r in 0..19 {
 		p.relations[q][r] = 0;
 	}
-	p.unknown_b30[q] = 0;
-	p.unknown_bb0[q] = 0;
-	p.unknown_c30[q] = 0;
-	p.unknown_cb0[q] = 0;
+	p.contact_cooldown[q] = 0;
+	p.war_peace_cooldown[q] = 0;
+	p.demand_budget[q] = 0;
+	p.war_weariness_by_player[q] = 0;
 	let id = p.id;
 	p.at_war[q] = u8::from((id == 0 || k == 0) && k != id);
 	p.embassy[q] = 0;
 	p.spy[q] = 0;
-	p.unknown_d90[q] = 0;
-	p.unknown_db0[q] = 0;
-	p.unknown_e30[q] = 0;
+	p.spy_planting_failed[q] = 0;
+	p.intruder_threat[q] = 0;
+	p.gold_per_turn_paid[q] = 0;
 	p.contact[q] = 0;
 	p.treaties[q] = 0;
 	p.alliances[q] = 0;
 	p.embargoes[q] = 0;
-	p.lists[q].clear();
+	p.active_deals[q].clear();
 	p.contact_waiting[q] = 0;
 	p.contact_kind[q] = -1;
 	p.deal_waiting[q] = 0;
@@ -201,49 +199,49 @@ fn reset_relations(gs: &mut GameState, player: i32, k: i32) {
 	p.deal_no_audience[q] = 0;
 	p.deal_meeting[q] = 0;
 	p.deal_their_proposal[q] = 0;
-	p.hotseat_offers[q].clear();
-	p.lists_1ed0[q].clear();
+	p.hotseat_their_offers[q].clear();
+	p.hotseat_our_offers[q].clear();
 	p.hotseat_accepted[q] = 0;
 	if p.id != 0 && k != 0 && k != p.id {
 		// The header that 0x00500ec0 appends (a deal ending
 		// deal_header_turns from now), as diplomacy's deals have it, counting
 		// its one item.
-		let list = &mut p.lists[q];
-		list.append(
+		let list = &mut p.active_deals[q];
+		list.insert_at_end(
 			DEAL_HEADER_KIND,
 			0,
 			(turn as u32).wrapping_add(DEAL_HEADER_TURNS as u32) as i32,
 		);
 		let tail = list.tail.expect("the deal's header just appended");
 		list.nodes[tail].item[1] = 1;
-		list.append(0, 0, 0);
+		list.insert_at_end(0, 0, 0);
 	}
 }
 
-impl Player {
+impl Leader {
 	/// A player's start (0x00567c80): its arrays freed, its fields reset,
 	/// its units, cities and colonies removed, then, for a civilization
 	/// (`race` not -1), its government, techs, treasury and first units.
-	pub fn start(cx: &mut Cx<'_>, player: i32, race: i32) {
+	pub fn setup_player(cx: &mut Cx<'_>, player: i32, race: i32) {
 		let pl = player as usize;
 		let p = &mut cx.gs.players[pl];
 		p.free_arrays();
 		p.free_landmass_arrays();
 		p.allocate_landmass_arrays(0);
 		p.race = race;
-		p.unknown_24 = 0;
-		p.unknown_28 = 0;
+		p.power_rank = 0;
+		p.power = 0;
 		for k in 0..4 {
 			p.victory_points[k] = 0;
 		}
 		for k in 0..4 {
-			p.unknown_15b8[k] = 0;
+			p.victory_points_by_source[k] = 0;
 		}
 		p.capital_loss_turns = 0;
 		p.capital_taker = -1;
 		// Only the low word, as the original writes it.
 		p.army_count = 0;
-		Player::set_capital(cx, player, None);
+		Leader::move_capital_city(cx, player, None);
 		let p = &mut cx.gs.players[pl];
 		p.culture.level = 0;
 		p.culture.total = 0;
@@ -272,7 +270,7 @@ impl Player {
 			let p = &mut cx.gs.players[pl];
 			(p.gold_key, p.gold_rest) = split_treasury(cash);
 			let government = scenario::record(cx.gs.scenario.leaders.as_deref(), lead).government;
-			Player::set_government(cx, player, government);
+			Leader::set_government_type(cx, player, government);
 			let difficulty = scenario::record(cx.gs.scenario.leaders.as_deref(), lead).difficulty;
 			cx.gs.players[pl].difficulty = if difficulty == GAME_DIFFICULTY {
 				default_difficulty(cx.gs, player)
@@ -284,7 +282,7 @@ impl Player {
 			let p = &mut cx.gs.players[pl];
 			(p.gold_key, p.gold_rest) = split_treasury(cash);
 			let government = cx.gs.scenario.default_government;
-			Player::set_government(cx, player, government);
+			Leader::set_government_type(cx, player, government);
 			cx.gs.players[pl].difficulty = default_difficulty(cx.gs, player);
 		}
 
@@ -298,11 +296,11 @@ impl Player {
 		p.research_turns = 0;
 		p.future_techs = 0;
 		p.luxury_rate = 0;
-		Player::recompute_economy(cx.gs, player);
+		Leader::all_base_compute(cx.gs, player);
 		cx.gs.players[pl].science_rate = START_RATE;
-		Player::recompute_economy(cx.gs, player);
+		Leader::all_base_compute(cx.gs, player);
 		cx.gs.players[pl].tax_rate = START_RATE;
-		Player::recompute_economy(cx.gs, player);
+		Leader::all_base_compute(cx.gs, player);
 
 		remove_holdings(cx, player);
 
@@ -314,7 +312,7 @@ impl Player {
 		p.golden_age_end = -1;
 		p.flags = START_FLAGS;
 		p.score = F32::new(0.0);
-		p.unknown_50.fill(0);
+		p.barbarian_attack_reported.fill(0);
 		for k in 0..STRATEGIES_CLEARED {
 			p.units_by_strategy[k] = 0;
 			p.units_in_production[k] = 0;
@@ -330,7 +328,7 @@ impl Player {
 		p.outpost_count = 0;
 		p.tech_count = 0;
 		p.password.data_mut()[0] = 0;
-		for k in 0..Player::COUNT as i32 {
+		for k in 0..Leader::COUNT as i32 {
 			reset_relations(cx.gs, player, k);
 		}
 		let p = &mut cx.gs.players[pl];
@@ -345,7 +343,7 @@ impl Player {
 			p.custom_adjective.data_mut()[0] = 0;
 			p.custom_leader_title.data_mut()[0] = 0;
 			p.custom_gender = 0;
-			p.custom_198 = 1;
+			p.custom_leader_marker = 1;
 		}
 		// The hash of its automatic improvements emptied: each bucket's value
 		// 0 and its key -1.
@@ -360,13 +358,13 @@ impl Player {
 		}
 
 		// The rest is for a player in the game.
-		if cx.gs.game.player_bits & bit(id_of(cx.gs, player)) == 0 {
+		if cx.gs.game.active_players & bit(id_of(cx.gs, player)) == 0 {
 			return;
 		}
 		cx.gs.players[pl].free_arrays();
-		Player::allocate_arrays(cx.gs, player);
-		Player::clear_arrays(cx.gs, player);
-		Player::clear_arrays(cx.gs, player);
+		Leader::allocate_arrays(cx.gs, player);
+		Leader::clear_arrays(cx.gs, player);
+		Leader::clear_arrays(cx.gs, player);
 		let landmasses = cx.gs.scenario.map.continent_count();
 		let p = &mut cx.gs.players[pl];
 		p.free_landmass_arrays();
@@ -379,11 +377,11 @@ impl Player {
 					*at = v;
 				}
 			};
-			set(&mut p.unknown_1600, 0);
-			set(&mut p.unknown_1608, -1);
-			set(&mut p.unknown_160c, -1);
+			set(&mut p.landmass_flags, 0);
+			set(&mut p.target_city_by_landmass, -1);
+			set(&mut p.weakest_target_by_landmass, -1);
 			set(&mut p.cities_on_landmass, 0);
-			set(&mut p.unknown_1604, 0);
+			set(&mut p.exploration_flags, 0);
 		}
 		if p.id == 0 {
 			return;
@@ -431,7 +429,7 @@ impl Player {
 		let index = (map.start_locations[id as usize] as u32 & 0xffff) as i32;
 		let half = map.width >> 1;
 		if half == 0 {
-			divide_error("Player::start");
+			divide_error("Leader::setup_player");
 		}
 		let y_row = index / half;
 		let x = ((y_row & 1) as u32).wrapping_add(((index % half) as u32).wrapping_mul(2)) & 0xffff;
@@ -482,10 +480,10 @@ impl Player {
 		if flags & VICTORY_POINT_GAMES != 0
 			&& cx.gs.scenario.game_setup.auto_place_victory_locations != 0
 		{
-			Map::add_victory_location(cx.gs, x as i32, y as i32, NONE as i32);
+			Civ3World::init_victory_location(cx.gs, x as i32, y as i32, NONE as i32);
 		}
 		let race = cx.gs.players[pl].race;
-		if scenario::civilization(cx.gs, race).has_trait(EXPANSIONIST) {
+		if scenario::civilization(cx.gs, race).has_civ_bonus(GameRace::EXPANSIONIST) {
 			let scout = cx.gs.scenario.rules.scout_unit;
 			if scout >= 0 {
 				let best = best_upgrade(cx.gs, player, scout);
@@ -516,7 +514,7 @@ impl Player {
 		if id != 0 && has_leaders(cx.gs) && li < cx.gs.scenario.leader_count {
 			cx.gs.players[pl].anarchy_turns = 0;
 			let government = scenario::record(cx.gs.scenario.leaders.as_deref(), li).government;
-			Player::set_government(cx, player, government);
+			Leader::set_government_type(cx, player, government);
 		}
 	}
 }

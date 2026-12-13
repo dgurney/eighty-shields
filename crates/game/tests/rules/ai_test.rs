@@ -1,6 +1,6 @@
 //! The rule-test groups ai, ai_players, and ai_units (split by area),
-//! excluding cases that drive the real UI (`ui::city_toggle_tile` and
-//! `MainScreen::auto_trade_routes`), which run in the app's rule tests.
+//! excluding cases that drive the real UI (`city_tile_in_radius_clicked` and
+//! `Console::auto_build_trade_network`), which run in the app's rule tests.
 
 mod cities;
 mod diplomacy;
@@ -9,7 +9,7 @@ mod turns;
 mod units;
 
 use civ3_game::city::CityRef;
-use civ3_game::player::{Player, TripleList};
+use civ3_game::player::{Leader, OfferList};
 use civ3_game::state::{GameState, find_city, find_unit, scenario};
 use civ3_game::unit::UnitRef;
 
@@ -19,7 +19,7 @@ const SEED: u32 = 0x7fed_cba9;
 
 /// A deal's items as their words, `a,b,c/...`, or `none`
 /// (OfferList::terms).
-pub fn terms(offer: &TripleList) -> String {
+pub fn terms(offer: &OfferList) -> String {
 	let mut result = Vec::new();
 	let mut item = offer.head;
 	while let Some(n) = item {
@@ -38,8 +38,8 @@ pub fn terms(offer: &TripleList) -> String {
 }
 
 /// A deal's list, empty, as a frame's zeroed one.
-pub fn offer() -> TripleList {
-	TripleList::default()
+pub fn offer() -> OfferList {
+	OfferList::default()
 }
 
 pub fn named(gs: &GameState, c: CityRef, name: &str) -> bool {
@@ -105,12 +105,12 @@ pub fn spawn_port_unit(h: &mut Harness, port: CityRef, name: &str) -> Option<Uni
 	let (x, y) = city_xy(&h.gs, port);
 	let owner_id = owner(&h.gs, port);
 	let id = type_named(&h.gs, name)?;
-	Player::spawn_unit(&mut h.cx(), owner_id, id, x, y, -1, -1, 1, 0, -1)
+	Leader::spawn_unit(&mut h.cx(), owner_id, id, x, y, -1, -1, 1, 0, -1)
 }
 
 pub fn is_ai(gs: &GameState, id: i32) -> bool {
 	let game = &gs.game;
-	id > 0 && game.player_bits & (1u32 << id) != 0 && game.human_players & (1u32 << id) == 0
+	id > 0 && game.active_players & (1u32 << id) != 0 && game.human_players & (1u32 << id) == 0
 }
 
 /// The first strategy bit of a unit's type, which the dispatcher follows
@@ -142,15 +142,15 @@ pub fn world_digest(gs: &GameState) -> u32 {
 			u.r#type,
 			u.x,
 			u.y,
-			u.state,
+			u.orders,
 			u.damage,
 			u.moves_used,
 			u.container,
 			u.goto_x,
 			u.goto_y,
-			u.target_x,
-			u.target_y,
-			u.escortee,
+			u.ai_target_x,
+			u.ai_target_y,
+			u.protected_unit_id,
 			u.job,
 		] {
 			mix(v);
@@ -174,8 +174,8 @@ pub fn world_digest(gs: &GameState) -> u32 {
 			mix(v);
 		}
 	}
-	for id in 0..Player::COUNT {
-		if gs.game.player_bits & (1 << id) == 0 {
+	for id in 0..Leader::COUNT {
+		if gs.game.active_players & (1 << id) == 0 {
 			continue;
 		}
 		let p = &gs.players[id as usize];
@@ -185,7 +185,7 @@ pub fn world_digest(gs: &GameState) -> u32 {
 		mix(p.tax_rate);
 		mix(p.science_rate);
 		mix(p.luxury_rate);
-		for q in 0..Player::COUNT as usize {
+		for q in 0..Leader::COUNT as usize {
 			mix(i32::from(p.at_war[q]));
 			mix(p.treaties[q] as i32);
 		}
@@ -220,14 +220,19 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_board_here",
+		"unit_ai_join_army",
 		"0x0044d310",
 		units::test_army_boarding
 	),
-	rule_test!("ai", "unit_ai_army", "0x004557d0", units::test_army_routes),
 	rule_test!(
 		"ai",
-		"unit_rescue_captive",
+		"unit_ai_army_move",
+		"0x004557d0",
+		units::test_army_routes
+	),
+	rule_test!(
+		"ai",
+		"unit_capture_flag",
 		"0x005c0b70",
 		units::test_captive_capital
 	),
@@ -287,7 +292,7 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai",
-		"city_ai_choose_production",
+		"city_ai_base_build",
 		"0x0042c8a0",
 		cities::test_production_choice
 	),
@@ -359,37 +364,37 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai",
-		"player_landmass_has_site",
+		"leader_ai_is_city_site_on_continent",
 		"0x00449cf0",
 		sites::test_island_without_site
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_move_settler",
+		"unit_ai_settle_move",
 		"0x0045f630",
 		sites::test_first_settler
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_move_settler",
+		"unit_ai_settle_move",
 		"0x0045f630",
 		sites::test_settler_in_full_empire
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_move_settler",
+		"unit_ai_settle_move",
 		"0x0045f630",
 		units::test_settler_boarding
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_move_settler",
+		"unit_ai_settle_move",
 		"0x0045f630",
 		units::test_settler_on_site
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_naval_transport",
+		"unit_ai_naval_transport_move",
 		"0x0045a170",
 		units::test_settler_transport
 	),
@@ -407,55 +412,55 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai",
-		"player_ai_adjust_value",
+		"leader_ai_diplo_factor",
 		"0x00438470",
 		diplomacy::test_trade_markup
 	),
 	rule_test!(
 		"ai",
-		"player_ai_add_gold",
+		"leader_ai_sweeten_deal_with_gold",
 		"0x0043a5d0",
 		diplomacy::test_trade_gold_balance
 	),
 	rule_test!(
 		"ai",
-		"player_ai_offer_pact",
+		"leader_ai_create_mutual_protection_offer",
 		"0x0043d8c0",
 		diplomacy::test_pact_offer
 	),
 	rule_test!(
 		"ai",
-		"player_ai_propose_passage",
+		"leader_ai_create_right_of_passage_offer",
 		"0x0043dab0",
 		diplomacy::test_passage_offer
 	),
 	rule_test!(
 		"ai",
-		"player_ai_offer_peace",
+		"leader_ai_create_peace_treaty_offer",
 		"0x0043d160",
 		diplomacy::test_peace_offer
 	),
 	rule_test!(
 		"ai",
-		"player_ai_demand_tribute",
+		"leader_ai_create_tribute_demand",
 		"0x0043b880",
 		diplomacy::test_tribute_demands
 	),
 	rule_test!(
 		"ai",
-		"player_ai_propose_loan",
+		"leader_ai_create_loan_offer",
 		"0x0043c9b0",
 		diplomacy::test_loan_offers
 	),
 	rule_test!(
 		"ai",
-		"player_ai_propose_communications",
+		"leader_ai_create_communications_offer",
 		"0x0043ceb0",
 		diplomacy::test_contact_offers
 	),
 	rule_test!(
 		"ai",
-		"player_ai_propose_luxury",
+		"leader_ai_create_luxury_trade_offer",
 		"0x0043c700",
 		diplomacy::test_proposals
 	),
@@ -467,13 +472,13 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai",
-		"player_pay_unit_maintenance",
+		"leader_check_support",
 		"0x0055dfd0",
 		diplomacy::test_unit_maintenance
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_air_danger_at",
+		"unit_ai_enemy_interception_threat",
 		"0x0044b2a0",
 		units::test_air_risk
 	),
@@ -497,13 +502,13 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai",
-		"unit_ai_work_resource_route",
+		"unit_ai_attempt_road_rail_build",
 		"0x00454700",
 		cities::test_resource_roads
 	),
 	rule_test!(
 		"ai",
-		"city_ai_prefers_irrigation",
+		"city_ai_good_for_irrigation",
 		"0x0042b820",
 		cities::test_worker_terrain
 	),
@@ -521,7 +526,7 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai_units",
-		"unit_ai_dispatch",
+		"unit_ai_move",
 		"0x004611f0",
 		turns::test_unit_turns
 	),
@@ -563,43 +568,43 @@ pub const TESTS: &[TestEntry] = &[
 	),
 	rule_test!(
 		"ai_players",
-		"player_ai_offer_embargo",
+		"leader_ai_create_trade_embargo_offer",
 		"0x0043de10",
 		turns::test_offers_to_human
 	),
 	rule_test!(
 		"ai_players",
-		"player_ai_propose_trade",
+		"leader_ai_make_deals_with_human",
 		"0x00439a10",
 		turns::test_human_meetings
 	),
 	rule_test!(
 		"ai_players",
-		"player_ai_propose_trade",
+		"leader_ai_make_deals_with_human",
 		"0x00439a10",
 		turns::test_hotseat_proposals
 	),
 	rule_test!(
 		"ai_units",
-		"unit_ai_dispatch",
+		"unit_ai_move",
 		"0x004611f0",
 		turns::test_spawned_unit_turns
 	),
 	rule_test!(
 		"ai_units",
-		"unit_add_escorter",
+		"unit_add_protector",
 		"0x005b2cd0",
 		turns::test_escort_lists
 	),
 	rule_test!(
 		"ai_units",
-		"unit_ai_barbarian",
+		"unit_ai_barbarian_move",
 		"0x0044fae0",
 		units::test_barbarian_diagonal_attack
 	),
 	rule_test!(
 		"ai_units",
-		"unit_ai_seek_city",
+		"unit_ai_react_to_empty_city",
 		"0x0044d610",
 		turns::test_unit_searches
 	),

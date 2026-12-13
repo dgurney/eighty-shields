@@ -11,7 +11,7 @@ use crate::controls::list_box::{list_box_id_at, list_part_find_id};
 use crate::controls::list_part::{list_part_construct, list_part_destruct};
 
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::list_box::ListBoxBase;
 use crate::state::UiCx;
@@ -29,13 +29,13 @@ fn row_at(base: &ListBoxBase, x: i32, y: i32) -> i32 {
 
 /// Row `row` drawn, checked where its bit is set.
 fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
-	let checked = CheckBoxState::marked(cx, id, row as u32);
-	CheckBoxState::draw_row(cx, id, row, checked);
+	let checked = CheckBoxState::state_pos(cx, id, row as u32);
+	CheckBoxState::draw_item(cx, id, row, checked);
 }
 
 /// The box's parent made the window handling the event.
 fn set_dispatch(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.ui_defaults.handling = cx.ui.windows.window(id).parent;
+	cx.ui.window_system.event_window = cx.ui.windows.window(id).parent;
 }
 
 /// A press: the row under it toggled, the cursor moved to it
@@ -45,17 +45,17 @@ pub fn check_box_press(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	set_dispatch(cx, id);
 	let row = row_at(cx.ui.windows.part::<ListBoxBase>(id), x, y);
 	let row_id = list_box_id_at(cx, id, row);
-	CheckBoxState::toggle_id(cx, id, row_id);
+	CheckBoxState::flip_state_id(cx, id, row_id);
 	let cursor = CheckBoxState::of(&cx.ui.windows, id).cursor_row;
 	if list_box_id_at(cx, id, cursor) != row_id {
 		draw_row(cx, id, cursor);
 		let found = list_part_find_id(cx, id, row_id);
 		CheckBoxState::of_mut(&mut cx.ui.windows, id).cursor_row = found;
 	}
-	let on = CheckBoxState::marked_id(cx, id, row_id);
+	let on = CheckBoxState::state_id(cx, id, row_id);
 	let row = list_part_find_id(cx, id, row_id);
-	CheckBoxState::draw_row(cx, id, row, on);
-	Form::blit(cx, id)
+	CheckBoxState::draw_item(cx, id, row, on);
+	GraphicWindow::blit(cx, id)
 }
 
 /// A key: Space toggles the cursor's row, the arrows (and the
@@ -70,7 +70,7 @@ pub fn check_box_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 	match key {
 		0x20 => {
 			let row = CheckBoxState::of(&cx.ui.windows, id).cursor_row;
-			CheckBoxState::toggle(cx, id, row as u32);
+			CheckBoxState::flip_state_pos(cx, id, row as u32);
 		}
 		0x25 | 0x64 => {
 			let state = CheckBoxState::of_mut(&mut cx.ui.windows, id);
@@ -94,7 +94,7 @@ pub fn check_box_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 	}
 	let now = CheckBoxState::of(&cx.ui.windows, id).cursor_row;
 	draw_row(cx, id, now);
-	Form::blit(cx, id);
+	GraphicWindow::blit(cx, id);
 	1
 }
 
@@ -119,8 +119,8 @@ pub fn check_box_paint(cx: &mut UiCx<'_>, id: WindowId) -> Word {
 	let Some(parent) = cx.ui.windows.window(id).parent else {
 		return Word::Integer(0);
 	};
-	cx.ui.ui_defaults.handling = Some(parent);
-	if dispatch::draw_control_background(cx, parent) == 0 {
+	cx.ui.window_system.event_window = Some(parent);
+	if dispatch::on_dialog_back_draw(cx, parent) == 0 {
 		let surface = SurfaceAt::Form(id);
 		let height = surface_height(cx, surface);
 		let width = surface_width(cx, surface);
@@ -128,7 +128,7 @@ pub fn check_box_paint(cx: &mut UiCx<'_>, id: WindowId) -> Word {
 		let (x, y) = (base.x as u32, base.y as u32);
 		cx.with_surfaces(SurfaceAt::Form(parent), surface, |calls, from, onto| {
 			from.copy_area(
-				civ3_engine::pcx::SurfaceOwner::es(calls),
+				civ3_engine::pcx::BufferOwner::es(calls),
 				Some(onto),
 				x,
 				y,
@@ -153,7 +153,7 @@ pub fn check_box_paint(cx: &mut UiCx<'_>, id: WindowId) -> Word {
 
 /// Its focus's change: redrawn.
 pub fn check_box_refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-	dispatch::refresh(cx, id)
+	dispatch::redraw(cx, id)
 }
 
 /// The pointer's move: the pointer's sound the first time it
@@ -162,8 +162,8 @@ pub fn check_box_refresh(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 /// caller reads: where it changes nothing, the part's +0x20.
 pub fn check_box_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Word {
 	let row = row_at(cx.ui.windows.part::<ListBoxBase>(id), x, y);
-	if cx.ui.windows.part::<ListBoxBase>(id).unknown_f8 == 0 {
-		cx.ui.windows.part_mut::<ListBoxBase>(id).unknown_f8 = -1;
+	if cx.ui.windows.part::<ListBoxBase>(id).last_hovered_row == 0 {
+		cx.ui.windows.part_mut::<ListBoxBase>(id).last_hovered_row = -1;
 	}
 	let now = cx.ui.windows.part_mut::<ListBoxBase>(id);
 	if now.selected as u32 & (1u32 << (row as u32 & 31)) != 0 {
@@ -175,23 +175,23 @@ pub fn check_box_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> 
 	} else {
 		now.hovered_row = row;
 	}
-	Word::Integer(dispatch::refresh(cx, id))
+	Word::Integer(dispatch::redraw(cx, id))
 }
 
 /// The pointer gone: no row hovered, its sound again the
 /// next time it comes, the box redrawn.
 pub fn check_box_forget_hover(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 	let base = cx.ui.windows.part_mut::<ListBoxBase>(id);
-	base.unknown_f8 = 0;
+	base.last_hovered_row = 0;
 	base.hovered_row = -1;
-	dispatch::refresh(cx, id)
+	dispatch::redraw(cx, id)
 }
 
 impl CheckBox {
 	/// The constructor: its form, its list part, its state, then its
 	/// vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		list_part_construct(cx, id);
 		CheckBoxState::construct(cx, id);
 		set_class(
@@ -217,7 +217,7 @@ impl CheckBox {
 			civ3_base::vtable!(CHECK_BOX_PART_VTABLE);
 		CheckBoxState::destruct(cx, id);
 		list_part_destruct(cx, id);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 }
 

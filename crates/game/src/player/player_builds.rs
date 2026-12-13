@@ -6,9 +6,9 @@
 use civ3_base::x86::{bit, divide_error};
 
 use crate::biq::building::Building;
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityRef};
-use crate::player::Player;
+use crate::player::Leader;
 use crate::player::player_queries::{array_at, cities_of, knows};
 use crate::state::{GameState, scenario};
 
@@ -16,18 +16,10 @@ use crate::state::{GameState, scenario};
 // of accelerated production, which halves it.
 const PERSON_FACTOR: i32 = 10;
 const ACCELERATED: u32 = 0x200;
-// The game's flags of the space race and of the wonder flag 0x2000's
-// buildings [guess: victory conditions].
+// Victory conditions that enable their respective wonders.
 const SPACE_RACE: u32 = 0x2;
-const FLAG_2000_ALLOWED: u32 = 0x4;
-// A Building's flag of the improvements a city doesn't build (wealth), the
-// small wonder flags that need the player's flags 1 and 0x100 and half the
-// optimal cities; the wonder flag that the space race needs.
-const NOT_BUILT: u32 = 0x80000;
-const NEEDS_FLAG_1: u32 = 0x400;
-const NEEDS_FLAG_100: u32 = 0x800;
+const DIPLOMATIC_VICTORY: u32 = 0x4;
 const NEEDS_CITIES: u32 = 0x20;
-const WONDER_FLAG_2000: u32 = 0x2000;
 const SPACESHIP_WONDER: u32 = 0x10;
 /// A trait whose characteristic halves an improvement's cost.
 struct Halving {
@@ -63,9 +55,6 @@ const HALVINGS: [Halving; 5] = [
 const SCALE_PER_CITY: i32 = 6;
 const SCALE_LEAST: i32 = 3;
 const SCALE_MOST: i32 = 10;
-// The wonder flag that a nuclear weapon's type needs built [guess: the
-// Manhattan Project's].
-const WONDER_FLAG_100: u32 = 0x100;
 // A city's order of an improvement.
 const ORDER_IMPROVEMENT: i32 = City::IMPROVEMENT;
 
@@ -75,7 +64,7 @@ fn optimal_cities(gs: &GameState) -> i32 {
 }
 
 /// Whether it knows a tech of a record's: none, yes; the tech count, never.
-fn knows_tech(gs: &GameState, p: &Player, tech: i32) -> bool {
+fn knows_tech(gs: &GameState, p: &Leader, tech: i32) -> bool {
 	if tech == -1 {
 		return true;
 	}
@@ -86,7 +75,7 @@ fn knows_tech(gs: &GameState, p: &Player, tech: i32) -> bool {
 }
 
 fn wonder_built(gs: &GameState, b: i32) -> bool {
-	gs.game.wonder_built(b) != 0
+	gs.game.has_wonder_been_built(b) != 0
 }
 
 /// How many of a city's queued orders are of the improvement. A count past
@@ -102,7 +91,7 @@ fn queued_count(gs: &GameState, city: CityRef, b: i32) -> usize {
 }
 
 /// The cost factor, which the costs inline.
-fn factor(gs: &GameState, p: &Player, full: bool) -> i32 {
+fn factor(gs: &GameState, p: &Leader, full: bool) -> i32 {
 	let game = &gs.game;
 	let mut f = if game.human_players & bit(p.id) != 0 || full {
 		PERSON_FACTOR
@@ -115,7 +104,7 @@ fn factor(gs: &GameState, p: &Player, full: bool) -> i32 {
 	f.max(1)
 }
 
-impl Player {
+impl Leader {
 	/// What it can build and what it costs: the
 	/// cost factor of its difficulty (a person's, or `full`'s, 10), halved
 	/// under accelerated production, at least 1, which food boxes take too.
@@ -123,17 +112,18 @@ impl Player {
 		factor(gs, &gs.players[player as usize], full)
 	}
 
-	/// Neither the palace, a wonder, a small wonder, an improvement not built
-	/// nor a spaceship part. Its `this` is unread.
-	pub fn improvement_is_plain(gs: &GameState, b: i32) -> bool {
+	/// The owner's Leader::canAddShields only consults the building record.
+	/// The palace, capitalization, and spaceship parts are ineligible even
+	/// when they have neither wonder flag.
+	pub fn can_add_shields(gs: &GameState, b: i32) -> bool {
 		let r = scenario::building(gs, b);
 		if r.flags & Building::CENTER_OF_EMPIRE != 0 {
 			return false;
 		}
-		if r.characteristics & (Building::WONDER | Building::SMALL_WONDER) != 0 {
+		if !r.is_regular_improvement() {
 			return false;
 		}
-		r.flags & NOT_BUILT == 0 && r.spaceship_part == -1
+		r.flags & Building::CAPITALIZATION == 0 && r.spaceship_part == -1
 	}
 
 	/// Its cost by the factor, halved where one of the civilization's traits
@@ -142,11 +132,9 @@ impl Player {
 	pub fn improvement_cost(gs: &GameState, player: i32, b: i32, full: bool) -> i32 {
 		let p = &gs.players[player as usize];
 		let mut cost = factor(gs, p, full) * scenario::building(gs, b).cost;
-		if scenario::building(gs, b).characteristics & (Building::WONDER | Building::SMALL_WONDER)
-			== 0
-		{
+		if scenario::building(gs, b).is_regular_improvement() {
 			for h in &HALVINGS {
-				if scenario::civilization(gs, p.race).has_trait(h.r#trait as i32)
+				if scenario::civilization(gs, p.race).has_civ_bonus(h.r#trait as i32)
 					&& scenario::building(gs, b).characteristics & h.characteristic
 						== h.characteristic
 				{
@@ -159,7 +147,7 @@ impl Player {
 			let optimal = optimal_cities(gs);
 			let n = p.city_count * SCALE_PER_CITY;
 			if optimal == 0 || (n == i32::MIN && optimal == -1) {
-				divide_error("Player::improvement_cost");
+				divide_error("Leader::improvement_cost");
 			}
 			cost *= (n / optimal).clamp(SCALE_LEAST, SCALE_MOST);
 		}
@@ -179,14 +167,9 @@ impl Player {
 		gs.unit_available_to(r#type, race)
 	}
 
-	/// The improvement's tech, required buildings and government; with
-	/// `strict`, none of its cities building or queueing a wonder, small
-	/// wonder or the palace, and the spaceship's parts short of the rules';
-	/// the space race on with its wonder for a part; a wonder not built; the
-	/// game's flag for one of wonder flag 0x2000; a small wonder it has not;
-	/// its own flags, armies and cities for small wonder flags; under
-	/// mobilization only buildings of characteristic 2 or not plain; and none
-	/// its cities have without building.
+	/// Whether the player meets the improvement's prerequisites, including
+	/// victory conditions for the United Nations and spaceship parts.
+	/// `strict` also checks competing orders for unique buildings and parts.
 	///
 	/// A required building, small wonder or spaceship part past the
 	/// player's arrays (or the arrays absent) counts none and is in no
@@ -213,9 +196,9 @@ impl Player {
 		if strict {
 			let r = scenario::building(gs, b);
 			let one_of_a_kind = r.flags & Building::CENTER_OF_EMPIRE != 0
-				|| r.characteristics & (Building::WONDER | Building::SMALL_WONDER) != 0
-				|| (r.flags & NOT_BUILT == 0 && r.spaceship_part != -1);
-			if one_of_a_kind && r.flags & NOT_BUILT == 0 {
+				|| !r.is_regular_improvement()
+				|| (r.flags & Building::CAPITALIZATION == 0 && r.spaceship_part != -1);
+			if one_of_a_kind && r.flags & Building::CAPITALIZATION == 0 {
 				let mut r#type = 0;
 				let mut id = 0;
 				let building_it = cities_of(gs, p.id).any(|city| {
@@ -252,7 +235,7 @@ impl Player {
 			if game.flags & SPACE_RACE == 0 {
 				return false;
 			}
-			if Player::count_wonders_with_small_flag(gs, player, SPACESHIP_WONDER, None) == 0 {
+			if Leader::count_wonders_with_small_flag(gs, player, SPACESHIP_WONDER, None) == 0 {
 				return false;
 			}
 			if i32::from(array_at(p.spaceship_parts.as_deref(), part).unwrap_or(0))
@@ -266,8 +249,8 @@ impl Player {
 			return false;
 		}
 		let r = scenario::building(gs, b);
-		let flag_2000 = r.wonder_flags & WONDER_FLAG_2000 != 0;
-		if flag_2000 && game.flags & FLAG_2000_ALLOWED == 0 {
+		let united_nations = r.wonder_flags & Building::UNITED_NATIONS != 0;
+		if united_nations && game.flags & DIPLOMATIC_VICTORY == 0 {
 			return false;
 		}
 		if r.characteristics & Building::SMALL_WONDER != 0
@@ -276,10 +259,13 @@ impl Player {
 			return false;
 		}
 		let small = r.small_wonder_flags;
-		if small & NEEDS_FLAG_1 != 0 && p.flags & 0x1 == 0 {
+		if small & Building::REQUIRES_VICTORIOUS_ARMY != 0 && p.flags & Leader::VICTORIOUS_ARMY == 0
+		{
 			return false;
 		}
-		if small & NEEDS_FLAG_100 != 0 && p.flags & 0x100 == 0 {
+		if small & Building::REQUIRES_VICTORIOUS_ELITE_SHIP != 0
+			&& p.flags & Leader::VICTORIOUS_ELITE_SHIP == 0
+		{
 			return false;
 		}
 		if i32::from(p.army_count) < r.armies_required {
@@ -290,8 +276,8 @@ impl Player {
 		}
 		if p.mobilized == 1
 			&& r.characteristics & 0x2 == 0
-			&& r.flags & NOT_BUILT == 0
-			&& !flag_2000
+			&& r.flags & Building::CAPITALIZATION == 0
+			&& !united_nations
 			&& r.spaceship_part == -1
 		{
 			return false;
@@ -301,16 +287,16 @@ impl Player {
 
 	/// The type's base type of none for a person; a king only with
 	/// `allow_kings`; its civilization's and tech; not the rules' unit of a
-	/// battle; an army within the cities per army; and for a unit that needs
-	/// a wonder of flag 0x100, that wonder built, or the small wonder in one
-	/// of its cities.
+	/// battle; an army within the cities per army. Nuclear units require a
+	/// wonder that enables nuclear weapons, built anywhere for a great wonder
+	/// or by this player for a small wonder.
 	pub fn can_build_unit(gs: &GameState, player: i32, r#type: i32, allow_kings: bool) -> bool {
 		let p = &gs.players[player as usize];
 		let t = scenario::unit_type(gs, r#type);
 		if gs.game.human_players & bit(p.id) != 0 && t.base_type != -1 {
 			return false;
 		}
-		if !allow_kings && t.has_ability(UnitType::KING as i32) {
+		if !allow_kings && t.has_ability(UnitPrototype::KING as i32) {
 			return false;
 		}
 		if !gs.unit_available_to(r#type, p.race) {
@@ -322,17 +308,17 @@ impl Player {
 		if r#type == gs.scenario.rules.battle_created_unit {
 			return false;
 		}
-		if t.has_ability(UnitType::ARMY as i32)
+		if t.has_ability(UnitPrototype::ARMY as i32)
 			&& (i32::from(p.army_count) + 1) * gs.scenario.rules.cities_per_army > p.city_count
 		{
 			return false;
 		}
-		if !t.has_ability(UnitType::NUCLEAR as i32) {
+		if !t.has_ability(UnitPrototype::NUCLEAR as i32) {
 			return true;
 		}
 		(0..gs.scenario.building_count).any(|j| {
 			let r = scenario::building(gs, j);
-			if r.wonder_flags & WONDER_FLAG_100 == 0 {
+			if r.wonder_flags & Building::ALLOWS_NUCLEAR_WEAPONS == 0 {
 				false
 			} else if r.characteristics & Building::WONDER != 0 {
 				wonder_built(gs, j)

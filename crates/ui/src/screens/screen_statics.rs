@@ -12,49 +12,49 @@
 //! interface's exit destroyers (`window_statics::at_exit`).
 
 use civ3_engine::flc::{Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::EngineTimer;
 use civ3_engine::ui::name_list::NameList;
-use civ3_game::tutorial::Tutorial;
+use civ3_game::tutorial::Civ3Tutorial;
 
 use crate::advisor_culture::CultureAdvisor;
 use crate::advisor_demographics::Demographics;
 use crate::advisor_domestic::DomesticAdvisor;
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::advisor_foreign::ForeignAdvisor;
 use crate::advisor_military::MilitaryAdvisor;
-use crate::advisor_science::ScienceAdvisor;
-use crate::advisor_spaceship::Spaceship;
+use crate::advisor_soren::SorenAdvisor;
+use crate::advisor_spaceship::SpaceShipView;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisor_tree::TechTree;
-use crate::advisor_wonders::WondersScreen;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisor_tree::TechChooser;
+use crate::advisor_wonders::WonderWindow;
+use crate::advisors_form::AdvisorWindow;
 use crate::check_box::CheckBox;
 use crate::civilopedia::Civilopedia;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::button_input::set_class;
 use crate::controls::list_part::name_list_construct;
 use crate::credits::Credits;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::dispatch;
-use crate::engine::form::Form;
+use crate::engine::form::GraphicWindow;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
 use crate::era_splash::EraSplash;
-use crate::game_menu::GameMenu;
-use crate::game_popup::{NoticePopup, TutorialPopup};
-use crate::hall_of_fame_screen::{CampaignScreen, HallOfFame};
-use crate::history_book::{HistoryBook, HistoryBookEntry};
+use crate::game_menu::MainMenu;
+use crate::game_popup::{AdvisorMessagePopup, TutorialPopup};
+use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame};
+use crate::history_book::{GreatBooksPopup, GreatBooksPopupEntry};
 use crate::list_box::ListBox;
-use crate::main_screen::MainScreen;
-use crate::map_view::MapView;
+use crate::main_screen::Console;
+use crate::map_view::MiniMap;
 use crate::palace_view::PalaceView;
-use crate::picker::Picker;
+use crate::picker::ComboBox;
 use crate::popup::GamePopup;
 use crate::popup::popup::popup_form;
-use crate::radio_list::RadioList;
+use crate::radio_list::RadioButton;
 use crate::replay_screen::ReplayScreen;
-use crate::screen_statics::{RightClickMenu, TileInfo, UnusedForm};
+use crate::screen_statics::{Civ3PullDown, FinancesAdvisor, TileStatsWindow};
 use crate::state::UiCx;
 use crate::windows::Held;
 use crate::wonder_splash::WonderSplash;
@@ -65,8 +65,8 @@ pub enum ScreenStatic {
 	CivilopediaDestroy,
 	CivilopediaCoversDestroy,
 	AdvisorsDestroy,
-	CampaignScreenDestroy,
-	MainScreenDestroy,
+	CampaignRecordWindowDestroy,
+	ConsoleDestroy,
 	MenuUnitItemsDestroy,
 	CreditsDestroy,
 	CultureAdvisorDestroy,
@@ -74,19 +74,19 @@ pub enum ScreenStatic {
 	DomesticAdvisorDestroy,
 	EraSplashDestroy,
 	EspionageScreenDestroy,
-	UnusedFormDestroy,
+	FinancesAdvisorDestroy,
 	ForeignAdvisorDestroy,
-	GameMenuDestroy,
+	MainMenuDestroy,
 	MilitaryAdvisorDestroy,
 	PalaceViewDestroy,
 	ReplayScreenDestroy,
-	ScienceAdvisorDestroy,
-	SpaceshipScreenDestroy,
-	TileInfoDestroy,
+	SorenAdvisorDestroy,
+	SpaceShipViewDestroy,
+	TileStatsWindowDestroy,
 	TradeAdvisorDestroy,
 	TutorialDestroy,
 	WonderMovieDestroy,
-	WondersScreenDestroy,
+	WonderWindowDestroy,
 	PopupFormDestroy,
 	UnusedGamePopupADestroy,
 	UnusedGamePopupBDestroy,
@@ -111,11 +111,11 @@ pub enum ScreenStatic {
 	ScenarioListBicDestroy,
 	ScenarioListBixDestroy,
 	ScenarioListBiqDestroy,
-	RightClickMenuDestroy,
-	NoticePopupDestroy,
-	HistoryBookDestroy,
+	Civ3PullDownDestroy,
+	AdvisorMessagePopupDestroy,
+	GreatBooksPopupDestroy,
 	HallOfFameDestroy,
-	DiplomacyFormDestroy,
+	DiplomacyWindowDestroy,
 	/// Conquests!' list of scenarios' (`screens::scenario_screen`), which
 	/// its search's first call registers.
 	ConquestsScenarioListDestroy,
@@ -130,10 +130,10 @@ impl ScreenStatic {
 				civilopedia_covers_destroy(cx);
 			}
 			S::AdvisorsDestroy => advisors_destroy(cx),
-			S::CampaignScreenDestroy => {
+			S::CampaignRecordWindowDestroy => {
 				campaign_screen_destroy(cx);
 			}
-			S::MainScreenDestroy => crate::main::main_screen_view::main_screen_destroy(cx),
+			S::ConsoleDestroy => crate::main::main_screen_view::main_screen_destroy(cx),
 			S::MenuUnitItemsDestroy => {
 				crate::controls::menu_unit_items::menu_unit_items_destroy(cx);
 			}
@@ -155,13 +155,13 @@ impl ScreenStatic {
 			S::EspionageScreenDestroy => {
 				espionage_screen_destroy(cx);
 			}
-			S::UnusedFormDestroy => {
-				unused_form_destroy(cx);
+			S::FinancesAdvisorDestroy => {
+				finances_advisor_destroy(cx);
 			}
 			S::ForeignAdvisorDestroy => {
 				foreign_advisor_destroy(cx);
 			}
-			S::GameMenuDestroy => {
+			S::MainMenuDestroy => {
 				game_menu_destroy(cx);
 			}
 			S::MilitaryAdvisorDestroy => {
@@ -171,13 +171,13 @@ impl ScreenStatic {
 			S::ReplayScreenDestroy => {
 				replay_screen_destroy(cx);
 			}
-			S::ScienceAdvisorDestroy => {
-				science_advisor_destroy(cx);
+			S::SorenAdvisorDestroy => {
+				soren_advisor_destroy(cx);
 			}
-			S::SpaceshipScreenDestroy => {
+			S::SpaceShipViewDestroy => {
 				spaceship_screen_destroy(cx);
 			}
-			S::TileInfoDestroy => {
+			S::TileStatsWindowDestroy => {
 				tile_info_destroy(cx);
 			}
 			S::TradeAdvisorDestroy => {
@@ -189,7 +189,7 @@ impl ScreenStatic {
 			S::WonderMovieDestroy => {
 				wonder_movie_destroy(cx);
 			}
-			S::WondersScreenDestroy => {
+			S::WonderWindowDestroy => {
 				wonders_screen_destroy(cx);
 			}
 			S::PopupFormDestroy => {
@@ -255,19 +255,19 @@ impl ScreenStatic {
 			S::ScenarioListBiqDestroy => {
 				scenario_list_biq_destroy(cx);
 			}
-			S::RightClickMenuDestroy => {
+			S::Civ3PullDownDestroy => {
 				right_click_menu_destroy(cx);
 			}
-			S::NoticePopupDestroy => {
+			S::AdvisorMessagePopupDestroy => {
 				notice_popup_destroy(cx);
 			}
-			S::HistoryBookDestroy => {
+			S::GreatBooksPopupDestroy => {
 				history_book_destroy(cx);
 			}
 			S::HallOfFameDestroy => {
 				hall_of_fame_destroy(cx);
 			}
-			S::DiplomacyFormDestroy => {
+			S::DiplomacyWindowDestroy => {
 				diplomacy_form_destroy(cx);
 			}
 			S::ConquestsScenarioListDestroy => {
@@ -386,25 +386,25 @@ pub fn civilopedia_covers_destroy(cx: &mut UiCx<'_>) {
 
 pub fn advisors_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.advisors.id;
-	AdvisorsForm::construct(cx, id);
+	AdvisorWindow::construct(cx, id);
 	at_exit_screen(cx, ScreenStatic::AdvisorsDestroy);
 }
 
 pub fn advisors_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.advisors.id;
-	AdvisorsForm::destruct(cx, id);
+	AdvisorWindow::destruct(cx, id);
 }
 
 pub fn campaign_screen_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.campaign_screen.id;
-	CampaignScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::CampaignScreenDestroy);
+	let id = cx.ui.campaign_record_window.id;
+	CampaignRecordWindow::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::CampaignRecordWindowDestroy);
 }
 
 pub fn main_screen_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.main_screen.id;
-	MainScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::MainScreenDestroy);
+	let id = cx.ui.console.id;
+	Console::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::ConsoleDestroy);
 }
 
 pub fn menu_unit_items_initialize(cx: &mut UiCx<'_>) {
@@ -443,15 +443,15 @@ pub fn era_splash_initialize(cx: &mut UiCx<'_>) {
 }
 
 pub fn espionage_screen_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.espionage_screen.id;
-	EspionageState::construct(cx, id);
+	let id = cx.ui.espionage_window.id;
+	EspionageWindow::construct(cx, id);
 	at_exit_screen(cx, ScreenStatic::EspionageScreenDestroy);
 }
 
-pub fn unused_form_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.unused_form.id;
-	UnusedForm::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::UnusedFormDestroy);
+pub fn finances_advisor_initialize(cx: &mut UiCx<'_>) {
+	let id = cx.ui.finances_advisor.id;
+	FinancesAdvisor::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::FinancesAdvisorDestroy);
 }
 
 pub fn foreign_advisor_initialize(cx: &mut UiCx<'_>) {
@@ -461,9 +461,9 @@ pub fn foreign_advisor_initialize(cx: &mut UiCx<'_>) {
 }
 
 pub fn game_menu_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.game_menu.id;
-	GameMenu::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::GameMenuDestroy);
+	let id = cx.ui.main_menu.id;
+	MainMenu::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::MainMenuDestroy);
 }
 
 pub fn military_advisor_initialize(cx: &mut UiCx<'_>) {
@@ -484,22 +484,22 @@ pub fn replay_screen_initialize(cx: &mut UiCx<'_>) {
 	at_exit_screen(cx, ScreenStatic::ReplayScreenDestroy);
 }
 
-pub fn science_advisor_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.science_advisor.id;
-	ScienceAdvisor::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::ScienceAdvisorDestroy);
+pub fn soren_advisor_initialize(cx: &mut UiCx<'_>) {
+	let id = cx.ui.soren_advisor.id;
+	SorenAdvisor::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::SorenAdvisorDestroy);
 }
 
 pub fn spaceship_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.spaceship_screen.id;
-	Spaceship::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::SpaceshipScreenDestroy);
+	SpaceShipView::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::SpaceShipViewDestroy);
 }
 
 pub fn tile_info_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.tile_info.id;
-	TileInfo::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::TileInfoDestroy);
+	TileStatsWindow::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::TileStatsWindowDestroy);
 }
 
 pub fn trade_advisor_initialize(cx: &mut UiCx<'_>) {
@@ -521,13 +521,13 @@ pub fn wonder_movie_initialize(cx: &mut UiCx<'_>) {
 
 pub fn wonders_screen_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.wonders_screen.id;
-	WondersScreen::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::WondersScreenDestroy);
+	WonderWindow::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::WonderWindowDestroy);
 }
 
 pub fn campaign_screen_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.campaign_screen.id;
-	CampaignScreen::destruct(cx, id);
+	let id = cx.ui.campaign_record_window.id;
+	CampaignRecordWindow::destruct(cx, id);
 }
 
 pub fn credits_destroy(cx: &mut UiCx<'_>) {
@@ -536,13 +536,13 @@ pub fn credits_destroy(cx: &mut UiCx<'_>) {
 }
 
 pub fn espionage_screen_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.espionage_screen.id;
-	EspionageState::destruct(cx, id);
+	let id = cx.ui.espionage_window.id;
+	EspionageWindow::destruct(cx, id);
 }
 
 pub fn game_menu_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.game_menu.id;
-	GameMenu::destruct(cx, id);
+	let id = cx.ui.main_menu.id;
+	MainMenu::destruct(cx, id);
 }
 
 pub fn replay_screen_destroy(cx: &mut UiCx<'_>) {
@@ -556,8 +556,8 @@ pub fn popup_form_destroy(cx: &mut UiCx<'_>) {
 }
 
 pub fn notice_popup_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.notice_popup.id;
-	NoticePopup::destruct(cx, id);
+	let id = cx.ui.advisor_message_popup.id;
+	AdvisorMessagePopup::destruct(cx, id);
 }
 
 pub fn culture_advisor_destroy(cx: &mut UiCx<'_>) {
@@ -580,9 +580,9 @@ pub fn era_splash_destroy(cx: &mut UiCx<'_>) {
 	EraSplash::destruct(cx, id);
 }
 
-pub fn unused_form_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.unused_form.id;
-	UnusedForm::destruct(cx, id);
+pub fn finances_advisor_destroy(cx: &mut UiCx<'_>) {
+	let id = cx.ui.finances_advisor.id;
+	FinancesAdvisor::destruct(cx, id);
 }
 
 pub fn foreign_advisor_destroy(cx: &mut UiCx<'_>) {
@@ -595,24 +595,24 @@ pub fn military_advisor_destroy(cx: &mut UiCx<'_>) {
 	MilitaryAdvisor::destruct(cx, id);
 }
 
-pub fn science_advisor_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.science_advisor.id;
-	ScienceAdvisor::destruct(cx, id);
+pub fn soren_advisor_destroy(cx: &mut UiCx<'_>) {
+	let id = cx.ui.soren_advisor.id;
+	SorenAdvisor::destruct(cx, id);
 }
 
 pub fn spaceship_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.spaceship_screen.id;
-	Spaceship::destruct(cx, id);
+	SpaceShipView::destruct(cx, id);
 }
 
 pub fn tech_tree_static_destruct(cx: &mut UiCx<'_>) {
-	let id = cx.ui.tech_tree.id;
-	TechTree::destruct(cx, id);
+	let id = cx.ui.tech_chooser.id;
+	TechChooser::destruct(cx, id);
 }
 
 pub fn tile_info_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.tile_info.id;
-	TileInfo::destruct(cx, id);
+	TileStatsWindow::destruct(cx, id);
 }
 
 pub fn trade_advisor_destroy(cx: &mut UiCx<'_>) {
@@ -623,7 +623,7 @@ pub fn trade_advisor_destroy(cx: &mut UiCx<'_>) {
 /// The tutorial's destructor (0x005b08d0): the TUTR record's, which ends
 /// with the lessons' popup's.
 pub fn tutorial_destroy(cx: &mut UiCx<'_>) {
-	Tutorial::destruct(&mut cx.rules());
+	Civ3Tutorial::destruct(&mut cx.rules());
 }
 
 pub fn wonder_movie_destroy(cx: &mut UiCx<'_>) {
@@ -633,7 +633,7 @@ pub fn wonder_movie_destroy(cx: &mut UiCx<'_>) {
 
 pub fn wonders_screen_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.wonders_screen.id;
-	WondersScreen::destruct(cx, id);
+	WonderWindow::destruct(cx, id);
 }
 
 pub fn popup_form_initialize(cx: &mut UiCx<'_>) {
@@ -703,7 +703,7 @@ pub fn unused_popup_sprite_destroy(cx: &mut UiCx<'_>, k: usize) {
 
 pub fn scenario_pane_middle_initialize(cx: &mut UiCx<'_>) {
 	let surface = cx.ui.scenario_pane_middle;
-	let made = Surface::new(cx);
+	let made = Buffer::new(cx);
 	cx.es.surfaces[surface] = made;
 	at_exit_screen(cx, ScreenStatic::ScenarioPaneMiddleDestroy);
 }
@@ -852,30 +852,30 @@ pub fn scenario_list_biq_destroy(cx: &mut UiCx<'_>) -> u32 {
 
 pub fn right_click_menu_initialize(cx: &mut UiCx<'_>) {
 	let id = cx.ui.right_click_menu.id;
-	RightClickMenu::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::RightClickMenuDestroy);
+	Civ3PullDown::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::Civ3PullDownDestroy);
 }
 
 pub fn right_click_menu_destroy(cx: &mut UiCx<'_>) {
 	let id = cx.ui.right_click_menu.id;
-	RightClickMenu::destruct(cx, id);
+	Civ3PullDown::destruct(cx, id);
 }
 
 pub fn notice_popup_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.notice_popup.id;
-	NoticePopup::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::NoticePopupDestroy);
+	let id = cx.ui.advisor_message_popup.id;
+	AdvisorMessagePopup::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::AdvisorMessagePopupDestroy);
 }
 
 pub fn history_book_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.history_book.id;
-	HistoryBook::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::HistoryBookDestroy);
+	let id = cx.ui.great_books_popup.id;
+	GreatBooksPopup::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::GreatBooksPopupDestroy);
 }
 
 pub fn history_book_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.history_book.id;
-	HistoryBook::destruct(cx, id);
+	let id = cx.ui.great_books_popup.id;
+	GreatBooksPopup::destruct(cx, id);
 }
 
 pub fn hall_of_fame_initialize(cx: &mut UiCx<'_>) {
@@ -890,14 +890,14 @@ pub fn hall_of_fame_destroy(cx: &mut UiCx<'_>) {
 }
 
 pub fn diplomacy_form_initialize(cx: &mut UiCx<'_>) {
-	let id = cx.ui.diplomacy_form.id;
-	DiplomacyForm::construct(cx, id);
-	at_exit_screen(cx, ScreenStatic::DiplomacyFormDestroy);
+	let id = cx.ui.diplomacy_window.id;
+	DiplomacyWindow::construct(cx, id);
+	at_exit_screen(cx, ScreenStatic::DiplomacyWindowDestroy);
 }
 
 pub fn diplomacy_form_destroy(cx: &mut UiCx<'_>) {
-	let id = cx.ui.diplomacy_form.id;
-	DiplomacyForm::destruct(cx, id);
+	let id = cx.ui.diplomacy_window.id;
+	DiplomacyWindow::destruct(cx, id);
 }
 
 impl Credits {
@@ -905,7 +905,7 @@ impl Credits {
 	/// form, a surface, a button and a timer), then no lines and no
 	/// pictures, its scroll at 0x54.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -913,19 +913,19 @@ impl Credits {
 			civ3_base::vtable!(CREDITS_PART_VTABLE),
 		);
 		let c = cx.ui.windows.part::<Credits>(id);
-		let (button_59c, sprite, form, surface, button_1cf4) = (
-			c.button_59c.id,
-			c.sprite_1498,
-			c.form_14c4.id,
-			c.surface_1a3c,
-			c.button_1cf4.id,
+		let (exit_button, sprite, form, surface, unused_button) = (
+			c.exit_button.id,
+			c.scroll_background,
+			c.unused_form.id,
+			c.unused_surface,
+			c.unused_button.id,
 		);
-		Button::construct(cx, button_59c);
+		FlatButton::construct(cx, exit_button);
 		sprite_construct(cx, sprite.0);
-		Form::construct(cx, form);
-		let made = Surface::new(cx);
+		GraphicWindow::construct(cx, form);
+		let made = Buffer::new(cx);
 		cx.es.surfaces[surface.0] = made;
-		Button::construct(cx, button_1cf4);
+		FlatButton::construct(cx, unused_button);
 		let c = cx.ui.windows.part_mut::<Credits>(id);
 		c.timer = EngineTimer::new();
 		for line in c.stack.iter_mut() {
@@ -943,7 +943,7 @@ impl ReplayScreen {
 	/// button, its locate box and its map view, then the popup form it
 	/// shows over.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -956,12 +956,12 @@ impl ReplayScreen {
 		for sprite in sprites {
 			sprite_construct(cx, sprite.0);
 		}
-		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(REPLAY_PICKER_VTABLE);
+		ComboBox::construct(cx, picker);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(REPLAY_COMBO_BOX_VTABLE);
 		ListBox::construct(cx, events);
-		Button::construct(cx, exit);
+		FlatButton::construct(cx, exit);
 		CheckBox::construct(cx, locate);
-		MapView::construct(cx, id);
+		MiniMap::construct(cx, id);
 		let popup_form = popup_form(cx);
 		let r = cx.ui.windows.part_mut::<ReplayScreen>(id);
 		r.popup_form = Some(popup_form);
@@ -976,34 +976,34 @@ impl ReplayScreen {
 			civ3_base::vtable!(REPLAY_SCREEN_VTABLE),
 			civ3_base::vtable!(REPLAY_SCREEN_PART_VTABLE),
 		);
-		MapView::destruct(cx, id);
+		MiniMap::destruct(cx, id);
 		let r = cx.ui.windows.part::<ReplayScreen>(id);
 		let sprites: Vec<Held<Sprite>> = r.sprites().collect();
 		let (picker, events, exit, locate) = (r.picker.picker, r.events.id, r.exit.id, r.locate.id);
 		CheckBox::destruct(cx, locate);
-		Button::destruct(cx, exit);
+		FlatButton::destruct(cx, exit);
 		ListBox::destruct(cx, events);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(REPLAY_PICKER_VTABLE);
-		Picker::destruct(cx, picker);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(REPLAY_COMBO_BOX_VTABLE);
+		ComboBox::destruct(cx, picker);
 		for sprite in sprites.into_iter().rev() {
 			sprite_destruct(cx, sprite.0);
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 }
 
-impl RightClickMenu {
+impl Civ3PullDown {
 	/// Its constructor: the menu's, then its paging state: from the top,
 	/// down.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		crate::context_menu::ContextMenu::construct(cx, id);
+		crate::context_menu::PullDown::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(RIGHT_CLICK_MENU_VTABLE),
-			civ3_base::vtable!(RIGHT_CLICK_MENU_PART_VTABLE),
+			civ3_base::vtable!(CIV3_PULL_DOWN_VTABLE),
+			civ3_base::vtable!(CIV3_PULL_DOWN_PART_VTABLE),
 		);
-		let scroll = &mut cx.ui.windows.part_mut::<RightClickMenu>(id).scroll;
+		let scroll = &mut cx.ui.windows.part_mut::<Civ3PullDown>(id).scroll;
 		scroll.top = 0;
 		scroll.last = 0;
 		scroll.first = 0;
@@ -1017,30 +1017,30 @@ impl RightClickMenu {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(RIGHT_CLICK_MENU_VTABLE),
-			civ3_base::vtable!(RIGHT_CLICK_MENU_PART_VTABLE),
+			civ3_base::vtable!(CIV3_PULL_DOWN_VTABLE),
+			civ3_base::vtable!(CIV3_PULL_DOWN_PART_VTABLE),
 		);
-		crate::context_menu::ContextMenu::destruct(cx, id);
+		crate::context_menu::PullDown::destruct(cx, id);
 	}
 }
 
-impl NoticePopup {
+impl AdvisorMessagePopup {
 	/// Its constructor: the game popup's, its timer's, and its flags clear.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GamePopup::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(NOTICE_POPUP_VTABLE),
-			civ3_base::vtable!(NOTICE_POPUP_PART_VTABLE),
+			civ3_base::vtable!(ADVISOR_MESSAGE_POPUP_VTABLE),
+			civ3_base::vtable!(ADVISOR_MESSAGE_POPUP_PART_VTABLE),
 		);
-		let n = cx.ui.windows.part_mut::<NoticePopup>(id);
+		let n = cx.ui.windows.part_mut::<AdvisorMessagePopup>(id);
 		n.timer = EngineTimer::new();
 		n.flags = 0;
 	}
 }
 
-impl HistoryBookEntry {
+impl GreatBooksPopupEntry {
 	/// Its constructor: no text, unused.
 	pub fn construct(&mut self) {
 		self.text = None;
@@ -1056,7 +1056,7 @@ impl HistoryBookEntry {
 	}
 }
 
-impl HistoryBook {
+impl GreatBooksPopup {
 	/// The book's constructor: the game's popup, its historians and titles,
 	/// and its picture, then no ranks, no year and no files read.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
@@ -1064,16 +1064,16 @@ impl HistoryBook {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(HISTORY_BOOK_VTABLE),
-			civ3_base::vtable!(HISTORY_BOOK_PART_VTABLE),
+			civ3_base::vtable!(GREAT_BOOKS_POPUP_VTABLE),
+			civ3_base::vtable!(GREAT_BOOKS_POPUP_PART_VTABLE),
 		);
-		let book = cx.ui.windows.part_mut::<HistoryBook>(id);
+		let book = cx.ui.windows.part_mut::<GreatBooksPopup>(id);
 		for entry in book.historians.iter_mut().chain(book.titles.iter_mut()) {
 			entry.construct();
 		}
 		let picture = book.picture;
 		sprite_construct(cx, picture.0);
-		let book = cx.ui.windows.part_mut::<HistoryBook>(id);
+		let book = cx.ui.windows.part_mut::<GreatBooksPopup>(id);
 		book.ranks = Default::default();
 		book.started = 0;
 		book.year = 0;
@@ -1088,10 +1088,10 @@ impl HistoryBook {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(HISTORY_BOOK_VTABLE),
-			civ3_base::vtable!(HISTORY_BOOK_PART_VTABLE),
+			civ3_base::vtable!(GREAT_BOOKS_POPUP_VTABLE),
+			civ3_base::vtable!(GREAT_BOOKS_POPUP_PART_VTABLE),
 		);
-		let book = cx.ui.windows.part_mut::<HistoryBook>(id);
+		let book = cx.ui.windows.part_mut::<GreatBooksPopup>(id);
 		for entry in book.historians.iter_mut() {
 			entry.text = None;
 		}
@@ -1105,7 +1105,7 @@ impl HistoryBook {
 		book.text_path.data_mut()[0] = 0;
 		let picture = book.picture;
 		sprite_destruct(cx, picture.0);
-		let book = cx.ui.windows.part_mut::<HistoryBook>(id);
+		let book = cx.ui.windows.part_mut::<GreatBooksPopup>(id);
 		for entry in book.titles.iter_mut().rev() {
 			entry.destruct();
 		}
@@ -1117,7 +1117,7 @@ impl HistoryBook {
 
 	/// `void delete_instance(uint32_t)`, slot 0x0 (0x0053e1e0).
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		HistoryBook::destruct(cx, id);
+		GreatBooksPopup::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -1126,7 +1126,7 @@ impl HistoryBook {
 	/// `void delete_owned(uint32_t)` (0x0053f400): the surface part's, the
 	/// book's.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		HistoryBook::delete_instance(cx, id, free);
+		GreatBooksPopup::delete_instance(cx, id, free);
 	}
 }
 
@@ -1147,17 +1147,17 @@ impl HallOfFame {
 	}
 }
 
-impl UnusedForm {
+impl FinancesAdvisor {
 	/// Its constructor: its form and its sprite.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(UNUSED_FORM_VTABLE),
-			civ3_base::vtable!(UNUSED_FORM_PART_VTABLE),
+			civ3_base::vtable!(FINANCES_ADVISOR_VTABLE),
+			civ3_base::vtable!(FINANCES_ADVISOR_PART_VTABLE),
 		);
-		let sprite = cx.ui.windows.part::<UnusedForm>(id).sprite;
+		let sprite = cx.ui.windows.part::<FinancesAdvisor>(id).sprite;
 		sprite_construct(cx, sprite.0);
 	}
 
@@ -1166,24 +1166,28 @@ impl UnusedForm {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(UNUSED_FORM_VTABLE),
-			civ3_base::vtable!(UNUSED_FORM_PART_VTABLE),
+			civ3_base::vtable!(FINANCES_ADVISOR_VTABLE),
+			civ3_base::vtable!(FINANCES_ADVISOR_PART_VTABLE),
 		);
-		let sprite = cx.ui.windows.part::<UnusedForm>(id).sprite;
+		let sprite = cx.ui.windows.part::<FinancesAdvisor>(id).sprite;
 		sprite_destruct(cx, sprite.0);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
-	/// `void paint()`, slot 0x58: unimplemented trap, matching the other
-	/// dropped advisor slots on `UnusedForm` (`engine::window_classes`).
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	/// `void on_redraw()`, slot 0x58: unimplemented trap, matching the other
+	/// dropped advisor slots on `FinancesAdvisor` (`engine::window_classes`).
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let _ = (cx, id);
-		civ3_base::diagnostics::vtable_dropped_trap("unused_form_vtable", 0x58, "Advisor::paint")
+		civ3_base::diagnostics::vtable_dropped_trap(
+			"finances_advisor_vtable",
+			0x58,
+			"AdvisorChild::on_redraw",
+		)
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		UnusedForm::destruct(cx, id);
+		FinancesAdvisor::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -1191,24 +1195,24 @@ impl UnusedForm {
 
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		UnusedForm::delete_instance(cx, id, free);
+		FinancesAdvisor::delete_instance(cx, id, free);
 	}
 }
 
-impl TileInfo {
+impl TileStatsWindow {
 	/// Its constructor: its form, its picture and its close button.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(TILE_INFO_VTABLE),
-			civ3_base::vtable!(TILE_INFO_PART_VTABLE),
+			civ3_base::vtable!(TILE_STATS_WINDOW_VTABLE),
+			civ3_base::vtable!(TILE_STATS_WINDOW_PART_VTABLE),
 		);
-		let t = cx.ui.windows.part::<TileInfo>(id);
+		let t = cx.ui.windows.part::<TileStatsWindow>(id);
 		let (background, close) = (t.background, t.close_button.id);
 		sprite_construct(cx, background.0);
-		Button::construct(cx, close);
+		FlatButton::construct(cx, close);
 	}
 
 	/// Its destructor (0x005aa780): its members', the last first, and its
@@ -1217,19 +1221,19 @@ impl TileInfo {
 		set_class(
 			cx,
 			id,
-			civ3_base::vtable!(TILE_INFO_VTABLE),
-			civ3_base::vtable!(TILE_INFO_PART_VTABLE),
+			civ3_base::vtable!(TILE_STATS_WINDOW_VTABLE),
+			civ3_base::vtable!(TILE_STATS_WINDOW_PART_VTABLE),
 		);
-		let t = cx.ui.windows.part::<TileInfo>(id);
+		let t = cx.ui.windows.part::<TileStatsWindow>(id);
 		let (background, close) = (t.background, t.close_button.id);
-		Button::destruct(cx, close);
+		FlatButton::destruct(cx, close);
 		sprite_destruct(cx, background.0);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		TileInfo::destruct(cx, id);
+		TileStatsWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -1237,26 +1241,26 @@ impl TileInfo {
 
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		TileInfo::delete_instance(cx, id, free);
+		TileStatsWindow::delete_instance(cx, id, free);
 	}
 
 	/// A click anywhere: its close button's command (0xa).
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let _ = (x, y);
-		dispatch::invoke_button(cx, id, 0xa);
+		dispatch::on_button_clicked(cx, id, 0xa);
 	}
 
 	/// Its command: 0xa closes it.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, command: i32) {
 		if command == 0xa {
-			Form::reset_form(cx, id);
+			GraphicWindow::close(cx, id);
 		}
 	}
 
 	/// Enter and Escape close it.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 		if key == 0xd || key == 0x1b {
-			dispatch::invoke_button(cx, id, 0xa);
+			dispatch::on_button_clicked(cx, id, 0xa);
 		}
 		1
 	}
@@ -1266,7 +1270,7 @@ impl WonderSplash {
 	/// The splash's constructor: its form, its eye's sprites, its choices
 	/// and its two buttons, then the movie's place.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		set_class(
 			cx,
 			id,
@@ -1279,9 +1283,9 @@ impl WonderSplash {
 		for sprite in eye {
 			sprite_construct(cx, sprite.0);
 		}
-		RadioList::construct(cx, choices);
-		Button::construct(cx, eye_button);
-		Button::construct(cx, close);
+		RadioButton::construct(cx, choices);
+		FlatButton::construct(cx, eye_button);
+		FlatButton::construct(cx, close);
 		let rect = &mut cx.ui.windows.part_mut::<WonderSplash>(id).movie;
 		rect.left = 0x15f;
 		rect.top = 0x6d;
@@ -1300,13 +1304,13 @@ impl WonderSplash {
 		let w = cx.ui.windows.part::<WonderSplash>(id);
 		let (eye, choices, eye_button, close) =
 			(w.eye, w.choices.id, w.eye_button.id, w.close_button.id);
-		Button::destruct(cx, close);
-		Button::destruct(cx, eye_button);
-		RadioList::destruct(cx, choices);
+		FlatButton::destruct(cx, close);
+		FlatButton::destruct(cx, eye_button);
+		RadioButton::destruct(cx, choices);
 		for sprite in eye.into_iter().rev() {
 			sprite_destruct(cx, sprite.0);
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0.
@@ -1347,14 +1351,14 @@ impl TutorialPopup {
 	}
 }
 
-/// The tutorial's constructor (Tutorial::Tutorial): its DataIO and its
-/// counts (the rules' crate's part of it, `Tutorial::construct`), the
+/// The tutorial's constructor (Civ3Tutorial::Civ3Tutorial): its DataIO and its
+/// counts (the rules' crate's part of it, `Civ3Tutorial::construct`), the
 /// tutorial screen's lesson popup, and the screen's lesson state cleared
 /// (one clear spans both its lesson state and its showing). The record's
 /// part and the screen's are of separate objects, so the order between
 /// them, the record's first here, changes nothing.
 pub fn tutorial_construct(cx: &mut UiCx<'_>) {
-	Tutorial::construct(cx.gs);
+	Civ3Tutorial::construct(cx.gs);
 	let popup = cx.ui.tutorial_screen.lesson_popup.id;
 	TutorialPopup::construct(cx, popup);
 	let screen = &mut cx.ui.tutorial_screen;
@@ -1390,7 +1394,7 @@ impl TradeAdvisor {
 		a.offset_unconnected = 0;
 		a.offset_connected = 0;
 		a.offset_civs = 0;
-		a.unknown_22e0 = 0;
+		a.reserved = 0;
 		a.civ_ids.fill(-1);
 	}
 }
@@ -1431,8 +1435,8 @@ impl ForeignAdvisor {
 		let a = cx.ui.windows.part_mut::<ForeignAdvisor>(id);
 		a.record.mode = 0;
 		a.best_unit.fill(-1);
-		let screen = cx.ui.main_screen.id;
-		if cx.ui.windows.part::<MainScreen>(screen).loading != 0 {
+		let screen = cx.ui.console.id;
+		if cx.ui.windows.part::<Console>(screen).loading != 0 {
 			return;
 		}
 		let record = &mut cx.ui.windows.part_mut::<ForeignAdvisor>(id).record;

@@ -2,10 +2,10 @@
 //! the list of tiles to redraw (an MSVC 6 vector of the places' x and y
 //! words).
 
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::map_view::Point16;
 
-impl MainScreen {
+impl Console {
 	/// The bounds of the tiles changed extended to (x, y): each bound
 	/// becomes x or y where it is -1 (none yet), else the lesser or the
 	/// greater.
@@ -41,8 +41,8 @@ mod tests {
 	fn dirty_area_grows_from_none() {
 		let mut es = Box::new(EngineState::new());
 		let mut ui = Box::new(InterfaceState::new(&mut es));
-		let id = ui.main_screen.id;
-		let s = ui.windows.part_mut::<MainScreen>(id);
+		let id = ui.console.id;
+		let s = ui.windows.part_mut::<Console>(id);
 		s.dirty_area = [-1; 4];
 		s.extend_dirty(5, 7);
 		assert_eq!(s.dirty_area, [5, 5, 7, 7]);

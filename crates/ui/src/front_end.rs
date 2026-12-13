@@ -1,17 +1,17 @@
-//! The front end's world setup screen, which main_menu_new_game makes on
+//! The front end's world setup screen, which map_menu makes on
 //! its stack. The title screen, the main menu and the new game's setup are
 //! `screens::front_end`'s and `screens::main_menu`'s.
 
 use civ3_base::{Fields, FixedString};
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
 
-use crate::controls::Button;
-use crate::engine::form::Form;
-use crate::text_field::TextField;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
+use crate::text_field::EditBox;
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
 /// `civ3::WorldSetup` (vtable world_setup_vtable, 0x00670390; its
@@ -24,17 +24,17 @@ use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 #[save(none)]
 pub struct WorldSetup {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, its fonts: the title's (24), the headings' (14) and the
 	/// choices' (14)
 	#[hash(skip)]
-	pub title_font: Option<DrawingFontRef>,
+	pub title_font: Option<FontRef>,
 	/// 0x0578
 	#[hash(skip)]
-	pub heading_font: Option<DrawingFontRef>,
+	pub heading_font: Option<FontRef>,
 	/// 0x057c
 	#[hash(skip)]
-	pub choice_font: Option<DrawingFontRef>,
+	pub choice_font: Option<FontRef>,
 	/// 0x0580
 	#[hash(skip)]
 	pub background: Held<Sprite>,
@@ -67,17 +67,17 @@ pub struct WorldSetup {
 	pub age_buttons: [Held<Sprite>; 9],
 	/// 0x120c, the seed's field
 	#[hash(skip)]
-	pub seed_field: Embedded<TextField>,
+	pub seed_field: Embedded<EditBox>,
 	/// 0x2bb0, Continue (0)
 	#[hash(skip)]
-	pub ok_button: Embedded<Button>,
+	pub ok_button: Embedded<FlatButton>,
 	/// 0x3284, Back (-1)
 	#[hash(skip)]
-	pub back_button: Embedded<Button>,
+	pub back_button: Embedded<FlatButton>,
 	/// 0x3958, its hit map, a surface whose pixels are the spots of its
 	/// choices (255 off them)
 	#[hash(skip)]
-	pub hit_map: Held<Surface>,
+	pub hit_map: Held<Buffer>,
 	/// 0x3c10, 5 random
 	pub world_size: i32,
 	/// 0x3c14, one above the setting's (0 none)
@@ -140,9 +140,9 @@ impl WorldSetup {
 impl WindowClass for WorldSetup {
 	const CLASS: ClassId = ClassId::WorldSetup;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let seed_field = windows.make::<TextField>(es);
-		let ok_button = windows.make::<Button>(es);
-		let back_button = windows.make::<Button>(es);
+		let seed_field = windows.make::<EditBox>(es);
+		let ok_button = windows.make::<FlatButton>(es);
+		let back_button = windows.make::<FlatButton>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let background = sprite();
 		let landmass_pictures = std::array::from_fn(|_| sprite());
@@ -154,7 +154,7 @@ impl WindowClass for WorldSetup {
 		let age_pictures = std::array::from_fn(|_| sprite());
 		let age_buttons = std::array::from_fn(|_| sprite());
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			title_font: None,
 			heading_font: None,
 			choice_font: None,
@@ -170,7 +170,7 @@ impl WindowClass for WorldSetup {
 			seed_field,
 			ok_button,
 			back_button,
-			hit_map: Held(es.surfaces.insert(Surface::default())),
+			hit_map: Held(es.surfaces.insert(Buffer::default())),
 			world_size: 0,
 			barbarian_activity: 0,
 			ocean_coverage: 0,

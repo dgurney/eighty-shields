@@ -7,22 +7,22 @@ use civ3_engine::state::EngineState;
 use civ3_game::replay::ReplayTurnRef;
 
 use crate::check_box::CheckBox;
-use crate::controls::Button;
-use crate::engine::form::Form;
+use crate::controls::FlatButton;
+use crate::engine::form::GraphicWindow;
 use crate::list_box::ListBox;
-use crate::map_view::MapView;
-use crate::picker::{HeldPicker, PickerClass};
+use crate::map_view::MiniMap;
+use crate::picker::{ComboBoxClass, HeldComboBox};
 use crate::windows::{ClassId, Embedded, Held, WindowClass, Windows};
 
-/// `civ3::ReplayPicker` (vtable replay_picker_vtable, 0x0066e9a8), 0x34bc
+/// `ReplayComboBox` (vtable replay_combo_box_vtable, 0x0066e9a8), 0x34bc
 /// bytes: a picker of the histograph's measures, with no fields past the
 /// picker's base.
 #[derive(Fields, Clone, Debug, Default)]
 #[save(none)]
 #[layout(size = 0x34bc)]
-pub struct ReplayPicker {}
+pub struct ReplayComboBox {}
 
-/// `civ3::ReplayScreen` (globals::replay_screen, 0x00c885c8; vtable
+/// `ReplayWin` (globals::replay_screen, 0x00c885c8; vtable
 /// replay_screen_vtable, 0x0066e838, and its surface's
 /// replay_screen_part_vtable, 0x0066e820), 0x5d00 bytes, which the end of a
 /// game shows: the replay log played turn by turn on a map view, its
@@ -35,7 +35,7 @@ pub struct ReplayPicker {}
 #[save(none)]
 pub struct ReplayScreen {
 	#[hash(skip)]
-	pub form: Form,
+	pub form: GraphicWindow,
 	/// 0x0574, Art\Replay\replay_background.pcx
 	#[hash(skip)]
 	pub background: Held<Sprite>,
@@ -49,7 +49,7 @@ pub struct ReplayScreen {
 	pub progress: Held<Sprite>,
 	/// 0x0860, a picker of the histograph's measures
 	#[hash(skip)]
-	pub picker: HeldPicker<ReplayPicker>,
+	pub picker: HeldComboBox<ReplayComboBox>,
 	/// 0x3d1c, the turn shown, a turn of the replay log, or none until the
 	/// screen next finds the log's first (replay_first_turn_caught_up)
 	#[hash(skip)]
@@ -59,7 +59,7 @@ pub struct ReplayScreen {
 	pub events: Embedded<ListBox>,
 	/// 0x43f8
 	#[hash(skip)]
-	pub exit: Embedded<Button>,
+	pub exit: Embedded<FlatButton>,
 	/// 0x4acc, "Show event location": its row 0 checked pops the REPLAY_WIN
 	/// popup up at each entry
 	#[hash(skip)]
@@ -94,7 +94,7 @@ pub struct ReplayScreen {
 	pub popup_form: Option<WindowId>,
 	/// 0x51e4, laid out at 426 by 202 (0x0058cbd1)
 	#[hash(skip)]
-	pub view: MapView,
+	pub view: MiniMap,
 }
 
 impl ReplayScreen {
@@ -137,16 +137,16 @@ impl ReplayScreen {
 impl WindowClass for ReplayScreen {
 	const CLASS: ClassId = ClassId::ReplayScreen;
 	fn zeroed(windows: &mut Windows, es: &mut EngineState) -> Self {
-		let picker = HeldPicker::new(windows.make_picker(es, PickerClass::ReplayPicker));
+		let picker = HeldComboBox::new(windows.make_picker(es, ComboBoxClass::ReplayComboBox));
 		let events = windows.make::<ListBox>(es);
-		let exit = windows.make::<Button>(es);
+		let exit = windows.make::<FlatButton>(es);
 		let locate = windows.make::<CheckBox>(es);
 		let mut sprite = || Held(es.sprites.insert(Sprite::default()));
 		let background = sprite();
 		let buttons = std::array::from_fn(|_| sprite());
 		let progress = sprite();
 		Self {
-			form: Form::zeroed(windows, es),
+			form: GraphicWindow::zeroed(windows, es),
 			background,
 			buttons,
 			progress,
@@ -168,7 +168,7 @@ impl WindowClass for ReplayScreen {
 			closing: 0,
 			playing: 0,
 			popup_form: None,
-			view: MapView::zeroed(es),
+			view: MiniMap::zeroed(es),
 		}
 	}
 	fn embedded(&self, out: &mut Vec<WindowId>) {

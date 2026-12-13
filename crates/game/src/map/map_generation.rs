@@ -10,10 +10,10 @@ use civ3_base::x86::ftol;
 
 use crate::map::Tile;
 use crate::map::map::neighbor_offset;
-use crate::map::{Continent, Map, TileCoords, TileRef, WorldCharacteristics};
+use crate::map::{Civ3World, Continent, TileCoords, TileRef, WorldCharacteristics};
 use crate::map_generation::NoiseMap;
 use crate::object_lifetimes::frame_place;
-use crate::random::Random;
+use crate::random::Civ3Random;
 use crate::state::{Cx, GameState};
 
 /// The cells of a noise map, by x then y: 129 by 65.
@@ -57,7 +57,7 @@ type Place = TileCoords;
 
 /// The place (x + dx, y + dy), wrapped once where the map wraps that way,
 /// where it is on the map; the original inlines it.
-fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Option<Place> {
+fn neighbor(map: &Civ3World, x: i32, y: i32, dx: i32, dy: i32) -> Option<Place> {
 	let p = Place {
 		x: map.wrap_x(x + dx),
 		y: map.wrap_y(y + dy),
@@ -67,7 +67,7 @@ fn neighbor(map: &Map, x: i32, y: i32, dx: i32, dy: i32) -> Option<Place> {
 
 /// The place of the n-th tile around (x, y) (neighbor_offset), wrapped,
 /// where it is on the map.
-fn neighbor_n(map: &Map, x: i32, y: i32, n: i32) -> Option<Place> {
+fn neighbor_n(map: &Civ3World, x: i32, y: i32, n: i32) -> Option<Place> {
 	let (dx, dy) = neighbor_offset(n);
 	neighbor(map, x, y, dx, dy)
 }
@@ -79,7 +79,7 @@ fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
 /// The terrain set at the tile, which tells the map's display nothing (x and
 /// y -1).
 fn set_terrain(cx: &mut Cx<'_>, t: TileRef, terrain: i32) {
-	Tile::set_terrain_at(cx, t, terrain, -1, -1);
+	Tile::change_terrain(cx, t, terrain, -1, -1);
 }
 
 // The terrain types that the generation's steps set.
@@ -95,7 +95,7 @@ const FEATURE_DEEP: u32 = 1 << 22;
 const EDGE_DX: [i32; 4] = [1, 1, -1, -1];
 const EDGE_DY: [i32; 4] = [-1, 1, 1, -1];
 
-impl Map {
+impl Civ3World {
 	/// The landmasses found again.
 	///
 	/// A breadth-first walk from each tile not yet in one, through a queue of
@@ -104,24 +104,24 @@ impl Map {
 	/// (1, -1), (1, 1), (-1, 1), (-1, -1)), the land's through the eight. Each
 	/// landmass is a local CONT record that the map's list copies, by its
 	/// index in the list at the walk's start, and its count of tiles.
-	pub fn find_landmasses(gs: &mut GameState) {
+	pub fn find_continents(gs: &mut GameState) {
 		let mut local = Continent::new(frame_place());
 		let mut queue = vec![0u16; usize::from(gs.scenario.map.tile_count)];
-		Map::clear_continents(gs);
+		Civ3World::init_continents(gs);
 		for i in 0..gs.scenario.map.tile_count {
 			let t = gs.scenario.map.tile_unchecked(i32::from(i));
-			gs.tiles[t].set_landmass(-1);
+			gs.tiles[t].set_continent(-1);
 		}
 
 		for i in 0..gs.scenario.map.tile_count {
 			let start_tile = gs.scenario.map.tile_unchecked(i32::from(i));
-			if gs.tiles[start_tile].landmass() != -1 {
+			if gs.tiles[start_tile].continent() != -1 {
 				continue;
 			}
 			let water = gs.tiles[start_tile].is_water();
 			let id = gs.scenario.map.continent_count();
 			local.reset(i32::from(water));
-			gs.tiles[start_tile].set_landmass(id as i16);
+			gs.tiles[start_tile].set_continent(id as i16);
 			local.tile_count += 1;
 			// The queue's head and end, which wrap as words.
 			let mut head = 0u16;
@@ -136,13 +136,13 @@ impl Map {
 			            local: &mut Continent| {
 				let map = &gs.scenario.map;
 				let t = map.tile_xy(q.x, q.y);
-				if (gs.tiles[t].is_water()) != water || gs.tiles[t].landmass() == id as i16 {
+				if (gs.tiles[t].is_water()) != water || gs.tiles[t].continent() == id as i16 {
 					return;
 				}
 				let index = map.tile_index(q.x, q.y);
 				queue[usize::from(*tail)] = index as u16;
 				let joined = map.tile_unchecked(index);
-				gs.tiles[joined].set_landmass(id as i16);
+				gs.tiles[joined].set_continent(id as i16);
 				local.tile_count += 1;
 				*tail += 1;
 			};
@@ -172,18 +172,18 @@ impl Map {
 					break;
 				}
 			}
-			Map::add_continent(gs, &local);
+			Civ3World::add_continent(gs, &local);
 		}
-		Map::finish_sorted_continents(gs);
+		Civ3World::sort_continents(gs);
 	}
 
 	/// The terrains 14 to 23, a base terrain with a feature (a grassland's
 	/// bit 16 [guess: a bonus grassland's shield], snow-capped mountains and a
 	/// pine forest) or a landmark; then with `keep`, the landmasses found
 	/// again and the terrain's fixes.
-	pub fn reset_terrain(cx: &mut Cx<'_>, r#type: i32, keep: bool) {
+	pub fn clear_all(cx: &mut Cx<'_>, r#type: i32, keep: bool) {
 		let (terrain, features, landmark): (i32, u32, bool) = match r#type {
-			14 => (Tile::GRASSLAND, 1 << 16, false),
+			14 => (Tile::GRASSLAND, Tile::BONUS_SHIELD, false),
 			15 => (Tile::MOUNTAINS, 1 << 20, false),
 			16 => (Tile::FOREST, 1 << 21, false),
 			17 => (Tile::DESERT, 0, true),
@@ -195,7 +195,7 @@ impl Map {
 			23 => (Tile::SEA, 0, true),
 			other => (other, 0, false),
 		};
-		cx.gs.scenario.map.unknown_164 = 0;
+		cx.gs.scenario.map.reserved_map_word = 0;
 		cx.gs.scenario.map.seed = 0;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile_unchecked(i);
@@ -208,8 +208,8 @@ impl Map {
 			}
 		}
 		if keep {
-			Map::find_landmasses(cx.gs);
-			Map::fix_terrain(cx);
+			Civ3World::find_continents(cx.gs);
+			Civ3World::fix_world(cx);
 		}
 	}
 
@@ -219,8 +219,8 @@ impl Map {
 	/// coverage (which may be 4, 40% water, though the screen offers 0 to 2),
 	/// the climate, the age, the landmass, the temperature and the barbarians
 	/// (-1, none, to 3, raging).
-	pub fn finalize_settings(&mut self) {
-		let mut rng = Random {
+	pub fn pick_random_characteristics(&mut self) {
+		let mut rng = Civ3Random {
 			state: (self.seed as u32).wrapping_add(0xcc98),
 		};
 		for _ in 0..3 {
@@ -250,7 +250,7 @@ impl Map {
 
 	/// Each pass looks at the 8 neighbours until one answers, in the tiles'
 	/// order, so that a tile made coast is coast to the tiles after it.
-	pub fn make_coasts(cx: &mut Cx<'_>) {
+	pub fn build_oceans(cx: &mut Cx<'_>) {
 		let any_neighbor = |gs: &GameState,
 		                    index: i32,
 		                    test: &dyn Fn(&GameState, TileRef) -> bool| {
@@ -291,7 +291,7 @@ impl Map {
 	/// second is more than two thirds of the largest and the third is no land
 	/// or less than a quarter of the largest; a pangaea's second is no land or
 	/// less than an eighth of it.
-	pub fn make_land(cx: &mut Cx<'_>) {
+	pub fn build_continents(cx: &mut Cx<'_>) {
 		let mut detail = Box::<NoiseMap>::default();
 		let mut seams = Box::<NoiseMap>::default();
 		let mut land = Box::<NoiseMap>::default();
@@ -305,12 +305,12 @@ impl Map {
 			4 => (0x2a, 0x1b),
 			_ => (0x3e, 0x2f),
 		};
-		let mut rng = Random {
+		let mut rng = Civ3Random {
 			state: (cx.gs.scenario.map.seed as u32).wrapping_add(0xcc98),
 		};
 		rng.step();
 		rng.step();
-		let wraps_y = cx.gs.scenario.map.wrap_flags & Map::WRAPS_Y;
+		let wraps_y = cx.gs.scenario.map.wrap_flags & Civ3World::WRAPS_Y;
 		let mut flags = NoiseMap::WRAPS_X
 			| if wraps_y != 0 {
 				NoiseMap::WRAPS_Y
@@ -387,7 +387,7 @@ impl Map {
 				}
 			}
 
-			Map::find_landmasses(cx.gs);
+			Civ3World::find_continents(cx.gs);
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
 			let count = map.continent_count();
@@ -416,7 +416,7 @@ impl Map {
 	/// divided by 50, each towards zero). A tile within it of the first
 	/// landmass's is set again for each such tile. Then the landmasses are
 	/// found again.
-	pub fn separate_continents(cx: &mut Cx<'_>) {
+	pub fn build_continent_gap(cx: &mut Cx<'_>) {
 		let map = &cx.gs.scenario.map;
 		let k = (map.height + map.width) / 2 / 50;
 		let side = k.min(4) * 2 + 5;
@@ -424,7 +424,7 @@ impl Map {
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let map = &cx.gs.scenario.map;
 			let p = map.tile_coords(i, "map_separate_continents");
-			if cx.gs.tiles[map.tile_xy(p.x, p.y)].landmass() != 1 {
+			if cx.gs.tiles[map.tile_xy(p.x, p.y)].continent() != 1 {
 				continue;
 			}
 			let x = p.x & 0xffff;
@@ -432,14 +432,14 @@ impl Map {
 			for n in 1..reach {
 				let map = &cx.gs.scenario.map;
 				if let Some(q) = neighbor_n(map, x, y, n)
-					&& cx.gs.tiles[map.tile_xy(q.x, q.y)].landmass() == 0
+					&& cx.gs.tiles[map.tile_xy(q.x, q.y)].continent() == 0
 				{
 					let t = map.tile_unchecked(i);
 					set_terrain(cx, t, SEA);
 				}
 			}
 		}
-		Map::find_landmasses(cx.gs);
+		Civ3World::find_continents(cx.gs);
 	}
 }
 

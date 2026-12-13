@@ -3,17 +3,17 @@
 //! size and selection, its place), the popups' defaults, and its answers.
 
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
 use civ3_engine::regions::WindowId;
-use civ3_engine::ui::map::regions::region_map_at;
+use civ3_engine::ui::map::regions::spot_check;
 
 use crate::check_box::CheckBoxState;
 use crate::controls::list_box::list_box_selected_id;
 use crate::engine::form::Window;
 use crate::list_box::ListBoxBase;
-use crate::popup::{Popup, PopupChoices, PopupDefaults, PopupOwner};
-use crate::radio_list::RadioListState;
+use crate::popup::{BasePopup, Dialogs, PopupDefaults, PopupOwner};
+use crate::radio_list::RadioButtonState;
 use crate::state::UiCx;
 
 pub mod source_literals {
@@ -22,8 +22,8 @@ pub mod source_literals {
 }
 
 /// The popup's part of the window `id`.
-pub(crate) fn popup<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Popup {
-	cx.ui.windows.part_mut::<Popup>(id)
+pub(crate) fn popup<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut BasePopup {
+	cx.ui.windows.part_mut::<BasePopup>(id)
 }
 
 /// The popup's choices' list part.
@@ -64,7 +64,7 @@ fn scaled(cx: &mut UiCx<'_>, id: WindowId, value: i32) -> i32 {
 	3 * value / 2
 }
 
-impl Popup {
+impl BasePopup {
 	pub fn set_ok_button_text(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
 		set_copy(&mut popup(cx, id).ok_text, text)
 	}
@@ -81,7 +81,7 @@ impl Popup {
 		set_copy(&mut popup(cx, id).title, text)
 	}
 
-	/// (0x0061119f's) A #BUTTON's label, which popup_show makes a button of
+	/// (0x0061119f's) A #BUTTON's label, which BasePopup::exec makes a button of
 	/// and places with OK and Cancel: 3 for none, else 0.
 	pub fn add_script_button(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) -> u32 {
 		let Some(text) = text else {
@@ -89,7 +89,7 @@ impl Popup {
 		};
 		let mut list = std::mem::take(&mut popup(cx, id).script_button_labels);
 		list.name = Some(cstr::view(text).to_vec());
-		list.unknown_20 = civ3_engine::timer::Word::Integer(0);
+		list.pending_metadata = civ3_engine::timer::Word::Integer(0);
 		list.tag = 0;
 		list.add(cx.es, 0);
 		popup(cx, id).script_button_labels = list;
@@ -114,10 +114,10 @@ impl Popup {
 	/// Where it wants to be shown; 0x2000 keeps a coordinate.
 	pub fn set_position(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 		let p = popup(cx, id);
-		if x != Popup::KEEP {
+		if x != BasePopup::KEEP {
 			p.want_x = x;
 		}
-		if y != Popup::KEEP {
+		if y != BasePopup::KEEP {
 			p.want_y = y;
 		}
 		y as u32
@@ -126,7 +126,7 @@ impl Popup {
 	/// The check box choices' selection.
 	pub fn set_checked(cx: &mut UiCx<'_>, id: WindowId, checked: u32) {
 		let choices = popup(cx, id).choices_id();
-		CheckBoxState::set_checked(cx, choices, checked);
+		CheckBoxState::set_state_flags(cx, choices, checked);
 	}
 
 	pub fn is_checked(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -156,7 +156,7 @@ impl Popup {
 		if popup(cx, id).flags & FIXED_FLAG != 0 {
 			return 0;
 		}
-		Window::hit_frame(cx, id, x, y) as u32
+		Window::on_nc_hit_test(cx, id, x, y) as u32
 	}
 
 	/// Its choices' three radio button sprites (+0x14cc).
@@ -168,21 +168,20 @@ impl Popup {
 		third: Option<SpriteRef>,
 	) -> Option<SpriteRef> {
 		let choices = popup(cx, id).choices_id();
-		let sprites = &mut RadioListState::of_mut(&mut cx.ui.windows, choices).images;
+		let sprites = &mut RadioButtonState::of_mut(&mut cx.ui.windows, choices).images;
 		*sprites = [first, second, third];
 		third
 	}
 
-	/// Two more words of its choices' (+0x14e0, +0x14e4), which the game
-	/// popup's form passes on: the radio list's colours.
-	pub fn set_choices_word_14e0(cx: &mut UiCx<'_>, id: WindowId, value: u32) -> u32 {
+	/// The popup keeps its choice colours on the embedded radio list.
+	pub fn set_choice_hover_color(cx: &mut UiCx<'_>, id: WindowId, value: u32) -> u32 {
 		let choices = popup(cx, id).choices_id();
-		RadioListState::of_mut(&mut cx.ui.windows, choices).hover_color = value as i32;
+		RadioButtonState::of_mut(&mut cx.ui.windows, choices).hover_color = value as i32;
 		value
 	}
-	pub fn set_choices_word_14e4(cx: &mut UiCx<'_>, id: WindowId, value: u32) -> u32 {
+	pub fn set_choice_chosen_color(cx: &mut UiCx<'_>, id: WindowId, value: u32) -> u32 {
 		let choices = popup(cx, id).choices_id();
-		RadioListState::of_mut(&mut cx.ui.windows, choices).chosen_color = value as i32;
+		RadioButtonState::of_mut(&mut cx.ui.windows, choices).chosen_color = value as i32;
 		value
 	}
 
@@ -190,13 +189,13 @@ impl Popup {
 	/// (not a drop-down's arrow) is chosen through the popup's slot 0xd4.
 	/// The id and detail go to the argument slots, as the original's.
 	pub fn click_region(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		let Some(hit) = region_map_at(&popup(cx, id).table, x, y) else {
+		let Some(hit) = spot_check(&popup(cx, id).table, x, y) else {
 			return u32::MAX;
 		};
 		if hit.detail != 0 {
 			return hit.detail;
 		}
-		crate::dispatch::invoke_button(cx, id, hit.id as i32)
+		crate::dispatch::on_button_clicked(cx, id, hit.id as i32)
 	}
 
 	/// The answer of a button (its id: -2 Cancel, -1 OK, else a choice's):
@@ -205,7 +204,7 @@ impl Popup {
 	pub fn answer(cx: &mut UiCx<'_>, id: WindowId, answer: i32) -> u32 {
 		popup(cx, id).result = 0;
 		let choices = popup(cx, id).choices_id();
-		if PopupChoices::choice_count(cx, choices) != 0 {
+		if Dialogs::choice_count(cx, choices) != 0 {
 			let chosen = chosen(cx, id);
 			popup(cx, id).result = chosen;
 		}
@@ -214,19 +213,19 @@ impl Popup {
 			if p.flags & CANCEL_FLAG != 0 {
 				p.result = -1;
 			} else {
-				let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
+				let kind = cx.ui.windows.part::<Dialogs>(choices).kind;
 				if kind != KIND_NONE {
 					return 0;
 				}
 				popup(cx, id).result = 0;
 			}
-			popup(cx, id).unknown_1fd8 = 0;
+			popup(cx, id).answer_button = 0;
 		} else {
-			p.unknown_1fd8 = if answer == -1 { 0 } else { answer };
+			p.answer_button = if answer == -1 { 0 } else { answer };
 		}
 		finish(cx, id, false);
 		if popup(cx, id).flags & CLOSES_FLAG != 0 {
-			return crate::dispatch::close(cx, id);
+			return crate::dispatch::hide(cx, id);
 		}
 		0
 	}
@@ -239,7 +238,7 @@ impl Popup {
 		}
 		popup(cx, id).result = 0;
 		let choices = popup(cx, id).choices_id();
-		let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
+		let kind = cx.ui.windows.part::<Dialogs>(choices).kind;
 		if kind == KIND_NONE || choices_part(cx, id).rows.list.count == 0 {
 			return 1;
 		}
@@ -252,7 +251,7 @@ impl Popup {
 	/// (+0x13d4) inside its border at its surface's top left, for the whole
 	/// window (part 0 or -1).
 	pub fn draw_picture(cx: &mut UiCx<'_>, id: WindowId, part: i32) -> u32 {
-		crate::engine::form::Form::draw_frame_parts(cx, id, part);
+		crate::engine::form::GraphicWindow::draw_frame_parts(cx, id, part);
 		let Some(surface) = cx.ui.windows.window(id).frame_surfaces[0] else {
 			return 0;
 		};
@@ -263,7 +262,7 @@ impl Popup {
 			return 0;
 		};
 		let rect = cx.es.surfaces[surface]
-			.jgl_surface
+			.jgl_buffer
 			.map_or_else(civ3_jgl::rect::Rect::default, |jgl| {
 				*cx.es.jgl_state.surfaces[jgl].bounds_rect()
 			});
@@ -284,10 +283,10 @@ impl Popup {
 /// font is missing). 3 without a main font.
 pub fn popup_set_default_fonts(
 	cx: &mut UiCx<'_>,
-	main: Option<DrawingFontRef>,
-	second: Option<DrawingFontRef>,
-	third: Option<DrawingFontRef>,
-	fourth: Option<DrawingFontRef>,
+	main: Option<FontRef>,
+	second: Option<FontRef>,
+	third: Option<FontRef>,
+	fourth: Option<FontRef>,
 ) -> u32 {
 	let Some(main) = main else {
 		return 3;
@@ -304,9 +303,9 @@ pub fn popup_set_default_fonts(
 /// Their buttons' three fonts.
 pub fn popup_set_heading_fonts(
 	cx: &mut UiCx<'_>,
-	main: Option<DrawingFontRef>,
-	second: Option<DrawingFontRef>,
-	third: Option<DrawingFontRef>,
+	main: Option<FontRef>,
+	second: Option<FontRef>,
+	third: Option<FontRef>,
 ) -> u32 {
 	let Some(main) = main else {
 		return 3;
@@ -439,24 +438,24 @@ pub fn script_set_path(cx: &mut UiCx<'_>, path: Option<&[u8]>) -> u32 {
 const MOVABLE_FLAG: u32 = 0x4000;
 const FIXED_FLAG: u32 = 0x2000000;
 
-/// The list part's flag 1, set or cleared.
-pub fn list_part_set_flag1(cx: &mut UiCx<'_>, list: WindowId, enabled: u32) -> u32 {
+/// Keep the list height fixed when the number of rows changes.
+pub fn list_part_set_fixed_height(cx: &mut UiCx<'_>, list: WindowId, enabled: u32) -> u32 {
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(list);
 	part.flags = if enabled != 0 {
-		part.flags | 1
+		part.flags | ListBoxBase::FIXED_HEIGHT
 	} else {
-		part.flags & !1
+		part.flags & !ListBoxBase::FIXED_HEIGHT
 	};
 	part.flags
 }
 
-/// Its flag 2.
-pub fn list_part_set_flag2(cx: &mut UiCx<'_>, list: WindowId, enabled: u32) -> u32 {
+/// Wrap row text to the list width.
+pub fn list_part_set_fixed_width(cx: &mut UiCx<'_>, list: WindowId, enabled: u32) -> u32 {
 	let part = cx.ui.windows.part_mut::<ListBoxBase>(list);
 	part.flags = if enabled != 0 {
-		part.flags | 2
+		part.flags | ListBoxBase::FIXED_WIDTH
 	} else {
-		part.flags & !2
+		part.flags & !ListBoxBase::FIXED_WIDTH
 	};
 	part.flags
 }
@@ -481,8 +480,8 @@ pub fn popup_set_owner(
 
 /// A new popup of the heap, constructed.
 pub fn popup_new(cx: &mut UiCx<'_>) -> Option<WindowId> {
-	let id = cx.ui.windows.make::<Popup>(cx.es).id;
-	Popup::construct(cx, id);
+	let id = cx.ui.windows.make::<BasePopup>(cx.es).id;
+	BasePopup::construct(cx, id);
 	Some(id)
 }
 
@@ -496,7 +495,7 @@ const KIND_NONE: u32 = 0xffff_ffff;
 /// selected row's id.
 fn chosen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 	let choices = popup(cx, id).choices_id();
-	if cx.ui.windows.part::<PopupChoices>(choices).kind == KIND_CHECK_BOX {
+	if cx.ui.windows.part::<Dialogs>(choices).kind == KIND_CHECK_BOX {
 		return choices_part(cx, id).selected;
 	}
 	list_box_selected_id(cx, choices)
@@ -510,11 +509,11 @@ fn finish(cx: &mut UiCx<'_>, id: WindowId, redraw: bool) {
 		return;
 	}
 	if let Some(owner) = p.owner {
-		crate::dispatch::end_modal(cx, owner);
+		crate::dispatch::release_modal(cx, owner);
 	} else {
-		crate::dispatch::end_modal(cx, id);
+		crate::dispatch::release_modal(cx, id);
 		if redraw {
-			crate::dispatch::refresh_answer(cx, id);
+			crate::dispatch::on_release_modal(cx, id);
 		}
 	}
 }
@@ -538,7 +537,7 @@ pub fn popup_answer_running(cx: &mut UiCx<'_>) -> u32 {
 		return 0;
 	};
 	let choices = popup(cx, id).choices_id();
-	let kind = cx.ui.windows.part::<PopupChoices>(choices).kind;
+	let kind = cx.ui.windows.part::<Dialogs>(choices).kind;
 	let flags = popup(cx, id).flags;
 	if kind == KIND_CHECK_BOX {
 		return 0;
@@ -547,10 +546,10 @@ pub fn popup_answer_running(cx: &mut UiCx<'_>) -> u32 {
 		let chosen = chosen(cx, id);
 		popup(cx, id).result = chosen;
 	}
-	popup(cx, id).unknown_1fd8 = 0;
+	popup(cx, id).answer_button = 0;
 	finish(cx, id, true);
 	if flags & CLOSES_FLAG != 0 {
-		return crate::dispatch::close(cx, id);
+		return crate::dispatch::hide(cx, id);
 	}
 	0
 }

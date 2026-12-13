@@ -15,10 +15,10 @@
 
 use civ3_base::{Fields, FixedString};
 use civ3_game::net::message::MessageHead;
-use civ3_game::net::mp_player::{self, Record};
+use civ3_game::net::mp_player::{self, PlayerData};
 
 use crate::net::messages::messages;
-use crate::net::mp_setup::MpSetup;
+use crate::net::mp_setup::SessionData;
 
 /// A player's record (mp_send_player, 0x0048fb30), its slot in the record's
 /// own `slot`: the receiver puts it in that slot (0x0049092a).
@@ -27,7 +27,7 @@ pub struct SetupPlayerMessage {
 	/// 0x000
 	pub head: MessageHead,
 	/// 0x030
-	pub record: Record,
+	pub record: PlayerData,
 }
 
 /// The host's setup, whole (mp_send_game_setup, 0x0048fa60).
@@ -36,7 +36,7 @@ pub struct SetupGameMessage {
 	/// 0x000
 	pub head: MessageHead,
 	/// 0x030
-	pub setup: MpSetup,
+	pub setup: SessionData,
 }
 
 /// A line of the staging screen's log and its colour: a machine joined or
@@ -153,13 +153,13 @@ pub struct SetupRecordsMessage {
 	/// 0x000
 	pub head: MessageHead,
 	/// 0x030
-	pub records: [Record; mp_player::RECORDS as usize],
+	pub records: [PlayerData; mp_player::RECORDS as usize],
 }
 
 impl SetupRecordsMessage {
 	/// (0x004966f0, SetupRecordsMessage::copy_record) Record `k` of the
 	/// message, copied.
-	pub fn copy_record(&self, k: i32) -> Record {
+	pub fn copy_record(&self, k: i32) -> PlayerData {
 		self.records[k as usize].clone()
 	}
 }

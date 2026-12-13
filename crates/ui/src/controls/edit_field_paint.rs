@@ -2,22 +2,22 @@
 //! starts are offsets into the text it shows (its text, or its asterisks,
 //! one for each of its characters), where the original keeps pointers.
 
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 
 use crate::dispatch;
 use crate::edit_field::{self as ef};
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::window_helpers::{reset_clip, surface_bounds};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 
-fn field<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TextField {
-	cx.ui.windows.part::<TextField>(id)
+fn field<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a EditBox {
+	cx.ui.windows.part::<EditBox>(id)
 }
 
 /// The buffer of the text the field shows: its asterisks where it is
@@ -49,12 +49,12 @@ fn scroll_width(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 }
 
 fn baseline_height(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-	<Surface as SurfaceTextAlignment>::baseline_height(cx, ef::surface(id)) as i32
+	<Buffer as SurfaceTextAlignment>::baseline_height(cx, ef::surface(id)) as i32
 }
 
 /// The width of the first `n` characters of `text`.
 fn width(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], n: i32) -> i32 {
-	<Surface as SurfaceTextMarkup>::text_width_n(cx, ef::surface(id), text, n as u32) as i32
+	<Buffer as SurfaceTextMarkup>::text_width_n(cx, ef::surface(id), text, n as u32) as i32
 }
 
 /// The starts of `text`'s lines, wrapped in `width`, and their count.
@@ -68,7 +68,7 @@ fn wrap_into(
 ) {
 	lines.clear();
 	let mut written = *count as u32;
-	<Surface as SurfaceTextMarkup>::wrap(
+	<Buffer as SurfaceTextMarkup>::wrap(
 		cx,
 		ef::surface(id),
 		Some(text),
@@ -89,8 +89,8 @@ fn replace_colour(
 	from: i32,
 	to: i32,
 ) {
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	surface.replace_colour(
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	surface.change_color_area(
 		cx.es,
 		x as u32,
 		y as u32,
@@ -101,12 +101,17 @@ fn replace_colour(
 	);
 }
 
-impl TextField {
+impl EditBox {
 	/// The starts of its lines (0x00623ad0), as many as its rectangle less
 	/// its padding (and its scroll bar's width where that is shown) wraps
 	/// its text (or its asterisks) into, to `lines`, and their count to
 	/// `count`: 1 and no wrap for a field of one line.
-	pub fn wrap(cx: &mut UiCx<'_>, id: WindowId, lines: &mut Vec<usize>, count: &mut i32) {
+	pub fn calc_line_breaks(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		lines: &mut Vec<usize>,
+		count: &mut i32,
+	) {
 		let rows = ef::rows(cx, id, "edit_field_wrap");
 		let text = shown_text(cx, id);
 		let mut rect = surface_bounds(cx, ef::surface(id)).unwrap_or_default();
@@ -133,14 +138,14 @@ impl TextField {
 	/// Where its text's `offset` is drawn (0x00623c60), from the starts of
 	/// its lines and their count: across, the width of its line up to it and
 	/// the padding; down, the line's top, its index from the first shown.
-	pub fn caret_point(
+	pub fn pos_to_pixel(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		lines: &[usize],
 		count: i32,
 		offset: i32,
 	) -> (i32, i32) {
-		let line = TextField::line_at(cx, id, offset, lines, count);
+		let line = EditBox::line_at(cx, id, offset, lines, count);
 		let start = lines[(first_line(cx, id) + line) as usize];
 		let text = shown_text(cx, id);
 		let x =
@@ -148,15 +153,15 @@ impl TextField {
 		(x, ef::line_height(cx, id) * line)
 	}
 
-	/// `void paint()`, slot 0x58 (0x00623cd0): its background and frame,
+	/// `void on_redraw()`, slot 0x58 (0x00623cd0): its background and frame,
 	/// its lines (its scroll bar shown where they are more than it shows,
 	/// and the caret's line scrolled into view after a change), its text,
 	/// its caret where it blinks on or the field holds the mouse, and its
 	/// selection's colours swapped where it has the focus.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let (input, input2) = (
-			cx.ui.ui_defaults.input_holder,
-			cx.ui.ui_defaults.secondary_input_holder,
+			cx.ui.window_system.mouse_capture,
+			cx.ui.window_system.nc_mouse_capture,
 		);
 		// The caret is drawn while it blinks on and while the field holds
 		// the mouse.
@@ -171,13 +176,13 @@ impl TextField {
 		let surface = ef::surface(id);
 		reset_clip(cx, surface);
 		let background = field(cx, id).background;
-		Form::clear(cx, id, background as u32);
+		GraphicWindow::fill(cx, id, background as u32);
 		let mut rect = surface_bounds(cx, surface).unwrap_or_default();
 		let f = field(cx, id);
 		let (frame_width, light, dark) = (f.frame_width, f.frame_light, f.frame_dark);
 		for _ in 0..frame_width {
-			let form = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-			form.draw_frame_rect(cx.es, Some(&rect), light as u32, dark as u32);
+			let form = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+			form.draw_box_rect(cx.es, Some(&rect), light as u32, dark as u32);
 			rect.left += 1;
 			rect.top += 1;
 			rect.right -= 1;
@@ -222,7 +227,7 @@ impl TextField {
 			let last = line_count - rows + 1;
 			if !scroll_shown(cx, id) || cx.ui.windows.part::<ScrollBar>(bar).maximum != last {
 				ScrollBar::set_range(cx, bar, 0, last);
-				dispatch::open(cx, bar, 0);
+				dispatch::show(cx, bar, 0);
 			}
 			rect.right -= scroll_width(cx, id);
 			line_count = 1;
@@ -231,7 +236,7 @@ impl TextField {
 			}
 		} else if scroll_shown(cx, id) {
 			ScrollBar::set_range(cx, bar, 0, 0);
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		} else {
 			wrap(cx, &rect, &mut lines, &mut line_count);
 		}
@@ -265,14 +270,14 @@ impl TextField {
 		// Its text, and its caret.
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
 			.set_clip(cx.es, Some(&rect));
 		let first_shown = field(cx, id).first_shown;
 		if rows == 1 {
 			let mut clip = rect;
 			if masked {
-				<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
+				<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
 					cx,
 					surface,
 					&buffer,
@@ -281,7 +286,7 @@ impl TextField {
 				);
 			} else if field(cx, id).text.is_some() {
 				let from = ef::c_string(&text, first_shown as usize);
-				<Surface as SurfaceTextAlignment>::draw_text_left_in_rect(
+				<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
 					cx,
 					surface,
 					from,
@@ -292,7 +297,7 @@ impl TextField {
 		} else {
 			let mut clip = rect;
 			let start = lines[first_line(cx, id) as usize];
-			<Surface as SurfaceTextFlow>::draw_wrapped_text(
+			<Buffer as SurfaceTextFlow>::draw_wrapped_text(
 				cx,
 				surface,
 				Some(ef::c_string(&shown, start)),
@@ -323,7 +328,7 @@ impl TextField {
 			};
 			caret_x += padding;
 		} else {
-			let caret_line = TextField::line_at(cx, id, caret, &lines, line_count);
+			let caret_line = EditBox::line_at(cx, id, caret, &lines, line_count);
 			caret_shown = caret_line >= 0 && first_line(cx, id) + caret_line < line_count;
 			if caret_shown {
 				caret_top = ef::line_height(cx, id) * caret_line - half;
@@ -332,9 +337,9 @@ impl TextField {
 			}
 		}
 		if caret_shown && caret_drawn {
-			let color = cx.ui.windows.part::<Form>(id).surface.text_colors[0];
+			let color = cx.ui.windows.part::<GraphicWindow>(id).surface.text_colors[0];
 			let bottom = ef::line_height(cx, id) + caret_top;
-			let form = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+			let form = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 			form.vline(
 				cx.es,
 				caret_x as u32,
@@ -350,16 +355,16 @@ impl TextField {
 		// the field's background for its text), through the selection's
 		// colour and one more.
 		let finish = |cx: &mut UiCx<'_>| {
-			cx.ui.windows.part_mut::<TextField>(id).changed = 0;
+			cx.ui.windows.part_mut::<EditBox>(id).changed = 0;
 		};
 		let anchor = field(cx, id).selection;
 		if anchor == caret {
 			return finish(cx);
 		}
-		if !TextField::focused(cx, id) {
+		if !EditBox::focused(cx, id) {
 			return finish(cx);
 		}
-		let text_color = cx.ui.windows.part::<Form>(id).surface.text_colors[0];
+		let text_color = cx.ui.windows.part::<GraphicWindow>(id).surface.text_colors[0];
 		let swap =
 			|cx: &mut UiCx<'_>, x: i32, y: i32, w: i32, height: &dyn Fn(&mut UiCx<'_>) -> i32| {
 				let f = field(cx, id);
@@ -378,7 +383,7 @@ impl TextField {
 				let h = height(cx);
 				replace_colour(cx, id, x, y, w, h, background, marked + 1);
 				let h = height(cx);
-				let text_colour = cx.ui.windows.part::<Form>(id).surface.text_colors[0];
+				let text_colour = cx.ui.windows.part::<GraphicWindow>(id).surface.text_colors[0];
 				replace_colour(cx, id, x, y, w, h, text_colour, marked_text);
 				let h = height(cx);
 				replace_colour(cx, id, x, y, w, h, marked + 1, marked);
@@ -407,8 +412,8 @@ impl TextField {
 			swap(cx, x, caret_top, w, &|cx| ef::line_height(cx, id));
 			return finish(cx);
 		}
-		let caret_line = TextField::line_at(cx, id, caret, &lines, line_count);
-		let anchor_line = TextField::line_at(cx, id, anchor, &lines, line_count);
+		let caret_line = EditBox::line_at(cx, id, caret, &lines, line_count);
+		let anchor_line = EditBox::line_at(cx, id, anchor, &lines, line_count);
 		let start_of = |cx: &UiCx<'_>, k: i32| lines[(first_line(cx, id) + k) as usize];
 		if caret_line == anchor_line {
 			// The original reads the caret's top from a local set only

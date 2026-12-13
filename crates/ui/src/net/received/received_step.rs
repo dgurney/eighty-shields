@@ -1,26 +1,25 @@
 //! The handler of the network game's turn's step, the host's, and its
 //! helpers (`net::received`).
 
-use civ3_base::literals::source::STR_CITY_NET_UPDATE;
 use civ3_base::x86::bit;
 use civ3_game::city::find_city;
-use civ3_game::engine::graphics::unit_art::UnitArtRules;
 use civ3_game::game::Game;
 use civ3_game::net::message::{GUARANTEED, MessageKind, TO_ALL};
-use civ3_game::net::multiplayer::{is_multiplayer, is_multiplayer_host};
-use civ3_game::player::Player;
-use civ3_game::score::History;
+use civ3_game::net::multiplayer::is_multiplayer_host;
+use civ3_game::path_manager::PathManager;
+use civ3_game::player::Leader;
 use civ3_game::state::find_unit;
-use civ3_game::trade_net::TradeNet;
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::net::layer_state::message_send;
 use crate::net::message::make;
 use crate::net::messages::Message;
 use crate::net::mp_setup;
-use crate::net::received::{ContactsMessage, IntervalMessage};
-use crate::net::senders::{game_type, kind_sent_before_start, send_step, send_unit_moved};
+use crate::net::received::{TurnSlicesMessage, UpdateFlagsMessage};
+use crate::net::senders::{
+	game_type, kind_sent_before_start, send_faction_upkeep, send_unit_upkeep,
+};
 use crate::state::UiCx;
 
 /// The bit of a player's id in the game's masks of players.
@@ -28,13 +27,13 @@ fn bit_of(cx: &UiCx<'_>, player: usize) -> u32 {
 	bit(cx.gs.players[player].id)
 }
 
-/// The unit's turn (its vtable's take_turn) and, where it is still on the
+/// The unit's turn (its vtable's ai_take_turn) and, where it is still on the
 /// map, its turn's start.
 fn unit_turn(cx: &mut UiCx<'_>, u: UnitRef) {
-	Unit::take_turn(&mut cx.rules(), u);
+	Unit::ai_take_turn(&mut cx.rules(), u);
 	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 	if cx.gs.scenario.map.in_bounds(x, y) {
-		Unit::start_turn(&mut cx.rules(), u);
+		Unit::upkeep(&mut cx.rules(), u);
 	}
 }
 
@@ -44,16 +43,16 @@ fn on_map(cx: &UiCx<'_>, u: UnitRef) -> bool {
 	cx.gs.scenario.map.in_bounds(unit.x, unit.y)
 }
 
-/// (0x00476330, mp_receive_step) The turn's step: the waiting battles
+/// (0x00476330, mp_receive_faction_upkeep) The turn's step: the waiting battles
 /// fought, the occupied cities taken; on the host the steps' interval sent;
 /// the step of the turn's upkeep sent, the cities queued for abandonment
 /// counted down and abandoned, the audiences' waits counted down; the
-/// units' and players' turns (the people's in a game of type 0 or 1, the
-/// AI's and the world's in one of type 2); a saved game's units without
+/// units' and players' turns (the people's in simultaneous or turn-based play, the
+/// AI's and the world's in turnless play); a saved game's units without
 /// moves sent; on the host the players' contacts sent; the autosave, the
 /// deferred deletions flushed, and the players' panel's bar to the next
 /// step.
-pub fn receive_step(cx: &mut UiCx<'_>) {
+pub fn receive_faction_upkeep(cx: &mut UiCx<'_>) {
 	// The frame's two messages: the interval's 0x1064 and the players'
 	// contacts' 0x1030 below the entry esp (the original's _chkstk of
 	// 0x1064 and its three pushes); the calls go below them.
@@ -65,25 +64,25 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 		}
 	}
 	take_occupied_cities(cx);
-	cx.gs.mp_object.waiting = 1;
+	cx.gs.mp_peer.waiting = 1;
 	if is_multiplayer_host(cx.gs) {
 		let interval = step_interval_of(cx, false);
-		let mut m = IntervalMessage::default();
+		let mut m = TurnSlicesMessage::default();
 		make(
 			cx,
 			&mut m.head,
-			MessageKind::Interval,
-			IntervalMessage::size(),
+			MessageKind::TurnSlices,
+			TurnSlicesMessage::size(),
 			0,
 			0,
 		);
 		m.interval = interval;
 		crate::net::poll::send_message_to_all(cx, &mut m);
 	}
-	send_step(cx, 0);
+	send_faction_upkeep(cx, 0);
 	// The turns done of the players' machines, nine bytes.
-	cx.gs.mp_object.turn_done = [0; 9];
-	let count = civ3_game::net::mp_object::MpAbandons::COUNT as usize;
+	cx.gs.mp_peer.turn_done = [0; 9];
+	let count = civ3_game::net::civ3_peer::MpAbandons::COUNT as usize;
 	for k in 0..count {
 		let id = cx.ui.net.mp_abandons.city[k];
 		if id == -1 {
@@ -100,20 +99,20 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 		let by = cx.ui.net.mp_abandons.player[k];
 		let owner = i32::from(cx.gs.cities[city].owner);
 		if owner == by && cx.gs.players[owner as usize].city_count > 1 {
-			let main = cx.ui.main_screen.id;
-			MainScreen::abandon_city(cx, main, id, by);
+			let main = cx.ui.console.id;
+			Console::abandon_city(cx, main, id, by);
 		}
 		let abandons = &mut cx.ui.net.mp_abandons;
 		abandons.city[k] = -1;
 		abandons.player[k] = -1;
 		abandons.steps[k] = -1;
 	}
-	for wait in cx.gs.mp_object.audience_wait.iter_mut() {
+	for wait in cx.gs.mp_peer.audience_wait.iter_mut() {
 		let left = *wait - 1;
 		*wait = left;
 		*wait = if left <= 0 { 0 } else { left };
 	}
-	if game_type(cx) != 2 {
+	if game_type(cx) != mp_setup::TURNLESS {
 		let mut k = 0;
 		while k <= cx.gs.unit_list.last {
 			let at = k;
@@ -130,14 +129,14 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 			}
 			unit_turn(cx, u);
 		}
-		for p in 0..Player::COUNT as usize {
-			cx.gs.mp_object.run_sent[p] = 0;
+		for p in 0..Leader::COUNT as usize {
+			cx.gs.mp_peer.run_sent[p] = 0;
 			let b = bit_of(cx, p);
-			if cx.gs.game.player_bits & b != 0 && cx.gs.game.human_players & b != 0 {
-				Player::begin_turn(&mut cx.rules(), p as i32);
+			if cx.gs.game.active_players & b != 0 && cx.gs.game.human_players & b != 0 {
+				Leader::ai_diplomacy_upkeep(&mut cx.rules(), p as i32);
 			}
 		}
-		civ3_game::turn_loop::interturn(&mut cx.rules());
+		civ3_game::turn_loop::game_upkeep(&mut cx.rules());
 	} else {
 		let mut k = 0;
 		while k <= cx.gs.unit_list.last {
@@ -152,22 +151,22 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 			}
 			unit_turn(cx, u);
 		}
-		for p in 0..Player::COUNT as usize {
+		for p in 0..Leader::COUNT as usize {
 			let b = bit_of(cx, p);
-			if cx.gs.game.player_bits & b == 0 {
+			if cx.gs.game.active_players & b == 0 {
 				continue;
 			}
 			if cx.gs.players[p].id != 0 && cx.gs.game.human_players & b == 0 {
 				continue;
 			}
-			Player::do_production_phase(&mut cx.rules(), p as i32);
-			Player::begin_turn(&mut cx.rules(), p as i32);
+			Leader::faction_upkeep(&mut cx.rules(), p as i32);
+			Leader::ai_diplomacy_upkeep(&mut cx.rules(), p as i32);
 		}
 		if cx.gs.quit_game == 0 {
-			Game::ai_diplomacy(&mut cx.rules());
-			world_turn(cx);
+			Game::ai_trade_upkeep(&mut cx.rules());
+			civ3_game::turn_loop::turn_upkeep(&mut cx.rules());
 		}
-		TradeNet::recompute_resources(&mut cx.rules(), false);
+		PathManager::recompute_all_trade(&mut cx.rules(), false);
 	}
 	if cx.ui.net.mp_setup.game_kind == mp_setup::SAVED_GAME {
 		let mut k = 0;
@@ -177,51 +176,51 @@ pub fn receive_step(cx: &mut UiCx<'_>) {
 			let Some(u) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			if cx.gs.mp_object.moves_held() {
+			if cx.gs.mp_peer.moves_held() {
 				continue;
 			}
 			let used = cx.gs.units[u].moves_used;
 			if Unit::max_move_points(cx.gs, u).wrapping_sub(used) > 0 {
 				continue;
 			}
-			send_unit_moved(cx, u, 0);
+			send_unit_upkeep(cx, u, 0);
 		}
 	}
 	if is_multiplayer_host(cx.gs) {
-		let mut m = ContactsMessage::default();
+		let mut m = UpdateFlagsMessage::default();
 		make(
 			cx,
 			&mut m.head,
-			MessageKind::Contacts,
-			ContactsMessage::size(),
+			MessageKind::UpdateFlags,
+			UpdateFlagsMessage::size(),
 			0,
 			0,
 		);
-		for p in 0..Player::COUNT as usize {
+		for p in 0..Leader::COUNT as usize {
 			for k in 0..32 {
 				m.contact[p][k] = cx.gs.players[p].contact[k];
 			}
 		}
-		if cx.gs.mp_object.started() || kind_sent_before_start(m.head.kind) {
+		if cx.gs.mp_peer.started() || kind_sent_before_start(m.head.kind) {
 			let body = m.body();
 			message_send(cx, TO_ALL, &mut m.head, &body, GUARANTEED);
 		}
 	}
 	civ3_game::save::save::autosave(&mut cx.rules());
-	civ3_game::id_list::deferred_deletions_flush(&mut cx.rules());
-	let main = cx.ui.main_screen.id;
-	MainScreen::assemble_units(cx, main);
-	let mp = &mut cx.gs.mp_object;
-	let step = mp.step;
+	civ3_game::trash_array::deferred_deletions_flush(&mut cx.rules());
+	let main = cx.ui.console.id;
+	Console::update_ready_units(cx, main);
+	let mp = &mut cx.gs.mp_peer;
+	let step = mp.turn_slice;
 	mp.waiting = 0;
 	mp.progress_from = step;
 	let interval = if cx.ui.net.mp_setup.turn_timer != -1 {
-		cx.gs.mp_object.interval
+		cx.gs.mp_peer.turn_slices_between_faction_upkeep
 	} else {
 		-1
 	};
-	let turns = u32::from(game_type(cx) != 2) + 1;
-	cx.gs.mp_object.progress_to = turns
+	let turns = u32::from(game_type(cx) != mp_setup::TURNLESS) + 1;
+	cx.gs.mp_peer.progress_to = turns
 		.wrapping_mul(interval as u32)
 		.wrapping_add(step as u32) as i32;
 }
@@ -235,7 +234,7 @@ pub fn step_interval_of(cx: &mut UiCx<'_>, set: bool) -> i32 {
 	let base = cx.gs.scenario.game_setup.mp_base_time;
 	crate::net::poll::weigh_players(cx);
 	let rules = &cx.gs.scenario.game_setup;
-	let mp = &cx.gs.mp_object;
+	let mp = &cx.gs.mp_peer;
 	// The original's arithmetic, which wraps.
 	let units = (mp.most_idle_units as u32).wrapping_mul(rules.mp_unit_time as u32);
 	let cities = (mp.most_cities as u32).wrapping_mul(rules.mp_city_time as u32);
@@ -247,11 +246,11 @@ pub fn step_interval_of(cx: &mut UiCx<'_>, set: bool) -> i32 {
 		v = ((v / 4) as u32).wrapping_mul(3) as i32;
 	}
 	v = (v as u32).wrapping_mul(2) as i32;
-	if game_type(cx) == 2 {
+	if game_type(cx) == mp_setup::TURNLESS {
 		v /= 2;
 	}
 	if set {
-		cx.gs.mp_object.interval = v;
+		cx.gs.mp_peer.turn_slices_between_faction_upkeep = v;
 	}
 	v
 }
@@ -283,7 +282,7 @@ pub fn take_occupied_cities(cx: &mut UiCx<'_>) {
 			.wrapping_add(u32::from((x as u16) >> 1))
 			& 0xffff;
 		let tile = map.tile(cx.gs, index as i32);
-		let first = cx.gs.tiles[tile].unit();
+		let first = cx.gs.tiles[tile].stack_index();
 		let mut id = cx.gs.tile_units.get(first, &mut next);
 		if id == -1 {
 			continue;
@@ -324,37 +323,7 @@ pub fn take_occupied_cities(cx: &mut UiCx<'_>) {
 			}
 		}
 		if !owners && taker > 0 {
-			Player::capture_city(&mut cx.rules(), taker, city, by, true, false);
+			Leader::acquire_city(&mut cx.rules(), taker, city, by, true, false);
 		}
 	}
-}
-
-/// (0x004f5160, mp_world_turn) The world's part of a network game's turn,
-/// which the host's step runs in a game of type 2: the plague, the climate,
-/// the resources' upkeep and the culture's leaders; outside a network game
-/// the history book where its years have come; the cities' trade
-/// connections, the power ranking, the scores' averages, the turn counted,
-/// the history's record of it, the main interface and the map redrawn, the
-/// units' art refreshed and the deferred deletions flushed.
-pub fn world_turn(cx: &mut UiCx<'_>) {
-	civ3_game::world_turn::plague(&mut cx.rules());
-	civ3_game::world_turn::climate(&mut cx.rules());
-	civ3_game::world_turn::resource_upkeep(&mut cx.rules());
-	civ3_game::turn_loop::mark_culture_leaders(cx.gs);
-	if !is_multiplayer(cx.gs) {
-		let era = cx.gs.players[cx.ui.screen_player() as usize].era;
-		let book = cx.ui.history_book.id;
-		crate::history_book::HistoryBook::turn(cx, book, era);
-	}
-	civ3_core::process::debug_output(STR_CITY_NET_UPDATE);
-	TradeNet::recompute_city_connections(&mut cx.rules(), 1);
-	Game::power_ranking(cx.gs);
-	Game::update_averages(cx.gs);
-	cx.gs.game.turn += 1;
-	History::record_turn(cx.gs);
-	let gui = cx.ui.main_gui();
-	crate::controls::window::window_refresh(cx, gui);
-	cx.ui.animator_mut().map_redraw = 1;
-	civ3_engine::unit_art::UnitArt::refresh(cx.es);
-	civ3_game::id_list::deferred_deletions_flush(&mut cx.rules());
 }

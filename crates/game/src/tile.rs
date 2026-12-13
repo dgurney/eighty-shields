@@ -91,10 +91,10 @@ impl MapBuilding {
 	}
 }
 
-/// The improvements by the index has_improvement, add_improvement and
-/// remove_improvement take: what is on the tile, each one's has_ method (a
+/// The improvements by the index has_overlay, add_overlay and
+/// remove_overlay take: what is on the tile, each one's has_ method (a
 /// colony is a building that is none of the other three), and the field the
-/// last two are. add_improvement adds none of the river, the colony, the
+/// last two are. add_overlay adds none of the river, the colony, the
 /// airfield, the radar tower, the outpost and victory_location
 /// (tile::Improvement).
 pub mod improvement {
@@ -107,14 +107,14 @@ pub mod improvement {
 	pub const RAILROAD: i32 = 6;
 	pub const ROAD: i32 = 7;
 	pub const POLLUTION: i32 = 8;
-	pub const FEATURE_19: i32 = 9;
+	pub const START_LOCATION: i32 = 9;
 	pub const COLONY: i32 = 10;
 	pub const AIRFIELD: i32 = 11;
 	pub const RADAR: i32 = 12;
 	pub const OUTPOST: i32 = 13;
 	pub const BARRICADE: i32 = 14;
 	pub const VICTORY_LOCATION: i32 = 15;
-	pub const UNKNOWN_24: i32 = 16;
+	pub const RUINS: i32 = 16;
 	pub const CRATERS: i32 = 17;
 }
 

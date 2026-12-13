@@ -19,25 +19,24 @@ pub struct Era {
 	/// 0x044
 	pub civilopedia_entry: FixedString<32>,
 	/// 0x064
-	pub researcher_names: [FixedString<32>; 5],
-	/// 0x104, of researcher_names, those used
-	pub researcher_name_count: i32,
-	/// 0x108, 1 from the constructor, and in conquests.biq
-	pub unknown_108: i32,
+	pub wise_men_names: [FixedString<32>; 5],
+	/// 0x104, of wise_men_names, those used
+	pub wise_men_name_count: i32,
+	/// 0x108, appended in Conquests. Older ERAS records end after the name count.
+	pub conquests_marker: i32,
 }
 
 impl Era {
 	pub const TAG: u32 = fourcc(b"ERAS");
 
-	/// The record reader (reader.rs): the names alone, then the counts as
-	/// one group.
+	/// Read the names individually, then the count and optional marker together.
 	pub fn read(&mut self, file: &mut CrtFile) {
 		let mut r = RecordReader::new(file, self.unread);
 		r.read_length();
 		r.field_of(&mut self.name);
 		r.field_of(&mut self.civilopedia_entry);
-		r.field_of(&mut self.researcher_names);
-		let _ = r.field_of(&mut self.researcher_name_count) && r.field_of(&mut self.unknown_108);
+		r.field_of(&mut self.wise_men_names);
+		let _ = r.field_of(&mut self.wise_men_name_count) && r.field_of(&mut self.conquests_marker);
 		self.unread = r.left();
 		r.finish();
 	}
@@ -48,29 +47,26 @@ impl Era {
 		let mut w = RecordWriter::new(file);
 		w.one_field(&self.name);
 		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.researcher_names);
-		w.one_field(&self.researcher_name_count);
-		w.one_field(&self.unknown_108);
+		w.one_field(&self.wise_men_names);
+		w.one_field(&self.wise_men_name_count);
+		w.one_field(&self.conquests_marker);
 		w.finish();
 	}
 }
 
 impl Scenario {
-	/// researcher_name(era), thiscall on the scenario: one of the era's
-	/// researchers' names, by rand() over those used, or the first where
-	/// none is. The count is a word, the rand() a draw of the game's. A
-	/// count past the five names draws an index past them, where the
-	/// original reads the record's bytes after the names; that name is
-	/// empty here.
-	pub fn researcher_name<'a>(cx: &'a mut Cx<'_>, index: u32) -> &'a [u8] {
+	/// `Scenario::getWiseMenName` uses the low word of the count and
+	/// draws from the C runtime RNG only when that count is nonzero.
+	/// A pick beyond the five stored names reads as empty here.
+	pub fn wise_men_name<'a>(cx: &'a mut Cx<'_>, index: u32) -> &'a [u8] {
 		let era = crate::state::scenario::record(cx.gs.scenario.eras.as_deref(), index as i32);
-		let count = era.researcher_name_count as u16;
+		let count = era.wise_men_name_count as u16;
 		let pick = if count != 0 {
 			((cx.es.rand.rand() as i32 % i32::from(count)) as u32) & 0xffff
 		} else {
 			0
 		};
-		match era.researcher_names.get(pick as usize) {
+		match era.wise_men_names.get(pick as usize) {
 			Some(name) => name.view(),
 			None => b"",
 		}
@@ -89,9 +85,9 @@ mod tests {
 				("unread", 0x000),
 				("name", 0x004),
 				("civilopedia_entry", 0x044),
-				("researcher_names", 0x064),
-				("researcher_name_count", 0x104),
-				("unknown_108", 0x108),
+				("wise_men_names", 0x064),
+				("wise_men_name_count", 0x104),
+				("conquests_marker", 0x108),
 			],
 		);
 	}

@@ -1,13 +1,13 @@
 //! The city governor's dialog.
 //!
-//! The text's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
-//! 0xb4) for each, even black, which answers 0 (jgl's SurfaceFormat).
+//! The text's colours are RGB555's: the originals ask `JGLSys::screen_mask` (slot
+//! 0xb4) for each, even black, which answers 0 (jgl's BufferFormat).
 
 use civ3_base::text::cstr;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::files::TextReader;
 use civ3_engine::flc::Sprite;
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::city::{City, CityRef};
 use civ3_game::labels;
@@ -19,18 +19,18 @@ use crate::check_box::{CheckBox, CheckBoxState};
 use crate::city::city_form_methods::{draw_sprite, labels_text, screen_player};
 use crate::controls::list_part::list_part_set_bounds;
 use crate::controls::ui_styles::font_get;
-use crate::controls::window::window_open;
+use crate::controls::window::window_show;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::engine::window::frame_draw::SurfaceSpriteFrame;
 use crate::engine::window::window_helpers::surface_bounds;
 use crate::engine::window::window_statics::{ExitDestroyer, at_exit};
-use crate::governor::{Governor, GovernorPicker};
+use crate::governor::{Governor, GovernorComboBox};
 use crate::list_box::ListBoxBase;
-use crate::picker::{Picker, PickerClass, PickerRef};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
 use crate::state::UiCx;
 
 const STR_GOVERNOR_BACKGROUND: &[u8] = b"art\\City Screen\\governorBack.pcx";
@@ -42,15 +42,15 @@ const STR_GOVERNOR_WIN: &[u8] = b"GOVERNOR_WIN";
 fn draw_popup_frame(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	let bounds = surface_bounds(cx, surface);
 	let frame = cx.ui.popup_frame;
-	Surface::draw_sprite_frame(cx, surface, bounds.as_ref(), Some(frame));
+	Buffer::draw_sprite_frame(cx, surface, bounds.as_ref(), Some(frame));
 }
 
 fn set_style(cx: &mut UiCx<'_>, window: WindowId, colour: u32) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(window)
+		.part_mut::<GraphicWindow>(window)
 		.surface
-		.set_style0(colour, !0, 2, 2);
+		.set_text_color(colour, !0, 2, 2);
 }
 
 fn black(cx: &mut UiCx<'_>, window: WindowId) {
@@ -66,21 +66,21 @@ fn tab_hovered_colour(cx: &mut UiCx<'_>, window: WindowId) {
 	set_style(cx, window, 0x80005960);
 }
 
-fn font(cx: &UiCx<'_>, size: i32) -> Option<DrawingFontRef> {
+fn font(cx: &UiCx<'_>, size: i32) -> Option<FontRef> {
 	font_get(cx, size, 0)
 }
 
-fn set_font(cx: &mut UiCx<'_>, window: WindowId, with: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, window: WindowId, with: Option<FontRef>) {
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(window)
+		.part_mut::<GraphicWindow>(window)
 		.surface
 		.set_font(es, with, None, None, None);
 }
 
 fn text_width(cx: &mut UiCx<'_>, window: WindowId, text: &[u8]) -> i32 {
-	Surface::text_width(cx, SurfaceAt::Form(window), Some(text)) as i32
+	Buffer::text_width(cx, SurfaceAt::Form(window), Some(text)) as i32
 }
 
 /// temp_str emptied and given a text (the original's inline strcat).
@@ -96,8 +96,8 @@ fn inside(r: &UiRect, x: i32, y: i32) -> bool {
 
 /// The rows of a picker's drop list, which it holds its choices in without
 /// a parent: none before the first set-up adds them.
-fn drop_list_rows(cx: &UiCx<'_>, picker: PickerRef) -> i32 {
-	let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+fn drop_list_rows(cx: &UiCx<'_>, picker: ComboBoxRef) -> i32 {
+	let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 	cx.ui.windows.part::<ListBoxBase>(drop).rows.list.count
 }
 
@@ -110,10 +110,10 @@ fn governor_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Governor {
 }
 
 /// The fields of every picker, the General tab's and the Production tab's
-/// by row, closed (Picker::close_field) or refreshed (Picker::refresh_field):
+/// by row, hidden (ComboBox::hide) or closed (ComboBox::close):
 /// in the order the original goes through them, row by row for each of the
 /// two columns.
-fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, PickerRef)) {
+fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, ComboBoxRef)) {
 	for column in 0..2 {
 		for row in 0..Governor::PRODUCTION_ROWS {
 			if row < Governor::GENERAL_ROWS {
@@ -129,7 +129,7 @@ fn each_field(cx: &mut UiCx<'_>, id: WindowId, f: fn(&mut UiCx<'_>, PickerRef)) 
 
 /// The settings sent or applied (OK and RETURN), and the dialog closed.
 fn finish(cx: &mut UiCx<'_>, id: WindowId, apply: bool) {
-	each_field(cx, id, Picker::refresh_field);
+	each_field(cx, id, ComboBox::close);
 	let player = screen_player(cx);
 	let (city, general, production) = {
 		let g = governor(cx, id);
@@ -138,19 +138,19 @@ fn finish(cx: &mut UiCx<'_>, id: WindowId, apply: bool) {
 	if is_multiplayer(cx.gs) {
 		// A network game's settings go to the host, which applies them.
 		if apply {
-			crate::net::senders::send_governor(cx, city, player, &general, &production);
+			crate::net::senders::send_change_governor(cx, city, player, &general, &production);
 		}
 	} else if apply {
 		Governor::apply(cx, id, city, player, &general, &production);
 	}
-	dispatch::end_modal(cx, id);
-	dispatch::close(cx, id);
-	Form::reset_form(cx, id);
-	let main = cx.ui.main_screen.id;
+	dispatch::release_modal(cx, id);
+	dispatch::hide(cx, id);
+	GraphicWindow::close(cx, id);
+	let main = cx.ui.console.id;
 	cx.ui
 		.windows
-		.part_mut::<crate::main_screen::MainScreen>(main)
-		.animator
+		.part_mut::<crate::main_screen::Console>(main)
+		.render
 		.map_redraw = 1;
 }
 
@@ -164,7 +164,7 @@ fn landmass_of(cx: &UiCx<'_>, city: CityRef) -> i16 {
 		.wrapping_add(u32::from(c.x as u16) >> 1))
 		& 0xffff;
 	let tile = map.tile(cx.gs, index as i32);
-	cx.gs.tiles[tile].landmass()
+	cx.gs.tiles[tile].continent()
 }
 
 /// One of the person's cities' settings changed by `change`: every city of
@@ -191,54 +191,54 @@ fn each_city(
 }
 
 /// A picker's id, of its governor's class.
-fn picker_id(cx: &UiCx<'_>, picker: PickerRef) -> i32 {
+fn picker_id(cx: &UiCx<'_>, picker: ComboBoxRef) -> i32 {
 	match &cx.ui.windows.pickers[picker].class {
-		PickerClass::GovernorPicker(p) => p.id,
+		ComboBoxClass::GovernorComboBox(p) => p.id,
 		_ => unreachable!("a governor's picker"),
 	}
 }
 
-fn set_picker_id(cx: &mut UiCx<'_>, picker: PickerRef, id: i32) {
+fn set_picker_id(cx: &mut UiCx<'_>, picker: ComboBoxRef, id: i32) {
 	match &mut cx.ui.windows.pickers[picker].class {
-		PickerClass::GovernorPicker(p) => p.id = id,
+		ComboBoxClass::GovernorComboBox(p) => p.id = id,
 		_ => unreachable!("a governor's picker"),
 	}
 }
 
-impl GovernorPicker {
+impl GovernorComboBox {
 	/// Its constructor (0x0053e0a0): the picker's, then its vtable, and its
 	/// id 0.
-	pub fn construct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		Picker::construct(cx, picker);
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GOVERNOR_PICKER_VTABLE);
+	pub fn construct(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		ComboBox::construct(cx, picker);
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GOVERNOR_COMBO_BOX_VTABLE);
 		set_picker_id(cx, picker, 0);
 	}
 
 	/// Its destructor: its vtable, then the picker's.
-	pub fn destruct(cx: &mut UiCx<'_>, picker: PickerRef) {
-		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GOVERNOR_PICKER_VTABLE);
-		Picker::destruct(cx, picker);
+	pub fn destruct(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		cx.ui.windows.pickers[picker].picker.vtable = civ3_base::vtable!(GOVERNOR_COMBO_BOX_VTABLE);
+		ComboBox::destruct(cx, picker);
 	}
 
 	/// A picker opened (its slot 0): the one open before closed, its drop
-	/// list's frame drawn; Picker::open_list's result.
-	pub fn open_choices(cx: &mut UiCx<'_>, picker: PickerRef) -> u32 {
+	/// list's frame drawn; ComboBox::show_list_box's result.
+	pub fn open_choices(cx: &mut UiCx<'_>, picker: ComboBoxRef) -> u32 {
 		let id = cx.ui.governor.id;
 		if governor(cx, id).open_picker != -1 {
 			Governor::close_picker(cx, id);
 		}
 		governor_mut(cx, id).open_picker = picker_id(cx, picker);
-		let drop = cx.ui.windows.pickers[picker].picker.drop_list.id;
+		let drop = cx.ui.windows.pickers[picker].picker.list_box.id;
 		draw_popup_frame(cx, SurfaceAt::Form(drop));
-		Picker::open_list(cx, picker)
+		ComboBox::show_list_box(cx, picker)
 	}
 
 	/// A picker's choice made (its slot 8): the setting it shows, the
 	/// dialog refreshed and no picker open.
-	pub fn choice_changed(cx: &mut UiCx<'_>, picker: PickerRef) {
+	pub fn choice_changed(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 		let id = cx.ui.governor.id;
 		let picker_id = picker_id(cx, picker);
-		let chosen = cx.ui.windows.pickers[picker].picker.chosen;
+		let chosen = cx.ui.windows.pickers[picker].picker.selected_id;
 		// The ids follow the arrays: the General tab's 14, then the
 		// Production tab's (whose index the original computes apart for
 		// each column, to the same place).
@@ -248,7 +248,7 @@ impl GovernorPicker {
 		} else {
 			g.production[(picker_id - 2 * Governor::GENERAL_ROWS) as usize] = chosen;
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 		governor_mut(cx, id).open_picker = -1;
 	}
 }
@@ -256,14 +256,18 @@ impl GovernorPicker {
 /// Its vtables: its own and its surface's.
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 	cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(GOVERNOR_VTABLE);
-	cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+	cx.ui
+		.windows
+		.part_mut::<GraphicWindow>(id)
+		.surface
+		.buffer_vtable = BufferClass {
 		vtable: civ3_base::vtable!(GOVERNOR_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
 }
 
 /// Its pickers, the General tab's then the Production tab's, as they lie.
-fn pickers(cx: &UiCx<'_>, id: WindowId) -> Vec<PickerRef> {
+fn pickers(cx: &UiCx<'_>, id: WindowId) -> Vec<ComboBoxRef> {
 	let g = governor(cx, id);
 	g.general_pickers
 		.iter()
@@ -276,13 +280,13 @@ impl Governor {
 	/// Its constructor (0x0053ab00): its form's, its check box's, its
 	/// sprite's and its pickers'.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		write_vtables(cx, id);
 		let defaults = governor(cx, id).defaults_box.id;
 		CheckBox::construct(cx, defaults);
 		governor_mut(cx, id).sprite_c08 = Sprite::new();
 		for picker in pickers(cx, id) {
-			GovernorPicker::construct(cx, picker);
+			GovernorComboBox::construct(cx, picker);
 		}
 	}
 
@@ -291,7 +295,7 @@ impl Governor {
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		write_vtables(cx, id);
 		for picker in pickers(cx, id).into_iter().rev() {
-			GovernorPicker::destruct(cx, picker);
+			GovernorComboBox::destruct(cx, picker);
 		}
 		let es = &mut *cx.es;
 		cx.ui
@@ -301,14 +305,14 @@ impl Governor {
 			.destruct(es);
 		let defaults = governor(cx, id).defaults_box.id;
 		CheckBox::destruct(cx, defaults);
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The picker open closed (0x0053dff0), and none open; the callers call
 	/// it only where one is (open_picker is not -1), the ids of the pickers
 	/// being 0 to 43.
 	pub fn close_picker(cx: &mut UiCx<'_>, id: WindowId) {
-		// The ids follow the arrays, as GovernorPicker::choice_changed's do
+		// The ids follow the arrays, as GovernorComboBox::choice_changed's do
 		// (the original finds the column and row of each tab's and puts
 		// them back together).
 		let open = governor(cx, id).open_picker;
@@ -317,7 +321,7 @@ impl Governor {
 		} else {
 			governor(cx, id).production_pickers[(open - 2 * Governor::GENERAL_ROWS) as usize].picker
 		};
-		Picker::close(cx, picker);
+		ComboBox::hide_list_box(cx, picker);
 		governor_mut(cx, id).open_picker = -1;
 	}
 
@@ -325,9 +329,9 @@ impl Governor {
 	/// run, the popups closed first.
 	pub fn open_dialog(cx: &mut UiCx<'_>, id: WindowId) {
 		Governor::setup(cx, id);
-		window_open(cx, id, 0);
+		window_show(cx, id, 0);
 		crate::popup::popup_reset::close_popups(cx, false);
-		dispatch::run(cx, id, 0, None, None);
+		dispatch::set_modal(cx, id, 0, None, None);
 	}
 
 	/// Its set-up (0x0053abe0): the background read and let go, its window,
@@ -337,14 +341,14 @@ impl Governor {
 		// The text reader and the surface the background is read into,
 		// where the original's frame has them. The surface is made first and
 		// ends last.
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let mut reader = TextReader::new();
 		governor_mut(cx, id).open_picker = -1;
 		// The background, read and let go at once: nothing draws it.
 		let background = Scenario::resolve(&mut cx.rules(), STR_GOVERNOR_BACKGROUND, true).to_vec();
-		surface.read_pcx(cx, &background, None, 0, 0x100, 2);
-		surface.release_surface(cx.es);
-		Form::create(cx, id, 0xac, 0x53, 0x2a5, 0x26c, None, 0, None, None, None);
+		surface.load_pcx(cx, &background, None, 0, 0x100, 2);
+		surface.close(cx.es);
+		GraphicWindow::init(cx, id, 0xac, 0x53, 0x2a5, 0x26c, None, 0, None, None, None);
 		let g = governor_mut(cx, id);
 		g.tab = 0;
 		g.hover_tab = Governor::NO_TAB;
@@ -378,21 +382,21 @@ impl Governor {
 
 		// A picker's choices (where it has none yet), each copied to
 		// temp_str as it is added, with their index as the id.
-		let add_choices = |cx: &mut UiCx<'_>, p: PickerRef, lines: &[u32]| {
+		let add_choices = |cx: &mut UiCx<'_>, p: ComboBoxRef, lines: &[u32]| {
 			if drop_list_rows(cx, p) != 0 {
 				return;
 			}
 			for (choice, &line) in lines.iter().enumerate() {
 				let text = governor(cx, id).texts[line as usize].view().to_vec();
 				let text = temp_text(cx, &text);
-				Picker::add(cx, p, Some(&text), choice as i32);
+				ComboBox::add_item(cx, p, Some(&text), choice as i32);
 			}
 		};
 		// Its fonts and colours: its field's and its drop list's.
-		let style = |cx: &mut UiCx<'_>, p: PickerRef| {
+		let style = |cx: &mut UiCx<'_>, p: ComboBoxRef| {
 			let (field, drop) = {
 				let base = &cx.ui.windows.pickers[p].picker;
-				(base.field.id, base.drop_list.id)
+				(base.top_bar.id, base.list_box.id)
 			};
 			let field_font = font(cx, 0xe);
 			set_font(cx, field, field_font);
@@ -421,11 +425,11 @@ impl Governor {
 							],
 						);
 					}
-					Picker::create(cx, g, x, y, 200, 0x6e, Some(id), 0);
+					ComboBox::init(cx, g, x, y, 200, 0x6e, Some(id), 0);
 					set_picker_id(cx, g, at);
-					Picker::reset(cx, g);
+					ComboBox::show(cx, g);
 					let setting = governor(cx, id).general[at as usize];
-					Picker::select(cx, g, setting);
+					ComboBox::set_selected_id(cx, g, setting);
 					style(cx, g);
 				}
 				let at = Governor::PRODUCTION_ROWS * column + row;
@@ -451,22 +455,22 @@ impl Governor {
 						],
 					);
 				}
-				Picker::create(cx, p, x, y, 200, 0x6e, Some(id), 0);
+				ComboBox::init(cx, p, x, y, 200, 0x6e, Some(id), 0);
 				set_picker_id(cx, p, 2 * Governor::GENERAL_ROWS + at);
 				let setting = governor(cx, id).production[at as usize];
-				Picker::select(cx, p, setting);
+				ComboBox::set_selected_id(cx, p, setting);
 				style(cx, p);
 			}
 		}
 
 		// The check box of the new game's defaults.
 		let check = governor(cx, id).defaults_box.id;
-		CheckBoxState::reset_control(cx, check);
+		CheckBoxState::close(cx, check);
 		list_part_set_bounds(cx, check, 0x1e, 0x23a, 0x10, 0x10, 0);
-		CheckBoxState::set_text(cx, check, Some(civ3_base::literals::source::STR_NONE), 0, 0);
+		CheckBoxState::add_item(cx, check, Some(civ3_base::literals::source::STR_NONE), 0, 0);
 		dispatch::attach_to(cx, check, Some(id), 0x1e, 0x23a, 0x1000120);
-		dispatch::open(cx, check, 0);
-		dispatch::refresh(cx, check);
+		dispatch::show(cx, check, 0);
+		dispatch::redraw(cx, check);
 		reader.destruct();
 		surface.destruct(cx);
 	}
@@ -574,7 +578,7 @@ impl Governor {
 			if let Some(other) = find_city(cx.gs, other_id)
 				&& i32::from(cx.gs.cities[other].owner) == player
 			{
-				City::assign_citizens(cx.gs, other, false);
+				City::ai_employ_citizens(cx.gs, other, false);
 			}
 			other_id += 1;
 		}
@@ -594,7 +598,7 @@ impl Governor {
 
 	/// The dialog drawn (slot 0x58): the frame, the title and tabs, the
 	/// rows' names and the buttons, and its pickers shown.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		draw_popup_frame(cx, SurfaceAt::Form(id));
 		Governor::draw_tabs(cx, id);
 		black(cx, id);
@@ -620,7 +624,7 @@ impl Governor {
 			.view()
 			.to_vec();
 		let title = temp_text(cx, &title);
-		Surface::draw_text_area_with_font(
+		Buffer::draw_text_area_with_font(
 			cx,
 			surface,
 			title_font,
@@ -649,7 +653,7 @@ impl Governor {
 			black(cx, id);
 		}
 		let width = text_width(cx, id, &general);
-		Surface::draw_wrapped_at(cx, surface, Some(&general), 5, 0x2c, width);
+		Buffer::draw_wrapped_at(cx, surface, Some(&general), 5, 0x2c, width);
 		let general_right = text_width(cx, id, &general) + 5;
 		governor_mut(cx, id).general_tab_rect = UiRect {
 			left: 5,
@@ -671,7 +675,7 @@ impl Governor {
 			black(cx, id);
 		}
 		let width = text_width(cx, id, &production);
-		Surface::draw_wrapped_at(cx, surface, Some(&production), x, 0x2c, width);
+		Buffer::draw_wrapped_at(cx, surface, Some(&production), x, 0x2c, width);
 		let width = text_width(cx, id, &production);
 		governor_mut(cx, id).production_tab_rect = UiRect {
 			left: x,
@@ -704,25 +708,25 @@ impl Governor {
 				.view()
 				.to_vec();
 			let name = temp_text(cx, &name);
-			Surface::draw_wrapped_at(cx, surface, Some(&name), 5, y as i32, 0xb4);
+			Buffer::draw_wrapped_at(cx, surface, Some(&name), 5, y as i32, 0xb4);
 			let r#in = governor(cx, id).texts[Governor::IN_TEXT as usize]
 				.view()
 				.to_vec();
 			let r#in = temp_text(cx, &r#in);
-			Surface::draw_text(cx, surface, &r#in, 0x195, y, r#in.len() as i32);
+			Buffer::draw_text(cx, surface, &r#in, 0x195, y, r#in.len() as i32);
 		}
 		let check = governor(cx, id).defaults_box.id;
-		dispatch::refresh(cx, check);
+		dispatch::redraw(cx, check);
 		let label = labels_text(cx, labels::DEFAULT_SETTING_FOR_NEW_CITIES).unwrap_or_default();
 		let text = temp_text(cx, cstr::view(&label));
-		Surface::draw_text(cx, surface, &text, 0x30, 0x23d, text.len() as i32);
+		Buffer::draw_text(cx, surface, &text, 0x30, 0x23d, text.len() as i32);
 	}
 
 	/// The pickers of the tab shown (0x0053de60): every one's field closed,
 	/// then those of the tab reset to their settings.
 	pub fn show_pickers(cx: &mut UiCx<'_>, id: WindowId) {
 		each_field(cx, id, |cx, picker| {
-			Picker::close_field(cx, picker);
+			ComboBox::hide(cx, picker);
 		});
 		for column in 0..2 {
 			for row in 0..Governor::PRODUCTION_ROWS {
@@ -730,16 +734,16 @@ impl Governor {
 				if general && row < Governor::GENERAL_ROWS {
 					let at = (7 * column + row) as usize;
 					let g = governor(cx, id).general_pickers[at].picker;
-					Picker::reset(cx, g);
+					ComboBox::show(cx, g);
 					let setting = governor(cx, id).general[at];
-					Picker::select(cx, g, setting);
+					ComboBox::set_selected_id(cx, g, setting);
 				}
 				if governor(cx, id).tab != 0 {
 					let at = (Governor::PRODUCTION_ROWS * column + row) as usize;
 					let p = governor(cx, id).production_pickers[at].picker;
-					Picker::reset(cx, p);
+					ComboBox::show(cx, p);
 					let setting = governor(cx, id).production[at];
-					Picker::select(cx, p, setting);
+					ComboBox::set_selected_id(cx, p, setting);
 				}
 			}
 		}
@@ -752,7 +756,7 @@ impl Governor {
 			if governor(cx, id).hover_tab_shown == tab {
 				return;
 			}
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 			let g = governor_mut(cx, id);
 			g.hover_tab_shown = g.hover_tab;
 		};
@@ -786,7 +790,7 @@ impl Governor {
 			return;
 		}
 		g.hover_button = button;
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// The left button (slot 0x74): the open picker closed, a tab chosen,
@@ -797,25 +801,25 @@ impl Governor {
 		}
 		if inside(&governor(cx, id).general_tab_rect, x, y) {
 			governor_mut(cx, id).tab = 0;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		if inside(&governor(cx, id).production_tab_rect, x, y) {
 			governor_mut(cx, id).tab = 1;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 		if inside(&governor(cx, id).ok_rect, x, y) {
 			finish(cx, id, true);
 		}
 		if inside(&governor(cx, id).close_rect, x, y) {
-			each_field(cx, id, Picker::refresh_field);
-			dispatch::end_modal(cx, id);
-			dispatch::close(cx, id);
-			Form::reset_form(cx, id);
-			let main = cx.ui.main_screen.id;
+			each_field(cx, id, ComboBox::close);
+			dispatch::release_modal(cx, id);
+			dispatch::hide(cx, id);
+			GraphicWindow::close(cx, id);
+			let main = cx.ui.console.id;
 			cx.ui
 				.windows
-				.part_mut::<crate::main_screen::MainScreen>(main)
-				.animator
+				.part_mut::<crate::main_screen::Console>(main)
+				.render
 				.map_redraw = 1;
 		}
 	}

@@ -5,16 +5,16 @@ use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::{STR_CLOSE_PAREN, STR_COMMA_SPACE, STR_OPEN_PAREN, STR_SPACE};
 use civ3_base::text::cstr;
 use civ3_base::x86::bit;
-use civ3_engine::drawing::DrawingFontRef;
+use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::SpriteRef;
-use civ3_engine::pcx::{Surface, SurfaceOwner};
+use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::WindowId;
-use civ3_game::biq::flavor::Flavors;
+use civ3_game::biq::flavor::GameFlavor;
 use civ3_game::state::scenario;
 
 use crate::art_loader::draw_sprite;
 use crate::controls::ui_styles::font_get;
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -47,8 +47,8 @@ fn may_take(cx: &UiCx<'_>, id: WindowId, civ: i32) -> bool {
 }
 
 // The colours of a choice's text, chosen and under the mouse, RGB555's; a
-// plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
-// each, even black, which answers 0 (jgl's SurfaceFormat).
+// plain one's is black. The original asks `JGLSys::screen_mask` (slot 0xb4) for
+// each, even black, which answers 0 (jgl's BufferFormat).
 const CHOSEN_COLOUR: u32 = 0x8000_01d7;
 const HOVERED_COLOUR: u32 = 0x8000_5960;
 const PLAIN_COLOUR: u32 = 0x8000_0000;
@@ -56,20 +56,20 @@ const PLAIN_COLOUR: u32 = 0x8000_0000;
 fn style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.set_style0(colour, !0, 2, 2);
+		.set_text_color(colour, !0, 2, 2);
 }
 
 fn draw(cx: &mut UiCx<'_>, id: WindowId, sprite: SpriteRef, x: i32, y: i32) {
 	draw_sprite(cx, sprite, SurfaceAt::Form(id), x as u32, y as u32, None);
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<DrawingFontRef>) {
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>) {
 	let es = &*cx.es;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
 		.set_font(es, font, None, None, None);
 }
@@ -146,13 +146,13 @@ fn radio_button(cx: &UiCx<'_>, state: usize) -> SpriteRef {
 impl PlayerSetup {
 	/// The screen's paint (the vtable's slot 0x58, 0x00582220): its
 	/// background, title and each part below.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = setup(cx, id).background.0;
 		draw(cx, id, background, 0, 0);
 		if let Some(text) = label(cx, 0x87c) {
 			let font = setup(cx, id).title_font;
 			let length = cstr::len(&text) as i32;
-			Surface::draw_text_right_with_font(
+			Buffer::draw_text_right_with_font(
 				cx,
 				SurfaceAt::Form(id),
 				font,
@@ -163,7 +163,7 @@ impl PlayerSetup {
 			);
 		}
 		PlayerSetup::draw_civilizations(cx, id);
-		PlayerSetup::draw_all_random(cx, id);
+		PlayerSetup::draw_opponents(cx, id);
 		PlayerSetup::draw_difficulty(cx, id);
 		PlayerSetup::draw_rules(cx, id);
 		PlayerSetup::draw_aggression(cx, id);
@@ -176,7 +176,7 @@ impl PlayerSetup {
 		if let Some(text) = label(cx, 0x880) {
 			let font = setup(cx, id).heading_font;
 			let length = cstr::len(&text) as i32;
-			Surface::draw_text_right_with_font(
+			Buffer::draw_text_right_with_font(
 				cx,
 				SurfaceAt::Form(id),
 				font,
@@ -216,7 +216,7 @@ impl PlayerSetup {
 			spot(cx, id, 300, 80, 68, 24, CHANGE_PAGE);
 			style_choice(cx, id, false, setup(cx, id).hovered == CHANGE_PAGE);
 			let text = if page == 0 { b"1 / 2  >" } else { b"<  2 / 2" };
-			Surface::draw_text_right(cx, SurfaceAt::Form(id), text, 364, 84, text.len() as i32);
+			Buffer::draw_text_right(cx, SurfaceAt::Form(id), text, 364, 84, text.len() as i32);
 			(0x14, count)
 		} else if count <= 0 || takes < 2 {
 			(0x140, count - 1)
@@ -266,7 +266,7 @@ impl PlayerSetup {
 				x = 0x16f;
 			} else if civ == count {
 				let random = label(cx, 0x884);
-				let width = Surface::text_width(cx, SurfaceAt::Form(id), random.as_deref()) as i32;
+				let width = Buffer::text_width(cx, SurfaceAt::Form(id), random.as_deref()) as i32;
 				x = (width + 0x19) / 2 + 0xe6;
 			}
 			let (current, hovered) = {
@@ -282,7 +282,7 @@ impl PlayerSetup {
 				Some(scenario::civilization(cx.gs, civ).name(cx.es).to_vec())
 			};
 			let ty = text_y(cx, id, y);
-			Surface::draw_wrapped_right(
+			Buffer::draw_wrapped_right(
 				cx,
 				SurfaceAt::Form(id),
 				name.as_deref(),
@@ -298,13 +298,13 @@ impl PlayerSetup {
 		let button = setup(cx, id).custom_leader_buttons[usize::from(hovered)].0;
 		draw(cx, id, button, 0x1a0, 0x11b);
 		style(cx, id, PLAIN_COLOUR);
-		PlayerSetup::draw_leader_title(cx, id, count);
+		PlayerSetup::write_leader_info(cx, id, count);
 	}
 
 	/// The leader's title, name and civilization, with its flavours, from
 	/// the custom leader where it has them, else the civilization's (where
 	/// it is one below `limit`), else "?" (0x005826f0).
-	pub fn draw_leader_title(cx: &mut UiCx<'_>, id: WindowId, limit: i32) {
+	pub fn write_leader_info(cx: &mut UiCx<'_>, id: WindowId, limit: i32) {
 		cx.es.temp_str.data_mut()[0] = 0;
 		let custom = setup(cx, id).custom_leader.clone();
 		let civ = setup(cx, id).civilization;
@@ -347,7 +347,7 @@ impl PlayerSetup {
 			let mut any = false;
 			for k in 0..8 {
 				let civilization = setup(cx, id).civilization;
-				if !scenario::civilization(cx.gs, civilization).has_trait(k) {
+				if !scenario::civilization(cx.gs, civilization).has_civ_bonus(k) {
 					continue;
 				}
 				if any {
@@ -357,7 +357,7 @@ impl PlayerSetup {
 					append(cx, STR_OPEN_PAREN.get());
 					any = true;
 				}
-				Flavors::append_trait_name(&mut cx.rules(), k);
+				GameFlavor::append_trait_name(&mut cx.rules(), k);
 			}
 			if any {
 				append(cx, STR_CLOSE_PAREN.get());
@@ -388,8 +388,8 @@ impl PlayerSetup {
 		let heading = setup(cx, id).heading_font;
 		set_font(cx, id, heading);
 		let text = temp(cx);
-		let height = Surface::wrap(cx, SurfaceAt::Form(id), Some(&text), 0xb4, None, None) as i32;
-		Surface::draw_text_fit(
+		let height = Buffer::wrap(cx, SurfaceAt::Form(id), Some(&text), 0xb4, None, None) as i32;
+		Buffer::draw_text_fit(
 			cx,
 			SurfaceAt::Form(id),
 			Some(&text),
@@ -407,7 +407,7 @@ impl PlayerSetup {
 		set_font(cx, id, heading);
 		if let Some(text) = label(cx, 0x4bc) {
 			let length = cstr::len(&text) as i32;
-			Surface::draw_text(cx, SurfaceAt::Form(id), &text, 0x32a, 0x1db, length);
+			Buffer::draw_text(cx, SurfaceAt::Form(id), &text, 0x32a, 0x1db, length);
 		}
 		let text_font = setup(cx, id).text_font;
 		set_font(cx, id, text_font);
@@ -422,7 +422,7 @@ impl PlayerSetup {
 			format(cx, text.as_deref());
 			let text = temp(cx);
 			let ty = text_y(cx, id, y);
-			Surface::draw_text(
+			Buffer::draw_text(
 				cx,
 				SurfaceAt::Form(id),
 				&text,
@@ -442,7 +442,7 @@ impl PlayerSetup {
 		if let Some(text) = label(cx, 0x888) {
 			let font = setup(cx, id).heading_font;
 			let length = cstr::len(&text) as i32;
-			Surface::draw_text_right_with_font(
+			Buffer::draw_text_right_with_font(
 				cx,
 				SurfaceAt::Form(id),
 				font,
@@ -473,7 +473,7 @@ impl PlayerSetup {
 			spot(cx, id, x, 0x2b2, width, 0x34, k + first);
 			let centre = x + width / 2;
 			let name = scenario::difficulty(cx.gs, k).name.view().to_vec();
-			Surface::draw_text_centered_at(
+			Buffer::draw_text_centered_at(
 				cx,
 				SurfaceAt::Form(id),
 				&name,
@@ -489,7 +489,7 @@ impl PlayerSetup {
 				let font = font_get(cx, 0xc, 0);
 				if let Some(text) = text {
 					let length = cstr::len(&text) as i32;
-					Surface::draw_text_centered_at_with_font(
+					Buffer::draw_text_centered_at_with_font(
 						cx,
 						SurfaceAt::Form(id),
 						font,
@@ -513,11 +513,11 @@ impl PlayerSetup {
 
 	/// The other players' all random, chosen where each is random, unless
 	/// the scenario fixes them all (0x005831c0).
-	pub fn draw_all_random(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_opponents(cx: &mut UiCx<'_>, id: WindowId) {
 		let n = players(cx);
 		if n > 0 {
 			// Below the last row of the pickers' columns
-			// (PlayerSetup::fill_lists').
+			// (PlayerSetup::init_opponent_combo_boxes').
 			let columns = (n - 1) / 8 + 1;
 			let per_column = (n - 1) / columns + 1;
 			let text_font = setup(cx, id).text_font;
@@ -541,19 +541,11 @@ impl PlayerSetup {
 				if let Some(text) = label(cx, 0x894) {
 					let font = setup(cx, id).heading_font;
 					let length = cstr::len(&text) as i32;
-					Surface::draw_text_at(
-						cx,
-						SurfaceAt::Form(id),
-						font,
-						&text,
-						0x2e4,
-						0x52,
-						length,
-					);
+					Buffer::draw_text_at(cx, SurfaceAt::Form(id), font, &text, 0x2e4, 0x52, length);
 				}
 				spot(cx, id, 0x295, y, 0x111, 0x14, number);
 				let all = label(cx, 0x8e8);
-				let width = Surface::text_width(cx, SurfaceAt::Form(id), all.as_deref()) as i32;
+				let width = Buffer::text_width(cx, SurfaceAt::Form(id), all.as_deref()) as i32;
 				let x = 0x31d - (width + 0x19) / 2;
 				let hovered = setup(cx, id).hovered == number;
 				let state = style_choice(cx, id, all_random, hovered);
@@ -561,7 +553,7 @@ impl PlayerSetup {
 				draw(cx, id, button, x - 10, y);
 				if let Some(text) = label(cx, 0x8e8) {
 					let length = cstr::len(&text) as i32;
-					Surface::draw_text(
+					Buffer::draw_text(
 						cx,
 						SurfaceAt::Form(id),
 						&text,
@@ -582,7 +574,7 @@ impl PlayerSetup {
 		if let Some(text) = label(cx, 0x898) {
 			let font = setup(cx, id).heading_font;
 			let length = cstr::len(&text) as i32;
-			Surface::draw_text_at(cx, SurfaceAt::Form(id), font, &text, 0x64, 0x1db, length);
+			Buffer::draw_text_at(cx, SurfaceAt::Form(id), font, &text, 0x64, 0x1db, length);
 		}
 		let first = civilization_count(cx) + difficulty_count(cx) + 2;
 		let rule = |k: i32| PLAYER_SETUP_RULE_BITS[k as usize] as u32;
@@ -592,7 +584,7 @@ impl PlayerSetup {
 			let row;
 			if k == ALL {
 				let text = label(cx, 0x8e4);
-				let width = Surface::text_width(cx, SurfaceAt::Form(id), text.as_deref()) as i32;
+				let width = Buffer::text_width(cx, SurfaceAt::Form(id), text.as_deref()) as i32;
 				x = 0x16b - (width + 0x19) / 2;
 				row = 9;
 			} else {
@@ -649,7 +641,7 @@ impl PlayerSetup {
 			}
 			let text = temp(cx);
 			let ty = text_y(cx, id, y);
-			Surface::draw_text(
+			Buffer::draw_text(
 				cx,
 				SurfaceAt::Form(id),
 				&text,

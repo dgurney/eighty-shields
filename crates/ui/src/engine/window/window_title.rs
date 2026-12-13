@@ -13,8 +13,8 @@ impl Window {
 	pub fn set_title(cx: &mut UiCx<'_>, id: WindowId, text: Option<&[u8]>) {
 		cx.ui.windows.window_mut(id).title = text.map(|text| cstr::view(text).to_vec());
 		if Window::shown(cx, id) != 0 {
-			dispatch::draw_frame_surfaces(cx, id, 0);
-			dispatch::paint_frame(cx, id, None, 0);
+			dispatch::on_redraw_nc(cx, id, 0);
+			dispatch::on_nc_paint(cx, id, None, 0);
 		}
 	}
 }

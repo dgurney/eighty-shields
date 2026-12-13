@@ -6,23 +6,23 @@
 
 use civ3_base::x86::{bit, checked_div};
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::city::city_queries::building_defence_bonus_at;
 use crate::city::{City, CityRef};
 use crate::espionage::mission;
 use crate::game::clamp_int;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::{military_owner_at, nearest_city, river_defence_bonus};
-use crate::map::occupancy::{count_at, count_units_at};
-use crate::net::mp_object::MpObject;
+use crate::map::occupancy::{count_units_at, count_units_in_stack};
+use crate::net::civ3_peer::Civ3Peer;
 use crate::net::multiplayer::is_multiplayer;
-use crate::player::{Espionage, Player, TripleNodeRef};
+use crate::player::{Espionage, Leader, OfferNodeRef};
 use crate::state::game::player_in_game;
 use crate::state::units::Stack;
 use crate::state::{Cx, GameState, find_city, find_unit, player, player_mut, scenario};
 use crate::unit::{Unit, UnitRef};
 
-// The deal items that deal_ends weighs (as ai_diplomacy.rs): a treaty of
+// The deal items that ai_cancel_deal_with_ai weighs (as ai_diplomacy.rs): a treaty of
 // a pact, an alliance, an embargo, and the two kinds of resources.
 const ITEM_TREATY: i32 = 0;
 const ITEM_ALLIANCE: i32 = 1;
@@ -34,13 +34,11 @@ const TREATY_PACT: i32 = 1;
 const BUILDING_WONDER: u32 = 4;
 // The game's flags under which the AI's targets weigh the units of
 // filters 0x12 and 0x13 and the tiles of a victory location.
-const GAME_FLAG_0800: u32 = 0x800;
-const GAME_FLAG_1000: u32 = 0x1000;
-const GAME_FLAGS_22000: u32 = 0x22000;
-const GAME_FLAGS_24000: u32 = 0x24000;
-// The bits of a player's unknown_1600 by landmass: an enemy holds a tile of
-// its territory there, it has a target there (best_target_city), and it
-// has a weakest target there (weakest_target_city).
+const REGICIDE: u32 = 0x800;
+const MASS_REGICIDE: u32 = 0x1000;
+const VICTORY_POINT_GAMES: u32 = 0x22000;
+const FLAG_GAMES: u32 = 0x24000;
+// The last two flags distinguish a preferred target from the fallback.
 const LANDMASS_THREATENED: i32 = 1;
 const LANDMASS_TARGET: i32 = 2;
 const LANDMASS_WEAKEST: i32 = 4;
@@ -48,12 +46,10 @@ const LANDMASS_WEAKEST: i32 = 4;
 const CITY_AREA: i32 = 21;
 // The bound of each of the two draws that weigh a city's foreign citizens.
 const FOREIGN_DRAW: u32 = 15;
-// The passes of the standing orders' second run, and the unit state after
-// the workers' jobs that it leaves to a person's units [what: not known].
+// Maximum passes through the second run of standing orders.
 const ORDER_PASSES: i32 = 15;
-const STATE_0F: i32 = 0x0f;
 
-/// An entry of one of a player's arrays by landmass (unknown_1600 to
+/// An entry of one of a player's arrays by landmass (landmass_flags to
 /// cities_on_landmass), or `none` where the landmass is past the array or
 /// the player has none. The original indexes them unchecked; past the array
 /// it reads the heap after it.
@@ -90,7 +86,7 @@ fn wonder_of(gs: &GameState, p: i32, city: CityRef, b: i32) -> Wonder {
 	}
 	let owner = player(gs, p as u32);
 	if (r.required_government == -1 || r.required_government == owner.government)
-		&& (r.obsolete_by == -1 || !Player::has_tech(gs, p, r.obsolete_by))
+		&& (r.obsolete_by == -1 || !Leader::has_tech(gs, p, r.obsolete_by))
 	{
 		return Wonder::Working;
 	}
@@ -130,7 +126,7 @@ fn defence_of(gs: &mut GameState, walk_storage: &mut i32, p: i32, city: CityRef)
 				&& Unit::is_visible_to(gs, u, id, 1)
 			{
 				let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-				if class == UnitType::LAND && Unit::containing_army(gs, u).is_none() {
+				if class == UnitPrototype::LAND && Unit::containing_army(gs, u).is_none() {
 					strength = strength.wrapping_add(Unit::defender_strength(gs, u));
 				}
 			}
@@ -150,7 +146,7 @@ fn defence_of(gs: &mut GameState, walk_storage: &mut i32, p: i32, city: CityRef)
 /// 1000 over its wonders of small flag 8.
 fn gold_above(gs: &GameState, p: i32, shift: u32) -> bool {
 	let mut reserve = ((player(gs, p as u32).city_count as u32) << shift) as i32;
-	let wonders = Player::count_wonders_with_small_flag(gs, p, 8, None);
+	let wonders = Leader::count_wonders_with_small_flag(gs, p, 8, None);
 	if wonders > 0 {
 		reserve += 1000 / wonders;
 	}
@@ -158,7 +154,7 @@ fn gold_above(gs: &GameState, p: i32, shift: u32) -> bool {
 	q.gold_key + q.gold_rest > reserve
 }
 
-/// The rates balance_rates moves a tenth at a time.
+/// The rates ai_rate_upkeep moves a tenth at a time.
 #[derive(Clone, Copy)]
 enum Rate {
 	Luxury,
@@ -191,25 +187,25 @@ fn next_of(
 	gs: &GameState,
 	owner: i32,
 	other: i32,
-	node: Option<TripleNodeRef>,
-) -> Option<TripleNodeRef> {
-	let list = &player(gs, owner as u32).lists[other as usize];
+	node: Option<OfferNodeRef>,
+) -> Option<OfferNodeRef> {
+	let list = &player(gs, owner as u32).active_deals[other as usize];
 	node.and_then(|n| list.nodes.get(n)).and_then(|n| n.next)
 }
 
-fn item_of(gs: &GameState, owner: i32, other: i32, node: TripleNodeRef) -> Option<[i32; 3]> {
-	player(gs, owner as u32).lists[other as usize]
+fn item_of(gs: &GameState, owner: i32, other: i32, node: OfferNodeRef) -> Option<[i32; 3]> {
+	player(gs, owner as u32).active_deals[other as usize]
 		.nodes
 		.get(node)
 		.map(|n| n.item)
 }
 
-impl Player {
+impl Leader {
 	/// Its slot 0x14: whether it takes a city whose people would go over to
 	/// it. It does from an enemy, with a wonder that works for it or that it
 	/// built, with people of its race, or while it has fewer than twice the
 	/// cities it is best off with.
-	pub fn accepts_converted_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
+	pub fn ai_convert_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
 		let p = player;
 		let owner = gs.cities[city].owner;
 		if crate::state::player(gs, p as u32).at_war[usize::from(owner)] != 0 {
@@ -224,7 +220,7 @@ impl Player {
 		if City::count_citizens_of_race(gs, city, race) > 0 {
 			return true;
 		}
-		let best = Player::optimal_city_count(gs, p);
+		let best = Leader::optimal_city_count(gs, p);
 		crate::state::player(gs, p as u32).city_count < best + best
 	}
 
@@ -242,15 +238,15 @@ impl Player {
 	/// weariness above 30, 60 and 120, more under one of high weariness, at
 	/// most four), to science or else taxes, or from taxes where it has money
 	/// to spare, else from science above the toll and the floor of its wars.
-	pub fn balance_rates(gs: &mut GameState, player: i32) {
+	pub fn ai_rate_upkeep(gs: &mut GameState, player: i32) {
 		let p = player;
 		let government = crate::state::player(gs, p as u32).government;
 		let cap = scenario::government(gs, government).rate_cap;
-		let recompute = |gs: &mut GameState| Player::recompute_economy(gs, p);
-		let income = |gs: &mut GameState| Player::compute_income(gs, p);
+		let recompute = |gs: &mut GameState| Leader::all_base_compute(gs, p);
+		let income = |gs: &mut GameState| Leader::net_gold_per_turn(gs, p);
 		// The least science of its wars.
 		let war_floor = |gs: &mut GameState| {
-			let wars = Player::war_count(gs, p, true);
+			let wars = Leader::num_civs_at_war_with(gs, p, true);
 			if wars > 1 {
 				2
 			} else if wars == 1 {
@@ -289,7 +285,7 @@ impl Player {
 			}
 		}
 
-		if Player::expenses(gs, p) == 0 {
+		if Leader::treasury_expenses_per_turn(gs, p) == 0 {
 			while rates(gs).2 > 0 && *rate(gs, p, boosted) < cap {
 				shift(gs, boosted, Rate::Tax);
 			}
@@ -303,7 +299,7 @@ impl Player {
 				&& *rate(gs, p, boosted) < cap
 				&& (!science || {
 					let research = crate::state::player(gs, p as u32).research;
-					Player::turns_to_research(gs, p, research, false)
+					Leader::tech_turns_left(gs, p, research, false)
 						> gs.scenario.rules.min_research_turns
 				}) {
 				shift(gs, boosted, Rate::Tax);
@@ -328,12 +324,12 @@ impl Player {
 		let kind = scenario::government(gs, government).war_weariness;
 		if kind != 0 {
 			let high = i32::from(kind == 2);
-			for q in 1..Player::COUNT as i32 {
+			for q in 1..Leader::COUNT as i32 {
 				let at_war = crate::state::player(gs, p as u32).at_war[q as usize] != 0;
 				if !player_in_game(gs, crate::state::player(gs, q as u32).id) || !at_war {
 					continue;
 				}
-				let w = crate::state::player(gs, p as u32).unknown_cb0[q as usize];
+				let w = crate::state::player(gs, p as u32).war_weariness_by_player[q as usize];
 				if w > 120 {
 					toll += 2 + high;
 				} else if w > 60 {
@@ -383,11 +379,11 @@ impl Player {
 	/// A header whose count runs past its list's items (a corrupt save's)
 	/// ends its walk at the list's end, where the original reads through
 	/// the null after the last.
-	pub fn deal_ends(
+	pub fn ai_cancel_deal_with_ai(
 		gs: &mut GameState,
 		player: i32,
-		theirs: TripleNodeRef,
-		mine: TripleNodeRef,
+		theirs: OfferNodeRef,
+		mine: OfferNodeRef,
 		other: i32,
 	) -> u8 {
 		let p = player;
@@ -404,7 +400,7 @@ impl Player {
 			match n[0] {
 				ITEM_TREATY => {
 					if arg == TREATY_PACT {
-						for q in 1..Player::COUNT as i32 {
+						for q in 1..Leader::COUNT as i32 {
 							if player_in_game(gs, crate::state::player(gs, q as u32).id)
 								&& q != crate::state::player(gs, p as u32).id
 								&& q != other
@@ -414,7 +410,7 @@ impl Player {
 								return 1;
 							}
 						}
-						if Player::war_count(gs, p, true) == 0 {
+						if Leader::num_civs_at_war_with(gs, p, true) == 0 {
 							return 1;
 						}
 					}
@@ -432,7 +428,7 @@ impl Player {
 					}
 				}
 				ITEM_STRATEGIC | ITEM_LUXURY
-					if player_mut(gs, p as u32).uses_received_resource(arg) =>
+					if player_mut(gs, p as u32).has_local_resource(arg) =>
 				{
 					return 1;
 				}
@@ -449,8 +445,7 @@ impl Player {
 			let Some(n) = node.and_then(|n| item_of(gs, p, other, n)) else {
 				break;
 			};
-			if (n[0] == ITEM_STRATEGIC || n[0] == ITEM_LUXURY)
-				&& !Player::imports_resource(gs, p, n[1])
+			if (n[0] == ITEM_STRATEGIC || n[0] == ITEM_LUXURY) && !Leader::has_resource(gs, p, n[1])
 			{
 				return 1;
 			}
@@ -464,12 +459,12 @@ impl Player {
 	/// 16 a city (and 1000 over its wonders of small flag 8), it sets up an
 	/// embassy where it has none, the other has a capital and its diplomats
 	/// may (with a person, one draw in 64), and with a person's where it has
-	/// one, a mission (choose_espionage) with gold above 64 a city. Toward a
+	/// one, a mission (ai_pick_espionage_mission) with gold above 64 a city. Toward a
 	/// person, with a spy that can act and gold above 32 a city, it plants a
-	/// spy where it has none and nothing of unknown_d90, the other has a
+	/// spy where it has none, a failed attempt no longer blocks it, the other has a
 	/// capital and its spies may, on one draw in 16 (4 at war), and where it
 	/// has one, a mission with gold above 64 a city.
-	pub fn plan_espionage(cx: &mut Cx<'_>, player: i32) {
+	pub fn ai_espionage_upkeep(cx: &mut Cx<'_>, player: i32) {
 		let p = player;
 		let above = |gs: &GameState, shift: u32| gold_above(gs, p, shift);
 		let may = |gs: &GameState, m: i32, slot: i32| {
@@ -481,12 +476,12 @@ impl Player {
 		let human = |gs: &GameState, q: i32| {
 			gs.game.human_players & bit(crate::state::player(gs, q as u32).id) != 0
 		};
-		let can_act = |gs: &GameState, slot: i32| Espionage::can_run_mission(gs, p, slot) != 0;
+		let can_act = |gs: &GameState, slot: i32| Espionage::is_available(gs, p, slot) != 0;
 		let (diplomat, spy) = (0, 1);
-		for q in 1..Player::COUNT as i32 {
+		for q in 1..Leader::COUNT as i32 {
 			let qu = q as usize;
 			if !player_in_game(cx.gs, crate::state::player(cx.gs, q as u32).id)
-				|| crate::state::player(cx.gs, p as u32).contact[qu] & Player::HAS_CONTACT == 0
+				|| crate::state::player(cx.gs, p as u32).contact[qu] & Leader::HAS_CONTACT == 0
 			{
 				continue;
 			}
@@ -499,11 +494,11 @@ impl Player {
 					&& may(cx.gs, mission::ESTABLISH_EMBASSY, diplomat)
 					&& (!human(cx.gs, q) || draw(cx.gs, 0x40) == 0)
 				{
-					Espionage::start(cx, p, diplomat, mission::ESTABLISH_EMBASSY, q, None);
+					Espionage::start_mission(cx, p, diplomat, mission::ESTABLISH_EMBASSY, q, None);
 				}
 				let me = crate::state::player(cx.gs, p as u32);
 				if human(cx.gs, q) && me.embassy[qu] != 0 && me.at_war[qu] == 0 && above(cx.gs, 6) {
-					Player::choose_espionage(cx, p, diplomat, q);
+					Leader::ai_pick_espionage_mission(cx, p, diplomat, q);
 				}
 			}
 			if !human(cx.gs, q) || !can_act(cx.gs, spy) || !above(cx.gs, 5) {
@@ -511,19 +506,19 @@ impl Player {
 			}
 			if crate::state::player(cx.gs, p as u32).spy[qu] == 0 {
 				let at_war = crate::state::player(cx.gs, p as u32).at_war[qu] != 0;
-				if crate::state::player(cx.gs, p as u32).unknown_d90[qu] == 0
+				if crate::state::player(cx.gs, p as u32).spy_planting_failed[qu] == 0
 					&& crate::state::player(cx.gs, q as u32).capital != -1
 					&& may(cx.gs, mission::PLANT_SPY, spy)
 					&& draw(cx.gs, if at_war { 4 } else { 16 }) == 0
 				{
-					Espionage::start(cx, p, spy, mission::PLANT_SPY, q, None);
+					Espionage::start_mission(cx, p, spy, mission::PLANT_SPY, q, None);
 				}
 				if crate::state::player(cx.gs, p as u32).spy[qu] == 0 {
 					continue;
 				}
 			}
 			if above(cx.gs, 6) {
-				Player::choose_espionage(cx, p, spy, q);
+				Leader::ai_pick_espionage_mission(cx, p, spy, q);
 			}
 		}
 	}
@@ -538,11 +533,11 @@ impl Player {
 	/// twice its culture or the owner's people outnumber its own by two
 	/// draws. Any other it razes once it has twice the cities it is best off
 	/// with.
-	pub fn razes_captured_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
+	pub fn ai_raze_city(gs: &mut GameState, player: i32, city: CityRef) -> bool {
 		let p = player;
 		let (x0, y0) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 		let owner = i32::from(gs.cities[city].owner);
-		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x0, y0)].landmass());
+		let land = i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x0, y0)].continent());
 		if crate::state::player(gs, owner as u32).city_count == 1 {
 			return false;
 		}
@@ -621,29 +616,29 @@ impl Player {
 				}
 			}
 		}
-		let best = Player::optimal_city_count(gs, p);
+		let best = Leader::optimal_city_count(gs, p);
 		crate::state::player(gs, p as u32).city_count >= best + best
 	}
 
-	/// Its slot 0x44: its landmasses' bits (unknown_1600). Each with its
+	/// Its slot 0x44: its landmasses' bits (landmass_flags). Each with its
 	/// cities is threatened where an enemy at war with it holds a tile of its
 	/// territory there (map_military_owner_at). With `targets`, its targets
 	/// are chosen anew: where it has cities or units of offence there, the
-	/// city it would attack (best_target_city, bit 2), else its foes' weakest
-	/// city (weakest_target_city, bit 4), in unknown_1608; and its foes'
-	/// weakest city again in unknown_160c.
-	pub fn recompute_landmasses(gs: &mut GameState, player: i32, targets: bool) {
+	/// city it would attack (ai_calculate_offensive_target, bit 2), else its foes' weakest
+	/// city (ai_least_defended_city, bit 4), in target_city_by_landmass; and its foes'
+	/// weakest city again in weakest_target_by_landmass.
+	pub fn ai_update_strategy(gs: &mut GameState, player: i32, targets: bool) {
 		let p = player;
 		let bits = |gs: &GameState, land: i32| {
 			landmass_entry(
-				crate::state::player(gs, p as u32).unknown_1600.as_deref(),
+				crate::state::player(gs, p as u32).landmass_flags.as_deref(),
 				land,
 				0,
 			)
 		};
 		let set_bits = |gs: &mut GameState, land: i32, value: i32| {
 			if let Some(entry) =
-				landmass_entry_mut(player_mut(gs, p as u32).unknown_1600.as_deref_mut(), land)
+				landmass_entry_mut(player_mut(gs, p as u32).landmass_flags.as_deref_mut(), land)
 			{
 				*entry = value;
 			}
@@ -651,9 +646,9 @@ impl Player {
 		let set_city = |gs: &mut GameState, land: i32, weakest: bool, value: i32| {
 			let q = player_mut(gs, p as u32);
 			let array = if weakest {
-				&mut q.unknown_160c
+				&mut q.weakest_target_by_landmass
 			} else {
-				&mut q.unknown_1608
+				&mut q.target_city_by_landmass
 			};
 			if let Some(entry) = landmass_entry_mut(array.as_deref_mut(), land) {
 				*entry = value;
@@ -675,11 +670,11 @@ impl Player {
 				for i in 0..i32::from(gs.scenario.map.tile_count) {
 					let map = &gs.scenario.map;
 					let half = map.width >> 1;
-					let y = checked_div(i & 0xFFFF, half, "Player::recompute_landmasses");
+					let y = checked_div(i & 0xFFFF, half, "Leader::ai_update_strategy");
 					let x = (y & 1) + 2 * ((i & 0xFFFF) % half);
 					let at = map.tile_index(x, y);
 					let tile = map.tile(gs, at);
-					if i32::from(gs.tiles[tile].landmass()) != land
+					if i32::from(gs.tiles[tile].continent()) != land
 						|| bits(gs, land) & LANDMASS_THREATENED != 0
 					{
 						continue;
@@ -731,24 +726,24 @@ impl Player {
 					continue;
 				}
 				let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
-				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].landmass()) == land {
+				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].continent()) == land {
 					attackers = true;
 				}
 			}
 			if attackers {
-				let target = Player::best_target_city(gs, p, land);
+				let target = Leader::ai_calculate_offensive_target(gs, p, land);
 				if target != -1 {
 					set_city(gs, land, false, target);
 					set_bits(gs, land, bits(gs, land) | LANDMASS_TARGET);
 				}
 			} else {
-				let target = Player::weakest_target_city(gs, p, land);
+				let target = Leader::ai_least_defended_city(gs, p, land);
 				if target != -1 {
 					set_city(gs, land, false, target);
 					set_bits(gs, land, bits(gs, land) | LANDMASS_WEAKEST);
 				}
 			}
-			let weakest = Player::weakest_target_city(gs, p, land);
+			let weakest = Leader::ai_least_defended_city(gs, p, land);
 			if weakest != -1 {
 				set_city(gs, land, true, weakest);
 			}
@@ -760,7 +755,7 @@ impl Player {
 	/// score of its units of its own race (not in an army, carrying none,
 	/// escorting only in a city, of neither ability 0x1d nor 0xd); none
 	/// without one. A unit's worth (10000; 625 for offence, 312 on a landmass
-	/// of bit 0 of unknown_1600) falls for a defender that its city needs (its
+	/// of bit 0 of landmass_flags) falls for a defender that its city needs (its
 	/// capital's, the city's best defender while it has no more of them than
 	/// it wants, and by the defenders on its tile, the fewer the more, and
 	/// with an enemy near), a landmass of that bit, and its type's strategies
@@ -771,7 +766,7 @@ impl Player {
 	/// bit 1), one, and 500 over its cost but for the battle-created type;
 	/// doubled on a landmass without its cities, but for a type of strategy 13
 	/// or a unit at sea.
-	pub fn unit_to_disband(gs: &mut GameState, player: i32) -> Option<UnitRef> {
+	pub fn ai_pick_unit_to_disband(gs: &mut GameState, player: i32) -> Option<UnitRef> {
 		let p = player;
 		let mut best = 0;
 		let mut chosen = None;
@@ -786,7 +781,7 @@ impl Player {
 			if gs.units[u].owner != pid {
 				continue;
 			}
-			if Unit::containing_army(gs, u).is_some() || Unit::carried_count(gs, u) != 0 {
+			if Unit::containing_army(gs, u).is_some() || Unit::current_cargo(gs, u) != 0 {
 				continue;
 			}
 			if gs.units[u].race != crate::state::player(gs, p as u32).race {
@@ -794,16 +789,16 @@ impl Player {
 			}
 			let (ux, uy) = (gs.units[u].x, gs.units[u].y);
 			let tile = |gs: &GameState| gs.scenario.map.tile_at(gs, ux, uy);
-			if gs.units[u].escorted_unit() != -1 && !gs.tiles[tile(gs)].has_city() {
+			if gs.units[u].protected_unit() != -1 && !gs.tiles[tile(gs)].has_city() {
 				continue;
 			}
 			if Unit::has_ability(gs, u, 0x1d) || Unit::has_ability(gs, u, 0xd) {
 				continue;
 			}
-			let land = i32::from(gs.tiles[tile(gs)].landmass());
+			let land = i32::from(gs.tiles[tile(gs)].continent());
 			let landmass_bits = |gs: &GameState| {
 				landmass_entry(
-					crate::state::player(gs, p as u32).unknown_1600.as_deref(),
+					crate::state::player(gs, p as u32).landmass_flags.as_deref(),
 					land,
 					0,
 				)
@@ -820,16 +815,16 @@ impl Player {
 					if city_id == crate::state::player(gs, u32::from(city_owner)).capital {
 						v /= 2;
 					}
-					let defender = City::best_defender(gs, city, false, false);
+					let defender = City::ai_best_defensive_land_unit(gs, city, false, false);
 					if utype == defender {
 						let (cx_, cy_) =
 							(i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
 						let have = count_units_at(gs, cx_, cy_, 1, defender, -1, -1);
-						if have <= City::defenders_wanted(gs, city) {
+						if have <= City::ai_min_defenders(gs, city) {
 							v /= 8;
 						}
 					}
-					let guards = count_at(gs, Some(u), 3, 1, -1, -1);
+					let guards = count_units_in_stack(gs, Some(u), 3, 1, -1, -1);
 					if guards <= 1 {
 						v /= 256;
 					} else if guards == 2 {
@@ -838,7 +833,7 @@ impl Player {
 						let mut found = 0;
 						let (cx_, cy_) =
 							(i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-						Player::find_enemy_near(
+						Leader::ai_check_for_enemy(
 							gs, p, cx_ as u32, cy_ as u32, true, true, false, false, false, 0x31,
 							&mut found,
 						) as u8
@@ -955,7 +950,7 @@ impl Player {
 			let mut worth = checked_div(
 				v,
 				scenario::unit_type(gs, utype).population_cost + 1,
-				"Player::unit_to_disband",
+				"Leader::ai_pick_unit_to_disband",
 			);
 			if !gs.units[u].name.view().is_empty() {
 				worth /= 16;
@@ -971,8 +966,8 @@ impl Player {
 			if utype != gs.scenario.rules.battle_created_unit {
 				score += checked_div(
 					500,
-					Player::unit_cost(gs, p, utype, false),
-					"Player::unit_to_disband",
+					Leader::unit_cost(gs, p, utype, false),
+					"Leader::ai_pick_unit_to_disband",
 				);
 			}
 			if !at_sea(gs)
@@ -999,7 +994,7 @@ impl Player {
 	/// war with or plots war against (contact bit 0x20), by the strength of
 	/// the land units in it that it sees (not in armies) and the defence
 	/// bonuses of its river and buildings; its id, or -1 for none.
-	pub fn weakest_target_city(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
+	pub fn ai_least_defended_city(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
 		let p = player;
 		let mut walk_storage: i32 = 0;
 		let mut weakest = i32::MAX;
@@ -1013,11 +1008,11 @@ impl Player {
 			};
 			let owner = usize::from(gs.cities[city].owner);
 			let me = crate::state::player(gs, p as u32);
-			if me.at_war[owner] == 0 && me.contact[owner] & Player::WAR_PLOTTED == 0 {
+			if me.at_war[owner] == 0 && me.contact[owner] & Leader::WAR_PLOTTED == 0 {
 				continue;
 			}
 			let (x, y) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].landmass()) != landmass {
+			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].continent()) != landmass {
 				continue;
 			}
 			let v = defence_of(gs, &mut walk_storage, p, city);
@@ -1034,8 +1029,8 @@ impl Player {
 	/// the workers' jobs (states first_job to last_job, Unit::take_turn_slot);
 	/// without, it runs passes 0 to 14 of the others' orders
 	/// (Unit::standing_orders_slot), but for a person's units not automated
-	/// that are without orders, fortified or of state 0x0f.
-	pub fn run_unit_orders(cx: &mut Cx<'_>, player: i32, jobs: bool) {
+	/// that have no orders, are fortified, or are on air superiority.
+	pub fn ai_move_units(cx: &mut Cx<'_>, player: i32, jobs: bool) {
 		let p = player;
 		let moves_left = |gs: &GameState, u: UnitRef| {
 			let used = gs.units[u].moves_used;
@@ -1046,9 +1041,9 @@ impl Player {
 				return false;
 			}
 			let id = gs.units[u].id;
-			MpObject::unit_busy(gs, id) as u8 != 0
+			Civ3Peer::is_in_combat(gs, id) as u8 != 0
 		};
-		let job = |state: i32| (Unit::FIRST_JOB..=Unit::LAST_JOB).contains(&state);
+		let job = |orders: i32| (Unit::FIRST_JOB..=Unit::LAST_JOB).contains(&orders);
 		if jobs {
 			let mut id = 0;
 			while id <= cx.gs.unit_list.last {
@@ -1066,8 +1061,8 @@ impl Player {
 				if busy(cx.gs, u) {
 					continue;
 				}
-				if job(cx.gs.units[u].state) {
-					Unit::take_turn(cx, u);
+				if job(cx.gs.units[u].orders) {
+					Unit::ai_take_turn(cx, u);
 				}
 			}
 			return;
@@ -1087,19 +1082,22 @@ impl Player {
 				if moves_left(cx.gs, u) <= 0 {
 					continue;
 				}
-				if job(cx.gs.units[u].state) || busy(cx.gs, u) {
+				if job(cx.gs.units[u].orders) || busy(cx.gs, u) {
 					continue;
 				}
 				let owner = cx.gs.units[u].owner;
 				if cx.gs.game.human_players & bit(crate::state::player(cx.gs, owner as u32).id) != 0
 					&& cx.gs.units[u].automated == 0
 				{
-					let state = cx.gs.units[u].state;
-					if state == Unit::NO_ORDERS || state == Unit::FORTIFIED || state == STATE_0F {
+					let orders = cx.gs.units[u].orders;
+					if orders == Unit::NO_ORDERS
+						|| orders == Unit::FORTIFIED
+						|| orders == Unit::AIR_SUPERIORITY
+					{
 						continue;
 					}
 				}
-				Unit::standing_orders(cx, u, pass);
+				Unit::ai_single_move(cx, u, pass);
 			}
 		}
 		cx.gs.order_tiles = outer;
@@ -1116,7 +1114,7 @@ impl Player {
 	/// doubled), units of filter 0x13 (0x24000: doubled). The defence is
 	/// defence_of in elite hit points, rounded and at least one, or itself
 	/// where none; the value is over it plus three. Its id, or -1 for none.
-	pub fn best_target_city(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
+	pub fn ai_calculate_offensive_target(gs: &mut GameState, player: i32, landmass: i32) -> i32 {
 		let p = player;
 		let mut walk_storage: i32 = 0;
 		let mut best = 0;
@@ -1130,11 +1128,11 @@ impl Player {
 			};
 			let owner = usize::from(gs.cities[city].owner);
 			let me = crate::state::player(gs, p as u32);
-			if me.at_war[owner] == 0 && me.contact[owner] & Player::WAR_PLOTTED == 0 {
+			if me.at_war[owner] == 0 && me.contact[owner] & Leader::WAR_PLOTTED == 0 {
 				continue;
 			}
 			let (cx_, cy_) = (i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
-			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].landmass()) != landmass {
+			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].continent()) != landmass {
 				continue;
 			}
 			let pid = crate::state::player(gs, p as u32).id;
@@ -1151,14 +1149,15 @@ impl Player {
 					continue;
 				}
 				let (ux, uy) = (gs.units[u].x, gs.units[u].y);
-				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].landmass()) != landmass {
+				if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, ux, uy)].continent()) != landmass
+				{
 					continue;
 				}
 				if ux == cx_ && uy == cy_ {
 					continue;
 				}
 				let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-				if class != UnitType::LAND || Unit::containing_army(gs, u).is_some() {
+				if class != UnitPrototype::LAND || Unit::containing_army(gs, u).is_some() {
 					continue;
 				}
 				let left = Unit::max_hit_points(gs, u) - gs.units[u].damage;
@@ -1170,7 +1169,7 @@ impl Player {
 				let reach = checked_div(
 					(attack as u32).wrapping_mul(100) as i32,
 					distance,
-					"Player::best_target_city",
+					"Leader::ai_calculate_offensive_target",
 				);
 				value = value.wrapping_add(
 					(if steps == 1 { 2u32 } else { 1 }).wrapping_mul(reach as u32) as i32,
@@ -1208,39 +1207,43 @@ impl Player {
 				{
 					continue;
 				}
-				if obsolete_by == -1 || !Player::has_tech(gs, p, obsolete_by) {
+				if obsolete_by == -1 || !Leader::has_tech(gs, p, obsolete_by) {
 					value = (value as u32).wrapping_mul(5) as i32 / 4;
 				}
 			}
 			let here =
 				|gs: &mut GameState, filter: u32| count_units_at(gs, cx_, cy_, filter, pid, -1, -1);
 			let flags = gs.game.flags;
-			if flags & GAME_FLAG_0800 != 0 {
+			if flags & REGICIDE != 0 {
 				if here(gs, 0x12) > 0 {
 					value = (value as u32).wrapping_mul(3) as i32 / 2;
 				}
-			} else if flags & GAME_FLAG_1000 != 0 {
+			} else if flags & MASS_REGICIDE != 0 {
 				let n = here(gs, 0x12);
 				if n > 0 {
 					value = ((n.min(4) + 4) as u32).wrapping_mul(value as u32) as i32 / 4;
 				}
 			}
-			if gs.game.flags & GAME_FLAGS_22000 != 0
+			if gs.game.flags & VICTORY_POINT_GAMES != 0
 				&& gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].has_victory_location()
 			{
 				value = value.wrapping_add(value);
 			}
-			if gs.game.flags & GAME_FLAGS_24000 != 0 && here(gs, 0x13) > 0 {
+			if gs.game.flags & FLAG_GAMES != 0 && here(gs, 0x13) > 0 {
 				value = value.wrapping_add(value);
 			}
 
 			let mut defence = defence_of(gs, &mut walk_storage, p, city);
 			if defence > 0 {
 				let elite = scenario::record(gs.scenario.experience.as_deref(), 3).base_hit_points;
-				let rounded = checked_div(elite / 2 + defence, elite, "Player::best_target_city");
+				let rounded = checked_div(
+					elite / 2 + defence,
+					elite,
+					"Leader::ai_calculate_offensive_target",
+				);
 				defence = if rounded >= 1 { rounded } else { 1 };
 			}
-			let score = checked_div(value, defence + 3, "Player::best_target_city");
+			let score = checked_div(value, defence + 3, "Leader::ai_calculate_offensive_target");
 			if score > best {
 				best = score;
 				found = Some(city);

@@ -8,35 +8,35 @@ use civ3_base::x86::checked_div;
 use civ3_core::timer::milliseconds;
 use civ3_engine::flc::Sprite;
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
-use civ3_engine::pcx::{Surface, SurfaceOwner};
-use civ3_engine::regions::{RegionMap, WindowId};
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_engine::pcx::{Buffer, BufferOwner};
+use civ3_engine::regions::{Spot, WindowId};
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::city::find_city;
 use civ3_game::interface::Network;
 use civ3_game::labels;
 use civ3_game::map::map::neighbor_offset;
 use civ3_game::map::occupancy::combat_occupier_at;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::{Player, TripleList};
+use civ3_game::player::{Leader, OfferList};
 use civ3_game::state::scenario;
 
-use crate::advisors::AdvisorWords;
-use crate::controls::window::window_refresh;
+use crate::advisors::AdvisorAi;
+use crate::controls::window::window_redraw;
 use crate::diplomacy::diplomacy_window::{IDLE, radio_height};
-use crate::diplomacy_form::{DiplomacyForm, MessageList, TradableLabel};
+use crate::diplomacy_form::{CommentList, DiplomacyWindow, NegotiableLabel};
 use crate::diplomacy_text::{
 	form, form_mut, is_person, items_of, line_height, offers, offers_mut, set_font, surface_of,
 	temp, temp_append, temp_clear,
 };
-use crate::engine::form::{Form, SurfaceAt};
+use crate::engine::form::{GraphicWindow, SurfaceAt};
 use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::main::main_screen::{frame_popup, label_at};
-use crate::main_screen::MainGui;
-use crate::popup::Popup;
+use crate::main_screen::GameInterface;
+use crate::popup::BasePopup;
 use crate::popup::popup::popup_form;
 use crate::popup::popup_reset::close_popups;
 use crate::state::UiCx;
-use crate::text_field::TextField;
+use crate::text_field::EditBox;
 use crate::{dispatch, source_literals as ui_literals};
 use civ3_base::literals::source as literals;
 
@@ -52,11 +52,11 @@ fn param(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
 /// mood's name), as the text buffer's check gives it: null its start, and
 /// none for a pointer past it (the generated name's marker), which the
 /// original then reads as a string.
-pub(crate) fn buffer_text(cx: &UiCx<'_>, label: TradableLabel) -> Vec<u8> {
+pub(crate) fn buffer_text(cx: &UiCx<'_>, label: NegotiableLabel) -> Vec<u8> {
 	let at = match label {
-		TradableLabel::None => None,
-		TradableLabel::Named(at) => Some(at),
-		TradableLabel::Generated => return Vec::new(),
+		NegotiableLabel::None => None,
+		NegotiableLabel::Named(at) => Some(at),
+		NegotiableLabel::Generated => return Vec::new(),
 	};
 	match cx.es.text_buffer.check_ptr(at) {
 		Some(text) => cx.es.text_buffer.text(text).to_vec(),
@@ -78,10 +78,10 @@ pub fn surface_wrap_line(
 	cx.ui.text_flow.used = 0;
 	let mut width = input_width;
 	let length = cstr::len(text) as u32;
-	Surface::wrap_text(cx, surface, text, &mut width, length)
+	Buffer::wrap_text(cx, surface, text, &mut width, length)
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// The constructor (0x00504450), of the global diplomacy_form alone: the
 	/// form, its members (the table's lists of offers, the player's choices,
 	/// its list's constructor inlined in the original, the boxes, the art,
@@ -89,30 +89,30 @@ impl DiplomacyForm {
 	/// vtables; no categories or items yet and no path read, then the
 	/// reset.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Form::construct(cx, id);
+		GraphicWindow::construct(cx, id);
 		let f = form_mut(cx, id);
 		for list in f.their_offers.iter_mut().chain(f.our_offers.iter_mut()) {
-			*list = TripleList::new();
+			*list = OfferList::new();
 		}
-		f.our_choices = MessageList {
-			vtable: MessageList::CLASS_VTABLE,
-			..MessageList::default()
+		f.our_choices = CommentList {
+			vtable: CommentList::CLASS_VTABLE,
+			..CommentList::default()
 		};
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
-			ui.windows.part_mut::<DiplomacyForm>(id).boxes = RegionMap::new(graphics, calls);
+			ui.windows.part_mut::<DiplomacyWindow>(id).boxes = Spot::new(graphics, calls);
 		});
 		for sprite in sprites(cx, id) {
 			cx.es.sprites[sprite] = Sprite::new();
 		}
 		let leader_surface = form(cx, id).leader_surface.0;
 		cx.engine(|calls, _| {
-			let surface = Surface::new(calls);
+			let surface = Buffer::new(calls);
 			calls.es().surfaces[leader_surface] = surface;
 		});
-		DiplomacyForm::with_leader(cx, id, |cx, leader| leader.construct(cx));
+		DiplomacyWindow::with_leader(cx, id, |cx, leader| leader.construct(cx));
 		let chat = form(cx, id).chat.id;
-		TextField::construct(cx, chat);
+		EditBox::construct(cx, chat);
 		set_vtables(cx, id);
 		let f = form_mut(cx, id);
 		f.categories = None;
@@ -120,7 +120,7 @@ impl DiplomacyForm {
 		for path in &mut f.paths {
 			path.chars[0] = 0;
 		}
-		DiplomacyForm::reset_form(cx, id);
+		DiplomacyWindow::reset_form(cx, id);
 	}
 
 	/// The destructor: the vtables, the tradable items' lists freed, its
@@ -133,8 +133,8 @@ impl DiplomacyForm {
 		f.categories = None;
 		f.items.fill(None);
 		let chat = form(cx, id).chat.id;
-		TextField::destruct(cx, chat);
-		DiplomacyForm::with_leader(cx, id, |cx, leader| leader.destruct(cx));
+		EditBox::destruct(cx, chat);
+		DiplomacyWindow::with_leader(cx, id, |cx, leader| leader.destruct(cx));
 		let leader_surface = form(cx, id).leader_surface.0;
 		cx.engine(|calls, _| {
 			calls.with_surface(leader_surface, |calls, s| s.destruct(calls));
@@ -147,7 +147,7 @@ impl DiplomacyForm {
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
 			ui.windows
-				.part_mut::<DiplomacyForm>(id)
+				.part_mut::<DiplomacyWindow>(id)
 				.boxes
 				.destruct(graphics, calls);
 		});
@@ -159,22 +159,22 @@ impl DiplomacyForm {
 		for list in f.their_offers.iter_mut().rev() {
 			list.destruct();
 		}
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 	}
 
 	/// The offers of `list` as the text parameter `index` (0x0050ea80): up to
-	/// six items' texts (deal_item_text), without peace's (kind 0, item 0)
+	/// six items' texts (parse_offer_data), without peace's (kind 0, item 0)
 	/// where `skip_peace`, joined by commas and the label "and": "a and b",
 	/// "a, b, and c". The text is built in the frame's 0x100 bytes below the
 	/// entry esp.
-	pub fn param_offers(
+	pub fn parse_deal(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		index: u32,
-		list: &TripleList,
+		list: &OfferList,
 		skip_peace: bool,
 	) {
-		// The text, where the original's frame has it. deal_item_text appends
+		// The text, where the original's frame has it. parse_offer_data appends
 		// without a bound, as the original's does, so each item is made in a
 		// buffer of its own past the text's 0x100 bytes, and the text taken
 		// from it at once, cut to the text: the original's runs on over its
@@ -183,7 +183,8 @@ impl DiplomacyForm {
 		let mut text = FixedString::<0x100>::new();
 		let mut room: Vec<u8> = Vec::new();
 		let full = |text: &FixedString<0x100>| text.size() + 1 == FixedString::<0x100>::CAPACITY;
-		let peace = |item: &[i32; 3]| skip_peace && item[0] == 0 && item[1] == 0;
+		let peace =
+			|item: &civ3_game::player::OfferRecord| skip_peace && item[0] == 0 && item[1] == 0;
 		let items = items_of(list);
 		let peaces = items.iter().filter(|item| peace(item)).count() as i32;
 		let count = (list.count - peaces).min(6);
@@ -193,7 +194,7 @@ impl DiplomacyForm {
 				break;
 			}
 			if !peace(item) {
-				DiplomacyForm::deal_item_text(cx, id, &mut room, item[0], item[1], item[2]);
+				DiplomacyWindow::parse_offer_data(cx, id, &mut room, item[0], item[1], item[2]);
 				text.assign_truncated(&room);
 				let mut append = |text: &mut FixedString<0x100>, s: &[u8]| {
 					if full(text) {
@@ -224,28 +225,20 @@ impl DiplomacyForm {
 
 	/// The other party's words or the player's by the message (0x005161a0):
 	/// the AI's below 0x35, the player's from it.
-	pub fn print_any_message(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
+	pub fn comment(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
 		if message < 0x35 {
-			DiplomacyForm::print_ai_message(cx, id, message, arg);
+			DiplomacyWindow::ai_comment(cx, id, message, arg);
 		} else {
-			DiplomacyForm::print_message(cx, id, message, arg);
+			DiplomacyWindow::user_comment(cx, id, message, arg);
 		}
 	}
 
-	/// The other party's words (0x005161c0, C3X's
-	/// DiploForm_set_their_message) in the text buffer, in the screen's font
-	/// of size 0xe: the AI's line for a message below 0x35, the others' for
-	/// the rest; it returns the lines they take at `width`.
-	pub fn set_their_message(
-		cx: &mut UiCx<'_>,
-		id: WindowId,
-		message: i32,
-		arg: i32,
-		width: i32,
-	) -> i32 {
+	/// Format the selected comment in the dialogue font and count the
+	/// lines it occupies at `width` (0x005161c0).
+	pub fn num_lines(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32, width: i32) -> i32 {
 		let surface = surface_of(id);
 		set_font(cx, surface, 0);
-		DiplomacyForm::print_any_message(cx, id, message, arg);
+		DiplomacyWindow::comment(cx, id, message, arg);
 		// Each line wrapped by itself, from the text's start until none is
 		// left.
 		let text = temp(cx);
@@ -265,53 +258,62 @@ impl DiplomacyForm {
 	/// game with a person on the other side, the chat field emptied; unless
 	/// its mode is 2, the offers of both sides deleted; then the window
 	/// closed and the message log refreshed.
-	pub fn close_form(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn end_diplomacy(cx: &mut UiCx<'_>, id: WindowId) {
 		if form(cx, id).meeting != 0 {
-			DiplomacyForm::end_meeting(cx, id);
+			DiplomacyWindow::end_meeting(cx, id);
 		}
 		let other = form(cx, id).other;
 		let outcome = form(cx, id).outcome;
 		if outcome == 5 {
 			let me = cx.ui.screen_player();
 			if is_multiplayer(cx.gs) {
-				cx.ui.send_war(cx.gs, cx.es, me, other);
+				cx.ui.send_declare_war(cx.gs, cx.es, me, other);
 			} else {
-				Player::declare_war(&mut cx.rules(), me, other, 0);
+				Leader::declare_war(&mut cx.rules(), me, other, 0);
 			}
 		} else if outcome == 1 {
 			let me = cx.ui.screen_player();
 			if is_multiplayer(cx.gs) {
-				let n = cx.gs.players[other as usize].relations[me as usize][8];
-				cx.ui.send_relation(cx.gs, cx.es, other, me, 8, n + 1);
+				let n = cx.gs.players[other as usize].relations[me as usize]
+					[Leader::TRIBUTE_REFUSED as usize];
+				cx.ui.send_set_memory(
+					cx.gs,
+					cx.es,
+					other,
+					me,
+					Leader::TRIBUTE_REFUSED as i32,
+					n + 1,
+				);
 			} else {
-				let offended = &mut cx.gs.players[other as usize].relations[me as usize][8];
+				let offended = &mut cx.gs.players[other as usize].relations[me as usize]
+					[Leader::TRIBUTE_REFUSED as usize];
 				*offended += 1;
 			}
 			if is_multiplayer(cx.gs) {
-				cx.gs.mp_object.online_rand_noise = 1;
+				cx.gs.mp_peer.online_rand_noise = 1;
 			}
 			let me = cx.ui.screen_player();
-			if Player::roll_to_declare_war(cx.gs, other, me) {
+			if Leader::ai_is_pissed_off_at(cx.gs, other, me) {
 				if is_multiplayer(cx.gs) {
-					cx.ui.send_war(cx.gs, cx.es, other, me);
+					cx.ui.send_declare_war(cx.gs, cx.es, other, me);
 				} else {
-					Player::declare_war(&mut cx.rules(), other, me, 0);
+					Leader::declare_war(&mut cx.rules(), other, me, 0);
 				}
 			}
 			if is_multiplayer(cx.gs) {
-				cx.gs.mp_object.online_rand_noise = 0;
+				cx.gs.mp_peer.online_rand_noise = 0;
 			}
 		}
 		if is_multiplayer(cx.gs) && is_person(cx, other) {
 			let chat = form(cx, id).chat.id;
-			TextField::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
+			EditBox::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
 		}
 		if form(cx, id).mode != 2 {
-			DiplomacyForm::clear_table(cx, id);
+			DiplomacyWindow::clear_table(cx, id);
 		}
 		dispatch::leave(cx, id, 0);
-		let gui = cx.ui.main_gui();
-		window_refresh(cx, gui);
+		let gui = cx.ui.game_interface();
+		window_redraw(cx, gui);
 	}
 
 	/// The player's choices of what to say anew (0x00516260, C3X's
@@ -328,14 +330,17 @@ impl DiplomacyForm {
 		// original measures by its own inline copy of that, which comes to
 		// the same.
 		let add = |cx: &mut UiCx<'_>, message: i32, arg: i32| {
-			let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
-			form_mut(cx, id).our_choices.append(message, arg, lines);
+			let lines = DiplomacyWindow::num_lines(cx, id, message, arg, WORDS_WIDTH);
+			form_mut(cx, id)
+				.our_choices
+				.insert_at_end(message, arg, lines);
 		};
 		let me = |cx: &UiCx<'_>| cx.ui.screen_player();
 		let other = form(cx, id).other;
 		let at_peace_without_alliance = |cx: &UiCx<'_>| {
 			let p = &cx.gs.players[me(cx) as usize];
-			p.treaties[other as usize] & 4 == 0 && p.at_war[other as usize] == 0
+			p.treaties[other as usize] & Leader::TREATY_LOCKED_ALLIANCE == 0
+				&& p.at_war[other as usize] == 0
 		};
 		match form(cx, id).mode {
 			1 => {
@@ -345,7 +350,7 @@ impl DiplomacyForm {
 					if form(cx, id).can_say[0] != 0 {
 						let p = me(cx);
 						let mut need = cx.gs.players[p as usize].city_count * 16;
-						let wonders = Player::count_wonders_with_small_flag(cx.gs, p, 8, None);
+						let wonders = Leader::count_wonders_with_small_flag(cx.gs, p, 8, None);
 						if wonders > 0 {
 							need += 1000 / wonders;
 						}
@@ -354,10 +359,10 @@ impl DiplomacyForm {
 							add(cx, 0x41, 0);
 						}
 					}
-					if form(cx, id).can_say[1] != 0 && Player::can_trade_maps(cx.gs, me(cx), other)
+					if form(cx, id).can_say[1] != 0 && Leader::can_trade_maps(cx.gs, me(cx), other)
 					{
 						let p = me(cx);
-						if Player::map_value(cx.gs, p, other, false) > 0 {
+						if Leader::ai_map_value(cx.gs, p, other, false) > 0 {
 							add(cx, 0x42, 0);
 						}
 					}
@@ -434,7 +439,7 @@ impl DiplomacyForm {
 				// Their demand.
 				let passage = |cx: &mut UiCx<'_>| {
 					if form(cx, id).can_say[4] != 0
-						&& Player::can_sign_passage(cx.gs, me(cx), other)
+						&& Leader::can_sign_right_of_passage_treaty(cx.gs, me(cx), other)
 					{
 						add(cx, 0x45, 0);
 					}
@@ -462,15 +467,15 @@ impl DiplomacyForm {
 			&& offers(cx, id, false).count != 0
 			&& offers(cx, id, true).count != 0
 		{
-			DiplomacyForm::ai_answer(cx, id);
+			DiplomacyWindow::advisor_assess_deal(cx, id);
 		} else {
 			form_mut(cx, id).advice_stays = 0;
-			AdvisorWords::say(cx, other);
-			play_sound_effect(&mut cx.rules(), 0x13);
+			AdvisorAi::next_diplo_message(cx, other);
+			play_civ_sound(&mut cx.rules(), 0x13);
 			form_mut(cx, id).advice_time = milliseconds();
 		}
 		if !is_person(cx, other) {
-			DiplomacyForm::ai_mood(cx, id);
+			DiplomacyWindow::calculate_head(cx, id);
 		}
 	}
 
@@ -484,8 +489,8 @@ impl DiplomacyForm {
 	/// resource to spare), grey where they cannot be traded or the trade
 	/// ended, the selected row coloured; until the list's room, less the
 	/// chat's lines in a network game with a person, is full.
-	pub fn draw_tradeable_items(cx: &mut UiCx<'_>, id: WindowId, ours: bool) {
-		const NAME: &str = "DiplomacyForm::draw_tradeable_items";
+	pub fn draw_trade_boxes(cx: &mut UiCx<'_>, id: WindowId, ours: bool) {
+		const NAME: &str = "DiplomacyWindow::draw_trade_boxes";
 		let surface = surface_of(id);
 		// The side's columns: the text's and the icons'.
 		let x = if ours { 0x319 } else { 0x2c };
@@ -590,10 +595,10 @@ impl DiplomacyForm {
 						.categories
 						.as_ref()
 						.and_then(|c| c.get(k))
-						.map_or(TradableLabel::None, |item| item.label);
+						.map_or(NegotiableLabel::None, |item| item.label);
 					let text = buffer_text(cx, label);
 					temp_append(cx, &text);
-					if k as i32 == DiplomacyForm::GOLD {
+					if k as i32 == DiplomacyWindow::GOLD {
 						// Gold: the side's treasury.
 						temp_append(cx, literals::STR_SPACE.get());
 						temp_append(cx, literals::STR_OPEN_PAREN.get());
@@ -638,7 +643,7 @@ impl DiplomacyForm {
 							color(cx, ended || tradable == 0, row);
 							temp_clear(cx);
 							let mut text = Vec::new();
-							DiplomacyForm::print_tradable_item_name(
+							DiplomacyWindow::parse_subheading_string(
 								cx,
 								&mut text,
 								k as i32,
@@ -647,16 +652,16 @@ impl DiplomacyForm {
 							);
 							temp_append(cx, &text);
 							let k = k as i32;
-							if k == DiplomacyForm::ALLIANCES
-								|| k == DiplomacyForm::EMBARGOES
-								|| k == DiplomacyForm::CONTACTS
+							if k == DiplomacyWindow::ALLIANCES
+								|| k == DiplomacyWindow::EMBARGOES
+								|| k == DiplomacyWindow::CONTACTS
 							{
 								// A player's: its civilization's noun.
 								temp_append(cx, literals::STR_SPACE.get());
-								let noun = Player::civ_noun(&mut cx.rules(), index as i32);
+								let noun = Leader::civ_noun(&mut cx.rules(), index as i32);
 								temp_append(cx, &noun);
-							} else if k == DiplomacyForm::STRATEGIC_RESOURCES
-								|| k == DiplomacyForm::LUXURIES
+							} else if k == DiplomacyWindow::STRATEGIC_RESOURCES
+								|| k == DiplomacyWindow::LUXURIES
 							{
 								// A resource: the side's copies of it to spare.
 								temp_append(cx, literals::STR_SPACE.get());
@@ -710,12 +715,12 @@ impl DiplomacyForm {
 	///
 	/// An item that its category's list does not hold reads as had and
 	/// tradable by neither, and is written nowhere.
-	pub fn assemble_tradable_items(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn rebuild_table(cx: &mut UiCx<'_>, id: WindowId) {
 		let me = |cx: &UiCx<'_>| cx.ui.screen_player();
 		let other = |cx: &UiCx<'_>| form(cx, id).other;
 		let in_game = |cx: &UiCx<'_>, p: i32| {
 			let player_id = cx.gs.players[p as usize].id;
-			cx.gs.game.player_bits & (1u32 << (player_id as u32 & 31)) != 0
+			cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) != 0
 		};
 		let contact =
 			|cx: &UiCx<'_>, p: i32, q: i32| cx.gs.players[p as usize].contact[q as usize] & 1 != 0;
@@ -792,10 +797,12 @@ impl DiplomacyForm {
 			both(cx, 0, 0, talking);
 			clear_offered(cx, 0, 0);
 			let other_is_ai = !is_person(cx, other(cx));
-			let pact = !blocked && Player::can_sign_pact(cx.gs, me(cx), other(cx), other_is_ai);
+			let pact = !blocked
+				&& Leader::can_sign_mutual_protection_pact(cx.gs, me(cx), other(cx), other_is_ai);
 			both(cx, 0, 1, pact);
 			clear_offered(cx, 0, 1);
-			let passage = !blocked && Player::can_sign_passage(cx.gs, me(cx), other(cx));
+			let passage =
+				!blocked && Leader::can_sign_right_of_passage_treaty(cx.gs, me(cx), other(cx));
 			both(cx, 0, 2, passage);
 			clear_offered(cx, 0, 2);
 			// 1, 2: alliances and embargoes against a third that both have
@@ -812,9 +819,9 @@ impl DiplomacyForm {
 						&& {
 							let ai = !is_person(cx, other(cx));
 							if k == 1 {
-								Player::can_sign_alliance(cx.gs, me(cx), other(cx), p, ai)
+								Leader::can_sign_military_alliance(cx.gs, me(cx), other(cx), p, ai)
 							} else {
-								Player::can_sign_embargo(cx.gs, me(cx), other(cx), p, ai)
+								Leader::can_sign_trade_embargo(cx.gs, me(cx), other(cx), p, ai)
 							}
 						};
 					both(cx, k, p, ok);
@@ -824,7 +831,7 @@ impl DiplomacyForm {
 			// 3: the maps, both of them.
 			reset(cx, 3);
 			for j in 0..2 {
-				let ok = !blocked && Player::can_trade_maps(cx.gs, me(cx), other(cx));
+				let ok = !blocked && Leader::can_trade_maps(cx.gs, me(cx), other(cx));
 				both(cx, 3, j, ok);
 				clear_offered(cx, 3, j);
 			}
@@ -835,7 +842,7 @@ impl DiplomacyForm {
 					&& in_game(cx, p)
 					&& p != me(cx)
 					&& p != other(cx)
-					&& Player::can_trade_communications(cx.gs, me(cx), other(cx))
+					&& Leader::can_trade_communications(cx.gs, me(cx), other(cx))
 				{
 					let ours = contact(cx, me(cx), p) && !contact(cx, other(cx), p);
 					set_side(cx, 4, p, true, ours, ours);
@@ -854,18 +861,23 @@ impl DiplomacyForm {
 			}
 			// 5, 6: the strategic and the luxury resources one can import
 			// from the other (has, then can trade).
-			for k in [DiplomacyForm::STRATEGIC_RESOURCES, DiplomacyForm::LUXURIES] {
+			for k in [
+				DiplomacyWindow::STRATEGIC_RESOURCES,
+				DiplomacyWindow::LUXURIES,
+			] {
 				reset(cx, k);
 				for g in 0..cx.gs.scenario.resource_count {
 					let good = scenario::resource(cx.gs, g);
-					let kind = if k == DiplomacyForm::STRATEGIC_RESOURCES {
+					let kind = if k == DiplomacyWindow::STRATEGIC_RESOURCES {
 						good.is_strategic()
 					} else {
 						good.is_luxury()
 					};
 					if !blocked && kind {
 						let imports = |cx: &UiCx<'_>, to: i32, from: i32, routed: bool| {
-							Player::can_import_from(cx.gs, to, from, g, false, false, routed)
+							Leader::can_import_resource_from(
+								cx.gs, to, from, g, false, false, routed,
+							)
 						};
 						let (m, o) = (me(cx), other(cx));
 						let ours = imports(cx, o, m, false);
@@ -922,9 +934,9 @@ impl DiplomacyForm {
 			for t in 0..cx.gs.scenario.tech_count {
 				if !blocked {
 					let gives = |cx: &mut UiCx<'_>, from: i32, to: i32| {
-						Player::has_tech(cx.gs, from, t)
-							&& Player::can_research(cx.gs, to, t)
-							&& Player::would_trade_tech(cx.gs, to, t, from)
+						Leader::has_tech(cx.gs, from, t)
+							&& Leader::tech_available(cx.gs, to, t)
+							&& Leader::tech_permissible(cx.gs, to, t, from)
 					};
 					let (m, o) = (me(cx), other(cx));
 					let ours = gives(cx, m, o);
@@ -980,7 +992,7 @@ impl DiplomacyForm {
 				let (m, o) = (me(cx), other(cx));
 				if let Some(unit) = cx.gs.unit_list.object(unit_id)
 					&& !blocked
-					&& Player::shares_landmass(cx.gs, m, o)
+					&& Leader::shares_landmass(cx.gs, m, o)
 					&& cx.gs.units[unit].r#type == cx.gs.scenario.rules.captured_unit
 				{
 					let in_capital = |cx: &UiCx<'_>, p: i32| {
@@ -1016,9 +1028,9 @@ impl DiplomacyForm {
 			// offered ends the trade and starts over.
 			for ours in [false, true] {
 				let bit = if ours {
-					DiplomacyForm::BY_US
+					DiplomacyWindow::BY_US
 				} else {
-					DiplomacyForm::BY_THEM
+					DiplomacyWindow::BY_THEM
 				};
 				let mut node = offers(cx, id, ours).head;
 				while let Some(offer) = node {
@@ -1042,10 +1054,10 @@ impl DiplomacyForm {
 						}
 						node = offers(cx, id, ours).nodes[offer].next;
 					} else if kind == 0 && sub == 0 {
-						DiplomacyForm::clear_table(cx, id);
+						DiplomacyWindow::clear_table(cx, id);
 						continue 'assemble;
 					} else {
-						node = offers_mut(cx, id, ours).remove(offer);
+						node = offers_mut(cx, id, ours).delete(offer);
 					}
 				}
 			}
@@ -1054,13 +1066,13 @@ impl DiplomacyForm {
 		// A lump sum offered beyond the side's treasury taken off.
 		for (ours, p) in [(false, other(cx)), (true, me(cx))] {
 			let bit = if ours {
-				DiplomacyForm::BY_US
+				DiplomacyWindow::BY_US
 			} else {
-				DiplomacyForm::BY_THEM
+				DiplomacyWindow::BY_THEM
 			};
 			let lump_sum = |cx: &UiCx<'_>| {
 				form(cx, id)
-					.item(DiplomacyForm::GOLD, 1)
+					.item(DiplomacyWindow::GOLD, 1)
 					.map_or(0, |item| item.offered)
 			};
 			if lump_sum(cx) & bit == 0 {
@@ -1071,24 +1083,24 @@ impl DiplomacyForm {
 				let player = &cx.gs.players[p as usize];
 				let treasury = player.gold_rest + player.gold_key;
 				let item = offers(cx, id, ours).nodes[offer].item;
-				if item[0] == DiplomacyForm::GOLD && item[1] == 1 && item[2] > treasury {
+				if item[0] == DiplomacyWindow::GOLD && item[1] == 1 && item[2] > treasury {
 					let f = form_mut(cx, id);
-					if let Some(sum) = f.item_mut(DiplomacyForm::GOLD, 1) {
+					if let Some(sum) = f.item_mut(DiplomacyWindow::GOLD, 1) {
 						sum.offered &= !bit;
 					}
 					if ours {
-						f.our_counts[DiplomacyForm::GOLD as usize] -= 1;
+						f.our_counts[DiplomacyWindow::GOLD as usize] -= 1;
 					} else {
-						f.their_counts[DiplomacyForm::GOLD as usize] -= 1;
+						f.their_counts[DiplomacyWindow::GOLD as usize] -= 1;
 					}
-					node = offers_mut(cx, id, ours).remove(offer);
+					node = offers_mut(cx, id, ours).delete(offer);
 				} else {
 					node = offers(cx, id, ours).nodes[offer].next;
 				}
 			}
 		}
 		// In a hotseat game, an offer unlike what the two offered each other
-		// (hotseat_offers) takes back both players' acceptance
+		// (hotseat_their_offers) takes back both players' acceptance
 		// (hotseat_accepted).
 		if cx.gs.game.is_offline_mp == 0 {
 			return;
@@ -1096,8 +1108,9 @@ impl DiplomacyForm {
 		let differs = [(false, other(cx), me(cx)), (true, me(cx), other(cx))]
 			.into_iter()
 			.any(|(ours, keeper, kept_for)| {
-				let saved =
-					items_of(&cx.gs.players[keeper as usize].hotseat_offers[kept_for as usize]);
+				let saved = items_of(
+					&cx.gs.players[keeper as usize].hotseat_their_offers[kept_for as usize],
+				);
 				items_of(offers(cx, id, ours))
 					.iter()
 					.any(|offer| !saved.contains(offer))
@@ -1118,7 +1131,7 @@ impl DiplomacyForm {
 	/// -1 a third civ the AI talks of chosen by a random draw among those it
 	/// knows. Then the window runs until it closes.
 	#[allow(clippy::too_many_arguments)]
-	pub fn do_diplomacy(
+	pub fn start_diplomacy(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		mut message: i32,
@@ -1127,8 +1140,8 @@ impl DiplomacyForm {
 		no_audience: u8,
 		meeting: u8,
 		their_proposal: u8,
-		our_offers: Option<&mut TripleList>,
-		their_offers: Option<&mut TripleList>,
+		our_offers: Option<&mut OfferList>,
+		their_offers: Option<&mut OfferList>,
 	) {
 		// The two game popups the original makes on its stack (a
 		// confirmation of war, the AI's audience) are made in the blocks that
@@ -1137,10 +1150,10 @@ impl DiplomacyForm {
 		let other = |cx: &UiCx<'_>| form(cx, id).other;
 		const NONE: i32 = -1;
 		// A paused network game (0x76743d) logs that it cannot.
-		if is_multiplayer(cx.gs) && cx.gs.mp_object.paused != 0 {
-			let gui = cx.ui.main_gui();
+		if is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
+			let gui = cx.ui.game_interface();
 			let text = label_at(cx, 0x84);
-			MainGui::log_add(cx, gui, &text, NONE, NONE);
+			GameInterface::add_message(cx, gui, &text, NONE, NONE);
 			return;
 		}
 		let popup_form = popup_form(cx);
@@ -1164,22 +1177,22 @@ impl DiplomacyForm {
 					} else {
 						ui_literals::STR_CONFIRM_WAR
 					};
-					Popup::form_set_text(cx, war_popup, &script, key, NONE, None, 0, None);
-					let answer = Popup::show(cx, war_popup, 0, None);
+					BasePopup::form_set_text(cx, war_popup, &script, key, NONE, None, 0, None);
+					let answer = BasePopup::exec(cx, war_popup, 0, None);
 					!bound && answer != 1
 				});
 				if !leave {
 					return;
 				}
 			}
-			DiplomacyForm::close_form(cx, id);
+			DiplomacyWindow::end_diplomacy(cx, id);
 		}
 		form_mut(cx, id).other = civ;
 		if no_audience == 0 {
 			if !is_person(cx, civ) {
 				if is_multiplayer(cx.gs) {
 					// The AI's audience queued for the network.
-					let pending = &mut cx.gs.mp_object.pending_deal;
+					let pending = &mut cx.gs.mp_peer.pending_deal;
 					if pending.open != 0 {
 						return;
 					}
@@ -1205,11 +1218,11 @@ impl DiplomacyForm {
 							&mut pending.their_offers
 						};
 						for item in items_of(from) {
-							to.append(item[0], item[1], item[2]);
+							to.insert_at_end(item[0], item[1], item[2]);
 						}
 					}
 					let o = form(cx, id).other;
-					let network = &mut cx.gs.mp_object;
+					let network = &mut cx.gs.mp_peer;
 					network.deferred_popup = 0x400;
 					network.deferred_args[0] = arg;
 					network.deferred_args[1] = message;
@@ -1220,15 +1233,15 @@ impl DiplomacyForm {
 				// The AI asks the player for an audience.
 				let refused = frame_popup(cx, |cx, audience_popup| {
 					let o = other(cx);
-					let noun = Player::civ_noun(&mut cx.rules(), o);
+					let noun = Leader::civ_noun(&mut cx.rules(), o);
 					param(cx, 0, &noun);
 					let m = me(cx);
-					let name = Player::civ_formal_name(&mut cx.rules(), m);
+					let name = Leader::civ_formal_name(&mut cx.rules(), m);
 					param(cx, 1, &name);
 					let m = me(cx);
 					text_param_int(cx.es, 0, m);
 					let script = cx.ui.script_path.view().to_vec();
-					dispatch::set_script_text(
+					dispatch::start_popup(
 						cx,
 						audience_popup,
 						&script,
@@ -1238,7 +1251,7 @@ impl DiplomacyForm {
 						0,
 						None,
 					);
-					Popup::show(cx, audience_popup, 0, None) != 0
+					BasePopup::exec(cx, audience_popup, 0, None) != 0
 				});
 				if refused {
 					return;
@@ -1251,16 +1264,16 @@ impl DiplomacyForm {
 				for p in 1..32 {
 					let player_id = cx.gs.players[p as usize].id;
 					if p == me(cx)
-						|| cx.gs.game.player_bits & (1u32 << (player_id as u32 & 31)) == 0
+						|| cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) == 0
 						|| cx.gs.players[me(cx) as usize].contact[p as usize] & 1 != 0
 					{
 						continue;
 					}
 					let m = me(cx);
-					Player::check_contact(&mut cx.rules(), m, p);
+					Leader::check_met(&mut cx.rules(), m, p);
 				}
 				let m = me(cx);
-				let chosen = DiplomacyForm::choose_player(cx, m);
+				let chosen = DiplomacyWindow::choose_player(cx, m);
 				form_mut(cx, id).other = chosen;
 				if chosen == -1 || cx.gs.players[chosen as usize].id == 0 {
 					return;
@@ -1268,13 +1281,13 @@ impl DiplomacyForm {
 			}
 			let (o, m) = (other(cx), me(cx));
 			if (!is_multiplayer(cx.gs) || !is_person(cx, o))
-				&& !Player::would_meet_with(cx.gs, o, m)
+				&& !Leader::ai_is_willing_to_talk(cx.gs, o, m)
 			{
-				let noun = Player::civ_noun(&mut cx.rules(), o);
+				let noun = Leader::civ_noun(&mut cx.rules(), o);
 				param(cx, 0, &noun);
 				let script = cx.ui.script_path.view().to_vec();
 				let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
-				Popup::form_set_text(
+				BasePopup::form_set_text(
 					cx,
 					popup_form,
 					&script,
@@ -1284,37 +1297,37 @@ impl DiplomacyForm {
 					flags,
 					None,
 				);
-				Popup::show(cx, popup_form, 0, None);
+				BasePopup::exec(cx, popup_form, 0, None);
 				return;
 			}
 		}
 		// The meeting.
 		if is_multiplayer(cx.gs) && is_person(cx, other(cx)) && no_audience != 0 {
 			let (m, o) = (me(cx), other(cx));
-			crate::net::senders::send_audience(cx, m, o);
+			crate::net::senders::send_contact_civ(cx, m, o);
 			return;
 		}
 		let (m, o) = (me(cx), other(cx));
-		Player::make_contact(&mut cx.rules(), m, o, false);
+		Leader::meet_civ(&mut cx.rules(), m, o, false);
 		// The other's flag of a meeting with the player [guess], cleared.
 		let (m, o) = (me(cx), other(cx));
 		if cx.gs.players[o as usize].contact[m as usize] & 2 != 0 {
 			if is_multiplayer(cx.gs) {
-				cx.ui.send_diplomacy(cx.gs, cx.es, o, m, 2, 1);
+				cx.ui.send_set_history(cx.gs, cx.es, o, m, 2, 1);
 			} else {
 				cx.gs.players[o as usize].contact[m as usize] &= !2u32;
 			}
 			if message == -1 && !is_person(cx, o) {
-				Player::hold_meeting(&mut cx.rules(), o, m, false);
+				Leader::ai_first_contact(&mut cx.rules(), o, m, false);
 				return;
 			}
 		}
 		let chat = form(cx, id).chat.id;
 		if !is_person(cx, other(cx)) || !is_multiplayer(cx.gs) {
-			dispatch::close(cx, chat);
+			dispatch::hide(cx, chat);
 		}
 		if is_multiplayer(cx.gs) && is_person(cx, other(cx)) {
-			TextField::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
+			EditBox::set_text(cx, chat, Some(&mut literals::STR_NONE.to_vec()));
 		}
 		if is_multiplayer(cx.gs) {
 			crate::net::mp_screens::pump(cx);
@@ -1330,9 +1343,9 @@ impl DiplomacyForm {
 				for [kind, sub, amount] in from.map_or_else(Vec::new, items_of) {
 					let list = offers_mut(cx, id, to_ours);
 					if kind == 0 || kind == 1 || kind == 2 {
-						list.prepend(kind, sub, amount);
+						list.insert_at_beginning(kind, sub, amount);
 					} else {
-						list.append(kind, sub, amount);
+						list.insert_at_end(kind, sub, amount);
 					}
 				}
 			}
@@ -1341,20 +1354,20 @@ impl DiplomacyForm {
 		let their_count = their_offers.as_deref().map_or(0, |list| list.count);
 		if is_person(cx, other(cx)) && is_multiplayer(cx.gs) {
 			form_mut(cx, id).mode = 2;
-			dispatch::open(cx, chat, 0);
-			dispatch::refresh(cx, chat);
+			dispatch::show(cx, chat, 0);
+			dispatch::redraw(cx, chat);
 		} else if is_person(cx, other(cx)) && cx.gs.game.is_offline_mp != 0 {
-			DiplomacyForm::clear_table(cx, id);
+			DiplomacyWindow::clear_table(cx, id);
 			form_mut(cx, id).mode = 2;
 			copy_in(cx);
 		} else if our_count != 0 || their_count != 0 {
-			DiplomacyForm::clear_table(cx, id);
+			DiplomacyWindow::clear_table(cx, id);
 			let f = form_mut(cx, id);
 			f.mode = 3;
 			f.their_proposal = 1;
 			copy_in(cx);
 		} else if their_proposal != 0 {
-			DiplomacyForm::clear_table(cx, id);
+			DiplomacyWindow::clear_table(cx, id);
 			let f = form_mut(cx, id);
 			f.mode = 4;
 			f.their_proposal = 0;
@@ -1371,16 +1384,16 @@ impl DiplomacyForm {
 		let o = f.other;
 		let leader_time = f.leader_time;
 		let leader_surface = SurfaceAt::Engine(f.leader_surface.0);
-		DiplomacyForm::with_leader(cx, id, |cx, leader| {
-			leader.load(cx, o, false, -1);
-			leader.draw(cx, leader_time, leader_surface);
+		DiplomacyWindow::with_leader(cx, id, |cx, leader| {
+			leader.init(cx, o, false, -1);
+			leader.animate_head(cx, leader_time, leader_surface);
 			leader.reset();
 		});
 		let f = form_mut(cx, id);
 		f.expression = 1;
 		f.hovered_expression = NONE;
 		if is_person(cx, other(cx)) {
-			form_mut(cx, id).leader.set_mood(0x32);
+			form_mut(cx, id).leader.set_happy_percent(0x32);
 		}
 		let f = form_mut(cx, id);
 		f.first_ours = 0;
@@ -1403,7 +1416,7 @@ impl DiplomacyForm {
 				for k in 1..32 {
 					let p = (start + k) % 31 + 1;
 					let player_id = cx.gs.players[p as usize].id;
-					if cx.gs.game.player_bits & (1u32 << (player_id as u32 & 31)) == 0 {
+					if cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) == 0 {
 						continue;
 					}
 					let mine = &cx.gs.players[m as usize];
@@ -1419,7 +1432,9 @@ impl DiplomacyForm {
 						continue;
 					}
 					let third = &cx.gs.players[p as usize];
-					if third.relations[m as usize][5] > 0 || third.relations[m as usize][13] > 0 {
+					if third.relations[m as usize][Leader::INCIDENTS as usize] > 0
+						|| third.relations[m as usize][Leader::AGGRESSION as usize] > 0
+					{
 						message = 0x1f;
 						arg = p;
 						break;
@@ -1430,7 +1445,7 @@ impl DiplomacyForm {
 		} else if message < 0x35 {
 			form_mut(cx, id).messages_said += 1;
 		}
-		let lines = DiplomacyForm::set_their_message(cx, id, message, arg, WORDS_WIDTH);
+		let lines = DiplomacyWindow::num_lines(cx, id, message, arg, WORDS_WIDTH);
 		let f = form_mut(cx, id);
 		f.their_message = message;
 		f.their_message_arg = arg;
@@ -1447,37 +1462,46 @@ impl DiplomacyForm {
 			8 => 5,
 			_ => 0,
 		};
-		DiplomacyForm::assemble_tradable_items(cx, id);
-		DiplomacyForm::reset_our_message_choices(cx, id);
+		DiplomacyWindow::rebuild_table(cx, id);
+		DiplomacyWindow::reset_our_message_choices(cx, id);
 		// Without the offers the words are about, the trade ends.
 		let theirs = offers(cx, id, false).count;
 		let ours = offers(cx, id, true).count;
 		match form(cx, id).outcome {
 			3 => {
 				if theirs == 0 || ours == 0 {
-					return DiplomacyForm::clear_table(cx, id);
+					return DiplomacyWindow::clear_table(cx, id);
 				}
 			}
 			1 => {
 				if theirs == 0 && ours == 0 {
-					return DiplomacyForm::clear_table(cx, id);
+					return DiplomacyWindow::clear_table(cx, id);
 				}
 				// Its offence counted.
 				let (m, o) = (me(cx), other(cx));
 				if is_multiplayer(cx.gs) {
-					let n = cx.gs.players[m as usize].relations[o as usize][6];
-					cx.ui.send_relation(cx.gs, cx.es, m, o, 6, n + 1);
+					let n = cx.gs.players[m as usize].relations[o as usize]
+						[Leader::TRIBUTE_DEMANDED as usize];
+					cx.ui.send_set_memory(
+						cx.gs,
+						cx.es,
+						m,
+						o,
+						Leader::TRIBUTE_DEMANDED as i32,
+						n + 1,
+					);
 				} else {
-					cx.gs.players[m as usize].relations[o as usize][6] += 1;
+					cx.gs.players[m as usize].relations[o as usize]
+						[Leader::TRIBUTE_DEMANDED as usize] += 1;
 				}
 			}
 			_ => {}
 		}
-		let gui = cx.ui.main_gui();
-		window_refresh(cx, gui);
+		let gui = cx.ui.game_interface();
+		window_redraw(cx, gui);
 		form_mut(cx, id).is_open = 1;
 		close_popups(cx, false);
-		dispatch::run(cx, id, 0, Some(IDLE), None);
+		dispatch::set_modal(cx, id, 0, Some(IDLE), None);
 	}
 
 	/// The AI's words (0x00510730): for each of its 53 messages, the names
@@ -1487,7 +1511,7 @@ impl DiplomacyForm {
 	/// players' power [guess] and the other's mood; its messages so far pick
 	/// the line in its group, which becomes temp_str (and the section's name
 	/// after it, with a debugging flag [guess] outside a network game).
-	pub fn print_ai_message(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
+	pub fn ai_comment(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
 		// The name of the script's section, made where the original's frame
 		// has it.
 		let mut section = FixedString::<0x100>::new();
@@ -1513,10 +1537,10 @@ impl DiplomacyForm {
 						_ => arg,
 					};
 					let text = match spec[0] {
-						b'L' => Player::leader_name(&mut cx.rules(), p),
-						b'F' => Player::civ_formal_name(&mut cx.rules(), p),
-						b'A' => Player::civ_adjective(cx.gs, p),
-						_ => Player::civ_noun(&mut cx.rules(), p),
+						b'L' => Leader::leader_name(&mut cx.rules(), p),
+						b'F' => Leader::civ_formal_name(&mut cx.rules(), p),
+						b'A' => Leader::civ_adjective(cx.gs, p),
+						_ => Leader::civ_noun(&mut cx.rules(), p),
 					};
 					param(cx, index, &text);
 				}
@@ -1530,7 +1554,7 @@ impl DiplomacyForm {
 		// player's to it, as a parameter.
 		let offers_param = |cx: &mut UiCx<'_>, index: u32, ours: bool, skip_peace: bool| {
 			let list = offers(cx, id, ours).clone();
-			DiplomacyForm::param_offers(cx, id, index, &list, skip_peace);
+			DiplomacyWindow::parse_deal(cx, id, index, &list, skip_peace);
 		};
 		let at_war = |cx: &UiCx<'_>| cx.gs.players[me as usize].at_war[other as usize] != 0;
 		match message {
@@ -1551,7 +1575,7 @@ impl DiplomacyForm {
 					if i == 3 {
 						return offers_param(cx, i, true, false);
 					}
-					let unit = Player::best_unit(cx.gs, other);
+					let unit = Leader::ai_best_military_land_unit(cx.gs, other);
 					if unit == -1 {
 						temp_clear(cx);
 						let troops = label_at(cx, labels::TROOPS);
@@ -1803,7 +1827,7 @@ impl DiplomacyForm {
 			}
 			_ => {}
 		}
-		DiplomacyForm::print_section(cx, id, &section);
+		DiplomacyWindow::print_section(cx, id, &section);
 	}
 }
 
@@ -1828,13 +1852,13 @@ fn sprites(cx: &UiCx<'_>, id: WindowId) -> Vec<civ3_engine::flc::SpriteRef> {
 
 /// The screen's vtables: its window's and its surface's.
 fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	cx.ui.windows.window_mut(id).vtable = DiplomacyForm::CLASS_VTABLE;
+	cx.ui.windows.window_mut(id).vtable = DiplomacyWindow::CLASS_VTABLE;
 	cx.ui
 		.windows
-		.part_mut::<Form>(id)
+		.part_mut::<GraphicWindow>(id)
 		.surface
-		.surface_vtable
-		.vtable = DiplomacyForm::SURFACE_CLASS;
+		.buffer_vtable
+		.vtable = DiplomacyWindow::SURFACE_CLASS;
 }
 
 /// A sprite drawn at (x, y) of the surface (Sprite::draw, no palette).
@@ -1867,7 +1891,7 @@ fn threatened_city(cx: &mut UiCx<'_>, me: i32, other: i32) -> i32 {
 		// The player's array is by landmass, which the map's continents
 		// size, so it holds every one.
 		let city_id = cx.gs.players[me as usize]
-			.unknown_1608
+			.target_city_by_landmass
 			.as_ref()
 			.and_then(|cities| cities.get(g as usize))
 			.copied()
@@ -1897,7 +1921,7 @@ fn threatened_city(cx: &mut UiCx<'_>, me: i32, other: i32) -> i32 {
 				+ ((x as u32 & 0xffff) >> 1))
 				& 0xffff;
 			let tile = map.tile(cx.gs, index as i32);
-			if i32::from(cx.gs.tiles[tile].landmass()) != g {
+			if i32::from(cx.gs.tiles[tile].continent()) != g {
 				continue;
 			}
 			let mine = cx.ui.screen_player();

@@ -7,21 +7,21 @@
 //! form of its surface are the rules' and the interface's.
 
 use crate::animation::UnitTypeArt;
-use crate::flc::PaletteRef;
-use crate::pcx::{Surface, SurfaceOwner};
+use crate::flc::Civ3PaletteRef;
+use crate::pcx::{Buffer, BufferOwner};
 use crate::state::EngineState;
 
 // The empty bodies leave eax as they find it.
 /// The art's palette (its +8).
-pub fn method_dword_at_8(art: &UnitTypeArt) -> Option<PaletteRef> {
+pub fn art_palette(art: &UnitTypeArt) -> Option<Civ3PaletteRef> {
 	art.palette
 }
 
-impl Surface {
-	/// Slot 0's body (`Surface::make`): `init` with a kind of 0.
-	pub fn slot_init(
+impl Buffer {
+	/// Slot 0's body (`Buffer::make`): `init` with a kind of 0.
+	pub fn init_buffer(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		width: u32,
 		height: u32,
 		bits: u32,
@@ -30,9 +30,9 @@ impl Surface {
 		self.init(owner, width, height, bits, flags, 0)
 	}
 
-	/// Slot 2 (`release`, which graphsy's Shutdown calls on the screen):
-	/// `release_surface`.
-	pub fn release(&mut self, es: &mut EngineState) -> u32 {
-		self.release_surface(es)
+	/// Slot 2. At shutdown the graphics system calls this on the screen
+	/// buffer to release its resources.
+	pub fn close_buffer(&mut self, es: &mut EngineState) -> u32 {
+		self.close(es)
 	}
 }

@@ -1,10 +1,10 @@
 //! Combat odds (fighter_odds, 0x004a0ed0).
 
-use civ3_game::biq::unit_type::UnitType;
-use civ3_game::fighter::Fighter;
+use civ3_game::battle_manager::BattleManager;
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::map::map::neighbor_offset;
 use civ3_game::map::map_queries::river_defence_bonus;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{GameState, find_unit, scenario};
 use civ3_game::unit::{Unit, UnitRef};
@@ -32,12 +32,13 @@ fn record_odds(
 	ignore_bonuses: bool,
 ) {
 	h.set_game_rng(SEED);
-	let result = Fighter::odds(&mut h.gs, attacker, defender, bombarding, ignore_bonuses);
+	let result =
+		BattleManager::defender_ratio(&mut h.gs, attacker, defender, bombarding, ignore_bonuses);
 	let rec = Record::new().add("odds", result).hex("rng", h.game_rng());
 	h.check(name, rec);
 }
 
-fn unit_type(gs: &GameState, u: UnitRef) -> &UnitType {
+fn unit_type(gs: &GameState, u: UnitRef) -> &UnitPrototype {
 	scenario::unit_type(gs, gs.units[u].r#type)
 }
 
@@ -93,9 +94,9 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	);
 
 	// Fortification bonus requires moves_left > 0 on land.
-	let saved_state = h.gs.units[city_defender].state;
+	let saved_state = h.gs.units[city_defender].orders;
 	let saved_moves = h.gs.units[city_defender].moves_used;
-	h.gs.units[city_defender].state = Unit::FORTIFIED;
+	h.gs.units[city_defender].orders = Unit::FORTIFIED;
 	h.gs.units[city_defender].moves_used = 0;
 	record_odds(
 		h,
@@ -114,7 +115,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		false,
 		false,
 	);
-	h.gs.units[city_defender].state = 0;
+	h.gs.units[city_defender].orders = 0;
 	h.gs.units[city_defender].moves_used = 0;
 	record_odds(
 		h,
@@ -124,7 +125,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		false,
 		false,
 	);
-	h.gs.units[city_defender].state = saved_state;
+	h.gs.units[city_defender].orders = saved_state;
 	h.gs.units[city_defender].moves_used = saved_moves;
 
 	// River crossing defence bonus: find a land defender tile (rx2, ry2) that has
@@ -183,7 +184,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		"Land tile with both river-crossing and same-side neighbours found",
 	);
 	Unit::r#move(&mut h.cx(), city_defender, rx2, ry2);
-	h.gs.units[city_defender].state = 0;
+	h.gs.units[city_defender].orders = 0;
 	Unit::r#move(&mut h.cx(), marauder, sx, sy);
 	record_odds(
 		h,
@@ -219,7 +220,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let amphib = find_first_unit(gs, |gs, u| {
 		let unit = &gs.units[u];
 		unit.owner == 1
-			&& Unit::has_ability(gs, u, UnitType::AMPHIBIOUS as i32)
+			&& Unit::has_ability(gs, u, UnitPrototype::AMPHIBIOUS as i32)
 			&& gs.tiles[tile_at(gs, unit.x, unit.y)].is_water()
 	});
 	let shore_def = find_first_unit(gs, |gs, u| {
@@ -249,7 +250,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let amphib_type = h.gs.units[amphib].r#type;
 	let types = h.gs.scenario.unit_types.as_mut().unwrap();
 	let saved_abilities = types[amphib_type as usize].abilities;
-	types[amphib_type as usize].abilities = saved_abilities & !(1u32 << UnitType::BLITZ);
+	types[amphib_type as usize].abilities = saved_abilities & !(1u32 << UnitPrototype::BLITZ);
 	record_odds(
 		h,
 		"amphibious_attacked_no_blitz",
@@ -318,11 +319,11 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	let gs = &*h.gs;
 	let jet = find_first_unit(gs, |gs, u| {
 		let t = unit_type(gs, u);
-		gs.units[u].owner > 1 && t.unit_class == UnitType::AIR && t.attack > 0
+		gs.units[u].owner > 1 && t.unit_class == UnitPrototype::AIR && t.attack > 0
 	});
 	let bomber = find_first_unit(gs, |gs, u| {
 		let t = unit_type(gs, u);
-		gs.units[u].owner == 1 && t.unit_class == UnitType::AIR && t.bombard_strength > 0
+		gs.units[u].owner == 1 && t.unit_class == UnitPrototype::AIR && t.bombard_strength > 0
 	});
 	h.require(
 		jet.is_some() && bomber.is_some(),
@@ -348,7 +349,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		};
 		if gs.units[u].owner != 1
 			|| gs.units[u].container != -1
-			|| Unit::has_ability(gs, u, UnitType::ARMY as i32)
+			|| Unit::has_ability(gs, u, UnitPrototype::ARMY as i32)
 		{
 			continue;
 		}
@@ -364,7 +365,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 	h.require(enemy_u.is_some(), "Enemy combat unit present");
 	let (strongest, enemy_u) = (strongest.unwrap(), enemy_u.unwrap());
 	// Baseline before entering an army, unfortified.
-	h.gs.units[strongest].state = 0;
+	h.gs.units[strongest].orders = 0;
 	h.gs.units[strongest].moves_used = 0;
 	record_odds(h, "before_army_attack", strongest, enemy_u, false, false);
 	record_odds(h, "before_army_defence", enemy_u, strongest, false, false);
@@ -374,19 +375,19 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		let u = &h.gs.units[strongest];
 		(u.x, u.y, u.r#type)
 	};
-	let army = Player::spawn_unit(&mut h.cx(), 1, army_type, sx, sy, -1, -1, 1, 0, -1);
+	let army = Leader::spawn_unit(&mut h.cx(), 1, army_type, sx, sy, -1, -1, 1, 0, -1);
 	h.require(army.is_some(), "Spawned army unit");
 	let army = army.unwrap();
-	Unit::load(&mut h.cx(), strongest, army);
+	Unit::board_transport(&mut h.cx(), strongest, army);
 	// Load enough companions on the same tile so total attack >= 6 (army_bonus = floor(sum/6) > 0).
 	let mut sum = best_atk;
 	while sum < 6 {
-		let ally = Player::spawn_unit(&mut h.cx(), 1, stype, sx, sy, -1, -1, 1, 0, -1);
+		let ally = Leader::spawn_unit(&mut h.cx(), 1, stype, sx, sy, -1, -1, 1, 0, -1);
 		h.require(ally.is_some(), "Spawned army companion unit");
-		Unit::load(&mut h.cx(), ally.unwrap(), army);
+		Unit::board_transport(&mut h.cx(), ally.unwrap(), army);
 		sum += best_atk;
 	}
-	h.gs.units[army].state = 0;
+	h.gs.units[army].orders = 0;
 	h.gs.units[army].moves_used = 0;
 	record_odds(h, "in_army_attack", strongest, enemy_u, false, false);
 	record_odds(
@@ -397,7 +398,7 @@ fn test_fighter_odds_pilot(h: &mut Harness) {
 		false,
 		false,
 	);
-	h.gs.units[army].state = Unit::FORTIFIED;
+	h.gs.units[army].orders = Unit::FORTIFIED;
 	h.gs.units[army].moves_used = 0;
 	record_odds(
 		h,
@@ -428,7 +429,7 @@ fn test_radar_odds(h: &mut Harness) {
 			if target.radar_cover & (1 << 1) == 0
 				|| target.is_water()
 				|| target.has_city()
-				|| target.unit != -1
+				|| target.stack_index != -1
 			{
 				continue;
 			}
@@ -440,12 +441,12 @@ fn test_radar_odds(h: &mut Harness) {
 					continue;
 				}
 				let origin = &gs.tiles[tile_at(gs, nx, ny)];
-				if origin.is_water() || origin.unit != -1 || origin.has_city() {
+				if origin.is_water() || origin.stack_index != -1 || origin.has_city() {
 					continue;
 				}
 				let attacker =
-					Player::spawn_unit(&mut h.cx(), 1, warrior, nx, ny, -1, -1, 1, 0, -1);
-				let defender = Player::spawn_unit(&mut h.cx(), 5, warrior, x, y, -1, -1, 1, 0, -1);
+					Leader::spawn_unit(&mut h.cx(), 1, warrior, nx, ny, -1, -1, 1, 0, -1);
+				let defender = Leader::spawn_unit(&mut h.cx(), 5, warrior, x, y, -1, -1, 1, 0, -1);
 				h.require(
 					attacker.is_some() && defender.is_some(),
 					"Warriors placed in two adjacent field positions",

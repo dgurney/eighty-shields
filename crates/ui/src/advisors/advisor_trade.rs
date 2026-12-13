@@ -7,27 +7,28 @@ use civ3_base::FixedString;
 use civ3_base::crt::format::{Arg, sprintf};
 use civ3_base::literals::source::STR_TWO_TEXTS;
 use civ3_engine::graphics::snippets::text_param_string;
-use civ3_engine::pcx::{Surface, SurfaceClass};
-use civ3_engine::regions::{RegionMap, UiRect, WindowId};
+use civ3_engine::pcx::{Buffer, BufferClass};
+use civ3_engine::regions::{Spot, UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
-use civ3_engine::ui::map::regions::region_map_add;
+use civ3_engine::ui::map::regions::spot_add;
 use civ3_game::city::{City, CityRef};
+use civ3_game::game::Game;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::path_manager::PathManager;
+use civ3_game::player::Leader;
 use civ3_game::state::{player, player_mut, scenario};
-use civ3_game::trade_net::TradeNet;
 
-use crate::advisor_base::Advisor;
+use crate::advisor_base::AdvisorChild;
 use crate::advisor_trade::TradeAdvisor;
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::civilopedia::Civilopedia;
 use crate::civilopedia::civilopedia_goods::resource_pedia_section;
-use crate::controls::Button;
+use crate::controls::FlatButton;
 use crate::controls::scroll_bar::scroll_bar_defaults_small;
 use crate::controls::ui_styles::font_get;
-use crate::diplomacy_form::DiplomacyForm;
+use crate::diplomacy_form::DiplomacyWindow;
 use crate::dispatch;
-use crate::engine::form::{Form, SurfaceAt, Window};
+use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::text::text_alignment::SurfaceTextAlignment;
 use crate::engine::text::text_flow::SurfaceTextFlow;
 use crate::engine::text::text_markup::SurfaceTextMarkup;
@@ -51,9 +52,9 @@ use source_literals::*;
 enum TradeLabel {
 	Heading = 0,
 	LineList = 1,
-	Received = 2,
-	Spare = 3,
-	Unused = 4,
+	Local = 2,
+	Import = 3,
+	Export = 4,
 	Connected = 5,
 	Unconnected = 8,
 	Trading = 11,
@@ -63,7 +64,7 @@ enum TradeLabel {
 	DifferentLandmass = 15,
 	NoRouteTip = 16,
 	LocationSeparator = 17,
-	ReceivedCityTip = 18,
+	LocalCityTip = 18,
 	ResourceAndCivTip = 19,
 	WarTip = 20,
 	OurEmbargoTip = 21,
@@ -106,17 +107,17 @@ fn surface(id: WindowId) -> SurfaceAt {
 	SurfaceAt::Form(id)
 }
 
-fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::DrawingFontRef>) {
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
+fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<civ3_engine::drawing::FontRef>) {
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 	surface.set_font(cx.es, font, None, None, None);
 }
 
 fn set_style(cx: &mut UiCx<'_>, id: WindowId, colour: u32) {
-	let surface = &mut cx.ui.windows.part_mut::<Form>(id).surface;
-	surface.set_style0(colour, !0, 2, 2);
+	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	surface.set_text_color(colour, !0, 2, 2);
 }
 
-// The advisor's colours are RGB555's: the originals ask jgl's IsRGB565
+// The advisor's colours are RGB555's: the originals ask `JGLSys::screen_mask`
 // (slot 0xb4) for each, even for black, which answers 0 (jgl's surface
 // format).
 
@@ -134,7 +135,7 @@ fn red_text(cx: &mut UiCx<'_>, id: WindowId) {
 
 fn draw_temp(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let text = temp(cx);
-	Surface::draw_text(
+	Buffer::draw_text(
 		cx,
 		surface(id),
 		&text,
@@ -145,7 +146,7 @@ fn draw_temp(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 }
 
 fn text_width(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> i32 {
-	Surface::text_width(cx, surface(id), Some(text)) as i32
+	Buffer::text_width(cx, surface(id), Some(text)) as i32
 }
 
 /// The temporary text cut until it is no wider than `room`, four
@@ -176,8 +177,8 @@ fn draw_shadow(cx: &mut UiCx<'_>, id: WindowId, good: i32, x: i32, y: i32) {
 	let shade = cx.es.resource_shade.clone().unwrap_or_default();
 	with_resource_sprite(cx, icon, true, |cx, sprite| {
 		cx.with_surface(surface(id), |calls, s| {
-			sprite.draw_shaded(
-				civ3_engine::pcx::SurfaceOwner::es(calls),
+			sprite.draw_multi_table_dest(
+				civ3_engine::pcx::BufferOwner::es(calls),
 				Some(s),
 				x as u32,
 				y as u32,
@@ -226,7 +227,7 @@ fn count_cities(cx: &UiCx<'_>, connected: bool) -> i32 {
 }
 
 fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	cx.gs.game.player_bits & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
+	cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
 }
 
 /// The players, from 1, in the game and not the screen's.
@@ -235,11 +236,11 @@ fn others(cx: &UiCx<'_>) -> Vec<i32> {
 }
 
 fn trades(cx: &mut UiCx<'_>, p: i32) -> bool {
-	Player::trades_resource_with(cx.gs, me(cx), p)
+	Leader::trades_resource_with(cx.gs, me(cx), p)
 }
 
 fn routed(cx: &mut UiCx<'_>, p: i32) -> bool {
-	Player::trade_route_to(cx.gs, me(cx), p, true)
+	Leader::can_trade_with(cx.gs, me(cx), p, true)
 }
 
 /// A civilization the screen may list: one the player has met, or any
@@ -274,7 +275,7 @@ fn count_trades(cx: &mut UiCx<'_>) -> i32 {
 fn show_scroll(cx: &mut UiCx<'_>, bar: WindowId, over: i32, position: i32) {
 	ScrollBar::set_range(cx, bar, 0, over);
 	ScrollBar::set_position(cx, bar, position);
-	dispatch::open(cx, bar, 0);
+	dispatch::show(cx, bar, 0);
 }
 
 /// The advisors' form's surface, the background the screen copies.
@@ -287,7 +288,7 @@ fn copy_background(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, width: u32, 
 	let back = background(cx);
 	cx.with_surfaces(back, surface(id), |calls, from, onto| {
 		from.copy_same_area(
-			civ3_engine::pcx::SurfaceOwner::es(calls),
+			civ3_engine::pcx::BufferOwner::es(calls),
 			Some(onto),
 			x,
 			y,
@@ -316,7 +317,7 @@ fn landmass_of(cx: &UiCx<'_>, city: CityRef) -> i16 {
 		.wrapping_add(tx >> 1)
 		& 0xffff;
 	let t = map.tile(cx.gs, index as i32);
-	cx.gs.tiles[t].landmass()
+	cx.gs.tiles[t].continent()
 }
 
 /// Whether a city is on the landmass of the screen player's capital. A
@@ -334,8 +335,8 @@ fn open_resource(cx: &mut UiCx<'_>, good: i32) {
 	tooltip_hide(cx);
 	let section = resource_pedia_section(cx, good);
 	let civilopedia = cx.ui.civilopedia.id;
-	let link = Civilopedia::linked_entry(cx.ui, civilopedia, good, section) as u32;
-	Civilopedia::show_entry(cx, civilopedia, link as i32, true);
+	let link = Civilopedia::entry_index(cx.ui, civilopedia, good, section) as u32;
+	Civilopedia::view_entry(cx, civilopedia, link as i32, true);
 }
 
 /// The tip of the item under the pointer at (x, y), its rectangle
@@ -368,7 +369,8 @@ fn show_tip(
 
 /// The city cursor, where the preferences' 0x80000 has it, once.
 fn city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
-	if cx.gs.game.preferences & 0x80000 == 0 || trade(cx, id).cursor_set != 0 {
+	if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR == 0 || trade(cx, id).cursor_set != 0
+	{
 		return;
 	}
 	let (sprite, x, y) = (
@@ -382,7 +384,7 @@ fn city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// A deal list's items, each the three dwords of its node, in order.
 fn deal_items(cx: &UiCx<'_>, of: i32, with: i32) -> Vec<[i32; 3]> {
-	let list = &player(cx.gs, of as u32).lists[with as usize];
+	let list = &player(cx.gs, of as u32).active_deals[with as usize];
 	let mut items = Vec::new();
 	let mut node = list.head;
 	while let Some(n) = node {
@@ -397,23 +399,23 @@ fn deal_items(cx: &UiCx<'_>, of: i32, with: i32) -> Vec<[i32; 3]> {
 fn explain(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, pressed: u32) -> bool {
 	let mut said = false;
 	let pressed = pressed != 0;
-	if inside(&trade(cx, id).received_box, x, y) {
-		said = TradeAdvisor::explain_received(cx, id, x, y, pressed);
+	if inside(&trade(cx, id).local_box, x, y) {
+		said = TradeAdvisor::local_mouse_over(cx, id, x, y, pressed);
 	}
-	if inside(&trade(cx, id).spare_box, x, y) {
-		said = TradeAdvisor::explain_spare(cx, id, x, y, pressed);
+	if inside(&trade(cx, id).import_box, x, y) {
+		said = TradeAdvisor::import_mouse_over(cx, id, x, y, pressed);
 	}
-	if inside(&trade(cx, id).unused_box, x, y) {
-		said = TradeAdvisor::explain_unused(cx, id, x, y, pressed);
+	if inside(&trade(cx, id).export_box, x, y) {
+		said = TradeAdvisor::export_mouse_over(cx, id, x, y, pressed);
 	}
 	for k in 0..8 {
 		if inside(&trade(cx, id).city_boxes[k], x, y) {
-			said = TradeAdvisor::explain_city(cx, id, x, y, pressed);
+			said = TradeAdvisor::city_off_net_reason(cx, id, x, y, pressed);
 		}
 	}
 	for k in 0..8 {
 		if inside(&trade(cx, id).civ_boxes[k], x, y) {
-			said = TradeAdvisor::explain_civ(cx, id, x, y, pressed);
+			said = TradeAdvisor::trading_partner_mouse_over(cx, id, x, y, pressed);
 		}
 	}
 	said
@@ -435,11 +437,11 @@ fn goods(cx: &UiCx<'_>) -> i32 {
 }
 
 impl TradeAdvisor {
-	/// `void advisor_screen_made()`, slot 0x184: its texts emptied and its
+	/// `void on_advisor_init()`, slot 0x184: its texts emptied and its
 	/// fade reset; its boxes, its regions of the cities' and the
 	/// civilizations' rows, its font, its lists' places, its three scroll
 	/// bars and its close button made, the bars and the button hidden.
-	pub fn advisor_screen_made(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 		let t = trade_mut(cx, id);
 		t.tip_text.data_mut()[0] = 0;
 		t.cursor_set = 0;
@@ -458,14 +460,14 @@ impl TradeAdvisor {
 			right: r,
 			bottom: b,
 		};
-		t.received_box = place(0x54, 0x6c, 0x315, 0xac);
-		t.spare_box = place(0x54, 0xac, 0x315, 0xec);
-		t.unused_box = place(0x54, 0xec, 0x315, 300);
+		t.local_box = place(0x54, 0x6c, 0x315, 0xac);
+		t.import_box = place(0x54, 0xac, 0x315, 0xec);
+		t.export_box = place(0x54, 0xec, 0x315, 300);
 		let mut y = 0x16b;
 		for k in 0..7 {
 			let t = cx.ui.windows.part_mut::<TradeAdvisor>(id);
 			t.city_boxes[k] = place(0x10e, y, 0x214, y + 0x2c);
-			region_map_add(
+			spot_add(
 				cx.es,
 				&mut t.regions,
 				k as i32,
@@ -482,7 +484,7 @@ impl TradeAdvisor {
 		for k in 0..8 {
 			let t = cx.ui.windows.part_mut::<TradeAdvisor>(id);
 			t.civ_boxes[k] = place(0x243, y, 0x3b7, y + 0x2c);
-			region_map_add(
+			spot_add(
 				cx.es,
 				&mut t.regions,
 				k as i32 + 7,
@@ -500,7 +502,7 @@ impl TradeAdvisor {
 		t.label_font = font;
 		t.offset_unconnected = 0;
 		t.offset_connected = 0;
-		t.unknown_22e0 = 0;
+		t.reserved = 0;
 		t.civ_ids = [-1; 35];
 		scroll_bar_defaults_small(cx);
 		let (civs, cities, connected, close) = {
@@ -514,14 +516,14 @@ impl TradeAdvisor {
 		};
 		for (bar, x, bar_id) in [(civs, 0x3c0, 0), (cities, 0x216, 1), (connected, 0xf4, 2)] {
 			ScrollBar::create(cx, bar, x, 0x157, 10, 0x142, Some(id), bar_id, 0);
-			dispatch::close(cx, bar);
+			dispatch::hide(cx, bar);
 		}
-		Button::create_button(cx, close, None, 10, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
+		FlatButton::create_button(cx, close, None, 10, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let pictures = cx.ui.advisor_close_sprites;
 		for k in 0..3 {
-			cx.ui.windows.part_mut::<Button>(close).images[k] = Some(pictures[k]);
+			cx.ui.windows.part_mut::<FlatButton>(close).images[k] = Some(pictures[k]);
 		}
-		dispatch::close(cx, close);
+		dispatch::hide(cx, close);
 	}
 
 	/// Its button: its close (10) passed to its parent's button 0.
@@ -533,34 +535,34 @@ impl TradeAdvisor {
 				.window(id)
 				.parent
 				.expect("the trade advisor is the advisors' form's");
-			dispatch::invoke_button(cx, parent, 0);
+			dispatch::on_button_clicked(cx, parent, 0);
 		}
 	}
 
 	/// (0x005ad4c0) The civilizations listed that trade no resource with
 	/// the player, with a route to them.
-	pub fn count_routed(cx: &mut UiCx<'_>) -> i32 {
+	pub fn count_can_trade_with(cx: &mut UiCx<'_>) -> i32 {
 		count_untraded(cx, true)
 	}
 
 	/// (0x005ad5b0) Those without.
-	pub fn count_no_route(cx: &mut UiCx<'_>) -> i32 {
+	pub fn count_cannot_trade_with(cx: &mut UiCx<'_>) -> i32 {
 		count_untraded(cx, false)
 	}
 
 	/// (0x005ab680) Its scroll bars shown where their lists are longer than
 	/// their boxes.
-	pub fn arrange(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn show_visible_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 		let partners = count_trades(cx);
-		let routes = TradeAdvisor::count_routed(cx);
-		let none = TradeAdvisor::count_no_route(cx);
+		let routes = TradeAdvisor::count_can_trade_with(cx);
+		let none = TradeAdvisor::count_cannot_trade_with(cx);
 		let lines = (if routes > 0 { 1 } else { routes }) + partners + none + routes;
 		let (civs, cities, connected) = {
 			let t = trade(cx, id);
 			(t.scroll_civs.id, t.scroll_cities.id, t.scroll_connected.id)
 		};
 		if lines < 8 {
-			dispatch::close(cx, civs);
+			dispatch::hide(cx, civs);
 		} else {
 			let at = trade(cx, id).offset_civs;
 			show_scroll(cx, civs, lines - 7, at);
@@ -570,39 +572,39 @@ impl TradeAdvisor {
 			let at = trade(cx, id).offset_unconnected;
 			show_scroll(cx, cities, n - 7, at);
 		} else {
-			dispatch::close(cx, cities);
+			dispatch::hide(cx, cities);
 		}
 		let n = count_cities(cx, true);
 		if n > 0x13 {
 			let at = trade(cx, id).offset_connected;
 			show_scroll(cx, connected, n - 0x13, at);
 		} else {
-			dispatch::close(cx, connected);
+			dispatch::hide(cx, connected);
 		}
 	}
 
-	/// `void paint()`, slot 0x58: cleared, the advisors' background copied
+	/// `void on_redraw()`, slot 0x58: cleared, the advisors' background copied
 	/// past the tabs, its heading, the player's goods, its cities on and off
 	/// the network and the civilizations; its scroll bars arranged, then the
 	/// advisor's word box.
-	pub fn paint(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		let colour = clear_colour(cx, surface(id));
-		Form::clear(cx, id, colour);
+		GraphicWindow::fill(cx, id, colour);
 		let back = background(cx);
 		let h = surface_height(cx, back);
 		let w = surface_width(cx, back);
 		copy_background(cx, id, 0x42, 0, w.wrapping_sub(0x42), h);
-		TradeAdvisor::draw_heading(cx, id);
-		TradeAdvisor::draw_resources(cx, id);
-		TradeAdvisor::draw_connected(cx, id);
-		TradeAdvisor::draw_unconnected(cx, id);
-		TradeAdvisor::draw_civs(cx, id);
-		TradeAdvisor::arrange(cx, id);
-		Advisor::paint(cx, id);
+		TradeAdvisor::draw_titles(cx, id);
+		TradeAdvisor::draw_net_box(cx, id);
+		TradeAdvisor::draw_cities_on_net(cx, id);
+		TradeAdvisor::draw_cities_off_net(cx, id);
+		TradeAdvisor::draw_trading_partners(cx, id);
+		TradeAdvisor::show_visible_buttons(cx, id);
+		AdvisorChild::on_redraw(cx, id);
 	}
 
 	/// Its heading, spread out and centred on the background's band.
-	pub fn draw_heading(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_titles(cx: &mut UiCx<'_>, id: WindowId) {
 		let font = font_get(cx, 0x18, 0);
 		set_font(cx, id, font);
 		set_style(cx, id, 0x80000000);
@@ -620,30 +622,30 @@ impl TradeAdvisor {
 		let w = surface_width(cx, back);
 		copy_background(cx, id, 0, 0x15, w, 0x1a);
 		let text = temp(cx);
-		Surface::draw_text_in_rect(cx, surface(id), &text, &mut rect, text.len() as i32);
+		Buffer::draw_text_in_rect(cx, surface(id), &text, &mut rect, text.len() as i32);
 	}
 
 	/// The player's goods: their title and their three rows.
-	pub fn draw_resources(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_net_box(cx: &mut UiCx<'_>, id: WindowId) {
 		small_font(cx, id, 0xc);
 		clear_temp(cx);
 		let me = me(cx);
-		let name = Player::civ_formal_name(&mut cx.rules(), me);
+		let name = Leader::civ_formal_name(&mut cx.rules(), me);
 		append(cx, &name);
 		append(cx, b" - ");
 		let list = label(cx, id, TradeLabel::LineList);
 		append(cx, list.view());
-		let b = trade(cx, id).received_box;
+		let b = trade(cx, id).local_box;
 		draw_temp(cx, id, b.left + 0xf, b.top - 0xf);
 		clear_temp(cx);
-		TradeAdvisor::draw_received(cx, id);
-		TradeAdvisor::draw_spare(cx, id);
-		TradeAdvisor::draw_unused(cx, id);
+		TradeAdvisor::draw_local_row(cx, id);
+		TradeAdvisor::draw_import_row(cx, id);
+		TradeAdvisor::draw_export_row(cx, id);
 	}
 
 	/// The player's cities on the network, past those scrolled by, nineteen
 	/// at most.
-	pub fn draw_connected(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_cities_on_net(cx: &mut UiCx<'_>, id: WindowId) {
 		let font = font_get(cx, 0xc, 0);
 		set_font(cx, id, font);
 		set_style(cx, id, 0x80000de5);
@@ -680,7 +682,7 @@ impl TradeAdvisor {
 
 	/// The player's cities off the network, past those scrolled by, seven
 	/// at most, each with its goods.
-	pub fn draw_unconnected(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_cities_off_net(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut skip = trade(cx, id).offset_unconnected;
 		small_font(cx, id, 0xc);
 		clear_temp(cx);
@@ -710,7 +712,7 @@ impl TradeAdvisor {
 				fit(cx, id, 0x50);
 				draw_temp(cx, id, b.left + 0xf, b.top + 0x11);
 				clear_temp(cx);
-				TradeAdvisor::draw_city_goods(cx, id, &b, Some(city));
+				TradeAdvisor::draw_icons_in_rect(cx, id, &b, Some(city));
 			}
 			shown += 1;
 		}
@@ -719,14 +721,14 @@ impl TradeAdvisor {
 	/// The civilizations, past those scrolled by, eight boxes at most:
 	/// those it trades with, those it has a route to, and those without one
 	/// under their heading.
-	pub fn draw_civs(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn draw_trading_partners(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut skip = trade(cx, id).offset_civs;
 		trade_mut(cx, id).civ_ids = [-1; 35];
 		small_font(cx, id, 0xc);
 		clear_temp(cx);
 		let partners = count_trades(cx);
-		let routes = TradeAdvisor::count_routed(cx);
-		let none = TradeAdvisor::count_no_route(cx);
+		let routes = TradeAdvisor::count_can_trade_with(cx);
+		let none = TradeAdvisor::count_cannot_trade_with(cx);
 		let label_at = |cx: &mut UiCx<'_>, text: TradeLabel, n: usize| {
 			let b = trade(cx, id).civ_boxes[n];
 			let line = label(cx, id, text);
@@ -776,7 +778,7 @@ impl TradeAdvisor {
 					continue;
 				}
 				let b = trade(cx, id).civ_boxes[*n];
-				TradeAdvisor::draw_civ(cx, id, &b, p);
+				TradeAdvisor::draw_trading_partner(cx, id, &b, p);
 				trade_mut(cx, id).civ_ids[*n] = p;
 				*n += 1;
 			}
@@ -792,9 +794,8 @@ impl TradeAdvisor {
 		pass(cx, Pass::Unrouted, &mut n, &mut skip);
 	}
 
-	/// The goods it receives: a tip of the city whose tile gives each, or
-	/// the good's Civilopedia entry where `pressed` (0x005adb20).
-	pub fn explain_received(
+	/// Local resources link to their source cities and Civilopedia entries (0x005adb20).
+	pub fn local_mouse_over(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		x: i32,
@@ -804,11 +805,11 @@ impl TradeAdvisor {
 		let me = me(cx);
 		let mut used = vec![0u8; goods(cx).max(0) as usize];
 		let capital = city_at(cx, player(cx.gs, me as u32).capital);
-		let b = trade(cx, id).received_box;
+		let b = trade(cx, id).local_box;
 		let left = b.left;
 		let (mut row, mut total) = (left + 0x46, 0);
 		for g in 0..goods(cx) {
-			if !player_mut(cx.gs, me as u32).uses_received_resource(g) {
+			if !player_mut(cx.gs, me as u32).has_local_resource(g) {
 				continue;
 			}
 			used[g as usize] = 1;
@@ -823,7 +824,7 @@ impl TradeAdvisor {
 			if used[g as usize] == 0 {
 				continue;
 			}
-			let mut offers = Player::count_resource_offers(cx.gs, me, g);
+			let mut offers = Leader::count_resource_exports(cx.gs, me, g);
 			// The player's tiles of the good on the trade network: each past
 			// those it offers away is a row of the city nearest it.
 			let tile_count = u32::from(cx.gs.scenario.map.tile_count);
@@ -831,7 +832,7 @@ impl TradeAdvisor {
 				let t = cx.gs.scenario.map.tile(cx.gs, i as i32);
 				let tile = &cx.gs.tiles[t];
 				let owner = if tile.has_colony() {
-					tile.building_owner(cx.gs) as u32
+					tile.satellite_owner(cx.gs) as u32
 				} else {
 					u32::from(tile.territory()) & 0xff
 				};
@@ -852,7 +853,7 @@ impl TradeAdvisor {
 				let Some(capital) = capital else {
 					continue;
 				};
-				if !TradeNet::tile_connected(cx.gs, capital, tx as i32, ty as i32) {
+				if !PathManager::is_city_connected_to(cx.gs, capital, tx as i32, ty as i32) {
 					continue;
 				}
 				if offers != 0 {
@@ -885,7 +886,7 @@ impl TradeAdvisor {
 					}
 					if trade(cx, id).hover[1] != row {
 						show_tip(cx, id, 1, row, x, y, |cx| {
-							let tip = label(cx, id, TradeLabel::ReceivedCityTip);
+							let tip = label(cx, id, TradeLabel::LocalCityTip);
 							let name = cx.gs.cities[city].name;
 							sprintf(
 								STR_TWO_TEXTS,
@@ -903,30 +904,33 @@ impl TradeAdvisor {
 		false
 	}
 
-	/// The goods it has to spare: a tip of the civilization that buys each
-	/// copy, or the good's Civilopedia entry where `pressed` (0x005ae060).
-	pub fn explain_spare(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, pressed: bool) -> bool {
+	/// Each import icon identifies the civilization supplying that copy (0x005ae060).
+	pub fn import_mouse_over(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		pressed: bool,
+	) -> bool {
 		let me = me(cx);
-		let count = |cx: &UiCx<'_>, g: i32| Player::count_resource_spare(cx.gs, me, g);
-		let mut spare = vec![0u8; goods(cx).max(0) as usize];
-		let b = trade(cx, id).spare_box;
+		let count = |cx: &UiCx<'_>, g: i32| Leader::count_resource_imports(cx.gs, me, g);
+		let mut imported = vec![0u8; goods(cx).max(0) as usize];
+		let b = trade(cx, id).import_box;
 		let left = b.left;
 		let (mut row, mut total) = (left + 0x46, 0);
 		for g in 0..goods(cx) {
 			if count(cx, g) == 0 {
 				continue;
 			}
-			spare[g as usize] = 1;
+			imported[g as usize] = 1;
 			total += count(cx, g);
 		}
 		let step = icon_step(total, b.right - left, 0x46);
 		for g in 0..goods(cx) {
-			if spare[g as usize] == 0 {
+			if imported[g as usize] == 0 {
 				continue;
 			}
-			// Each copy to spare a row; over one, the first other in the game
-			// that buys the good of the player (a deal's item of kind 5 or 6)
-			// and not yet passed in the row.
+			// Match successive icons of the same good to different suppliers.
 			let mut passed = [false; 32];
 			let mut k = 0;
 			while k < count(cx, g) {
@@ -934,7 +938,7 @@ impl TradeAdvisor {
 					if !in_game(cx, q) || q == me {
 						continue;
 					}
-					if !Player::trades_resource_with(cx.gs, q, me) {
+					if !Leader::trades_resource_with(cx.gs, q, me) {
 						continue;
 					}
 					for item in deal_items(cx, q, me) {
@@ -950,7 +954,7 @@ impl TradeAdvisor {
 								show_tip(cx, id, 2, row, x, y, |cx| {
 									let tip = label(cx, id, TradeLabel::ResourceAndCivTip);
 									let good = scenario::resource(cx.gs, g).name;
-									let name = Player::civ_formal_name(&mut cx.rules(), q);
+									let name = Leader::civ_formal_name(&mut cx.rules(), q);
 									sprintf(
 										STR_GOOD_AND_CIV,
 										&[
@@ -974,31 +978,33 @@ impl TradeAdvisor {
 		false
 	}
 
-	/// The goods it offers away: a tip of the civilization it sells each
-	/// to, or the good's Civilopedia entry where `pressed` (0x005ae460).
-	pub fn explain_unused(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, pressed: bool) -> bool {
+	/// Each export icon identifies a buyer (0x005ae460).
+	pub fn export_mouse_over(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		pressed: bool,
+	) -> bool {
 		let me = me(cx);
-		let count = |cx: &UiCx<'_>, g: i32| Player::count_resource_offers(cx.gs, me, g);
-		let mut offered = vec![0u8; goods(cx).max(0) as usize];
-		let b = trade(cx, id).unused_box;
+		let count = |cx: &UiCx<'_>, g: i32| Leader::count_resource_exports(cx.gs, me, g);
+		let mut exported = vec![0u8; goods(cx).max(0) as usize];
+		let b = trade(cx, id).export_box;
 		let left = b.left;
 		let (mut row, mut total) = (left + 0x46, 0);
 		for g in 0..goods(cx) {
 			if count(cx, g) == 0 {
 				continue;
 			}
-			offered[g as usize] = 1;
+			exported[g as usize] = 1;
 			total += count(cx, g);
 		}
 		let step = icon_step(total, b.right - left, 0x46);
 		for g in 0..goods(cx) {
-			if offered[g as usize] == 0 {
+			if exported[g as usize] == 0 {
 				continue;
 			}
-			// Each offer a row; over one, the first other in the game that the
-			// player sells the good to (its deal's item of kind 5 or 6) not
-			// yet passed, where as many as the row's number are passed in
-			// turn.
+			// The original skips one more matching deal for each successive icon.
 			let mut passed = [false; 32];
 			let mut k = 0;
 			while k < count(cx, g) {
@@ -1008,7 +1014,7 @@ impl TradeAdvisor {
 					if !in_game(cx, q) || q == me {
 						continue;
 					}
-					if !Player::trades_resource_with(cx.gs, me, q) {
+					if !Leader::trades_resource_with(cx.gs, me, q) {
 						continue;
 					}
 					for item in deal_items(cx, me, q) {
@@ -1024,7 +1030,7 @@ impl TradeAdvisor {
 								show_tip(cx, id, 3, row, x, y, |cx| {
 									let good = scenario::resource(cx.gs, g).name;
 									let separator = label(cx, id, TradeLabel::LocationSeparator);
-									let name = Player::civ_formal_name(&mut cx.rules(), q);
+									let name = Leader::civ_formal_name(&mut cx.rules(), q);
 									sprintf(
 										STR_THREE_TEXTS,
 										&[
@@ -1052,7 +1058,13 @@ impl TradeAdvisor {
 
 	/// A city off the network: why, by the landmasses, or the trade's
 	/// Civilopedia entry where `pressed` (0x005ae8a0).
-	pub fn explain_city(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, pressed: bool) -> bool {
+	pub fn city_off_net_reason(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		pressed: bool,
+	) -> bool {
 		// The rows of the player's cities off the network, past those
 		// scrolled by, 0x2c apart: a row's top and its line's bottom.
 		let mut skip = trade(cx, id).offset_unconnected;
@@ -1079,7 +1091,7 @@ impl TradeAdvisor {
 			if pressed {
 				tooltip_hide(cx);
 				let civilopedia = cx.ui.civilopedia.id;
-				Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, true);
+				Civilopedia::view_entry_by_key(cx, civilopedia, STR_GCON_TRADE, true);
 				return true;
 			}
 			let text = {
@@ -1117,7 +1129,13 @@ impl TradeAdvisor {
 	/// A civilization's box: why there is no route to it, or the goods it
 	/// can sell the player, each a tip or its Civilopedia entry where
 	/// `pressed` (0x005aeb80).
-	pub fn explain_civ(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, pressed: bool) -> bool {
+	pub fn trading_partner_mouse_over(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		pressed: bool,
+	) -> bool {
 		let me = me(cx);
 		// The box under the pointer of the eight, or -1, and who it shows
 		// (from the list's first, or past those scrolled by).
@@ -1136,12 +1154,12 @@ impl TradeAdvisor {
 				return true;
 			};
 			let arrow = |cx: &mut UiCx<'_>| {
-				Window::set_cursor(cx, id, 0x7f00);
+				Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 				trade_mut(cx, id).cursor_set = 0;
 			};
 			let text = if player(cx.gs, me as u32).at_war[over as usize] != 0 {
 				let tip = label(cx, id, TradeLabel::WarTip);
-				let noun = Player::civ_noun(&mut cx.rules(), over);
+				let noun = Leader::civ_noun(&mut cx.rules(), over);
 				let text = sprintf(
 					STR_TWO_TEXTS_EXCLAIMED,
 					&[Arg::Text(Some(tip.view())), Arg::Text(Some(&noun))],
@@ -1150,7 +1168,7 @@ impl TradeAdvisor {
 				text
 			} else if player(cx.gs, me as u32).embargoes[over as usize] != 0 {
 				let tip = label(cx, id, TradeLabel::OurEmbargoTip);
-				let noun = Player::civ_noun(&mut cx.rules(), over);
+				let noun = Leader::civ_noun(&mut cx.rules(), over);
 				let text = sprintf(
 					STR_TWO_TEXTS,
 					&[Arg::Text(Some(tip.view())), Arg::Text(Some(&noun))],
@@ -1158,7 +1176,7 @@ impl TradeAdvisor {
 				arrow(cx);
 				text
 			} else if player(cx.gs, over as u32).embargoes[me as usize] != 0 {
-				let noun = Player::civ_noun(&mut cx.rules(), over);
+				let noun = Leader::civ_noun(&mut cx.rules(), over);
 				let tip = label(cx, id, TradeLabel::TheirEmbargoTip);
 				let text = sprintf(
 					STR_TWO_TEXTS,
@@ -1171,7 +1189,7 @@ impl TradeAdvisor {
 				if pressed {
 					tooltip_hide(cx);
 					let civilopedia = cx.ui.civilopedia.id;
-					Civilopedia::open_entry(cx, civilopedia, STR_GCON_TRADE, true);
+					Civilopedia::view_entry_by_key(cx, civilopedia, STR_GCON_TRADE, true);
 					return true;
 				}
 				let tip = label(cx, id, TradeLabel::NoRouteTip);
@@ -1213,8 +1231,9 @@ impl TradeAdvisor {
 		if other == -1 || !routed(cx, other) {
 			return false;
 		}
-		let sells =
-			|cx: &UiCx<'_>, g: i32| Player::can_export(cx.gs, other, me, g, true, true, true);
+		let sells = |cx: &UiCx<'_>, g: i32| {
+			Leader::can_export_resource_to(cx.gs, other, me, g, true, true, true)
+		};
 		let first = trade(cx, id).civ_boxes[0];
 		let left = first.left;
 		let mut total = 0;
@@ -1234,7 +1253,7 @@ impl TradeAdvisor {
 				}
 				let tip = label(cx, id, TradeLabel::ResourceAndCivTip);
 				let good = scenario::resource(cx.gs, g).name;
-				let name = Player::civ_formal_name(&mut cx.rules(), other);
+				let name = Leader::civ_formal_name(&mut cx.rules(), other);
 				let text = sprintf(
 					STR_GOOD_AND_CIV,
 					&[
@@ -1253,7 +1272,7 @@ impl TradeAdvisor {
 
 	/// A left click: the word box's, then the areas under it explained.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_click(cx, id, x, y);
+		AdvisorChild::word_box_click(cx, id, x, y);
 		explain(cx, id, x, y, 0);
 	}
 
@@ -1262,19 +1281,17 @@ impl TradeAdvisor {
 		explain(cx, id, x, y, 1);
 	}
 
-	/// The goods it receives: each copy's icon, shadowed and then over the
-	/// shadows.
-	pub fn draw_received(cx: &mut UiCx<'_>, id: WindowId) {
+	/// The local row counts the copy in use and any spare copies.
+	pub fn draw_local_row(cx: &mut UiCx<'_>, id: WindowId) {
 		let me = me(cx);
-		let b = trade(cx, id).received_box;
+		let b = trade(cx, id).local_box;
 		let left = b.left;
-		let heading = label(cx, id, TradeLabel::Received);
+		let heading = label(cx, id, TradeLabel::Local);
 		append(cx, heading.view());
 		draw_temp(cx, id, left + 0xf, b.top + 0x1d);
 		clear_temp(cx);
 		let top = b.top + 10;
-		let used =
-			|cx: &mut UiCx<'_>, g: i32| player_mut(cx.gs, me as u32).uses_received_resource(g);
+		let used = |cx: &mut UiCx<'_>, g: i32| player_mut(cx.gs, me as u32).has_local_resource(g);
 		let total = sum_goods(cx, |cx, g| {
 			if used(cx, g) {
 				1 + spare_count(cx, me, g)
@@ -1306,35 +1323,33 @@ impl TradeAdvisor {
 		});
 	}
 
-	/// The goods it has to spare.
-	pub fn draw_spare(cx: &mut UiCx<'_>, id: WindowId) {
-		let b = trade(cx, id).spare_box;
+	pub fn draw_import_row(cx: &mut UiCx<'_>, id: WindowId) {
+		let b = trade(cx, id).import_box;
 		draw_counted(
 			cx,
 			id,
 			b,
-			TradeLabel::Spare,
+			TradeLabel::Import,
 			0x19,
-			Player::count_resource_spare,
+			Leader::count_resource_imports,
 		);
 	}
 
-	/// The goods it offers away.
-	pub fn draw_unused(cx: &mut UiCx<'_>, id: WindowId) {
-		let b = trade(cx, id).unused_box;
+	pub fn draw_export_row(cx: &mut UiCx<'_>, id: WindowId) {
+		let b = trade(cx, id).export_box;
 		draw_counted(
 			cx,
 			id,
 			b,
-			TradeLabel::Unused,
+			TradeLabel::Export,
 			0x14,
-			Player::count_resource_offers,
+			Leader::count_resource_exports,
 		);
 	}
 
 	/// A city's goods in its box: each that it has, shadowed and then over
 	/// the shadows.
-	pub fn draw_city_goods(cx: &mut UiCx<'_>, id: WindowId, b: &UiRect, city: Option<CityRef>) {
+	pub fn draw_icons_in_rect(cx: &mut UiCx<'_>, id: WindowId, b: &UiRect, city: Option<CityRef>) {
 		let Some(city) = city else {
 			return;
 		};
@@ -1361,17 +1376,17 @@ impl TradeAdvisor {
 	}
 
 	/// A civilization's box: its name and the goods it can sell the player.
-	pub fn draw_civ(cx: &mut UiCx<'_>, id: WindowId, b: &UiRect, other: i32) {
+	pub fn draw_trading_partner(cx: &mut UiCx<'_>, id: WindowId, b: &UiRect, other: i32) {
 		let me = me(cx);
 		let font = font_get(cx, 0xc, 0);
 		set_style(cx, id, 0x80000000);
 		clear_temp(cx);
-		let name = Player::civ_formal_name(&mut cx.rules(), other);
+		let name = Leader::civ_formal_name(&mut cx.rules(), other);
 		append(cx, &name);
 		fit(cx, id, 0x50);
 		let (left, up) = (b.left, b.top);
 		let text = temp(cx);
-		Surface::draw_text_at(
+		Buffer::draw_text_at(
 			cx,
 			surface(id),
 			font,
@@ -1381,8 +1396,9 @@ impl TradeAdvisor {
 			text.len() as i32,
 		);
 		clear_temp(cx);
-		let sells =
-			|cx: &UiCx<'_>, g: i32| Player::can_export(cx.gs, other, me, g, true, true, true);
+		let sells = |cx: &UiCx<'_>, g: i32| {
+			Leader::can_export_resource_to(cx.gs, other, me, g, true, true, true)
+		};
 		let total = sum_goods(cx, |cx, g| i32::from(sells(cx, g)));
 		let step = icon_step(total, b.right - left, 0x5a);
 		let mut x = left + 0x5a;
@@ -1407,13 +1423,13 @@ impl TradeAdvisor {
 	/// rows forgotten where none says anything), the tabs lit; the tip hidden
 	/// and the arrow back where neither.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		Advisor::word_box_move(cx, x, y);
+		AdvisorChild::word_box_move(cx, x, y);
 		let said = explain(cx, id, x, y, 0);
 		if !said {
 			trade_mut(cx, id).hover = [-1; 7];
 		}
 		let advisors = cx.ui.advisors.id;
-		let taken = AdvisorsForm::hover_tabs(cx, advisors, x, y);
+		let taken = AdvisorWindow::hover_tabs(cx, advisors, x, y);
 		if taken || said {
 			return;
 		}
@@ -1421,7 +1437,7 @@ impl TradeAdvisor {
 		if trade(cx, id).cursor_set == 0 {
 			return;
 		}
-		Window::set_cursor(cx, id, 0x7f00);
+		Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		trade_mut(cx, id).cursor_set = 0;
 	}
 
@@ -1434,7 +1450,7 @@ impl TradeAdvisor {
 			2 => t.offset_connected = position,
 			_ => {}
 		}
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 
 	/// A double click on a civilization's box: the diplomacy screen with it,
@@ -1450,8 +1466,8 @@ impl TradeAdvisor {
 			if !over(cx, k) {
 				continue;
 			}
-			let diplomacy = cx.ui.diplomacy_form.id;
-			if first(cx) == -1 || cx.ui.windows.part::<DiplomacyForm>(diplomacy).is_open != 0 {
+			let diplomacy = cx.ui.diplomacy_window.id;
+			if first(cx) == -1 || cx.ui.windows.part::<DiplomacyWindow>(diplomacy).is_open != 0 {
 				continue;
 			}
 			trade_mut(cx, id).busy = 1;
@@ -1461,9 +1477,9 @@ impl TradeAdvisor {
 				.window(id)
 				.parent
 				.expect("the trade advisor is the advisors' form's");
-			dispatch::close(cx, parent);
+			dispatch::hide(cx, parent);
 			let civ = first(cx);
-			DiplomacyForm::do_diplomacy(cx, diplomacy, -1, 0, civ, 1, 0, 0, None, None);
+			DiplomacyWindow::start_diplomacy(cx, diplomacy, -1, 0, civ, 1, 0, 0, None, None);
 			trade_mut(cx, id).busy = 0;
 		}
 	}
@@ -1486,7 +1502,7 @@ impl TradeAdvisor {
 				return;
 			}
 			trade_mut(cx, id).offset_connected = to;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		} else if (0x100..=0x216).contains(&x) {
 			// The count is of the cities on the network here too, and the
 			// limit tests where the list was.
@@ -1496,13 +1512,13 @@ impl TradeAdvisor {
 				return;
 			}
 			trade_mut(cx, id).offset_unconnected = now + d;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		} else if (0x22c..=0x3c0).contains(&x) {
 			if trade(cx, id).offset_civs + d < 0 {
 				return;
 			}
-			let routes = |cx: &mut UiCx<'_>| TradeAdvisor::count_routed(cx);
-			let none = |cx: &mut UiCx<'_>| TradeAdvisor::count_no_route(cx);
+			let routes = |cx: &mut UiCx<'_>| TradeAdvisor::count_can_trade_with(cx);
+			let none = |cx: &mut UiCx<'_>| TradeAdvisor::count_cannot_trade_with(cx);
 			let a = if routes(cx) < 1 { routes(cx) } else { 1 };
 			let b = if none(cx) < 1 { none(cx) } else { 1 };
 			let partners = count_trades(cx);
@@ -1513,7 +1529,7 @@ impl TradeAdvisor {
 				return;
 			}
 			trade_mut(cx, id).offset_civs = to;
-			dispatch::refresh(cx, id);
+			dispatch::redraw(cx, id);
 		}
 	}
 
@@ -1526,7 +1542,11 @@ impl TradeAdvisor {
 	/// The screen's vtables, as its constructor and destructor write them.
 	fn set_class(cx: &mut UiCx<'_>, id: WindowId) {
 		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(TRADE_ADVISOR_VTABLE);
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
 			vtable: civ3_base::vtable!(TRADE_ADVISOR_PART_VTABLE),
 			owner_window: Some(id),
 		};
@@ -1536,7 +1556,7 @@ impl TradeAdvisor {
 	/// table (0x2b2c) and three scroll bars, and its vtables; the six dwords
 	/// at 0x22c8 none.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
-		Advisor::construct(cx, id);
+		AdvisorChild::construct(cx, id);
 		TradeAdvisor::set_class(cx, id);
 		let (close, bars) = {
 			let t = trade(cx, id);
@@ -1545,10 +1565,10 @@ impl TradeAdvisor {
 				[t.scroll_connected.id, t.scroll_civs.id, t.scroll_cities.id],
 			)
 		};
-		Button::construct(cx, close);
+		FlatButton::construct(cx, close);
 		let graphics = cx.es.window_graphics();
 		cx.engine(|calls, ui| {
-			ui.windows.part_mut::<TradeAdvisor>(id).regions = RegionMap::new(graphics, calls);
+			ui.windows.part_mut::<TradeAdvisor>(id).regions = Spot::new(graphics, calls);
 		});
 		for bar in bars {
 			ScrollBar::construct(cx, bar);
@@ -1579,8 +1599,8 @@ impl TradeAdvisor {
 				.regions
 				.destruct(graphics, calls);
 		});
-		Button::destruct(cx, close);
-		Advisor::destruct(cx, id);
+		FlatButton::destruct(cx, close);
+		AdvisorChild::destruct(cx, id);
 	}
 
 	/// `void delete_instance(uint32_t)`, slot 0x0: its destructor, and its
@@ -1598,19 +1618,17 @@ impl TradeAdvisor {
 		TradeAdvisor::delete_instance(cx, id, free);
 	}
 
-	// The trade advisor's words' parameters (AdvisorWords::trade_advice):
+	// The trade advisor's words' parameters (AdvisorAi::parse_trade_message):
 	// each counts what it speaks of, and of those names the one that rand
 	// picks (among the count's low 16 bits). Their `this` is the trade
 	// advisor, which they do not read.
 
-	/// TRADEADVICEMORE's good (0x005af690): one the screen player has
-	/// (players::imports_resource) and none of to spare. Whether there is
-	/// one.
-	pub fn more_advice(cx: &mut UiCx<'_>) -> bool {
+	/// TRADEADVICEMORE looks for a resource with no spare copies (0x005af690).
+	pub fn more_resource(cx: &mut UiCx<'_>) -> bool {
 		let goods = goods(cx);
 		let wanted = |cx: &mut UiCx<'_>, g: i32| {
 			let me = me(cx);
-			Player::imports_resource(cx.gs, me, g) && spare_count(cx, me, g) == 0
+			Leader::has_resource(cx.gs, me, g) && spare_count(cx, me, g) == 0
 		};
 		let mut count = 0u32;
 		for g in 0..goods {
@@ -1640,18 +1658,18 @@ impl TradeAdvisor {
 	/// in the game and in contact, that the screen player has no trade route
 	/// to. The pick walks the players from 1, the count from 0, as the
 	/// original's two loops do. Whether there is one.
-	pub fn route_advice(cx: &mut UiCx<'_>) -> bool {
+	pub fn establish_route(cx: &mut UiCx<'_>) -> bool {
 		let candidate = |cx: &mut UiCx<'_>, j: i32| {
 			let bit = 1u32 << (player(cx.gs, j as u32).id as u32 & 31);
 			let me = me(cx);
 			let game = &cx.gs.game;
-			if game.human_players & bit == 0 || j == me || game.player_bits & bit == 0 {
+			if game.human_players & bit == 0 || j == me || game.active_players & bit == 0 {
 				return false;
 			}
-			if player(cx.gs, me as u32).contact[j as usize] & Player::HAS_CONTACT == 0 {
+			if player(cx.gs, me as u32).contact[j as usize] & Leader::HAS_CONTACT == 0 {
 				return false;
 			}
-			!Player::trade_route_to(cx.gs, me, j, true)
+			!Leader::can_trade_with(cx.gs, me, j, true)
 		};
 		let mut count = 0u32;
 		for j in 0..32 {
@@ -1668,7 +1686,7 @@ impl TradeAdvisor {
 				continue;
 			}
 			if k == 0 {
-				let noun = Player::civ_noun(&mut cx.rules(), j);
+				let noun = Leader::civ_noun(&mut cx.rules(), j);
 				text_param_string(cx.es, 0, &noun, -1, -1);
 				return true;
 			}
@@ -1680,7 +1698,7 @@ impl TradeAdvisor {
 	/// TRADEADVICEEMBARGO's two civilizations (0x005af920): one the screen
 	/// player is at war with (its formal name the second parameter) and one
 	/// it may sign an embargo with that one against
-	/// (players::can_sign_embargo, its noun the first), both played by
+	/// (players::can_sign_trade_embargo, its noun the first), both played by
 	/// people and in the game. Whether there is such a pair.
 	pub fn embargo_advice(cx: &mut UiCx<'_>) -> bool {
 		let me = me(cx);
@@ -1691,7 +1709,7 @@ impl TradeAdvisor {
 			i != j
 				&& j != me
 				&& human_in_game(cx, j)
-				&& Player::can_sign_embargo(cx.gs, me, i, j, false)
+				&& Leader::can_sign_trade_embargo(cx.gs, me, i, j, false)
 		};
 		let mut count = 0u32;
 		for i in 0..32 {
@@ -1716,9 +1734,9 @@ impl TradeAdvisor {
 					continue;
 				}
 				if k == 0 {
-					let noun = Player::civ_noun(&mut cx.rules(), j);
+					let noun = Leader::civ_noun(&mut cx.rules(), j);
 					text_param_string(cx.es, 0, &noun, -1, -1);
-					let name = Player::civ_formal_name(&mut cx.rules(), i);
+					let name = Leader::civ_formal_name(&mut cx.rules(), i);
 					text_param_string(cx.es, 1, &name, -1, -1);
 					return true;
 				}
@@ -1734,7 +1752,7 @@ impl TradeAdvisor {
 		let mut none = true;
 		for g in 0..goods(cx) {
 			let me = me(cx);
-			if Player::imports_resource(cx.gs, me, g) {
+			if Leader::has_resource(cx.gs, me, g) {
 				none = false;
 			}
 		}
@@ -1743,19 +1761,18 @@ impl TradeAdvisor {
 
 	/// The copies of a good `from` has to spare for `to` (0x005afcd0): its
 	/// spare count, where it has the good and may export it to the other.
-	pub fn net_resource_amount(cx: &mut UiCx<'_>, good: i32, from: i32, to: i32) -> u32 {
-		if !Player::imports_resource(cx.gs, from, good) {
+	pub fn total_goods(cx: &mut UiCx<'_>, good: i32, from: i32, to: i32) -> u32 {
+		if !Leader::has_resource(cx.gs, from, good) {
 			return 0;
 		}
-		if !Player::can_export(cx.gs, from, to, good, true, true, true) {
+		if !Leader::can_export_resource_to(cx.gs, from, to, good, true, true, true) {
 			return 0;
 		}
 		spare_count(cx, from, good) as u32
 	}
 }
 
-/// The spare and the unused goods' lists: the label, then a count of each,
-/// the second pass from the received box's left, as the original has it.
+/// Both import and export rows start their second pass at the local row's left edge.
 fn draw_counted(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
@@ -1784,7 +1801,7 @@ fn draw_counted(
 		}
 		0
 	});
-	x = trade(cx, id).received_box.left + 0x37;
+	x = trade(cx, id).local_box.left + 0x37;
 	sum_goods(cx, |cx, g| {
 		let mut k = count(cx, g);
 		while k > 0 {
@@ -1819,5 +1836,5 @@ fn pick(cx: &mut UiCx<'_>, count: u32) -> u32 {
 fn human_in_game(cx: &UiCx<'_>, p: i32) -> bool {
 	let game = &cx.gs.game;
 	let bit = 1u32 << (player(cx.gs, p as u32).id as u32 & 31);
-	game.player_bits & bit != 0 && game.human_players & bit != 0
+	game.active_players & bit != 0 && game.human_players & bit != 0
 }

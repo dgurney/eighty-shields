@@ -5,16 +5,16 @@ use civ3_base::FixedString;
 use civ3_base::literals::source::{STR_PCX, STR_PEDIA_ICONS, STR_ZERO};
 use civ3_base::text::cstr;
 use civ3_engine::files::{TextReader, text_open, text_read_line};
-use civ3_engine::flc::{Palette, Sprite};
-use civ3_engine::pcx::Surface;
+use civ3_engine::flc::{Civ3Palette, Sprite};
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_game::state::scenario;
 
-use crate::advisors_form::AdvisorsForm;
+use crate::advisors_form::AdvisorWindow;
 use crate::art::interface_art::line_or_empty;
 use crate::art_loader::{Art, copy_art_line, copy_from, cut_from};
-use crate::diplomacy_form::{DiplomacyForm, TradableItem, TradableLabel};
-use crate::main_screen::MainScreen;
+use crate::diplomacy_form::{DiplomacyWindow, NegotiableItem, NegotiableLabel};
+use crate::main_screen::Console;
 use crate::state::UiCx;
 
 pub mod source_literals {
@@ -69,8 +69,8 @@ fn read_lines<const N: usize>(
 }
 
 /// The whole of the surface copied into `to`.
-fn copy_whole(cx: &mut UiCx<'_>, to: civ3_engine::flc::SpriteRef, surface: &mut Surface) {
-	let (w, h) = match surface.jgl_surface {
+fn copy_whole(cx: &mut UiCx<'_>, to: civ3_engine::flc::SpriteRef, surface: &mut Buffer) {
+	let (w, h) = match surface.jgl_buffer {
 		Some(jgl) => {
 			let s = &cx.es.jgl_state.surfaces[jgl];
 			(s.width() as i32, s.height() as i32)
@@ -84,7 +84,7 @@ fn copy_whole(cx: &mut UiCx<'_>, to: civ3_engine::flc::SpriteRef, surface: &mut 
 /// Art\Units\Palettes\ntp00.pcx to ntp31.pcx, of the units' art: 0, or 7
 /// where one fails to read.
 pub fn unit_art_load_palettes(cx: &mut UiCx<'_>) -> i32 {
-	let mut surface = Surface::new(cx);
+	let mut surface = Buffer::new(cx);
 	let mut result = 0;
 	for k in 0..cx.es.unit_art.palettes.len() {
 		let mut path = source_literals::STR_UNIT_PALETTES.to_vec();
@@ -95,14 +95,14 @@ pub fn unit_art_load_palettes(cx: &mut UiCx<'_>) -> i32 {
 		path.extend_from_slice(STR_PCX);
 		cx.es.temp_str.assign(&path);
 		if let Some(old) = cx.es.unit_art.palettes[k].take() {
-			Palette::destruct(cx.es, old);
+			Civ3Palette::destruct(cx.es, old);
 			cx.es.palettes.remove(old);
 		}
-		let palette = cx.es.palettes.insert(Palette::new());
+		let palette = cx.es.palettes.insert(Civ3Palette::new());
 		cx.es.unit_art.palettes[k] = Some(palette);
 		let temp = cx.es.temp_str.view().to_vec();
 		let file = Art::resolve(cx, &temp);
-		if surface.read_pcx(cx, &file, Some(palette), 0, 0xff, 0) != 0 {
+		if surface.load_pcx(cx, &file, Some(palette), 0, 0xff, 0) != 0 {
 			result = 7;
 			break;
 		}
@@ -117,20 +117,20 @@ pub struct CitizenArts;
 impl CitizenArts {
 	/// (0x004ab900) Art\SmallHeads\popHeads.pcx: 4 eras by 4 kinds by 10
 	/// moods, and the specialists.
-	pub fn load_heads(cx: &mut UiCx<'_>) {
-		let mut surface = Surface::new(cx);
-		CitizenArts::load_heads_with(cx, &mut surface);
+	pub fn load_citizen_icons(cx: &mut UiCx<'_>) {
+		let mut surface = Buffer::new(cx);
+		CitizenArts::load_citizen_icons_with(cx, &mut surface);
 		surface.destruct(cx);
 	}
 
-	fn load_heads_with(cx: &mut UiCx<'_>, surface: &mut Surface) {
+	fn load_citizen_icons_with(cx: &mut UiCx<'_>, surface: &mut Buffer) {
 		const ROWS: [i32; 4] = [1, 0, 3, 2];
 		let name = cx.ui.citizen_heads_file.get();
 		let file = Art::resolve(cx, name);
 		if !Art::changed(&file, &mut cx.ui.citizen_art.heads_file) {
 			return;
 		}
-		surface.read_pcx(cx, &file, None, 0, 0x100, Surface::FROM_LIST);
+		surface.load_pcx(cx, &file, None, 0, 0x100, Buffer::FROM_LIST);
 		for era in 0..4u32 {
 			for (kind, row) in (0u32..).zip(ROWS) {
 				let y = (row + 4 * era as i32) * 50 + 1;
@@ -157,18 +157,18 @@ impl CitizenArts {
 				}
 			}
 		}
-		surface.release_surface(cx.es);
+		surface.close(cx.es);
 	}
 
 	/// (0x004abb40) The citizens' texts: both sections are read even where
 	/// an open fails, as the original reads them.
-	pub fn load_texts(cx: &mut UiCx<'_>) {
+	pub fn load_labels(cx: &mut UiCx<'_>) {
 		let mut reader = TextReader::new();
-		CitizenArts::load_texts_with(cx, &mut reader);
+		CitizenArts::load_labels_with(cx, &mut reader);
 		reader.destruct();
 	}
 
-	fn load_texts_with(cx: &mut UiCx<'_>, reader: &mut TextReader) {
+	fn load_labels_with(cx: &mut UiCx<'_>, reader: &mut TextReader) {
 		let name = cx.ui.citizen_labels_file.get();
 		let file = Art::resolve(cx, name);
 		if !Art::changed(&file, &mut cx.ui.citizen_art.texts_file) {
@@ -196,17 +196,17 @@ impl CitizenArts {
 	}
 
 	/// (0x004abc80) Both.
-	pub fn load(cx: &mut UiCx<'_>) {
-		CitizenArts::load_texts(cx);
-		CitizenArts::load_heads(cx);
+	pub fn load_resources(cx: &mut UiCx<'_>) {
+		CitizenArts::load_labels(cx);
+		CitizenArts::load_citizen_icons(cx);
 	}
 }
 
-impl MainScreen {
+impl Console {
 	/// The leaders' pictures: 12 a civilization (3 moods by 4 eras), the
 	/// foreign advisor's mystery where its PediaIcons entry is missing.
 	pub fn load_leaders(cx: &mut UiCx<'_>) {
-		let mut surface = Surface::new(cx);
+		let mut surface = Buffer::new(cx);
 		let count = cx.gs.scenario.civilization_count;
 		while cx.ui.leader_pictures.len() < 12 * count as usize {
 			cx.ui
@@ -225,7 +225,7 @@ impl MainScreen {
 			};
 			let Some(name) = sheet else {
 				let mystery = Art::resolve(cx, source_literals::STR_FOREIGN_MYSTERY);
-				surface.read_pcx(cx, &mystery, None, 0, 0x100, Surface::OWN_PALETTE_MODE);
+				surface.load_pcx(cx, &mystery, None, 0, 0x100, Buffer::OWN_PALETTE_MODE);
 				for to in first..first + 12 {
 					let sprite = cx.ui.leader_pictures[to];
 					copy_from(cx, sprite, &mut surface, 0, 0, 0x72, 0x72, 1, 1);
@@ -233,7 +233,7 @@ impl MainScreen {
 				continue;
 			};
 			let sheet = Art::resolve(cx, &name);
-			surface.read_pcx(cx, &sheet, None, 0, 0x100, Surface::FROM_LIST);
+			surface.load_pcx(cx, &sheet, None, 0, 0x100, Buffer::FROM_LIST);
 			// Four columns of three, each 0x73 pixels apart.
 			let cells =
 				(0..4).flat_map(|column| (0..3).map(move |row| (column * 0x73, row * 0x73)));
@@ -246,11 +246,11 @@ impl MainScreen {
 	}
 }
 
-impl AdvisorsForm {
+impl AdvisorWindow {
 	/// The advisors' tabs' names and moods, of the labels.
 	pub fn load_texts(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut reader = TextReader::new();
-		AdvisorsForm::load_texts_with(cx, id, &mut reader);
+		AdvisorWindow::load_texts_with(cx, id, &mut reader);
 		reader.destruct();
 	}
 
@@ -259,12 +259,12 @@ impl AdvisorsForm {
 		let file = Art::resolve(cx, name);
 		if !Art::changed(
 			&file,
-			&mut cx.ui.windows.part_mut::<AdvisorsForm>(id).loaded_labels,
+			&mut cx.ui.windows.part_mut::<AdvisorWindow>(id).loaded_labels,
 		) {
 			return;
 		}
 		reader.init(0x104);
-		let mut tabs = cx.ui.windows.part::<AdvisorsForm>(id).tab_names;
+		let mut tabs = cx.ui.windows.part::<AdvisorWindow>(id).tab_names;
 		read_lines(
 			cx,
 			reader,
@@ -272,8 +272,8 @@ impl AdvisorsForm {
 			source_literals::STR_ADVISORS_SECTION,
 			&mut tabs,
 		);
-		cx.ui.windows.part_mut::<AdvisorsForm>(id).tab_names = tabs;
-		let mut moods = cx.ui.windows.part::<AdvisorsForm>(id).mood_names;
+		cx.ui.windows.part_mut::<AdvisorWindow>(id).tab_names = tabs;
+		let mut moods = cx.ui.windows.part::<AdvisorWindow>(id).mood_names;
 		read_lines(
 			cx,
 			reader,
@@ -281,16 +281,16 @@ impl AdvisorsForm {
 			source_literals::STR_ADVISOR_MOODS,
 			&mut moods,
 		);
-		cx.ui.windows.part_mut::<AdvisorsForm>(id).mood_names = moods;
+		cx.ui.windows.part_mut::<AdvisorWindow>(id).mood_names = moods;
 		reader.close();
 	}
 
 	/// The advisors' backgrounds, tabs, pictures and close button, each
 	/// read where its path changed, then their texts.
 	pub fn load(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut surface = Surface::new(cx);
-		fn form<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AdvisorsForm {
-			cx.ui.windows.part_mut::<AdvisorsForm>(id)
+		let mut surface = Buffer::new(cx);
+		fn form<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AdvisorWindow {
+			cx.ui.windows.part_mut::<AdvisorWindow>(id)
 		}
 		// The paths that the advisors keep of what they read last.
 		#[derive(Clone, Copy)]
@@ -300,7 +300,7 @@ impl AdvisorsForm {
 			Tabs,
 			Close,
 		}
-		fn kept(f: &mut AdvisorsForm, which: Kept) -> &mut FixedString<0x104> {
+		fn kept(f: &mut AdvisorWindow, which: Kept) -> &mut FixedString<0x104> {
 			match which {
 				Kept::Background(k) => &mut f.loaded_backgrounds[k],
 				Kept::Picture(k) => &mut f.loaded_pictures[k],
@@ -310,7 +310,7 @@ impl AdvisorsForm {
 		}
 		// A file read where its path changed: whether it read.
 		let read = |cx: &mut UiCx<'_>,
-		            surface: &mut Surface,
+		            surface: &mut Buffer,
 		            file: &[u8],
 		            which: Kept,
 		            mode: u32,
@@ -319,7 +319,7 @@ impl AdvisorsForm {
 			if !Art::changed(file, kept(form(cx, id), which)) {
 				return false;
 			}
-			surface.read_pcx(cx, name, None, 0, 0x100, mode) == 0
+			surface.load_pcx(cx, name, None, 0, 0x100, mode) == 0
 		};
 		for (k, background) in source_literals::ADVISOR_BACKGROUND_FILES.iter().enumerate() {
 			let file = Art::resolve(cx, cstr::view(background));
@@ -368,53 +368,53 @@ impl AdvisorsForm {
 				cut_from(cx, sprite, &surface, 1 + 0x1a * k, 1, 0x1a, 0x1e, 1, 1);
 			}
 		}
-		AdvisorsForm::load_texts(cx, id);
+		AdvisorWindow::load_texts(cx, id);
 		surface.destruct(cx);
 	}
 
 	/// Its art, and each of its screens'.
 	pub fn load_all(cx: &mut UiCx<'_>, id: WindowId) {
-		AdvisorsForm::load(cx, id);
+		AdvisorWindow::load(cx, id);
 		for k in 0..8 {
-			if let Some(screen) = cx.ui.windows.part::<AdvisorsForm>(id).screens[k] {
-				crate::dispatch::load_art(cx, screen);
+			if let Some(screen) = cx.ui.windows.part::<AdvisorWindow>(id).screens[k] {
+				crate::dispatch::on_advisor_reload(cx, screen);
 			}
 		}
 	}
 }
 
-impl DiplomacyForm {
+impl DiplomacyWindow {
 	/// Its art, then its resources' and technologies' tables made anew,
 	/// each item with its generated name, then its form reset. A table of a
 	/// count of 0 is freed and left none, where the original keeps its
 	/// freed pointer.
 	pub fn load_tables(cx: &mut UiCx<'_>, id: WindowId) {
-		DiplomacyForm::load_art(cx, id);
+		DiplomacyWindow::load_art(cx, id);
 		let resources = cx.gs.scenario.resource_count;
 		let techs = cx.gs.scenario.tech_count;
 		for (table, count) in [
-			(DiplomacyForm::STRATEGIC_RESOURCES, resources),
-			(DiplomacyForm::LUXURIES, resources),
-			(DiplomacyForm::TECHNOLOGIES, techs),
+			(DiplomacyWindow::STRATEGIC_RESOURCES, resources),
+			(DiplomacyWindow::LUXURIES, resources),
+			(DiplomacyWindow::TECHNOLOGIES, techs),
 		] {
 			let items = (count != 0).then(|| {
 				(0..count.max(0))
-					.map(|_| TradableItem {
-						label: TradableLabel::Generated,
-						..TradableItem::default()
+					.map(|_| NegotiableItem {
+						label: NegotiableLabel::Generated,
+						..NegotiableItem::default()
 					})
 					.collect()
 			});
-			cx.ui.windows.part_mut::<DiplomacyForm>(id).items[table as usize] = items;
+			cx.ui.windows.part_mut::<DiplomacyWindow>(id).items[table as usize] = items;
 		}
-		DiplomacyForm::reset_form(cx, id);
+		DiplomacyWindow::reset_form(cx, id);
 	}
 }
 
 #[test]
 fn player_text_is_visible_in_every_unit_palette() {
 	use civ3_engine::state::EngineState;
-	use civ3_game::player::Player;
+	use civ3_game::player::Leader;
 	use civ3_game::state::GameState;
 
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
@@ -430,11 +430,37 @@ fn player_text_is_visible_in_every_unit_palette() {
 	assert_eq!(unit_art_load_palettes(&mut cx), 0);
 	for scheme in 0..cx.es.unit_art.palettes.len() {
 		cx.gs.players[1].colour = scheme as i32;
-		let text = Player::text_color(&mut cx.rules(), 1);
-		assert_ne!(text, cx.es.color_key, "palette {scheme}");
+		let palette = cx.es.unit_art.palettes[scheme].unwrap();
+		let handle = cx.es.palettes[palette].jgl_palette.unwrap();
+		let palette = &mut cx.es.jgl_state.palettes[handle];
+		civ3_jgl::palette::update_tables(palette);
+		let pixel = |index: usize| 0x8000_0000 | u32::from(palette.rgb555_table()[index]);
+		let (color, text, dark, contrast) = (pixel(0x42), pixel(0x43), pixel(0x44), pixel(0x45));
+		assert_eq!(Leader::color(&mut cx.rules(), 1), color, "palette {scheme}");
+		assert_eq!(
+			Leader::text_color(&mut cx.rules(), 1),
+			text,
+			"palette {scheme}"
+		);
+		assert_eq!(
+			Leader::text_dark_color(&mut cx.rules(), 1),
+			dark,
+			"palette {scheme}"
+		);
+		let visible = Leader::text_contrast_color(&mut cx.rules(), 1);
+		assert_ne!(visible, cx.es.color_key, "palette {scheme}");
+		assert_eq!(
+			visible,
+			if contrast == cx.es.color_key {
+				dark
+			} else {
+				contrast
+			},
+			"palette {scheme}"
+		);
 		if scheme == 23 {
-			assert_eq!(text, Player::color(&mut cx.rules(), 1));
-			assert_ne!(text, Player::civ_color(&mut cx.rules(), 1));
+			assert_eq!(contrast, cx.es.color_key);
+			assert_ne!(visible, color);
 		}
 	}
 }

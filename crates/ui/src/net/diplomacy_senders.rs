@@ -33,16 +33,16 @@ fn send_both(cx: &mut UiCx<'_>, kind: MessageKind, fields: &[i32], other: i32) {
 	crate::net::layer_state::message_send(cx, TO_SELF, &mut head, &body, GUARANTEED);
 }
 
-/// (0x00472940, mp_send_accept_deal) The deal with `other` accepted
+/// (0x00472940, mp_send_accept_trade) The deal with `other` accepted
 /// (message 0x23).
-pub fn mp_send_accept_deal(cx: &mut UiCx<'_>, other: i32) {
-	send_both(cx, MessageKind::AcceptDeal, &[other], other);
+pub fn mp_send_accept_trade(cx: &mut UiCx<'_>, other: i32) {
+	send_both(cx, MessageKind::AcceptTrade, &[other], other);
 }
 
-/// (0x004729c0, mp_send_offer) A change of the player's offers to `other`
+/// (0x004729c0, mp_send_trade_update) A change of the player's offers to `other`
 /// (message 0x24): an offer put on the table (0, index -1), taken off (1,
 /// its index there), or the table cleared (2).
-pub fn mp_send_offer(
+pub fn mp_send_trade_update(
 	cx: &mut UiCx<'_>,
 	other: i32,
 	kind: i32,
@@ -53,24 +53,19 @@ pub fn mp_send_offer(
 ) {
 	send_both(
 		cx,
-		MessageKind::Offer,
+		MessageKind::TradeUpdate,
 		&[other, index, kind, id, amount, change],
 		other,
 	);
 }
 
-/// (0x00473dd0, mp_send_bounce_trespassers) `whose` units sent out of
+/// (0x00473dd0, mp_send_return_units) `whose` units sent out of
 /// `from`'s territory (message 0x39), to every player as the senders send.
-pub fn mp_send_bounce_trespassers(cx: &mut UiCx<'_>, whose: i32, from: i32) {
+pub fn mp_send_return_units(cx: &mut UiCx<'_>, whose: i32, from: i32) {
 	let mut head = MessageHead::default();
-	let body = make(
-		cx,
-		&mut head,
-		MessageKind::BounceTrespassers,
-		&[whose, from],
-	);
-	if cx.gs.mp_object.started()
-		|| crate::net::poll::sent_kind_before_start(MessageKind::BounceTrespassers as u32)
+	let body = make(cx, &mut head, MessageKind::ReturnUnits, &[whose, from]);
+	if cx.gs.mp_peer.started()
+		|| crate::net::poll::sent_kind_before_start(MessageKind::ReturnUnits as u32)
 	{
 		crate::net::layer_state::message_send(cx, TO_ALL, &mut head, &body, GUARANTEED);
 	}

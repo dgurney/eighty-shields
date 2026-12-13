@@ -5,40 +5,35 @@
 
 use civ3_engine::regions::WindowId;
 use civ3_engine::timer::{TimerMethod, Word};
+use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::city::{City, CityRef};
 use civ3_game::game::Game;
 use civ3_game::map::map::city_at;
 use civ3_game::state::{GameState, find_unit};
 use civ3_game::unit::Unit;
 
-use crate::advisor_espionage::EspionageState;
+use crate::advisor_espionage::EspionageWindow;
 use crate::civilopedia::Civilopedia;
 use crate::dispatch;
 use crate::engine::form::Window;
 use crate::engine::window::event_sink::{self, TimerAt};
 use crate::engine::window::message_pump::cursor_update;
-use crate::main_screen::{MainGui, MainScreen};
+use crate::main_screen::{Console, GameInterface};
 use crate::source_literals::{STR_GCON_EMBASSIES, STR_GCON_ESPIONAGE};
 use crate::state::UiCx;
 
-/// The go-to's command of a dragged unit, and the command whose unit
-/// redraws the map.
+/// The go-to command for a dragged unit.
 const COMMAND_GO_TO: u32 = 0x10;
-const CAN_REDRAW: u32 = 0x2000_0002;
-/// The modes: what a mode 5 cursor counts as, the go-to's, the like
-/// units' go-to's, the debug unit popup's, and the arrow's cursor that
-/// says none.
-const MODE_5: i32 = 5;
+/// Commands that take a target tile.
 const GO_TO: i32 = 1;
 const LIKE_GO_TO: i32 = 0x12;
 const CREATE_UNIT: i32 = 12;
-const NO_CURSOR: i32 = 0x7f00;
 /// The drag's and the click's timers: the hold that starts a drag and the
 /// wait for a double click, in milliseconds, of the windows' timer mode.
 const HOLD_WAIT: u32 = 500;
 const CLICK_WAIT: u32 = 250;
 const TIMER_MODE: u32 = 5;
-/// The parts of a city's box under the mouse (MainScreen::city_box_at):
+/// The parts of a city's box under the mouse (Console::city_box_at):
 /// none, the espionage icon, the name [guess], the embassies' icon.
 const NO_BOX: i32 = -1;
 const BOX_ESPIONAGE: i32 = 0;
@@ -47,12 +42,12 @@ const BOX_EMBASSIES: i32 = 2;
 /// The debug mode's show-all copy.
 const REVEAL_ALL: u32 = 8;
 
-fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a MainScreen {
-	cx.ui.windows.part::<MainScreen>(id)
+fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
+	cx.ui.windows.part::<Console>(id)
 }
 
-fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut MainScreen {
-	cx.ui.windows.part_mut::<MainScreen>(id)
+fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Console {
+	cx.ui.windows.part_mut::<Console>(id)
 }
 
 /// The interface's input shut off: by a task (keys_off) or the main menu.
@@ -60,10 +55,14 @@ fn input_off(cx: &UiCx<'_>) -> bool {
 	cx.ui.keys_off != 0 || cx.ui.main_menu_shown != 0
 }
 
-/// The screen's mode, or 5 where its cursor says mode 5.
+/// An invalid target blocks the underlying command until the cursor moves.
 fn mode(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	let s = screen(cx, id);
-	if s.mode_5 != 0 { MODE_5 } else { s.mode }
+	if s.invalid_target_cursor != 0 {
+		Console::INVALID_TARGET
+	} else {
+		s.mode
+	}
 }
 
 /// The map's index of the tile (x, y), as the inlined map_tile callers
@@ -93,9 +92,9 @@ fn unpack(gs: &GameState, packed: u32) -> (i32, i32) {
 /// The place of the screen's hold timer, or its click timer.
 fn timer_at(id: WindowId, hold: bool) -> TimerAt {
 	let at = if hold {
-		MainScreen::HOLD_TIMER_OFFSET
+		Console::HOLD_TIMER_OFFSET
 	} else {
-		MainScreen::CLICK_TIMER_OFFSET
+		Console::CLICK_TIMER_OFFSET
 	};
 	TimerAt::Window(id, at)
 }
@@ -117,7 +116,7 @@ fn set_window_timer(
 	let at = timer_at(id, hold);
 	let tick_object = at.tick_object(cx);
 	event_sink::reset_timer(cx, at);
-	let s = cx.ui.windows.part_mut::<MainScreen>(id);
+	let s = cx.ui.windows.part_mut::<Console>(id);
 	let timer = if hold {
 		&mut s.hold_timer
 	} else {
@@ -140,13 +139,13 @@ fn select_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	let s = screen_mut(cx, id);
 	s.clicked_box_part = NO_BOX;
 	s.clicked_city = None;
-	MainScreen::center_on(cx, id, x, y, 0, 0);
+	Console::center_on(cx, id, x, y, 0, 0);
 	let mut unit_id = -1;
 	if cx.gs.scenario.map.in_bounds(x, y) {
 		let tile = tile_at_index(cx.gs, x, y);
 		// The list's second argument, none, pushed before the tile is
 		// asked.
-		let first = cx.gs.tiles[tile].unit();
+		let first = cx.gs.tiles[tile].stack_index();
 		let mut next = 0;
 		unit_id = cx.gs.tile_units.get(first, &mut next);
 	}
@@ -162,7 +161,7 @@ fn select_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	{
 		return;
 	}
-	if let Some(unit) = MainScreen::unit_at(cx, id, x, y, None) {
+	if let Some(unit) = Console::unit_at(cx, id, x, y, None) {
 		Unit::select(&mut cx.rules(), unit);
 	}
 }
@@ -178,8 +177,8 @@ fn end_drag(cx: &mut UiCx<'_>, id: WindowId) {
 		return;
 	}
 	s.dragging = 0;
-	let main = cx.ui.main_screen.id;
-	screen_mut(cx, main).animator.keep_cursor = 1;
+	let main = cx.ui.console.id;
+	screen_mut(cx, main).render.keep_cursor = 1;
 }
 
 /// A drag's go-to aimed at (x, y), where the unit's tile is on the map:
@@ -187,7 +186,7 @@ fn end_drag(cx: &mut UiCx<'_>, id: WindowId) {
 /// the drag's sound.
 fn drag_to(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	if screen(cx, id).mode == 0 {
-		MainScreen::issue_command(cx, id, COMMAND_GO_TO, None);
+		Console::issue_command(cx, id, COMMAND_GO_TO, None);
 	}
 	let s = screen_mut(cx, id);
 	s.drag[2] = x;
@@ -204,16 +203,16 @@ fn drag_from_on_map(cx: &UiCx<'_>, id: WindowId) -> bool {
 /// refreshed where it showed one.
 fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
 	let shown = cx.gs.scenario.map.renderer.range_shown;
-	MainScreen::set_mode(cx, id, 0, 0xffff_ffffu32 as i32);
+	Console::set_mode(cx, id, 0, 0xffff_ffffu32 as i32);
 	cx.gs.scenario.map.renderer.range_shown = 0;
 	if shown != 0 {
-		dispatch::refresh(cx, id);
+		dispatch::redraw(cx, id);
 	}
 }
 
 /// The main screen's hold timer's method (0x004ee6b0, the screen, a packed
 /// tile): the drag starts where the mouse is still on the held tile.
-pub fn main_screen_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) {
+pub fn console_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) {
 	let Word::Window(id) = screen_word else {
 		return;
 	};
@@ -226,7 +225,7 @@ pub fn main_screen_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word
 	}
 	let (x, y) = unpack(cx.gs, packed);
 	let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-	let (tx, ty, _) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+	let (tx, ty, _) = Console::pixel_to_tile(cx, id, mouse_x, mouse_y);
 	if tx != x || ty != y || !drag_from_on_map(cx, id) {
 		return;
 	}
@@ -235,7 +234,7 @@ pub fn main_screen_hold_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word
 
 /// The main screen's click timer's method (0x004ee590, the screen, a
 /// packed tile): no double click came, so the tile of the click selected.
-pub fn main_screen_click_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) {
+pub fn console_click_timer(cx: &mut UiCx<'_>, screen_word: Word, packed: Word) {
 	let Word::Window(id) = screen_word else {
 		return;
 	};
@@ -265,19 +264,22 @@ fn seen_at(gs: &GameState, x: i32, y: i32) -> u32 {
 	t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon
 }
 
-impl MainScreen {
+impl Console {
 	/// The left button's release anywhere (slot 0x7c, 0x004eb090): a mode's
 	/// command ended; a go-to's carried out on the tile.
-	pub fn on_left_released(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) {
+	pub fn handle_left_up(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) {
 		if cx.ui.keys_off != 0 || cx.ui.main_menu_shown != 0 || cx.es.key_swallowed != 0 {
 			return;
 		}
 		if screen(cx, id).double_clicked != 0 {
 			screen_mut(cx, id).double_clicked = 0;
 		}
-		let gui = screen(cx, id).main_gui.id;
-		if cx.ui.windows.part::<MainGui>(gui).unknown_587 != 0 {
-			cx.ui.windows.part_mut::<MainGui>(gui).unknown_587 = 0;
+		let gui = screen(cx, id).game_interface.id;
+		if cx.ui.windows.part::<GameInterface>(gui).dragging_navigator != 0 {
+			cx.ui
+				.windows
+				.part_mut::<GameInterface>(gui)
+				.dragging_navigator = 0;
 		}
 		let m = mode(cx, id);
 		// The debug unit's mode stays on for the next placement.
@@ -291,19 +293,19 @@ impl MainScreen {
 		reset_timer(cx, id, true);
 		end_drag(cx, id);
 		clear_drag(cx, id);
-		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return;
 		}
 		let Some(current) = screen(cx, id).current_unit_holder.current_unit else {
 			return;
 		};
-		let main = cx.ui.main_screen.id;
-		screen_mut(cx, main).animator.keep_cursor = 1;
-		if Unit::can_perform_command(&mut cx.rules(), current, CAN_REDRAW) {
-			screen_mut(cx, main).animator.map_redraw = 1;
+		let main = cx.ui.console.id;
+		screen_mut(cx, main).render.keep_cursor = 1;
+		if Unit::can_perform_action(&mut cx.rules(), current, UnitPrototype::BUILD_CITY_ACTION) {
+			screen_mut(cx, main).render.map_redraw = 1;
 		}
-		MainScreen::perform_action(cx, id, m, tx, ty);
+		Console::handle_cursor_action(cx, id, m, tx, ty);
 	}
 
 	/// The left button's press (slot 0x78, 0x004eb630): the press that ends
@@ -320,7 +322,7 @@ impl MainScreen {
 		if screen(cx, id).mode != 0 {
 			return;
 		}
-		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return;
 		}
@@ -334,7 +336,7 @@ impl MainScreen {
 			cx,
 			id,
 			true,
-			TimerMethod::MainScreenHoldTimer,
+			TimerMethod::ConsoleHoldTimer,
 			packed,
 			HOLD_WAIT,
 		);
@@ -368,7 +370,7 @@ impl MainScreen {
 		reset_timer(cx, id, true);
 		end_drag(cx, id);
 		clear_drag(cx, id);
-		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return;
 		}
@@ -378,16 +380,16 @@ impl MainScreen {
 		if m != 0 && m != CREATE_UNIT {
 			end_mode(cx, id);
 		}
-		if m == MODE_5 {
+		if m == Console::INVALID_TARGET {
 			return;
 		}
 		if m != 0 {
-			let main = cx.ui.main_screen.id;
-			screen_mut(cx, main).animator.keep_cursor = 1;
-			MainScreen::perform_action(cx, id, m, tx, ty);
+			let main = cx.ui.console.id;
+			screen_mut(cx, main).render.keep_cursor = 1;
+			Console::handle_cursor_action(cx, id, m, tx, ty);
 			return;
 		}
-		let hit = MainScreen::city_box_at(cx, id, sx, sy);
+		let hit = Console::city_box_at(cx, id, sx, sy);
 		let part = hit.map_or(NO_BOX, |(part, _)| part);
 		let s = screen_mut(cx, id);
 		s.clicked_city = hit.map(|(_, city)| city);
@@ -396,7 +398,7 @@ impl MainScreen {
 		if part == NO_BOX {
 			screen_mut(cx, id).clicked_city = city_at(cx.gs, x, y);
 		}
-		let clicked_unit = MainScreen::unit_at(cx, id, x, y, None);
+		let clicked_unit = Console::unit_at(cx, id, x, y, None);
 		screen_mut(cx, id).clicked_unit = clicked_unit;
 		let s = screen(cx, id);
 		if s.clicked_city.is_none() && s.clicked_box_part == NO_BOX {
@@ -408,7 +410,7 @@ impl MainScreen {
 			cx,
 			id,
 			false,
-			TimerMethod::MainScreenClickTimer,
+			TimerMethod::ConsoleClickTimer,
 			packed,
 			CLICK_WAIT,
 		);
@@ -418,14 +420,14 @@ impl MainScreen {
 	/// (the arrow back, and the mode's target and path worked out again for
 	/// the mouse's tile where it is off the map); else a city's box's icons
 	/// open their Civilopedia pages, and elsewhere the tile's menu.
-	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) {
+	pub fn handle_right_click(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) {
 		cx.ui.zoom_city = -1;
 		if input_off(cx) {
 			return;
 		}
 		end_drag(cx, id);
 		clear_drag(cx, id);
-		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return;
 		}
@@ -433,32 +435,32 @@ impl MainScreen {
 			let shown = cx.gs.scenario.map.renderer.range_shown != 0;
 			if screen(cx, id).mode != 0 {
 				let (hot_x, hot_y) = (cx.ui.cursor_hot_x[0], cx.ui.cursor_hot_y[0]);
-				MainScreen::mode_cursor(cx, id, 0, hot_x, hot_y);
+				Console::mode_cursor(cx, id, 0, hot_x, hot_y);
 			}
-			screen_mut(cx, id).unknown_4ed4 = -1;
+			screen_mut(cx, id).mode_range = -1;
 			let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-			let (mx, my, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+			let (mx, my, on_map) = Console::pixel_to_tile(cx, id, mouse_x, mouse_y);
 			if !on_map {
-				MainScreen::mode_target(cx, id, mx, my);
+				Console::mode_target(cx, id, mx, my);
 				let mode = screen(cx, id).mode;
-				if mode != 0 && mode != NO_CURSOR {
-					MainScreen::mode_path(cx, id);
+				if mode != 0 && mode != Window::ARROW_CURSOR {
+					Console::mode_path(cx, id);
 				}
 			}
 			cx.gs.scenario.map.renderer.range_shown = 0;
 			if shown {
-				dispatch::refresh(cx, id);
+				dispatch::redraw(cx, id);
 			}
 			return;
 		}
-		let part = MainScreen::city_box_at(cx, id, sx, sy).map_or(NO_BOX, |(part, _)| part);
+		let part = Console::city_box_at(cx, id, sx, sy).map_or(NO_BOX, |(part, _)| part);
 		let pedia = cx.ui.civilopedia.id;
 		if part == NO_BOX {
-			MainScreen::right_click_tile(cx, id, tx, ty, sx, sy);
+			Console::right_click_tile(cx, id, tx, ty, sx, sy);
 		} else if part == BOX_EMBASSIES {
-			Civilopedia::open_entry(cx, pedia, STR_GCON_EMBASSIES, true);
+			Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_EMBASSIES, true);
 		} else if part == BOX_ESPIONAGE {
-			Civilopedia::open_entry(cx, pedia, STR_GCON_ESPIONAGE, true);
+			Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_ESPIONAGE, true);
 		}
 	}
 
@@ -474,7 +476,7 @@ impl MainScreen {
 		if input_off(cx) {
 			return;
 		}
-		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return;
 		}
@@ -486,27 +488,27 @@ impl MainScreen {
 			}
 			return;
 		}
-		if !MainScreen::mode_target(cx, id, tx, ty) {
+		if !Console::mode_target(cx, id, tx, ty) {
 			if screen(cx, id).mode != 0 {
 				let s = screen_mut(cx, id);
 				s.mode = 0;
-				s.mode_5 = 0;
-				Window::set_cursor(cx, id, NO_CURSOR);
+				s.invalid_target_cursor = 0;
+				Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 				cursor_update(cx);
 			}
-			screen_mut(cx, id).unknown_4ed4 = -1;
+			screen_mut(cx, id).mode_range = -1;
 			let (mouse_x, mouse_y) = (screen(cx, id).mouse_x, screen(cx, id).mouse_y);
-			let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, mouse_x, mouse_y);
+			let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, mouse_x, mouse_y);
 			if !on_map {
-				MainScreen::mode_target(cx, id, tx, ty);
+				Console::mode_target(cx, id, tx, ty);
 				let mode = screen(cx, id).mode;
-				if mode != 0 && mode != NO_CURSOR {
-					MainScreen::mode_path(cx, id);
+				if mode != 0 && mode != Window::ARROW_CURSOR {
+					Console::mode_path(cx, id);
 				}
 			}
 		}
-		let gui = screen(cx, id).main_gui.id;
-		dispatch::mouse_move(cx, gui, sx as u32, sy as u32);
+		let gui = screen(cx, id).game_interface.id;
+		dispatch::on_mouse_move(cx, gui, sx as u32, sy as u32);
 	}
 
 	/// The left button's double click (slot 0x98, 0x004eada0): a mode
@@ -522,7 +524,7 @@ impl MainScreen {
 		if cx.ui.keys_off != 0 {
 			return;
 		}
-		let (_, _, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (_, _, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return;
 		}
@@ -531,11 +533,11 @@ impl MainScreen {
 		clear_drag(cx, id);
 		let player = screen(cx, id).screen_player;
 		if mode(cx, id) != 0 {
-			MainScreen::mode_reset(cx, id);
+			Console::mode_reset(cx, id);
 		} else if screen(cx, id).clicked_box_part != NO_BOX {
 			if screen(cx, id).clicked_box_part != BOX_NAME {
-				let espionage = cx.ui.espionage_screen.id;
-				EspionageState::open_on(cx, espionage, 0xffff_ffffu32 as i32);
+				let espionage = cx.ui.espionage_window.id;
+				EspionageWindow::open_on(cx, espionage, 0xffff_ffffu32 as i32);
 			}
 		} else {
 			// The unit and city a press on the map chose stay until the next
@@ -574,7 +576,7 @@ impl MainScreen {
 				let seen = seen_at(cx.gs, x, y);
 				let race = cx.gs.players[player as usize].id as u32;
 				if seen & (1u32 << (race & 31)) != 0 || Game::has_debug_bit(cx.gs, REVEAL_ALL) {
-					MainScreen::other_unit(cx, id, u, false);
+					Console::other_unit(cx, id, u, false);
 				}
 			}
 		}
@@ -597,7 +599,7 @@ impl MainScreen {
 		sx: i32,
 		sy: i32,
 	) -> Option<(i32, CityRef)> {
-		let (tx, ty, on_map) = MainScreen::tile_from_point(cx, id, sx, sy);
+		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return None;
 		}
@@ -617,7 +619,7 @@ impl MainScreen {
 			let y = ty;
 			let mut down = (1..=3).rev().any(|d| city_y == map.wrap_y(y + d));
 			if !down {
-				let wraps = map.wrap_flags & civ3_game::map::Map::WRAPS_Y != 0;
+				let wraps = map.wrap_flags & civ3_game::map::Civ3World::WRAPS_Y != 0;
 				down = (-3..=0).rev().any(|d| {
 					let mut v = y + d;
 					if wraps {
@@ -635,10 +637,10 @@ impl MainScreen {
 					continue;
 				}
 			}
-			// The original pushes the city again for the slot hud_icon_at
+			// The original pushes the city again for the slot clicked_on_espionage_icon
 			// does not read.
 			if found == -1 && gs.cities[at].hud_drawn != 0 {
-				found = crate::city::city_draw::hud_icon_at(gs, at, sx, sy);
+				found = crate::city::city_draw::clicked_on_espionage_icon(gs, at, sx, sy);
 			}
 			if found != -1 {
 				return Some((found, at));

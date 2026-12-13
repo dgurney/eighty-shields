@@ -4,8 +4,8 @@
 use civ3_base::FixedString;
 use civ3_base::crt::strings::same_ignoring_case;
 use civ3_base::text::cstr;
-use civ3_engine::flc::{PaletteRef, Sprite, SpriteRef};
-use civ3_engine::pcx::Surface;
+use civ3_engine::flc::{Civ3PaletteRef, Sprite, SpriteRef};
+use civ3_engine::pcx::Buffer;
 use civ3_game::scenario::Scenario;
 
 use crate::engine::form::SurfaceAt;
@@ -20,13 +20,13 @@ pub fn copy_art_line(destination: &mut FixedString<0x104>, source: &[u8]) {
 /// An art loader's surface: a surface of its frame, constructed with it
 /// and destroyed as it ends (`end`).
 pub struct Art {
-	surface: Surface,
+	surface: Buffer,
 }
 
 impl Art {
 	pub fn new(cx: &mut UiCx<'_>) -> Self {
 		Self {
-			surface: Surface::new(cx),
+			surface: Buffer::new(cx),
 		}
 	}
 
@@ -36,7 +36,7 @@ impl Art {
 	}
 
 	/// The surface itself.
-	pub fn surface(&mut self) -> &mut Surface {
+	pub fn surface(&mut self) -> &mut Buffer {
 		&mut self.surface
 	}
 
@@ -59,23 +59,23 @@ impl Art {
 	/// engine's list: the reader's result.
 	pub fn read(&mut self, cx: &mut UiCx<'_>, path: &[u8]) -> u32 {
 		self.surface
-			.read_pcx(cx, cstr::view(path), None, 0, 0x100, Surface::FROM_LIST)
+			.load_pcx(cx, cstr::view(path), None, 0, 0x100, Buffer::FROM_LIST)
 	}
 
-	/// Its colours 0xfd to 0xff made transparent.
+	/// Replace colour 0xfd with the transparent palette index, 0xff.
 	pub fn transparent(&mut self, cx: &mut UiCx<'_>) {
-		self.surface.set_transparent(cx.es, 0xfd, 0xff);
+		self.surface.change_color(cx.es, 0xfd, 0xff);
 	}
 
 	pub fn width(&self, cx: &UiCx<'_>) -> i32 {
 		self.surface
-			.jgl_surface
+			.jgl_buffer
 			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].width() as i32)
 	}
 
 	pub fn height(&self, cx: &UiCx<'_>) -> i32 {
 		self.surface
-			.jgl_surface
+			.jgl_buffer
 			.map_or(0, |jgl| cx.es.jgl_state.surfaces[jgl].height() as i32)
 	}
 
@@ -97,16 +97,16 @@ impl Art {
 
 	/// Its jgl surface released.
 	pub fn release(&mut self, cx: &mut UiCx<'_>) {
-		self.surface.release_surface(cx.es);
+		self.surface.close(cx.es);
 	}
 }
 
-/// `Sprite::from_surface` of the sprite in the engine's arena.
+/// `Sprite::extract` of the sprite in the engine's arena.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn cut_from(
 	cx: &mut UiCx<'_>,
 	sprite: SpriteRef,
-	surface: &Surface,
+	surface: &Buffer,
 	x: i32,
 	y: i32,
 	w: i32,
@@ -115,17 +115,17 @@ pub(crate) fn cut_from(
 	trim: u32,
 ) -> u32 {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-	let result = lent.from_surface(cx.es, Some(surface), x, y, w, h, flags, trim);
+	let result = lent.extract(cx.es, Some(surface), x, y, w, h, flags, trim);
 	cx.es.sprites[sprite] = lent;
 	result
 }
 
-/// `Sprite::copy_surface` of the sprite in the engine's arena.
+/// `Sprite::extract_private_palette` of the sprite in the engine's arena.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn copy_from(
 	cx: &mut UiCx<'_>,
 	sprite: SpriteRef,
-	surface: &mut Surface,
+	surface: &mut Buffer,
 	x: i32,
 	y: i32,
 	w: i32,
@@ -134,7 +134,7 @@ pub(crate) fn copy_from(
 	trim: u32,
 ) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-	lent.copy_surface(cx.es, Some(surface), x, y, w, h, flags, trim);
+	lent.extract_private_palette(cx.es, Some(surface), x, y, w, h, flags, trim);
 	cx.es.sprites[sprite] = lent;
 }
 
@@ -146,7 +146,7 @@ pub(crate) fn draw_sprite(
 	at: SurfaceAt,
 	x: u32,
 	y: u32,
-	palette: Option<PaletteRef>,
+	palette: Option<Civ3PaletteRef>,
 ) -> u32 {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
 	let result = draw_held(cx, &mut lent, at, x, y, palette);
@@ -161,15 +161,15 @@ pub(crate) fn draw_held(
 	at: SurfaceAt,
 	x: u32,
 	y: u32,
-	palette: Option<PaletteRef>,
+	palette: Option<Civ3PaletteRef>,
 ) -> u32 {
 	cx.with_surface(at, |calls, s| sprite.draw(calls, Some(s), x, y, palette))
 }
 
-/// `Sprite::release` of the sprite in the engine's arena.
+/// `Sprite::close` of the sprite in the engine's arena.
 pub(crate) fn release_sprite(cx: &mut UiCx<'_>, sprite: SpriteRef) {
 	let mut lent = std::mem::take(&mut cx.es.sprites[sprite]);
-	lent.release(cx.es);
+	lent.close(cx.es);
 	cx.es.sprites[sprite] = lent;
 }
 

@@ -7,12 +7,12 @@ use civ3_base::literals::source as literals;
 use civ3_engine::regions::WindowId;
 use civ3_game::game::clamp_int;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_game::player::Player;
+use civ3_game::player::Leader;
 use civ3_game::state::{map, scenario, units::Stack};
-use civ3_game::unit::{TileHolders, Unit, UnitRef};
+use civ3_game::unit::{DestinationInfo, Unit, UnitRef};
 
 use crate::dispatch;
-use crate::main_screen::{MainGui, MainScreen};
+use crate::main_screen::{Console, GameInterface};
 use crate::state::UiCx;
 
 fn moves_left(cx: &UiCx<'_>, u: UnitRef) -> i32 {
@@ -41,7 +41,7 @@ fn listed_unit(cx: &UiCx<'_>, id: i32) -> Option<UnitRef> {
 	units.object(id)
 }
 
-impl MainScreen {
+impl Console {
 	/// A step of `u` in `direction` (map_neighbor_index's), the screen
 	/// player asked to confirm a war, and told why it was not taken: false
 	/// for no direction, else true.
@@ -61,13 +61,13 @@ impl MainScreen {
 		if Unit::max_move_points(cx.gs, u) == 0 {
 			return true;
 		}
-		let mut holders = TileHolders::default();
-		Unit::holders_toward(cx.gs, u, direction, &mut holders);
-		let mut result = Unit::can_move_to_adjacent_tile(&mut cx.rules(), u, direction, false);
+		let mut holders = DestinationInfo::default();
+		Unit::destination_info_toward(cx.gs, u, direction, &mut holders);
+		let mut result = Unit::can_move_unit(&mut cx.rules(), u, direction, false);
 		// Result 9: entering another player's territory or units; confirm
 		// war in SP.
 		let step = if !is_multiplayer(cx.gs) && result == 9 {
-			Unit::confirm_war(&mut cx.rules(), u, holders.holder, true)
+			Unit::act_of_aggression(&mut cx.rules(), u, holders.holder, true)
 		} else {
 			result == 0 || (is_multiplayer(cx.gs) && result == 9)
 		};
@@ -75,36 +75,42 @@ impl MainScreen {
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
 			result = Unit::step_toward(&mut cx.rules(), u, direction, false, no_ask);
 			if cx.gs.units[u].x == x && cx.gs.units[u].y == y && moves_left(cx, u) > 0 {
-				let gui = cx.ui.windows.part::<MainScreen>(id).main_gui.id;
-				dispatch::refresh(cx, gui);
+				let gui = cx.ui.windows.part::<Console>(id).game_interface.id;
+				dispatch::redraw(cx, gui);
 			}
 		}
 		if cx.gs.units[u].owner == cx.ui.screen_player()
 			&& let Some(key) = step_message(result)
 		{
 			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			MainScreen::map_message(cx, id, x, y, key, 0);
+			Console::set_message(cx, id, x, y, key, 0);
 		}
 		true
 	}
 
-	/// The bombardment or precision strike (mode 0x21) a mode's click
-	/// orders at (x, y).
-	pub fn unit_action(cx: &mut UiCx<'_>, u: Option<UnitRef>, x: i32, y: i32, mode: i32) {
+	/// Console::setUnitAutoArty attacks once and queues further attacks only
+	/// if the target is still valid and the attack would not break the peace.
+	pub fn set_unit_auto_artillery(
+		cx: &mut UiCx<'_>,
+		u: Option<UnitRef>,
+		x: i32,
+		y: i32,
+		orders: i32,
+	) {
 		let Some(u) = u else {
 			return;
 		};
 		let holder = civ3_game::map::occupancy::holder_at(cx.gs, x, y, -1, true);
-		let strike = mode == 0x21;
+		let strike = orders == Unit::AUTO_PRECISION_STRIKE;
 		if strike {
-			Unit::precision_strike(&mut cx.rules(), u, x, y);
+			Unit::precision_bomb(&mut cx.rules(), u, x, y);
 		} else {
 			Unit::bombard(&mut cx.rules(), u, x, y);
 		}
 		let target = if strike {
-			Unit::check_precision_strike_target(cx.gs, u, x, y)
+			Unit::valid_precision_bombing_target(cx.gs, u, x, y)
 		} else {
-			Unit::check_bombard_target(cx.gs, u, x, y)
+			Unit::valid_artillery_target(cx.gs, u, x, y)
 		};
 		if !target {
 			return;
@@ -115,12 +121,11 @@ impl MainScreen {
 		}
 		cx.gs.units[u].bombard_y = y;
 		cx.gs.units[u].bombard_x = x;
-		Unit::set_state(&mut cx.rules(), u, if strike { 0x21 } else { mode });
+		Unit::set_orders(&mut cx.rules(), u, orders);
 	}
 
-	/// The road, railroad or colony to a tile of its landmass (modes 0x11
-	/// to 0x13).
-	pub fn unit_target(cx: &mut UiCx<'_>, u: UnitRef, x: i32, y: i32, mode: i32) {
+	/// The build destination must be on the worker's landmass.
+	pub fn set_road_or_colony_to(cx: &mut UiCx<'_>, u: UnitRef, x: i32, y: i32, orders: i32) {
 		let map = &cx.gs.scenario.map;
 		if !map.in_bounds(x, y) {
 			return;
@@ -130,41 +135,39 @@ impl MainScreen {
 		if (dy + dx) / 2 == 0 {
 			return;
 		}
-		// Road, railroad, or colony-to-tile (modes 0x11..0x13) on the same
-		// landmass.
 		let there = map::tile_at(cx.gs, x, y);
 		let here = map::tile_at(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y);
-		let landmass = i32::from(cx.gs.tiles[here].landmass());
-		if i32::from(cx.gs.tiles[there].landmass()) != landmass {
+		let landmass = i32::from(cx.gs.tiles[here].continent());
+		if i32::from(cx.gs.tiles[there].continent()) != landmass {
 			return;
 		}
-		if !(0x11..=0x13).contains(&mode) {
+		if !(Unit::ROAD_TO..=Unit::COLONY).contains(&orders) {
 			return;
 		}
-		Unit::set_state(&mut cx.rules(), u, mode);
+		Unit::set_orders(&mut cx.rules(), u, orders);
 		cx.gs.units[u].goto_x = x;
 		cx.gs.units[u].goto_y = y;
 	}
 
 	/// The debug key's new unit at (x, y): whether one was made.
 	pub fn create_unit(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
-		let s = cx.ui.windows.part::<MainScreen>(id);
+		let s = cx.ui.windows.part::<Console>(id);
 		let (player, r#type, experience) = (s.debug_player, s.debug_type, s.debug_experience);
-		let Some(u) = Player::spawn_unit(&mut cx.rules(), player, r#type, x, y, -1, -1, 0, 0, -1)
+		let Some(u) = Leader::spawn_unit(&mut cx.rules(), player, r#type, x, y, -1, -1, 0, 0, -1)
 		else {
 			return false;
 		};
 		cx.gs.units[u].experience = experience;
-		MainScreen::draw_tile(cx, id, x, y);
-		if cx.gs.units[u].owner == cx.ui.windows.part::<MainScreen>(id).screen_player {
-			MainScreen::select_unit(cx, id, Some(u), 0);
+		Console::draw_tile(cx, id, x, y);
+		if cx.gs.units[u].owner == cx.ui.windows.part::<Console>(id).screen_player {
+			Console::set_active_unit(cx, id, Some(u), 0);
 		}
 		// Activate inactive player: tested by player ID bit, set by index
 		// and race bits.
-		let index = cx.ui.windows.part::<MainScreen>(id).debug_player;
+		let index = cx.ui.windows.part::<Console>(id).debug_player;
 		let player_id = cx.gs.players[index as usize].id as u32;
-		if cx.gs.game.player_bits & (1u32 << (player_id & 31)) == 0 {
-			cx.gs.game.player_bits |= 1u32 << ((index as u32) & 31);
+		if cx.gs.game.active_players & (1u32 << (player_id & 31)) == 0 {
+			cx.gs.game.active_players |= 1u32 << ((index as u32) & 31);
 			let race = cx.gs.players[index as usize].race;
 			cx.gs.set_civ_in_play(race, true);
 		}
@@ -177,16 +180,16 @@ impl MainScreen {
 		let mut next = 0i32;
 		let (ox, oy) = (cx.gs.units[u].x, cx.gs.units[u].y);
 		let unit_class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
-		Unit::set_escortee(&mut cx.rules(), u, -1);
+		Unit::set_protected_unit(&mut cx.rules(), u, -1);
 		let mut previous = cx.gs.units[u].id;
 		let direction = cx.gs.scenario.map.neighbor_index(ox, oy, x, y, 9);
-		let screen = cx.ui.main_screen.id;
+		let screen = cx.ui.console.id;
 		if direction == -1 {
-			Unit::set_state(&mut cx.rules(), u, 0x10);
+			Unit::set_orders(&mut cx.rules(), u, Unit::GO_TO);
 			cx.gs.units[u].goto_x = x;
 			cx.gs.units[u].goto_y = y;
 		} else {
-			MainScreen::move_unit(cx, screen, Some(u), direction, true);
+			Console::move_unit(cx, screen, Some(u), direction, true);
 		}
 		if cx.gs.scenario.map.in_bounds(ox, oy) {
 			let tile = map::tile_at(cx.gs, ox, oy);
@@ -198,23 +201,23 @@ impl MainScreen {
 					&& scenario::unit_type(cx.gs, cx.gs.units[v].r#type).unit_class == unit_class
 					&& cx.gs.units[v].container == -1
 					&& !(like != 0 && cx.gs.units[v].r#type != cx.gs.units[u].r#type)
-					&& cx.gs.units[v].state == 0
+					&& cx.gs.units[v].orders == 0
 					&& cx.gs.units[v].x == ox
 					&& cx.gs.units[v].y == oy
 				{
 					if direction == -1 {
-						cx.gs.units[v].group_move = 1;
-						Unit::release_escorters(&mut cx.rules(), v);
+						cx.gs.units[v].stack_move = 1;
+						Unit::clear_protection(&mut cx.rules(), v);
 						let previous_unit = cx
 							.gs
 							.unit_list
 							.object(previous)
 							.expect("the group's previous unit");
-						Unit::release_escorters(&mut cx.rules(), previous_unit);
+						Unit::clear_protection(&mut cx.rules(), previous_unit);
 						let listed = listed_unit(cx, unit_id).expect("the stack's unit");
-						Unit::set_escortee(&mut cx.rules(), listed, previous);
+						Unit::set_protected_unit(&mut cx.rules(), listed, previous);
 					} else {
-						MainScreen::move_unit(cx, screen, Some(v), direction, true);
+						Console::move_unit(cx, screen, Some(v), direction, true);
 					}
 					previous = unit_id;
 				}
@@ -222,11 +225,11 @@ impl MainScreen {
 			}
 		}
 		if direction == -1 {
-			cx.gs.units[u].group_move = 1;
-			Unit::take_turn(&mut cx.rules(), u);
+			cx.gs.units[u].stack_move = 1;
+			Unit::ai_take_turn(&mut cx.rules(), u);
 		}
-		let gui = cx.ui.windows.part::<MainScreen>(id).main_gui.id;
-		MainGui::reset_group_buttons(cx, gui);
+		let gui = cx.ui.windows.part::<Console>(id).game_interface.id;
+		GameInterface::deactivate_stack_buttons(cx, gui);
 	}
 
 	/// The group's air units' rebase toward (x, y), with the units of its
@@ -241,28 +244,28 @@ impl MainScreen {
 				// The original asks the unit before it checks it is one; a
 				// listed id names a unit.
 				let v = cx.gs.unit_list.object(unit_id).expect("the stack's unit");
-				let eligible = Unit::check_rebase_target(cx.gs, v, x, y)
+				let eligible = Unit::valid_rebase_target(cx.gs, v, x, y)
 					&& moves_left(cx, v) > 0
 					&& scenario::unit_type(cx.gs, cx.gs.units[v].r#type).unit_class
 						== scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class
 					&& Unit::containing_army(cx.gs, v).is_none()
 					&& !(like != 0 && cx.gs.units[v].r#type != cx.gs.units[u].r#type)
-					&& cx.gs.units[v].state == 0;
+					&& cx.gs.units[v].orders == 0;
 				if eligible {
 					Unit::rebase(&mut cx.rules(), v, x, y);
 				}
 				unit_id = Stack { next: &mut next }.after(cx.gs);
 			}
 		}
-		let gui = cx.ui.windows.part::<MainScreen>(id).main_gui.id;
-		MainGui::reset_group_buttons(cx, gui);
+		let gui = cx.ui.windows.part::<Console>(id).game_interface.id;
+		GameInterface::deactivate_stack_buttons(cx, gui);
 	}
 
 	/// The map redrawn where the tiles shown (wrapped where the map wraps)
 	/// hold (x, y).
 	pub fn draw_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let map = &cx.gs.scenario.map;
-		let s = cx.ui.windows.part::<MainScreen>(id);
+		let s = cx.ui.windows.part::<Console>(id);
 		let left = map.wrap_x(s.screen_tile_left);
 		let right = map.wrap_x(s.screen_tile_right);
 		let top = map.wrap_y(s.screen_tile_top);
@@ -287,16 +290,16 @@ impl MainScreen {
 		if !cx
 			.ui
 			.windows
-			.part::<MainScreen>(id)
+			.part::<Console>(id)
 			.tile_on_screen(cx.gs, x, y, 0, 0)
 		{
 			return;
 		}
 		let tile = map::tile_at(cx.gs, x, y);
-		let screen_player = cx.ui.windows.part::<MainScreen>(id).screen_player;
+		let screen_player = cx.ui.windows.part::<Console>(id).screen_player;
 		let seer = cx.gs.players[screen_player as usize].id as u32;
 		if cx.gs.tiles[tile].explored & (1u32 << (seer & 31)) != 0 {
-			MainScreen::draw_tile(cx, id, x, y);
+			Console::draw_tile(cx, id, x, y);
 		}
 	}
 }

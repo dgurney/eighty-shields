@@ -12,31 +12,33 @@ use civ3_base::diagnostics::vtable_purecall_trap;
 use civ3_base::vtable;
 
 use crate::city::{
-	BitmapAt, Citizen, CitizenRef, City, CityBuildings, CityBuildingsOf, CityCtpg, CityCtpgOf,
-	CityPopulation, CityPopulationOf, CityRef,
+	BitmapAt, BuildingInfo, BuildingInfoOf, Citizen, CitizenRef, City, CityPlague, CityPlagueOf,
+	CityRef, PopulationData, PopulationDataOf,
 };
 use crate::engine::dataio::{DataIO, DataIOBase, Transfer, delete_object};
-use crate::game::{Date, DateAt, Game, Plague, TheGame, ThePlague};
-use crate::hall_of_fame::{CampaignEntryAt, TheCampaignRecord};
+use crate::game::{DateAt, Game, GameDate, PlagueInfo, TheGame, ThePlagueInfo};
+use crate::hall_of_fame::{GameRecordAt, TheCampaignRecord};
 use crate::map::tile::{tile_read, tile_record_size, tile_write};
-use crate::map::{Continent, ContinentRef, Map, TheMap, Tile, TileRef};
-use crate::net::mp_object::{MpObject, TheMpObject};
+use crate::map::{Civ3World, Continent, ContinentRef, TheMap, Tile, TileRef};
+use crate::net::civ3_peer::{Civ3Peer, TheCiv3Peer};
 use crate::net::net_queue::{NetQueue, TheNetQueue};
 use crate::palace::PalaceAt;
-use crate::player::{CultureOf, Espionage, EspionageOf, Player, PlayerAt};
-use crate::replay::{Replay, ReplayEntry, ReplayEntryRef, ReplayTurn, ReplayTurnRef, TheReplay};
+use crate::player::{CultureOf, Espionage, EspionageOf, Leader, PlayerAt};
+use crate::replay::{
+	ReplayEvent, ReplayEventRef, ReplaySystem, ReplayTurn, ReplayTurnRef, TheReplay,
+};
 use crate::scenario::{Scenario, TheScenario};
-use crate::score::{History, TheHistory};
+use crate::score::{Histograph, TheHistory};
 use crate::state::{Cx, GameState};
 use crate::tile::{AIRBASE_BLOCK, MAP_BUILDING_BLOCK, MapBuildingRef};
 use crate::tutorial::TheTutorial;
 use crate::ui::screens::screen_statics::tutorial_delete;
-use crate::unit::{Unit, UnitEscorters, UnitEscortersOf, UnitRef};
+use crate::unit::{IdList, ProtectorIdsOf, Unit, UnitRef};
 
 impl Espionage {
-	/// espionage_base_vtable's slot 0x14, pure in the base; the diplomat's and
+	/// espionage_vtable's slot 0x14, pure in the base; the diplomat's and
 	/// the spy's classes give it.
-	pub fn can_run_mission(gs: &GameState, player: i32, slot: i32) -> u8 {
+	pub fn is_available(gs: &GameState, player: i32, slot: i32) -> u8 {
 		let p = &gs.players[player as usize];
 		let record = if slot == 0 {
 			&p.diplomat_espionage
@@ -44,12 +46,16 @@ impl Espionage {
 			&p.spy_espionage
 		};
 		let table = record.io.vtable;
-		let can = if table == vtable!(ESPIONAGE_VTABLE_1) {
-			Espionage::diplomat_can_run_mission(gs, player, slot)
-		} else if table == vtable!(ESPIONAGE_VTABLE_2) {
-			Espionage::spy_can_run_mission(gs, player, slot)
+		let can = if table == vtable!(DIPLOMAT_VTABLE) {
+			Espionage::diplomat_is_available(gs, player, slot)
+		} else if table == vtable!(SPY_VTABLE) {
+			Espionage::spy_is_available(gs, player, slot)
 		} else {
-			vtable_purecall_trap("espionage_base_vtable", 0x14, "_purecall")
+			vtable_purecall_trap(
+				"espionage_vtable",
+				Espionage::IS_AVAILABLE_SLOT,
+				"_purecall",
+			)
 		};
 		u8::from(can)
 	}
@@ -79,8 +85,8 @@ impl DataIO for CityRef {
 	}
 }
 
-/// A city's buildings' record (city_buildings_vtable).
-impl DataIO for CityBuildingsOf {
+/// A city's buildings' record (building_info_vtable).
+impl DataIO for BuildingInfoOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.cities[self.0].buildings.io
 	}
@@ -88,18 +94,18 @@ impl DataIO for CityBuildingsOf {
 		cx.gs.cities[self.0].buildings.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		CityBuildings::write(cx, self.0, bytes)
+		BuildingInfo::write(cx, self.0, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		CityBuildings::read(cx, self.0, bytes)
+		BuildingInfo::read(cx, self.0, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		CityBuildings::record_size(cx.gs, self.0)
+		BuildingInfo::record_size(cx.gs, self.0)
 	}
 }
 
-/// A city's POPD record (city_population_vtable).
-impl DataIO for CityPopulationOf {
+/// A city's POPD record (population_data_vtable).
+impl DataIO for PopulationDataOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.cities[self.0].population.io
 	}
@@ -107,13 +113,13 @@ impl DataIO for CityPopulationOf {
 		cx.gs.cities[self.0].population.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		CityPopulation::write(cx.gs, self.0, bytes)
+		PopulationData::write(cx.gs, self.0, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		CityPopulation::read(cx.gs, self.0, bytes)
+		PopulationData::read(cx.gs, self.0, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		CityPopulation::record_size(cx.gs, self.0)
+		PopulationData::record_size(cx.gs, self.0)
 	}
 }
 
@@ -134,22 +140,22 @@ impl DataIO for BitmapAt {
 	}
 }
 
-/// A city's CTPG record (city_ctpg_vtable).
-impl DataIO for CityCtpgOf {
+/// A city's CTPG record (city_plague_vtable).
+impl DataIO for CityPlagueOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
-		&mut cx.gs.cities[self.0].ctpg.io
+		&mut cx.gs.cities[self.0].plague.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
 		delete_object(self, cx)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		CityCtpg::write(cx.gs, self.0, bytes)
+		CityPlague::write(cx.gs, self.0, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		CityCtpg::read(cx.gs, self.0, bytes)
+		CityPlague::read(cx.gs, self.0, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		CityCtpg::record_size(cx.gs, self.0)
+		CityPlague::record_size(cx.gs, self.0)
 	}
 }
 
@@ -167,7 +173,7 @@ impl DataIO for CitizenRef {
 	}
 }
 
-/// A date's DATE record (date_vtable).
+/// A date's DATE record (game_date_vtable).
 impl DataIO for DateAt {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		match *self {
@@ -181,13 +187,13 @@ impl DataIO for DateAt {
 		delete_object(self, cx)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		Date::write(cx.gs, *self, bytes)
+		GameDate::write(cx.gs, *self, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		Date::read(cx.gs, *self, bytes)
+		GameDate::read(cx.gs, *self, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		Date::record_size(cx.gs, *self)
+		GameDate::record_size(cx.gs, *self)
 	}
 }
 
@@ -216,8 +222,8 @@ impl DataIO for TheGame {
 	}
 }
 
-/// The game's plague's PLGI record (plague_vtable).
-impl DataIO for ThePlague {
+/// The game's plague's PLGI record (plague_info_vtable).
+impl DataIO for ThePlagueInfo {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.game.plague.io
 	}
@@ -225,17 +231,17 @@ impl DataIO for ThePlague {
 		cx.gs.game.plague.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		Plague::write(cx, bytes)
+		PlagueInfo::write(cx, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		Plague::read(cx, bytes)
+		PlagueInfo::read(cx, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		Plague::record_size(cx.gs)
+		PlagueInfo::record_size(cx.gs)
 	}
 }
 
-/// The history's HIST record (history_vtable).
+/// The history's HIST record (histograph_vtable).
 impl DataIO for TheHistory {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.history.io
@@ -244,29 +250,29 @@ impl DataIO for TheHistory {
 		cx.gs.history.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		History::write(cx.gs, bytes)
+		Histograph::write(cx.gs, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		History::read(cx.gs, bytes)
+		Histograph::read(cx.gs, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		History::record_size(cx.gs)
+		Histograph::record_size(cx.gs)
 	}
 }
 
-/// The multiplayer object's PEER record (mp_object_vtable): the base's
-/// write of its one block. Its read is MpObject::read_file, which the
+/// The multiplayer object's PEER record (civ3_peer_vtable): the base's
+/// write of its one block. Its read is Civ3Peer::read_file, which the
 /// original's slot hands the record's bytes as its FILE*: they are the
 /// bytes the base's read reads.
-impl DataIO for TheMpObject {
+impl DataIO for TheCiv3Peer {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
-		&mut cx.gs.mp_object.io
+		&mut cx.gs.mp_peer.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
-		cx.gs.mp_object.destruct()
+		cx.gs.mp_peer.destruct()
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		MpObject::read_file(cx, bytes) as u32
+		Civ3Peer::read_file(cx, bytes) as u32
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
 		self.io(cx).block_record_size()
@@ -276,19 +282,19 @@ impl DataIO for TheMpObject {
 /// The multiplayer object's queue's NETQ record (net_queue_vtable).
 impl DataIO for TheNetQueue {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
-		&mut cx.gs.mp_object.queue.io
+		&mut cx.gs.mp_peer.queue.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
-		cx.gs.mp_object.queue.delete_queue()
+		cx.gs.mp_peer.queue.delete_queue()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		NetQueue::write(cx.gs, bytes)
+		NetQueue::write_data(cx.gs, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		cx.gs.mp_object.queue.read_bytes(bytes)
+		cx.gs.mp_peer.queue.read_data(bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		NetQueue::record_size(cx.gs)
+		NetQueue::total_data_size(cx.gs)
 	}
 }
 
@@ -306,7 +312,7 @@ impl DataIO for PalaceAt {
 	}
 }
 
-/// A player's LEAD record (player_vtable, and player_base_vtable while
+/// A player's LEAD record (leader_vtable, and leader_base_vtable while
 /// only the base is made): the base's write, read and size, each class's
 /// slot 0.
 impl DataIO for PlayerAt {
@@ -314,20 +320,20 @@ impl DataIO for PlayerAt {
 		&mut cx.gs.players[self.0 as usize].io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
-		if self.dataio_class(cx) == vtable!(PLAYER_VTABLE) {
+		if self.dataio_class(cx) == vtable!(LEADER_VTABLE) {
 			cx.gs.players[self.0 as usize].delete_this()
 		} else {
 			cx.gs.players[self.0 as usize].delete_this_base()
 		}
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		Player::write(cx, self.0, bytes)
+		Leader::write(cx, self.0, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		Player::read(cx, self.0, bytes)
+		Leader::read(cx, self.0, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		Player::record_size(cx, self.0)
+		Leader::record_size(cx, self.0)
 	}
 }
 
@@ -345,8 +351,8 @@ impl DataIO for CultureOf {
 	}
 }
 
-/// A player's ESPN records (espionage_base_vtable; the diplomat's
-/// espionage_vtable_1 and the spy's espionage_vtable_2 add only their slot
+/// A player's ESPN records (espionage_vtable; the diplomat's
+/// diplomat_vtable and the spy's spy_vtable add only their slot
 /// 0x14): the base's write and read of their one block.
 impl DataIO for EspionageOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
@@ -364,7 +370,7 @@ impl DataIO for EspionageOf {
 	}
 }
 
-/// The tutorial's TUTR record (tutorial_vtable): the base's write and read
+/// The tutorial's TUTR record (civ3_tutorial_vtable): the base's write and read
 /// of its one block.
 impl DataIO for TheTutorial {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
@@ -402,22 +408,22 @@ impl DataIO for UnitRef {
 	}
 }
 
-/// A unit's IDLS record (unit_escorters_vtable).
-impl DataIO for UnitEscortersOf {
+/// A unit's IDLS record (id_list_vtable).
+impl DataIO for ProtectorIdsOf {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
-		&mut cx.gs.units[self.0].escorters.io
+		&mut cx.gs.units[self.0].protectors.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
-		cx.gs.units[self.0].escorters.delete_this()
+		cx.gs.units[self.0].protectors.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		UnitEscorters::write(cx.gs, self.0, bytes)
+		IdList::write(cx.gs, self.0, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		UnitEscorters::read(cx.gs, self.0, bytes)
+		IdList::read(cx.gs, self.0, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		UnitEscorters::record_size(cx.gs, self.0)
+		IdList::record_size(cx.gs, self.0)
 	}
 }
 
@@ -518,16 +524,16 @@ impl DataIO for TheMap {
 		&mut cx.gs.scenario.map.world_record
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
-		Map::world_delete_this(cx)
+		Civ3World::world_delete_this(cx)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		Map::world_write(cx, bytes)
+		Civ3World::write_data(cx, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		Map::world_read(cx, bytes)
+		Civ3World::read_data(cx, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		Map::world_record_size(cx)
+		Civ3World::total_data_size(cx)
 	}
 }
 
@@ -546,33 +552,33 @@ impl DataIO for TheScenario {
 		}
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		Scenario::write(cx, bytes)
+		Scenario::write_data(cx, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		Scenario::read(cx, bytes)
+		Scenario::read_data(cx, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		Scenario::record_size(cx)
+		Scenario::total_data_size(cx)
 	}
 }
 
-/// The replay's RPLS record (replay_vtable): its turns' records after its
+/// The replay's RPLS record (replay_system_vtable): its turns' records after its
 /// own.
 impl DataIO for TheReplay {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.replay.io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, _free: bool) {
-		Replay::delete_this(cx.gs)
+		ReplaySystem::delete_this(cx.gs)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		Replay::write(cx.gs, bytes)
+		ReplaySystem::write_data(cx.gs, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		Replay::read(cx.gs, bytes)
+		ReplaySystem::read_data(cx.gs, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		Replay::record_size(cx.gs)
+		ReplaySystem::total_data_size(cx.gs)
 	}
 }
 
@@ -586,32 +592,32 @@ impl DataIO for ReplayTurnRef {
 		ReplayTurn::delete_this(cx.gs, *self, free)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		ReplayTurn::write(cx.gs, *self, bytes)
+		ReplayTurn::write_data(cx.gs, *self, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		ReplayTurn::read(cx.gs, *self, bytes)
+		ReplayTurn::read_data(cx.gs, *self, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		ReplayTurn::record_size(cx.gs, *self)
+		ReplayTurn::total_data_size(cx.gs, *self)
 	}
 }
 
-/// An entry's RPLE record (replay_entry_vtable): its fields and its text.
-impl DataIO for ReplayEntryRef {
+/// An entry's RPLE record (replay_event_vtable): its fields and its text.
+impl DataIO for ReplayEventRef {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.replay_entries[*self].io
 	}
 	fn delete_this(&mut self, cx: &mut Cx<'_>, free: bool) {
-		ReplayEntry::delete_this(cx.gs, *self, free)
+		ReplayEvent::delete_this(cx.gs, *self, free)
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		ReplayEntry::write(cx.gs, *self, bytes)
+		ReplayEvent::write_data(cx.gs, *self, bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		ReplayEntry::read(cx.gs, *self, bytes)
+		ReplayEvent::read_data(cx.gs, *self, bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		ReplayEntry::record_size(cx.gs, *self)
+		ReplayEvent::total_data_size(cx.gs, *self)
 	}
 }
 
@@ -625,18 +631,18 @@ impl DataIO for TheCampaignRecord {
 		cx.gs.campaign_record.delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		cx.gs.campaign_record.write(bytes)
+		cx.gs.campaign_record.write_data(bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		cx.gs.campaign_record.read(bytes)
+		cx.gs.campaign_record.read_data(bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		cx.gs.campaign_record.record_size()
+		cx.gs.campaign_record.total_data_size()
 	}
 }
 
-/// A campaign's GMRC records (campaign_entry_vtable): its three blocks.
-impl DataIO for CampaignEntryAt {
+/// A campaign's GMRC records (game_record_vtable): its three blocks.
+impl DataIO for GameRecordAt {
 	fn io<'a>(&'a mut self, cx: &'a mut Cx<'_>) -> &'a mut DataIOBase {
 		&mut cx.gs.campaign_record.entries.first[self.0].io
 	}
@@ -644,12 +650,12 @@ impl DataIO for CampaignEntryAt {
 		cx.gs.campaign_record.entries.first[self.0].delete_this()
 	}
 	fn write(&mut self, cx: &mut Cx<'_>, bytes: &mut [u8]) -> u32 {
-		cx.gs.campaign_record.entries.first[self.0].write(bytes)
+		cx.gs.campaign_record.entries.first[self.0].write_data(bytes)
 	}
 	fn read(&mut self, cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		cx.gs.campaign_record.entries.first[self.0].read(bytes)
+		cx.gs.campaign_record.entries.first[self.0].read_data(bytes)
 	}
 	fn record_size(&mut self, cx: &mut Cx<'_>) -> u32 {
-		cx.gs.campaign_record.entries.first[self.0].record_size()
+		cx.gs.campaign_record.entries.first[self.0].total_data_size()
 	}
 }

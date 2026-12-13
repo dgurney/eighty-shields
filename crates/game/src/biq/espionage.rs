@@ -8,7 +8,7 @@ use crate::biq::reader::RecordReader;
 use crate::biq::writer::RecordWriter;
 
 #[derive(Fields, Clone, Default, PartialEq)]
-pub struct Espionage {
+pub struct EspionageMission {
 	/// 0x00, of the record's length, the bytes not read
 	pub unread: u32,
 	/// 0x04, the prompt: "Choose the civilization for your embassy"
@@ -23,7 +23,7 @@ pub struct Espionage {
 	pub base_cost: i32,
 }
 
-impl Espionage {
+impl EspionageMission {
 	pub const TAG: u32 = fourcc(b"ESPN");
 
 	/// The count the loader expects, which it only reports an error for,
@@ -61,7 +61,7 @@ mod tests {
 
 	#[test]
 	fn layout() {
-		crate::engine::check_layout::<Espionage>(
+		crate::engine::check_layout::<EspionageMission>(
 			0xec,
 			&[
 				("unread", 0x00),

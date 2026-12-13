@@ -12,7 +12,7 @@ use civ3_base::crt::streams::{fclose, fopen, fread, fseek, ftell, fwrite};
 use civ3_base::raw::store;
 use civ3_base::text::cstr;
 use civ3_engine::files::MappedFile;
-use civ3_engine::pcx::Surface;
+use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
 use civ3_engine::ui::name_list::NameList;
 use civ3_game::biq::saved_scenario::remove_temp_files;
@@ -27,11 +27,11 @@ use civ3_game::save::save::{load_game, save_game, save_game_dialog, save_present
 use civ3_game::save::{SaveHeader, TempFile};
 use civ3_game::scenario::{BiqVersion, Scenario};
 use civ3_game::state::{Cx, scenario};
-use civ3_ui::engine::file_dialog::FileDialog;
-use civ3_ui::engine::form::Form;
+use civ3_ui::engine::file_dialog::FileBox;
+use civ3_ui::engine::form::GraphicWindow;
 use civ3_ui::hall_of_fame_screen::{HallOfFame, HighScore, HighScoreList};
 use civ3_ui::list_box::ListBoxBase;
-use civ3_ui::main_screen::MainScreen;
+use civ3_ui::main_screen::Console;
 use civ3_ui::scenario_list::ScenarioScreen;
 use civ3_ui::screens::hall_of_fame_screen::ListAt;
 use civ3_ui::state::InterfaceState;
@@ -125,8 +125,8 @@ fn text(bytes: &[u8]) -> String {
 }
 
 fn screen_player(h: &Harness) -> i32 {
-	let main = h.ui.main_screen.id;
-	h.ui.windows.part::<MainScreen>(main).screen_player
+	let main = h.ui.console.id;
+	h.ui.windows.part::<Console>(main).screen_player
 }
 
 // ------------------------------------------------------------ conquests.ini
@@ -712,18 +712,18 @@ fn test_save_headers(h: &mut Harness) {
 fn test_save_play_time(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let path: &[u8] = br"Saves\RuleTest\rule-play-time.SAV";
-	let before = h.gs.game.play_time;
+	let before = h.gs.game.elapsed_time_ms;
 	let first = save_game(&mut h.cx(), path, false, None);
-	let after_first = h.gs.game.play_time;
+	let after_first = h.gs.game.elapsed_time_ms;
 	// The tick count of the last save ahead of the clock, as after a save
 	// on a machine whose clock has wrapped round since.
-	h.gs.game.ticks_at_save = 0xffff_ffff;
+	h.gs.game.elapsed_time_start_ms = 0xffff_ffff;
 	let second = save_game(&mut h.cx(), path, false, None);
-	let after_second = h.gs.game.play_time;
+	let after_second = h.gs.game.elapsed_time_ms;
 	// The second save adds the ticks from 0xffffffff to its own stamp,
 	// which is wherever the clock is after the cases before: what it adds
 	// beyond the stamp is what the rule decides.
-	let stamp = h.gs.game.ticks_at_save;
+	let stamp = h.gs.game.elapsed_time_start_ms;
 	let written = read_file(path);
 	remove_file(path);
 	h.check_in(
@@ -762,7 +762,7 @@ fn test_high_scores(h: &mut Harness) {
 	HallOfFame::construct(&mut h.ui_cx(), hall);
 	scores_write(&mut h.cx(), 3, 1);
 	let written = read_file(path);
-	HallOfFame::read_scores(&mut h.ui_cx(), hall);
+	HallOfFame::read_and_sort_scores(&mut h.ui_cx(), hall);
 	let mut names = String::new();
 	let mut n = 0;
 	let mut e = h.ui.windows.part::<HallOfFame>(hall).scores.first;
@@ -798,7 +798,7 @@ fn test_high_scores(h: &mut Harness) {
 	let mut body = vec![b'A'; 300];
 	body.extend_from_slice(b" 2 1200 3 1 1\r\n");
 	h.require(write_file(path, &body), "The high scores can be written");
-	HallOfFame::read_scores(&mut h.ui_cx(), hall);
+	HallOfFame::read_and_sort_scores(&mut h.ui_cx(), hall);
 	let first = h.ui.windows.part::<HallOfFame>(hall).scores.first.unwrap();
 	let s = &h.ui.high_scores[first];
 	let r = Record::new()
@@ -814,7 +814,7 @@ fn test_high_scores(h: &mut Harness) {
 	body.extend_from_slice(&[b'A'; 256]);
 	body.extend_from_slice(b" 1 1200 3 1 1\r\n");
 	h.require(write_file(path, &body), "The high scores can be written");
-	HallOfFame::read_scores(&mut h.ui_cx(), hall);
+	HallOfFame::read_and_sort_scores(&mut h.ui_cx(), hall);
 	HighScoreList::sort(&mut h.ui_cx(), hall, ListAt::Scores, 1, 0);
 	let sorted_first = h.ui.windows.part::<HallOfFame>(hall).scores.first.unwrap();
 	let sorted_second = h.ui.high_scores[sorted_first].next.unwrap();
@@ -860,7 +860,7 @@ fn test_file_dialogs(h: &mut Harness) {
 	// asked for the chosen file's name (the argument 1): a new file to save
 	// to, and a scenario of the install to open.
 	let choose = |h: &mut Harness, function: &str, address: &str, save: bool, path: &[u8]| {
-		let mut dialog = FileDialog::new();
+		let mut dialog = FileBox::new();
 		dialog.set_title(Some(b"Rule Start.SAV"));
 		dialog.set_extension(Some(b"SAV"));
 		dialog.add_filter(Some(b"*.SAV"), Some(b"Save Files"));
@@ -961,7 +961,7 @@ fn test_campaign_record(h: &mut Harness) {
 		h.require(write_file(copy, b"BICQ"), "The copy can be written");
 	}
 	remove_file(file);
-	CampaignRecord::reload(&mut h.cx());
+	CampaignRecord::load(&mut h.cx());
 	let made = read_file(file);
 	let r = Record::new()
 		.add("entries", campaign_entries(&h.gs.campaign_record))
@@ -973,7 +973,7 @@ fn test_campaign_record(h: &mut Harness) {
 		"eleven_campaign_files",
 		r,
 	);
-	CampaignRecord::reload(&mut h.cx());
+	CampaignRecord::load(&mut h.cx());
 	let r = Record::new().add("entries", campaign_entries(&h.gs.campaign_record));
 	h.check_in("campaign_record_reload", "0x004a9560", "from_its_file", r);
 	// An entry whose text fields hold no NULs: each read runs across the
@@ -986,7 +986,7 @@ fn test_campaign_record(h: &mut Harness) {
 	let name_into_campaign = e.name_text().len() as i32;
 	e.campaign = 0x3131_3131;
 	e.score = 0x3232_3232;
-	e.unknown_12c = 0x3333_3333;
+	e.reserved = 0x3333_3333;
 	e.civilization = 0x3434_3434;
 	e.difficulty = 0x3535_3535;
 	e.victory = 0x3636_3636;
@@ -994,19 +994,19 @@ fn test_campaign_record(h: &mut Harness) {
 	let name_to_end = e.name_text().len() as i32;
 	let civ_to_end = e.civilization_name_text().len() as i32;
 	let diff_to_end = e.difficulty_name_text().len() as i32;
-	// Round-trip through the record file and run CampaignRecord::add
+	// Round-trip through the record file and run CampaignRecord::add_better_record
 	// against it.
 	let saved_name = h.gs.campaign_record.entry(1).name.view().to_vec();
 	{
 		// A frame's zero-filled mapped file, which no constructor set up.
 		let mut mapped = MappedFile::default();
-		let bytes = h.gs.campaign_record.record_size();
+		let bytes = h.gs.campaign_record.total_data_size();
 		if let Some(view) = mapped.create(file, bytes) {
-			h.gs.campaign_record.write(view);
+			h.gs.campaign_record.write_data(view);
 		}
 		mapped.close();
 	}
-	let added = CampaignRecord::add(&mut h.cx(), 1, &saved_name, 1, 500, 1, 0, 1);
+	let added = CampaignRecord::add_better_record(&mut h.cx(), 1, &saved_name, 1, 500, 1, 0, 1);
 	h.check_in(
 		"campaign_record_add",
 		"0x004a97a0",
@@ -1040,7 +1040,7 @@ fn test_find_folder(h: &mut Harness) {
 		exists(br"Scenarios\Cheaper Upgrades.biq"),
 		"The install has the scenario",
 	);
-	Scenario::find_folder(
+	Scenario::find_scenario_folder(
 		&mut h.cx(),
 		br"C:\Civ3\Conquests\Moved\Cheaper Upgrades.biq",
 	);
@@ -1153,8 +1153,8 @@ fn test_version_read(h: &mut Harness) {
 			"0x005e8180",
 			format!("length_{length}"),
 			Record::new()
-				.add("unknown_4", v.unknown_4)
-				.add("unknown_8", v.unknown_8)
+				.add("unused_word", v.unused_word)
+				.add("reserved", v.reserved)
 				.add("major", v.major)
 				.add("minor", v.minor)
 				.add("unread", v.unread),
@@ -1210,8 +1210,8 @@ impl KeptScenario {
 		let s = &mut h.gs.scenario;
 		let v = &mut s.version;
 		v.unread = self.version.unread;
-		v.unknown_4 = self.version.unknown_4;
-		v.unknown_8 = self.version.unknown_8;
+		v.unused_word = self.version.unused_word;
+		v.reserved = self.version.reserved;
 		v.major = self.version.major;
 		v.minor = self.version.minor;
 		v.title.assign_padded(self.version.title.view());
@@ -1240,7 +1240,7 @@ fn test_load_file(h: &mut Harness) {
 			bytes.extend_from_slice(section);
 		}
 		h.require(write_file(path, &bytes), "The scenario file can be written");
-		Scenario::load_file(&mut h.cx(), path, &[word0, word1, 0, 0, 0])
+		Scenario::load(&mut h.cx(), path, &[word0, word1, 0, 0, 0])
 	};
 	for major in [12u32, 13] {
 		let r = load(h, &[version_section(major, 8, b"Rule Version")], 0, 0);
@@ -1376,9 +1376,9 @@ fn test_scenario_lists(h: &mut Harness) {
 	let (sw, sh) = (h.gs.scenario.screen_width, h.gs.scenario.screen_height);
 	{
 		let screen = scenario_screen(h, 1);
-		ScenarioScreen::load_labels(&mut h.ui_cx(), screen);
+		ScenarioScreen::load_text(&mut h.ui_cx(), screen);
 		ScenarioScreen::load_art(&mut h.ui_cx());
-		ScenarioScreen::fill_list(&mut h.ui_cx(), screen);
+		ScenarioScreen::load_scenarios(&mut h.ui_cx(), screen);
 		// The second list's files of the player, and how many it has.
 		let bix = list_names(h, |ui| &mut ui.scenario_list_bix);
 		let mut players = String::new();
@@ -1396,7 +1396,7 @@ fn test_scenario_lists(h: &mut Harness) {
 			.add("bix_count", h.ui.scenario_list_bix.list.count)
 			.add("bix_players", players);
 		h.check_in("scenario_lists_fill", "0x0059dd50", "players_files", lists);
-		Form::create(
+		GraphicWindow::init(
 			&mut h.ui_cx(),
 			screen,
 			0,
@@ -1409,8 +1409,8 @@ fn test_scenario_lists(h: &mut Harness) {
 			None,
 			None,
 		);
-		ScenarioScreen::make_buttons(&mut h.ui_cx(), screen);
-		ScenarioScreen::show_screen(&mut h.ui_cx(), screen);
+		ScenarioScreen::init_buttons(&mut h.ui_cx(), screen);
+		ScenarioScreen::init_list(&mut h.ui_cx(), screen);
 		let r = screen_list(h, screen);
 		h.check_in(
 			"scenario_screen_list",
@@ -1418,16 +1418,16 @@ fn test_scenario_lists(h: &mut Harness) {
 			"latest_in_other_case",
 			r,
 		);
-		ScenarioScreen::end_screen(&mut h.ui_cx(), screen);
+		ScenarioScreen::close(&mut h.ui_cx(), screen);
 		end_scenario_screen(h, screen);
 	}
 	// The screen shown with the lists the destructor emptied, as a folder
 	// without scenario files leaves them: no row to select.
 	{
 		let screen = scenario_screen(h, 0);
-		ScenarioScreen::load_labels(&mut h.ui_cx(), screen);
+		ScenarioScreen::load_text(&mut h.ui_cx(), screen);
 		ScenarioScreen::load_art(&mut h.ui_cx());
-		Form::create(
+		GraphicWindow::init(
 			&mut h.ui_cx(),
 			screen,
 			0,
@@ -1440,11 +1440,11 @@ fn test_scenario_lists(h: &mut Harness) {
 			None,
 			None,
 		);
-		ScenarioScreen::make_buttons(&mut h.ui_cx(), screen);
-		ScenarioScreen::show_screen(&mut h.ui_cx(), screen);
+		ScenarioScreen::init_buttons(&mut h.ui_cx(), screen);
+		ScenarioScreen::init_list(&mut h.ui_cx(), screen);
 		let r = screen_list(h, screen);
 		h.check_in("scenario_screen_list", "0x0059d220", "no_files", r);
-		ScenarioScreen::end_screen(&mut h.ui_cx(), screen);
+		ScenarioScreen::close(&mut h.ui_cx(), screen);
 		end_scenario_screen(h, screen);
 	}
 	remove_file(ptw);
@@ -1459,7 +1459,7 @@ fn test_conquests_find(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let screen = scenario_screen(h, 0);
 	let find = |h: &mut Harness, case_name: &str, name: &[u8]| {
-		let found = ScenarioScreen::find_scenario(&mut h.ui_cx(), screen, name);
+		let found = ScenarioScreen::find_scenario_by_substring(&mut h.ui_cx(), screen, name);
 		let path = text(h.ui.windows.part::<ScenarioScreen>(screen).path.view());
 		h.check(
 			case_name,
@@ -1477,24 +1477,24 @@ fn test_conquests_find(h: &mut Harness) {
 	end_scenario_screen(h, screen);
 }
 
-/// The rules written by save_to_stream's write of the scenario (0x00597070
+/// The rules written by save_to_file_stream's write of the scenario (0x00597070
 /// with the rules' word of the mask, as at 0x0059b1c5): rules read from
 /// Civilization III's own file, whose TERR records are too short for the
 /// field at 0x80 (0x00596490 leaves it 0), are written with 3 there
 /// (terrain_write, 0x005e8ef0).
 fn test_write_rules(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// load_sequence passes this five-word mask when it reloads just the
+	// load_scenario passes this five-word mask when it reloads just the
 	// rules.
 	let sections = [u32::MAX, 0, 0, 0, 0];
-	let reloaded = Scenario::reload(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
+	let reloaded = Scenario::preview(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
 	h.require(reloaded == 0, "The installed Civ3 rules load");
-	let unknowns = |h: &Harness| {
+	let terrain_versions = |h: &Harness| {
 		(0..h.gs.scenario.terrain_count)
-			.map(|i| format!("{},", scenario::terrain(&h.gs, i).unknown_80))
+			.map(|i| format!("{},", scenario::terrain(&h.gs, i).record_version))
 			.collect::<String>()
 	};
-	let before = unknowns(h);
+	let before = terrain_versions(h);
 	let path: &[u8] = br"Saves\RuleTest\rule-rules.biq";
 	let opened = Scenario::write_file(&mut h.gs, path, [u32::MAX, 0, 0, 0, 0]);
 	let written = read_file(path);
@@ -1502,7 +1502,7 @@ fn test_write_rules(h: &mut Harness) {
 	let rec = Record::new()
 		.add("opened", opened)
 		.add("before", before)
-		.add("after", unknowns(h))
+		.add("after", terrain_versions(h))
 		.add("size", written.bytes.len() as u32);
 	h.check_in("terrain_write", "0x005e8ef0", "civ3_rules", rec);
 }
@@ -1535,7 +1535,7 @@ fn test_load_sequence(h: &mut Harness) {
 	for temp in temps {
 		remove_file(temp);
 	}
-	let r = Scenario::load_sequence(&mut h.cx(), path, &[u32::MAX; 5]);
+	let r = Scenario::load_scenario(&mut h.cx(), path, &[u32::MAX; 5]);
 	let left: String = temps
 		.iter()
 		.filter(|temp| exists(temp))
@@ -1559,13 +1559,13 @@ fn test_load_sequence(h: &mut Harness) {
 
 // ------------------------------------------------------------ surfaces
 
-/// A surface made as every original caller of Surface::init (0x005fc710)
+/// A surface made as every original caller of Buffer::init (0x005fc710)
 /// makes one, with the jgl flags 1 (49 calls) or 0 (2 calls): the flags
 /// given become the surface's, or, with none, its own or 1.
 fn test_surface_init(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let mut cx = h.ui_cx();
-	let mut s = Surface::new(&mut cx);
+	let mut s = Buffer::new(&mut cx);
 	let first = s.init(&mut cx, 0x80, 0x80, 0, 1, 0);
 	let given = s.jgl_flags;
 	let second = s.init(&mut cx, 0x20, 0x20, 0, 0, 0);
@@ -1592,7 +1592,7 @@ fn test_start_embassy(h: &mut Harness) {
 	h.set_game_rng(0x2468_ace0);
 	h.set_crt_rng(0x2468_ace0);
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
-	let started = Espionage::start_embassy(&mut h.cx(), me, 0, me);
+	let started = Espionage::start_mission_establish_embassy(&mut h.cx(), me, 0, me);
 	let embassies: String = h.gs.players[me as usize].contact[1..]
 		.iter()
 		.map(|contact| format!("{contact},"))
@@ -1671,7 +1671,7 @@ pub const TESTS: &[TestEntry] = &[
 	rule_test!("files", "surface_init", "0x005fc710", test_surface_init),
 	rule_test!(
 		"files",
-		"espionage_start_embassy",
+		"espionage_start_mission_establish_embassy",
 		"0x00524500",
 		test_start_embassy
 	),

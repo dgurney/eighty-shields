@@ -7,7 +7,7 @@ use civ3_engine::files::{text_open, text_read_line};
 use civ3_engine::graphics::snippets::{text_param_int, text_param_string};
 use civ3_engine::text::text_fields::text_read_number;
 
-use crate::biq::unit_type::UnitType;
+use crate::biq::unit_type::UnitPrototype;
 use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::net::multiplayer::is_multiplayer;
 use crate::scenario::Scenario;
@@ -30,22 +30,22 @@ const SCIENTIFIC_ICON: u32 = 2;
 /// Whether it is in an army: its container's ability 0x12.
 fn in_army(cx: &Cx<'_>, unit: UnitRef) -> bool {
 	find_unit(cx.gs, cx.gs.units[unit].container)
-		.is_some_and(|army| Unit::has_ability(cx.gs, army, UnitType::ARMY as i32))
+		.is_some_and(|army| Unit::has_ability(cx.gs, army, UnitPrototype::ARMY as i32))
 }
 
-/// It leaves its group and its orders, a ship fortified or on sentry updates
+/// It leaves its group and its orders, a ship fortified or on air superiority updates
 /// its sight, and a unit leaves its transport where it stands on its own
 /// element.
 fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
-	if cx.gs.units[unit].group_move != 0 {
-		Unit::leave_group(cx, unit);
+	if cx.gs.units[unit].stack_move != 0 {
+		Unit::remove_from_stack(cx, unit);
 	}
 	let u = &cx.gs.units[unit];
-	let ship = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::SEA;
-	let watching = ship && (u.state == Unit::FORTIFIED || u.state == Unit::SENTRY);
-	Unit::clear_orders(cx, unit);
+	let ship = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitPrototype::SEA;
+	let watching = ship && (u.orders == Unit::FORTIFIED || u.orders == Unit::AIR_SUPERIORITY);
+	Unit::ai_wake(cx, unit);
 	if watching {
-		Unit::update_sight(cx, unit, false, false, true);
+		Unit::spot_all(cx, unit, false, false, true);
 	}
 	let u = &cx.gs.units[unit];
 	if u.container != -1 {
@@ -55,9 +55,9 @@ fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
 			.wrapping_add((u.x as u32 & 0xFFFF) >> 1)
 			& 0xFFFF) as i32;
 		let here = map.tile(cx.gs, index);
-		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitType::SEA;
+		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitPrototype::SEA;
 		if cx.gs.tiles[here].is_water() == sea {
-			Unit::disembark(cx, unit, -1, -1);
+			Unit::exit_transport(cx, unit, -1, -1);
 		}
 	}
 }
@@ -84,7 +84,7 @@ impl Unit {
 	/// container's ability 0x12). A worker at a job is first asked whether to
 	/// cut it short (the job's order and turns left; the first answer goes on,
 	/// another ends it); in a network game its waking is sent instead; else it
-	/// leaves its group and its orders, a ship fortified or on sentry updates
+	/// leaves its group and its orders, a ship fortified or on air superiority updates
 	/// its sight, a unit leaves its transport where it stands on its own
 	/// element, and it is selected, or told it has already moved.
 	pub fn select(cx: &mut Cx<'_>, unit: UnitRef) {
@@ -107,7 +107,7 @@ impl Unit {
 			}
 		}
 		if is_multiplayer(cx.gs) {
-			cx.ui.unit_wake(cx.gs, cx.es, unit);
+			cx.ui.send_unit_activate(cx.gs, cx.es, unit);
 			return;
 		}
 		wake_up(cx, unit);
@@ -119,12 +119,12 @@ impl Unit {
 
 	/// Its waking where nothing holds it: selected for the screen's player.
 	///
-	/// Where it is in no network battle (unknown_22c) and no army: it leaves
-	/// its group and its orders, a ship fortified or on sentry updates its
+	/// When free of the network action lock and outside an army, it leaves
+	/// its group and its orders, a ship fortified or on air superiority updates its
 	/// sight, a unit leaves its transport where it stands on its own element,
 	/// and the screen's player's is selected, or told it has already moved.
 	pub fn activate(cx: &mut Cx<'_>, unit: UnitRef) {
-		if cx.gs.units[unit].unknown_22c != 0 {
+		if cx.gs.units[unit].battle.network_action_lock != 0 {
 			return;
 		}
 		if in_army(cx, unit) {

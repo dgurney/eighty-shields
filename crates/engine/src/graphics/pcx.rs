@@ -3,15 +3,15 @@
 //! engine's 8-bit or 16-bit surfaces, and the dotted lines that the engine
 //! draws on those surfaces. A PCX file is given as its bytes.
 
-use civ3_jgl::palette::PaletteRef as JglPaletteRef;
+use civ3_jgl::palette::JglPaletteRef;
 use civ3_jgl::state::JglState;
 
 use crate::drawing::BitmapInfo;
 use crate::engine_statics::screen_depth;
-use crate::flc::{Palette, PaletteRef};
+use crate::flc::{Civ3Palette, Civ3PaletteRef};
 use crate::graphics::drawing_helpers::fill16;
 use crate::graphics::flc::fill_bytes;
-use crate::pcx::{Clip, PcxHeader, Surface, SurfaceOwner, with_surface_pixels};
+use crate::pcx::{Buffer, BufferOwner, Clip, PcxHeader, with_surface_pixels};
 use crate::state::EngineState;
 
 const PCX_MAGIC16: &[u8] = b"monkey sweats on a tuesday";
@@ -113,18 +113,18 @@ fn put8(pixels: &mut [u8], at: u32, b: u32, n: u32) {
 	fill_bytes(pixels, at, n, b as u8);
 }
 
-impl Surface {
+impl Buffer {
 	/// decode(data, size, palette, first, count): the PCX file in `data`
 	/// decoded into the surface, which it makes of the image's size: into 16
 	/// bits when the surface is part of a window and the screen is not 8
 	/// bits deep, else into 8 bits. Returns 0x17 for a file not of 8 bits a
 	/// pixel, or the decoder's result.
-	pub fn decode_pcx(
+	pub fn load_pcx_bytes(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		data: &[u8],
 		size: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<Civ3PaletteRef>,
 		first: u32,
 		count: u32,
 	) -> u32 {
@@ -135,11 +135,11 @@ impl Surface {
 		if data.get(3).copied().unwrap_or(0) != 8 {
 			return 0x17;
 		}
-		let sixteen = self.surface_vtable.owner_window.is_some() && screen_depth(owner.es()) != 8;
+		let sixteen = self.buffer_vtable.owner_window.is_some() && screen_depth(owner.es()) != 8;
 		if sixteen {
-			self.decode_pcx16(owner, data, palette, first)
+			self.load_pcx_8_16(owner, data, palette, first)
 		} else {
-			self.decode_pcx8(owner, data, size, palette, first, count)
+			self.load_pcx_8_8(owner, data, size, palette, first, count)
 		}
 	}
 
@@ -147,7 +147,7 @@ impl Surface {
 	/// pixels converted through the lookup table of a palette that the
 	/// decoder constructs for itself, which has no jgl palette and so no
 	/// table: the original reads it through null at the first pixel. The
-	/// game never reaches it: `decode_pcx` takes it only for a window's
+	/// game never reaches it: `load_pcx_bytes` takes it only for a window's
 	/// surface on a screen of other than 8 bits, and the screen's depth is
 	/// always 8, as nothing writes the screen's bits (`screen_depth`), so the
 	/// table's read stays a panic. `first` is added to each pixel before the
@@ -157,19 +157,19 @@ impl Surface {
 	/// that is not 8-bit PCX (or one before version 4 with a palette asked
 	/// for), the surface's error, 7 if its pixels cannot be had, or 0. The
 	/// palette given, if any, is assigned the local one, which does nothing.
-	pub fn decode_pcx16(
+	pub fn load_pcx_8_16(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		data: &[u8],
-		to: Option<PaletteRef>,
+		to: Option<Civ3PaletteRef>,
 		first: u32,
 	) -> u32 {
-		let mut palette = Palette::new();
+		let mut palette = Civ3Palette::new();
 		let es = owner.es();
 		// The original asks the surface's format (slot 0xe4) whether it is
 		// RGB565 to pick the palette's table; it never is, so the table is
 		// RGB555's.
-		if let Some(graphics) = self.jgl_surface {
+		if let Some(graphics) = self.jgl_buffer {
 			es.jgl_state.surfaces[graphics].format();
 		}
 		let table: Option<[u16; 256]> = palette
@@ -183,7 +183,7 @@ impl Surface {
 			return 3;
 		}
 		let height = height_of(&h);
-		let error = self.create(owner, width_of(&h), height, 16);
+		let error = self.resize(owner, width_of(&h), height, 16);
 		if error != 0 {
 			return error;
 		}
@@ -192,10 +192,10 @@ impl Surface {
 			return 3;
 		}
 		let line = line_of(&h);
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
-		let Some(dst) = es.jgl_state.surfaces[graphics].bits16() else {
+		let Some(dst) = es.jgl_state.surfaces[graphics].get_data_16() else {
 			return 7;
 		};
 		let pitch = es.jgl_state.surfaces[graphics].pitch();
@@ -217,7 +217,7 @@ impl Surface {
 				},
 			)
 		});
-		es.jgl_state.surfaces[graphics].unlock(1);
+		es.jgl_state.surfaces[graphics].release_data(1);
 		if let Some(to) = to {
 			es.palettes[to].assign();
 		}
@@ -232,12 +232,12 @@ impl Surface {
 	/// `first` to `first + count` into RGBQUADs after a BITMAPINFOHEADER,
 	/// which are loaded into the palette, which the surface then takes: 3
 	/// where the file is too short for them or they do not fit 256 entries.
-	pub fn decode_pcx8(
+	pub fn load_pcx_8_8(
 		&mut self,
-		owner: &mut dyn SurfaceOwner,
+		owner: &mut dyn BufferOwner,
 		data: &[u8],
 		size: u32,
-		palette: Option<PaletteRef>,
+		palette: Option<Civ3PaletteRef>,
 		first: u32,
 		count: u32,
 	) -> u32 {
@@ -249,7 +249,7 @@ impl Surface {
 			return 3;
 		}
 		let height = height_of(&h);
-		let error = self.create(owner, width_of(&h), height, 8);
+		let error = self.resize(owner, width_of(&h), height, 8);
 		if error != 0 {
 			return error;
 		}
@@ -258,10 +258,10 @@ impl Surface {
 			return 3;
 		}
 		let line = line_of(&h);
-		let Some(graphics) = self.jgl_surface else {
+		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
-		let Some(dst) = es.jgl_state.surfaces[graphics].bits8() else {
+		let Some(dst) = es.jgl_state.surfaces[graphics].get_data_8() else {
 			return 7;
 		};
 		let pitch = es.jgl_state.surfaces[graphics].pitch();
@@ -279,7 +279,7 @@ impl Surface {
 				put8,
 			)
 		});
-		es.jgl_state.surfaces[graphics].unlock(1);
+		es.jgl_state.surfaces[graphics].release_data(1);
 		let Some(palette) = palette else {
 			return 0;
 		};
@@ -297,8 +297,8 @@ impl Surface {
 			quad.green = rgb[3 * i + 1];
 			quad.blue = rgb[3 * i + 2];
 		}
-		Palette::set_quads(es, palette, &info, first, count);
-		self.set_palette(es, Some(palette));
+		Civ3Palette::set_from_dib(es, palette, &info, first, count);
+		self.sync_to_palette(es, Some(palette));
 		0
 	}
 
@@ -309,7 +309,7 @@ impl Surface {
 	/// (0x0062f410), vline8 (0x0062f550), hline16 (0x0062f6c0) and vline16
 	/// (0x0062f890). A line whose clipped ends are the same pixel sets that
 	/// pixel (`dotted`).
-	pub fn dotted_hline16(
+	pub fn dotted_hline_16(
 		&mut self,
 		es: &mut EngineState,
 		left: u32,
@@ -320,7 +320,7 @@ impl Surface {
 		dotted_line(self, es, y, left, right, colour, Axis::Horizontal, true);
 	}
 
-	pub fn dotted_vline16(
+	pub fn dotted_vline_16(
 		&mut self,
 		es: &mut EngineState,
 		x: u32,
@@ -331,7 +331,7 @@ impl Surface {
 		dotted_line(self, es, x, top, bottom, colour, Axis::Vertical, true);
 	}
 
-	pub fn dotted_hline8(
+	pub fn dotted_hline_8(
 		&mut self,
 		es: &mut EngineState,
 		left: u32,
@@ -342,7 +342,7 @@ impl Surface {
 		dotted_line(self, es, y, left, right, colour, Axis::Horizontal, false);
 	}
 
-	pub fn dotted_vline8(
+	pub fn dotted_vline_8(
 		&mut self,
 		es: &mut EngineState,
 		x: u32,
@@ -417,7 +417,7 @@ pub fn dotted(pixels: &mut [u8], mut p: u32, n: u32, step: u32, value: u32, word
 /// format, or a pixel with bit 31 set; an 8-bit line the palette index in
 /// the colour's low byte.
 fn dotted_line(
-	surface: &mut Surface,
+	surface: &mut Buffer,
 	es: &mut EngineState,
 	across: u32,
 	mut a: u32,
@@ -426,7 +426,7 @@ fn dotted_line(
 	axis: Axis,
 	words: bool,
 ) {
-	let Some(graphics) = surface.jgl_surface else {
+	let Some(graphics) = surface.jgl_buffer else {
 		return;
 	};
 	let clip = |jgl: &JglState| *jgl.surfaces[graphics].clip_rect();
@@ -473,9 +473,9 @@ fn dotted_line(
 	let (x, y) = if down { (across, a) } else { (a, across) };
 	let s = &mut es.jgl_state.surfaces[graphics];
 	let p = if words {
-		s.pixel16(x as i32, y as i32)
+		s.get_data_16_at(x as i32, y as i32)
 	} else {
-		s.pixel8(x as i32, y as i32)
+		s.get_data_8_at(x as i32, y as i32)
 	};
 	let Some(p) = p else {
 		return;
@@ -487,7 +487,7 @@ fn dotted_line(
 	with_surface_pixels(&mut es.jgl_state, graphics, |pixels| {
 		dotted(pixels, p.0, b - a + 1, step, colour, words)
 	});
-	es.jgl_state.surfaces[graphics].unlock(1);
+	es.jgl_state.surfaces[graphics].release_data(1);
 }
 
 #[cfg(test)]

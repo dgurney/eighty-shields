@@ -5,12 +5,12 @@
 use crate::scenario::Scenario;
 
 #[derive(Clone, Copy, Debug)]
-pub struct Version {
+pub struct ScenarioVersionInfo {
 	unrounded: f64,
 	rounded: f32,
 }
 
-impl Version {
+impl ScenarioVersionInfo {
 	/// Minor (as an unsigned dword) * 0.01f + major (signed).
 	pub fn of(s: &Scenario) -> Self {
 		let unrounded = i64::from(s.version.minor) as f64 * f64::from(0.01f32)
@@ -60,8 +60,11 @@ mod tests {
 		let mut s = Scenario::default();
 		s.version.major = 12;
 		s.version.minor = 8;
-		let v = Version::of(&s);
+		let v = ScenarioVersionInfo::of(&s);
 		assert!(v.below(12.09) && !v.below(12.08) && v.at_most(12.08));
-		assert_eq!(Version::from_float(1.5).bits(), 1.5f32.to_bits());
+		assert_eq!(
+			ScenarioVersionInfo::from_float(1.5).bits(),
+			1.5f32.to_bits()
+		);
 	}
 }

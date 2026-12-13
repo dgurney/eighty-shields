@@ -6,7 +6,7 @@
 //!
 //! The classes place the ArenaObject base fields first rather than modelling
 //! the original's virtual-base layout (where ArenaObject sits after derived
-//! fields, e.g. the name list's `unknown_20` at 0x20), since no value hash
+//! fields, e.g. the name list's `pending_metadata` at 0x20), since no value hash
 //! or save reaches them.
 
 use civ3_base::layout::OriginalLayout;

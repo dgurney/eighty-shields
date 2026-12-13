@@ -22,3 +22,20 @@ pub mod state;
 pub mod surface;
 pub mod surface_draw;
 pub mod symbols;
+
+#[cfg(test)]
+mod tests {
+	use super::{graphsy::JglSystem, object::ObjectList, sprite::JglSprite, surface::JglBuffer};
+	use civ3_base::{layout::OriginalLayout, original_offset};
+
+	#[test]
+	fn original_object_layouts() {
+		assert_eq!(ObjectList::LAYOUT.size, 0x1c);
+		assert_eq!(original_offset!(JglSystem, "instance"), 0x140);
+		assert_eq!(original_offset!(JglSprite, "holder"), 0xc);
+		assert_eq!(JglSprite::LAYOUT.size, 0x50);
+		assert_eq!(original_offset!(JglBuffer, "lock"), 0xc);
+		assert_eq!(original_offset!(JglBuffer, "colours_serial"), 0x78);
+		assert_eq!(JglBuffer::LAYOUT.size, 0x4d4);
+	}
+}

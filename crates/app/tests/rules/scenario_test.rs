@@ -3,15 +3,15 @@
 //! native file dialog cancelled, and the Civilopedia's entry of grassland
 //! with a shield.
 
-use civ3_game::biq::terrain::Terrain;
+use civ3_game::biq::terrain::TerrainInfo;
 use civ3_game::testing::rules::RuleEdits;
-use civ3_ui::civilopedia::{CivilopediaMadeEntry, Entry, RecordAt};
-use civ3_ui::controls::window::window_open;
+use civ3_ui::civilopedia::{Entry, PediaOwnedItem, RecordAt};
+use civ3_ui::controls::window::window_show;
 use civ3_ui::dispatch;
-use civ3_ui::engine::file_dialog::FileDialog;
+use civ3_ui::engine::file_dialog::FileBox;
 use civ3_ui::engine::form::Window;
 use civ3_ui::scroll_bar::ScrollBar;
-use civ3_ui::victory_status::VictoryStatus;
+use civ3_ui::victory_status::HistographView;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
@@ -21,7 +21,7 @@ use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 /// drag of the bar sets its first row.
 fn test_ranking_scroll(h: &mut Harness) {
 	h.load_save("saves/middle_ages_histograph.SAV");
-	let screen = h.ui.victory_status.id;
+	let screen = h.ui.histograph_view.id;
 	let listed = (h.gs.history.players & !1u32).count_ones() as i32;
 	h.require(
 		listed == 18,
@@ -29,8 +29,8 @@ fn test_ranking_scroll(h: &mut Harness) {
 	);
 	// The original show sets this on retirement before it lays out all
 	// ranked civilizations (0x00545eb0 and 0x005426c0).
-	h.ui.windows.part_mut::<VictoryStatus>(screen).game_over = 1;
-	VictoryStatus::set_up(&mut h.ui_cx(), screen, false);
+	h.ui.windows.part_mut::<HistographView>(screen).game_over = 1;
+	HistographView::init(&mut h.ui_cx(), screen, false);
 	let (first, last) = (h.gs.history.first, h.gs.history.last);
 	h.require(
 		first.is_some() && last.is_some(),
@@ -38,27 +38,27 @@ fn test_ranking_scroll(h: &mut Harness) {
 	);
 	let range_from = h.gs.history.turns[first.unwrap()].turn;
 	let range_to = h.gs.history.turns[last.unwrap()].turn;
-	let s = h.ui.windows.part_mut::<VictoryStatus>(screen);
+	let s = h.ui.windows.part_mut::<HistographView>(screen);
 	s.range_from = range_from;
 	s.range_to = range_to;
-	window_open(&mut h.ui_cx(), screen, 0);
-	let bar = h.ui.windows.part::<VictoryStatus>(screen).scroll_bar.id;
+	window_show(&mut h.ui_cx(), screen, 0);
+	let bar = h.ui.windows.part::<HistographView>(screen).scroll_bar.id;
 	{
 		let b = h.ui.windows.part::<ScrollBar>(bar);
-		let fits = b.minimum == 0 && b.maximum == listed - VictoryStatus::RANKING_ROWS;
+		let fits = b.minimum == 0 && b.maximum == listed - HistographView::RANKING_ROWS;
 		h.require(
 			fits,
 			"The scroll range fits the rows beyond the first screen",
 		);
 	}
 	let wheel = |h: &mut Harness, ticks: i32| {
-		VictoryStatus::wheel(&mut h.ui_cx(), screen, ticks, 700, 250);
+		HistographView::wheel(&mut h.ui_cx(), screen, ticks, 700, 250);
 	};
 	let record = |h: &Harness| {
 		let b = h.ui.windows.part::<ScrollBar>(bar);
 		Record::new()
 			.add("rows", listed)
-			.add("top", h.ui.windows.part::<VictoryStatus>(screen).scroll)
+			.add("top", h.ui.windows.part::<HistographView>(screen).scroll)
 			.add("thumb", b.position)
 			.add("maximum", b.maximum)
 	};
@@ -75,15 +75,15 @@ fn test_ranking_scroll(h: &mut Harness) {
 	);
 
 	// On the ranking page the original draw opens the bar (0x00545950).
-	VictoryStatus::on_key(&mut h.ui_cx(), screen, i32::from(b's'), 0x53);
-	dispatch::paint(&mut h.ui_cx(), screen);
+	HistographView::on_key(&mut h.ui_cx(), screen, i32::from(b's'), 0x53);
+	dispatch::on_redraw(&mut h.ui_cx(), screen);
 	h.require(
 		Window::shown_in(&h.ui.windows, bar) != 0,
 		"The ranking scrollbar is shown",
 	);
 	// The original mouse drag moves the thumb before notifying the screen.
 	ScrollBar::set_position(&mut h.ui_cx(), bar, 1);
-	VictoryStatus::scroll_dragged(&mut h.ui_cx(), screen, 1);
+	HistographView::scroll_dragged(&mut h.ui_cx(), screen, 1);
 	h.check("drag_sets_first_visible_row", record(h));
 	wheel(h, -120);
 	h.check_in(
@@ -121,7 +121,7 @@ fn test_ranking_scroll(h: &mut Harness) {
 		"wheel_stops_at_top",
 		record(h),
 	);
-	dispatch::close(&mut h.ui_cx(), screen);
+	dispatch::hide(&mut h.ui_cx(), screen);
 }
 
 /// The native file dialog of a save and of a load, cancelled: the caller's
@@ -135,8 +135,8 @@ fn test_file_dialog_cancel(h: &mut Harness) {
 	let check = |h: &mut Harness,
 	             function: &str,
 	             address: &str,
-	             choose: fn(&mut FileDialog) -> Option<Vec<u8>>| {
-		let mut dialog = FileDialog::new();
+	             choose: fn(&mut FileBox) -> Option<Vec<u8>>| {
+		let mut dialog = FileBox::new();
 		let prepared = dialog.set_title(Some(path)) == 0
 			&& dialog.set_extension(Some(b"SAV")) == 0
 			&& dialog.add_filter(Some(b"*.SAV"), Some(b"Save Files")) == 0;
@@ -178,14 +178,14 @@ fn test_civilopedia_terrain_defence(h: &mut Harness) {
 		rules.set(
 			h,
 			|gs| {
-				&mut gs.scenario.terrains.as_mut().unwrap()[Terrain::GRASSLAND as usize]
+				&mut gs.scenario.terrains.as_mut().unwrap()[TerrainInfo::GRASSLAND as usize]
 					.defence_bonus
 			},
 			defence,
 		);
 		let index = h.gs.scenario.terrain_count + 1;
-		let mut entry = CivilopediaMadeEntry::terrain(&mut h.ui_cx(), index, true);
-		let Entry::CivilopediaTerrain(made) = &mut entry else {
+		let mut entry = PediaOwnedItem::terrain(&mut h.ui_cx(), index, true);
+		let Entry::PediaTerrain(made) = &mut entry else {
 			unreachable!("a terrain's entry")
 		};
 		let shown = match &made.record_at {

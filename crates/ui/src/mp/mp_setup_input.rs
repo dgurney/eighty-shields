@@ -5,22 +5,23 @@
 use civ3_base::crt::strings::{read_decimal, write_decimal};
 use civ3_base::literals::source::STR_ZERO;
 use civ3_engine::regions::WindowId;
-use civ3_game::audio_policy::play_sound_effect;
+use civ3_game::audio_policy::play_civ_sound;
 use civ3_game::net::message::{GUARANTEED, HEAD_SIZE, MessageHead, MessageKind, TO_ALL};
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 
 use crate::dispatch;
+use crate::edit_group::EditGroupState;
 use crate::engine::form::Window;
-use crate::main_screen::MainScreen;
+use crate::main_screen::Console;
 use crate::mp::mp_setup_session::mp_session_player_limit;
 use crate::mp::{human_leader, inside, label, local_slot, offline, session};
-use crate::mp_setup_screen::MpSession;
+use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::messages::Message;
 use crate::net::setup_messages::SetupRecordsMessage;
-use crate::picker::{Picker, PickerRef};
+use crate::picker::{ComboBox, ComboBoxRef};
 use crate::popup::popup::popup_form;
-use crate::popup::{GamePopup, Popup};
+use crate::popup::{BasePopup, GamePopup};
 use crate::source_literals::{
 	MP_SETUP_RULES, STR_LIMIT_ADVANCE, STR_LIMIT_CITY, STR_LIMIT_CIV, STR_LIMIT_CONQUEST,
 	STR_LIMIT_DOMP, STR_LIMIT_DOMT, STR_LIMIT_ELIM, STR_LIMIT_GOLDCAP, STR_LIMIT_KILLS,
@@ -28,7 +29,6 @@ use crate::source_literals::{
 	STR_MP_NO_LOAD_WHILE_LOADING,
 };
 use crate::state::UiCx;
-use crate::text_field_group::TextFieldGroupState;
 
 const STR_LIMIT_TIME: &[u8] = b"LIMIT_TIME";
 const STR_MP_CHANGE_SESSION_NAME: &[u8] = b"MP_CHANGE_SESSION_NAME";
@@ -72,13 +72,13 @@ fn own_record(cx: &UiCx<'_>) -> u32 {
 	local_slot(cx) as u32
 }
 
-fn select(cx: &mut UiCx<'_>, picker: PickerRef, choice: i32) {
-	Picker::select(cx, picker, choice);
+fn select(cx: &mut UiCx<'_>, picker: ComboBoxRef, choice: i32) {
+	ComboBox::set_selected_id(cx, picker, choice);
 }
 
 /// A slot's civilization picker's choice of `civ`, random's where it is a
 /// leader's random (-2 or -3); none where the slot has no picker.
-fn choose_civ(cx: &mut UiCx<'_>, record: u32, picker: Option<PickerRef>, civ: i32) {
+fn choose_civ(cx: &mut UiCx<'_>, record: u32, picker: Option<ComboBoxRef>, civ: i32) {
 	cx.ui.net.record_mut(record).civ = civ;
 	if let Some(picker) = picker {
 		select(cx, picker, civ);
@@ -96,7 +96,7 @@ fn choose_civ(cx: &mut UiCx<'_>, record: u32, picker: Option<PickerRef>, civ: i3
 /// the original's index past the eight runs on into the players' pickers,
 /// which follow the civilizations'; slot 0's, the place before the first,
 /// and those past the players' are none.
-fn own_civ_picker(cx: &mut UiCx<'_>, id: WindowId, local: i32) -> Option<PickerRef> {
+fn own_civ_picker(cx: &mut UiCx<'_>, id: WindowId, local: i32) -> Option<ComboBoxRef> {
 	let s = session(cx, id);
 	match local - 1 {
 		k @ 0..=7 => Some(s.civs[k as usize].picker),
@@ -105,57 +105,64 @@ fn own_civ_picker(cx: &mut UiCx<'_>, id: WindowId, local: i32) -> Option<PickerR
 	}
 }
 
-impl MpSession {
+impl NetSetupWindow {
 	/// The mouse's move (0x0048f250): the hovers' flags set as the mouse
 	/// comes over their spots (with the sound) and cleared as it leaves,
 	/// the rules' hit on the host, the AI's and the people's numbers, and
 	/// the game's name, whose change redraws the screen at once.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let mut changed = false;
-		let old_rule = session(cx, id).unknown_73f44;
-		let mut hover =
-			|cx: &mut UiCx<'_>, flag: fn(&mut MpSession) -> &mut u8, over: bool, sound: bool| {
-				let set = *flag(session(cx, id)) != 0;
-				if over {
-					if set {
-						return;
-					}
-					if sound {
-						button_hover_sound(cx);
-					}
-					*flag(session(cx, id)) = 1;
-				} else {
-					if !set {
-						return;
-					}
-					*flag(session(cx, id)) = 0;
+		let old_rule = session(cx, id).hovered_rule;
+		let mut hover = |cx: &mut UiCx<'_>,
+		                 flag: fn(&mut NetSetupWindow) -> &mut u8,
+		                 over: bool,
+		                 sound: bool| {
+			let set = *flag(session(cx, id)) != 0;
+			if over {
+				if set {
+					return;
 				}
-				changed = true;
-			};
+				if sound {
+					button_hover_sound(cx);
+				}
+				*flag(session(cx, id)) = 1;
+			} else {
+				if !set {
+					return;
+				}
+				*flag(session(cx, id)) = 0;
+			}
+			changed = true;
+		};
 		if !offline(cx) {
 			let over = inside(&session(cx, id).own_row, x, y);
-			hover(cx, |s| &mut s.unknown_62100, over, true);
+			hover(cx, |s| &mut s.ready_hovered, over, true);
 		}
 		let over = {
 			let s = session(cx, id);
-			inside(&s.unknown_rects[0], x, y) && s.from_save == 0
+			inside(&s.hit_boxes[Self::LEADER_NAME_BOX], x, y) && s.from_save == 0
 		};
-		hover(cx, |s| &mut s.unknown_62102, over, true);
+		hover(cx, |s| &mut s.leader_name_hovered, over, true);
 		let local = local_slot(cx);
 		let number = session(cx, id).local_number_spot(local);
-		hover(cx, |s| &mut s.unknown_62103, inside(&number, x, y), false);
+		hover(
+			cx,
+			|s| &mut s.own_number_hovered,
+			inside(&number, x, y),
+			false,
+		);
 		if is_multiplayer_host(cx.gs) {
-			let rules = session(cx, id).unknown_rects[2];
+			let rules = session(cx, id).hit_boxes[Self::RULES_BOX];
 			if !inside(&rules, x, y) {
-				session(cx, id).unknown_73f44 = -1;
+				session(cx, id).hovered_rule = -1;
 			}
 			if inside(&rules, x, y) {
-				MpSession::rules_hit(cx, id, x, y, 1);
+				NetSetupWindow::clicked_on_rules(cx, id, x, y, 1);
 			} else {
-				let over = inside(&session(cx, id).unknown_rects[1], x, y);
-				hover(cx, |s| &mut s.unknown_62101, over, true);
+				let over = inside(&session(cx, id).hit_boxes[Self::LAUNCH_BOX], x, y);
+				hover(cx, |s| &mut s.launch_hovered, over, true);
 			}
-			if session(cx, id).unknown_73f44 != old_rule {
+			if session(cx, id).hovered_rule != old_rule {
 				changed = true;
 			}
 			// The AI's and the people's numbers.
@@ -166,22 +173,22 @@ impl MpSession {
 				if (kind != mp_player::AI && kind != mp_player::PERSON) || !inside(&spot, x, y) {
 					continue;
 				}
-				if session(cx, id).unknown_73f50 != k {
-					session(cx, id).unknown_73f50 = k;
+				if session(cx, id).hovered_number_row != k {
+					session(cx, id).hovered_number_row = k;
 					changed = true;
 				}
 				hit = true;
 			}
-			if !hit && session(cx, id).unknown_73f50 != -1 {
-				session(cx, id).unknown_73f50 = -1;
+			if !hit && session(cx, id).hovered_number_row != -1 {
+				session(cx, id).hovered_number_row = -1;
 				changed = true;
 			}
 		}
 		// The game's name, whose change redraws the screen at once.
 		let s = session(cx, id);
-		let over_name = inside(&s.unknown_rects[4], x, y);
-		if over_name != (s.unknown_6210f != 0) {
-			s.unknown_6210f = u8::from(over_name);
+		let over_name = inside(&s.hit_boxes[Self::SESSION_NAME_BOX], x, y);
+		if over_name != (s.session_name_hovered != 0) {
+			s.session_name_hovered = u8::from(over_name);
 			s.redraw = 1;
 			return;
 		}
@@ -195,14 +202,14 @@ impl MpSession {
 	/// the mode picker's, or the victory's that the rules set (9 for
 	/// several). With none set and no victory rule, the original's mode is
 	/// the flag's whole argument (kept).
-	pub fn rules_hit(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, hovering: i32) {
-		let old_rule = session(cx, id).unknown_73f44;
+	pub fn clicked_on_rules(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, hovering: i32) {
+		let old_rule = session(cx, id).hovered_rule;
 		let scroll = session(cx, id).rules_scroll;
 		let (victory_default, rules_default) = {
 			let setup = &cx.gs.scenario.game_setup;
 			(setup.default_victory_conditions, setup.use_default_rules)
 		};
-		let global = cx.ui.mp_session.id;
+		let global = cx.ui.net_setup_window.id;
 		for k in 0..18 {
 			let rule = MP_SETUP_RULES[k as usize] as u32;
 			let row = k % 9 - scroll;
@@ -231,7 +238,7 @@ impl MpSession {
 				}
 				button_hover_sound(cx);
 				let s = session(cx, id);
-				s.unknown_73f44 = k;
+				s.hovered_rule = k;
 				s.redraw = 1;
 				return;
 			}
@@ -243,7 +250,7 @@ impl MpSession {
 				*rules | rule
 			};
 			session(cx, id).hosting = 1;
-			play_sound_effect(&mut cx.rules(), 0xd);
+			play_civ_sound(&mut cx.rules(), 0xd);
 			session(cx, id).redraw = 1;
 			return;
 		}
@@ -273,8 +280,8 @@ impl MpSession {
 				9
 			};
 		}
-		if session(cx, id).unknown_73f44 != old_rule {
-			if session(cx, id).unknown_73f44 != -1 {
+		if session(cx, id).hovered_rule != old_rule {
+			if session(cx, id).hovered_rule != -1 {
 				button_hover_sound(cx);
 			}
 			session(cx, id).redraw = 1;
@@ -286,13 +293,13 @@ impl MpSession {
 	pub fn mouse_leave(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		let s = session(cx, id);
 		s.redraw = 1;
-		s.unknown_73f44 = -1;
-		s.unknown_73f50 = -1;
-		s.unknown_62100 = 0;
-		s.unknown_62102 = 0;
-		s.unknown_62103 = 0;
-		s.unknown_62101 = 0;
-		s.unknown_6210f = 0;
+		s.hovered_rule = -1;
+		s.hovered_number_row = -1;
+		s.ready_hovered = 0;
+		s.leader_name_hovered = 0;
+		s.own_number_hovered = 0;
+		s.launch_hovered = 0;
+		s.session_name_hovered = 0;
 		0xffffff00
 	}
 
@@ -315,7 +322,10 @@ impl MpSession {
 	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
 		let (rules, messages) = {
 			let s = session(cx, id);
-			(s.unknown_rects[2], s.unknown_rects[3])
+			(
+				s.hit_boxes[Self::RULES_BOX],
+				s.hit_boxes[Self::MESSAGES_BOX],
+			)
 		};
 		if inside(&rules, x, y) {
 			let bar = session(cx, id).rules_bar.id;
@@ -326,10 +336,10 @@ impl MpSession {
 				.position;
 			if delta < 0 {
 				if at < 3 {
-					dispatch::scroll_moved(cx, id, 1, at + 1);
+					dispatch::on_scrolling(cx, id, 1, at + 1);
 				}
 			} else if at > 0 {
-				dispatch::scroll_moved(cx, id, 1, at - 1);
+				dispatch::on_scrolling(cx, id, 1, at - 1);
 			}
 		} else if inside(&messages, x, y) {
 			let (bar, first, last) = {
@@ -343,10 +353,10 @@ impl MpSession {
 				.position;
 			if delta > 0 {
 				if at > 0 {
-					dispatch::scroll_moved(cx, id, 0, at - 1);
+					dispatch::on_scrolling(cx, id, 0, at - 1);
 				}
 			} else if at < (last - first + 0x100) % 256 {
-				dispatch::scroll_moved(cx, id, 0, at + 1);
+				dispatch::on_scrolling(cx, id, 0, at + 1);
 			}
 		}
 	}
@@ -355,7 +365,7 @@ impl MpSession {
 	/// machine's player and leaves. 1.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
 		if key == 0xd {
-			MpSession::send_chat(cx, id);
+			NetSetupWindow::send_dialog(cx, id);
 		} else if key == 0x1b && {
 			let local = local_slot(cx);
 			session(cx, id).has_joined(local)
@@ -363,9 +373,9 @@ impl MpSession {
 			// Escape: this machine's player dropped from the session, and
 			// the screen left.
 			let own = cx.ui.net.record(own_record(cx)).clone();
-			MpSession::player_left(cx, id, own.id);
+			NetSetupWindow::player_left(cx, id, own.id);
 			session(cx, id).result = 0;
-			dispatch::end_modal(cx, id);
+			dispatch::release_modal(cx, id);
 		}
 		1
 	}
@@ -376,29 +386,29 @@ impl MpSession {
 	/// network game's setup and records sent to each machine, or a hotseat
 	/// or e-mail game started), a rule, or an AI's or a person's number.
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let in_game = cx.gs.game.player_bits;
-		session(cx, id).unknown_73f3c = -1;
+		let in_game = cx.gs.game.active_players;
+		session(cx, id).open_picker_id = -1;
 		let pickers = session(cx, id).pickers();
 		let (settings, rows) = pickers.split_at(11);
 		for &picker in settings {
-			Picker::close(cx, picker);
+			ComboBox::hide_list_box(cx, picker);
 		}
 		// The original closes each slot's player's picker, then its
 		// civilization's.
 		for k in 0..8 {
-			Picker::close(cx, rows[8 + k]);
-			Picker::close(cx, rows[k]);
+			ComboBox::hide_list_box(cx, rows[8 + k]);
+			ComboBox::hide_list_box(cx, rows[k]);
 		}
 		let own_ready = |cx: &UiCx<'_>| cx.ui.net.record(own_record(cx)).ready != 0;
 		// The second button (0x7f0's): the names of this machine's player's
 		// leader, who hosts it.
 		let (name_rect, from_save) = {
 			let s = session(cx, id);
-			(s.unknown_rects[0], s.from_save)
+			(s.hit_boxes[Self::LEADER_NAME_BOX], s.from_save)
 		};
 		if !own_ready(cx) && inside(&name_rect, x, y) && from_save == 0 {
 			let local = local_slot(cx);
-			MpSession::name_leader(cx, id, local);
+			NetSetupWindow::set_custom_leader_info(cx, id, local);
 			let own = own_record(cx);
 			cx.ui.net.record_mut(own).kind = mp_player::REMOTE;
 		}
@@ -416,9 +426,9 @@ impl MpSession {
 			let own = own_record(cx);
 			let ready = cx.ui.net.record(own).ready;
 			cx.ui.net.record_mut(own).ready = u8::from(ready == 0);
-			play_sound_effect(&mut cx.rules(), 0xd);
+			play_civ_sound(&mut cx.rules(), 0xd);
 			let local = local_slot(cx);
-			MpSession::send_player(cx, local);
+			NetSetupWindow::send_player(cx, local);
 		}
 		// The local player's number: the next of a loaded game's players, or
 		// of a scenario's leaders with its civilization.
@@ -433,8 +443,8 @@ impl MpSession {
 				loop {
 					let player = cx.ui.net.record(own).player;
 					if in_game_player(cx, in_game, player) {
-						let main = cx.ui.main_screen.id;
-						cx.ui.windows.part_mut::<MainScreen>(main).screen_player = player;
+						let main = cx.ui.console.id;
+						cx.ui.windows.part_mut::<Console>(main).screen_player = player;
 						break;
 					}
 					if player == old {
@@ -466,14 +476,14 @@ impl MpSession {
 			return;
 		}
 		// The game's name, from a popup, its spaces made underscores.
-		let name_rect = session(cx, id).unknown_rects[4];
+		let name_rect = session(cx, id).hit_boxes[Self::SESSION_NAME_BOX];
 		if inside(&name_rect, x, y) {
 			let popup = popup_form(cx);
 			let mut entered = true;
 			loop {
 				let script = cx.ui.script_path.view().to_vec();
 				let address = cx.ui.net.mp_setup.session_address;
-				Popup::set_text_key(
+				BasePopup::set_text_key(
 					cx,
 					popup,
 					&script,
@@ -482,7 +492,7 @@ impl MpSession {
 					Some(address.view()),
 					0x44,
 				);
-				if Popup::show(cx, popup, 0, None) != 0 {
+				if BasePopup::exec(cx, popup, 0, None) != 0 {
 					entered = false;
 					break;
 				}
@@ -505,42 +515,42 @@ impl MpSession {
 		// Launch (0x188's button), where the checks pass.
 		let (launch, counting) = {
 			let s = session(cx, id);
-			(s.unknown_rects[1], s.counting_down)
+			(s.hit_boxes[Self::LAUNCH_BOX], s.counting_down)
 		};
 		if inside(&launch, x, y) && counting == 0 {
-			if MpSession::check_exit(cx, id, 0) == 0
-				|| !MpSession::check_ready(cx, 1)
-				|| !MpSession::check_turnless_ai(cx)
-				|| !MpSession::check_numbers(cx, id)
-				|| !MpSession::check_races(cx, id)
-				|| !MpSession::check_people(cx)
-				|| !MpSession::check_player_count(cx)
-				|| MpSession::check_all_received(cx, id) == 0
+			if NetSetupWindow::can_exit(cx, id, 0) == 0
+				|| !NetSetupWindow::check_all_ready(cx, 1)
+				|| !NetSetupWindow::check_valid_ai(cx)
+				|| !NetSetupWindow::check_valid_player_numbers(cx, id)
+				|| !NetSetupWindow::check_valid_races(cx, id)
+				|| !NetSetupWindow::check_hotseat_players(cx)
+				|| !NetSetupWindow::check_player_count(cx)
+				|| NetSetupWindow::check_load_complete(cx, id) == 0
 			{
 				return;
 			}
-			let main = cx.ui.main_screen.id;
-			MainScreen::reset_units(cx, main);
+			let main = cx.ui.console.id;
+			Console::reset_units(cx, main);
 			if !offline(cx) {
-				MpSession::launch(cx, id);
+				NetSetupWindow::launch(cx, id);
 			} else {
 				// A hotseat or e-mail game starts at once.
 				if cx.ui.net.mp_setup.game_kind == 3 {
 					cx.ui.net.mp_setup.ocean_coverage = 4;
 				}
-				MpSession::start_game(cx, id);
+				NetSetupWindow::setup_hotseat_game(cx, id);
 				session(cx, id).result = 1;
 				let popup = popup_form(cx);
 				if Window::shown(cx, popup) != 0 {
 					let popup = popup_form(cx);
-					dispatch::close(cx, popup);
+					dispatch::hide(cx, popup);
 				}
-				dispatch::end_modal(cx, id);
+				dispatch::release_modal(cx, id);
 			}
 		}
-		let rules = session(cx, id).unknown_rects[2];
+		let rules = session(cx, id).hit_boxes[Self::RULES_BOX];
 		if !own_ready(cx) && inside(&rules, x, y) {
-			MpSession::rules_hit(cx, id, x, y, 0);
+			NetSetupWindow::clicked_on_rules(cx, id, x, y, 0);
 		}
 		// The AI's and the people's numbers, in a loaded game or a scenario
 		// of leaders, or a hotseat or e-mail game: the next number, and its
@@ -620,7 +630,7 @@ impl MpSession {
 			{
 				let popup = popup_form(cx);
 				let script = cx.ui.script_path.view().to_vec();
-				Popup::form_set_text(
+				BasePopup::form_set_text(
 					cx,
 					popup,
 					&script,
@@ -630,7 +640,7 @@ impl MpSession {
 					0,
 					None,
 				);
-				Popup::show(cx, popup, 0, None);
+				BasePopup::exec(cx, popup, 0, None);
 				return;
 			}
 		}
@@ -638,8 +648,8 @@ impl MpSession {
 			.filter(|&k| cx.ui.net.record(k).kind == mp_player::REMOTE)
 			.count() as i32;
 		cx.ui.net.mp_setup.machine_count = hosts;
-		MpSession::fit_world_size(cx, id);
-		MpSession::send_game_setup(cx);
+		NetSetupWindow::fit_world_size(cx, id);
+		NetSetupWindow::send_game_setup(cx);
 		if session(cx, id).sends_scenario != 0 && human_leader(cx) {
 			// The leaders' civilizations, the original's taking the leader
 			// before the one it tests (kept); a leader past the scenario's
@@ -684,7 +694,7 @@ impl MpSession {
 			cx.es.temp_str.assign(&text);
 			let black = civ3_engine::graphics::drawing_helpers::color_from_rgb(0, 0, 0);
 			let line = cx.es.temp_str.view().to_vec();
-			MpSession::add_line(cx, id, &line, black);
+			NetSetupWindow::add_chat(cx, id, &line, black);
 			session(cx, id).redraw = 1;
 		}
 		let s = session(cx, id);
@@ -694,8 +704,8 @@ impl MpSession {
 
 	/// The right click (slot 0x80, 0x0048d200): the local player's number,
 	/// or an AI's or a person's, back by one.
-	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let in_game = cx.gs.game.player_bits;
+	pub fn handle_right_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+		let in_game = cx.gs.game.active_players;
 		let own_ready = |cx: &UiCx<'_>| cx.ui.net.record(own_record(cx)).ready != 0;
 		// The local player's number back by one: the previous of a loaded
 		// game's players, or of a scenario's leaders with its civilization.
@@ -718,8 +728,8 @@ impl MpSession {
 				loop {
 					let player = cx.ui.net.record(own).player;
 					if in_game_player(cx, in_game, player) {
-						let main = cx.ui.main_screen.id;
-						cx.ui.windows.part_mut::<MainScreen>(main).screen_player = player;
+						let main = cx.ui.console.id;
+						cx.ui.windows.part_mut::<Console>(main).screen_player = player;
 						break;
 					}
 					if player == old {
@@ -800,10 +810,10 @@ impl MpSession {
 				return;
 			}
 			let own = cx.ui.net.record(own_record(cx)).clone();
-			MpSession::player_left(cx, id, own.id);
+			NetSetupWindow::player_left(cx, id, own.id);
 			session(cx, id).result = 0;
-			play_sound_effect(&mut cx.rules(), 1);
-			dispatch::end_modal(cx, id);
+			play_civ_sound(&mut cx.rules(), 1);
+			dispatch::release_modal(cx, id);
 		} else if button >= 0 {
 			// The host's kick of the player in row `button`: where the
 			// player has joined and every other machine is ready (or the
@@ -833,8 +843,8 @@ impl MpSession {
 				|| (joined_at > 0 && now().wrapping_sub(joined_at as u32) > 10000);
 			if kicks {
 				let record = cx.ui.net.record(k as u32).clone();
-				MpSession::player_left(cx, id, record.id);
-				play_sound_effect(&mut cx.rules(), 0x25);
+				NetSetupWindow::player_left(cx, id, record.id);
+				play_civ_sound(&mut cx.rules(), 0x25);
 				return;
 			}
 			let popup = popup_form(cx);
@@ -844,8 +854,8 @@ impl MpSession {
 			} else {
 				STR_MP_NO_KICK_WHILE_JOINING
 			};
-			dispatch::set_script_text(cx, popup, &script, key, -1, None, 0, None);
-			Popup::show(cx, popup, 0, None);
+			dispatch::start_popup(cx, popup, &script, key, -1, None, 0, None);
+			BasePopup::exec(cx, popup, 0, None);
 		}
 	}
 }
@@ -1009,18 +1019,36 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 	           most: i32|
 	 -> i32 {
 		if virtual_text {
-			dispatch::set_script_text(cx, entry, &script, key, -1, None, Popup::CANCEL | 0x4, None);
+			dispatch::start_popup(
+				cx,
+				entry,
+				&script,
+				key,
+				-1,
+				None,
+				BasePopup::CANCEL | 0x4,
+				None,
+			);
 		} else {
-			Popup::form_set_text(cx, entry, &script, key, -1, None, Popup::CANCEL | 0x4, None);
+			BasePopup::form_set_text(
+				cx,
+				entry,
+				&script,
+				key,
+				-1,
+				None,
+				BasePopup::CANCEL | 0x4,
+				None,
+			);
 		}
 		let s = session(cx, id);
 		s.text.data_mut()[0] = 0;
 		write_decimal(s.text.data_mut(), value);
 		let text = s.text.view().to_vec();
 		let name = label(cx, label_offset);
-		let choices = Popup::choices(cx, entry);
-		TextFieldGroupState::add(cx, choices, Some(&name), Some(&text), 0x14);
-		if Popup::show(cx, entry, 0, None) != 0 {
+		let choices = BasePopup::choices(cx, entry);
+		EditGroupState::add_edit(cx, choices, Some(&name), Some(&text), 0x14);
+		if BasePopup::exec(cx, entry, 0, None) != 0 {
 			return value;
 		}
 		match entered(cx) {
@@ -1050,11 +1078,11 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 		} else {
 			STR_MP_END_GAME_LIMITS
 		};
-		Popup::form_set_text(cx, form, &script, key, -1, None, Popup::CANCEL, None);
+		BasePopup::form_set_text(cx, form, &script, key, -1, None, BasePopup::CANCEL, None);
 		let preset = if own { 0 } else { -1 };
-		cx.ui.windows.part_mut::<Popup>(form).preset = preset;
+		cx.ui.windows.part_mut::<BasePopup>(form).preset = preset;
 		let host = is_multiplayer_host(cx.gs);
-		let mut picked = Popup::show(cx, form, 0, None);
+		let mut picked = BasePopup::exec(cx, form, 0, None);
 		if !host || preset == -1 {
 			picked = -1;
 		}
@@ -1086,22 +1114,22 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 				if value == -1 {
 					break;
 				}
-				dispatch::set_script_text(
+				dispatch::start_popup(
 					cx,
 					entry,
 					&script,
 					key_at.view(),
 					-1,
 					None,
-					Popup::CANCEL | 0x4,
+					BasePopup::CANCEL | 0x4,
 					None,
 				);
 				cx.es.temp_str.data_mut()[0] = 0;
 				write_decimal(cx.es.temp_str.data_mut(), value);
 				let text = cx.es.temp_str.view().to_vec();
-				let choices = Popup::choices(cx, entry);
-				TextFieldGroupState::add(cx, choices, Some(label_at.view()), Some(&text), 0x14);
-				if Popup::show(cx, entry, 0, None) != 0 {
+				let choices = BasePopup::choices(cx, entry);
+				EditGroupState::add_edit(cx, choices, Some(label_at.view()), Some(&text), 0x14);
+				if BasePopup::exec(cx, entry, 0, None) != 0 {
 					continue;
 				}
 				let Some(n) = entered(cx) else {

@@ -1,16 +1,16 @@
 //! A form's construction and destruction, its reset and the measure of
 //! its frame's sprites.
 
-use civ3_engine::pcx::{Surface, SurfaceClass};
+use civ3_engine::pcx::{Buffer, BufferClass};
 use civ3_engine::regions::WindowId;
 
-use crate::engine::form::{Form, Window};
+use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::window::window_lifecycle::delete_engine_surface;
 use crate::state::UiCx;
 
 fn clear_frame(cx: &mut UiCx<'_>, id: WindowId) {
 	let hook = cx.ui.popup_background_hook;
-	let (window, form) = cx.ui.windows.window_and_part_mut::<Form>(id);
+	let (window, form) = cx.ui.windows.window_and_part_mut::<GraphicWindow>(id);
 	form.draw_hook = None;
 	window.minimum_frame_width = 0;
 	window.minimum_frame_height = 0;
@@ -18,36 +18,46 @@ fn clear_frame(cx: &mut UiCx<'_>, id: WindowId) {
 	form.background_hook = hook;
 }
 
-impl Form {
+impl GraphicWindow {
 	/// The constructor (0x00601e20): its window and its surface, the
 	/// surface of the form's class, whose owner window is the form, then its
 	/// frame.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		Window::construct(cx, id);
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(FORM_VTABLE);
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(GRAPHIC_WINDOW_VTABLE);
 		cx.engine(|calls, ui| {
-			ui.windows.part_mut::<Form>(id).surface = Surface::new(calls);
+			ui.windows.part_mut::<GraphicWindow>(id).surface = Buffer::new(calls);
 		});
-		cx.ui.windows.part_mut::<Form>(id).surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(FORM_SURFACE_VTABLE),
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.surface
+			.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(GRAPHIC_WINDOW_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 		clear_frame(cx, id);
-		cx.ui.windows.part_mut::<Form>(id).background_surface = None;
+		cx.ui
+			.windows
+			.part_mut::<GraphicWindow>(id)
+			.background_surface = None;
 	}
 
 	/// The destructor: no draw hook, then its surface's destructor and its
 	/// window's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(FORM_VTABLE);
-		let form = cx.ui.windows.part_mut::<Form>(id);
-		form.surface.surface_vtable = SurfaceClass {
-			vtable: civ3_base::vtable!(FORM_SURFACE_VTABLE),
+		cx.ui.windows.window_mut(id).vtable = civ3_base::vtable!(GRAPHIC_WINDOW_VTABLE);
+		let form = cx.ui.windows.part_mut::<GraphicWindow>(id);
+		form.surface.buffer_vtable = BufferClass {
+			vtable: civ3_base::vtable!(GRAPHIC_WINDOW_SURFACE_VTABLE),
 			owner_window: Some(id),
 		};
 		form.draw_hook = None;
 		cx.engine(|calls, ui| {
-			ui.windows.part_mut::<Form>(id).surface.destruct(calls);
+			ui.windows
+				.part_mut::<GraphicWindow>(id)
+				.surface
+				.destruct(calls);
 		});
 		Window::destruct(cx, id);
 	}
@@ -55,7 +65,7 @@ impl Form {
 	/// `void delete_instance(uint32_t)`, slot 0x0: the destructor, and the
 	/// storage freed where `free`.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		Form::destruct(cx, id);
+		GraphicWindow::destruct(cx, id);
 		if free {
 			cx.ui.windows.free(cx.es, id);
 		}
@@ -64,24 +74,27 @@ impl Form {
 	/// `void delete_owned(uint32_t)`: the surface's slot 3 (0x00603310),
 	/// reached with the form's surface, which jumps to the form's.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
-		Form::delete_instance(cx, id, free);
+		GraphicWindow::delete_instance(cx, id, free);
 	}
 }
 
-impl Form {
+impl GraphicWindow {
 	/// The form's reset: its window's, its surface released, its frame
 	/// cleared and its background surface deleted.
-	pub fn reset_form(cx: &mut UiCx<'_>, id: WindowId) {
+	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
 		Window::reset_window(cx, id);
 		cx.ui
 			.windows
-			.part_mut::<Form>(id)
+			.part_mut::<GraphicWindow>(id)
 			.surface
-			.release_surface(cx.es);
+			.close(cx.es);
 		clear_frame(cx, id);
-		if let Some(background) = cx.ui.windows.part::<Form>(id).background_surface {
+		if let Some(background) = cx.ui.windows.part::<GraphicWindow>(id).background_surface {
 			delete_engine_surface(cx, background);
-			cx.ui.windows.part_mut::<Form>(id).background_surface = None;
+			cx.ui
+				.windows
+				.part_mut::<GraphicWindow>(id)
+				.background_surface = None;
 		}
 	}
 
@@ -89,8 +102,8 @@ impl Form {
 	/// top's two and the bottom's two, the taller of the left's two and the
 	/// right's two (the title's corners for a window of a title, the top's
 	/// otherwise); nothing where one is missing.
-	pub fn measure_frame(cx: &mut UiCx<'_>, id: WindowId) {
-		let (window, form) = cx.ui.windows.window_and_part_mut::<Form>(id);
+	pub fn compute_min_size(cx: &mut UiCx<'_>, id: WindowId) {
+		let (window, form) = cx.ui.windows.window_and_part_mut::<GraphicWindow>(id);
 		let (first, second) = if window.flags & 0x10 != 0 {
 			(0, 2)
 		} else {

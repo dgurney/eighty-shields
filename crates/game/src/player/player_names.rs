@@ -8,13 +8,13 @@ use civ3_base::FixedString;
 use civ3_engine::flc::drawing_palette;
 use civ3_engine::state::EngineState;
 use civ3_engine::text::text_helpers::text_change_case;
-use civ3_jgl::palette::Palette as JglPalette;
+use civ3_jgl::palette::JglPalette;
 
-use crate::biq::civilization::Civilization;
-use crate::player::{CustomText, Player};
+use crate::biq::civilization::GameRace;
+use crate::player::{CustomText, Leader};
 use crate::state::{Cx, GameState, scenario};
 
-fn race_of(gs: &GameState, player: i32) -> &Civilization {
+fn race_of(gs: &GameState, player: i32) -> &GameRace {
 	scenario::civilization(gs, gs.players[player as usize].race)
 }
 
@@ -30,7 +30,7 @@ fn set<const N: usize>(t: &FixedString<N>) -> bool {
 }
 
 /// A colour scheme's palette entry, as an opaque RGB555 pixel: the original
-/// asks jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl's SurfaceFormat).
+/// asks `JGLSys::screen_mask` (slot 0xb4), which answers 0 (jgl's BufferFormat).
 /// A scheme's palette always has its jgl palette once the unit art's
 /// palettes load; a scheme without one, or past the 32 (a player's colour
 /// from an edited save), is black here, where the original reads the bytes
@@ -68,7 +68,7 @@ fn pronoun(gs: &GameState, es: &EngineState, key: u32, out: &mut [u8], size: i32
 	text_change_case(out, 0);
 }
 
-pub(crate) fn custom_text(p: &Player, field: CustomText) -> Vec<u8> {
+pub(crate) fn custom_text(p: &Leader, field: CustomText) -> Vec<u8> {
 	match field {
 		CustomText::LeaderName => p.custom_leader_name.view().to_vec(),
 		CustomText::LeaderTitle => p.custom_leader_title.view().to_vec(),
@@ -78,7 +78,7 @@ pub(crate) fn custom_text(p: &Player, field: CustomText) -> Vec<u8> {
 	}
 }
 
-impl Player {
+impl Leader {
 	/// Its civilization's adjective, its own where it is set.
 	pub fn civ_adjective(gs: &GameState, player: i32) -> Vec<u8> {
 		let p = &gs.players[player as usize];
@@ -118,12 +118,12 @@ impl Player {
 
 	/// Its leader's name (leader_name_text's).
 	pub fn leader_name(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
-		Player::leader_name_text(cx, player)
+		Leader::leader_name_text(cx, player)
 	}
 
 	/// Its leader's title (leader_title_text's).
 	pub fn leader_title(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
-		Player::leader_title_text(cx, player)
+		Leader::leader_title_text(cx, player)
 	}
 
 	/// Its leader's name: its own, with its gender, where it is set, else
@@ -167,7 +167,7 @@ impl Player {
 	/// "he" or "she" (the labels 0xe9 and 0xea), at most `size` bytes with
 	/// its NUL, into `out`, with the default parameter's text replaced.
 	pub fn leader_pronoun(cx: &mut Cx<'_>, player: i32, out: &mut [u8], size: i32) {
-		let key = if Player::leader_gender(cx.gs, player) == 1 {
+		let key = if Leader::leader_gender(cx.gs, player) == 1 {
 			0xea
 		} else {
 			0xe9
@@ -178,7 +178,7 @@ impl Player {
 	/// Its possessive, "his" or "her" (the labels 0xe7 and 0xe8), as
 	/// leader_pronoun (0x0055a130).
 	pub fn leader_possessive(cx: &mut Cx<'_>, player: i32, out: &mut [u8], size: i32) {
-		let key = if Player::leader_gender(cx.gs, player) == 1 {
+		let key = if Leader::leader_gender(cx.gs, player) == 1 {
 			0xe8
 		} else {
 			0xe7
@@ -186,38 +186,36 @@ impl Player {
 		pronoun(cx.gs, cx.es, key, out, size);
 	}
 
-	/// Its colours, of its colour scheme (its civilization's record is not
-	/// read): the civilization's (the scheme's entry 0x42), the dark one
-	/// (0x43) [guess: by its place between the civilization's and the
-	/// bright one], the bright one (0x44) and the text's (0x45).
-	pub fn civ_color(cx: &mut Cx<'_>, player: i32) -> u32 {
+	/// GameRace::getColor, getTextColor, getTextDarkColor, and
+	/// getTextContrastColor read four consecutive entries in the unit palette.
+	pub fn color(cx: &mut Cx<'_>, player: i32) -> u32 {
 		scheme_pixel(cx.es, cx.gs.players[player as usize].colour, 0x42)
 	}
 
-	pub fn dark_color(cx: &mut Cx<'_>, player: i32) -> u32 {
+	pub fn text_color(cx: &mut Cx<'_>, player: i32) -> u32 {
 		scheme_pixel(cx.es, cx.gs.players[player as usize].colour, 0x43)
 	}
 
-	pub fn color(cx: &mut Cx<'_>, player: i32) -> u32 {
+	pub fn text_dark_color(cx: &mut Cx<'_>, player: i32) -> u32 {
 		scheme_pixel(cx.es, cx.gs.players[player as usize].colour, 0x44)
 	}
 
-	pub fn text_color(cx: &mut Cx<'_>, player: i32) -> u32 {
+	pub fn text_contrast_color(cx: &mut Cx<'_>, player: i32) -> u32 {
 		let text = scheme_pixel(cx.es, cx.gs.players[player as usize].colour, 0x45);
-		// Palette 23 uses the transparency key for text. Its adjacent
+		// Palette 23 uses the transparency key for contrast. Its adjacent
 		// shade keeps the label visible without changing the unit art.
 		if text == cx.es.color_key {
-			Player::color(cx, player)
+			Leader::text_dark_color(cx, player)
 		} else {
 			text
 		}
 	}
 }
 
-impl Civilization {
+impl GameRace {
 	/// A colour scheme's colour, as a pixel of the screen's format. The
 	/// record's `this` is unread: the colours are the scheme's.
-	pub fn civ_color(&self, es: &mut EngineState, scheme: i32) -> u32 {
+	pub fn color(&self, es: &mut EngineState, scheme: i32) -> u32 {
 		scheme_pixel(es, scheme, 0x42)
 	}
 
@@ -225,13 +223,13 @@ impl Civilization {
 	/// last, or -1; the original runs over all 32 and compares those alone.
 	pub fn player(&self, gs: &GameState) -> i32 {
 		let last = gs.game.last_player;
-		(0..Player::COUNT as i32)
+		(0..Leader::COUNT as i32)
 			.find(|&i| i <= last && gs.players[i as usize].race == self.id)
 			.unwrap_or(-1)
 	}
 
 	/// Its bit of the game's races in play, not 0 where one does.
-	pub fn in_play(&self, gs: &GameState) -> u32 {
+	pub fn is_active_race(&self, gs: &GameState) -> u32 {
 		gs.civ_in_play(self.id)
 	}
 }

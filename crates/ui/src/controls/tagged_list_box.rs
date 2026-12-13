@@ -2,34 +2,34 @@
 //! and the Civilopedia's sections derive from it): its life, its rows'
 //! values and its slots that are not its list box's own.
 
-use civ3_engine::pcx::SurfaceClass;
+use civ3_engine::pcx::BufferClass;
 use civ3_engine::regions::{UiRect, WindowId};
 
 use crate::controls::list_part::list_part_set_bounds_rect;
-use crate::list_box::{ListBox, ListBoxBase, TaggedListBox};
+use crate::list_box::{ClickOnlyListBox, ListBox, ListBoxBase};
 use crate::state::UiCx;
 
 /// Its vtables: its own, its form's, its surface's and its list part's.
 fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
-	let (window, tagged) = cx.ui.windows.window_and_part_mut::<TaggedListBox>(id);
-	window.vtable = civ3_base::vtable!(TAGGED_LIST_BOX_FORM_VTABLE);
+	let (window, tagged) = cx.ui.windows.window_and_part_mut::<ClickOnlyListBox>(id);
+	window.vtable = civ3_base::vtable!(CLICK_ONLY_LIST_BOX_FORM_VTABLE);
 	let list_box = &mut tagged.list_box;
-	list_box.form.surface.surface_vtable = SurfaceClass {
-		vtable: civ3_base::vtable!(TAGGED_LIST_BOX_SURFACE_VTABLE),
+	list_box.form.surface.buffer_vtable = BufferClass {
+		vtable: civ3_base::vtable!(CLICK_ONLY_LIST_BOX_SURFACE_VTABLE),
 		owner_window: Some(id),
 	};
-	list_box.part.vtable = civ3_base::vtable!(TAGGED_LIST_BOX_PART_VTABLE);
-	list_box.vtable = civ3_base::vtable!(TAGGED_LIST_BOX_VTABLE);
+	list_box.part.vtable = civ3_base::vtable!(CLICK_ONLY_LIST_BOX_PART_VTABLE);
+	list_box.vtable = civ3_base::vtable!(CLICK_ONLY_LIST_BOX_VTABLE);
 }
 
-impl TaggedListBox {
+impl ClickOnlyListBox {
 	/// Its constructor (0x00423500): its virtual bases (its form and its
 	/// list part) where it is the most derived class, the list box's own
 	/// fields, its vtables, and no rows' values or parent.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		ListBox::construct(cx, id);
 		write_vtables(cx, id);
-		let tagged = cx.ui.windows.part_mut::<TaggedListBox>(id);
+		let tagged = cx.ui.windows.part_mut::<ClickOnlyListBox>(id);
 		tagged.parent = None;
 		tagged.values = None;
 		tagged.count = 0;
@@ -40,13 +40,13 @@ impl TaggedListBox {
 	/// back, its rows' values freed, then the list box's destructor.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		write_vtables(cx, id);
-		TaggedListBox::clear_values(cx, id);
+		ClickOnlyListBox::clear_values(cx, id);
 		ListBox::destruct(cx, id);
 	}
 
 	/// Its rows' values freed (0x00427570).
 	pub fn clear_values(cx: &mut UiCx<'_>, id: WindowId) {
-		cx.ui.windows.part_mut::<TaggedListBox>(id).values = None;
+		cx.ui.windows.part_mut::<ClickOnlyListBox>(id).values = None;
 	}
 
 	/// Set up for `capacity` rows in `parent` (0x00423660): its values'
@@ -58,7 +58,7 @@ impl TaggedListBox {
 		capacity: i32,
 		parent: Option<WindowId>,
 	) {
-		let tagged = cx.ui.windows.part_mut::<TaggedListBox>(id);
+		let tagged = cx.ui.windows.part_mut::<ClickOnlyListBox>(id);
 		tagged.parent = parent;
 		tagged.capacity = capacity;
 		if tagged.values.is_none() {
@@ -67,7 +67,7 @@ impl TaggedListBox {
 			tagged.values = Some(vec![0; (capacity as u32).wrapping_mul(4) as usize / 4]);
 		}
 		tagged.count = 0;
-		ListBox::clear(cx, id);
+		ListBox::close(cx, id);
 		list_part_set_bounds_rect(cx, id, rect, 0);
 	}
 
@@ -81,7 +81,7 @@ impl TaggedListBox {
 		value: u32,
 		tag: u32,
 	) {
-		let tagged = cx.ui.windows.part_mut::<TaggedListBox>(id);
+		let tagged = cx.ui.windows.part_mut::<ClickOnlyListBox>(id);
 		if tagged.capacity <= tagged.count {
 			return;
 		}
@@ -89,11 +89,11 @@ impl TaggedListBox {
 		let values = tagged.values.as_mut().expect("a tagged list box set up");
 		values[at] = value;
 		tagged.count += 1;
-		ListBox::add(cx, id, text, row_id, 1);
+		ListBox::add_item(cx, id, text, row_id, 1);
 		// The row added, which the rows' cursor is on.
 		let rows = &cx.ui.windows.part::<ListBoxBase>(id).rows;
 		let item = rows.list.current(&cx.es.name_nodes).expect("the row added");
-		cx.es.name_items[item].unknown_8 = tag;
+		cx.es.name_items[item].metadata = tag;
 	}
 }
 
@@ -102,7 +102,7 @@ impl TaggedListBox {
 /// 0x004272c0 and 0x004272e0), entered at its form: destroyed with its
 /// list part and its form, and freed where `flags` has 1.
 pub fn delete_tagged_list_box(cx: &mut UiCx<'_>, form: WindowId, free: bool) {
-	TaggedListBox::destruct(cx, form);
+	ClickOnlyListBox::destruct(cx, form);
 	if free {
 		cx.ui.windows.free(cx.es, form);
 	}
