@@ -6,8 +6,10 @@ Its shaders are SPIR-V built in Rust (`civ3-spirv`) and Metal (`shaders/`).
 ## Overview
 
 The game renders in software into 16-bit RGB555 surfaces (`civ3-render2d`).
-Presenting copies the primary surface into an XRGB8888 screen buffer and marks
-the dirty rectangle with `display::damage()`. `display::present()` runs on the
+Presenting converts the primary surface to XRGB8888 a row at a time and
+compares it with the screen buffer. Only the bounding rectangle of pixels
+that changed is marked with `display::damage()`. Pending rectangles accumulate
+until the presenter accepts a frame. `display::present()` runs on the
 game thread on every blit and message pump, uploading only the damaged rows and
 scaling the screen into the window:
 
@@ -24,6 +26,21 @@ game blits ─> screen buffer (XRGB8888) ─damage─> present() on game thread
 Both backends share `layout()` and mouse coordinate conversion
 (`window_to_screen` / `screen_to_window`), so rendering and input never
 disagree.
+
+## Pointer cursors
+
+The window uses SDL colour cursors for the static sprites in the scenario's
+`Art/Cursor.pcx`. Each image keeps its transparent margins, RGB555 colours,
+and hotspot. SDL cursors are cached at the current image scale in window
+points. A resize also updates the active cursor while the mouse is still.
+Moving a native cursor leaves the game framebuffer untouched, so it is absent
+from game screenshots, like the system arrow.
+
+Deterministic replays, touch input, and unsupported cursor sizes or drivers
+use the software sprite. Repeated motion over the same pixel still reaches
+the window's input handler. When the sprite, hotspot, and position are
+unchanged and no tooltip or pending redraw needs work, the window skips the
+cursor copy. Both paths retain the simulated blit cost.
 
 ## Non-blocking presentation
 
@@ -73,6 +90,8 @@ sub-millisecond remainders accumulate.
   hidden or offscreen so tests match real play.
 - Surface-to-surface copies, Bink frames, and pump-only `present()` calls cost
   nothing.
+- A window blit is charged for its entire clipped area, including pixels
+  that match the screen and need no upload.
 - In deterministic mode the charge advances the virtual clock without counting
   as busy work for `wait idle`.
 - Idle redraw screens (Victory, Historical Ranking) use `frame_wait` instead

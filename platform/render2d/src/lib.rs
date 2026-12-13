@@ -13,6 +13,7 @@ mod present;
 mod renderer;
 pub mod surface;
 mod surfaces;
+pub use surfaces::rgb555_to_rgb;
 pub mod text;
 
 use std::collections::HashMap;

@@ -62,6 +62,7 @@ pub use state::*;
 #[cfg(not(test))]
 mod state {
 	use crate::events;
+	pub use crate::events::{clear_color_cursor, define_color_cursor, use_color_cursor};
 	use crate::game::Game;
 
 	// Whether the key is held now; the host's events are taken in first.

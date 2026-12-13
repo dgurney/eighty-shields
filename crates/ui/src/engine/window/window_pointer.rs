@@ -1,7 +1,7 @@
 //! The pointer: the window it is over, found from the windows that hold it,
 //! the modal window or the roots by a hit test of each window's tree (its
 //! frame's transparent pixels excluded), and the cursor that window shows:
-//! a sprite of its own drawn by the engine over the hidden system cursor, a
+//! a sprite drawn by SDL or by the engine over the hidden system cursor, a
 //! system cursor, or a resize cursor over its frame's edges.
 
 use civ3_base::Fields;
@@ -305,6 +305,11 @@ pub fn window_cursor_update(
 		}
 	};
 	let system = |cx: &mut UiCx<'_>, name: u32| {
+		if let Some(rect) = cx.ui.native_cursor_rect.take() {
+			input::clear_color_cursor();
+			civ3_window::display::charge_cursor_blit(rect.into());
+			while input::show_cursor(true) < 1 {}
+		}
 		cx.ui.current_cursor_sprite = None;
 		input::set_cursor(name);
 	};
@@ -315,22 +320,59 @@ pub fn window_cursor_update(
 	};
 	if cx.ui.window_system.mouse_nonclient == 0 && cx.ui.windows.window(w).flags & 0x4000000 == 0 {
 		if let Some(image) = cx.ui.windows.window(w).cursor_image {
-			if cx.ui.current_cursor_sprite.is_none() {
+			let window = cx.ui.windows.window(w);
+			let hotspot = PointerPosition {
+				x: window.cursor_x,
+				y: window.cursor_y,
+			};
+			let (cx_, cy) = (lx - hotspot.x, ly - hotspot.y);
+			let sprite = &cx.es.sprites[image];
+			let (cw, ch) = (sprite.width as u32, sprite.height as u32);
+			let r = UiRect {
+				left: cx_,
+				top: cy,
+				right: cx_ + cw as i32,
+				bottom: cy + ch as i32,
+			};
+			if cx.ui.current_cursor_sprite.is_none() && cx.ui.native_cursor_rect.is_none() {
 				while input::show_cursor(false) >= 0 {}
-			} else {
-				window_cursor_erase(cx, false);
 			}
+			if present
+				&& !civ3_core::clock::deterministic()
+				&& let Some(index) = cx.ui.cursor_sprites.iter().position(|&s| s == image)
+				&& input::use_color_cursor(index, (hotspot.x, hotspot.y))
+			{
+				if cx.ui.current_cursor_sprite.is_some() {
+					window_cursor_erase(cx, true);
+					cx.ui.current_cursor_sprite = None;
+				}
+				let old = cx.ui.native_cursor_rect.replace(r).unwrap_or_default();
+				JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+				civ3_window::display::charge_cursor_blit(r.united(old).into());
+				return;
+			}
+			if let Some(old) = cx.ui.native_cursor_rect.take() {
+				input::clear_color_cursor();
+				cx.ui.cursor_dirty_rect = cx.ui.cursor_dirty_rect.united(old);
+			}
+			// A repeated motion or wheel event can land on the same game
+			// pixel. Keep dispatching it, but leave the saved background alone.
+			if present
+				&& cx.ui.current_cursor_sprite == Some(image)
+				&& cx.ui.current_cursor_hotspot == hotspot
+				&& (cx.ui.current_cursor_x, cx.ui.current_cursor_y) == (cx_, cy)
+				&& cx.ui.cursor_dirty_rect.empty()
+				&& cx.ui.bubble_text.is_none()
+			{
+				JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+				civ3_window::display::charge_cursor_blit(r.into());
+				return;
+			}
+			window_cursor_erase(cx, false);
 			if Some(image) != cx.ui.current_cursor_sprite {
-				let sprite = &cx.es.sprites[image];
-				cx.ui.current_cursor_width = sprite.width as u32;
-				cx.ui.current_cursor_height = sprite.height as u32;
-				let window = cx.ui.windows.window(w);
-				cx.ui.current_cursor_hotspot = PointerPosition {
-					x: window.cursor_x,
-					y: window.cursor_y,
-				};
+				cx.ui.current_cursor_width = cw;
+				cx.ui.current_cursor_height = ch;
 				let pending = SurfaceAt::Engine(cx.ui.window_pending_surface);
-				let (cw, ch) = (cx.ui.current_cursor_width, cx.ui.current_cursor_height);
 				let same = surface_width(cx, pending) == cw && surface_height(cx, pending) == ch;
 				if !same {
 					cx.with_surface(pending, |calls, s| {
@@ -338,13 +380,10 @@ pub fn window_cursor_update(
 					});
 				}
 			}
-			let hotspot = cx.ui.current_cursor_hotspot;
-			let cx_ = lx - hotspot.x;
-			let cy = ly - hotspot.y;
+			cx.ui.current_cursor_hotspot = hotspot;
 			cx.ui.current_cursor_x = cx_;
 			cx.ui.current_cursor_y = cy;
 			cx.ui.current_cursor_sprite = Some(image);
-			let (cw, ch) = (cx.ui.current_cursor_width, cx.ui.current_cursor_height);
 			let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);
 			let pending = SurfaceAt::Engine(cx.ui.window_pending_surface);
 			cx.with_surfaces(screen, pending, |calls, screen, pending| {
@@ -359,12 +398,6 @@ pub fn window_cursor_update(
 					ch,
 				);
 			});
-			let r = UiRect {
-				left: cx_,
-				top: cy,
-				right: (cw + cx_ as u32) as i32,
-				bottom: (ch + cy as u32) as i32,
-			};
 			cx.ui.cursor_dirty_rect = r.united(cx.ui.cursor_dirty_rect);
 			if !present {
 				return;
@@ -381,9 +414,8 @@ pub fn window_cursor_update(
 			window_cursor_erase(cx, true);
 			while input::show_cursor(true) < 1 {}
 		}
-		cx.ui.current_cursor_sprite = None;
 		let name = cx.ui.windows.window(w).system_cursor;
-		input::set_cursor(if name != 0 { name } else { cursor::ARROW });
+		system(cx, if name != 0 { name } else { cursor::ARROW });
 		return;
 	}
 	let part = dispatch::on_nc_hit_test(cx, w, xs, ys);
@@ -406,7 +438,6 @@ pub fn window_cursor_update(
 		}
 	};
 	window_cursor_erase(cx, true);
-	cx.ui.current_cursor_sprite = None;
 	cx.ui.window_resize_cursor = 1;
-	input::set_cursor(name);
+	system(cx, name);
 }

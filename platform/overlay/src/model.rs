@@ -1,18 +1,14 @@
 use std::collections::VecDeque;
-use std::time::Duration;
-#[cfg(not(test))]
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub(crate) const SECOND: Duration = Duration::from_secs(1);
 
-#[cfg(not(test))]
 pub(crate) struct ScreenUpdates {
 	pub last_second: u32,
 	current: u32,
 	since: Instant,
 }
 
-#[cfg(not(test))]
 impl ScreenUpdates {
 	pub fn new(now: Instant) -> Self {
 		Self {
@@ -22,12 +18,16 @@ impl ScreenUpdates {
 		}
 	}
 
-	pub fn note(&mut self, now: Instant) {
-		if now.duration_since(self.since) >= SECOND {
+	pub fn note(&mut self, now: Instant, changed: bool) {
+		let elapsed = now.duration_since(self.since);
+		if elapsed >= SECOND {
 			self.last_second = std::mem::take(&mut self.current);
+			if elapsed >= 2 * SECOND {
+				self.last_second = 0;
+			}
 			self.since = now;
 		}
-		self.current += 1;
+		self.current += u32::from(changed);
 	}
 }
 
@@ -85,6 +85,20 @@ impl Log {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn idle_overlay_frames_expire_the_update_count() {
+		let start = Instant::now();
+		let mut updates = ScreenUpdates::new(start);
+		updates.note(start, true);
+		updates.note(start + SECOND, false);
+		assert_eq!(updates.last_second, 1);
+		updates.note(start + 2 * SECOND, false);
+		assert_eq!(updates.last_second, 0);
+		updates.note(start + 2 * SECOND, true);
+		updates.note(start + 5 * SECOND, true);
+		assert_eq!(updates.last_second, 0);
+	}
 
 	#[test]
 	fn log_retains_the_latest_lines_and_filters_level_and_text() {

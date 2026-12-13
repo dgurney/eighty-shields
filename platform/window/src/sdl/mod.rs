@@ -284,12 +284,45 @@ pub fn modifiers() -> SDL_Keymod {
 pub struct Cursor(ptr::NonNull<SDL_Cursor>);
 
 impl Cursor {
+	pub fn color(pixels: &mut [u32; 32 * 32], size: (i32, i32), hot: (i32, i32)) -> Option<Self> {
+		use sdl3_sys::{pixels::SDL_PIXELFORMAT_ARGB8888, surface::*};
+		let (w, h) = size;
+		let scale = |p, extent| ((2 * p + 1) * extent) / 64;
+		// SAFETY: the source borrows 32 tightly packed rows until both surfaces
+		// drop. SDL copies the image into the cursor before returning.
+		unsafe {
+			let source = Surface::new(SDL_CreateSurfaceFrom(
+				32,
+				32,
+				SDL_PIXELFORMAT_ARGB8888,
+				pixels.as_mut_ptr().cast(),
+				32 * 4,
+			))?;
+			let image = if size == (32, 32) {
+				source
+			} else {
+				Surface::new(SDL_ScaleSurface(
+					source.0.as_ptr(),
+					w,
+					h,
+					SDL_SCALEMODE_NEAREST,
+				))?
+			};
+			ptr::NonNull::new(SDL_CreateColorCursor(
+				image.0.as_ptr(),
+				scale(hot.0, w),
+				scale(hot.1, h),
+			))
+			.map(Self)
+		}
+	}
+
 	pub fn new(kind: SDL_SystemCursor) -> Option<Self> {
 		ptr::NonNull::new(unsafe { SDL_CreateSystemCursor(kind) }).map(Self)
 	}
 
-	pub fn select(&self) {
-		unsafe { SDL_SetCursor(self.0.as_ptr()) };
+	pub fn select(&self) -> bool {
+		unsafe { SDL_SetCursor(self.0.as_ptr()) }
 	}
 }
 
@@ -299,12 +332,12 @@ impl Drop for Cursor {
 	}
 }
 
-pub fn cursor_visible(visible: bool) {
+pub fn cursor_visible(visible: bool) -> bool {
 	unsafe {
 		if visible {
-			SDL_ShowCursor();
+			SDL_ShowCursor()
 		} else {
-			SDL_HideCursor();
+			SDL_HideCursor()
 		}
 	}
 }

@@ -160,9 +160,7 @@ pub fn build(damage: Option<Damage>) -> bool {
 		let screen = input.screen_rect.unwrap_or(Rect::ZERO);
 		let viewport = overlay.input.viewport();
 		let damage = damage.filter(|rect| rect.w > 0 && rect.h > 0);
-		if damage.is_some() {
-			overlay.screen_updates.note(now);
-		}
+		overlay.screen_updates.note(now, damage.is_some());
 		overlay.panels.note_damage(damage, now);
 		let deterministic = civ3_core::clock::deterministic();
 		let watching = civ3_core::clock::watching();

@@ -642,6 +642,8 @@ pub struct InterfaceState {
 	/// From the heap, or null.
 	pub bubble_text: Option<Vec<u8>>,
 	pub current_cursor_sprite: Option<SpriteRef>,
+	/// SDL moves the image, but the simulated blit includes its old position.
+	pub native_cursor_rect: Option<UiRect>,
 	pub current_cursor_x: i32,
 	pub current_cursor_y: i32,
 	pub current_cursor_width: u32,
@@ -1193,6 +1195,7 @@ impl InterfaceState {
 			bubble_rect: UiRect::default(),
 			bubble_text: None,
 			current_cursor_sprite: None,
+			native_cursor_rect: None,
 			current_cursor_x: 0,
 			current_cursor_y: 0,
 			current_cursor_width: 0,

@@ -109,6 +109,13 @@ impl Display {
 			}
 		});
 		self.damage = Some(size.rect());
+		self.resize_cursors();
+	}
+
+	fn resize_cursors(&self) {
+		if self.presenting && !clock::deterministic() && !sdl::unseen_video() {
+			crate::events::resize_color_cursors(self.mapping().cursor_size());
+		}
 	}
 
 	fn add_mode(&mut self, size: Size) {
@@ -561,6 +568,7 @@ pub fn handle_event(event: &Event) -> bool {
 			}
 			state.redraw = true;
 			state.note_window_size();
+			state.resize_cursors();
 		}
 		SDL_EVENT_WINDOW_SHOWN | SDL_EVENT_WINDOW_RESTORED | SDL_EVENT_WINDOW_EXPOSED => {
 			DISPLAY.lock().borrow_mut().redraw = true;
@@ -678,6 +686,7 @@ pub fn apply_settings() {
 	let mut state = lock.borrow_mut();
 	state.redraw = true;
 	state.note_window_size();
+	state.resize_cursors();
 }
 
 // The screen's part the host shows whole, clear of rounded corners and the
@@ -737,8 +746,8 @@ pub fn show() {
 	present(true);
 }
 
-pub fn set_cursor_visible(visible: bool) {
-	sdl::cursor_visible(visible);
+pub fn set_cursor_visible(visible: bool) -> bool {
+	sdl::cursor_visible(visible)
 }
 
 pub fn set_cursor_clip(clip: bool) {
@@ -883,17 +892,39 @@ pub fn present_surface(source: u32, area: Rect, source_x: i32, source_y: i32) {
 	if !presented.found {
 		return;
 	}
-	if presented.charged_area != 0 {
+	if !presented.damage.is_empty() {
 		let damaged = presented.damage;
 		damage(damaged.left, damaged.top, damaged.width(), damaged.height());
 	}
 	drop(lock);
 	present(false);
-	if presented.charged_area != 0 {
-		let charge = render2d::charge_window_blit(
-			presented.charged_area,
-			u64::from(mode.width) * u64::from(mode.height),
-		);
+	charge_blit(presented.charged_area, mode);
+}
+
+// A cursor handled by SDL or already in place still costs the original
+// window blit on the animation clock.
+pub fn charge_cursor_blit(area: Rect) {
+	let Some((frame, painting)) = window::placement() else {
+		return;
+	};
+	let mode = mode();
+	let clip = render2d::Placement {
+		area: area2d(area),
+		frame: area2d(frame),
+		painting: area2d(painting.unwrap_or_default()),
+		painting_active: painting.is_some(),
+		..Default::default()
+	}
+	.clip(mode.width as usize, mode.height as usize);
+	if !clip.is_empty() {
+		charge_blit(clip.width() as u64 * clip.height() as u64, mode);
+	}
+}
+
+fn charge_blit(area: u64, mode: Mode) {
+	if area != 0 {
+		let charge =
+			render2d::charge_window_blit(area, u64::from(mode.width) * u64::from(mode.height));
 		if let Some(hooks) = crate::sdl::automation::hooks() {
 			(hooks.charged)(charge);
 		}

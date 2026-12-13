@@ -122,10 +122,13 @@ pub fn window_present_rectangle(cx: &mut UiCx<'_>, rect: Option<&UiRect>) {
 			reset_clip(cx, screen);
 		}
 	}
+	// Drawing the cursor resets the shared scale even when SDL supplies its pixels.
+	if cx.es.jgl.is_some()
+		&& (cx.ui.current_cursor_sprite.is_some() || cx.ui.native_cursor_rect.is_some())
+	{
+		JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
+	}
 	if let Some(cursor) = cx.ui.current_cursor_sprite {
-		if cx.es.jgl.is_some() {
-			JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
-		}
 		let (x, y) = (cx.ui.current_cursor_x as u32, cx.ui.current_cursor_y as u32);
 		cx.engine(|calls, _| {
 			calls.with_sprite(cursor, |calls, sprite| {

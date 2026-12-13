@@ -25,6 +25,29 @@ fn rgb555_row(input: &[u8], output: &mut [u32]) {
 	}
 }
 
+// Compare after conversion so unused RGB555 bits and equivalent palette
+// indices don't dirty the texture. Rows arrive in screen order.
+fn update_row(dest: &mut [u32], pixels: &[u32], x: usize, y: usize, damage: &mut Rect) {
+	if dest == pixels {
+		return;
+	}
+	let pairs = || dest.iter().zip(pixels);
+	let first = pairs().position(|(a, b)| a != b).unwrap();
+	let end = pairs().rposition(|(a, b)| a != b).unwrap() + 1;
+	dest[first..end].copy_from_slice(&pixels[first..end]);
+	let left = (x + first) as i32;
+	let right = (x + end) as i32;
+	if damage.is_empty() {
+		damage.top = y as i32;
+		damage.left = left;
+		damage.right = right;
+	} else {
+		damage.left = damage.left.min(left);
+		damage.right = damage.right.max(right);
+	}
+	damage.bottom = y as i32 + 1;
+}
+
 // Headless playback often overwrites a frame before anyone reads it. Keep
 // one waiting span per row in RGB555. Adjacent spans merge; a disjoint
 // write converts the old span first so the gap keeps its screen pixels.
@@ -33,6 +56,23 @@ pub struct Waiting {
 	pixels: Vec<u8>,
 	rows: Vec<Range<usize>>,
 	any: bool,
+	converted: Vec<u32>,
+}
+
+impl Placement {
+	pub fn clip(self, width: usize, height: usize) -> Rect {
+		let frame = self.frame;
+		let mut clip = Rect::sized(frame.width(), frame.height()).intersect(Rect {
+			left: -frame.left,
+			top: -frame.top,
+			right: width as i32 - frame.left,
+			bottom: height as i32 - frame.top,
+		});
+		if self.painting_active {
+			clip = clip.intersect(self.painting);
+		}
+		clip.intersect(self.area)
+	}
 }
 
 impl Waiting {
@@ -87,29 +127,30 @@ impl Waiting {
 	) -> Presentation {
 		let Placement {
 			frame,
-			painting,
-			painting_active,
 			area,
 			source_x,
 			source_y,
 			visible,
+			..
 		} = placement;
 		let window_x = frame.left;
 		let window_y = frame.top;
-		let mut clip = Rect::sized(frame.width(), frame.height()).intersect(Rect {
-			left: -window_x,
-			top: -window_y,
-			right: screen.width as i32 - window_x,
-			bottom: screen.height as i32 - window_y,
-		});
-		if painting_active {
-			clip = clip.intersect(painting);
-		}
-		let clip = clip.intersect(area);
+		let clip = placement.clip(screen.width, screen.height);
 		if clip.is_empty() {
 			return Presentation {
 				found: true,
 				..Presentation::default()
+			};
+		}
+		// Headless RGB555 rows can still be waiting for conversion. Only a
+		// visible screen has current pixels to compare against on every blit.
+		let mut damage = Rect::default();
+		if !visible {
+			damage = Rect {
+				left: clip.left + window_x,
+				top: clip.top + window_y,
+				right: clip.right + window_x,
+				bottom: clip.bottom + window_y,
 			};
 		}
 		let off = source_x - area.left;
@@ -122,38 +163,42 @@ impl Waiting {
 		if lo < hi && top < bottom {
 			let dest_x = (lo + window_x) as usize..(hi + window_x) as usize;
 			let source_x = (lo + off) as usize..(hi + off) as usize;
-			if src.layout.palette.is_some() {
+			if visible || src.layout.palette.is_some() {
 				self.convert(&mut screen);
+			}
+			if visible {
+				self.converted.resize(dest_x.len(), 0);
 			}
 			for y in top..bottom {
 				let sy = source_y + (y - area.top);
 				let ty = (y + window_y) as usize;
 				let row = &src.pixels[src.layout.row(sy)];
+				let dest = &mut screen.row(ty)[dest_x.clone()];
 				if let Some(palette) = &src.layout.palette {
-					for (&index, pixel) in row[source_x.clone()]
-						.iter()
-						.zip(&mut screen.row(ty)[dest_x.clone()])
-					{
+					let output = if visible {
+						&mut self.converted[..]
+					} else {
+						&mut *dest
+					};
+					for (&index, pixel) in row[source_x.clone()].iter().zip(output) {
 						*pixel = palette[index as usize];
 					}
 				} else {
 					let input = &row[2 * source_x.start..2 * source_x.end];
-					if visible {
-						rgb555_row(input, &mut screen.row(ty)[dest_x.clone()]);
-					} else {
+					if !visible {
 						self.store_row(&mut screen, ty, dest_x.clone(), input);
+						continue;
 					}
+					rgb555_row(input, &mut self.converted);
+				}
+				if visible {
+					update_row(dest, &self.converted, dest_x.start, ty, &mut damage);
 				}
 			}
 		}
 		Presentation {
 			found: true,
-			damage: Rect {
-				left: clip.left + window_x,
-				top: clip.top + window_y,
-				right: clip.right + window_x,
-				bottom: clip.bottom + window_y,
-			},
+			damage,
 			charged_area: clip.width() as u64 * clip.height() as u64,
 		}
 	}
@@ -202,6 +247,66 @@ mod tests {
 				0, 0xff0000, 0x00ff00, 0x0000ff, 0xffffff, 0xd6949c, 0x080808, 0x424242, 0xff00ff
 			]
 		);
+	}
+
+	#[test]
+	fn visible_damage_tracks_changed_pixels_but_charges_the_whole_blit() {
+		let mut waiting = Waiting::default();
+		let mut pixels = [0; 24];
+		let mut src = Surface::new(4, 3, 16, &[]).unwrap();
+		let mut present = |src: &Surface| {
+			waiting.present(
+				src,
+				Placement {
+					frame: Rect {
+						left: 1,
+						top: 1,
+						right: 5,
+						bottom: 4,
+					},
+					area: Rect::sized(4, 3),
+					visible: true,
+					..Placement::default()
+				},
+				Screen {
+					pixels: &mut pixels,
+					width: 6,
+					height: 4,
+				},
+			)
+		};
+		src.pixels[4] = 31;
+		src.pixels[18] = 31;
+		let result = present(&src);
+		assert_eq!(
+			result.damage,
+			Rect {
+				left: 2,
+				top: 1,
+				right: 4,
+				bottom: 4
+			}
+		);
+		assert_eq!(result.charged_area, 12);
+		src.pixels[5] = 0x80;
+		let same = present(&src);
+		assert!(same.damage.is_empty());
+		assert_eq!(same.charged_area, 12);
+		let mut indexed = Surface::new(4, 3, 8, &[0, 0xff]).unwrap();
+		indexed.pixels[2] = 1;
+		indexed.pixels[9] = 1;
+		assert!(present(&indexed).damage.is_empty());
+		indexed.pixels[9] = 0;
+		assert_eq!(
+			present(&indexed).damage,
+			Rect {
+				left: 2,
+				top: 3,
+				right: 3,
+				bottom: 4
+			}
+		);
+		assert_eq!(pixels[6 + 3], 0xff);
 	}
 
 	#[test]

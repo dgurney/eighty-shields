@@ -30,6 +30,7 @@ struct Input {
 	button_holders: [u8; 5],
 	last_click: Option<(u32, u32, i32, i32)>,
 	pointer: (i32, i32),
+	touch_pointer: bool,
 	wheel: f32,
 	touch_pan_x: f32,
 	touch_pan_y: f32,
@@ -43,6 +44,7 @@ static INPUT: Mutex<Input> = Mutex::new(Input {
 	button_holders: [0; 5],
 	last_click: None,
 	pointer: (0, 0),
+	touch_pointer: false,
 	wheel: 0.0,
 	touch_pan_x: 0.0,
 	touch_pan_y: 0.0,
@@ -61,6 +63,114 @@ static TOUCH_STATE: LazyLock<Mutex<Touch>> = LazyLock::new(|| Mutex::new(Touch::
 
 thread_local! {
 	static CURSORS: RefCell<BTreeMap<u32, Option<sdl::Cursor>>> = const { RefCell::new(BTreeMap::new()) };
+	static COLORS: RefCell<ColorCursors> = RefCell::default();
+}
+
+#[derive(Default)]
+struct ColorCursors {
+	size: (i32, i32),
+	images: BTreeMap<usize, ColorCursor>,
+	active: Option<usize>,
+}
+
+struct ColorCursor {
+	pixels: Box<[u32; 32 * 32]>,
+	hot: (i32, i32),
+	// Cache creation failures too, so unsupported drivers try only once.
+	size: (i32, i32),
+	cursor: Option<sdl::Cursor>,
+}
+
+impl ColorCursor {
+	fn select(&mut self, size: (i32, i32)) -> bool {
+		if self.size != size {
+			self.size = size;
+			self.cursor = sdl::Cursor::color(&mut self.pixels, size, self.hot);
+		}
+		if self.cursor.as_ref().is_some_and(sdl::Cursor::select) {
+			return true;
+		}
+		self.cursor = None;
+		false
+	}
+}
+
+impl ColorCursors {
+	fn refresh(&mut self, index: usize) {
+		if self.active == Some(index) && !self.images.get_mut(&index).unwrap().select(self.size) {
+			// A backend can accept the old size but refuse a larger one.
+			// Route the stationary pointer back through the software path.
+			self.active = None;
+			if let Some(frame) = window::bounds() {
+				let (x, y) = screen_pointer();
+				window::enqueue_input(Event {
+					x: x - frame.left,
+					y: y - frame.top,
+					..Event::new(Kind::MouseMove)
+				});
+			}
+		}
+	}
+}
+
+pub fn define_color_cursor(index: usize, hot: (i32, i32), pixels: Box<[u32; 32 * 32]>) {
+	COLORS.with_borrow_mut(|colors| {
+		colors.images.insert(
+			index,
+			ColorCursor {
+				pixels,
+				hot,
+				size: (0, 0),
+				cursor: None,
+			},
+		);
+		colors.refresh(index);
+	});
+}
+
+pub(crate) fn resize_color_cursors(size: (i32, i32)) {
+	COLORS.with_borrow_mut(|colors| {
+		if colors.size != size {
+			colors.size = size;
+			if let Some(index) = colors.active {
+				colors.refresh(index);
+			}
+		}
+	});
+}
+
+// The game hides its system cursor while a sprite is active. Keep that
+// count intact so temporary hides (movies) and saved cursors still work.
+pub fn use_color_cursor(index: usize, hot: (i32, i32)) -> bool {
+	if INPUT.lock().unwrap().touch_pointer {
+		return false;
+	}
+	COLORS.with_borrow_mut(|colors| {
+		let Some(image) = colors.images.get_mut(&index) else {
+			return false;
+		};
+		if colors.size == (0, 0) || image.hot != hot {
+			return false;
+		}
+		if colors.active == Some(index) {
+			return true;
+		}
+		if !image.select(colors.size) {
+			return false;
+		}
+		let visible = INPUT.lock().unwrap().cursor_count >= -1;
+		if !display::set_cursor_visible(visible) {
+			image.cursor = None;
+			return false;
+		}
+		colors.active = Some(index);
+		true
+	})
+}
+
+pub fn clear_color_cursor() {
+	COLORS.with_borrow_mut(|colors| colors.active = None);
+	update_cursor();
 }
 
 fn is_mod(modifiers: SDL_Keymod, mask: SDL_Keymod) -> bool {
@@ -164,6 +274,7 @@ fn on_button(event: SDL_MouseButtonEvent, source: u8) {
 	{
 		let mut input = INPUT.lock().unwrap();
 		input.pointer = (x, y);
+		input.touch_pointer = source == TOUCH;
 		button = match i32::from(event.button) {
 			SDL_BUTTON_LEFT => 1,
 			SDL_BUTTON_RIGHT => 2,
@@ -212,9 +323,13 @@ fn on_button(event: SDL_MouseButtonEvent, source: u8) {
 	});
 }
 
-fn on_motion(event: SDL_MouseMotionEvent) {
+fn on_motion(event: SDL_MouseMotionEvent, source: u8) {
 	let (x, y) = display::window_to_screen(event.x, event.y);
-	INPUT.lock().unwrap().pointer = (x, y);
+	{
+		let mut input = INPUT.lock().unwrap();
+		input.pointer = (x, y);
+		input.touch_pointer = source == TOUCH;
+	}
 	if let Some(frame) = window::bounds() {
 		window::enqueue_input(Event {
 			x: i32::from((x - frame.left) as i16),
@@ -320,7 +435,7 @@ impl TouchActions {
 				continue;
 			}
 			if action.kind == gesture::Kind::Move {
-				on_motion(event.mouse_motion());
+				on_motion(event.mouse_motion(), TOUCH);
 			} else {
 				on_button(event.mouse_button(), TOUCH);
 			}
@@ -457,7 +572,7 @@ pub fn handle(game: &mut dyn Game, event: sdl::Event) {
 				on_key(key);
 			}
 		}
-		SDL_EVENT_MOUSE_MOTION => on_motion(event.mouse_motion()),
+		SDL_EVENT_MOUSE_MOTION => on_motion(event.mouse_motion(), MOUSE),
 		SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP => {
 			on_button(event.mouse_button(), MOUSE)
 		}
@@ -557,6 +672,10 @@ fn update_cursor() {
 	if !display::ready() {
 		return;
 	}
+	if COLORS.with_borrow(|colors| colors.active.is_some()) {
+		display::set_cursor_visible(INPUT.lock().unwrap().cursor_count >= -1);
+		return;
+	}
 	let cursor = shown_cursor();
 	if cursor != 0 {
 		let kind = match cursor {
@@ -600,18 +719,26 @@ pub fn shown_cursor() -> u32 {
 pub fn set_cursor(cursor: u32) -> u32 {
 	rounds::effect("input::set_cursor");
 	let previous = std::mem::replace(&mut INPUT.lock().unwrap().cursor, cursor);
-	update_cursor();
+	// Mouse moves repeat the current system cursor. Visibility changes
+	// reapply it independently when a hidden cursor becomes visible.
+	if previous != cursor || cursor == 0 {
+		update_cursor();
+	}
 	previous
 }
 
 pub fn show_cursor(visible: bool) -> i32 {
 	rounds::effect("input::show_cursor");
-	let count = {
+	let (old, count) = {
 		let mut input = INPUT.lock().unwrap();
+		let old = input.cursor_count;
 		input.cursor_count += if visible { 1 } else { -1 };
-		input.cursor_count
+		(old, input.cursor_count)
 	};
-	update_cursor();
+	let threshold = COLORS.with_borrow(|colors| if colors.active.is_some() { -1 } else { 0 });
+	if (old >= threshold) != (count >= threshold) {
+		update_cursor();
+	}
 	count
 }
 

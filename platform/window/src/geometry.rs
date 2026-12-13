@@ -182,6 +182,14 @@ impl Mapping {
 		)
 	}
 
+	// SDL positions the pointer in window coordinates, including on a
+	// high-density display. Letterboxing doesn't enlarge the cursor.
+	pub fn cursor_size(&self) -> (i32, i32) {
+		let (dx, dy) = self.window_delta_to_screen(1.0, 1.0);
+		let extent = |step: f32| (crate::input::CURSOR_SIZE as f32 / step).round().max(1.0) as i32;
+		(extent(dx), extent(dy))
+	}
+
 	pub fn screen_to_window(&self, x: i32, y: i32) -> (f32, f32) {
 		(
 			(self.rect.left as f32
@@ -235,6 +243,29 @@ mod tests {
 				width: 1280,
 				height: 900
 			}
+		);
+	}
+
+	#[test]
+	fn cursor_follows_the_image_in_window_points() {
+		let layout = Layout {
+			screen: Size::fit(1024, 768),
+			keep_aspect: true,
+			integer_scale: false,
+		};
+		let mapping = |layout, points| Mapping::new(layout, points, (3072, 1536));
+		assert_eq!(mapping(layout, (1536, 768)).cursor_size(), (32, 32));
+		assert_eq!(mapping(layout, (3072, 1536)).cursor_size(), (64, 64));
+		assert_eq!(
+			mapping(
+				Layout {
+					keep_aspect: false,
+					..layout
+				},
+				(1536, 768)
+			)
+			.cursor_size(),
+			(48, 32)
 		);
 	}
 

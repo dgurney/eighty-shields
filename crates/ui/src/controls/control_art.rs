@@ -430,6 +430,10 @@ pub fn load_cursors(cx: &mut UiCx<'_>) {
 				cut(cx, art, sprite, x, 1, 0x20, 0x20);
 				cx.ui.cursor_hot_x[k] = hot_x;
 				cx.ui.cursor_hot_y[k] = hot_y;
+				if !civ3_core::clock::deterministic() {
+					let image = cursor_pixels(&cx.es.jgl_state, &cx.es.sprites[sprite]);
+					civ3_window::input::define_color_cursor(k, (hot_x, hot_y), image);
+				}
 			}
 			let (zoomed_out, oval, elsewhere) = (
 				cx.ui.unit_oval_zoomed_out_sprite,
@@ -443,6 +447,56 @@ pub fn load_cursors(cx: &mut UiCx<'_>) {
 	);
 	animator_load_cursor(cx);
 	art.end(cx);
+}
+
+// Restore the transparent margins that the sprite capture trimmed. The
+// hotspot is relative to the original frame, including those margins.
+fn cursor_pixels(jgl: &civ3_jgl::state::JglState, sprite: &Sprite) -> Box<[u32; 32 * 32]> {
+	let mut image = Box::new([0; 32 * 32]);
+	let Some(id) = sprite.jgl_sprite else {
+		return image;
+	};
+	let cut = &jgl.sprites[id];
+	let (Some(pixels), Some(palette)) = (cut.heap_pixels(), cut.palette) else {
+		return image;
+	};
+	let table = jgl.palettes[palette].rgb555_table();
+	for (y, row) in pixels.chunks_exact(cut.pitch as usize).enumerate() {
+		let start = (y + sprite.origin_y as usize) * 32 + sprite.origin_x as usize;
+		for (pixel, &index) in image[start..].iter_mut().zip(row) {
+			// JGL skips the last two palette entries on normal draws.
+			if index < 0xfe {
+				*pixel = 0xff000000 | civ3_render2d::rgb555_to_rgb(table[usize::from(index)]);
+			}
+		}
+	}
+	image
+}
+
+#[test]
+fn native_cursor_preserves_trimmed_margins_and_transparency() {
+	use civ3_jgl::sprite::{JglSprite, SpritePixels};
+	let mut jgl = civ3_jgl::state::JglState::default();
+	let palette = jgl.palettes.insert(Default::default());
+	jgl.palettes[palette].rgb555[1] = 0x7c00;
+	let cut = jgl.sprites.insert(JglSprite {
+		palette: Some(palette),
+		pixels: Some(SpritePixels::Heap(vec![1, 0xff, 0xfe, 0])),
+		pitch: 2,
+		..Default::default()
+	});
+	let image = cursor_pixels(
+		&jgl,
+		&Sprite {
+			jgl_sprite: Some(cut),
+			origin_x: 3,
+			origin_y: 1,
+			..Default::default()
+		},
+	);
+	assert_eq!(image[32 + 3], 0xffff0000);
+	assert_eq!(image[64 + 4], 0xff000000);
+	assert_eq!(image.iter().filter(|&&pixel| pixel != 0).count(), 2);
 }
 
 /// `ConsoleRender::load_cursor`: the animator's marker (an animation of the
