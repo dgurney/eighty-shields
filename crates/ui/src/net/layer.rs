@@ -43,7 +43,7 @@ use civ3_base::Fields;
 use civ3_base::FixedString;
 use civ3_base::crt::format::Arg;
 use civ3_base::literals::source as literals;
-use civ3_game::net::message::{HEAD_SIZE, MessageHead};
+use civ3_game::net::message::{HEAD_SIZE, MessageHead, MessageKind};
 use civ3_game::net::multiplayer::LayerState;
 use civ3_net::{Address, Answer, Description, Event, Listener, Player, PlayerInfo, Reason, Status};
 
@@ -570,6 +570,13 @@ fn on_destroy_player(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
 /// block holds a whole head at least, which the handler writes into; a
 /// shorter message's bytes past it are zero.
 fn on_receive(cx: &mut UiCx<'_>, p: Player, data: &[u8]) {
+	// Only the transport identifies the sender. Check before queueing
+	// because the host can change while a save waits for its turn slice.
+	if civ3_game::object_lifetimes::save_load::<u32>(data, 0x04) == MessageKind::SaveGame as u32
+		&& (p == 0 || p != cx.ui.net.mp_host_id)
+	{
+		return;
+	}
 	let size = data.len().max(HEAD_SIZE as usize);
 	let mut block = vec![0u8; size];
 	block[..data.len()].copy_from_slice(data);

@@ -8,7 +8,8 @@
 //! that another machine's message names past the 32 players is none: its
 //! case does nothing.
 
-use civ3_base::FixedString;
+use std::path::Path;
+
 use civ3_game::battle_manager::BattleManager;
 use civ3_game::city::City;
 use civ3_game::net::civ3_peer::Civ3Peer;
@@ -39,14 +40,6 @@ const STR_SAVES_FOLDER: &[u8] = b"\\Saves\\";
 /// lstrcpynA takes them (its count, 0x0046fa9e).
 const CITY_NAME_COPIED: usize = 0x18;
 
-/// The save's path's room: the longest folder GetCurrentDirectoryA gives
-/// (0x103 characters), "\Saves\" (7) and the message's whole name (0x100
-/// bytes, which need not end in a NUL), and a NUL. A folder and a name of
-/// over 0x103 characters together run the original's on over the governor's
-/// production array above its 0x104 bytes, which this case leaves unused,
-/// and past that over its caller's frame.
-const SAVE_PATH_ROOM: usize = 0x103 + 7 + 0x100 + 1;
-
 /// A player of the 32 that a message names, or none.
 pub(crate) fn player_index(player: i32) -> Option<i32> {
 	(0..32).contains(&player).then_some(player)
@@ -72,18 +65,108 @@ fn refresh_main_screen(cx: &mut UiCx<'_>) {
 	window_redraw(cx, screen);
 }
 
-/// The save's path (0x29): the current folder, "\Saves\" and the
-/// message's name, as GetCurrentDirectoryA (0x104 bytes at most, else
-/// nothing), the original's inlined strcat of the string at 0x00684c64
-/// and its strcat of the name give it.
-fn save_path(path: &mut FixedString<SAVE_PATH_ROOM>, name: &[u8]) {
-	path.data_mut()[0] = 0;
-	let folder = civ3_io::vfs::current_directory();
-	if folder.len() < 0x104 {
-		path.assign(&folder);
+fn safe_basename(name: &[u8]) -> bool {
+	if name.is_empty()
+		|| matches!(name.last(), Some(b' ' | b'.'))
+		|| name.iter().any(|&b| b < 32 || br#"\/:*?"<>|"#.contains(&b))
+	{
+		return false;
 	}
-	path.append(STR_SAVES_FOLDER);
-	path.append(name);
+	// Windows device names also work with an extension or spaces before it.
+	let stem = name
+		.split(|&b| b == b'.')
+		.next()
+		.unwrap()
+		.trim_ascii_end()
+		.to_ascii_uppercase();
+	!matches!(
+		stem.as_slice(),
+		b"CON" | b"PRN" | b"AUX" | b"NUL" | b"CONIN$" | b"CONOUT$"
+	) && !(stem.len() == 4
+		&& matches!(&stem[..3], b"COM" | b"LPT")
+		&& matches!(stem[3], b'0'..=b'9' | 0xb9 | 0xb2 | 0xb3))
+}
+
+fn contained_save(folder: &Path, file: &Path) -> bool {
+	if file.parent() != Some(folder) || !folder.is_dir() {
+		return false;
+	}
+	match file.symlink_metadata() {
+		Ok(meta) => {
+			#[cfg(unix)]
+			if std::os::unix::fs::MetadataExt::nlink(&meta) != 1 {
+				return false;
+			}
+			meta.is_file()
+		}
+		Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+	}
+}
+
+fn save_path(name: &[u8], extension: &[u8]) -> Option<Vec<u8>> {
+	if !safe_basename(name) {
+		return None;
+	}
+	// Resolve exactly what save_game will open, including its default
+	// extension, without truncation in its 260-byte path buffer.
+	let mut path = civ3_io::vfs::GAME_FOLDER.to_vec();
+	path.extend_from_slice(STR_SAVES_FOLDER);
+	let folder = civ3_io::vfs::resolve_write(&path, false)?;
+	path.extend_from_slice(name);
+	if !name.contains(&b'.') {
+		path.push(b'.');
+		path.extend_from_slice(extension);
+	}
+	if path.len() >= 0x104 {
+		return None;
+	}
+	let file = civ3_io::vfs::resolve_write(&path, false)?;
+	contained_save(&folder, &file).then_some(path)
+}
+
+#[test]
+fn received_save_names() {
+	for name in [
+		b"".as_slice(),
+		b".",
+		b"..",
+		br"..\other",
+		b"../other",
+		br"C:\file",
+		br"\\server\share",
+		b"/file",
+		b"x:stream",
+		b"CON.sav",
+		b"lpt1 .sav",
+		b"name.",
+		b"name ",
+		b"nul\0.sav",
+	] {
+		assert!(!safe_basename(name), "{name:?}");
+	}
+	assert!(safe_basename(b"Player.. 4000 BC.SAV"));
+	assert!(safe_basename(b"R\xe9publique"));
+}
+
+#[cfg(unix)]
+#[test]
+fn received_saves_cannot_follow_links() {
+	use std::fs;
+	let root = std::env::temp_dir().join(format!("civ3-save-{}", std::process::id()));
+	fs::create_dir(&root).unwrap();
+	let saves = root.join("Saves");
+	fs::create_dir(&saves).unwrap();
+	let file = saves.join("game.sav");
+	let outside = root.join("outside");
+	assert!(contained_save(&saves, &file));
+	assert!(!contained_save(&saves, &outside));
+	fs::write(&outside, b"original").unwrap();
+	std::os::unix::fs::symlink(&outside, &file).unwrap();
+	assert!(!contained_save(&saves, &file));
+	fs::remove_file(&file).unwrap();
+	fs::hard_link(&outside, &file).unwrap();
+	assert!(!contained_save(&saves, &file));
+	fs::remove_dir_all(root).unwrap();
 }
 
 /// The end of a meeting (0x22, end_audience): the diplomacy screen left
@@ -112,8 +195,6 @@ fn read<M: Message>(m: &[u8]) -> M {
 /// (0x0046f8b0, mp_execute_command) The held message handed to its kind's
 /// handler.
 pub fn execute_command(cx: &mut UiCx<'_>, m: &[u8]) {
-	// The save's path, a local of the original's frame.
-	let mut path = FixedString::<SAVE_PATH_ROOM>::new();
 	let screen = cx.ui.console.id;
 	let kind: u32 = save_load(m, 0x04);
 	let Some(kind) = message_kind(kind) else {
@@ -191,8 +272,10 @@ pub fn execute_command(cx: &mut UiCx<'_>, m: &[u8]) {
 		MessageKind::Bombard => received_units::receive_bombard(cx, &read(m)),
 		MessageKind::SaveGame => {
 			let s: messages::SaveGameMessage = read(m);
-			save_path(&mut path, s.name.view());
-			civ3_game::save::save::save_game(&mut cx.rules(), path.view(), true, Some(&s.guid));
+			let Some(path) = save_path(s.name.view(), cx.gs.save_extension.get()) else {
+				return;
+			};
+			civ3_game::save::save::save_game(&mut cx.rules(), &path, true, Some(&s.guid));
 		}
 		MessageKind::Revolution => {
 			let s: messages::RevolutionMessage = read(m);

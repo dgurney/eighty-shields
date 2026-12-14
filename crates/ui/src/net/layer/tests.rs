@@ -238,3 +238,22 @@ fn hosts_found_by_their_instance() {
 		assert_eq!(cx.ui.net.mp_hosts.entries[1].name.view(), b"Game");
 	});
 }
+
+#[test]
+fn only_the_host_at_receipt_can_request_a_save() {
+	use crate::net::messages::SaveGameMessage;
+	with_cx(|cx| {
+		cx.ui.net.mp_host_id = 11;
+		let mut save = SaveGameMessage::default();
+		save.head.size = SaveGameMessage::size();
+		save.head.kind = MessageKind::SaveGame as u32;
+		save.head.from = 1;
+		save.head.peer_id = 11;
+		save.name.assign(b"Campaign.SAV");
+		super::on_receive(cx, 22, &save.to_bytes());
+		cx.ui.net.mp_host_id = 22;
+		assert!(message_next(cx, 0).is_none());
+		super::on_receive(cx, 22, &save.to_bytes());
+		assert!(message_next(cx, 0).is_some());
+	});
+}

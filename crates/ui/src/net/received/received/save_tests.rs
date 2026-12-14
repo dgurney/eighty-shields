@@ -187,6 +187,28 @@ fn lines_not_in(from: &[String], to: &[String]) -> Vec<String> {
 fn run_child(install: &std::path::Path) {
 	let mut loaded = load(install, SAVE, |_| {}, |_| {});
 	let mut cx = loaded.cx();
+	// The fixture runs in a private overlay. Exercise the same Windows
+	// paths and the same handler a received save uses.
+	use crate::net::messages::{Message, SaveGameMessage};
+	let path = super::save_path(b"Campaign", b"SAV").unwrap();
+	let file = civ3_io::vfs::resolve_write(&path, false).unwrap();
+	assert!(file.ends_with("Saves/Campaign.SAV"));
+	let config = file
+		.parent()
+		.unwrap()
+		.parent()
+		.unwrap()
+		.join("conquests.ini");
+	let original = std::fs::read(&config).unwrap();
+	let mut save = SaveGameMessage::default();
+	save.head.kind = SaveGameMessage::KIND as u32;
+	save.head.size = SaveGameMessage::size();
+	for name in [br"..\conquests.ini".as_slice(), b"../conquests.ini"] {
+		save.name.assign(name);
+		super::execute_command(&mut cx, &save.to_bytes());
+		assert_eq!(std::fs::read(&config).unwrap(), original);
+	}
+	assert!(super::save_path(&[b'a'; 255], b"SAV").is_none());
 	cx.gs.game.random.state = 1;
 	cx.es.rand.srand(1);
 	let before = dump(&mut cx);

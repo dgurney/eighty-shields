@@ -229,6 +229,10 @@ of crashing or corrupting memory:
   or timers removed mid-operation (for instance during multiplayer updates,
   nested modal loops, or queued timer ticks) are treated as absent or dropped
   instead of dereferencing freed memory.
+- **Multiplayer saves:** Only the session host can request a save. The
+  filename must resolve directly inside the game's Saves directory. Unsafe
+  Windows names, paths that would be truncated, and links to other files
+  are rejected.
 - **Malformed network packets:** Short packets zero-pad missing fields; forged
   or out-of-range player/slot/step/tile/index values and full animation queues
   are ignored or bounded safely.
