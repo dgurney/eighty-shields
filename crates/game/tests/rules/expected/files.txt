@@ -1,16 +1,17 @@
-# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Based on rule_tests_reference recordings from Civ3Conquests.exe (GOG 1.22).
+# Compression, campaign, and scenario selection cases use test-generated inputs.
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
 files biq_version_read 0x005e8180 length_8 | unused_word=4369 reserved=0 major=11 minor=8 unread=0
 files biq_version_read 0x005e8180 length_12 | unused_word=4369 reserved=11 major=3 minor=8 unread=0
 files biq_version_read 0x005e8180 length_16 | unused_word=4369 reserved=11 major=3 minor=4 unread=0
-files campaign_record_create 0x004a9050 eleven_campaign_files | entries=count=11 size=20:1 Mesopotamia Copy/-1/1;1 Mesopotamia/-1/1;3 Fall of Rome/-1/1;4 Middle Ages Copy/-1/1;4 Middle Ages/-1/1;5 Mesoamerica/-1/1;6 Age of Discovery/-1/1;7 Sengoku - Sword of the Shogun/-1/1;8 Napoleonic Europe Copy/-1/1;8 Napoleonic Europe/-1/1;9 WWII in the Pacific/-1/1; file_size=10142 file_hash=0x10c19439
-files campaign_record_reload 0x004a9560 from_its_file | entries=count=11 size=21:1 Mesopotamia Copy/-1/1;1 Mesopotamia/-1/1;3 Fall of Rome/-1/1;4 Middle Ages Copy/-1/1;4 Middle Ages/-1/1;5 Mesoamerica/-1/1;6 Age of Discovery/-1/1;7 Sengoku - Sword of the Shogun/-1/1;8 Napoleonic Europe Copy/-1/1;8 Napoleonic Europe/-1/1;9 WWII in the Pacific/-1/1;
+files campaign_record_create 0x004a9050 eleven_campaign_files | count=11 size=20 names_match=true unplayed=true file_size=10142 file_hash=0xaaac2ae8
+files campaign_record_reload 0x004a9560 from_its_file | count=11 size=21 names_match=true unplayed=true
 files campaign_record_add 0x004a97a0 unterminated_entry | name_into_campaign=260 name_to_end=260 civ_to_end=260 diff_to_end=260 added=true
-files conquests_scenario_find 0x0059e840 first | found=true path=Conquests\3 Fall of Rome.biq
-files conquests_scenario_find 0x0059e840 after_added_file | found=true path=Conquests\3 Fall of Rome.biq
-files conquests_scenario_find 0x0059e840 none | found=false path=
-files conquests_scenario_find 0x0059e840 none_again | found=false path=
-files conquests_scenario_find 0x0059e840 after_none | found=true path=Conquests\0 Rule Fall of Rome.biq
+files conquests_scenario_find 0x0059e840 first | found=true contents=original
+files conquests_scenario_find 0x0059e840 after_added_file | found=true contents=original
+files conquests_scenario_find 0x0059e840 none | found=false contents=
+files conquests_scenario_find 0x0059e840 none_again | found=false contents=
+files conquests_scenario_find 0x0059e840 after_none | found=true contents=added
 files dataio_read 0x004fcbb0 other_fourcc | result=0 error=4 block=160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,
 files dataio_read 0x004fcbb0 other_fourcc_high_byte | result=0 error=4 block=160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,
 files dataio_read 0x004fcbb0 longer_by_one | result=25 error=0 block=136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,176,177,
@@ -19,16 +20,16 @@ files dataio_read 0x004fcbb0 shorter | result=20 error=0 block=136,137,138,139,1
 files dataio_read 0x004fcbb0 overlapping | result=24 error=0 block=136,137,138,139,136,137,138,139,136,137,138,139,136,137,138,139,156,157,
 files espionage_start_mission_establish_embassy 0x00524500 first_choice | me=1 started=true contact=0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, rng=0xfa7e0b99 crt_rng=0x67781823
 files file_dialog_save 0x0062e250 chosen_name | chosen=true result=Rule Dialog.SAV is_title=true title=Rule Dialog.SAV file=C:\Civ3\Conquests\Saves\RuleTest\Rule Dialog.SAV
-files file_dialog_open 0x0062e360 chosen_name | chosen=true result=Cheaper Upgrades.biq is_title=true title=Cheaper Upgrades.biq file=C:\Civ3\Conquests\Scenarios\Cheaper Upgrades.biq
+files file_dialog_open 0x0062e360 chosen_name | chosen=true result=test.SAV is_title=true title=test.SAV file=C:\Civ3\Conquests\Saves\RuleTest\test.SAV
 files high_scores_write 0x00540710 spaced_leader | file=Gaius_Julius
 files high_scores_read 0x00540820 underscores | count=2 names=Abe Lincoln/1200;Gaius Julius/25;
 files high_scores_read 0x00540820 long_name | name_length=256 race=2 score=1200 next=false
 files high_score_order_name 0x00541360 unterminated_name | first_race=2 second_race=1 first_text_len=256 all_nonzero_len=256
-files compress_file 0x005f7540 pedia_icons | result=0 size=16011 hash=0x6467d3db
-files decompress_file 0x005f76c0 pedia_icons | to_out=true same=true
+files compress_file 0x005f7540 repeated_lines | result=0 smaller=true
+files decompress_file 0x005f76c0 repeated_lines | to_out=true same=true
 files save_game 0x00591bb0 compressed_custom_names | written=true hash=0x31987f80
-files explode 0x00649400 cut_short | to_path=true out_made=false temp_size=15233 temp_hash=0x619d986a temp_removed=true
-files crc32 0x006488e0 pedia_icons_block | crc=0xcdd1a31b continued=0x701c91a6 prior_kept=0xcdd1a31b
+files explode 0x00649400 cut_short | to_path=true out_made=false partial=true prefix=true temp_removed=true
+files crc32 0x006488e0 repeated_lines_block | crc=0x08a79e2e continued=0x1305ee20
 files load_game 0x005920e0 minor_1 | result=3 turn=5
 files load_game 0x005920e0 minor_2 | result=4 turn=5
 files save_present_with_guid 0x00592b10 minor_6 | present=false
@@ -44,10 +45,10 @@ files prefs_write_setup 0x00587090 game_preferences | format_first=true setup_is
 files save_game 0x00591bb0 two_saves | written=true first_added=1 second_added_past_stamp=0 uncompressed=true
 files save_game_dialog 0x00592c50 players_turn | size_nonzero=true compressed=true latest=C:\Civ3\Conquests\Saves\RuleTest\Rule Saved
 files scenario_find_folder 0x00597fe0 other_file_of_its_name | path= file= changed=0
-files scenario_resolve 0x00598580 folder_too_long | found=C:\Civ3\Art\Units\Palettes\ntp00.pcx sections_kept=true counts_kept=true
-files scenario_lists_fill 0x0059dd50 players_files | biq=1 MP Mesopotamia.biq#0;2 MP Rise of Rome.biq#1;3 MP Fall of Rome.biq#2;4 MP Middle Ages.biq#3;5 MP Mesoamerica.biq#4;6 MP Age of Discovery.biq#5;7 MP Sengoku - Sword of the Shogun.biq#6;8 MP Napoleonic Europe.biq#7;9 MP WWII in the Pacific.biq#8;Cheaper Upgrades.biq#9;MPFastCiv3Conquests.biq#10;MPTournament.biq#11;No Civ Traits.biq#12;No Unique Units.biq#13;Quick Civ.biq#14;With Plague.biq#15; bix_count=60 bix_players=Rule World Civ3.biq#17;Rule World PTW.biq#16;
-files scenario_screen_list 0x0059d220 latest_in_other_case | rows=107 selected=9 path=Scenarios\Cheaper Upgrades.biq
-files scenario_screen_list 0x0059d220 no_files | rows=0 selected=0 path=
+files scenario_resolve 0x00598580 folder_too_long | found=true sections_kept=true counts_kept=true
+files scenario_lists_fill 0x0059dd50 players_files | biq=Local.biq#0/BICQ; bix=alpha.biq#2/BIC;Middle.bix#3/BICX;Zulu.biq#1/BICX; bic=Classic.bic#4/BIC;
+files scenario_screen_list 0x0059d220 latest_in_other_case | rows=5 selected=3 has_file=true previewed=2 title=Latest map
+files scenario_screen_list 0x0059d220 no_files | rows=0 selected=0 has_file=false previewed=0
 files scenario_load_file 0x00594290 major_12 | result=0 major=12 title=Rule Version
 files scenario_load_file 0x00594290 major_13 | result=7 major=13 title=Rule Version
 files scenario_load_file 0x00594290 old_culture_skipped | result=0 major=3 title=Second

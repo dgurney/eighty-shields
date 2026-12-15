@@ -1,19 +1,18 @@
-//! Tests the scenario loader and writer on the files in `tests/expected.txt`.
-//! Each row names a scenario under `CIV3_DIR` and records the loader's
-//! return code and digests of the loaded state, the rewritten scenario,
-//! and the saved game's `"BIC "` record (including its BIQ payload).
+//! Checks the scenario loader and writer against known inputs in the game's
+//! rules and scenario folders. Each row maps a file's digest to digests of
+//! the loaded state, rewritten scenario, and saved game's "BIC " record.
 //! Without `CIV3_DIR` the test does nothing.
 //!
-//! Each file is exploded as during a normal load, then loaded into a scenario
-//! cleared by the BIQ resets for the requested mask. Sections that reach beyond
-//! `Scenario` are excluded: map sections (`WCHR`, `WMAP`, `TILE`, `CONT`),
+//! Each file is exploded as during a normal load, then loaded into a fresh
+//! scenario. The comparison excludes sections that need more than the
+//! scenario itself, including the map (WCHR, WMAP, TILE, CONT),
 //! `FLAV` (cut out of the input because its reset touches the engine text
 //! buffer and it cannot be skipped by record length), and `TFRM` in pre-11.15
 //! files (whose fix-up reads labels). The dump omits scenario fields not set by
 //! BIQ sections (the record base, paths and folders, battle, map, and
 //! post-BIQ game fields).
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
 
 use civ3_base::dcl;
 use civ3_base::hash::{FNV_BASIS, Hasher, fnv1a64};
@@ -24,10 +23,9 @@ use crate::scenario::Scenario;
 use crate::state::{Cx, GameState};
 
 use crate::testing::headless::Headless;
-use crate::testing::{files, game_path};
+use crate::testing::load::Scratch;
+use crate::testing::{files, game_path, scenario_inputs};
 
-/// Each row checks the diagnostic dump (including field names), written
-/// file, saved record, loader result, and relative path.
 const EXPECTED: &str = include_str!("tests/expected.txt");
 
 /// The rules' sections but FLAV, the map's objects (SLOC, CITY, UNIT and
@@ -157,69 +155,6 @@ pub(crate) fn without_flavors(mut b: Vec<u8>, old_cultures: bool) -> Vec<u8> {
 	b
 }
 
-/// Resets every BIQ section before loading the next scenario file.
-fn empty(s: &mut Scenario) {
-	s.sections_loaded = [0; 5];
-	s.version.reset();
-	s.version.unused_word = 0;
-	s.old_format = 0;
-	s.resize_buildings(0);
-	s.resize_citizens(0);
-	s.resize_cities(0);
-	s.resize_colonies(0);
-	s.resize_cultures(0);
-	s.resize_difficulties(0);
-	s.resize_eras(0);
-	s.resize_espionage(0);
-	s.resize_experience(0);
-	s.resources_resize(0);
-	s.resize_governments(0);
-	s.resize_leaders(0);
-	s.unit_types_resize(0);
-	s.resize_civilizations(0);
-	s.resize_start_locations(0);
-	s.resize_techs(0);
-	s.resize_worker_jobs(0);
-	s.terrains_resize(0);
-	s.resize_units(0);
-	s.resize_world_sizes(0);
-	s.default_citizen = 0;
-	s.lowest_culture_ratio = 0;
-	s.lowest_culture_ratio_index = 0;
-	s.default_government = 0;
-	s.first_human_player = 0;
-	s.dated_tech_count = 0;
-	s.base_unit_type_count = 0;
-	s.transition_government = 0;
-	s.game_setup.reset();
-	s.game_setup.fantasy_mode = 0;
-	s.game_setup.search_path.chars.fill(0);
-	s.rules.reset();
-	s.rules.legacy_after_happy_faces = [0; 2];
-	s.rules.legacy_after_treasury = 0;
-	s.biq_size = 0;
-}
-
-/// The load sequence's clearing for `mask` (Scenario::load_scenario).
-fn clear(s: &mut Scenario, mask: &[u32; 5]) {
-	for (loaded, &word) in s.sections_loaded.iter_mut().zip(mask) {
-		if word != 0 {
-			*loaded = 0;
-		}
-	}
-	if mask[2] != 0 {
-		s.resize_leaders(0);
-		s.first_human_player = -1;
-		s.game_setup.reset();
-	}
-	if mask[1] != 0 {
-		s.resize_start_locations(0);
-		s.resize_cities(0);
-		s.resize_units(0);
-		s.resize_colonies(0);
-	}
-}
-
 /// The dump's lines of the scenario's compared fields, and their digest.
 fn compared(dump: &[u8]) -> (Vec<u8>, u64) {
 	let mut kept = Vec::new();
@@ -240,40 +175,30 @@ fn compared(dump: &[u8]) -> (Vec<u8>, u64) {
 	(kept, digest)
 }
 
-/// A scratch folder of the test's own, removed when it ends.
-struct Scratch(PathBuf);
-
-impl Drop for Scratch {
-	fn drop(&mut self) {
-		let _ = std::fs::remove_dir_all(&self.0);
-	}
-}
-
 #[test]
 fn scenario_load_and_write_match_expected() {
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
 	};
 	let install = std::fs::canonicalize(install).unwrap();
-	let scratch = Scratch(std::env::temp_dir().join(format!("civ3-biq-{}", std::process::id())));
+	let scratch = Scratch::new("biq");
 	let overlay = scratch.0.join("overlay");
 	std::fs::create_dir_all(&overlay).unwrap();
 	let _files = files(&install, Some(&overlay));
 
-	let mut es = EngineState::new();
-	let mut gs = GameState::new(&mut es);
-	let mut ui = Headless::default();
-	// What the scenario's constructor sets that the checks read: the
-	// record's FOURCC and the GAME and RULE objects.
-	gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
-	gs.scenario.game_setup = ScenarioGameInfo::new();
-	gs.scenario.rules = Rules::new();
-
+	let mut expected: BTreeMap<_, _> = EXPECTED
+		.lines()
+		.map(|line| {
+			let (hash, outputs) = line.split_once(' ').unwrap();
+			(u64::from_str_radix(hash, 16).unwrap(), outputs)
+		})
+		.collect();
+	let total = expected.len();
 	let mut failures = Vec::new();
-	for (index, line) in EXPECTED.lines().enumerate() {
-		let relative = line.splitn(5, ' ').nth(4).unwrap();
-		let source = std::fs::read(install.join(relative))
-			.unwrap_or_else(|e| panic!("cannot read scenario {relative}: {e}"));
+	for (path, source, input_hash) in scenario_inputs() {
+		let Some(line) = expected.remove(&input_hash) else {
+			continue;
+		};
 		let bytes = exploded(&source);
 		let file_version = version(&bytes);
 		let file_version = crate::biq::version::ScenarioVersionInfo::of(&file_version);
@@ -286,14 +211,27 @@ fn scenario_load_and_write_match_expected() {
 		std::fs::write(&input, &bytes).unwrap();
 
 		let mask = [rules, OBJECTS_BITS, SETUP_BITS, u32::MAX, u32::MAX];
-		empty(&mut gs.scenario);
-		clear(&mut gs.scenario, &mask);
+		// Reset leaves bytes after the scenario name's NUL. The writer
+		// includes those bytes, so each input needs a fresh scenario.
+		let mut es = EngineState::new();
+		let mut gs = GameState::new(&mut es);
+		let mut ui = Headless::default();
+		gs.scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
+		gs.scenario.game_setup = ScenarioGameInfo::new();
+		gs.scenario.rules = Rules::new();
+		gs.scenario.version.reset();
+		gs.scenario.first_human_player = -1;
 		let mut cx = Cx {
 			gs: &mut gs,
 			es: &mut es,
 			ui: &mut ui,
 		};
-		let r = Scenario::load(&mut cx, &game_path(&input), &mask);
+		assert_eq!(
+			Scenario::load(&mut cx, &game_path(&input), &mask),
+			0,
+			"{}",
+			path.display()
+		);
 
 		let mut dump = Vec::new();
 		{
@@ -321,27 +259,31 @@ fn scenario_load_and_write_match_expected() {
 		};
 		let n = Scenario::write_data(&mut cx, &mut record);
 		record.truncate(n as usize);
-		gs.scenario.loaded = 0;
-		gs.scenario.rules_kind = 0;
-		gs.scenario.default_rules_kind = 0;
+		assert!(ui.errors.is_empty(), "{}: {:?}", path.display(), ui.errors);
 		let record_digest = fnv1a64(&record, FNV_BASIS);
 
-		let got =
-			format!("{digest:016x} {written_digest:016x} {record_digest:016x} {r} {relative}");
+		let got = format!("{digest:016x} {written_digest:016x} {record_digest:016x}");
 		if got != line || !w {
 			// What differs, kept for inspection.
 			let kept_dir = std::env::temp_dir().join("civ3-biq-differences");
 			std::fs::create_dir_all(&kept_dir).unwrap();
-			std::fs::write(kept_dir.join(format!("{index}.dump")), &kept).unwrap();
-			std::fs::write(kept_dir.join(format!("{index}.biq")), &written).unwrap();
-			std::fs::write(kept_dir.join(format!("{index}.bic")), &record).unwrap();
+			std::fs::write(kept_dir.join(format!("{input_hash:016x}.dump")), &kept).unwrap();
+			std::fs::write(kept_dir.join(format!("{input_hash:016x}.biq")), &written).unwrap();
+			std::fs::write(kept_dir.join(format!("{input_hash:016x}.bic")), &record).unwrap();
 			failures.push(format!(
-				"{got} (expected {line}; write {w}; kept in {})",
+				"{}: {got} (expected {line}; write {w}; kept in {})",
+				path.display(),
 				kept_dir.display()
 			));
 		}
 	}
-	assert!(ui.errors.is_empty(), "error boxes shown: {:?}", ui.errors);
+	let checked = total - expected.len();
+	assert!(
+		checked > 0,
+		"no known scenario inputs in {}",
+		install.display()
+	);
+	eprintln!("checked {checked} of {total} distinct scenario inputs");
 	assert!(
 		failures.is_empty(),
 		"{} files differ:\n{}",
@@ -355,11 +297,14 @@ const AUSTRIA: &[u8] = include_bytes!("../../../../scenarios/Austria.biq");
 #[test]
 fn austria_regicide_save() {
 	use crate::biq::unit_type::UnitPrototype;
+	use crate::engine::graphics::unit_art::{AnimationAt, UnitArtRules};
 	use crate::interface::Interface;
 	use crate::player::Leader;
 	use crate::state::{find_unit, scenario};
 	use crate::testing::load::Session;
 	use crate::testing::rules::TempOverlay;
+	use civ3_engine::animation::Animation;
+	use civ3_engine::unit_art::UnitArt;
 
 	let Some(install) = std::env::var_os("CIV3_DIR") else {
 		return;
@@ -441,10 +386,20 @@ fn austria_regicide_save() {
 	assert!(!Leader::may_build_unit_type(&s.gs, 0, 0));
 	let mut art = [0; 260];
 	Scenario::type_art_path(&mut s.cx(), hussar, 0, &mut art);
-	assert_eq!(
+	let animation = s.es.animations.insert(Animation::default());
+	UnitArt::load_animation(
+		&mut s.cx(),
 		civ3_base::text::until_nul(&art),
-		br"Art\Units\Hussar\Hussar.INI"
+		AnimationAt::Engine(animation),
+		1,
+		u32::MAX,
+		1,
+		false,
 	);
+	let art = &s.es.unit_type_arts[s.es.animations[animation].art().unwrap()];
+	for kind in [Animation::IDLE, Animation::RUN, Animation::ATTACK] {
+		assert_ne!(art.anim_exists(kind as u32), 0);
+	}
 	assert_ne!(scenario::civilization(&s.gs, 32).is_active_race(&s.gs), 0);
 	s.gs.set_civ_in_play(32, false);
 	assert_eq!(scenario::civilization(&s.gs, 32).is_active_race(&s.gs), 0);
@@ -455,7 +410,6 @@ fn austria_regicide_save() {
 #[test]
 fn expanded_civ_limit_requires_opt_in() {
 	use crate::state::scenario;
-	use crate::testing::load::Scratch;
 
 	let scratch = Scratch::new("roster");
 	let _files = files(scratch.path(), None);

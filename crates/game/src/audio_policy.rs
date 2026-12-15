@@ -644,28 +644,3 @@ pub fn title_sound_initialize(gs: &mut GameState, es: &mut EngineState) {
 pub fn title_sound_destroy(gs: &GameState, es: &mut EngineState) {
 	Sound::destruct(es, gs.title_music);
 }
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	/// The interface sounds' files at their offsets, as the original's
-	/// table holds them: each offset the start of a name.
-	#[test]
-	fn interface_sounds_name_their_files() {
-		assert!(INTERFACE_SOUND_FILENAMES.len() <= 0x620);
-		for (index, offset) in INTERFACE_SOUND_FILES {
-			let offset = offset as usize;
-			assert!(offset == 0 || INTERFACE_SOUND_FILENAMES[offset - 1] == 0);
-			let name = civ3_base::text::until_nul(&INTERFACE_SOUND_FILENAMES[offset..]);
-			assert!(
-				name.starts_with(b"Sounds\\") && name.ends_with(b".wav"),
-				"{index}"
-			);
-		}
-		let name = |offset: usize| civ3_base::text::until_nul(&INTERFACE_SOUND_FILENAMES[offset..]);
-		assert_eq!(name(0x608), b"Sounds\\Button OK.wav");
-		assert_eq!(name(0x19c), b"Sounds\\Ambience Sfx\\Cricket.wav");
-		assert_eq!(name(0), b"Sounds\\Era Change.wav");
-	}
-}

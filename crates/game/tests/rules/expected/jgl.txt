@@ -1,4 +1,5 @@
-# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Based on rule_tests_reference recordings from Civ3Conquests.exe (GOG 1.22).
+# Picture dimensions use a test-generated PCX header.
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
 jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | pixels=0102030405060708
 jgl flc_black 0x00601b10 black_chunk_clears_frame | pixels=0000000000000000
@@ -17,8 +18,8 @@ jgl jgl_buffer_draw_mono 0x1003be40 unsupported_mono_status | status=24 pixels=0
 jgl jgl_surface_fill_8 0x10006510 two_tail_pixels | pixels=03030303030303/05050505050503/05050505050503/05050505050503/03030303030303
 jgl jgl_surface_fill_8 0x10006510 three_tail_pixels | pixels=03030303030303/05050505050505/05050505050505/05050505050505/03030303030303
 jgl palette_rgb565_table 0x1003d420 live_palette | 565_42=10565 565_100=25388 565_255=65535 555_42=5285 555_100=12684 555_255=32767
-jgl get_pcx_dimensions 0x006003f0 explicit_extension | status=0 width=100 height=100
-jgl get_pcx_dimensions 0x006003f0 default_extension | status=0 width=100 height=100
+jgl get_pcx_dimensions 0x006003f0 explicit_extension | status=0 width=37 height=19
+jgl get_pcx_dimensions 0x006003f0 default_extension | status=0 width=37 height=19
 jgl get_pcx_dimensions 0x006003f0 malformed_picture | status=3 width=1111 height=2222
 jgl get_pcx_dimensions 0x006003f0 missing_picture | status=6 width=1111 height=2222
 jgl sprite_blit_8_to_16 0x1000ada0 both_key_indices | status=0 grey=16912 fe=4660 ff=4660 dark=8456

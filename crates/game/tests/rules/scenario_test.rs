@@ -17,6 +17,7 @@ use civ3_game::save::save::load_game;
 use civ3_game::scenario::{BiqVersion, Scenario};
 use civ3_game::state::map::tile_at;
 use civ3_game::state::{find_unit, scenario};
+use civ3_game::testing::LegacyRules;
 use civ3_game::unit::Unit;
 
 use crate::harness::{Harness, Record, RuleEdits, TestEntry, rule_test};
@@ -65,14 +66,7 @@ fn test_write_reset_version(h: &mut Harness) {
 
 fn test_legacy_terrains(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// Both files ship with Civ3 Complete and have twelve TERR records.
-	// Request just the rules, as the default rules loader (0x0059b200)
-	// does. The TERR reader (0x00596490) supplies the later fields.
-	let mask = [u32::MAX, 0, 0, 0, 0];
-	let files = [
-		("civ3", &br"C:\Civ3\civ3mod.bic"[..]),
-		("ptw", &br"C:\Civ3\civ3PTW\civ3X.bix"[..]),
-	];
+	// The TERR reader supplies two later terrains and the missing fields.
 	let indices = [
 		TerrainInfo::DESERT,
 		TerrainInfo::FLOOD_PLAIN,
@@ -82,9 +76,8 @@ fn test_legacy_terrains(h: &mut Harness) {
 		TerrainInfo::COAST,
 		TerrainInfo::OCEAN,
 	];
-	for (name, path) in files {
-		let r = Scenario::preview(&mut h.cx(), path, &mask);
-		h.require(r == 0, "The original rules file can be read");
+	for (name, rules) in [("civ3", LegacyRules::Civ3), ("ptw", LegacyRules::Ptw)] {
+		rules.preview(&mut h.cx());
 		let s = &h.gs.scenario;
 		h.require(
 			s.terrain_count == TerrainInfo::COUNT as i32 && s.old_format != 0,
@@ -119,12 +112,9 @@ fn test_legacy_terrains(h: &mut Harness) {
 
 fn test_legacy_unit_actions(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// load_scenario passes this five-word mask when it reloads just the rules.
-	let sections = [u32::MAX, 0, 0, 0, 0];
 	// The PRTO reader calls the original action translation at
 	// 0x00595d2b for the orders and air missions of formats before 10.0.
-	let r = Scenario::preview(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
-	h.require(r == 0, "The installed Civ3 rules load");
+	LegacyRules::Civ3.preview(&mut h.cx());
 	h.require(
 		h.gs.scenario.version.major < 10,
 		"The rules use the old action words",

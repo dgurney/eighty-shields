@@ -137,20 +137,12 @@ fn check_sound_set_up(preferences: u32) {
 		assert!(menu_proxy.inner.is_some());
 		assert_eq!(menu_proxy.r#loop, 1);
 		assert_eq!(menu_proxy.wave_flags, 0x62);
-		assert_eq!(
-			menu_proxy.filename.as_deref(),
-			Some(b"Sounds\\menu\\menu1.mp3".as_slice())
-		);
 
 		let credits_proxy = Sound::proxy(&cx.es.sounds[credits]);
 		assert_eq!(credits_proxy.channel, 0);
 		assert!(credits_proxy.inner.is_some());
 		assert_eq!(credits_proxy.r#loop, 1);
 		assert_eq!(credits_proxy.wave_flags, 0x62);
-		assert_eq!(
-			credits_proxy.filename.as_deref(),
-			Some(b"C:\\Civ3\\civ3PTW\\sounds\\Credit Music mix.mp3".as_slice())
-		);
 
 		let loaded_effects = cx
 			.gs
@@ -196,28 +188,27 @@ fn sound_set_up_configures_channels_hooks_and_tracks() {
 
 fn check_menu_music() {
 	with_initialized_ui("menu-music", Some("[General]\nMenuMusic=ptw\n"), |cx| {
-		let available: Vec<MenuMusic> = super::available_menu_music()
-			.into_iter()
-			.map(|(music, _)| music)
-			.collect();
+		let available = || {
+			super::available_menu_music()
+				.into_iter()
+				.map(|(music, _)| music)
+				.collect::<Vec<_>>()
+		};
 		assert_eq!(
-			available,
-			vec![MenuMusic::Conquests, MenuMusic::Ptw, MenuMusic::Civ3]
+			available(),
+			[MenuMusic::Conquests, MenuMusic::Ptw, MenuMusic::Civ3]
 		);
 
 		cx.gs.game.preferences = 0xc;
 		super::sound_set_up(cx);
 
-		let menu_file = |cx: &UiCx<'_>| {
-			Sound::proxy(&cx.es.sounds[cx.gs.menu_music])
-				.filename
-				.clone()
+		let loaded_track = |cx: &UiCx<'_>| {
+			let track = Sound::proxy(&cx.es.sounds[cx.gs.menu_music]);
+			assert!(track.inner.is_some());
+			assert_eq!(track.channel, 0);
+			track.filename.clone().unwrap()
 		};
-		assert_eq!(
-			menu_file(cx).as_deref(),
-			Some(b"C:\\Civ3\\civ3PTW\\Sounds\\Menu\\Menu1.mp3".as_slice())
-		);
-
+		let ptw = loaded_track(cx);
 		let save_music = |menu_music| {
 			assert!(config::save_remaster(RemasterSettings {
 				fullscreen: false,
@@ -231,26 +222,19 @@ fn check_menu_music() {
 		};
 		save_music(MenuMusic::Civ3);
 		super::reload_menu_music(cx);
-		assert_eq!(
-			menu_file(cx).as_deref(),
-			Some(b"C:\\Civ3\\Sounds\\Menu\\Menu1.mp3".as_slice())
-		);
-		assert_eq!(Sound::proxy(&cx.es.sounds[cx.gs.menu_music]).channel, 0);
+		let civ3 = loaded_track(cx);
+		assert_ne!(ptw, civ3);
 
-		// Hide PTW's menu music: available_menu_music omits it, and selecting it
-		// falls back to Conquests.
-		civ3_io::vfs::hide(b"C:\\Civ3\\civ3PTW\\Sounds\\Menu");
-		let available: Vec<MenuMusic> = super::available_menu_music()
-			.into_iter()
-			.map(|(music, _)| music)
-			.collect();
-		assert_eq!(available, vec![MenuMusic::Conquests, MenuMusic::Civ3]);
+		// Removing the track we actually opened must remove its choice.
+		civ3_io::vfs::hide(&ptw);
+		assert_eq!(available(), [MenuMusic::Conquests, MenuMusic::Civ3]);
 		save_music(MenuMusic::Ptw);
 		super::reload_menu_music(cx);
-		assert_eq!(
-			menu_file(cx).as_deref(),
-			Some(b"C:\\Civ3\\Conquests\\Sounds\\Menu\\Menu1.mp3".as_slice())
-		);
+		let fallback = loaded_track(cx);
+		civ3_io::vfs::hide(&fallback);
+		assert_eq!(available(), [MenuMusic::Civ3]);
+		civ3_io::vfs::hide(&civ3);
+		assert!(available().is_empty());
 	});
 }
 

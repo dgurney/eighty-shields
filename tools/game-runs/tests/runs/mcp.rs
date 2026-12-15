@@ -220,10 +220,14 @@ fn play_through_mcp() {
 	);
 
 	client.input(&key("ctrl+q"));
+	let popup = client.call("game_state", "{}");
 	expect_in(
-		&client.call("game_state", "{}"),
-		"  GamePopup 250,135 524x155, modal, title \\\"Oh, Come on.\\\", popup REALLYRETIRE of text\\\\script.txt\\n    \
-		 Are you ready to retire?\\n    \
+		&popup,
+		"  GamePopup 250,135 524x155, modal, title \\\"Oh, Come on.\\\", popup REALLYRETIRE",
+	);
+	expect_in(
+		&popup,
+		"    Are you ready to retire?\\n    \
 		 choices (Up and Down move the selection, Return picks it):\\n      \
 		 1. No. Why? (selected)\\n      \
 		 2. Yes, end this nightmare.\\n",

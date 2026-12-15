@@ -7,7 +7,7 @@ use civ3_engine::engine_statics::screen_pixel_format;
 use civ3_engine::flc::{ByteAt, FlcChunk, FlcData, FlicAnim, Sprite, drawing_sprite};
 use civ3_engine::graphics::drawing::{as_holder, jgl_and_global};
 use civ3_engine::graphics::image_size::get_pcx_dimensions;
-use civ3_engine::pcx::{Buffer, Clip};
+use civ3_engine::pcx::{Buffer, Clip, PcxHeader};
 use civ3_engine::state::EngineState;
 use civ3_jgl::palette::PaletteHolder;
 use civ3_jgl::rect::Rect;
@@ -595,14 +595,19 @@ fn test_buffer_draw_mono(h: &mut Harness) {
 
 fn test_popup_picture_size(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// 0x0061134d reads the popup script's picture path. With no
-	// extension the original tries the language's default. A script may
-	// also name missing files or files without a PCX header.
+	// The popup reads only the header. A nonzero origin checks that both
+	// bounds are inclusive and that the dimensions are independent.
+	let mut header = [0; PcxHeader::SIZE as usize];
+	header[..4].copy_from_slice(&[PcxHeader::ZSOFT, 5, PcxHeader::RLE, 8]);
+	header[4..12].copy_from_slice(&[3, 0, 7, 0, 39, 0, 25, 0]);
+	let picture: &[u8] = br"Saves\RuleTest\popup.pcx";
+	std::fs::write(civ3_io::vfs::resolve_write(picture, false).unwrap(), header).unwrap();
+	civ3_io::vfs::written(picture);
 	for (name, file) in [
-		("explicit_extension", &b"Art\\file.pcx"[..]),
-		("default_extension", b"Art\\file"),
-		("malformed_picture", b"Text\\labels.txt"),
-		("missing_picture", b"Art\\rule-test-missing-picture.pcx"),
+		("explicit_extension", picture),
+		("default_extension", br"Saves\RuleTest\popup"),
+		("malformed_picture", br"Saves\RuleTest\test.SAV"),
+		("missing_picture", br"Saves\RuleTest\missing.pcx"),
 	] {
 		let (status, w, hgt) = match get_pcx_dimensions(&mut h.es, file) {
 			Ok((w, hgt)) => (0, w, hgt),
@@ -614,6 +619,7 @@ fn test_popup_picture_size(h: &mut Harness) {
 			.add("height", hgt);
 		h.check(name, r);
 	}
+	assert!(civ3_io::vfs::remove(picture));
 }
 
 fn test_fli_and_black_chunks(h: &mut Harness) {

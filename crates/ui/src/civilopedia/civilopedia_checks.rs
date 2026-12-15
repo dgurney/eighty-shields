@@ -67,7 +67,7 @@ fn surface_digest(cx: &UiCx<'_>, surface: &civ3_engine::pcx::Buffer) -> String {
 	.unwrap_or_else(|| "none".into())
 }
 
-/// Formats the diplomacy screen's art tables and names: sprite paths, each
+/// Formats the diplomacy screen's art tables and names: each
 /// sprite drawn onto a scratch surface, and text-buffer names.
 fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
 	use crate::diplomacy_form::{DiplomacyWindow, NegotiableItem, NegotiableLabel};
@@ -78,12 +78,6 @@ fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
 	DiplomacyWindow::load_tables(cx, id);
 	let mut lines = Vec::new();
 	let d = cx.ui.windows.part::<DiplomacyWindow>(id);
-	for (k, path) in d.paths.iter().enumerate() {
-		lines.push(format!(
-			"U13 diplomacy path {k} {}",
-			String::from_utf8_lossy(path.view())
-		));
-	}
 	let mut sprites: Vec<(String, SpriteRef)> = vec![
 		("talk".into(), d.talk_art.0),
 		("proposal".into(), d.proposal_art.0),
@@ -146,24 +140,17 @@ fn diplomacy(cx: &mut UiCx<'_>) -> Vec<String> {
 fn entries(cx: &UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
 	let pedia = cx.ui.windows.part::<Civilopedia>(id);
 	let text = |t: &[u8]| String::from_utf8_lossy(t).into_owned();
-	let mut lines = vec![format!(
-		"U13 count {} texts {} icons {}",
-		pedia.count,
-		text(pedia.texts.view()),
-		text(pedia.icons.view())
-	)];
+	let mut lines = Vec::new();
 	for i in 0..pedia.count {
 		let e = pedia.entry(i).entry();
 		let mut line = format!(
-			"U13 entry {i} vt {} place {} kind {} record {} name {} | key {} | small {} | large {} | allowed {}:",
+			"U13 entry {i} vt {} place {} kind {} record {} name {} | key {} | allowed {}:",
 			e.vtable.0,
 			e.place,
 			e.kind,
 			e.record,
 			text(e.name.view()),
 			text(e.key.view()),
-			text(e.small_picture.view()),
-			text(e.large_picture.view()),
 			e.allowed_count
 		);
 		for linked in e.allowed_places() {

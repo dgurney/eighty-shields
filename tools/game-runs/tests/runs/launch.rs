@@ -139,6 +139,6 @@ fn install() {
 		&case,
 		command,
 		1,
-		r"conquests\.biq not found in [^\n]+[/\\]install[/\\]Conquests\.\n",
+		r"(?s)not found in .*[/\\]install.*or pass --game-dir <install directory>",
 	);
 }

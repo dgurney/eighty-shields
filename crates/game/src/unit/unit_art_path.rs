@@ -235,123 +235,71 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn holidays() {
-		assert_eq!(holiday_folder(1, 8), Some(&b"The King"[..]));
-		assert_eq!(holiday_folder(3, 17), Some(&b"Leprechaun"[..]));
-		assert_eq!(holiday_folder(10, 31), Some(&b"Zombie"[..]));
-		assert_eq!(holiday_folder(12, 25), Some(&b"Santa"[..]));
-		assert_eq!(holiday_folder(12, 24), None);
-		assert_eq!(holiday_folder(7, 8), None);
-	}
-
-	#[test]
-	fn ini_paths() {
-		let mut out = [0u8; 64];
-		ini_path(&mut out, b"Warrior");
-		assert_eq!(cstr::view(&out), b"Art\\Units\\Warrior\\Warrior.INI");
-	}
-
-	/// A scratch folder of the test's own, removed when it ends.
-	struct Scratch(std::path::PathBuf);
-
-	impl Drop for Scratch {
-		fn drop(&mut self) {
-			let _ = std::fs::remove_dir_all(&self.0);
+	fn only_the_four_holidays_select_distinct_art() {
+		let mut dates = Vec::new();
+		let mut variants = std::collections::BTreeSet::new();
+		for month in 1..=12 {
+			for day in 1..=31 {
+				if let Some(art) = holiday_folder(month, day) {
+					dates.push((month, day));
+					assert!(variants.insert(art));
+				}
+			}
 		}
+		assert_eq!(dates, [(1, 8), (3, 17), (10, 31), (12, 25)]);
 	}
 
-	/// Checks `type_art_path` across all four eras for every `#ANIMNAME_` unit
-	/// entry in the install's Conquests icons file against every
-	/// `"type era found path"` line in `unit_type_paths_expected.txt`. Without
-	/// `CIV3_DIR` the test does nothing.
 	#[test]
-	fn install_unit_type_paths_match_expected() {
+	fn era_art_overrides_the_default_and_captured_units_use_their_own_variant() {
 		use civ3_engine::state::EngineState;
 
 		use crate::biq::era::Era;
 		use crate::state::GameState;
 		use crate::testing::{Headless, files};
 
-		let Some(install) = std::env::var_os("CIV3_DIR") else {
-			return;
-		};
-		let install = std::fs::canonicalize(install).unwrap();
-		let scratch =
-			Scratch(std::env::temp_dir().join(format!("civ3-art-path-{}", std::process::id())));
-		std::fs::create_dir_all(&scratch.0).unwrap();
-		let _files = files(&install, Some(&scratch.0));
-
-		let icons = std::fs::read(install.join("Conquests/Text/PediaIcons.txt")).unwrap();
-		let mut entries: Vec<Vec<u8>> = Vec::new();
-		for line in icons.split(|&b| b == b'\n') {
-			let line = line.strip_suffix(b"\r").unwrap_or(line);
-			let Some(mut e) = line.strip_prefix(b"#ANIMNAME_") else {
-				continue;
-			};
-			if let Some(at) = e.windows(6).position(|w| w == b"_ERAS_") {
-				e = &e[..at];
-			}
-			for variant in [&b"_SCI"[..], b"_SLAVE"] {
-				if e.len() > variant.len() && e.ends_with(variant) {
-					e = &e[..e.len() - variant.len()];
-				}
-			}
-			if !entries.iter().any(|x| x == e) && e.len() < 32 {
-				entries.push(e.to_vec());
-			}
-		}
-
+		let install = tempfile::tempdir().unwrap();
+		let text = install.path().join("Conquests/Text");
+		std::fs::create_dir_all(&text).unwrap();
+		std::fs::write(
+			text.join("PediaIcons.txt"),
+			b"#ANIMNAME_PRTO_Test\nBasic\n\
+			  #ANIMNAME_PRTO_Test_ERAS_Late\nLate Art\n\
+			  #ANIMNAME_PRTO_Test_SLAVE\nCaptured\n",
+		)
+		.unwrap();
+		let _files = files(install.path(), None);
 		let mut es = Box::new(EngineState::new());
-		// The global text reader as its static constructor makes it.
 		civ3_engine::text::text_fields::text_reader_global_construct(&mut es);
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Headless::default();
-		gs.scenario.unit_types = Some(
-			entries
-				.iter()
-				.map(|e| {
-					let mut t = UnitPrototype::default();
-					t.civilopedia_entry.assign(e);
-					t
-				})
-				.collect(),
-		);
-		gs.scenario.unit_type_count = entries.len() as i32;
-		gs.scenario.eras = Some(
-			[
-				&b"ERAS_Ancient_Times"[..],
-				b"ERAS_Middle_Ages",
-				b"ERAS_Industrial_Age",
-				b"ERAS_Modern_Era",
-			]
-			.iter()
-			.map(|name| {
-				let mut era = Era::default();
-				era.civilopedia_entry.assign(name);
-				era
-			})
-			.collect(),
-		);
+		let mut prototype = UnitPrototype::default();
+		prototype.civilopedia_entry.assign(b"PRTO_Test");
+		gs.scenario.unit_types = Some(vec![prototype]);
+		gs.scenario.unit_type_count = 1;
+		let mut early = Era::default();
+		early.civilopedia_entry.assign(b"ERAS_Early");
+		let mut late = Era::default();
+		late.civilopedia_entry.assign(b"ERAS_Late");
+		gs.scenario.eras = Some(vec![early, late]);
+		let unit = gs.units.insert(Unit::default());
 		let mut cx = Cx {
 			gs: &mut gs,
 			es: &mut es,
 			ui: &mut ui,
 		};
-		let mut out = Vec::new();
-		for t in 0..entries.len() as i32 {
-			for era in 0..4 {
-				let mut path = [0u8; 0x1000];
-				let found = Scenario::type_art_path(&mut cx, t, era, &mut path);
-				out.extend_from_slice(format!("{t} {era} {} ", u8::from(found)).as_bytes());
-				out.extend_from_slice(cstr::view(&path));
-				out.push(b'\n');
-			}
-		}
-		assert!(ui.errors.is_empty(), "every entry is the file's");
-		crate::testing::assert_expected(
-			"unit_type_paths_expected.txt",
-			std::str::from_utf8(&out).unwrap(),
-			include_str!("unit_type_paths_expected.txt"),
-		);
+		let mut out = [0; 260];
+		assert!(!Scenario::type_art_path(&mut cx, 0, 0, &mut out));
+		assert_eq!(cstr::view(&out), br"Art\Units\Basic\Basic.INI");
+		assert!(Scenario::type_art_path(&mut cx, 0, 1, &mut out));
+		assert_eq!(cstr::view(&out), br"Art\Units\Late Art\Late Art.INI");
+
+		cx.gs.players[0].race = 1;
+		cx.gs.units[unit].race = 1;
+		assert!(Scenario::animation_path(&mut cx, unit, 1, &mut out));
+		assert_eq!(cstr::view(&out), br"Art\Units\Late Art\Late Art.INI");
+		cx.gs.units[unit].race = 2;
+		assert!(!Scenario::animation_path(&mut cx, unit, 1, &mut out));
+		assert_eq!(cstr::view(&out), br"Art\Units\Captured\Captured.INI");
+		assert!(ui.errors.is_empty());
 	}
 }

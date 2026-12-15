@@ -1,12 +1,3 @@
-U13 diplomacy path 0 C:\Civ3\art\Advisors\diplowinbox.pcx
-U13 diplomacy path 1 C:\Civ3\Art\Diplomacy\consider.pcx
-U13 diplomacy path 2 C:\Civ3\Art\Diplomacy\counter.pcx
-U13 diplomacy path 3 C:\Civ3\Art\Diplomacy\downarrow.pcx
-U13 diplomacy path 4 C:\Civ3\civ3PTW\Art\Diplomacy\MPcounter.pcx
-U13 diplomacy path 5 C:\Civ3\Art\Diplomacy\talk_offer.pcx
-U13 diplomacy path 6 Text\diplomacy.txt
-U13 diplomacy path 7 C:\Civ3\Art\Diplomacy\uparrow.pcx
-U13 diplomacy path 8 C:\Civ3\Art\Diplomacy\diplo_icons.pcx
 U13 diplomacy sprite talk 1024 768 1024x768x16 d0478edccc843887
 U13 diplomacy sprite proposal 1024 768 1024x768x16 acab9d2f40e00d17
 U13 diplomacy sprite trade 1024 768 1024x768x16 d2e84bb18f9cf428

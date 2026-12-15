@@ -11,10 +11,14 @@ pub mod save_bytes;
 
 pub use headless::Headless;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
+use civ3_base::hash::{FNV_BASIS, fnv1a64};
 use civ3_io::vfs;
+
+use crate::scenario::Scenario;
+use crate::state::{Cx, GameState};
 
 /// The platform's files for a test: the install at `install` as C:\Civ3,
 /// the game's current folder its Conquests folder, and with `overlay` the
@@ -28,9 +32,96 @@ pub fn files(install: &Path, overlay: Option<&Path>) -> MutexGuard<'static, ()> 
 	guard
 }
 
-/// The recorded scenario lists use the stock installation's row order.
-pub fn hide_optional_scenarios() {
-	vfs::hide(br"Scenarios\Austria.biq");
+const SCENARIO_FOLDERS: [&[u8]; 3] = [
+	b"Scenarios",
+	br"C:\Civ3\civ3PTW\Scenarios",
+	br"C:\Civ3\Scenarios",
+];
+
+fn is_scenario(path: &Path) -> bool {
+	path.extension().is_some_and(|ext| {
+		["bic", "bix", "biq"]
+			.iter()
+			.any(|e| ext.eq_ignore_ascii_case(e))
+	}) && path.is_file()
+}
+
+/// Players can rename scenarios and move them between editions. Match the
+/// installed bytes before decompression so decoder failures still show up.
+pub(crate) fn scenario_inputs() -> impl Iterator<Item = (PathBuf, Vec<u8>, u64)> {
+	let roots = [
+		vfs::INSTALL,
+		br"C:\Civ3\civ3PTW",
+		vfs::GAME_FOLDER,
+		b"Conquests",
+	];
+	roots
+		.into_iter()
+		.chain(SCENARIO_FOLDERS)
+		.map(|folder| vfs::install_path(folder).unwrap())
+		.filter(|dir| dir.is_dir())
+		.flat_map(|dir| std::fs::read_dir(dir).unwrap())
+		.map(|entry| entry.unwrap().path())
+		.filter(|path| is_scenario(path))
+		.map(|path| {
+			let bytes = std::fs::read(&path).unwrap();
+			let digest = fnv1a64(&bytes, FNV_BASIS);
+			(path, bytes, digest)
+		})
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum LegacyRules {
+	Civ3,
+	Ptw,
+}
+
+impl LegacyRules {
+	/// The rule cases use the original 4.01 and 11.18 tables. Read a copy
+	/// outside the picker folders, which another case can hide in the overlay.
+	pub fn preview(self, cx: &mut Cx<'_>) {
+		let digest = match self {
+			Self::Civ3 => 0xe6eb_9c12_d7ae_e64b,
+			Self::Ptw => 0xc99f_f5cf_dac2_3e6e,
+		};
+		let (_, bytes, _) = scenario_inputs()
+			.find(|&(_, _, hash)| hash == digest)
+			.unwrap_or_else(|| panic!("missing {self:?} rules fixture {digest:016x}"));
+		let scratch = load::Scratch::new("legacy-rules");
+		let path = scratch.path().join("rules.biq");
+		std::fs::write(&path, bytes).unwrap();
+		// The mask load_scenario uses to reload only the rules.
+		assert_eq!(
+			Scenario::preview(cx, &game_path(&path), &[u32::MAX, 0, 0, 0, 0]),
+			0
+		);
+	}
+}
+
+/// Keep campaign art and text available to saves loaded later in the same
+/// process. Only scenario files should disappear from the picker.
+pub fn isolate_scenario_folder(folder: &[u8]) {
+	assert!(vfs::overlay_active());
+	for entry in vfs::list(folder)
+		.into_iter()
+		.filter(|e| is_scenario(&e.path))
+	{
+		vfs::hide(&[folder, br"\", &entry.name].concat());
+	}
+	std::fs::create_dir_all(vfs::resolve_write(folder, false).unwrap()).unwrap();
+	vfs::written(folder);
+}
+
+pub fn isolate_scenario_folders() {
+	for folder in SCENARIO_FOLDERS {
+		isolate_scenario_folder(folder);
+	}
+}
+
+/// A preview needs the save's map, but no cities or units.
+pub fn write_scenario_map(gs: &mut GameState, path: &[u8], title: &[u8]) {
+	gs.scenario.version.title.assign(title);
+	assert!(Scenario::write_file(gs, path, [0, 0xf0, 0, 0, 0]));
 }
 
 /// The game's name of an OS file path.

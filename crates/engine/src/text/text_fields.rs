@@ -498,39 +498,32 @@ mod tests {
 		);
 	}
 
-	/// Verifies reading the Conquests labels file into the text buffer from
-	/// `CIV3_DIR` (skipped if unset), including the remaining pool space after
-	/// all 0x362 lines.
 	#[test]
-	fn install_labels_pool_matches_expected() {
-		let Some(root) = std::env::var_os("CIV3_DIR") else {
-			return;
-		};
-		let _install = crate::testing::install(std::path::Path::new(&root));
+	fn pooled_labels_survive_buffer_growth_and_reader_reuse() {
+		use crate::files::text_open;
+
+		let tree = crate::testing::Tree::new(&[(
+			"messages.txt",
+			b"#Menu\r\n Play \r\nLoad saved game\r\n#Dialog\r\nCancel\r\n",
+		)]);
+		let _install = crate::testing::install(tree.root());
 		let mut es = EngineState::new();
 		text_reader_global_construct(&mut es);
 		text_buffer_construct(&mut es);
-		es.text_buffer.reset(0xc320);
-		assert!(!crate::files::text_open(
-			&mut es,
-			Some(b"Text\\labels.txt"),
-			Some(b"labels")
-		));
-		for _ in 0..0x362 {
-			text_read_line_pooled(&mut es).unwrap();
-		}
-		assert_eq!(es.text_buffer.arena.free, 33339);
+		es.text_buffer.reset(16);
+		assert!(!text_open(&mut es, Some(b"messages"), Some(b"menu")));
+		let free = es.text_buffer.arena.free;
+		let play = text_read_line_pooled(&mut es).unwrap();
+		assert_eq!(es.text_buffer.arena.free, free - 5);
+		let load = text_read_line_pooled(&mut es).unwrap();
+		assert!(es.text_buffer.arena.size > 16);
+		assert!(!text_open(&mut es, None, Some(b"Dialog")));
+		let cancel = text_read_line_pooled(&mut es).unwrap();
+		assert!(text_open(&mut es, None, Some(b"missing")));
 		assert_eq!(text_close(&mut es), 0);
-		assert!(!crate::files::text_open(
-			&mut es,
-			Some(b"jackal"),
-			Some(b"FILEWIN")
-		));
-		assert!(crate::files::text_open(
-			&mut es,
-			Some(b"jackal"),
-			Some(b"NO_SUCH_KEY_HERE")
-		));
+		assert_eq!(es.text_buffer.text(play), b"Play");
+		assert_eq!(es.text_buffer.text(load), b"Load saved game");
+		assert_eq!(es.text_buffer.text(cancel), b"Cancel");
 	}
 
 	/// Lines pooled past the file's end are empty.

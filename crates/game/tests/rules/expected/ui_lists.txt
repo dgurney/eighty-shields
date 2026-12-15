@@ -1,7 +1,7 @@
-# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Based on rule_tests_reference recordings from Civ3Conquests.exe (GOG 1.22).
+# Campaign and scenario selection cases use test-generated inputs.
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
-ui_lists campaign_chosen 0x004aaa40 mesopotamia | chosen=true path=Conquests\1 Mesopotamia.biq
-ui_lists campaign_chosen 0x004aaa40 wwii_in_the_pacific | chosen=true path=Conquests\9 WWII in the Pacific.biq
+ui_lists campaign_chosen 0x004aaa40 file_removed_after_lookup | present=true removed=false
 ui_lists context_menu_right_down 0x0061a930 press_on_item | rows=2 chosen=-1 shown=1
 ui_lists context_menu_right_down 0x0061a930 press_outside | rows=2 chosen=-1 shown=0
 ui_lists context_menu_right_up 0x0061aa80 release_on_first_item | rows=2 chosen=0 shown=0
@@ -31,16 +31,16 @@ ui_lists gamespy_connecting_on_key 0x0053a730 escape | connected=0 shown=0 resul
 ui_lists gamespy_connecting_on_key 0x0053a730 return | connected=1 shown=1 result=1
 ui_lists gamespy_connecting_on_key 0x0053a730 letter_a | connected=1 shown=1 result=1
 ui_lists gamespy_connecting_on_button 0x0053a760 cancel_button | connected=0 shown=0
-ui_lists list_box_input_wheel 0x00619040 opened | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_input_wheel 0x00619040 wheel_up_at_top | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_input_wheel 0x00619040 wheel_down | rows=105 top=1 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_input_wheel 0x00619040 wheel_down_to_end | rows=105 top=104 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_input_wheel 0x00619040 wheel_up | rows=105 top=103 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_input_wheel 0x00619040 wheel_up_to_top | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_right_down 0x00619090 right_press_row_2 | rows=105 top=0 selected=2 hovered=-1 notice=0 path=Scenarios\3 MP Fall of Rome.biq previewed=2 shown=0
-ui_lists list_box_right_down 0x00619090 right_press_above_rows | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
-ui_lists list_box_right_double_click 0x006190c0 right_double_click_row_1 | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=0
-ui_lists list_box_notify_left_double_click 0x006187a0 list_box_right_double_click | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=0
+ui_lists list_box_input_wheel 0x00619040 opened | rows=24 top=0 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_input_wheel 0x00619040 wheel_up_at_top | rows=24 top=0 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_input_wheel 0x00619040 wheel_down | rows=24 top=1 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_input_wheel 0x00619040 wheel_down_to_end | rows=24 top=23 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_input_wheel 0x00619040 wheel_up | rows=24 top=22 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_input_wheel 0x00619040 wheel_up_to_top | rows=24 top=0 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_right_down 0x00619090 right_press_row_2 | rows=24 top=0 selected=2 hovered=-1 notice=0 matches_selection=true title= previewed=2 shown=0
+ui_lists list_box_right_down 0x00619090 right_press_above_rows | rows=24 top=0 selected=0 hovered=-1 notice=0 matches_selection=true title=Map 00 previewed=2 shown=1
+ui_lists list_box_right_double_click 0x006190c0 right_double_click_row_1 | rows=24 top=0 selected=0 hovered=-1 notice=0 matches_selection=true title= previewed=2 shown=0
+ui_lists list_box_notify_left_double_click 0x006187a0 list_box_right_double_click | rows=24 top=0 selected=0 hovered=-1 notice=0 matches_selection=true title= previewed=2 shown=0
 ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_2 | shared=false
 ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_4 | shared=false
 ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_6 | shared=false

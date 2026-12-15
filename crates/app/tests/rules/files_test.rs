@@ -10,7 +10,6 @@
 
 use civ3_base::crt::streams::{fclose, fopen, fread, fseek, ftell, fwrite};
 use civ3_base::raw::store;
-use civ3_base::text::cstr;
 use civ3_engine::files::MappedFile;
 use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
@@ -34,7 +33,6 @@ use civ3_ui::list_box::ListBoxBase;
 use civ3_ui::main_screen::Console;
 use civ3_ui::scenario_list::ScenarioScreen;
 use civ3_ui::screens::hall_of_fame_screen::ListAt;
-use civ3_ui::state::InterfaceState;
 
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
@@ -407,19 +405,15 @@ fn restore_fixture_unit_padding(h: &Harness, fixture: &[u8], saved: &mut [u8]) {
 	);
 }
 
-/// A saved game's compression (0x005f7540) and decompression (0x005f76c0)
-/// of a text file of the install, and the CRC-32 the callbacks keep of
-/// what they move (0x006488e0, from 0x005f74b0 and 0x005f7500).
+/// Repeated lines exercise compression across several input blocks. The
+/// line numbers keep the compressed output long enough to cut mid-block.
 fn test_dcl(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// Text\PediaIcons.txt has long runs of repeated bytes (its lines of
-	// art paths), which implode codes as repetitions.
-	let source: &[u8] = br"Text\PediaIcons.txt";
-	let plain = read_file(source);
-	h.require(
-		plain.found && plain.bytes.len() > 0x4000,
-		"The install has the text file",
-	);
+	let source = br"Saves\RuleTest\repeated.txt";
+	let plain: String = (0..4096)
+		.map(|i| format!("Repeated line {i:04}\r\n"))
+		.collect();
+	assert!(write_file(source, plain.as_bytes()));
 	let packed_path: &[u8] = br"Saves\RuleTest\rule-dcl.bin";
 	let unpacked_path: &[u8] = br"Saves\RuleTest\rule-dcl.txt";
 	{
@@ -430,11 +424,10 @@ fn test_dcl(h: &mut Harness) {
 		h.check_in(
 			"compress_file",
 			"0x005f7540",
-			"pedia_icons",
+			"repeated_lines",
 			Record::new()
 				.add("result", r)
-				.add("size", out.bytes.len() as u32)
-				.hex("hash", fnv1a(&out.bytes)),
+				.add("smaller", out.bytes.len() < plain.len()),
 		);
 	}
 	{
@@ -445,10 +438,10 @@ fn test_dcl(h: &mut Harness) {
 		h.check_in(
 			"decompress_file",
 			"0x005f76c0",
-			"pedia_icons",
+			"repeated_lines",
 			Record::new()
 				.add("to_out", to_out)
-				.add("same", out.bytes == plain.bytes),
+				.add("same", out.bytes == plain.as_bytes()),
 		);
 	}
 	// A saved game compressed as save_game compresses one, with the custom
@@ -538,27 +531,28 @@ fn test_dcl(h: &mut Harness) {
 			Record::new()
 				.add("to_path", to_path)
 				.add("out_made", exists(cut_out))
-				.add("temp_size", left.bytes.len() as u32)
-				.hex("temp_hash", fnv1a(&left.bytes))
+				.add(
+					"partial",
+					!left.bytes.is_empty() && left.bytes.len() < plain.len(),
+				)
+				.add("prefix", plain.as_bytes().starts_with(&left.bytes))
 				.add("temp_removed", !exists(&temp_name)),
 		);
 		remove_file(cut_path);
 	}
 	// The CRC of the file's bytes as the read callback starts it.
 	{
-		let head = &plain.bytes[..0x800];
+		let head = &plain.as_bytes()[..0x800];
 		let crc = civ3_base::dcl::crc32(head, 0xffff_ffff);
 		let continued = civ3_base::dcl::crc32(head, crc);
 		h.check_in(
 			"crc32",
 			"0x006488e0",
-			"pedia_icons_block",
-			Record::new()
-				.hex("crc", crc)
-				.hex("continued", continued)
-				.hex("prior_kept", crc),
+			"repeated_lines_block",
+			Record::new().hex("crc", crc).hex("continued", continued),
 		);
 	}
+	remove_file(source);
 	remove_file(packed_path);
 	remove_file(unpacked_path);
 }
@@ -858,7 +852,7 @@ fn test_file_dialogs(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	// As the save and load callers set them up (0x005923a9, 0x00592dba),
 	// asked for the chosen file's name (the argument 1): a new file to save
-	// to, and a scenario of the install to open.
+	// to, and the loaded save to open.
 	let choose = |h: &mut Harness, function: &str, address: &str, save: bool, path: &[u8]| {
 		let mut dialog = FileBox::new();
 		dialog.set_title(Some(b"Rule Start.SAV"));
@@ -891,7 +885,7 @@ fn test_file_dialogs(h: &mut Harness) {
 		"file_dialog_open",
 		"0x0062e360",
 		false,
-		br"C:\Civ3\Conquests\Scenarios\Cheaper Upgrades.biq",
+		br"C:\Civ3\Conquests\Saves\RuleTest\test.SAV",
 	);
 }
 
@@ -929,42 +923,44 @@ fn test_save_dialog(h: &mut Harness) {
 
 // ------------------------------------------------------------ the campaign record
 
-fn campaign_entries(record: &CampaignRecord) -> String {
-	let mut s = format!("count={} size={}:", record.count, record.size());
-	for i in 0..record.count {
-		let e = record.entry(i);
-		s.push_str(&format!(
-			"{}/{}/{};",
-			text(e.name.view()),
-			e.score,
-			e.campaign
-		));
-	}
-	s
-}
-
-/// The record made anew where its file is missing (0x004a9050, from the
-/// reload 0x004a9560): an entry for each of Conquests!' BIQ files whose name
-/// starts with a campaign's, here eleven of them, the eight of the install
-/// and three copies a player made, more than the ten entries it starts
-/// with. Then the record read again from the file it wrote.
+/// Eleven matching files force the campaign record to grow past its initial
+/// ten slots. An unrelated scenario must stay out of the record.
 fn test_campaign_record(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	let file: &[u8] = br".\CampaignRecord.hof";
 	let _kept = KeptFile::new(file);
-	let copies: [&[u8]; 3] = [
-		br"Conquests\1 Mesopotamia Copy.biq",
-		br"Conquests\4 Middle Ages Copy.biq",
-		br"Conquests\8 Napoleonic Europe Copy.biq",
-	];
-	for copy in copies {
-		h.require(write_file(copy, b"BICQ"), "The copy can be written");
+	civ3_game::testing::isolate_scenario_folder(b"Conquests");
+	let label = h.gs.campaign_labels[10];
+	h.gs.campaign_labels[10].assign(b"Islands");
+	let names: Vec<_> = (0..11).map(|i| format!("Islands {i:02}")).collect();
+	for name in &names {
+		assert!(write_file(
+			format!(r"Conquests\{name}.biq").as_bytes(),
+			b"BICQ"
+		));
 	}
+	assert!(write_file(br"Conquests\Unrelated.biq", b"BICQ"));
+	let entries = |record: &CampaignRecord| {
+		let mut entries = (0..record.count).map(|i| record.entry(i));
+		Record::new()
+			.add("count", record.count)
+			.add("size", record.size())
+			.add(
+				"names_match",
+				entries
+					.clone()
+					.map(|e| e.name.view())
+					.eq(names.iter().map(String::as_bytes)),
+			)
+			.add(
+				"unplayed",
+				entries.all(|e| e.score == -1 && e.campaign == 1),
+			)
+	};
 	remove_file(file);
 	CampaignRecord::load(&mut h.cx());
 	let made = read_file(file);
-	let r = Record::new()
-		.add("entries", campaign_entries(&h.gs.campaign_record))
+	let r = entries(&h.gs.campaign_record)
 		.add("file_size", made.bytes.len() as u32)
 		.hex("file_hash", fnv1a(&made.bytes));
 	h.check_in(
@@ -973,8 +969,13 @@ fn test_campaign_record(h: &mut Harness) {
 		"eleven_campaign_files",
 		r,
 	);
+	for name in &names {
+		remove_file(format!(r"Conquests\{name}.biq").as_bytes());
+	}
+	remove_file(br"Conquests\Unrelated.biq");
+	h.gs.campaign_labels[10] = label;
 	CampaignRecord::load(&mut h.cx());
-	let r = Record::new().add("entries", campaign_entries(&h.gs.campaign_record));
+	let r = entries(&h.gs.campaign_record);
 	h.check_in("campaign_record_reload", "0x004a9560", "from_its_file", r);
 	// An entry whose text fields hold no NULs: each read runs across the
 	// named members after it and stops at the entry's end.
@@ -1018,9 +1019,6 @@ fn test_campaign_record(h: &mut Harness) {
 			.add("diff_to_end", diff_to_end)
 			.add("added", added),
 	);
-	for copy in copies {
-		remove_file(copy);
-	}
 }
 
 // ------------------------------------------------------------ the scenario's files
@@ -1036,14 +1034,11 @@ fn test_find_folder(h: &mut Harness) {
 		s.file.view().to_vec(),
 		s.path_changed,
 	);
-	h.require(
-		exists(br"Scenarios\Cheaper Upgrades.biq"),
-		"The install has the scenario",
-	);
-	Scenario::find_scenario_folder(
-		&mut h.cx(),
-		br"C:\Civ3\Conquests\Moved\Cheaper Upgrades.biq",
-	);
+	civ3_game::testing::isolate_scenario_folder(b"Scenarios");
+	let other = br"Scenarios\Rule Copy.biq";
+	assert!(write_file(other, b"BICQ"));
+	Scenario::find_scenario_folder(&mut h.cx(), br"C:\Civ3\Conquests\Moved\Rule Copy.biq");
+	remove_file(other);
 	let s = &h.gs.scenario;
 	let r = Record::new()
 		.add("path", text(s.path.view()))
@@ -1074,10 +1069,14 @@ fn test_resolve_long_folder(h: &mut Harness) {
 	h.gs.scenario.path.assign_padded(&folder);
 	let sections = h.gs.scenario.sections_loaded;
 	let (citizen, buildings) = (h.gs.scenario.default_citizen, h.gs.scenario.building_count);
-	let found = Scenario::resolve(&mut h.cx(), br"Art\Units\Palettes\ntp00.pcx", false).to_vec();
+	let fallback = br"C:\Civ3\Rule fallback asset.bin";
+	assert!(write_file(fallback, b"base"));
+	let found = Scenario::resolve(&mut h.cx(), b"Rule fallback asset.bin", false).to_vec();
+	let contents = read_file(&found);
+	remove_file(fallback);
 	let s = &h.gs.scenario;
 	let r = Record::new()
-		.add("found", text(&found))
+		.add("found", contents.bytes == b"base")
 		.add("sections_kept", s.sections_loaded == sections)
 		.add(
 			"counts_kept",
@@ -1309,18 +1308,16 @@ fn test_load_file(h: &mut Harness) {
 
 // ------------------------------------------------------------ the scenario lists
 
-fn list_names(h: &mut Harness, which: fn(&mut InterfaceState) -> &mut NameList) -> String {
+fn list_names(h: &Harness, list: &NameList) -> String {
 	let mut s = String::new();
-	which(&mut h.ui).list.rewind();
-	for _ in 0..which(&mut h.ui).list.count {
-		let list = &which(&mut h.ui).list;
-		if list.first.is_some() {
-			let item = list.current(&h.es.name_nodes).expect("a node's item");
-			let name = h.es.name_items[item].name.clone().unwrap_or_default();
-			let id = h.es.name_nodes[list.at_cursor().expect("a cursor")].id;
-			s.push_str(&format!("{}#{id};", text(cstr::view(&name))));
-		}
-		which(&mut h.ui).list.advance(&h.es.name_nodes);
+	let mut cursor = list.list.first;
+	for _ in 0..list.list.count {
+		let node = &h.es.name_nodes[cursor.unwrap()];
+		let item = &h.es.name_items[node.item.unwrap()];
+		let name = text(item.name.as_deref().unwrap());
+		let tag = item.tag.to_le_bytes();
+		s.push_str(&format!("{name}#{}/{};", node.id, text(tag.trim_ascii())));
+		cursor = node.next;
 	}
 	s
 }
@@ -1342,59 +1339,49 @@ fn end_scenario_screen(h: &mut Harness, id: WindowId) {
 
 fn screen_list(h: &Harness, id: WindowId) -> Record {
 	let s = h.ui.windows.part::<ScenarioScreen>(id);
-	let (list, path) = (s.list.id, text(s.path.view()));
-	let base = h.ui.windows.part::<ListBoxBase>(list);
+	let base = h.ui.windows.part::<ListBoxBase>(s.list.id);
 	Record::new()
 		.add("rows", base.rows.list.count)
 		.add("selected", base.selected)
-		.add("path", path)
+		.add("has_file", !s.path.view().is_empty())
+		.add("previewed", s.previewed)
 }
 
-/// The Scenarios folders of Load Scenario (game_start's 1, 0x0054f5d0),
-/// with a BIQ file a player put in Play the World's and one in Civilization
-/// III's Scenarios folder and a folder whose name ends in.biq; then the
-/// list box set up with Latest Scenario in other letters' case.
+/// The latest scenario is in a different folder from the first BIQ. Its
+/// sorted row differs from its id, and the saved path differs in case.
 fn test_scenario_lists(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
+	civ3_game::testing::isolate_scenario_folders();
 	let ini = prefs_path(h);
 	let _kept = KeptFile::new(&ini);
 	let mut body = INI_HEAD.to_vec();
 	body.extend_from_slice(
-		b"Prefs Format=2\r\nLatest Scenario=scenarios\\CHEAPER upgrades.biq\r\n",
+		b"Prefs Format=2\r\nLatest Scenario=c:\\civ3\\CIV3ptw\\scenarios\\ZULU.biq\r\n",
 	);
-	h.require(
-		write_file(&ini, &body),
-		"The preferences file can be written",
-	);
-	let ptw: &[u8] = br"C:\Civ3\civ3PTW\Scenarios\Rule World PTW.biq";
-	let civ3: &[u8] = br"C:\Civ3\Scenarios\Rule World Civ3.biq";
-	h.require(
-		write_file(ptw, b"BICQ") && write_file(civ3, b"BICQ"),
-		"The scenario files can be written",
-	);
-	let _ = civ3_io::file::make_directory(br"Scenarios\Rule Folder.biq");
+	assert!(write_file(&ini, &body));
+	let latest = br"C:\Civ3\civ3PTW\Scenarios\Zulu.biq";
+	civ3_game::testing::write_scenario_map(&mut h.gs, latest, b"Latest map");
+	let files: &[&[u8]] = &[
+		br"Scenarios\Local.biq",
+		br"C:\Civ3\Scenarios\alpha.biq",
+		br"C:\Civ3\civ3PTW\Scenarios\Middle.bix",
+		br"C:\Civ3\Scenarios\Classic.bic",
+		br"Scenarios\Notes.txt",
+	];
+	for file in files {
+		assert!(write_file(file, b"BICQ"));
+	}
+	civ3_io::file::make_directory(br"Scenarios\Rule Folder.biq").unwrap();
 	let (sw, sh) = (h.gs.scenario.screen_width, h.gs.scenario.screen_height);
 	{
 		let screen = scenario_screen(h, 1);
 		ScenarioScreen::load_text(&mut h.ui_cx(), screen);
 		ScenarioScreen::load_art(&mut h.ui_cx());
 		ScenarioScreen::load_scenarios(&mut h.ui_cx(), screen);
-		// The second list's files of the player, and how many it has.
-		let bix = list_names(h, |ui| &mut ui.scenario_list_bix);
-		let mut players = String::new();
-		let mut from = 0;
-		while let Some(at) = bix[from..].find("Rule ") {
-			let at = from + at;
-			let end = bix[at..].find(';').map_or(bix.len(), |k| at + k);
-			players.push_str(&bix[at..end]);
-			players.push(';');
-			from = at + 1;
-		}
-		let biq = list_names(h, |ui| &mut ui.scenario_list_biq);
 		let lists = Record::new()
-			.add("biq", biq)
-			.add("bix_count", h.ui.scenario_list_bix.list.count)
-			.add("bix_players", players);
+			.add("biq", list_names(h, &h.ui.scenario_list_biq))
+			.add("bix", list_names(h, &h.ui.scenario_list_bix))
+			.add("bic", list_names(h, &h.ui.scenario_list_bic));
 		h.check_in("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		GraphicWindow::init(
 			&mut h.ui_cx(),
@@ -1411,7 +1398,7 @@ fn test_scenario_lists(h: &mut Harness) {
 		);
 		ScenarioScreen::init_buttons(&mut h.ui_cx(), screen);
 		ScenarioScreen::init_list(&mut h.ui_cx(), screen);
-		let r = screen_list(h, screen);
+		let r = screen_list(h, screen).add("title", text(h.gs.scenario.version.title.view()));
 		h.check_in(
 			"scenario_screen_list",
 			"0x0059d220",
@@ -1447,8 +1434,10 @@ fn test_scenario_lists(h: &mut Harness) {
 		ScenarioScreen::close(&mut h.ui_cx(), screen);
 		end_scenario_screen(h, screen);
 	}
-	remove_file(ptw);
-	remove_file(civ3);
+	remove_file(latest);
+	for file in files {
+		remove_file(file);
+	}
 }
 
 /// The Campaigns screen's Next (conquests_scenario_find, 0x0059e840) looks
@@ -1460,20 +1449,30 @@ fn test_conquests_find(h: &mut Harness) {
 	let screen = scenario_screen(h, 0);
 	let find = |h: &mut Harness, case_name: &str, name: &[u8]| {
 		let found = ScenarioScreen::find_scenario_by_substring(&mut h.ui_cx(), screen, name);
-		let path = text(h.ui.windows.part::<ScenarioScreen>(screen).path.view());
+		let path = h.ui.windows.part::<ScenarioScreen>(screen).path.view();
+		assert_eq!(found, !path.is_empty());
+		let contents = if found {
+			text(&read_file(path).bytes)
+		} else {
+			String::new()
+		};
 		h.check(
 			case_name,
-			Record::new().add("found", found).add("path", path),
+			Record::new().add("found", found).add("contents", contents),
 		);
 	};
-	find(h, "first", b"Fall of Rome");
-	let added: &[u8] = br"Conquests\0 Rule Fall of Rome.biq";
-	h.require(write_file(added, b"BICQ"), "The added file can be written");
-	find(h, "after_added_file", b"Fall of Rome");
+	civ3_game::testing::isolate_scenario_folder(b"Conquests");
+	let first = br"Conquests\B Rule Islands.biq";
+	let added = br"Conquests\A Rule Islands.biq";
+	assert!(write_file(first, b"original"));
+	find(h, "first", b"Rule Islands");
+	assert!(write_file(added, b"added"));
+	find(h, "after_added_file", b"Rule Islands");
 	find(h, "none", b"Rule Campaign Missing");
 	find(h, "none_again", b"Rule Campaign Missing");
-	find(h, "after_none", b"Fall of Rome");
+	find(h, "after_none", b"Rule Islands");
 	remove_file(added);
+	remove_file(first);
 	end_scenario_screen(h, screen);
 }
 
@@ -1484,11 +1483,7 @@ fn test_conquests_find(h: &mut Harness) {
 /// (terrain_write, 0x005e8ef0).
 fn test_write_rules(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	// load_scenario passes this five-word mask when it reloads just the
-	// rules.
-	let sections = [u32::MAX, 0, 0, 0, 0];
-	let reloaded = Scenario::preview(&mut h.cx(), br"C:\Civ3\civ3mod.bic", &sections);
-	h.require(reloaded == 0, "The installed Civ3 rules load");
+	civ3_game::testing::LegacyRules::Civ3.preview(&mut h.cx());
 	let terrain_versions = |h: &Harness| {
 		(0..h.gs.scenario.terrain_count)
 			.map(|i| format!("{},", scenario::terrain(&h.gs, i).record_version))

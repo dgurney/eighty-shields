@@ -391,15 +391,12 @@ mod tests {
 	}
 
 	#[test]
-	fn install_folders_need_room_for_their_nul() {
-		let mut buffer = [0xffu8; MAX_PATH];
-		assert!(civ3_folder(&mut buffer));
-		assert_eq!(cstr::view(&buffer), INSTALL);
-		assert!(ptw_folder(&mut buffer));
-		assert_eq!(cstr::view(&buffer), [INSTALL, b"\\civ3PTW"].concat());
-		let mut short = vec![0xffu8; INSTALL.len()];
-		assert!(!civ3_folder(&mut short));
-		assert!(short.iter().all(|&b| b == 0xff));
+	fn install_path_needs_room_for_the_terminator() {
+		let mut buffer = [0xff; 5];
+		assert!(!install_path(&mut buffer[..4], b"Game"));
+		assert_eq!(buffer, [0xff; 5]);
+		assert!(install_path(&mut buffer, b"Game"));
+		assert_eq!(&buffer, b"Game\0");
 	}
 
 	/// The sums zlib's adler32 gives the same bytes, over blocks of the

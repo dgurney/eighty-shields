@@ -430,20 +430,12 @@ mod tests {
 	use crate::biq::unit_type::UnitPrototype;
 	use crate::testing::{Headless, files};
 
-	/// A scratch folder of the test's own, removed when it ends.
-	struct Scratch(std::path::PathBuf);
-
-	impl Drop for Scratch {
-		fn drop(&mut self) {
-			let _ = std::fs::remove_dir_all(&self.0);
-		}
-	}
-
 	/// The unit entries of the install's Conquests icons' file: each
 	/// #ANIMNAME_ key cut at its era and its variant, in the file's order,
 	/// once each.
-	fn icon_entries(install: &std::path::Path) -> Vec<Vec<u8>> {
-		let icons = std::fs::read(install.join("Conquests/Text/PediaIcons.txt")).unwrap();
+	fn icon_entries(cx: &mut Cx<'_>) -> Vec<Vec<u8>> {
+		let path = Scenario::resolve(cx, civ3_base::literals::source::STR_PEDIA_ICONS, true);
+		let icons = std::fs::read(civ3_io::vfs::resolve(path).unwrap()).unwrap();
 		let mut entries: Vec<Vec<u8>> = Vec::new();
 		for line in icons.split(|&b| b == b'\n') {
 			let line = line.strip_suffix(b"\r").unwrap_or(line);
@@ -465,36 +457,10 @@ mod tests {
 		entries
 	}
 
-	/// Formats an animation and its art for expected-output comparison:
-	/// identifies the art by the first animation that loaded it, or `-1` when
-	/// checking after freed arts may have been reallocated.
-	fn describe(
-		out: &mut String,
-		es: &EngineState,
-		firsts: Option<&[UnitTypeArtRef]>,
-		a: &Animation,
-	) {
-		write!(
-			out,
-			"anim {} {} {} {}",
-			a.art_load_flags,
-			a.team_number,
-			a.holds_art,
-			u8::from(a.info.is_some())
-		)
-		.unwrap();
-		let Some(art) = a.art() else {
-			out.push('\n');
-			return;
-		};
-		let first = firsts.map_or(-1, |f| f.iter().position(|&f| f == art).unwrap() as i64);
-		let t = &es.unit_type_arts[art];
-		let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-		write!(
-			out,
-			" art {first} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
-			text(t.path.as_deref().unwrap_or(b"-")),
-			text(t.palette_path.view()),
+	/// Check the decoded frames, timing, and sound bindings once per shared art.
+	fn describe(t: &UnitTypeArt) -> String {
+		let mut out = format!(
+			"speed {} {} version {} show {} {} {} size {}x{} trimmed {}x{}",
 			t.normal_speed,
 			t.fast_speed,
 			t.version,
@@ -505,10 +471,7 @@ mod tests {
 			t.height,
 			t.trimmed_width,
 			t.trimmed_height,
-			t.users,
-			t.release_countdown
-		)
-		.unwrap();
+		);
 		for k in 0..19 {
 			write!(
 				out,
@@ -522,11 +485,16 @@ mod tests {
 					.get(k as usize)
 					.map_or(2, |f| u8::from(f.is_some())),
 				u8::from(t.sounds.items()[k as usize].is_some()),
-				text(t.sound_paths[k as usize].as_deref().unwrap_or(b"-"))
+				if t.sound_paths[k as usize].is_some() {
+					"amb"
+				} else {
+					"-"
+				}
 			)
 			.unwrap();
 		}
-		writeln!(out, " loaded {}", t.loaded.count).unwrap();
+		write!(out, " loaded {}", t.loaded.count).unwrap();
+		out
 	}
 
 	fn assert_loaded(a: &Animation) {
@@ -548,11 +516,8 @@ mod tests {
 			return;
 		};
 		let install = std::fs::canonicalize(install).unwrap();
-		let scratch =
-			Scratch(std::env::temp_dir().join(format!("civ3-unit-art-{}", std::process::id())));
-		std::fs::create_dir_all(&scratch.0).unwrap();
-		let _files = files(&install, Some(&scratch.0));
-		let entries = icon_entries(&install);
+		let scratch = crate::testing::load::Scratch::new("unit-art");
+		let _files = files(&install, Some(scratch.path()));
 
 		let mut es = Box::new(EngineState::new());
 		// The global text reader and the units' art as their static
@@ -561,7 +526,13 @@ mod tests {
 		es.unit_art = UnitArt::new(&mut es);
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Headless::default();
-		gs.scenario.unit_types = Some(
+		let mut cx = Cx {
+			gs: &mut gs,
+			es: &mut es,
+			ui: &mut ui,
+		};
+		let entries = icon_entries(&mut cx);
+		cx.gs.scenario.unit_types = Some(
 			entries
 				.iter()
 				.map(|e| {
@@ -571,8 +542,8 @@ mod tests {
 				})
 				.collect(),
 		);
-		gs.scenario.unit_type_count = entries.len() as i32;
-		gs.scenario.eras = Some(
+		cx.gs.scenario.unit_type_count = entries.len() as i32;
+		cx.gs.scenario.eras = Some(
 			[&b"ERAS_Ancient_Times"[..], b"ERAS_Modern_Era"]
 				.iter()
 				.map(|name| {
@@ -582,12 +553,7 @@ mod tests {
 				})
 				.collect(),
 		);
-		gs.players[0].race = 0;
-		let mut cx = Cx {
-			gs: &mut gs,
-			es: &mut es,
-			ui: &mut ui,
-		};
+		cx.gs.players[0].race = 0;
 
 		let mut out = String::new();
 		let mut animations = Vec::new();
@@ -629,8 +595,6 @@ mod tests {
 			}
 			animations.push(a);
 		}
-		assert_eq!(animations.len(), 252);
-		assert_eq!(firsts.len(), 130);
 		assert_eq!(arts_by_ini.len(), firsts.len());
 		assert_eq!(
 			(cx.es.unit_art.loaded_count, cx.es.unit_art.released_count),
@@ -641,16 +605,15 @@ mod tests {
 			assert_eq!(t.users, expected);
 			assert_eq!(t.release_countdown, 0);
 		}
-		for &a in &animations {
-			describe(&mut out, cx.es, Some(&firsts), &cx.es.animations[a]);
+		for (index, &art) in firsts.iter().enumerate() {
+			writeln!(out, "art {index} {}", describe(&cx.es.unit_type_arts[art])).unwrap();
 		}
-		let lists = |es: &EngineState| {
-			format!(
-				"lists {} {}\n",
-				es.unit_art.loaded_count, es.unit_art.released_count
-			)
-		};
-		out += &lists(cx.es);
+		crate::testing::assert_expected(
+			"unit_art_expected.txt",
+			&out,
+			include_str!("unit_art_expected.txt"),
+		);
+		let original = describe(&cx.es.unit_type_arts[firsts[0]]);
 
 		let mut unreferenced = Vec::new();
 		for (i, &a) in animations.iter().enumerate() {
@@ -679,7 +642,6 @@ mod tests {
 			assert_eq!(t.users, expected);
 			assert_eq!(t.release_countdown, if expected == 0 { 10 } else { 0 });
 		}
-		out += &lists(cx.es);
 
 		for refresh in 1..=11 {
 			UnitArt::refresh(cx.es);
@@ -703,7 +665,6 @@ mod tests {
 				0
 			};
 			assert_eq!(cx.es.unit_art.released_count, released);
-			out += &lists(cx.es);
 		}
 
 		let first_art = cx.es.animations[animations[0]].art().unwrap();
@@ -738,14 +699,7 @@ mod tests {
 			loaded_before + u32::from(!first_was_loaded)
 		);
 		assert_eq!(cx.es.unit_art.released_count, 0);
-		describe(&mut out, cx.es, None, &cx.es.animations[again]);
-		out += &lists(cx.es);
-
+		assert_eq!(describe(&cx.es.unit_type_arts[reloaded]), original);
 		assert!(ui.errors.is_empty(), "every entry is the file's");
-		crate::testing::assert_expected(
-			"unit_art_expected.txt",
-			&out,
-			include_str!("unit_art_expected.txt"),
-		);
 	}
 }

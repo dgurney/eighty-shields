@@ -7,11 +7,8 @@
 //! after the screen's fit to each of five sizes and back (`fit_city_form`);
 //! then the citizens' box of each of the save's first cities
 //! (`CityManagementWindow::place_boxes`).
-//! - `scenario<n>`: the scenario screen of the Scenarios folders (1) and of
-//! Conquests!' (0): its three lists' ids, names and tags, and its labels;
-//! its list box's rows, selection, preview and path after
-//! `init_list` (which chooses the first file and loads it for its
-//! description); and its paint's pixels.
+//! - The scenario screen's labels, selection, and pixels for a map in
+//! Civ-Content and a campaign without a map.
 //! - `status`: the victory status's first page painted on each save, with
 //! and without the game's end, and whether its ranking scrolls.
 //! - `victory`: the victory screen of five ends on one save and a
@@ -46,7 +43,6 @@ use crate::front_end::WorldSetup;
 use crate::list_box::ListBoxBase;
 use crate::main_screen::Console;
 use crate::scenario_list::ScenarioScreen;
-use crate::screens::scenario_list::{ScenarioList, list_mut};
 use crate::screens::screen_fit::fit_city_form;
 use crate::screens::screen_statics as statics;
 use crate::screens::screens_start_up::centred_block_corner;
@@ -176,27 +172,16 @@ fn fill(cx: &mut UiCx<'_>, at: SurfaceAt, width: u32, height: u32, colour: u32) 
 	});
 }
 
-fn list_entries(cx: &mut UiCx<'_>, which: ScenarioList) -> Vec<String> {
-	list_mut(cx.ui, which).list.rewind();
-	let count = list_mut(cx.ui, which).list.count;
-	let mut entries = Vec::new();
-	for index in 0..count {
-		let node = list_mut(cx.ui, which).list.cursor.expect("a cursor");
-		let id = cx.es.name_nodes[node].id;
-		let item = cx.es.name_nodes[node].item.expect("an item");
-		let item = &cx.es.name_items[item];
-		entries.push(format!(
-			"entry={index} id={id} name={} tag={}",
-			quoted(item.name.as_deref().unwrap_or_default()),
-			item.tag
-		));
-		list_mut(cx.ui, which).list.advance(&cx.es.name_nodes);
-	}
-	entries
-}
-
 fn scenario(cx: &mut UiCx<'_>) {
-	civ3_game::testing::hide_optional_scenarios();
+	civ3_game::testing::isolate_scenario_folders();
+	civ3_game::testing::isolate_scenario_folder(b"Conquests");
+	civ3_game::testing::write_scenario_map(cx.gs, br"Scenarios\Island.biq", b"Island map");
+	cx.gs.scenario.version.title.assign(b"Campaign rules");
+	assert!(civ3_game::scenario::Scenario::write_file(
+		cx.gs,
+		br"Conquests\Campaign.biq",
+		[0; 5],
+	));
 	for scenarios in [1, 0] {
 		let id = cx.ui.windows.make::<ScenarioScreen>(cx.es).id;
 		ScenarioScreen::construct(cx, id, scenarios);
@@ -204,17 +189,6 @@ fn scenario(cx: &mut UiCx<'_>) {
 		ScenarioScreen::load_art(cx);
 		ScenarioScreen::load_scenarios(cx, id);
 		let tag = format!("scenario{scenarios}");
-		for (which, name) in [
-			(ScenarioList::Biq, "biq"),
-			(ScenarioList::Bix, "bix"),
-			(ScenarioList::Bic, "bic"),
-		] {
-			let entries = list_entries(cx, which);
-			report(&format!("{tag} {name} count={}", entries.len()));
-			for entry in entries {
-				report(&format!("{tag} {name} {entry}"));
-			}
-		}
 		let labels = &cx.ui.windows.part::<ScenarioScreen>(id).labels;
 		report(&format!("{tag} labels count={}", labels.len()));
 		for (index, label) in labels.iter().enumerate() {
@@ -230,11 +204,11 @@ fn scenario(cx: &mut UiCx<'_>) {
 		let s = cx.ui.windows.part::<ScenarioScreen>(id);
 		let base = cx.ui.windows.part::<ListBoxBase>(s.list.id);
 		report(&format!(
-			"{tag} shown rows {} selected {} previewed {} path {}",
+			"{tag} shown rows {} selected {} previewed {} title {}",
 			base.rows.list.count,
 			base.selected,
 			s.previewed,
-			String::from_utf8_lossy(s.path.view())
+			quoted(cx.gs.scenario.version.title.view())
 		));
 		fill(cx, SurfaceAt::Form(id), w as u32, h as u32, 0);
 		ScenarioScreen::on_redraw(cx, id);

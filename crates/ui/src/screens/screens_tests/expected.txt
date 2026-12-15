@@ -96,114 +96,6 @@ fit back window city left=0 top=0 area_left=0 area_top=0 area_right=1024 area_bo
 fit back window units_scroll_bar left=0 top=0 area_left=374 area_top=718 area_right=762 area_bottom=728
 fit back window queue_window left=0 top=0 area_left=814 area_top=128 area_right=1017 area_bottom=488
 fit back corners centred_block=0,0 background=0,0
-scenario1 biq count=16
-scenario1 biq entry=0 id=0 name="1 MP Mesopotamia.biq" tag=1363364162
-scenario1 biq entry=1 id=1 name="2 MP Rise of Rome.biq" tag=1363364162
-scenario1 biq entry=2 id=2 name="3 MP Fall of Rome.biq" tag=1363364162
-scenario1 biq entry=3 id=3 name="4 MP Middle Ages.biq" tag=1363364162
-scenario1 biq entry=4 id=4 name="5 MP Mesoamerica.biq" tag=1363364162
-scenario1 biq entry=5 id=5 name="6 MP Age of Discovery.biq" tag=1363364162
-scenario1 biq entry=6 id=6 name="7 MP Sengoku - Sword of the Shogun.biq" tag=1363364162
-scenario1 biq entry=7 id=7 name="8 MP Napoleonic Europe.biq" tag=1363364162
-scenario1 biq entry=8 id=8 name="9 MP WWII in the Pacific.biq" tag=1363364162
-scenario1 biq entry=9 id=9 name="Cheaper Upgrades.biq" tag=1363364162
-scenario1 biq entry=10 id=10 name="MPFastCiv3Conquests.biq" tag=1363364162
-scenario1 biq entry=11 id=11 name="MPTournament.biq" tag=1363364162
-scenario1 biq entry=12 id=12 name="No Civ Traits.biq" tag=1363364162
-scenario1 biq entry=13 id=13 name="No Unique Units.biq" tag=1363364162
-scenario1 biq entry=14 id=14 name="Quick Civ.biq" tag=1363364162
-scenario1 biq entry=15 id=15 name="With Plague.biq" tag=1363364162
-scenario1 bix count=58
-scenario1 bix entry=0 id=16 name="age of bronze.bix" tag=1480804674
-scenario1 bix entry=1 id=17 name="Ancient Mediterranean.bix" tag=1480804674
-scenario1 bix entry=2 id=18 name="Ancient World.bix" tag=1480804674
-scenario1 bix entry=3 id=19 name="Apshai Ancient.bix" tag=1480804674
-scenario1 bix entry=4 id=20 name="Balancer.bix" tag=1480804674
-scenario1 bix entry=5 id=21 name="Barbarian Stronghold 2.bix" tag=1480804674
-scenario1 bix entry=6 id=22 name="Barbarian Stronghold.bix" tag=1480804674
-scenario1 bix entry=7 id=23 name="BTM_Basic.4.1.bix" tag=1480804674
-scenario1 bix entry=8 id=24 name="BTM_Basic.bix" tag=1480804674
-scenario1 bix entry=9 id=25 name="Close quarters v1.2.bix" tag=1480804674
-scenario1 bix entry=10 id=26 name="dinobarbs.bix" tag=1480804674
-scenario1 bix entry=11 id=27 name="Double Your Pleasure.bix" tag=1480804674
-scenario1 bix entry=12 id=28 name="EarlyCombat.bix" tag=1480804674
-scenario1 bix entry=13 id=29 name="Earth_(Standard)_Matt.bix" tag=1480804674
-scenario1 bix entry=14 id=30 name="Europe.bix" tag=1480804674
-scenario1 bix entry=15 id=31 name="European Terrain.bix" tag=1480804674
-scenario1 bix entry=16 id=32 name="Future Era Start.bix" tag=1480804674
-scenario1 bix entry=17 id=33 name="gameboard-120x106.bix" tag=1480804674
-scenario1 bix entry=18 id=34 name="gandagoosta harbor.bix" tag=1480804674
-scenario1 bix entry=19 id=35 name="Industrial Sprawl.bix" tag=1480804674
-scenario1 bix entry=20 id=36 name="Industrial start.bix" tag=1480804674
-scenario1 bix entry=21 id=37 name="Island Hop.bix" tag=1480804674
-scenario1 bix entry=22 id=38 name="Japan (Huge).bix" tag=1480804674
-scenario1 bix entry=23 id=39 name="Kal-Els Clean 180x180 Earth v2.0.bix" tag=1480804674
-scenario1 bix entry=24 id=40 name="Kal-Els Earth 180x180 v1.6.bix" tag=1480804674
-scenario1 bix entry=25 id=41 name="Long Distance Relationship.bix" tag=1480804674
-scenario1 bix entry=26 id=42 name="Lord Nelson.bix" tag=1480804674
-scenario1 bix entry=27 id=43 name="Lush Cities.bix" tag=1480804674
-scenario1 bix entry=28 id=44 name="Marla Singer's World Map.bix" tag=1480804674
-scenario1 bix entry=29 id=45 name="Mediterranean Small by Truelight.bix" tag=1480804674
-scenario1 bix entry=30 id=46 name="mid island.bix" tag=1480804674
-scenario1 bix entry=31 id=47 name="middle ages start.bix" tag=1480804674
-scenario1 bix entry=32 id=48 name="modern start.bix" tag=1480804674
-scenario1 bix entry=33 id=49 name="player1mod.bix" tag=1480804674
-scenario1 bix entry=34 id=50 name="Plenty.bix" tag=1480804674
-scenario1 bix entry=35 id=51 name="Quad Damage.bix" tag=1480804674
-scenario1 bix entry=36 id=52 name="Quaysan by Mizaq (Rev.).bix" tag=1480804674
-scenario1 bix entry=37 id=53 name="Raan by Mizaq.bix" tag=1480804674
-scenario1 bix entry=38 id=54 name="Sean Morgan's Great Lakes.bix" tag=1480804674
-scenario1 bix entry=39 id=55 name="sgb7 - naval hex 140x140.bix" tag=1480804674
-scenario1 bix entry=40 id=56 name="Sn00pys Terrain.bix" tag=1480804674
-scenario1 bix entry=41 id=57 name="Sn00pys TerrainG.bix" tag=1480804674
-scenario1 bix entry=42 id=58 name="Sn00pys TerrainX.bix" tag=1480804674
-scenario1 bix entry=43 id=59 name="stiansworld.bix" tag=1480804674
-scenario1 bix entry=44 id=60 name="Strategic Conquest (Small).bix" tag=1480804674
-scenario1 bix entry=45 id=61 name="TETurkhan Test of Time (Cities).bix" tag=1480804674
-scenario1 bix entry=46 id=62 name="TETurkhan Test of Time (Regular).bix" tag=1480804674
-scenario1 bix entry=47 id=63 name="TETurkhan Test of Time (start position only).bix" tag=1480804674
-scenario1 bix entry=48 id=64 name="TETurkhan Test of Time (with cities).bix" tag=1480804674
-scenario1 bix entry=49 id=65 name="TETurkhan.bix" tag=1480804674
-scenario1 bix entry=50 id=66 name="thebay.bix" tag=1480804674
-scenario1 bix entry=51 id=67 name="Tower of Babel.bix" tag=1480804674
-scenario1 bix entry=52 id=68 name="Traders Delight.bix" tag=1480804674
-scenario1 bix entry=53 id=69 name="Traped.bix" tag=1480804674
-scenario1 bix entry=54 id=70 name="vally of death.bix" tag=1480804674
-scenario1 bix entry=55 id=71 name="Warlust.bix" tag=1480804674
-scenario1 bix entry=56 id=72 name="Warpstorm Watercolor Terrain.bix" tag=1480804674
-scenario1 bix entry=57 id=73 name="Winter Terrain.bix" tag=1480804674
-scenario1 bic count=31
-scenario1 bic entry=0 id=76 name="8 Kingdoms.bic" tag=1480804674
-scenario1 bic entry=1 id=77 name="An Eye in the sea.bic" tag=1480804674
-scenario1 bic entry=2 id=78 name="andrew small.bic" tag=1480804674
-scenario1 bic entry=3 id=79 name="Antartida H.bic" tag=1480804674
-scenario1 bic entry=4 id=80 name="Antartida L.bic" tag=1480804674
-scenario1 bic entry=5 id=81 name="Antartida S.bic" tag=1480804674
-scenario1 bic entry=6 id=82 name="barbaria_huge.bic" tag=1480804674
-scenario1 bic entry=7 id=83 name="Boatless Journey v1.1.bic" tag=1480804674
-scenario1 bic entry=8 id=84 name="Bulls Eye Standard.bic" tag=1480804674
-scenario1 bic entry=9 id=85 name="Bulls Eye.bic" tag=1480804674
-scenario1 bic entry=10 id=86 name="Dominatrix1_1.bic" tag=1480804674
-scenario1 bic entry=11 id=74 name="Earth (Huge).bic" tag=541280578
-scenario1 bic entry=12 id=75 name="Earth (Standard).bic" tag=541280578
-scenario1 bic entry=13 id=87 name="Firaxis logo.bic" tag=1480804674
-scenario1 bic entry=14 id=88 name="Great lakes G.bic" tag=1480804674
-scenario1 bic entry=15 id=89 name="Great lakes S.bic" tag=1480804674
-scenario1 bic entry=16 id=90 name="Imperialism.bic" tag=1480804674
-scenario1 bic entry=17 id=91 name="islands.bic" tag=1480804674
-scenario1 bic entry=18 id=92 name="Kal-Els Clean 180x180 Earth v1.3.bic" tag=1480804674
-scenario1 bic entry=19 id=93 name="Kal-Els Earth 180x180 v1.3.bic" tag=1480804674
-scenario1 bic entry=20 id=94 name="merilinja_huge.bic" tag=1480804674
-scenario1 bic entry=21 id=95 name="RingWorld (Large) v2.bic" tag=1480804674
-scenario1 bic entry=22 id=96 name="Rome.bic" tag=1480804674
-scenario1 bic entry=23 id=97 name="Skull_Island.bic" tag=1480804674
-scenario1 bic entry=24 id=98 name="starmap.bic" tag=1480804674
-scenario1 bic entry=25 id=99 name="Ten Bands.bic" tag=1480804674
-scenario1 bic entry=26 id=100 name="The Beach.bic" tag=1480804674
-scenario1 bic entry=27 id=101 name="The One.bic" tag=1480804674
-scenario1 bic entry=28 id=102 name="The Promised Land.bic" tag=1480804674
-scenario1 bic entry=29 id=103 name="Tiger H.bic" tag=1480804674
-scenario1 bic entry=30 id=104 name="UK.bic" tag=1480804674
 scenario1 labels count=11
 scenario1 label=0 text="Cancel"
 scenario1 label=1 text="OK"
@@ -216,22 +108,8 @@ scenario1 label=7 text="This scenario uses standard game rules."
 scenario1 label=8 text="*All game settings allowed."
 scenario1 label=9 text="*All victory conditions allowed."
 scenario1 label=10 text="LOAD SCENARIO"
-scenario1 shown rows 105 selected 0 previewed 2 path Scenarios\1 MP Mesopotamia.biq
-scenario1 paint a7300e8a5f6c8e53
-scenario0 biq count=11
-scenario0 biq entry=0 id=0 name="1 Mesopotamia.biq" tag=1363364162
-scenario0 biq entry=1 id=1 name="3 Fall of Rome.biq" tag=1363364162
-scenario0 biq entry=2 id=2 name="4 Middle Ages.biq" tag=1363364162
-scenario0 biq entry=3 id=3 name="5 Mesoamerica.biq" tag=1363364162
-scenario0 biq entry=4 id=4 name="6 Age of Discovery.biq" tag=1363364162
-scenario0 biq entry=5 id=5 name="7 Sengoku - Sword of the Shogun.biq" tag=1363364162
-scenario0 biq entry=6 id=6 name="8 Napoleonic Europe.biq" tag=1363364162
-scenario0 biq entry=7 id=7 name="9 WWII in the Pacific.biq" tag=1363364162
-scenario0 biq entry=8 id=8 name="Intro1 Ancient Treasures.biq" tag=1363364162
-scenario0 biq entry=9 id=9 name="Intro2 The Three Sisters.biq" tag=1363364162
-scenario0 biq entry=10 id=10 name="Intro3 New Alliances.biq" tag=1363364162
-scenario0 bix count=0
-scenario0 bic count=0
+scenario1 shown rows 1 selected 0 previewed 2 title "Island map"
+scenario1 paint 3d5d82d8eff2b39e
 scenario0 labels count=11
 scenario0 label=0 text="Cancel"
 scenario0 label=1 text="OK"
@@ -244,8 +122,8 @@ scenario0 label=7 text="This scenario uses standard game rules."
 scenario0 label=8 text="*All game settings allowed."
 scenario0 label=9 text="*All victory conditions allowed."
 scenario0 label=10 text="LOAD SCENARIO"
-scenario0 shown rows 11 selected 0 previewed 2 path Conquests\1 Mesopotamia.biq
-scenario0 paint 6d1307cca0506891
+scenario0 shown rows 1 selected 0 previewed 0 title "Campaign rules"
+scenario0 paint 39edae8df75330d5
 status middle_ages_histograph.SAV 0 1c5d5d0c45acbc66 scrolls 0
 status middle_ages_histograph.SAV 1 1c5d5d0c45acbc66 scrolls 1
 status benchmark_civ3complete.SAV 0 c4122964206b91a2 scrolls 0

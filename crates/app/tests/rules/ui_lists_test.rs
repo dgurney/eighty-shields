@@ -100,25 +100,25 @@ fn test_campaign_chosen(h: &mut Harness) {
 		CampaignRecordWindow::construct(&mut cx, screen);
 		screen
 	};
-	for (case_name, campaign) in [
-		("mesopotamia", "1 Mesopotamia"),
-		("wwii_in_the_pacific", "9 WWII in the Pacific"),
-	] {
-		let found = CampaignRecordWindow::find_next(&mut h.ui_cx(), screen, campaign.as_bytes());
-		h.require(found, "Conquests' folder has the campaign's file");
-		let chosen = CampaignRecordWindow::chosen(&mut h.ui_cx(), screen);
-		let path = String::from_utf8_lossy(
-			h.ui.windows
-				.part::<CampaignRecordWindow>(screen)
-				.next_path
-				.view(),
-		)
-		.into_owned();
-		h.check(
-			case_name,
-			Record::new().add("chosen", chosen).add("path", path),
-		);
-	}
+	civ3_game::testing::isolate_scenario_folder(b"Conquests");
+	let file = br"Conquests\Rule Campaign.biq";
+	assert!(civ3_game::scenario::Scenario::write_file(
+		&mut h.gs, file, [0; 5]
+	));
+	assert!(CampaignRecordWindow::find_next(
+		&mut h.ui_cx(),
+		screen,
+		b"Rule Campaign"
+	));
+	let present = CampaignRecordWindow::chosen(&mut h.ui_cx(), screen);
+	assert!(civ3_io::vfs::remove(file));
+	let removed = CampaignRecordWindow::chosen(&mut h.ui_cx(), screen);
+	h.check(
+		"file_removed_after_lookup",
+		Record::new()
+			.add("present", present)
+			.add("removed", removed),
+	);
 	let mut cx = h.ui_cx();
 	CampaignRecordWindow::destruct(&mut cx, screen);
 	cx.ui.windows.free(cx.es, screen);
@@ -172,12 +172,8 @@ fn test_gamespy_connecting(h: &mut Harness) {
 /// The scenario screen's list keeps the base ListBox table (0x006718e8;
 /// constructed at 0x0059ccf2). Main menu item 5 opens it on the Scenarios
 /// folders: game_start (0x0054f5d0) passes 1 as scenario_load's
-/// (0x0059b030) screen argument, `scenarios`. Their files are more than
-/// the list shows. It is set up as scenario_screen_run (0x0059ec50) does
-/// before its modal run. The run makes its window the background's size,
-/// centred on the screen; the background art (x_Scenario Mgmt Back.pcx) is
-/// the screen's 1024 by 768, and no handler of the list reads its parent's
-/// size.
+/// (0x0059b030) screen argument, `scenarios`. The test fills more rows
+/// than fit on screen so scrolling can reach both limits.
 struct ScenarioList {
 	screen: WindowId,
 	list: WindowId,
@@ -233,7 +229,9 @@ impl ScenarioList {
 		let top = h.ui.windows.part::<ListBox>(self.list).top;
 		let notice = h.ui.list_box_notice;
 		let s = h.ui.windows.part::<ScenarioScreen>(self.screen);
-		let path = String::from_utf8_lossy(s.path.view()).into_owned();
+		// OK clears the preview data but keeps the file chosen by the player.
+		let matches_selection =
+			s.path.view() == format!(r"Scenarios\Map {selected:02}.biq").as_bytes();
 		let previewed = s.previewed;
 		let shown = Window::shown(&mut h.ui_cx(), self.screen);
 		Record::new()
@@ -242,7 +240,11 @@ impl ScenarioList {
 			.add("selected", selected)
 			.add("hovered", hovered)
 			.add("notice", notice)
-			.add("path", path)
+			.add("matches_selection", matches_selection)
+			.add(
+				"title",
+				std::str::from_utf8(h.gs.scenario.version.title.view()).unwrap(),
+			)
 			.add("previewed", previewed)
 			.add("shown", shown)
 	}
@@ -250,6 +252,13 @@ impl ScenarioList {
 
 fn test_scenario_list_input(h: &mut Harness) {
 	h.load_save("saves/rome_multiplayer.SAV");
+	civ3_game::testing::isolate_scenario_folders();
+	const ROWS: i32 = 24;
+	for row in 0..ROWS {
+		let title = format!("Map {row:02}");
+		let path = format!(r"Scenarios\{title}.biq");
+		civ3_game::testing::write_scenario_map(&mut h.gs, path.as_bytes(), title.as_bytes());
+	}
 	{
 		let s = ScenarioList::new(h);
 		let shown = h.ui.windows.part::<ListBox>(s.list).shown;
@@ -269,7 +278,7 @@ fn test_scenario_list_input(h: &mut Harness) {
 		wheel(h, -120);
 		let r = s.record(h);
 		h.check("wheel_down", r);
-		for _ in 0..120 {
+		for _ in 0..=ROWS {
 			wheel(h, -120);
 		}
 		let r = s.record(h);
@@ -277,7 +286,7 @@ fn test_scenario_list_input(h: &mut Harness) {
 		wheel(h, 120);
 		let r = s.record(h);
 		h.check("wheel_up", r);
-		for _ in 0..120 {
+		for _ in 0..=ROWS {
 			wheel(h, 120);
 		}
 		let r = s.record(h);

@@ -823,7 +823,6 @@ fn run_shard<F: Front>(install: &Path, group: &str, index: usize, count: usize) 
 	let install = std::fs::canonicalize(install).unwrap();
 	let overlay = TempOverlay::new(&format!("{group}-{index}"));
 	let _files = crate::testing::files(&install, Some(&overlay.0));
-	crate::testing::hide_optional_scenarios();
 	civ3_core::log::set_level(civ3_core::log::Level::Warn);
 
 	let (es, gs, ui) = F::start(&overlay.0);
