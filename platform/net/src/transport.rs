@@ -5,6 +5,7 @@ mod tests;
 use crate::discovery::{Discovery, GameSocket, PORTS};
 use crate::wire::{Incoming, MAX_MEMBERS, MAX_PACKET, Packet};
 use crate::{Address, Arrival, Description, Member, Options, PlayerInfo, Reason, Status};
+use crate::{MAX_QUEUED_BYTES, MAX_QUEUED_MESSAGES};
 use mio::{Events, Poll, Registry, Token, Waker};
 use rusty_enet::{EventNoRef, Host, HostSettings, PeerID};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -26,6 +27,7 @@ pub enum Role {
 #[derive(Default)]
 struct Observed {
 	inbox: VecDeque<Arrival>,
+	inbox_bytes: usize,
 	members: u32,
 	closing: bool,
 	port: u16,
@@ -37,14 +39,18 @@ struct Shared {
 }
 impl Shared {
 	fn hand(&self, a: Arrival) {
-		self.state.lock().unwrap().inbox.push_back(a);
+		let mut state = self.state.lock().unwrap();
+		if !a.reserve(state.inbox.len(), &mut state.inbox_bytes) {
+			return;
+		}
+		state.inbox.push_back(a);
 		self.changed.notify_all();
 	}
 }
 
 type Job = Box<dyn FnOnce(&mut Worker) + Send>;
 pub struct Transport {
-	sender: mpsc::Sender<Option<Job>>,
+	sender: mpsc::SyncSender<Option<Job>>,
 	wake: Waker,
 	thread: Option<JoinHandle<()>>,
 	shared: Arc<Shared>,
@@ -54,7 +60,7 @@ impl Transport {
 		let poll = Poll::new()?;
 		let wake = Waker::new(poll.registry(), Token(0))?;
 		let registry = poll.registry().try_clone()?;
-		let (sender, rx) = mpsc::channel();
+		let (sender, rx) = mpsc::sync_channel(64);
 		let shared = Arc::new(Shared::default());
 		let observer = shared.clone();
 		let thread = thread::Builder::new()
@@ -89,10 +95,14 @@ impl Transport {
 	}
 	pub fn take(&self) -> VecDeque<Arrival> {
 		self.call(|_| ());
-		std::mem::take(&mut self.shared.state.lock().unwrap().inbox)
+		let mut state = self.shared.state.lock().unwrap();
+		state.inbox_bytes = 0;
+		std::mem::take(&mut state.inbox)
 	}
 	pub fn clear(&self) {
-		self.shared.state.lock().unwrap().inbox.clear();
+		let mut state = self.shared.state.lock().unwrap();
+		state.inbox.clear();
+		state.inbox_bytes = 0;
 	}
 	pub fn has_arrivals(&self) -> bool {
 		!self.shared.state.lock().unwrap().inbox.is_empty()
@@ -182,13 +192,27 @@ enum Phase {
 	Open,
 	Closing,
 }
+#[derive(Default)]
+struct PendingPackets {
+	packets: Vec<Vec<u8>>,
+	bytes: usize,
+}
+impl PendingPackets {
+	fn push(&mut self, packet: Vec<u8>) {
+		if self.packets.len() < MAX_QUEUED_MESSAGES && self.bytes + packet.len() <= MAX_QUEUED_BYTES
+		{
+			self.bytes += packet.len();
+			self.packets.push(packet);
+		}
+	}
+}
 struct Link {
 	peer: PeerID,
 	admit_by: Instant,
 	side: Side,
 	phase: Phase,
 	bye: bool,
-	queued: Vec<Vec<u8>>,
+	queued: PendingPackets,
 }
 enum Completion {
 	Local(mpsc::Sender<()>),
@@ -200,7 +224,7 @@ struct Barrier {
 }
 struct Reconnect {
 	deadline: Instant,
-	held: Vec<Vec<u8>>,
+	held: PendingPackets,
 }
 
 pub struct Worker {
@@ -218,7 +242,6 @@ pub struct Worker {
 	roster: Vec<Member>,
 	awaiting: BTreeMap<u32, Reconnect>,
 	early: Vec<(LinkId, u32)>,
-	pending_up: Vec<(u32, Vec<u8>)>,
 	discovery: Discovery,
 	waits: BTreeMap<u32, Barrier>,
 	next_token: u32,
@@ -240,7 +263,6 @@ impl Worker {
 			roster: Vec::new(),
 			awaiting: BTreeMap::new(),
 			early: Vec::new(),
-			pending_up: Vec::new(),
 			discovery: Discovery::default(),
 			waits: BTreeMap::new(),
 			next_token: 1,
@@ -379,7 +401,7 @@ impl Worker {
 				side,
 				phase,
 				bye: false,
-				queued: Vec::new(),
+				queued: PendingPackets::default(),
 			},
 		);
 		id
@@ -457,7 +479,6 @@ impl Worker {
 		self.upstream = None;
 		self.awaiting.clear();
 		self.early.clear();
-		self.pending_up.clear();
 	}
 	fn leave(&mut self) {
 		let ids: Vec<_> = self.links.keys().copied().collect();
@@ -507,7 +528,7 @@ impl Worker {
 			(EventNoRef::Connect { .. }, Some(id)) => {
 				let l = self.links.get_mut(&id).unwrap();
 				l.phase = Phase::Open;
-				for data in std::mem::take(&mut l.queued) {
+				for data in std::mem::take(&mut l.queued).packets {
 					self.send(id, data);
 				}
 			}
@@ -579,8 +600,6 @@ impl Worker {
 			self.relay(self.local, to, data);
 		} else if let Some(id) = self.upstream {
 			self.send(id, Packet::Send(to, data).encode());
-		} else if self.role == Role::Member {
-			self.pending_up.push((to, data));
 		}
 	}
 	pub fn info(&mut self, info: PlayerInfo) {
@@ -636,7 +655,7 @@ impl Worker {
 							m.id,
 							Reconnect {
 								deadline: Instant::now() + ADMISSION_TIMEOUT,
-								held: Vec::new(),
+								held: PendingPackets::default(),
 							},
 						);
 					}
@@ -655,16 +674,13 @@ impl Worker {
 			old = player;
 			reason = Reason::ConnectionLost;
 		}
-		for (to, data) in std::mem::take(&mut self.pending_up) {
-			self.message(to, data);
-		}
 	}
 	fn rejoined(&mut self, link: LinkId, player: u32) {
 		if let Some(l) = self.links.get_mut(&link)
 			&& let Some(wait) = self.awaiting.remove(&player)
 		{
 			l.side = Side::Downstream(player);
-			for bytes in wait.held {
+			for bytes in wait.held.packets {
 				self.send(link, bytes);
 			}
 		}
@@ -786,7 +802,7 @@ impl Worker {
 					self.rejoined(id, player);
 				}
 			}
-			Packet::Flush(token) => {
+			Packet::Flush(token) if self.waits.len() < MAX_QUEUED_MESSAGES => {
 				if hosting && matches!(side, Side::Downstream(_)) {
 					self.barrier(Some(id), Completion::Relay(id, token));
 				} else {

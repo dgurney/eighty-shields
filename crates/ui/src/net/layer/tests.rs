@@ -312,3 +312,29 @@ fn peers_can_only_speak_for_their_own_player() {
 		assert!(!super::accepts_message(cx, 22, &setup.to_bytes()));
 	});
 }
+
+#[test]
+fn future_commands_cannot_accumulate_across_polls() {
+	with_cx(|cx| {
+		cx.ui.net.session.started = true;
+		cx.ui.net.mp_host_id = 11;
+		cx.ui.net.record_mut(2).id = 22;
+		cx.gs.multiplayer_state = civ3_game::net::multiplayer::LayerState::LayerHost;
+		cx.gs.mp_peer.fighting = 1;
+		let mut m = crate::net::messages::TaxChangeMessage::default();
+		m.head.size = crate::net::messages::TaxChangeMessage::size();
+		m.head.kind = MessageKind::TaxChange as u32;
+		m.head.from = 2;
+		m.player = 2;
+		for due in (1..=civ3_net::MAX_QUEUED_MESSAGES + 1).rev() {
+			m.head.due_turn_slice = due as u32;
+			super::on_receive(cx, 22, m.to_bytes());
+			crate::net::poll::do_peer_tasks(cx);
+		}
+		assert_eq!(
+			cx.gs.mp_peer.queue.nodes.len(),
+			civ3_net::MAX_QUEUED_MESSAGES
+		);
+		assert!(cx.ui.net.session.buffers.is_empty());
+	});
+}

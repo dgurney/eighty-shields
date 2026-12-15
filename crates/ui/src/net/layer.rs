@@ -114,6 +114,7 @@ pub struct MessageDeque {
 	pub allocator: u8,
 	/// The elements, first to last (the original's from `begin` to `end`).
 	pub messages: VecDeque<Vec<u8>>,
+	pub bytes: usize,
 	/// 0x2c, `globals::mp_received_count`
 	pub size: u32,
 }
@@ -618,7 +619,11 @@ fn accepts_message(cx: &UiCx<'_>, p: Player, data: &[u8]) -> bool {
 /// DPNMSG_RECEIVE (0x0049bc35): the message's head given its sender, its
 /// buffer's handle and its sender's context, and the message queued.
 fn on_receive(cx: &mut UiCx<'_>, p: Player, mut block: Vec<u8>) {
-	if !accepts_message(cx, p, &block) {
+	let q = &cx.ui.net.mp_received;
+	if q.messages.len() >= civ3_net::MAX_QUEUED_MESSAGES
+		|| q.bytes + block.len() > civ3_net::MAX_QUEUED_BYTES
+		|| !accepts_message(cx, p, &block)
+	{
 		return;
 	}
 	let session = &mut cx.ui.net.session;

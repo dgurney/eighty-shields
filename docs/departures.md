@@ -236,7 +236,7 @@ of crashing or corrupting memory:
 - **Multiplayer messages** need a complete header and a matching byte count.
   Clients must use their own slots. Only the host can send game files, start a
   resync, or drop another player remotely. Missing body fields read as zero.
-  Out-of-range indices and full animation queues are ignored.
+  Out-of-range indices and full queues are ignored.
 - **Multiplayer connections** expire after 15 seconds without admission.
 - **JGL software drawing bounds:** Masked/shaded/blended sprite draws, palette
   lookups, and clipped dotted lines clamp to surface, sprite, and table bounds

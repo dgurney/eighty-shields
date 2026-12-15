@@ -170,6 +170,7 @@ pub fn message_send(cx: &mut UiCx<'_>, to: i32, head: &mut MessageHead, body: &[
 /// bytes head first (`MessageHead::push_received`).
 pub fn push_received(cx: &mut UiCx<'_>, message: Vec<u8>) {
 	let q = &mut cx.ui.net.mp_received;
+	q.bytes += message.len();
 	q.messages.push_back(message);
 	q.size += 1;
 }
@@ -179,8 +180,10 @@ pub fn push_received(cx: &mut UiCx<'_>, message: Vec<u8>) {
 /// freed where it was its last and the map where it was the queue's.
 pub fn received_drop_front(cx: &mut UiCx<'_>) -> Option<Vec<u8>> {
 	let q = &mut cx.ui.net.mp_received;
+	let message = q.messages.pop_front()?;
+	q.bytes -= message.len();
 	q.size = q.size.wrapping_sub(1);
-	q.messages.pop_front()
+	Some(message)
 }
 
 /// (0x0047b470, mp_message_next) The next message that came, taken from
@@ -226,6 +229,7 @@ pub fn received_initialize(cx: &mut UiCx<'_>) {
 	let q = &mut cx.ui.net.mp_received;
 	q.allocator = 0;
 	q.messages.clear();
+	q.bytes = 0;
 	q.size = 0;
 	at_exit(cx, ExitDestroyer::ReceivedDestroy);
 }

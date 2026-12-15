@@ -162,3 +162,19 @@ fn a_member_takes_session_updates_only_from_its_host() {
 		matches!(arrivals(&w).pop_front(), Some(Arrival::Received(1, data)) if data == b"hello")
 	);
 }
+
+#[test]
+fn incoming_messages_are_bounded_between_dispatches() {
+	let shared = Shared::default();
+	shared.state.lock().unwrap().inbox_bytes = MAX_QUEUED_BYTES - 1;
+	shared.hand(Arrival::Received(2, vec![1, 2]));
+	assert!(shared.state.lock().unwrap().inbox.is_empty());
+	shared.state.lock().unwrap().inbox_bytes = 0;
+	for _ in 0..=MAX_QUEUED_MESSAGES {
+		shared.hand(Arrival::Received(2, vec![1]));
+	}
+	assert_eq!(
+		shared.state.lock().unwrap().inbox.len(),
+		MAX_QUEUED_MESSAGES
+	);
+}

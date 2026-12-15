@@ -27,7 +27,6 @@ struct Search {
 enum Item {
 	Arrival(Arrival),
 	JoinResult(Status),
-	Received(u32, Vec<u8>),
 }
 #[derive(Default)]
 struct State {
@@ -41,6 +40,7 @@ struct State {
 	info: PlayerInfo,
 	members: Vec<Member>,
 	queue: VecDeque<(u64, Item)>,
+	queued_bytes: usize,
 	join_started: Option<u64>,
 	pending_failure: bool,
 	search: Option<Search>,
@@ -50,6 +50,13 @@ struct State {
 	worker: Option<Transport>,
 }
 impl State {
+	fn enqueue(&mut self, a: Arrival) -> bool {
+		if !a.reserve(self.queue.len(), &mut self.queued_bytes) {
+			return false;
+		}
+		self.queue.push_back((0, Item::Arrival(a)));
+		true
+	}
 	fn active(&self) -> bool {
 		matches!(self.role, Role::Hosting | Role::Member)
 	}
@@ -172,6 +179,7 @@ impl Session {
 		s.reset(&self.options);
 		s.search = None;
 		s.queue.clear();
+		s.queued_bytes = 0;
 		s.info = PlayerInfo::default();
 		s.worker.take();
 	}
@@ -351,6 +359,7 @@ impl Session {
 			return Status::Ok;
 		}
 		s.queue.clear();
+		s.queued_bytes = 0;
 		if let Some(w) = &s.worker {
 			w.clear();
 			w.leave();
@@ -389,8 +398,9 @@ impl Session {
 			return Status::NotAllowed;
 		}
 		let from = s.local;
-		if to == from || (to == 0 && loopback) {
-			s.queue.push_back((0, Item::Received(from, data.into())));
+		if (to == from || (to == 0 && loopback)) && !s.enqueue(Arrival::Received(from, data.into()))
+		{
+			return Status::NotAllowed;
 		}
 		if to != from
 			&& s.members.len() > 1
@@ -469,9 +479,9 @@ impl Session {
 			s.queue.push_back((0, Item::Arrival(Arrival::Failed)));
 		}
 		if let Some(w) = &s.worker {
-			let arrivals = w.take();
-			s.queue
-				.extend(arrivals.into_iter().map(|a| (0, Item::Arrival(a))));
+			for a in w.take() {
+				s.enqueue(a);
+			}
 		}
 	}
 	pub fn flush(&self, timeout_ms: u64) -> bool {
@@ -515,6 +525,8 @@ impl Session {
 			.into_iter()
 			.partition::<VecDeque<_>, _>(|(at, _)| *at <= now);
 		s.queue = later;
+		// Only delayed join results can remain here, with no payload.
+		s.queued_bytes = 0;
 		let generation = s.generation;
 		drop(s);
 		let mut answer = None;
@@ -532,7 +544,6 @@ impl Session {
 					answer = Some(result);
 					cb.joined(result, 0, &[]);
 				}
-				Item::Received(from, data) => cb.received(from, &data),
 			}
 		}
 		answer

@@ -42,6 +42,10 @@ pub use types::{
 
 pub const AVAILABLE: bool = !cfg!(target_os = "emscripten");
 
+// Leave room for a full-size save transfer alongside ordinary commands.
+pub const MAX_QUEUED_MESSAGES: usize = 8192;
+pub const MAX_QUEUED_BYTES: usize = 128 << 20;
+
 #[cfg(all(test, not(target_os = "emscripten")))]
 fn test_options() -> Options {
 	Options {
@@ -96,6 +100,26 @@ enum Arrival {
 
 #[cfg(not(target_os = "emscripten"))]
 impl Arrival {
+	// Leave space for the roster to depart or migrate even with a full inbox.
+	fn reserve(&self, count: usize, bytes: &mut usize) -> bool {
+		let size = match self {
+			Self::Received(_, data) | Self::Query(_, _, _, data) | Self::Found(_, _, _, data) => {
+				data.len()
+			}
+			Self::Request { info, data, .. } => data.len() + info.data.len() + info.name.len(),
+			Self::PlayerInfo(_, info) | Self::Joined(Member { info, .. }) => {
+				info.data.len() + info.name.len()
+			}
+			Self::RefusedPeer(_, build) => build.key.len(),
+			_ => return count < MAX_QUEUED_MESSAGES + 2 * wire::MAX_MEMBERS,
+		};
+		if count >= MAX_QUEUED_MESSAGES || *bytes + size > MAX_QUEUED_BYTES {
+			return false;
+		}
+		*bytes += size;
+		true
+	}
+
 	// Discovery and incoming requests have their own nonce or link identity.
 	// A cancelled outgoing join can discard all other arrivals from that session.
 	fn independent_of_join(&self) -> bool {

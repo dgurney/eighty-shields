@@ -836,13 +836,16 @@ pub fn do_peer_tasks(cx: &mut UiCx<'_>) {
 				drop_player_received(cx, &DropPlayerMessage::from_bytes(&m));
 			}
 			_ => {
-				// Held until its step: of a kind past the setup's while not
-				// paused, and the step's and a player's elimination's
-				// whatever.
-				if (kind >= 9 && !paused(cx))
+				// Only fixed-size commands wait for their turn. A new deal is
+				// the largest. File transfers are handled immediately.
+				if ((kind >= 9 && !paused(cx))
 					|| kind == MessageKind::FactionUpkeep as u32
-					|| kind == MessageKind::EliminatePlayer as u32
+					|| kind == MessageKind::EliminatePlayer as u32)
+					&& m.len() <= crate::net::messages::NewDealMessage::size() as usize
+					&& cx.gs.mp_peer.queue.nodes.len() < civ3_net::MAX_QUEUED_MESSAGES
 				{
+					// Stale commands can be discarded without executing.
+					crate::net::layer::free_message(cx, &m);
 					cx.gs.mp_peer.queue.add(m);
 					continue;
 				}
@@ -887,15 +890,6 @@ pub fn do_peer_tasks(cx: &mut UiCx<'_>) {
 			crate::net::received::received::execute_command(cx, &m);
 			if game_ending(cx) {
 				return;
-			}
-			if !is_multiplayer(cx.gs) {
-				continue;
-			}
-			// A block of the queue's own read from a save holds no buffer of
-			// the layer's (0x00468d1a), and is freed with its bytes.
-			let buffer: u32 = save_load(&m, 0x20);
-			if buffer != 0 {
-				crate::net::layer::free_message(cx, &m);
 			}
 		}
 		if is_multiplayer(cx.gs) && cx.gs.mp_peer.fought == 0 {

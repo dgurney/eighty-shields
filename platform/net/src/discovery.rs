@@ -145,7 +145,7 @@ impl Discovery {
 		ack: bool,
 	) {
 		sock.raw(to, &bytes);
-		if ack {
+		if ack && self.pending.len() < crate::MAX_QUEUED_MESSAGES {
 			let now = Instant::now();
 			self.pending.insert(
 				(to, nonce, kind),
