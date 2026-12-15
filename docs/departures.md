@@ -233,9 +233,10 @@ of crashing or corrupting memory:
   filename must resolve directly inside the game's Saves directory. Unsafe
   Windows names, paths that would be truncated, and links to other files
   are rejected.
-- **Malformed network packets:** Short packets zero-pad missing fields; forged
-  or out-of-range player/slot/step/tile/index values and full animation queues
-  are ignored or bounded safely.
+- **Multiplayer messages** need a complete header and a matching byte count.
+  Clients must use their own slots. Only the host can send game files, start a
+  resync, or drop another player remotely. Missing body fields read as zero.
+  Out-of-range indices and full animation queues are ignored.
 - **JGL software drawing bounds:** Masked/shaded/blended sprite draws, palette
   lookups, and clipped dotted lines clamp to surface, sprite, and table bounds
   instead of reading or writing adjacent memory.

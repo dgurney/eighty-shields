@@ -1268,6 +1268,9 @@ pub fn on_player_done(cx: &mut UiCx<'_>, message: Option<&EndTurnMessage>) {
 		return;
 	}
 	if game_type(cx) == mp_setup::TURN_BASED {
+		if message.is_some_and(|m| m.player != cx.ui.net.host.turn_player) {
+			return;
+		}
 		cx.ui.net.host.turn_player += 1;
 		return;
 	}

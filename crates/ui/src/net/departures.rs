@@ -151,10 +151,9 @@ pub fn check_for_link_loss(cx: &mut UiCx<'_>) -> u8 {
 			}
 			continue;
 		}
-		let name = cx.ui.net.mp_slot_names[k as usize];
 		for r in 1..=GAME_RECORDS {
-			let record = cx.ui.net.record(r as u32);
-			if record.name.view() != name.view() && record.id != id {
+			// Different players can choose the same name.
+			if cx.ui.net.id_of(r) != id {
 				continue;
 			}
 			if left_game(cx, r) {

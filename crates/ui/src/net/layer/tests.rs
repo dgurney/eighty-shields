@@ -126,10 +126,11 @@ fn received_messages_come_in_order() {
 }
 
 /// A received message's head given its sender, its buffer's handle and its
-/// sender's context; a message shorter than a head made whole with zeros.
+/// sender's context. A short packet never gets a buffer.
 #[test]
 fn received_heads_take_the_sender() {
 	with_cx(|cx| {
+		cx.ui.net.mp_host_id = 7;
 		cx.ui
 			.net
 			.session
@@ -139,8 +140,14 @@ fn received_heads_take_the_sender() {
 			cx,
 			civ3_net::Event::Received(7, vec![0x34, 0, 0, 0, 0x1c]),
 		);
+		assert!(message_next(cx, 0).is_none());
+		let mut bytes = vec![0; 0x34];
+		bytes[..5].copy_from_slice(&[0x34, 0, 0, 0, 0x1c]);
+		super::on_receive(cx, 7, bytes[..0x30].to_vec());
+		assert!(message_next(cx, 0).is_none());
+		super::on_receive(cx, 7, bytes);
 		let m = message_next(cx, 0).unwrap();
-		assert_eq!(m.len(), 0x30);
+		assert_eq!(m.len(), 0x34);
 		assert_eq!(&m[0..5], &[0x34, 0, 0, 0, 0x1c]);
 		assert_eq!(u32::from_le_bytes(m[0x1c..0x20].try_into().unwrap()), 7);
 		assert_eq!(u32::from_le_bytes(m[0x20..0x24].try_into().unwrap()), 1);
@@ -250,10 +257,58 @@ fn only_the_host_at_receipt_can_request_a_save() {
 		save.head.from = 1;
 		save.head.peer_id = 11;
 		save.name.assign(b"Campaign.SAV");
-		super::on_receive(cx, 22, &save.to_bytes());
+		super::on_receive(cx, 22, save.to_bytes());
 		cx.ui.net.mp_host_id = 22;
 		assert!(message_next(cx, 0).is_none());
-		super::on_receive(cx, 22, &save.to_bytes());
+		super::on_receive(cx, 22, save.to_bytes());
 		assert!(message_next(cx, 0).is_some());
+	});
+}
+
+#[test]
+fn peers_can_only_speak_for_their_own_player() {
+	with_cx(|cx| {
+		cx.ui.net.mp_host_id = 11;
+		cx.ui.net.mp_local_id = 11;
+		cx.ui.net.record_mut(1).id = 11;
+		cx.ui.net.record_mut(2).id = 22;
+		let mut m = TurnDoneMessage::default();
+		m.head.size = TurnDoneMessage::size();
+		m.head.from = 2;
+		m.player = 1;
+		use MessageKind::*;
+		for kind in [
+			SetupRecords,
+			Resynch,
+			TurnBegin,
+			SetupLeave,
+			DropPlayer,
+			EliminatePlayer,
+			EndTurn,
+			TurnDone,
+		] {
+			m.head.kind = kind as u32;
+			assert!(!super::accepts_message(cx, 22, &m.to_bytes()), "{kind:?}");
+		}
+		m.player = 2;
+		m.head.from = 1;
+		super::on_receive(cx, 22, m.to_bytes());
+		assert!(message_next(cx, 0).is_none());
+		m.head.from = 2;
+		super::on_receive(cx, 22, m.to_bytes());
+		assert!(message_next(cx, 0).is_some());
+
+		let mut setup = super::SetupPlayerMessage::default();
+		setup.head = m.head;
+		setup.head.kind = SetupPlayer as u32;
+		setup.head.size = super::SetupPlayerMessage::size();
+		setup.record.kind = civ3_game::net::mp_player::REMOTE;
+		setup.record.id = 22;
+		setup.record.slot = 1;
+		assert!(!super::accepts_message(cx, 22, &setup.to_bytes()));
+		setup.record.slot = 2;
+		assert!(super::accepts_message(cx, 22, &setup.to_bytes()));
+		setup.record.id = 11;
+		assert!(!super::accepts_message(cx, 22, &setup.to_bytes()));
 	});
 }

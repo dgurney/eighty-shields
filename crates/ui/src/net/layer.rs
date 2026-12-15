@@ -51,7 +51,9 @@ use crate::mp_setup_screen::NetSetupWindow;
 use crate::net::layer_state::{
 	host_at, hosts_clear, received_drop_front, remark, remark_on, slot_add,
 };
-use crate::net::message::head_bytes;
+use crate::net::message::{head_bytes, read_head};
+use crate::net::messages::Message;
+use crate::net::setup_messages::SetupPlayerMessage;
 use crate::state::UiCx;
 
 /// The HRESULTs the layer returns, as the original's code and DirectPlay
@@ -452,7 +454,7 @@ impl Listener for UiCx<'_> {
 		match event {
 			Event::PlayerCreated(p) => on_create_player(self, p),
 			Event::PlayerDestroyed(p, reason) => on_destroy_player(self, p, reason),
-			Event::Received(p, data) => on_receive(self, p, &data),
+			Event::Received(p, data) => on_receive(self, p, data),
 			Event::HostFound {
 				description,
 				host,
@@ -565,21 +567,60 @@ fn on_destroy_player(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
 	cx.ui.net.session.contexts.remove(&p);
 }
 
+// Only the transport identifies the sender. Check before queueing because
+// the host can change while a command waits for its turn slice.
+fn accepts_message(cx: &UiCx<'_>, p: Player, data: &[u8]) -> bool {
+	use MessageKind::*;
+	use civ3_game::net::mp_player;
+	use civ3_game::object_lifetimes::save_load;
+
+	let net = &cx.ui.net;
+	let head = read_head(data);
+	if p == 0 || data.len() < HEAD_SIZE as usize || head.size as usize != data.len() {
+		return false;
+	}
+	let Some(kind) = crate::net::poll::message_kind(head.kind) else {
+		return false;
+	};
+	if p == net.mp_host_id {
+		return true;
+	}
+	// A client sends its setup slot before launch and its screen player
+	// afterwards. The setup puts the records in player order at launch.
+	let from = head.from;
+	if !(1..mp_player::ALL as i32).contains(&from) || net.id_of(from) != p {
+		return false;
+	}
+	// Several messages repeat the acting player in their first body word.
+	let player: i32 = save_load(data, HEAD_SIZE);
+	match kind {
+		SetupGame | SetupCountdown | SetupSave | SetupFull | RulesFile | ScenarioFile
+		| SetupRecords | SaveQuery | SaveGame | Resynch | TurnBegin | Metering | WhoseTurn
+		| FactionUpkeep | CityUpkeep | TurnSlices | UpdateFlags => false,
+		SetupPlayer => {
+			let record = SetupPlayerMessage::from_bytes(data).record;
+			record.slot == from && record.id == p && record.kind == mp_player::REMOTE
+		}
+		Go | EndTurn | SaveReply => net.mp_local_id == net.mp_host_id && player == from,
+		// A local wait dialog can time out another player before the
+		// transport reports the disconnect, including the previous host.
+		DropPlayer | EliminatePlayer => p == net.mp_local_id || player == from,
+		SetupLeave | SetupReady | TurnDone | Dialog | Pause | ContactCiv | CastDiploVote
+		| MoveAutomatedUnits | TaxChange | SetResearching | TechQueueChange | UnitUpkeep
+		| AiAction | BuildCity | MoveUnit | MoveIgnoreBlitz | UnitAction | GoTo
+		| EspionageMission | UpgradeAll | MobilizationLevel | BuildLastUnit | CancelPeace
+		| Revolution | NewGovernment | CityQueueChange => player == from,
+		DiplomacyResponse => save_load::<i32>(data, HEAD_SIZE + 4) == from,
+		_ => true,
+	}
+}
+
 /// DPNMSG_RECEIVE (0x0049bc35): the message's head given its sender, its
-/// buffer's handle and its sender's context, and the message queued. Its
-/// block holds a whole head at least, which the handler writes into; a
-/// shorter message's bytes past it are zero.
-fn on_receive(cx: &mut UiCx<'_>, p: Player, data: &[u8]) {
-	// Only the transport identifies the sender. Check before queueing
-	// because the host can change while a save waits for its turn slice.
-	if civ3_game::object_lifetimes::save_load::<u32>(data, 0x04) == MessageKind::SaveGame as u32
-		&& (p == 0 || p != cx.ui.net.mp_host_id)
-	{
+/// buffer's handle and its sender's context, and the message queued.
+fn on_receive(cx: &mut UiCx<'_>, p: Player, mut block: Vec<u8>) {
+	if !accepts_message(cx, p, &block) {
 		return;
 	}
-	let size = data.len().max(HEAD_SIZE as usize);
-	let mut block = vec![0u8; size];
-	block[..data.len()].copy_from_slice(data);
 	let session = &mut cx.ui.net.session;
 	let handle = session.next_buffer;
 	session.next_buffer = handle.wrapping_add(1);
