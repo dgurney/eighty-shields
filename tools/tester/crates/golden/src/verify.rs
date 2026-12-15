@@ -524,7 +524,7 @@ pub fn record(exe: &Path, oracle: Option<&Path>, base: &Options) -> Result<(), S
 			if sp_outcome.failed {
 				return Err("golden check failed; refusing to write golden-hashes.txt".into());
 			}
-			let (mp_ok, mp_reports) = crate::mp_check_sessions(exe, oracle, &mp_refs, &base.repo)?;
+			let (mp_ok, mp_reports) = crate::mp_check_sessions(exe, oracle, &mp_refs, base)?;
 			if !mp_ok {
 				return Err("golden mp check failed; refusing to write golden-hashes.txt".into());
 			}

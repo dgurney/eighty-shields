@@ -18,9 +18,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-// Both scenario pickers select by row. The optional Austria scenario
-// shifts those rows in installations also used for play.
-pub(crate) const OVERLAY_HIDE: &str = "Conquests/Saves,Conquests/Scenarios/Austria.biq";
+pub(crate) const OVERLAY_HIDE: &str = "Conquests/Saves";
 
 /// What a run asks of each session, beyond playing it.
 #[derive(Clone, Default)]

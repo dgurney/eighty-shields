@@ -117,6 +117,12 @@ impl Names {
 		let mut parts = words.split_whitespace();
 		let name = parts.next().ok_or("$() names nothing")?;
 		let args: Vec<&str> = parts.collect();
+		if name == "scenario" {
+			let [key] = args.as_slice() else {
+				return Err("scenario takes one name".into());
+			};
+			return crate::scenarios::click(key);
+		}
 		if name == "world" {
 			return world_call(&args);
 		}
@@ -415,7 +421,8 @@ impl Session {
 	/// (space-separated, relative to the repository) and its definition, tab-separated.
 	pub fn list_line(&self) -> String {
 		let mut files = String::from(
-			"tools/tester/crates/golden/src/play.rs tools/tester/crates/golden/src/save.rs",
+			"tools/tester/crates/golden/src/play.rs tools/tester/crates/golden/src/save.rs \
+            tools/tester/crates/golden/src/scenarios.rs tools/tester/crates/golden/src/scenarios.txt",
 		);
 		for f in [&self.save, &self.seed].into_iter().flatten() {
 			files.push(' ');

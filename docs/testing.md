@@ -160,6 +160,26 @@ with Ctrl+S. Reload, load the saved game, and check that Vienna is there.
 Repeat with WebGL disabled to cover SDL's software renderer. The native
 gate does not run the browser build.
 
+## Scenario selection in replays
+
+Single-player replays, multiplayer replays, and benchmarks use a temporary
+view of the install. Only the scenarios in
+`tools/tester/crates/golden/src/scenarios.txt` appear in the two pickers.
+The game previews files as the selection changes and builds
+`CampaignRecord.hof` from the campaign list at startup. Both can affect
+the recorded results, even for files the player never starts.
+
+The harness finds each file by SHA-256 in the three game folders, their
+`Scenarios` folders, or `Conquests/Conquests`. It links the matching file
+under the name in the catalog. You can rename, move, or add scenarios in
+those folders without changing the replays. If a required file is missing
+or edited and no original copy remains, the error gives its name and hash.
+
+Use `$(scenario pacific)` in a script to click the entry named `pacific`.
+The harness calculates the click from the catalog in the game's sort order.
+Keep each picker on one page with names that fit on one line. The UI list
+tests use a separate set of maps to exercise scrolling.
+
 ## Instruments
 
 Commands below run through `tools/tests/tool.sh` (which builds `civ3-golden` on

@@ -19,6 +19,7 @@ pub mod receipt;
 pub mod reuse;
 pub mod roundtrip;
 pub mod save;
+mod scenarios;
 pub mod seeds;
 pub mod sessions;
 mod slots;
@@ -35,6 +36,7 @@ pub(crate) const DEFAULT_BUILD: &str = "target";
 
 pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--unset] [build [save dir]]
            golden list
+           golden install <new directory>
            golden check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <candidate> <reference>...]
            golden seeds [--seeds=<n>] [--first=<k>] <candidate> <reference>...
            golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build]
@@ -92,10 +94,22 @@ impl Drop for Work {
 	}
 }
 
+fn game_dir(repo: &Path) -> PathBuf {
+	std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), PathBuf::from)
+}
+
 fn base_options(repo: &Path, work: &Path) -> Options {
+	let mut game = game_dir(repo);
+	// The slot tests run a stand-in executable without an install. Leave
+	// a missing install for the executable itself to diagnose.
+	if game.is_dir() {
+		let view = work.join("game");
+		scenarios::install(&game, &view).unwrap_or_else(|e| die(&e));
+		game = view;
+	}
 	Options {
 		repo: repo.to_owned(),
-		game: std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), PathBuf::from),
+		game,
 		work: work.to_owned(),
 		logs: LogDirs::from_env(),
 		jobs: heavy::jobs(),
@@ -239,8 +253,9 @@ fn run_pairs(
 	let work = Work::new();
 	let mut failed = false;
 	for (k, pair) in pairs.iter().enumerate() {
-		let o = base_options(repo, &work.0.join(k.to_string()));
-		std::fs::create_dir_all(&o.work).map_err(|e| e.to_string())?;
+		let dir = work.0.join(k.to_string());
+		std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+		let o = base_options(repo, &dir);
 		make_dirs(&o.logs);
 		// A pair's own folder when there are more than one.
 		let kept = keep.map(|d| {
@@ -311,10 +326,8 @@ pub(crate) fn mp_check_sessions(
 	candidate: &Path,
 	oracle: &Path,
 	chosen: &[&mp::Session],
-	repo: &Path,
+	o: &Options,
 ) -> Result<(bool, std::collections::BTreeMap<String, Vec<String>>), String> {
-	let work = Work::new();
-	let o = base_options(repo, &work.0);
 	let mut plays = Vec::new();
 	for s in chosen {
 		for (tag, exes) in mp::variants(candidate, oracle, s.games) {
@@ -326,7 +339,7 @@ pub(crate) fn mp_check_sessions(
 			});
 		}
 	}
-	let results = mp::play_all(&plays, &o, o.jobs);
+	let results = mp::play_all(&plays, o, o.jobs);
 	let mut same = true;
 	let mut recorded = std::collections::BTreeMap::new();
 	for (k, s) in chosen.iter().enumerate() {
@@ -408,7 +421,9 @@ fn mp_check_builds(
 			}
 		}
 	}
-	Ok(mp_check_sessions(candidate, oracle, &chosen, repo)?.0)
+	let work = Work::new();
+	let o = base_options(repo, &work.0);
+	Ok(mp_check_sessions(candidate, oracle, &chosen, &o)?.0)
 }
 
 #[cfg(unix)]
@@ -839,6 +854,11 @@ fn roundtrip_cmd(argv: &[String]) -> i32 {
 
 fn golden(argv: &[String]) -> i32 {
 	match argv.first().map(String::as_str) {
+		Some("install") => {
+			let [_, dir] = argv else { die(USAGE) };
+			scenarios::install(&game_dir(&repo_root()), &absolute(dir)).unwrap_or_else(|e| die(&e));
+			0
+		}
 		Some("list") => {
 			if argv.len() != 1 {
 				die(USAGE);

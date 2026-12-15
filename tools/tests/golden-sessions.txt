@@ -9,6 +9,7 @@
 #           [seed=<save> seeded=<years>] [removes=<autosave>] [ini=<lines>] [display=game]
 #           script=<text>
 #
+# $(scenario name) clicks a named entry in the isolated scenario list.
 # In a text, $name and $(name args) are what they name so far, n*{text} is the
 # text n times, and $(world size barbarians land climate temperature age seed)
 # is the Custom game's World Setup below, whose coordinates are computed from
@@ -581,8 +582,8 @@ government += 7*{;key shift+RETURN;wait idle}
 government += ;key RETURN;wait idle;move 500 300;wait idle;wait 20000;move 510 310;wait idle
 government += ;click 408 250;wait idle;click 644 305;wait idle;move 500 300;wait idle;hash;quit
 
-# Conquests!, OK on the list's first scenario (Mesopotamia), Egypt and OK on
-# the player's set-up, close the scenario's introduction, end the turn.
+# Conquests! opens on Mesopotamia through Latest Scenario. Choose Egypt,
+# close the scenario's introduction, and end the turn.
 scenario = wait idle;click 290 467;wait idle;click 290 467;wait idle;click 972 744;wait idle
 scenario += ;click 219 129;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash
 scenario += ;key shift+RETURN;wait idle;hash;quit
@@ -603,16 +604,13 @@ campaigned += ;click 628 407;wait idle
 campaigned += 3*{;click 988 742;wait idle;wait 10000}
 campaigned += ;click 995 740;wait idle;wait 5000;key RETURN;wait idle
 campaign = $campaigned;hash;quit
-# Civ-Content's list opens on its first file, 1 MP Mesopotamia.biq: choose
-# age of bronze.bix (Play the World's), the last file, UK.bic, then a page
-# up and two up, Earth (Huge).bic (Civilization III's), and Earth
-# (Standard).bic, and OK; cancel the player's set-up, open the list again
-# on Latest Scenario, OK, Egypt, culturally linked start locations off
-# (culturally linked random rivals would otherwise read before the RACE array)
-# and OK, close the scenario's
-# introduction, end the turn.
-scenariolist = wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle
-scenariolist += ;key END;wait idle;key PAGEUP;wait idle;key UP;wait idle;key UP;wait idle;click 186 157;wait idle
+# Preview files from all three editions. From UK, move up through the
+# Firaxis logo and Earth (Standard) to Earth (Huge), then back to Standard.
+# Cancel setup and reopen the picker to test Latest Scenario. Turn off
+# culturally linked starts so random rivals don't read before the RACE array.
+scenariolist = wait idle;click 290 509;wait idle;click 290 509;wait idle;$(scenario bronze);wait idle
+scenariolist += ;$(scenario uk);wait idle;$(scenario firaxis);wait idle
+scenariolist += ;$(scenario earth_standard);wait idle;$(scenario earth_huge);wait idle;$(scenario earth_standard);wait idle
 scenariolist += ;click 972 744;wait idle;click 995 740;wait idle;click 290 509;wait idle;click 972 744;wait idle
 scenariolist += ;click 357 129;wait idle;click 83 598;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash
 scenariolist += ;key shift+RETURN;wait idle;hash;quit
@@ -880,7 +878,7 @@ session skirmish 1 save=saves/doomstacked_gog.SAV script=$skirmish
 session battles 2 autosaves=2 save=saves/huns_fall_of_rome_battles.SAV script=$battles
 session amphibious 2 save=saves/huns_amphibious_marauder.SAV script=$amphibious
 session government 3 autosaves=5 save=saves/iroquois_democracy_war_weary.SAV script=$government
-session scenario 2 autosaves=2 script=$scenario
+session scenario 2 autosaves=2 ini=Latest Scenario=Conquests\1 Mesopotamia.biq; script=$scenario
 session rotation 1 autosaves=5 save=saves/idle_workers_gog.SAV seed=saves/idle_workers_gog.SAV seeded=$seeded removes=Conquests Autosave 1325 AD.SAV script=$rotation
 session campaign 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script=$campaign
 session scenariolist 2 autosaves=2 script=$scenariolist
@@ -916,8 +914,8 @@ session aiflag 3 autosaves=5 save=saves/middle_ages_flags.SAV script=$aiflag
 # seed typed in -> OK -> the Player Setup's OK; the start's message is
 # dismissed and the state hashed. `civ3-tester golden seeds` plays it too.
 played = key shift+RETURN;wait idle$(returns 4);hash;quit
-pacific = wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle
-pacific += ;click 220 397;wait idle;click 972 744;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash
+pacific = wait idle;click 290 509;wait idle;click 290 509;wait idle;$(scenario bronze);wait idle
+pacific += ;$(scenario pacific);wait idle;click 972 744;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash
 pacific += ;key shift+RETURN;wait idle;hash;quit
 
 session tinyworld 2 autosaves=2 script=$(world 0 0 0 0 0 0 1);$played
@@ -1804,10 +1802,8 @@ session tradewar 27 autosaves=0 save=saves/benchmark_civ3complete.SAV script=$tr
 # whose victory locations are deleted through their list items' slot 0.
 vpreload = $load;hash;key ctrl+l;wait idle;key RETURN;wait idle;click 726 232;wait idle;hash;quit
 session vpreload 2 autosaves=0 save=saves/pacific_victory_points.SAV script=$vpreload
-# scenarioclick: Conquests!' list of scenarios, its second row (Fall of
-# Rome) chosen with a double click instead of OK, which list_box_chosen
-# gives the screen's slot 0x10c; the Player Setup that follows cancelled.
-scenarioclick = wait idle;click 290 467;wait idle;click 290 467;wait idle;click 180 157;click 180 157;wait idle
+# Double-click Fall of Rome, then cancel Player Setup.
+scenarioclick = wait idle;click 290 467;wait idle;click 290 467;wait idle;$(scenario fall_of_rome);$(scenario fall_of_rome);wait idle
 scenarioclick += ;click 995 740;wait idle;hash;quit
 session scenarioclick 1 autosaves=0 script=$scenarioclick
 # productionpicker: the end of turn's first report, the domestic advisor's

@@ -196,7 +196,7 @@ def rates g science luxury = $g: wait idle;click 287 593;wait idle;click 287 593
 session start_rates games=2 hashes=a:2 b:2 script=$(rates a 410 361)$(rates b 342 429)$lobby$hostnew;$joinlist;$tiny$ready$(both 6 300)ab: hash
 session newgame games=2 hashes=a:2 b:2 script=$lobby$hostnew;$joinlist;$tiny b: click 486 739;wait idle;type hi;key RETURN;wait idle;$(both 4 300)$ready$settle$(ends a)$(both 4 300)$(ends b)$(both 10 300)ab: hash
 # Game Mode, Scenario; the scenario list's No Civ Traits.biq, OK.
-session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 300)a: click 170 517;wait idle;click 972 744;wait idle;$(both 6 300)$tiny$ready
+session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 300)a: $(scenario no_traits);wait idle;click 972 744;wait idle;$(both 6 300)$tiny$ready
 # Rome's Rifleman activated and j pressed before the activation comes back:
 # the go-to falls on the Stealth Bomber and is refused (see the list above).
 session group games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key h;wait idle;click 500 398 right;wait idle;click 600 316;wait idle;key j;wait idle;move 640 460;wait idle;click 640 460;wait idle;$(both 12 300)$(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash
@@ -370,7 +370,7 @@ session lobby_input games=2 hashes=a:2 b:2 script=$lobby$lobby_input
 # No hash is taken in Tournament mode: the host's unit_type_kinds[141] there
 # is heap that the rules' load leaves unset (0 with hand-written code,
 # 0x006716f0 without); Scenario's load sets it.
-session staging_modes games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 90 306;wait idle;$(both 14 500)a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 500)a: click 190 127;wait idle;click 972 744;wait idle;$(both 28 500)b: click 381 167 right;wait idle;$(both 4 500)ab: hash
+session staging_modes games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 90 306;wait idle;$(both 14 500)a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 500)a: $(scenario mp_meso);wait idle;click 972 744;wait idle;$(both 28 500)b: click 381 167 right;wait idle;$(both 4 500)ab: hash
 
 # air_strikes: saves/rome_air_missile_strikes.SAV. Alice's ICBM strikes
 # Washington, which declares war (mp_send_nuke 0x00474990, mp_receive_nuke

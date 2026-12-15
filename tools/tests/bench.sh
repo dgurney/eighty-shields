@@ -56,7 +56,9 @@ fi
 work=$(mktemp -d)
 [[ -n ${BENCH_KEEP:-} ]] && echo "bench.sh: keeping $work" >&2
 trap '[[ -n ${BENCH_KEEP:-} ]] || rm -rf "$work"' EXIT
-list=$("$repo/tools/tests/tool.sh" golden list)
+tool=$("$repo/tools/tests/tool.sh" --path)
+list=$("$tool" golden list)
+"$tool" golden install "$work/game"
 
 # These saves start with autosave and all nine movement and animation
 # preferences on. Loading a save replaces the ini's preferences, so change
@@ -143,7 +145,12 @@ for s in "${sessions[@]}"; do
 			cp "$repo/$save" "$overlay/Conquests/Saves/Golden/golden.SAV"
 			printf 'Latest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n' >>"$overlay/Conquests/conquests.ini"
 		fi
-		for l in $ini; do printf '%s\r\n' "$l" >>"$overlay/Conquests/conquests.ini"; done
+		if [[ $ini == *";"* ]]; then
+			IFS=';' read -r -a lines <<<"$ini"
+		else
+			read -r -a lines <<<"$ini"
+		fi
+		for l in "${lines[@]}"; do printf '%s\r\n' "$l" >>"$overlay/Conquests/conquests.ini"; done
 		if [[ -n $seed ]]; then
 			mkdir -p "$overlay/Conquests/Saves/Auto"
 			for y in $seeded; do cp "$repo/$seed" "$overlay/Conquests/Saves/Auto/Conquests Autosave $y AD.SAV"; done
@@ -151,8 +158,8 @@ for s in "${sessions[@]}"; do
 		times=$work/$s-$r.time
 		if $turns; then export CIV3R_SETTINGS="$overlay/eightyshields.ini"; fi
 		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" \
-			CIV3R_OVERLAY_HIDE=Conquests/Saves,Conquests/Scenarios/Austria.biq \
-			CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
+			CIV3R_OVERLAY_HIDE=Conquests/Saves \
+			CIV3R_SCRIPT="$script" CIV3_DIR="$work/game" \
 			SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 \
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \
 			"$exe" </dev/null >"$work/$s-$r.log" 2>&1; } 2>"$times" ||

@@ -98,7 +98,7 @@ government: save 9ab833df6e3f484db0054274a1357dd26a41a61b923d4d44a1be9743a88e6a1
 government: save 4f15f83eb3c43fbed4a476d9b62901c95a3ce8b59d9de8075d733887d6a1805b Conquests Autosave 1380 AD.SAV
 government: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
-sp scenario key 0cd8e3ed4e97b0f098e0ab393ebcf4d40afb41a8ddce9038aafad8dcf9c6a3b2
+sp scenario key 64cfd138a8e3502c676c9e0448b4c0a63ea723429f7e9be667161e1b2c07cce9
 scenario: value hash 70712294fd19322d
 scenario: value hash 8218bf5f5e575ecf
 scenario: save 32d7739c2063342424432e6deb22635cd5cacec3bf09a1f2cb502e2e0d128151 Conquests Autosave 3960 BC.SAV
@@ -119,11 +119,11 @@ campaign: value hash ab411e08b035921d
 campaign: value hash 78e42864506a8d60
 campaign: file 4d660e7baacce4917d87b26977226cc6301fe1e32c9eaf58d5ebd0f0ec3344c7 CampaignRecord.hof
 
-sp scenariolist key af11ebe5d06868cde33987c7f905ba16f32615eb8a3efccb87958637e560f81a
-scenariolist: value hash c1ed7e85757ebc73
-scenariolist: value hash 0aa11b4983f1df09
-scenariolist: save 5a84551e9a7d103890b4c455749494c86a13f5cb1c7e66f4c9af1fa8c71668fc Conquests Autosave 3950 BC.SAV
-scenariolist: save 61bdc70f6b236ea790696716a789a54204d3e9e5940ff1b9090da260443bea5f Conquests Autosave 4000 BC.SAV
+sp scenariolist key 9411f35c444758d17f6562474b604b4150aed415e188a3cc4181132a8a6570e0
+scenariolist: value hash 6820114d1eb2e5ab
+scenariolist: value hash ef9ce8d158092fdd
+scenariolist: save 9f647d1d62c5802c397665ab68c16ef5649df2ce57e9beea4179664fefe887ed Conquests Autosave 3950 BC.SAV
+scenariolist: save a50f0040658ef988f762d561aac9adf32b138a69d25edbc0b1d24ec8e3324681 Conquests Autosave 4000 BC.SAV
 scenariolist: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp withdrawal key 5d41853a3429cc4eb35d205e96bf5915aa6a4b2e67f310779e4d7a9f3dbc98dc
@@ -333,10 +333,10 @@ randomworld: save 739de27ffb9ab997c55a430d244a0496747265c39699964869d66b3ce4f752
 randomworld: save 9a652138071a752c6acaa048d9c5d8527158c9b2c2da5ab0e831e3f376ced48f Conquests Autosave 4000 BC.SAV
 randomworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
-sp pacific key 65545b98fb5b2234e88adf8607750506c2163ed364f5a6e777402efeede04a13
-pacific: value hash 83f16b3c31e89e4b
-pacific: value hash d18f3f271e6d20f6
-pacific: save 429662c31fc55620755ed9416b5e57502b2ecb129e47590c9d380161a782b050 Conquests Autosave Dec., 1941 AD.SAV
+sp pacific key d26cc403332dae15f0a6c73d67b689f5754d448c4c59a4ff22fdb5c38df28071
+pacific: value hash 92db8374a0217957
+pacific: value hash 492819f66727551a
+pacific: save 0ba26c4fdb27795ee4c5e388637fcb5af5964c600e21ef9d067de131f92398c1 Conquests Autosave Dec., 1941 AD.SAV
 pacific: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp domination key bbab3224af6d124d596e2344b7832bef2ac30fa3c3491508fdf028ee9baf5a59
@@ -2187,8 +2187,8 @@ newgame/b: value hash f524fc3da2c215cd
 newgame/b: value hash 408235da53c4390c
 newgame/b: save 0edd95eb941dffa39a54f017bbeb8106cb0094665de40247633ef75b2709a067 Conquests/Saves/Auto/Conquests Autosave 3950 BC.SAV
 
-mp scenario key c3b1b73af5f46c15bbc31d42e1062348dc34a57b77590146e4944abcf70c735d
-scenario/a: value hash c2ba2fbaefbee233
+mp scenario key 5284e13c1e27932f99dbbec072f5a00f242d2c1966f8860d50dc193d881fdc0d
+scenario/a: value hash e1bab884605326cb
 scenario/b: value hash f5f992c80d07f485
 
 mp group key 8086e65c02871c937d78dfd3b4549ead5a3552278baf751fd922c97d42997c60
@@ -2349,7 +2349,7 @@ lobby_input/b: value hash 4167f0332d7678f0
 lobby_input/b: value hash dfd8989e5bc9759a
 lobby_input/b: save f6d7a63d04332f1a762847354b2e8a03f34a8c20af79171ce215f1d1e3c9779e Conquests/Saves/Auto/Conquests Autosave 3950 BC.SAV
 
-mp staging_modes key 68c72cbff49dfeb32e3134559c3e28645bef0529e9291cf06c9fc79eae6f13e1
+mp staging_modes key ea529fd0c8b0f17820f26379877c90ecfa942a42848fd1f7b97320beeb27e8ba
 staging_modes/a: value hash 81c411edb7b97c74
 staging_modes/b: value hash 08fcfdf4f6d2e268
 
