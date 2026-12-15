@@ -758,8 +758,14 @@ impl Session {
 			s.members.pop();
 			return refuse(&s, Status::NotAllowed, vec![]);
 		}
-		if let Some(w) = &s.worker {
-			w.post(move |w| w.accept(link, m, welcome));
+		// The link can expire while the game is deciding on the request.
+		if s.worker
+			.as_ref()
+			.and_then(|w| w.call(move |w| w.accept(link, m, welcome)))
+			!= Some(true)
+		{
+			s.members.pop();
+			return;
 		}
 		self.options.log(&format!("player {id} joined"), false);
 		drop(s);

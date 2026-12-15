@@ -72,6 +72,8 @@ fn host_admits_a_link_once_and_delivers_only_member_messages() {
 	let poll = Poll::new().unwrap();
 	let mut w = worker(&poll);
 	assert!(w.host(member(1), true));
+	// A full table of idle visitors must still leave room for a real join.
+	let _visitors: Vec<_> = (0..MAX_MEMBERS).map(|_| visit(&mut w).0).collect();
 	let (_client, link) = visit(&mut w);
 	let message = Packet::Send(0, b"hello".to_vec()).encode();
 	for bytes in [
@@ -97,7 +99,12 @@ fn host_admits_a_link_once_and_delivers_only_member_messages() {
 		vec![member(1), member(2)],
 		vec![],
 	);
-	w.accept(link, member(2), welcome.encode());
+	assert!(w.accept(link, member(2), welcome.encode()));
+	for l in w.links.values_mut() {
+		l.admit_by = Instant::now();
+	}
+	w.tick();
+	assert_eq!(w.links.len(), 1);
 	for bytes in [
 		Packet::Send(77, vec![]).encode(),
 		Packet::Left(1, Reason::Left).encode(),

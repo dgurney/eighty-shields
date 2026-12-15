@@ -166,6 +166,7 @@ impl Drop for Transport {
 }
 
 type LinkId = u64;
+const ADMISSION_TIMEOUT: Duration = Duration::from_secs(15);
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
 	Visitor,
@@ -183,6 +184,7 @@ enum Phase {
 }
 struct Link {
 	peer: PeerID,
+	admit_by: Instant,
 	side: Side,
 	phase: Phase,
 	bye: bool,
@@ -373,6 +375,7 @@ impl Worker {
 			id,
 			Link {
 				peer,
+				admit_by: Instant::now() + ADMISSION_TIMEOUT,
 				side,
 				phase,
 				bye: false,
@@ -492,6 +495,13 @@ impl Worker {
 			.map(|(&id, _)| id);
 		match (event, id) {
 			(EventNoRef::Connect { .. }, None) => {
+				// Leave room for a real join even if visitors never send a request.
+				if self.links.len() == MAX_MEMBERS - 1
+					&& let Some((&oldest, _)) =
+						self.links.iter().find(|(_, l)| l.side == Side::Visitor)
+				{
+					self.drop_link(oldest, true);
+				}
 				self.link(peer, Side::Visitor, Phase::Open);
 			}
 			(EventNoRef::Connect { .. }, Some(id)) => {
@@ -587,16 +597,15 @@ impl Worker {
 		);
 		self.drop_link(id, false);
 	}
-	pub fn accept(&mut self, id: LinkId, member: Member, welcome: Vec<u8>) {
-		self.downstream(0, 0, Packet::Joined(member.clone()));
-		let player = member.id;
-		self.roster.push(member);
-		if let Some(l) = self.links.get_mut(&id) {
-			l.side = Side::Downstream(player);
-			self.send(id, welcome);
-		} else {
-			self.departed(player, Reason::ConnectionLost);
+	pub fn accept(&mut self, id: LinkId, member: Member, welcome: Vec<u8>) -> bool {
+		if !self.links.get(&id).is_some_and(|l| l.side == Side::Asked) {
+			return false;
 		}
+		self.downstream(0, 0, Packet::Joined(member.clone()));
+		self.links.get_mut(&id).unwrap().side = Side::Downstream(member.id);
+		self.roster.push(member);
+		self.send(id, welcome);
+		true
 	}
 	fn departed(&mut self, player: u32, reason: Reason) {
 		self.awaiting.remove(&player);
@@ -626,7 +635,7 @@ impl Worker {
 						self.awaiting.insert(
 							m.id,
 							Reconnect {
-								deadline: Instant::now() + Duration::from_secs(15),
+								deadline: Instant::now() + ADMISSION_TIMEOUT,
 								held: Vec::new(),
 							},
 						);
@@ -811,6 +820,11 @@ impl Worker {
 	}
 	fn tick(&mut self) {
 		let now = Instant::now();
+		while let Some((&id, _)) = self.links.iter().find(|(_, l)| {
+			matches!(l.side, Side::Visitor | Side::Asked | Side::RejoinAsked) && now >= l.admit_by
+		}) {
+			self.drop_link(id, true);
+		}
 		let expired: Vec<_> = self
 			.awaiting
 			.iter()
