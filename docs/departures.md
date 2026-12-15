@@ -37,6 +37,22 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   for longer the more of the empire the screen shows.
 - **Civilopedia 1-px magenta strip:** Uses the full 677×734 background instead
   of clipping one pixel off the right edge.
+- **Single-player scenario setup.** In scenarios with several slots open
+  to human players, choosing a civilization could crash the original game
+  as it looked up a rival's starting technologies. The game could mistake
+  either of two special values in the scenario file for a civilization ID.
+  The remaster handles each value separately.
+  - **Random (`-2`).** The scenario requires the game to pick a civilization
+    for this rival. The scenario file stores Random as `-2`, but the setup
+    screen uses the number of civilizations in the scenario. For example,
+    with 32 civilizations numbered `0` through `31`, the remaster puts `32`
+    in the rival list so the game knows to make a random pick.
+  - **Unassigned (`-3`).** The scenario leaves the choice to you. The
+    remaster keeps your selection for that rival, including Random. One
+    exception occurs when you start in an unassigned slot and choose a
+    civilization assigned to another slot, such as Egypt. The game swaps
+    the two slots. You get Egypt, and the rival who moved into your
+    unassigned slot gets Random so they don't inherit your pick of Egypt.
 - **Hotseat / multiplayer setup crashes:** Clicking the player-number strip in
   a hotseat or PBEM setup without scenario `LEAD` records is ignored instead of
   crashing. Loading an 8-player multiplayer save writes each slot's kind into

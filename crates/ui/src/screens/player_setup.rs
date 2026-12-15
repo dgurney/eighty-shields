@@ -443,12 +443,12 @@ impl PlayerSetup {
 		}
 		// The leader of the player's civilization made the first, and the
 		// others' civilizations theirs.
-		let civ = setup(cx, id).civilization;
-		if leader_at(cx, 0).is_some_and(|l| l.civ == civ) {
+		let chosen = setup(cx, id).civilization;
+		if leader_at(cx, 0).is_some_and(|l| l.civ == chosen) {
 			return;
 		}
 		for k in 1..cx.gs.scenario.leader_count {
-			if leader_at(cx, k).is_some_and(|l| l.civ == civ) {
+			if leader_at(cx, k).is_some_and(|l| l.civ == chosen) {
 				cx.gs.scenario.swap_players(0, k);
 				break;
 			}
@@ -456,6 +456,13 @@ impl PlayerSetup {
 		for k in 1..cx.gs.scenario.leader_count {
 			let Some(civ) = leader_at(cx, k).map(|l| l.civ) else {
 				continue;
+			};
+			// An unassigned leader keeps the screen's choice unless the
+			// swap just gave that civilization to the human player.
+			let civ = match civ {
+				LeaderInfo::DEFAULT_CIV if civ_of(cx, id, k - 1) != chosen => continue,
+				LeaderInfo::DEFAULT_CIV | -2 => civilization_count(cx),
+				fixed => fixed,
 			};
 			set_civ_of(cx, id, k - 1, civ);
 		}
@@ -702,4 +709,54 @@ pub fn player_setup_animate(cx: &mut UiCx<'_>) -> u32 {
 	do_all_tasks(cx);
 	dispatch::update(cx, id);
 	1
+}
+
+#[test]
+fn scenario_opponents_keep_setup_choices() {
+	use civ3_engine::state::EngineState;
+	use civ3_game::state::GameState;
+
+	use crate::state::InterfaceState;
+
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let mut ui = Box::new(InterfaceState::new(&mut es));
+	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
+	let id = cx.ui.windows.make::<PlayerSetup>(cx.es).id;
+	let scenario = &mut cx.gs.scenario;
+	scenario.civilization_count = 32;
+	scenario.map.civ_count = 4;
+	scenario.first_human_player = 0;
+	scenario.resize_leaders(4);
+	for leader in scenario.leaders.as_mut().unwrap() {
+		leader.human = 1;
+	}
+	let random = civilization_count(cx);
+	let mut rivals = vec![-1; 32];
+	rivals[..3].copy_from_slice(&[random, 3, random]);
+	// With four human slots, seed 3 draws zero and leaves Random on the screen.
+	for chosen in [2, random] {
+		cx.es.rand.srand(3);
+		let screen = setup_mut(cx, id);
+		screen.civilization = chosen;
+		screen.civs = Some(rivals.clone());
+		PlayerSetup::process_opponents(cx, id);
+		assert_eq!(setup(cx, id).civilization, chosen);
+		assert_eq!(setup(cx, id).civs.as_ref().unwrap(), &rivals);
+	}
+
+	// Taking a fixed civilization moves the unassigned first leader into
+	// its old slot. That slot can no longer keep the player's civilization.
+	let leaders = cx.gs.scenario.leaders.as_mut().unwrap();
+	leaders[1].civ = 2;
+	leaders[2].civ = -2;
+	leaders[3].civ = 4;
+	setup_mut(cx, id).civilization = 2;
+	PlayerSetup::count_civs(cx, id);
+	PlayerSetup::process_opponents(cx, id);
+	assert_eq!(leader_at(cx, 0).unwrap().civ, 2);
+	assert_eq!(
+		setup(cx, id).civs.as_ref().unwrap()[..3],
+		[random, random, 4]
+	);
 }
