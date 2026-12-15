@@ -66,6 +66,7 @@ fn test_options() -> Options {
 #[derive(Clone)]
 struct Member {
 	id: u32,
+	rejoin_hash: [u8; 32],
 	info: PlayerInfo,
 	addr: Address,
 }

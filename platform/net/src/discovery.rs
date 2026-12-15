@@ -287,6 +287,7 @@ mod tests {
 		let transport = Transport::new(crate::test_options()).unwrap();
 		let host = Member {
 			id: 1,
+			rejoin_hash: [0; 32],
 			info: Default::default(),
 			addr: Default::default(),
 		};
@@ -299,11 +300,11 @@ mod tests {
 			.set_read_timeout(Some(Duration::from_secs(3)))
 			.unwrap();
 
-		// Protocol 4 query, nonce 5, ack requested, wildcard application, one byte.
-		let mut query = b"C3Rn\x04\0\0\0\x01\x05\0\0\0\x01".to_vec();
+		// Protocol 5 query, nonce 5, ack requested, wildcard application, one byte.
+		let mut query = b"C3Rn\x05\0\0\0\x01\x05\0\0\0\x01".to_vec();
 		query.extend([0; 16]);
 		query.extend_from_slice(b"\x01\0\0\0q");
-		let ack = b"C3Rn\x04\0\0\0\x03\x05\0\0\0\x00";
+		let ack = b"C3Rn\x05\0\0\0\x03\x05\0\0\0\x00";
 		for end in 0..query.len() {
 			assert!(Datagram::decode(&query[..end]).is_none());
 		}

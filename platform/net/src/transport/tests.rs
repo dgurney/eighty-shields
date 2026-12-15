@@ -5,6 +5,7 @@ use std::net::{Ipv4Addr, UdpSocket};
 fn member(id: u32) -> Member {
 	Member {
 		id,
+		rejoin_hash: Sha256::digest([id as u8; 16]).into(),
 		addr: Address::default(),
 		info: PlayerInfo::default(),
 	}
@@ -80,8 +81,8 @@ fn host_admits_a_link_once_and_delivers_only_member_messages() {
 		message.clone(),
 		Packet::Joined(member(3)).encode(),
 		Packet::PlayerInfo(None, PlayerInfo::default()).encode(),
-		Packet::Rejoin(1).encode(),
-		Packet::Rejoin(77).encode(),
+		Packet::Rejoin(1, [0; 16]).encode(),
+		Packet::Rejoin(77, [0; 16]).encode(),
 	] {
 		w.receive(link, &bytes);
 	}
@@ -98,6 +99,7 @@ fn host_admits_a_link_once_and_delivers_only_member_messages() {
 		Description::default(),
 		vec![member(1), member(2)],
 		vec![],
+		[2; 16],
 	);
 	assert!(w.accept(link, member(2), welcome.encode()));
 	for l in w.links.values_mut() {
@@ -110,7 +112,7 @@ fn host_admits_a_link_once_and_delivers_only_member_messages() {
 		Packet::Left(1, Reason::Left).encode(),
 		Packet::Joined(member(3)).encode(),
 		Packet::End(Reason::SessionEnded).encode(),
-		Packet::Rejoin(2).encode(),
+		Packet::Rejoin(2, [0; 16]).encode(),
 	] {
 		w.receive(link, &bytes);
 	}
@@ -136,6 +138,7 @@ fn a_member_takes_session_updates_only_from_its_host() {
 		Description::default(),
 		vec![member(1), member(2)],
 		vec![],
+		[2; 16],
 	);
 	w.receive(host, &welcome.encode());
 	assert!(matches!(
@@ -161,6 +164,21 @@ fn a_member_takes_session_updates_only_from_its_host() {
 	assert!(
 		matches!(arrivals(&w).pop_front(), Some(Arrival::Received(1, data)) if data == b"hello")
 	);
+}
+
+#[test]
+fn a_player_id_alone_cannot_claim_a_migrating_seat() {
+	let poll = Poll::new().unwrap();
+	let mut w = worker(&poll);
+	assert!(w.host(member(2), true));
+	w.roster.push(member(3));
+	w.lost_host(1, Reason::Left);
+	let (_client, link) = visit(&mut w);
+	w.receive(link, &Packet::Rejoin(3, [0; 16]).encode());
+	assert!(w.awaiting.contains_key(&3));
+	let (_returning, valid) = visit(&mut w);
+	w.receive(valid, &Packet::Rejoin(3, [3; 16]).encode());
+	assert!(w.links[&valid].side == Side::Downstream(3));
 }
 
 #[test]

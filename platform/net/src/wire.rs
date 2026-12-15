@@ -1,8 +1,8 @@
-//! Protocol 4. All game text, including embedded NULs, is counted bytes.
+//! All game text, including embedded NULs, is counted bytes.
 use crate::{Address, BuildIdentity, Description, Member, Options, PlayerInfo, Reason, Status};
 
-pub const PROTOCOL: u32 = 4;
-// A save is sent in one reliable message by 0x00493300. Protocol 4 reserves
+pub const PROTOCOL: u32 = 5;
+// A save is sent in one reliable message by 0x00493300. The protocol reserves
 // additional packet space for the envelope and bounds smaller fields separately.
 pub const MAX_MESSAGE: usize = 64 << 20;
 const MAX_BLOB: usize = 64 << 10;
@@ -52,6 +52,7 @@ impl Writer {
 	}
 	fn member(&mut self, m: &Member) {
 		self.word(m.id);
+		self.0.extend(m.rejoin_hash);
 		self.info(&m.info);
 		self.addr(&m.addr);
 	}
@@ -121,6 +122,7 @@ impl Reader<'_> {
 	fn member(&mut self) -> Option<Member> {
 		Some(Member {
 			id: self.word()?,
+			rejoin_hash: self.array()?,
 			info: self.info()?,
 			addr: self.addr()?,
 		})
@@ -164,7 +166,7 @@ pub mod kind {
 
 pub enum Packet {
 	Join(BuildIdentity, bool, PlayerInfo, Vec<u8>),
-	Welcome(u32, u32, Description, Vec<Member>, Vec<u8>),
+	Welcome(u32, u32, Description, Vec<Member>, Vec<u8>, [u8; 16]),
 	Refuse(Status, Vec<u8>, BuildIdentity),
 	Joined(Member),
 	Left(u32, Reason),
@@ -173,7 +175,7 @@ pub enum Packet {
 	PlayerInfo(Option<u32>, PlayerInfo),
 	End(Reason),
 	Bye,
-	Rejoin(u32),
+	Rejoin(u32, [u8; 16]),
 	Flush(u32),
 	Flushed(u32),
 }
@@ -219,7 +221,7 @@ impl Packet {
 				if !members.iter().any(|m| m.id == you) || !members.iter().any(|m| m.id == host) {
 					return None;
 				}
-				Self::Welcome(you, host, desc, members, r.bytes(MAX_MESSAGE)?)
+				Self::Welcome(you, host, desc, members, r.bytes(MAX_MESSAGE)?, r.array()?)
 			}
 			kind::REFUSE => {
 				let raw = r.word()?;
@@ -241,7 +243,7 @@ impl Packet {
 			kind::INFO => Self::PlayerInfo(if hosting { None } else { Some(r.word()?) }, r.info()?),
 			kind::END => Self::End(r.reason()?),
 			kind::BYE => Self::Bye,
-			kind::REJOIN => Self::Rejoin(r.word()?),
+			kind::REJOIN => Self::Rejoin(r.word()?, r.array()?),
 			kind::FLUSH => Self::Flush(r.word()?),
 			kind::FLUSHED => Self::Flushed(r.word()?),
 			_ => return None,
@@ -258,7 +260,7 @@ impl Packet {
 				w.info(i);
 				w.bytes(data);
 			}
-			Self::Welcome(you, host, d, roster, reply) => {
+			Self::Welcome(you, host, d, roster, reply, token) => {
 				w.byte(kind::WELCOME);
 				w.word(*you);
 				w.word(*host);
@@ -268,6 +270,7 @@ impl Packet {
 					w.member(m);
 				}
 				w.bytes(reply);
+				w.0.extend(token);
 			}
 			Self::Refuse(why, reply, build) => {
 				w.byte(kind::REFUSE);
@@ -306,9 +309,10 @@ impl Packet {
 				w.byte(*why as u8);
 			}
 			Self::Bye => w.byte(kind::BYE),
-			Self::Rejoin(id) => {
+			Self::Rejoin(id, token) => {
 				w.byte(kind::REJOIN);
 				w.word(*id);
+				w.0.extend(token);
 			}
 			Self::Flush(token) => {
 				w.byte(kind::FLUSH);
@@ -376,7 +380,7 @@ mod tests {
 	use crate::test_options;
 
 	#[test]
-	fn protocol_four_delivery_matches_the_wire_bytes() {
+	fn delivery_matches_the_wire_bytes() {
 		// Kind 7, sender 2, two counted bytes. A NUL is data on the wire.
 		let bytes = b"\x07\x02\0\0\0\x02\0\0\0x\0";
 		assert_eq!(Packet::Deliver(2, b"x\0".to_vec()).encode(), bytes);
@@ -427,11 +431,13 @@ mod tests {
 			for &id in ids {
 				w.member(&Member {
 					id,
+					rejoin_hash: [0; 32],
 					info: PlayerInfo::default(),
 					addr: Address::default(),
 				});
 			}
 			w.bytes(&[]);
+			w.0.extend([0; 16]);
 			assert!(Packet::decode(&w.0, false, &opt).is_none());
 		}
 	}

@@ -238,6 +238,8 @@ of crashing or corrupting memory:
   resync, or drop another player remotely. Missing body fields read as zero.
   Out-of-range indices and full queues are ignored.
 - **Multiplayer connections** expire after 15 seconds without admission.
+  After a host change, each returning player proves their identity with a
+  private token issued when they joined.
 - **JGL software drawing bounds:** Masked/shaded/blended sprite draws, palette
   lookups, and clipped dotted lines clamp to surface, sprite, and table bounds
   instead of reading or writing adjacent memory.

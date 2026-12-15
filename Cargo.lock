@@ -451,10 +451,12 @@ version = "1.1.0"
 dependencies = [
  "civ3-core",
  "civ3-io",
+ "getrandom",
  "if-addrs",
  "mio",
  "parking_lot 0.12.5",
  "rusty_enet",
+ "sha2",
 ]
 
 [[package]]

@@ -2,6 +2,7 @@
 //! Finish each state borrow before calling it, and check the session generation
 //! before continuing a multi-event operation after a callback.
 use civ3_core::{clock::now_us, guid::instance_guid};
+use sha2::{Digest, Sha256};
 
 use crate::discovery::game_port;
 use crate::transport::{Role, Transport};
@@ -217,6 +218,7 @@ impl Session {
 		s.info = info.clone();
 		let m = Member {
 			id,
+			rejoin_hash: [0; 32],
 			info,
 			addr: Address::default(),
 		};
@@ -755,7 +757,18 @@ impl Session {
 			return refuse(&s, Status::SessionFull, vec![]);
 		}
 		let id = s.issue_id();
-		let m = Member { id, info, addr };
+		// Only the joining machine gets the token. Any successor can check it
+		// against the hash in the roster without sharing it with other players.
+		let mut token = [0; 16];
+		if getrandom::fill(&mut token).is_err() {
+			return refuse(&s, Status::NotAllowed, vec![]);
+		}
+		let m = Member {
+			id,
+			rejoin_hash: Sha256::digest(token).into(),
+			info,
+			addr,
+		};
 		s.members.push(m.clone());
 		let welcome = Packet::Welcome(
 			id,
@@ -763,6 +776,7 @@ impl Session {
 			s.description(),
 			s.members.clone(),
 			answer.reply,
+			token,
 		)
 		.encode();
 		if welcome.len() > MAX_PACKET {

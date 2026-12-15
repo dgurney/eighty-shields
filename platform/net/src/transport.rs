@@ -8,6 +8,7 @@ use crate::{Address, Arrival, Description, Member, Options, PlayerInfo, Reason, 
 use crate::{MAX_QUEUED_BYTES, MAX_QUEUED_MESSAGES};
 use mio::{Events, Poll, Registry, Token, Waker};
 use rusty_enet::{EventNoRef, Host, HostSettings, PeerID};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::net::SocketAddr;
@@ -238,6 +239,7 @@ pub struct Worker {
 	local: u32,
 	host_id: u32,
 	upstream: Option<LinkId>,
+	rejoin_token: [u8; 16],
 	migrate: bool,
 	roster: Vec<Member>,
 	awaiting: BTreeMap<u32, Reconnect>,
@@ -259,6 +261,7 @@ impl Worker {
 			local: 0,
 			host_id: 0,
 			upstream: None,
+			rejoin_token: [0; 16],
 			migrate: false,
 			roster: Vec::new(),
 			awaiting: BTreeMap::new(),
@@ -668,7 +671,7 @@ impl Worker {
 			let (player, addr) = (next.id, next.addr.clone());
 			if let Some(id) = self.connect(&addr, Side::Upstream(player)) {
 				self.upstream = Some(id);
-				self.send(id, Packet::Rejoin(self.local).encode());
+				self.send(id, Packet::Rejoin(self.local, self.rejoin_token).encode());
 				break;
 			}
 			old = player;
@@ -723,7 +726,8 @@ impl Worker {
 					});
 				}
 			}
-			Packet::Welcome(you, host, desc, members, reply) if joining => {
+			Packet::Welcome(you, host, desc, members, reply, token) if joining => {
+				self.rejoin_token = token;
 				self.links.get_mut(&id).unwrap().side = Side::Upstream(host);
 				self.upstream = Some(id);
 				self.host_id = host;
@@ -792,9 +796,15 @@ impl Worker {
 			Packet::Bye => {
 				self.links.get_mut(&id).unwrap().bye = true;
 			}
-			Packet::Rejoin(player)
-				if side == Side::Visitor && player != self.local && self.known(player) =>
-			{
+			Packet::Rejoin(player, token) if side == Side::Visitor && player != self.local => {
+				let hash: [u8; 32] = Sha256::digest(token).into();
+				if !self
+					.roster
+					.iter()
+					.any(|m| m.id == player && m.rejoin_hash == hash)
+				{
+					return;
+				}
 				self.links.get_mut(&id).unwrap().side = Side::RejoinAsked;
 				if self.role == Role::Member {
 					self.early.push((id, player));
