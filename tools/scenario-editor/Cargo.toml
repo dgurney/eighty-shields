@@ -16,7 +16,8 @@ civ3-io = { path = "../../platform/io" }
 dirs = "6"
 futures-lite = "2"
 gpui = "=0.3.0"
-gpui_platform = { version = "=0.3.0", features = ["x11", "wayland"] }
+# Without font-kit, GPUI's macOS backend silently skips all text.
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "x11", "wayland"] }
 image = { version = "0.25", default-features = false }
 mundy = { version = "0.2.3", default-features = false, features = ["accent-color", "async-io"] }
 pcx = "0.2.5"
