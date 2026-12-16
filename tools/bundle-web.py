@@ -19,6 +19,7 @@ DATA_DIRS = {"art", "conquests", "extras", "scenarios", "sounds", "text"}
 SCENARIO_FILES = (
     "Austria.biq",
     "Austria/Art/Units/Hussar/HussarVictory.wav",
+    "Giant World.biq",
 )
 
 

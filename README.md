@@ -28,11 +28,13 @@ extract GOG's offline installer with
 tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # into ./game_gog
 ```
 
-Choose **Civ-Content → Austria** to play with or as Austria without replacing
-any of the original civilizations. The Linux installer, macOS and iOS app
-bundles, and web build include the scenario. For other builds, copy
-[Austria.biq](scenarios/Austria.biq) and the [Austria folder](scenarios/Austria)
-into `Conquests/Scenarios/` first.
+The Linux installer, macOS and iOS app bundles, and web build include two
+[scenarios](scenarios/README.md) under **Civ-Content**. For other builds,
+follow the installation instructions there.
+
+- **Giant World** replaces Huge with **Giant**, a 362 × 362 random map.
+- **Austria** lets you play with or as Austria alongside all 31 original
+  civilizations.
 
 ## Building
 

@@ -1,10 +1,25 @@
-# Austria
+# Bundled scenarios
 
-Choose **Civ-Content → Austria** in the Linux installation, the macOS and
-iOS app bundles, or the web build. For other builds, copy
-[Austria.biq](Austria.biq) and the [Austria folder](Austria) together into
-`Conquests/Scenarios/`. For `./run.sh`, use `game_gog/Conquests/Scenarios/`.
-Tests and benchmarks hide the installed scenario from their scenario lists.
+Open **Civ-Content** in the Linux installation, the macOS and iOS app
+bundles, or the web build. For other builds, copy the files for the scenario
+you want into `Conquests/Scenarios/`. For `./run.sh`, use
+`game_gog/Conquests/Scenarios/`. Tests and benchmarks hide both scenarios
+from their scenario lists.
+
+## Giant World
+
+Choose **Civ-Content → Giant World**, then select **Giant** on the world
+setup screen. The game generates a 362 × 362 map with 65,522 tiles, just
+over five times the area of Huge. Giant keeps Huge's 16 player slots,
+starting distance, optimal city count, and technology rate. The four
+smaller sizes and the regular New Game presets stay unchanged.
+
+For manual installation, copy [Giant World.biq](Giant%20World.biq).
+
+## Austria
+
+For manual installation, copy [Austria.biq](Austria.biq) and the
+[Austria folder](Austria) together.
 
 The scenario uses the art and text installed with Conquests. The Austria
 folder supplies the Hussar victory sound with the WAV format chunk length
@@ -26,7 +41,7 @@ prerequisites and a unique unit's Golden Age ability.
 Its 7/3/3 stats follow [Sulla's account](https://sullla.com/Civ3/CQ/CQ_civs.html).
 The **80-shield cost is a guess** based on ordinary Cavalry.
 
-## Expanded rosters
+### Expanded rosters
 
 An expanded scenario sets `VER#` to **13.00** and includes one `XCIV` section
 between `PRTO` and `RACE`. The remaster requires both to read up to 64 records
