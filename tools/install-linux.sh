@@ -73,7 +73,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 victory=Austria/Art/Units/Hussar/HussarVictory.wav
 cp "$repo/scenarios/$victory" "$tmp/HussarVictory.wav"
-cp "$repo/scenarios/Austria.biq" "$repo/scenarios/Giant World.biq" "$tmp/"
+cp "$repo/scenarios/Austria.biq" "$repo/scenarios/Critical Mass.biq" "$repo/scenarios/Giant World.biq" "$tmp/"
 
 if ! cmp -s "$game/Conquests/conquests.biq" "$app/game/Conquests/conquests.biq"; then
 	echo "Copying the game files from $game"
@@ -98,6 +98,7 @@ scenarios=$app/game/Conquests/Scenarios
 mkdir -p "$scenarios/${victory%/*}"
 mv -fT "$tmp/HussarVictory.wav" "$scenarios/$victory"
 mv -fT "$tmp/Austria.biq" "$scenarios/Austria.biq"
+mv -fT "$tmp/Critical Mass.biq" "$scenarios/Critical Mass.biq"
 mv -fT "$tmp/Giant World.biq" "$scenarios/Giant World.biq"
 
 # Stripped of debug information (about 250 MB); the exported symbols that

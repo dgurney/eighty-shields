@@ -20,10 +20,11 @@ Run `tools/bundle-editor-macos.sh` from the repository root to build
 to Applications and open it from Finder. Keep it private because it contains
 a copy of your game files.
 
-The script uses `CIV3_DIR` or `game_gog/`, bundles SDL3 and the Austria
-scenario, and signs the app ad hoc. Set `CODESIGN_IDENTITY` to sign with a
-specific identity. To package an existing build, pass the executable, then
-optionally the installation directory and output path.
+The script uses `CIV3_DIR` or `game_gog/`, bundles SDL3 and the
+[scenarios](../../scenarios/README.md), and signs the app ad hoc.
+Set `CODESIGN_IDENTITY` to sign with a specific identity. To package an
+existing build, pass the executable, then optionally the installation
+directory and output path.
 
 ```sh
 tools/bundle-editor-macos.sh target/scenario-editor/release/scenario-editor game_gog 'target/Scenario Editor.app'

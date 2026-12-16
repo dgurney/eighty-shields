@@ -67,7 +67,8 @@ for dir in . civ3PTW Conquests; do
 done
 find "$root/game" -name .DS_Store -delete
 mkdir -p "$root/game/Conquests/Scenarios"
-cp -R "$repo/scenarios/Austria.biq" "$repo/scenarios/Austria" "$repo/scenarios/Giant World.biq" \
+cp -R "$repo/scenarios/Austria.biq" "$repo/scenarios/Austria" \
+	"$repo/scenarios/Critical Mass.biq" "$repo/scenarios/Giant World.biq" \
 	"$root/game/Conquests/Scenarios/"
 
 # An iPhone and iPad app in landscape only, always fullscreen. The trackpad

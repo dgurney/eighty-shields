@@ -177,9 +177,12 @@ ln -s lib.rs crates/game/link.rs
 git add crates/game/link.rs
 commit 1 "crates/game/link.rs: a symbolic link" "a link elsewhere is refused"
 rm crates/game/link.rs
-head -c 300000 /dev/urandom >crates/game/big.bin
+head -c 307200 /dev/zero >crates/game/big.bin
 git add crates/game/big.bin
-commit 1 "crates/game/big.bin: a binary of 300000 bytes" "a large binary outside the allowed places is refused"
+commit 0 "" "a binary of exactly 300 KiB passes"
+printf '\0' >>crates/game/big.bin
+git add crates/game/big.bin
+commit 1 "crates/game/big.bin: a binary of 307201 bytes, over 300 KiB" "one byte over the limit is refused"
 rm crates/game/big.bin
 cp "$tmp/install/Conquests/Art/picture.pcx" crates/game/picture.pcx
 git add crates/game/picture.pcx
@@ -193,7 +196,7 @@ echo '/crates/game/lib.rs' >>.gitignore
 git add .gitignore
 commit 1 "crates/game/lib.rs: a tracked file that .gitignore matches" "a .gitignore that ignores a tracked file is refused"
 git checkout -q -- .gitignore
-head -c 300000 /dev/urandom >saves/big.SAV
+head -c 307201 /dev/urandom >saves/big.SAV
 cp "$tmp/install/Conquests/Saves/mine.SAV" saves/mine.SAV
 cp "$tmp/install/Conquests/Art/small.txt" crates/game/small.txt
 echo 'fn v() {}' >>crates/game/lib.rs

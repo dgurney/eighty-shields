@@ -3,8 +3,22 @@
 Open **Civ-Content** in the Linux installation, the macOS and iOS app
 bundles, or the web build. For other builds, copy the files for the scenario
 you want into `Conquests/Scenarios/`. For `./run.sh`, use
-`game_gog/Conquests/Scenarios/`. Tests and benchmarks hide both scenarios
+`game_gog/Conquests/Scenarios/`. Tests and benchmarks hide these scenarios
 from their scenario lists.
+
+## Critical Mass
+
+Choose **Civ-Content → Critical Mass** and select **Rome**. You start in
+2000 AD with two cities. The 30 AI players control the other 510 cities.
+Four alliances are permanently at war with one another. The 362 × 362 map
+starts at the unit limit of 8,192.
+
+To stress-test a release build, choose **Sid** and **Most Aggressive**.
+Press **Shift+Enter** to end your turn with units still able to move.
+Expect long turns. To spend less time watching the AI, disable battle
+animations and the display of friendly and enemy moves in Preferences.
+
+For manual installation, copy [Critical Mass.biq](Critical%20Mass.biq).
 
 ## Giant World
 

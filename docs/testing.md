@@ -63,7 +63,7 @@ exist, since they would change the key. Commit, delete, or ignore them
   `Cargo.toml`, or `tools/tester/` to `main`.
 - `pre-commit` / `pre-merge-commit`: blocks `re/`, `build*/`, `gen/`,
   `game_gog/`, symlinks, ignored files, copies of game install files (except
-  saves), and binaries over 256 KiB outside `saves/`.
+  saves), and binaries over 300 KiB outside `saves/`.
 - `.claude/settings.json` / `.codex/hooks.json` (`tools/hooks/agent-bash.sh`):
   blocks `--no-verify` / `-n` and changes to `core.hooksPath`.
 

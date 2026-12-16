@@ -28,13 +28,15 @@ extract GOG's offline installer with
 tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # into ./game_gog
 ```
 
-The Linux installer, macOS and iOS app bundles, and web build include two
+The Linux installer, macOS and iOS app bundles, and web build include three
 [scenarios](scenarios/README.md) under **Civ-Content**. For other builds,
 follow the installation instructions there.
 
 - **Giant World** adds **Giant**, a 362 × 362 random map, alongside Huge.
 - **Austria** lets you play with or as Austria alongside all 31 original
   civilizations.
+- **Critical Mass** stress-tests the engine with 30 AI opponents, 512 cities,
+  and 8,192 units on a 362 × 362 map.
 
 ## Building
 

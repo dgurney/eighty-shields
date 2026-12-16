@@ -39,7 +39,8 @@ for dir in . civ3PTW Conquests; do
 done
 find "$contents/Resources/game" -name .DS_Store -delete
 mkdir -p "$contents/Resources/game/Conquests/Scenarios"
-cp -R "$repo/scenarios/Austria.biq" "$repo/scenarios/Austria" "$repo/scenarios/Giant World.biq" \
+cp -R "$repo/scenarios/Austria.biq" "$repo/scenarios/Austria" \
+	"$repo/scenarios/Critical Mass.biq" "$repo/scenarios/Giant World.biq" \
 	"$contents/Resources/game/Conquests/Scenarios/"
 
 # Copy every library outside /usr/lib and /System, and what those need, and
