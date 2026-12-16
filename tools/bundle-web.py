@@ -16,13 +16,17 @@ ASSETS = {
     ".mb", ".mid", ".mp3", ".pcx", ".ttf", ".txt", ".wav",
 }
 DATA_DIRS = {"art", "conquests", "extras", "scenarios", "sounds", "text"}
-AUSTRIA = "Conquests/Scenarios/Austria.biq"
+SCENARIO_FILES = (
+    "Austria.biq",
+    "Austria/Art/Units/Hussar/HussarVictory.wav",
+)
 
 
 def assets(game):
     # Only game data. In particular, keep the player's saves, preferences,
     # high scores, screenshots and logs off the server. Units have INIs too.
-    files = [(AUSTRIA, ROOT / "scenarios/Austria.biq")]
+    files = [(f"Conquests/Scenarios/{name}", ROOT / "scenarios" / name) for name in SCENARIO_FILES]
+    bundled = {name.lower() for name, _ in files}
     for path in game.rglob("*"):
         ext = path.suffix.lower()
         if ext not in ASSETS or path.is_symlink() or not path.is_file():
@@ -38,7 +42,7 @@ def assets(game):
                 continue
         elif parts[0] not in DATA_DIRS:
             continue
-        if name.lower() != AUSTRIA.lower():
+        if name.lower() not in bundled:
             files.append((name, path))
     return sorted(files)
 

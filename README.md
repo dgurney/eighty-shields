@@ -31,7 +31,8 @@ tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # in
 Choose **Civ-Content → Austria** to play with or as Austria without replacing
 any of the original civilizations. The Linux installer, macOS and iOS app
 bundles, and web build include the scenario. For other builds, copy
-[Austria.biq](scenarios/Austria.biq) into `Conquests/Scenarios/` first.
+[Austria.biq](scenarios/Austria.biq) and the [Austria folder](scenarios/Austria)
+into `Conquests/Scenarios/` first.
 
 ## Building
 

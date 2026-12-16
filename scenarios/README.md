@@ -1,12 +1,15 @@
 # Austria
 
 Choose **Civ-Content → Austria** in the Linux installation, the macOS and
-iOS app bundles, or the web build. For other builds, first copy [Austria.biq](Austria.biq) into the game's
-`Conquests/Scenarios/` folder. The scenario uses the
-art and text already installed with Conquests. It leaves the default game
-alone. In a development checkout, you can leave the file in
-`game_gog/Conquests/Scenarios/` for `./run.sh`. Tests and benchmarks hide
-the installed copy so their scenario lists keep the original order.
+iOS app bundles, or the web build. For other builds, copy
+[Austria.biq](Austria.biq) and the [Austria folder](Austria) together into
+`Conquests/Scenarios/`. For `./run.sh`, use `game_gog/Conquests/Scenarios/`.
+Tests and benchmarks hide the installed scenario from their scenario lists.
+
+The scenario uses the art and text installed with Conquests. The Austria
+folder supplies the Hussar victory sound with the WAV format chunk length
+corrected from 0 to 16. The audio samples are unchanged. Only Austria
+uses this copy.
 
 All 31 original civilizations are selectable alongside Austria. Charles V
 leads the Austrians and appears as their king in Regicide. Austria is
