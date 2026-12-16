@@ -1,0 +1,29 @@
+[workspace]
+
+[package]
+name = "scenario-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+civ3-audio = { path = "../../platform/audio" }
+civ3-base = { path = "../../crates/base" }
+civ3-engine = { path = "../../crates/engine" }
+civ3-game = { path = "../../crates/game", features = ["testing"] }
+civ3-io = { path = "../../platform/io" }
+dirs = "6"
+futures-lite = "2"
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["x11", "wayland"] }
+image = { version = "0.25", default-features = false }
+mundy = { version = "0.2.3", default-features = false, features = ["accent-color", "async-io"] }
+pcx = "0.2.5"
+rfd = "0.18"
+tempfile = "3"
+unicode-segmentation = "1"
+
+[profile.release]
+opt-level = 2
+overflow-checks = false

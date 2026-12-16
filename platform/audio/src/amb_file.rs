@@ -67,6 +67,21 @@ pub(crate) struct AmbLoad {
 	pub instruments: Vec<InstrumentLoad>,
 }
 
+impl AmbLoad {
+	pub fn unavailable_samples(&self) -> Vec<Vec<u8>> {
+		let mut missing = Vec::new();
+		for ((_, paths), instrument) in self.file.instruments.iter().zip(&self.instruments) {
+			for (path, samples) in paths.iter().zip(&instrument.samples) {
+				let name = path.rsplit(|&b| b == b'\\').next().unwrap();
+				if samples.is_empty() && !name.is_empty() && !missing.iter().any(|n| n == name) {
+					missing.push(name.to_vec());
+				}
+			}
+		}
+		missing
+	}
+}
+
 pub(crate) struct AmbFile {
 	pub programs: Vec<ProgramDef>,
 	pub tracks: Vec<Arc<[u8]>>,

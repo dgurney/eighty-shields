@@ -118,6 +118,13 @@ target/release/EightyShields --game-dir "<install>"
 The game writes saves and `conquests.ini` to your install. Press **F12** to
 save a screenshot in `Conquests/`.
 
+## Scenario editor
+
+Run `./run-editor.sh` to open the desktop editor, or pass a scenario path
+such as `./run-editor.sh scenarios/Austria.biq`. Press **Ctrl+N** to start a
+scenario and **F1** for help. The [editor guide](tools/scenario-editor/README.md)
+covers map editing, rules, player setup, and expanded civilization rosters.
+
 ## Packaging
 
 These scripts bundle a copy of your game files, so keep the packages private.

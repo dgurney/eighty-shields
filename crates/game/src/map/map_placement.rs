@@ -731,6 +731,28 @@ impl Civ3World {
 		group_landmasses: bool,
 		coastal: i32,
 	) {
+		Self::find_starting_locations_by(
+			cx,
+			reset,
+			seed_offset,
+			middle_slot,
+			group_landmasses,
+			coastal,
+			Self::starting_location_site_value,
+		);
+	}
+
+	/// Rank the shuffled tiles before applying the common spacing and
+	/// landmass tests. Equal scores must retain the original sort's swaps.
+	pub fn find_starting_locations_by(
+		cx: &mut Cx<'_>,
+		reset: bool,
+		seed_offset: i32,
+		middle_slot: i32,
+		group_landmasses: bool,
+		coastal: i32,
+		site_value: impl Fn(&mut GameState, i32, i32) -> i32,
+	) {
 		let mut rng = Civ3Random::default();
 
 		// The luxuries per landmass (each one's first tile in the tiles'
@@ -791,7 +813,7 @@ impl Civ3World {
 				.scenario
 				.map
 				.tile_coords(order[i] as i32, "map_place_start_locations");
-			values[i] = Civ3World::starting_location_site_value(
+			values[i] = site_value(
 				cx.gs,
 				(p.x as u32 & 0xffff) as i32,
 				(p.y as u32 & 0xffff) as i32,

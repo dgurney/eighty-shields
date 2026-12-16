@@ -121,10 +121,10 @@ checks `Host` against the same names, which stops another site's page from
 reaching the server through DNS rebinding. There is no authentication beyond
 listening on the loopback interface.
 
-JSON-RPC goes through rmcp's `serde_json`, the one exception to the
-repository's JSON ban beyond configuration files: `tools/checks/src/json_ban.rs`
-lets the lock hold `serde_json` only as a dependency of rmcp, rmcp-macros
-and schemars.
+JSON-RPC goes through rmcp's `serde_json`. The [JSON check](../tools/checks/src/json_ban.rs)
+allows `serde_json` in the workspace lockfile only for rmcp, rmcp-macros,
+and schemars. The scenario editor has a separate lockfile with additional
+exceptions for GPUI and its build dependencies.
 
 ## Tests
 

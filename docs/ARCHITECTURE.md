@@ -75,6 +75,9 @@ Platform crates keep no game state; game crates call them directly as needed.
   Settings, and MCP server cases (`docs/testing.md`).
 - `tools/mcp-proxy/` (`civ3-mcp-proxy`) serves the agent tools over stdio
   and connects to the game on each call (`docs/mcp.md`).
+- [`tools/scenario-editor/`](../tools/scenario-editor/README.md) is a separate
+  GPUI workspace. It owns the authored records, history, and BIQ writer.
+  The preview uses the game's scenario reader and map generation routines.
 - `tools/stamp/` (`civ3-stamp`): the build's stamps, and the inputs key of a
   source tree without git (`--inputs-key`).
 - `tools/tester/crates/golden/` (`civ3-golden`, via `tools/tests/tool.sh`):

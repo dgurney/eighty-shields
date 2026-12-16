@@ -1,19 +1,14 @@
 //! No JSON in the tooling. Large JSON files made the checkpoint receipts
-//! slow, and an allowance that an agent can argue for is where the next one
-//! comes from, so the ban has no exceptions beyond two that the protocols of
-//! other programs dictate, named here. One is the configuration files whose
-//! format their tools dictate: .vscode/'s (the editor's), and
-//! .claude/settings.json, .codex/hooks.json and .mcp.json (the agent
-//! harnesses', the last naming the game's MCP server for them). The
-//! other is the crate that the MCP server's library (platform/mcp's rmcp,
-//! with the schemars that writes its tools' schemas) speaks the protocol's
-//! JSON-RPC with: the lock may hold serde_json as a dependency of those
-//! crates and of no other. Growing either list takes editing this file.
+//! slow, so keep the exceptions explicit. Editors and agent harnesses require
+//! JSON for .vscode/ settings, .claude/settings.json, .codex/hooks.json,
+//! and .mcp.json. Cargo lockfiles may contain serde_json for the MCP server's
+//! JSON-RPC libraries. Only the scenario editor's lockfile may also contain
+//! it for GPUI and its build dependencies.
 //!
 //! It fails on a file with "json" in its extension, on a JSON module that a
 //! Python import or a script's Python one-liner names, on "json" in a
-//! Cargo.toml or in the name of a crate of a Cargo.lock (but for the MCP
-//! server's), on a JSON crate's path in Rust (`serde_json::`), and on a C or
+//! Cargo.toml or in the name of a crate of a Cargo.lock (except as above),
+//! on a JSON crate's path in Rust (`serde_json::`), and on a C or
 //! C++ include of a JSON header or a JSON library's name. Tools that speak only
 //! JSON can still be used through their own filters (`gh --json ... --jq`,
 //! jq), which no code here imports. Docs (*.md) may mention JSON.
@@ -36,11 +31,17 @@ fn allowed_json(rel: &str) -> bool {
 		)
 }
 
-/// The JSON crate of the MCP server's library, and the crates that may
-/// depend on it: rmcp, its macros, and the schemars that writes its tools'
-/// schemas.
-const MCP_JSON_CRATE: &str = "serde_json";
+const JSON_CRATE: &str = "serde_json";
 const MCP_JSON_USERS: [&str; 3] = ["rmcp", "rmcp-macros", "schemars"];
+// GPUI requires serde_json even without optional features. Cargo also
+// locks its Apple backends and their binding generator on other platforms.
+const GPUI_JSON_USERS: [&str; 5] = [
+	"gpui",
+	"gpui_http_client",
+	"gpui_platform_apple",
+	"gpui_platform_macos",
+	"cbindgen",
+];
 
 fn is_word(c: char) -> bool {
 	c.is_ascii_alphanumeric() || c == '_'
@@ -219,23 +220,22 @@ fn quoted_word(line: &str, at: usize) -> Option<&str> {
 	Some(&text[..text.find('"')?])
 }
 
-/// A lock's JSON crates: every one but the MCP server's, and that one
-/// where a crate other than its users depends on it.
+/// Check both the locked crate and each package that depends on it.
 fn lock_findings(rel: &str, lower: &str, out: &mut Vec<String>) {
+	let editor = rel == "tools/scenario-editor/Cargo.lock";
 	let mut package = "";
 	for (n, line) in lower.split('\n').enumerate() {
 		let at = format!("{rel}:{}: ", n + 1);
 		if let Some(name) = locked_name(line) {
 			package = name;
-			if name.contains("json") && name != MCP_JSON_CRATE {
+			if name.contains("json") && name != JSON_CRATE {
 				out.push(format!("{at}a JSON crate locked"));
 			}
-		} else if locked_dependency(line) == Some(MCP_JSON_CRATE)
+		} else if locked_dependency(line) == Some(JSON_CRATE)
 			&& !MCP_JSON_USERS.contains(&package)
+			&& !(editor && GPUI_JSON_USERS.contains(&package))
 		{
-			out.push(format!(
-				"{at}the MCP server's JSON crate locked for {package}"
-			));
+			out.push(format!("{at}serde_json locked for {package}"));
 		}
 	}
 }
@@ -366,9 +366,8 @@ mod tests {
 		let found = scan(&files::repository()).unwrap();
 		assert!(
 			found.is_empty(),
-			"{}\n{} findings: JSON is banned in the tooling, with no exceptions beyond the \
-			 configuration files its tools dictate and the MCP server's JSON-RPC crate \
-			 ({SELF}, AGENTS.md)",
+			"{}\n{} findings: JSON is banned in the tooling except for tool configuration \
+			 and the listed MCP and GPUI dependencies ({SELF})",
 			found.join("\n"),
 			found.len()
 		);
@@ -427,6 +426,23 @@ mod tests {
 			  [[package]]\nname = \"serde_json\"\nversion = \"1.0.156\"\n",
 		);
 		made
+	}
+
+	#[test]
+	fn gpui_dependencies_are_only_allowed_in_the_editor_lock() {
+		let lock = "tools/scenario-editor/Cargo.lock";
+		let dependency = |package: &str| {
+			format!("[[package]]\nname = \"{package}\"\ndependencies = [\n \"serde_json\",\n]\n")
+		};
+		for package in GPUI_JSON_USERS {
+			let entry = dependency(package);
+			assert!(findings(lock, entry.as_bytes()).is_empty());
+			assert_eq!(findings("Cargo.lock", entry.as_bytes()).len(), 1);
+		}
+		assert_eq!(
+			findings(lock, dependency("scenario-editor").as_bytes()).len(),
+			1
+		);
 	}
 
 	#[test]

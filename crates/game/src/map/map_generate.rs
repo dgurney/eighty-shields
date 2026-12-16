@@ -118,6 +118,21 @@ impl Civ3World {
 	/// stored after the reset, which clears it.
 	/// `WorldMap::buildWorld` runs before the Civ3World-specific placement pass.
 	pub fn build_base_world(cx: &mut Cx<'_>, seed: i32, several_people: bool, seafaring: i32) {
+		Self::build_landscape(cx, seed, Self::build_fresh_water);
+		Civ3World::find_starting_locations(
+			cx,
+			true,
+			0,
+			if several_people { -1 } else { 1 },
+			!several_people,
+			seafaring,
+		);
+		Civ3World::on_progress_change(cx);
+	}
+
+	/// Lake placement needs the climate and terrain, and precedes rivers,
+	/// resources, and the choice of starting locations.
+	pub fn build_landscape(cx: &mut Cx<'_>, seed: i32, make_lakes: impl FnOnce(&mut Cx<'_>)) {
 		Civ3World::clear_all(cx, Tile::OCEAN, false);
 		cx.gs.scenario.map.seed = seed;
 		cx.gs.scenario.map.pick_random_characteristics();
@@ -146,7 +161,7 @@ impl Civ3World {
 		cx.gs.scenario.map.landmass_regions = None;
 		cx.gs.scenario.map.tile_regions = None;
 		Civ3World::on_progress_change(cx);
-		Civ3World::build_fresh_water(cx);
+		make_lakes(cx);
 		Civ3World::on_progress_change(cx);
 		Civ3World::build_rivers(cx);
 		Civ3World::on_progress_change(cx);
@@ -169,15 +184,6 @@ impl Civ3World {
 		Civ3World::place_goody_huts(cx);
 		Civ3World::on_progress_change(cx);
 		Civ3World::place_bonus_grassland(cx);
-		Civ3World::on_progress_change(cx);
-		Civ3World::find_starting_locations(
-			cx,
-			true,
-			0,
-			if several_people { -1 } else { 1 },
-			!several_people,
-			seafaring,
-		);
 		Civ3World::on_progress_change(cx);
 	}
 

@@ -18,6 +18,18 @@ pub mod playback;
 pub mod sound;
 mod wave;
 
+/// Check a unit effect without opening an audio device. For an AMB, return
+/// the named samples the mixer would silently skip.
+pub fn check_unit_sound(path: &[u8], ambience: bool) -> Result<Vec<Vec<u8>>, u32> {
+	let mut waves = assets::WaveCache::default();
+	if !ambience {
+		waves.load(path)?;
+		return Ok(Vec::new());
+	}
+	let load = amb_file::AmbCache::default().prepare(&mut waves, path, true)?;
+	Ok(load.unavailable_samples())
+}
+
 pub use sound::{
 	ControlValues, Device, Kind, NO_DEVICE, OK, Sound, VERSION, advance_virtual_time, create,
 	create_device, delete_device, initialize_device, shutdown_device, start_timer, stop_timer,

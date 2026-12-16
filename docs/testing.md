@@ -105,6 +105,9 @@ when `CIV3_DIR` is unset, and `civ3-game-runs` also skips without
 `CIV3_GAME`. The movie decoder's comparison with `ffmpeg` is
 `tools/tests/bink-oracle.py` (`docs/movies.md`).
 
+The [scenario editor checks](../tools/scenario-editor/verification.md) run
+in a separate Cargo workspace and include tests against installed scenarios.
+
 ### Rule tests
 
 Rule tests check game functions against committed expected outputs in

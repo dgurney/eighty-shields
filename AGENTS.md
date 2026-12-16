@@ -43,6 +43,15 @@ GitHub issues (`gh issue list`), not notes in docs.
 - **Never bypass git hooks:** no `--no-verify`, `-n`, or changing
   `core.hooksPath`; fix what they refuse.
 
+## Scenario editor (`tools/scenario-editor/`)
+
+Follow standard desktop conventions when adding editor features. Offer
+object-specific actions in the right-click menu for both map objects and
+their labels. Support keyboard access, including Shift+F10 for the selected
+object, Enter to activate, and Escape to dismiss. Let users switch open
+menus by moving across the menu bar. Verify both mouse and keyboard paths
+in the running editor when changing interactions.
+
 ## Build and run
 
 Building requires no `CIV3_DIR` or game files:
