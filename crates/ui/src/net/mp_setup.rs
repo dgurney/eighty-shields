@@ -11,6 +11,7 @@
 //! the section is the call itself.
 
 use civ3_base::{Fields, FixedString};
+use civ3_game::biq::world_size::WorldSize;
 
 /// The number of the setup's slots.
 pub const SLOTS: u32 = 8;
@@ -53,7 +54,7 @@ pub struct SessionData {
 	pub temperature: i32,
 	/// 0x020, 0 to 3
 	pub age: i32,
-	/// 0x024, 0 to 4
+	/// 0x024, size choice with 5 reserved for Random
 	pub world_size: i32,
 	/// 0x028
 	pub seed: u32,
@@ -107,12 +108,41 @@ pub struct SessionData {
 
 impl SessionData {
 	pub const SIZE: u32 = 0x390;
+
+	pub fn size_index(&self, count: i32) -> i32 {
+		// In the original multiplayer setup even Random is clamped to
+		// Huge. For extended rules the shared seed lets every peer pick
+		// the same preset without consuming a game RNG draw.
+		if count == WorldSize::LEGACY_COUNT {
+			return self.world_size.clamp(0, count - 1);
+		}
+		WorldSize::index(self.world_size).map_or_else(
+			|| (self.seed % count as u32) as i32,
+			|index| index.clamp(0, count - 1),
+		)
+	}
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
 	use civ3_base::layout::OriginalLayout;
+
+	#[test]
+	fn world_size_choices() {
+		let mut setup = SessionData {
+			world_size: WorldSize::RANDOM,
+			seed: 11,
+			..Default::default()
+		};
+		assert_eq!(setup.size_index(5), 4);
+		assert_eq!(setup.size_index(6), 5);
+		for i in 0..9 {
+			setup.world_size = WorldSize::choice(i);
+			assert_ne!(setup.world_size, WorldSize::RANDOM);
+			assert_eq!(setup.size_index(9), i);
+		}
+	}
 
 	#[test]
 	fn layouts() {

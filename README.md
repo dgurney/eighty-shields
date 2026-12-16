@@ -32,7 +32,7 @@ The Linux installer, macOS and iOS app bundles, and web build include two
 [scenarios](scenarios/README.md) under **Civ-Content**. For other builds,
 follow the installation instructions there.
 
-- **Giant World** replaces Huge with **Giant**, a 362 × 362 random map.
+- **Giant World** adds **Giant**, a 362 × 362 random map, alongside Huge.
 - **Austria** lets you play with or as Austria alongside all 31 original
   civilizations.
 

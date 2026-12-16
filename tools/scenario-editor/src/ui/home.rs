@@ -143,7 +143,7 @@ impl Editor {
 			} else {
 				name
 			};
-			let game = if data.has(b"XCIV") {
+			let game = if data.extended_format() {
 				"Eighty Shields"
 			} else {
 				"Conquests"

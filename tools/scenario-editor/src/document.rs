@@ -79,7 +79,7 @@ impl Document {
 		Ok(doc)
 	}
 	pub fn format_changed(&self) -> bool {
-		!self.untitled() && self.saved_expanded != self.data.has(b"XCIV")
+		!self.untitled() && self.saved_expanded != self.data.extended_format()
 	}
 	pub fn save_name(&self) -> String {
 		if self.untitled() {
@@ -113,7 +113,7 @@ impl Document {
 		let data = Biq::read(&saved_file)?;
 		Ok(Self {
 			path,
-			saved_expanded: data.has(b"XCIV"),
+			saved_expanded: data.extended_format(),
 			data,
 			saved_file,
 			history: Vec::new(),
@@ -226,7 +226,7 @@ impl Document {
 		file.persist(&path)?;
 		self.path = path;
 		self.saved_file = bytes;
-		self.saved_expanded = self.data.has(b"XCIV");
+		self.saved_expanded = self.data.extended_format();
 		self.saved = Some(self.cursor);
 		Ok(())
 	}

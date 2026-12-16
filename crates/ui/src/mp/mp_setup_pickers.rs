@@ -268,6 +268,7 @@ impl NetSetupWindow {
 			return false;
 		}
 		NetSetupWindow::change_roster(cx, id, previous);
+		NetSetupWindow::refresh_world_sizes(cx, id);
 		for k in 2..=mp_player::MACHINES {
 			if cx.ui.net.record(k).kind != mp_player::REMOTE {
 				continue;
@@ -706,6 +707,7 @@ impl NetSetupComboBox {
 			let previous = cx.gs.scenario.civilization_count;
 			Scenario::load_default(&mut cx.rules(), false);
 			NetSetupWindow::change_roster(cx, screen, previous);
+			NetSetupWindow::refresh_world_sizes(cx, screen);
 			civ3_game::new_game::reset_game(&mut cx.rules());
 			crate::net::civ3_peer::initialize(cx);
 		};

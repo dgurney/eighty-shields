@@ -100,7 +100,7 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 	if cx.gs.scenario.sections_loaded[1] == 0 {
 		civ3_game::new_game::reset_game(&mut cx.rules());
 		let setup = cx.ui.net.mp_setup.clone();
-		let size_index = clamp_int(setup.world_size, 0, 4);
+		let size_index = setup.size_index(cx.gs.scenario.size_choices());
 		cx.gs.scenario.map.world.world_size = size_index;
 		let (width, height, distance) = {
 			let size = civ3_game::state::scenario::record(
@@ -492,6 +492,7 @@ fn wait_for_session(cx: &mut UiCx<'_>, popup: WindowId, from_save: bool) -> bool
 /// This machine's player is to take eightyshields.ini's starting rates once
 /// the game runs.
 pub fn net_setup_game(cx: &mut UiCx<'_>) {
+	cx.gs.scenario.keep_played_size();
 	let played = |kind: i32| kind == mp_player::REMOTE || kind == mp_player::AI;
 	let civ_count = |cx: &UiCx<'_>| cx.gs.scenario.civilization_count;
 	let start = |cx: &UiCx<'_>, k: i32| cx.gs.scenario.map.start_locations[k as usize];

@@ -100,6 +100,10 @@ pub(super) const ARTICLES: &[Article] = &[
 				"Choose Map → Generate map. Choose a preset before changing the dimensions. To repeat a map, use the same rules, dimensions, settings, and seed. Generation replaces the entire map and its objects.",
 			),
 			(
+				"Add a world size",
+				"Use Rules → World sizes to add or copy presets. More than five sizes require Eighty Shields. Delete the extra sizes to restore the Conquests list.",
+			),
+			(
 				"Start with one terrain",
 				"Map → Create blank map replaces the world with one terrain type. To clear a region while keeping its terrain, select it and press Delete. Scenario → Remove custom map lets the game generate a world at startup.",
 			),
@@ -418,7 +422,7 @@ pub(super) const ARTICLES: &[Article] = &[
 			),
 			(
 				"Convert an existing roster",
-				"If the original editor saved an extra civilization, accept the prompt to separate its unit access from the barbarians. To go back to Conquests, keep at most 31 civilizations plus barbarians, remove embedded artwork, and turn off Expanded roster.",
+				"If the original editor saved an extra civilization, accept the prompt to separate its unit access from the barbarians. To go back to Conquests, keep at most 31 civilizations plus barbarians, remove embedded artwork, turn off Expanded roster, and remove any extra world sizes.",
 			),
 			(
 				"Create a civilization",
@@ -550,7 +554,7 @@ pub(super) const ARTICLES: &[Article] = &[
 			),
 			(
 				"Scenario formats",
-				"Open Civilization III, Play the World, and Conquests scenarios. Save in Conquests BIQ format or use the Eighty Shields extension for expanded rosters.",
+				"Open Civilization III, Play the World, and Conquests scenarios. Save in Conquests BIQ format or use the Eighty Shields extension for expanded rosters or extra world sizes.",
 			),
 			(
 				"Game files",

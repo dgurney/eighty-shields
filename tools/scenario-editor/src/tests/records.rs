@@ -16,6 +16,70 @@ fn rules(view: &ScenarioView) -> Biq {
 	}
 	data
 }
+#[test]
+#[ignore = "requires Conquests rules"]
+fn extra_world_sizes() {
+	let root = install();
+	let mut view = ScenarioView::fresh(&root, true).unwrap();
+	let mut data = rules(&view);
+	let version = |data: &Biq| {
+		let v = data.row(b"VER#", 0);
+		(number(v, 8), number(v, 12))
+	};
+	assert!(records::delete(&mut data, b"WSIZ", 4, None).is_err());
+	assert_eq!(
+		records::duplicate(&mut data, b"WSIZ", 4, "Giant", false).unwrap(),
+		5
+	);
+	assert_eq!(version(&data), (13, 1));
+	assert!(!data.has(b"XCIV"));
+	change(
+		&mut data,
+		&view.defaults,
+		Topic::Rule(b"WSIZ"),
+		5,
+		&[("Width", Int(362)), ("Height", Int(362))],
+	)
+	.unwrap();
+	assert_eq!(
+		records::create(&root, &mut data, b"WSIZ", "Seventh", false).unwrap(),
+		6
+	);
+	let imported = crate::transfer::Import {
+		source: &data,
+		selected: &[b"WSIZ"],
+		positions: false,
+	}
+	.apply(view.document.data(), &view.defaults)
+	.unwrap();
+	assert_eq!(version(&imported), (13, 1));
+	assert_eq!(imported.rows(b"WSIZ"), data.rows(b"WSIZ"));
+	let restored = crate::transfer::Change::RestoreRules
+		.apply(&imported, &view.defaults)
+		.unwrap();
+	assert_eq!(version(&restored), (12, 8));
+	view.apply(&root, data.clone()).unwrap();
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("Sizes.biq");
+	view.save(&root, &path).unwrap();
+	let saved = ScenarioView::load(&root, &path).unwrap();
+	assert_eq!(saved.version, "13.01");
+	assert_eq!(saved.document.data().rows(b"WSIZ"), data.rows(b"WSIZ"));
+	roster::expand(&mut data).unwrap();
+	assert_eq!(version(&data), (13, 0));
+	roster::validate(&data).unwrap();
+	roster::use_standard_roster(&mut data).unwrap();
+	assert_eq!(version(&data), (13, 1));
+	let mut world = vec![0; 52];
+	put(&mut world, 48, 6);
+	data.set_rows(b"WCHR", [world]);
+	records::delete(&mut data, b"WSIZ", 5, None).unwrap();
+	assert_eq!(number(data.row(b"WCHR", 0), 48), 5);
+	records::delete(&mut data, b"WSIZ", 5, Some(4)).unwrap();
+	assert_eq!(number(data.row(b"WCHR", 0), 48), 4);
+	assert_eq!(version(&data), (12, 8));
+}
+
 fn civ(player: &[u8]) -> i32 {
 	number(player, leader_tail(player) + 16)
 }

@@ -5,7 +5,30 @@ use crate::{
 	},
 };
 use anyhow::{Result, ensure};
+use civ3_game::biq::world_size::WorldSize;
 use std::rc::Rc;
+
+pub fn extra_sizes(data: &Biq) -> bool {
+	data.rows(b"WSIZ").len() > WorldSize::LEGACY_COUNT as usize
+}
+
+// BIQ 13.00 requires XCIV. Extra sizes alone must never turn on
+// expanded civilization IDs or their save format.
+pub fn update_format(data: &mut Biq) {
+	let (major, minor) = if data.has(b"XCIV") {
+		(13, 0)
+	} else if extra_sizes(data) {
+		upgrade_timers(data);
+		WorldSize::BIQ_VERSION
+	} else if number(data.row(b"VER#", 0), 8) == 13 {
+		(12, 8)
+	} else {
+		return;
+	};
+	let version = data.edit(b"VER#", 0);
+	put(version, 8, major as i32);
+	put(version, 12, minor as i32);
+}
 
 // These parallel arrays are separated by the clock, search folders, and
 // rules. Changing the playable list must carry alliances by civilization.

@@ -139,15 +139,7 @@ impl Scenario {
 			&mut self.world_sizes,
 			&mut self.world_size_count,
 			count,
-			|| WorldSize {
-				optimal_cities: 16,
-				tech_rate: 1000,
-				height: 100,
-				civ_distance: 1,
-				civ_count: 8,
-				width: 100,
-				..WorldSize::default()
-			},
+			WorldSize::new,
 		);
 	}
 }

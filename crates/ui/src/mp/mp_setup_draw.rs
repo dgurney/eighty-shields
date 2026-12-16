@@ -12,6 +12,7 @@ use civ3_base::literals::source::STR_ELLIPSIS;
 use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_helpers::text_spread;
+use civ3_game::biq::world_size::WorldSize;
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::player::Leader;
@@ -768,14 +769,16 @@ impl NetSetupWindow {
 			let t = fixed_label(cx);
 			setting(cx, &t, 0x137);
 		} else {
-			let size = game.world_size;
-			let t = if size == 5 {
-				label(cx, 0x884)
-			} else {
+			// A peer may still be receiving the scenario for this choice.
+			let t = if let Some(size) = WorldSize::index(game.world_size)
+				&& size < cx.gs.scenario.size_choices()
+			{
 				civ3_game::state::scenario::record(cx.gs.scenario.world_sizes.as_deref(), size)
 					.name
 					.view()
 					.to_vec()
+			} else {
+				label(cx, 0x884)
 			};
 			setting(cx, &t, 0x137);
 		}

@@ -6,6 +6,7 @@ use civ3_engine::drawing::FontRef;
 use civ3_engine::flc::Sprite;
 use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::WindowId;
+use civ3_game::biq::world_size::WorldSize;
 use civ3_game::state::scenario;
 
 use crate::advisor_text::{set_font, style};
@@ -125,16 +126,15 @@ fn baseline(cx: &UiCx<'_>, font: Option<FontRef>) -> i32 {
 	cx.es.fonts[font.expect("the screen's font")].baseline_height
 }
 
-/// A list of six choices (the world sizes, the barbarians'), with its
-/// spots from `first`, its buttons at `button_x` and the text of each, the
-/// text of a choice centred on its line of 0x14.
+/// Each visible row has a hit-map spot and a choice ID. Scrolling
+/// changes the choices without renumbering the rest of the screen.
 #[allow(clippy::too_many_arguments)]
 fn draw_list(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
 	spot_x: i32,
 	button_x: i32,
-	first: i32,
+	rows: impl ExactSizeIterator<Item = (i32, i32)>,
 	chosen: i32,
 	text_of: impl Fn(&UiCx<'_>, i32) -> Option<Vec<u8>>,
 	draw_text: impl Fn(&mut UiCx<'_>, Option<&[u8]>, i32),
@@ -142,18 +142,23 @@ fn draw_list(
 	let at = SurfaceAt::Form(id);
 	let font = screen(cx, id).choice_font;
 	set_font(cx, at, font);
-	let mut y = 0x7e;
-	for k in 0..=5 {
-		spot(cx, id, spot_x, y, 0xa6, 0x16, k + first);
+	let step = WorldSetup::ROW_HEIGHT;
+	let mut y = if rows.len() > WorldSetup::VISIBLE_SIZES as usize {
+		WorldSetup::EXTENDED_TOP
+	} else {
+		WorldSetup::LIST_TOP
+	};
+	for (hit, k) in rows {
+		spot(cx, id, spot_x, y, 0xa6, step, hit);
 		let is_chosen = chosen == k;
-		let hovered = screen(cx, id).hovered - first == k;
+		let hovered = screen(cx, id).hovered == hit;
 		let button = round_button(cx, state_of(is_chosen, hovered));
 		draw(cx, id, button, button_x, y);
 		style(cx, at, colour_of(is_chosen, hovered));
 		let text_y = (0x14 - baseline(cx, screen(cx, id).choice_font)) / 2 + y;
 		let text = text_of(cx, k);
 		draw_text(cx, text.as_deref(), text_y);
-		y += 0x16;
+		y += step;
 	}
 	style(cx, at, PLAIN_COLOUR);
 }
@@ -369,34 +374,76 @@ impl WorldSetup {
 		dispatch::redraw(cx, seed);
 	}
 
-	/// The world sizes' list (0x005ddb70): the scenario's WSIZ records' names, the sixth
-	/// random.
+	/// The world's size list (0x005ddb70) keeps Random visible at the bottom.
 	pub fn draw_sizes(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		if let Some(text) = label(cx, 0x810) {
 			let font = screen(cx, id).heading_font;
-			Buffer::draw_text_right_with_font(cx, at, font, &text, 0xeb, 0x6b, text.len() as i32);
+			let y = if cx.gs.scenario.size_choices() > WorldSize::LEGACY_COUNT {
+				107 - Self::SIZE_PANEL_LIFT as u32
+			} else {
+				107
+			};
+			Buffer::draw_text_right_with_font(cx, at, font, &text, 0xeb, y, text.len() as i32);
 		}
 		let chosen = screen(cx, id).world_size;
+		let count = cx.gs.scenario.size_choices();
+		let first = screen(cx, id).first_size;
+		let visible = count.min(Self::VISIBLE_SIZES);
+		let rows = (0..visible + 1).map(|row| {
+			if row == visible {
+				let hit = if row == Self::VISIBLE_SIZES {
+					Self::SPOT_SIZE_RANDOM
+				} else {
+					row
+				};
+				(hit, WorldSize::RANDOM)
+			} else {
+				(row, WorldSize::choice(first + row))
+			}
+		});
 		draw_list(
 			cx,
 			id,
 			0x70,
 			0xdd,
-			0,
+			rows,
 			chosen,
 			|cx, k| {
-				if k == 5 {
-					label(cx, 0x478)
-				} else {
-					let name = scenario::record(cx.gs.scenario.world_sizes.as_deref(), k).name;
+				if let Some(index) = WorldSize::index(k) {
+					let name = scenario::record(cx.gs.scenario.world_sizes.as_deref(), index).name;
 					Some(cstr::view(name.data()).to_vec())
+				} else {
+					label(cx, 0x478)
 				}
 			},
 			|cx, text, y| {
 				Buffer::draw_wrapped_right(cx, at, text, 0xd8, y, 0xa6);
 			},
 		);
+		if count <= visible {
+			return;
+		}
+		// The arrow column stays inactive at the ends of the list.
+		let top = Self::EXTENDED_TOP;
+		let height = Self::ROW_HEIGHT * visible;
+		spot(cx, id, 247, top, 31, height, 0xff);
+		for (show, hit, y, sprite) in [
+			(first > 0, Self::SPOT_SIZE_UP, top, 0),
+			(
+				first + visible < count,
+				Self::SPOT_SIZE_DOWN,
+				top + height - Self::ROW_HEIGHT,
+				3,
+			),
+		] {
+			if show {
+				spot(cx, id, 247, y, 20, 20, hit);
+				let hover = usize::from(screen(cx, id).hovered == hit);
+				let arrow = cx.ui.scroll_arrow_sprites[sprite + hover];
+				draw(cx, id, Some(Held(arrow)), 247, y);
+			}
+		}
 	}
 
 	/// The barbarians' activities' list (0x005ddd40), the sixth random.
@@ -412,7 +459,7 @@ impl WorldSetup {
 			id,
 			0x2e5,
 			0x2f1,
-			WorldSetup::SPOT_BARBARIANS,
+			(0..6).map(|k| (Self::SPOT_BARBARIANS + k, k)),
 			chosen,
 			|cx, k| label(cx, if k == 5 { 0x884 } else { 0x818 + 4 * k as u32 }),
 			|cx, text, y| {

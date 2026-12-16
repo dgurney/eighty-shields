@@ -114,7 +114,7 @@ fn generate_map(cx: &mut UiCx<'_>) {
 		}
 	}
 	let s = &cx.ui.net.mp_setup;
-	let world_size = clamp_int(s.world_size, 0, 4);
+	let world_size = s.size_index(cx.gs.scenario.size_choices());
 	cx.gs.scenario.map.world.world_size = world_size;
 	let (width, height, distance) = {
 		let size = scenario::record(cx.gs.scenario.world_sizes.as_deref(), world_size);

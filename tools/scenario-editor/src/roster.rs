@@ -20,7 +20,7 @@ pub fn set_availability(data: &mut Biq, unit: usize, mask: u64) {
 
 use crate::{
 	catalog::{after, array, race_head, set_array},
-	scenario::{playables, set_playables, upgrade_timers},
+	scenario::{playables, set_playables, update_format, upgrade_timers},
 };
 use anyhow::{Result, ensure};
 
@@ -41,9 +41,6 @@ pub fn expand(data: &mut Biq) -> Result<()> {
 		"The scenario needs unit and civilization rules."
 	);
 	upgrade_timers(data);
-	let version = data.edit(b"VER#", 0);
-	put(version, 8, 13);
-	put(version, 12, 0);
 	let n = data.rows(b"PRTO").len();
 	let mut extension = vec![0; 12 + n * 4];
 	put(&mut extension, 0, 1);
@@ -57,10 +54,11 @@ pub fn expand(data: &mut Biq) -> Result<()> {
 		}
 	}
 	data.set_rows(b"XCIV", [extension]);
+	update_format(data);
 	Ok(())
 }
 
-pub fn use_ordinary_format(data: &mut Biq) -> Result<()> {
+pub fn use_standard_roster(data: &mut Biq) -> Result<()> {
 	ensure!(
 		data.rows(b"RACE").len() <= STANDARD,
 		"Reduce the roster to 31 civilizations plus the barbarians before converting to Conquests."
@@ -75,9 +73,7 @@ pub fn use_ordinary_format(data: &mut Biq) -> Result<()> {
 		"This scenario has embedded artwork. Move the entries to PediaIcons.txt and clear them in General settings before converting."
 	);
 	data.remove_section(b"XCIV");
-	let version = data.edit(b"VER#", 0);
-	put(version, 8, 12);
-	put(version, 12, 8);
+	update_format(data);
 	Ok(())
 }
 

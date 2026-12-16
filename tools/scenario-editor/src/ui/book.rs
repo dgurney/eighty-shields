@@ -302,6 +302,7 @@ impl Book {
 				b"GAME" => "Playable civilizations and alliances",
 				b"LEAD" => "Players",
 				b"WMAP" => "Resource totals",
+				b"WCHR" => "Map preset",
 				b"CITY" => "Cities",
 				b"SLOC" => "Starting locations",
 				b"CLNY" => "Colonies and installations",
@@ -312,7 +313,7 @@ impl Book {
 				b"GOVT" if tag == b"GOVT" => "Government modifiers",
 				_ => Topic::Rule(source).title(),
 			};
-			if matches!(source, b"GAME" | b"RULE" | b"WMAP") {
+			if matches!(source, b"GAME" | b"RULE" | b"WMAP" | b"WCHR") {
 				lines.push(category.to_owned());
 				continue;
 			}
@@ -1943,6 +1944,9 @@ impl Editor {
 					}
 				};
 				let info = match (how, book.topic) {
+					(_, Topic::Rule(b"WSIZ")) if !book.draft.extended_format() => {
+						"Adding a sixth world size requires Eighty Shields (BIQ 13.01). Save will suggest a separate file."
+					}
 					(Creation::New, Topic::Rule(b"RACE")) => {
 						"The new civilization starts with access to all units, a city named after it, and no leader or artwork. Use Add copy to start with another civilization’s settings."
 					}

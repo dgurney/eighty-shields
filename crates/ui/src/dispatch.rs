@@ -547,8 +547,8 @@ pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32
 		| ClassId::TileStatsWindow
 		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
-		| ClassId::WonderSplash
-		| ClassId::WorldSetup => Window::on_mouse_wheel(),
+		| ClassId::WonderSplash => Window::on_mouse_wheel(),
+		ClassId::WorldSetup => WorldSetup::on_mouse_wheel(cx, id, a0, a1, a2),
 		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_wheel(cx, id, a0, a1),
 		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_wheel(cx, id, a0),
 		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_wheel(cx, id, a0, a1, a2),

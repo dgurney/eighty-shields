@@ -5,6 +5,7 @@ use civ3_base::literals::source::{STR_CIVILOPEDIA_DESCRIPTION_BOX, STR_ELLIPSIS,
 use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::biq::civilization::GameRace;
+use civ3_game::biq::world_size::WorldSize;
 use civ3_game::net::mp_player;
 use civ3_game::net::multiplayer::is_multiplayer_host;
 use civ3_game::scenario::Scenario;
@@ -222,6 +223,43 @@ impl NetSetupWindow {
 		}
 	}
 
+	fn fill_world_sizes(cx: &mut UiCx<'_>, id: WindowId) {
+		let slot = session(cx, id).settings[NetSetupComboBox::WORLD_SIZE as usize].picker;
+		for k in 0..cx.gs.scenario.size_choices() {
+			let name =
+				civ3_game::state::scenario::record(cx.gs.scenario.world_sizes.as_deref(), k).name;
+			let text = set_screen_text(cx, id, name.view());
+			add(cx, slot, &text, WorldSize::choice(k));
+		}
+		let random = label(cx, 0x884);
+		let text = set_screen_text(cx, id, &random);
+		add(cx, slot, &text, WorldSize::RANDOM);
+	}
+
+	pub(crate) fn refresh_world_sizes(cx: &mut UiCx<'_>, id: WindowId) {
+		let slot = session(cx, id).settings[NetSetupComboBox::WORLD_SIZE as usize].picker;
+		let drop = cx.ui.windows.pickers[slot].picker.list_box.id;
+		let rows = cx
+			.ui
+			.windows
+			.part::<crate::list_box::ListBoxBase>(drop)
+			.rows
+			.list
+			.count;
+		let count = cx.gs.scenario.size_choices();
+		if count == WorldSize::LEGACY_COUNT && rows <= WorldSize::LEGACY_COUNT + 1 {
+			return;
+		}
+		clear_choices(cx, slot);
+		Self::fill_world_sizes(cx, id);
+		let size = &mut cx.ui.net.mp_setup.world_size;
+		if *size > count {
+			*size = WorldSize::RANDOM;
+		}
+		let choice = *size;
+		ComboBox::set_selected_id(cx, slot, choice);
+	}
+
 	/// The game's settings' pickers' choices (0x0048ac90), with the players'
 	/// and the defaults.
 	pub fn initialize_combo_boxes(cx: &mut UiCx<'_>, id: WindowId) {
@@ -267,21 +305,7 @@ impl NetSetupWindow {
 		if cx.ui.net.mp_setup.game_type != mp_setup::TURNLESS {
 			add_label(cx, NetSetupComboBox::TURN_TIMER, 0x1e0, 3);
 		}
-		// The world's sizes, by their records' names, and random (0x884)
-		// last.
-		for k in 0..=5 {
-			let name = if k == 5 {
-				label(cx, 0x884)
-			} else {
-				civ3_game::state::scenario::record(cx.gs.scenario.world_sizes.as_deref(), k)
-					.name
-					.view()
-					.to_vec()
-			};
-			let text = set_screen_text(cx, id, &name);
-			let slot = setting(cx, NetSetupComboBox::WORLD_SIZE);
-			add(cx, slot, &text, k);
-		}
+		Self::fill_world_sizes(cx, id);
 		for k in -1..=4i32 {
 			let offset = if k == 4 {
 				0x884

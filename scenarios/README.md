@@ -11,10 +11,26 @@ from their scenario lists.
 Choose **Civ-Content → Giant World**, then select **Giant** on the world
 setup screen. The game generates a 362 × 362 map with 65,522 tiles, just
 over five times the area of Huge. Giant keeps Huge's 16 player slots,
-starting distance, optimal city count, and technology rate. The four
-smaller sizes and the regular New Game presets stay unchanged.
+starting distance, optimal city count, and technology rate. All five
+standard sizes, including **Huge** (160 × 160), are still available.
+**Random** can select any of the six. New Game keeps the standard list.
 
 For manual installation, copy [Giant World.biq](Giant%20World.biq).
+
+### Extra world sizes
+
+In the scenario editor, use **Rules → World sizes** to add or copy presets.
+The first five slots are required. The setup screen shows six presets at a
+time. Use the arrows or mouse wheel to see more. Random stays in view.
+
+Extra `WSIZ` records use BIQ **13.01** so Conquests rejects the scenario
+at its version check. Scenarios with an [expanded roster](#expanded-rosters)
+use **13.00** with `XCIV` and can also have extra sizes.
+
+A running game only needs its chosen preset. If it was beyond the first
+five, the game puts it in the fifth slot and updates the map's size index.
+Saves use the usual `CIV3` header and five sizes unless the roster requires
+`CIVR`. You can reload without the scenario file.
 
 ## Austria
 
@@ -69,8 +85,8 @@ custom names, and leader gender intact.
 
 Player slots, map ownership, and diplomacy still use player IDs. The usual
 limits of 31 players plus barbarians and eight multiplayer slots apply.
-Multiplayer peers need compatible builds. Expanded saves embed the entire
-13.00 scenario, including `XCIV`. Their decompressed header starts with
+Multiplayer peers need compatible builds. Expanded saves embed the active
+13.00 rules, including `XCIV`. Their decompressed header starts with
 `CIVR` because the original save loader accepts higher version numbers.
 Ordinary saves retain `CIV3` and omit the extra section.
 

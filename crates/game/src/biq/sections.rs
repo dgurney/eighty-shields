@@ -321,11 +321,11 @@ impl Scenario {
 		}
 	}
 
-	/// WSIZ: the records, after an error for a count other than 5.
 	pub fn read_world_sizes(cx: &mut Cx<'_>, file: &mut CrtFile) {
 		let count = read_header(file);
-		if count != WorldSize::EXPECTED_COUNT as u32 {
-			count_error(cx, WorldSize::EXPECTED_COUNT, STR_BIC_ERROR_WSIZ);
+		let legacy = WorldSize::LEGACY_COUNT as u32;
+		if count < legacy || (count > legacy && cx.gs.scenario.version.major != 13) {
+			count_error(cx, WorldSize::LEGACY_COUNT, STR_BIC_ERROR_WSIZ);
 		}
 		let s = &mut *cx.gs.scenario;
 		s.resize_world_sizes(count as i32);

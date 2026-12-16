@@ -80,6 +80,8 @@ pub struct WorldSetup {
 	pub hit_map: Held<Buffer>,
 	/// 0x3c10, 5 random
 	pub world_size: i32,
+	#[hash(skip)]
+	pub first_size: i32,
 	/// 0x3c14, one above the setting's (0 none)
 	pub barbarian_activity: i32,
 	/// 0x3c18
@@ -116,6 +118,15 @@ impl WorldSetup {
 	pub const SPOT_TEMPERATURE: i32 = 26;
 	pub const SPOT_AGE: i32 = 30;
 	pub const SPOT_END: i32 = 34;
+	// Extended lists reuse the six size spots for visible records.
+	pub const VISIBLE_SIZES: i32 = 6;
+	pub const LIST_TOP: i32 = 126;
+	pub const ROW_HEIGHT: i32 = 22;
+	pub const SIZE_PANEL_LIFT: i32 = 18;
+	pub const EXTENDED_TOP: i32 = Self::LIST_TOP - Self::SIZE_PANEL_LIFT;
+	pub const SPOT_SIZE_RANDOM: i32 = Self::SPOT_END;
+	pub const SPOT_SIZE_UP: i32 = 35;
+	pub const SPOT_SIZE_DOWN: i32 = 36;
 	/// The choice that is random.
 	pub const RANDOM_CHOICE: i32 = 3;
 	// A button's sprites in its array, by its state (WorldSetup::ButtonState).
@@ -172,6 +183,7 @@ impl WindowClass for WorldSetup {
 			back_button,
 			hit_map: Held(es.surfaces.insert(Buffer::default())),
 			world_size: 0,
+			first_size: 0,
 			barbarian_activity: 0,
 			ocean_coverage: 0,
 			landmass: 0,

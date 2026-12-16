@@ -240,7 +240,10 @@ impl Loader<'_> {
 				Self::done(cx.gs, 4, 1);
 				let version = &cx.gs.scenario.version;
 				self.expanded = (version.major, version.minor) == expanded::BIQ_VERSION;
-				if !self.expanded && !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&version.major) {
+				if !self.expanded
+					&& (version.major, version.minor) != WorldSize::BIQ_VERSION
+					&& !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&version.major)
+				{
 					return BAD_VERSION;
 				}
 			}

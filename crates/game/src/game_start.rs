@@ -481,6 +481,7 @@ pub fn setup_game(
 	leader: CustomLeaderInfo,
 	hotseat: bool,
 ) {
+	cx.gs.scenario.keep_played_size();
 	let mut count = count;
 	let saved = input::cursor();
 	input::set_cursor(input::cursor::WAIT);

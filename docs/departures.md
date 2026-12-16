@@ -16,6 +16,12 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 - **Browser build.** Multiplayer shows an in-game notice because browsers
   lack UDP sockets. The game's file picker uses the browser's own saved
   games. The first input enables sound if autoplay is blocked.
+- **Extra world sizes.** [BIQ 13.01](../scenarios/README.md#extra-world-sizes)
+  and expanded-roster BIQ 13.00 allow more than five `WSIZ` records. Setup
+  lists them before Random. With extra sizes, multiplayer Random uses the
+  shared seed to pick a preset. Five-size games keep the original behaviour
+  of clamping multiplayer Random to Huge. Once play starts, a preset beyond
+  the first five takes the fifth slot so saves need no new format.
 - **Expanded civilization rosters.** A BIQ can opt in with version 13.00 and an
   [`XCIV` section](../scenarios/README.md#expanded-rosters). This raises
   the limit from 32 to 64 `RACE` records, including barbarians. Setup adds a

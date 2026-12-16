@@ -308,7 +308,7 @@ impl Import<'_> {
 			}
 		}
 		for tag in [
-			b"RACE", b"PRTO", b"BLDG", b"TECH", b"GOOD", b"GOVT", b"DIFF",
+			b"RACE", b"PRTO", b"BLDG", b"TECH", b"GOOD", b"GOVT", b"DIFF", b"WSIZ",
 		] {
 			if source.rows(tag) == base.rows(tag) {
 				continue;
@@ -382,6 +382,9 @@ impl Import<'_> {
 		crate::paint::check_import(&draft, &base, &source, chosen)?;
 		crate::links::category::check_import(&draft, chosen)?;
 		validate_players(&draft)?;
+		if chosen(b"WSIZ") {
+			crate::scenario::update_format(&mut draft);
+		}
 		roster::validate(&draft)?;
 		finish_draft(&mut draft, target, defaults, chosen);
 		Ok(draft)
@@ -404,7 +407,7 @@ impl Change {
 	pub fn title(self) -> &'static str {
 		match self {
 			Self::ExpandRoster => "Expand roster",
-			Self::StandardRoster => "Convert to Conquests",
+			Self::StandardRoster => "Use standard roster",
 			Self::CustomizeRules => "Customize rules",
 			Self::ClearRules => "Use inherited rules",
 			Self::RestoreRules => "Restore default rules",
@@ -420,7 +423,7 @@ impl Change {
 				"Enable up to 63 playable civilizations and embedded artwork. This saves the full rules in BIQ 13.00 format. The original game and editor cannot read that format. Save will suggest a separate file."
 			}
 			Self::StandardRoster => {
-				"Convert the scenario to BIQ 12.08 for Conquests. This requires at most 31 playable civilizations and no embedded artwork. Save will suggest a separate file."
+				"Use at most 31 playable civilizations and no embedded artwork. Extra world sizes still require Eighty Shields."
 			}
 			Self::CustomizeRules => {
 				"Copy the installed game rules into this scenario so you can edit them independently."
@@ -453,7 +456,7 @@ impl Change {
 				roster::expand(&mut draft)?;
 				roster::validate(&draft)?;
 			}
-			Self::StandardRoster => roster::use_ordinary_format(&mut draft)?,
+			Self::StandardRoster => roster::use_standard_roster(&mut draft)?,
 			Self::CustomizeRules => {
 				for tag in rule_tags() {
 					if !draft.has(tag) {
@@ -471,9 +474,7 @@ impl Change {
 				.apply(original, defaults)?;
 				if draft.has(b"XCIV") {
 					draft.remove_section(b"XCIV");
-					let v = draft.edit(b"VER#", 0);
-					put(v, 8, 12);
-					put(v, 12, 8);
+					crate::scenario::update_format(&mut draft);
 				}
 				if self == Self::ClearRules {
 					for tag in tags {

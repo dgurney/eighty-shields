@@ -6,17 +6,30 @@ use crate::{
 	scenario::validate_players,
 };
 use anyhow::{Result, ensure};
+use civ3_game::biq::world_size::WorldSize;
 use std::rc::Rc;
 
 pub fn can_add(tag: Tag) -> bool {
 	matches!(
 		tag,
-		b"CTZN" | b"RACE" | b"TECH" | b"CULT" | b"DIFF" | b"GOVT" | b"BLDG" | b"GOOD" | b"PRTO"
+		b"CTZN"
+			| b"RACE"
+			| b"TECH"
+			| b"CULT"
+			| b"DIFF"
+			| b"GOVT"
+			| b"BLDG"
+			| b"GOOD"
+			| b"PRTO"
+			| b"WSIZ"
 	)
 }
 
 pub fn can_delete(tag: Tag, id: usize) -> bool {
-	can_add(tag) && tag != b"DIFF" && !(tag == b"RACE" && id == 0)
+	can_add(tag)
+		&& tag != b"DIFF"
+		&& !(tag == b"RACE" && id == 0)
+		&& !(tag == b"WSIZ" && id < WorldSize::LEGACY_COUNT as usize)
 }
 
 pub fn create(
@@ -46,6 +59,7 @@ pub fn create(
 				s.resize_cultures(1);
 				s.cultures.unwrap()[0].write(file);
 			}
+			b"WSIZ" => WorldSize::new().write(file),
 			b"DIFF" => {
 				let mut s = Scenario::default();
 				s.resize_difficulties(1);
@@ -192,6 +206,9 @@ fn append(
 		_ => {}
 	}
 	data.rows_mut(tag).push(row.into());
+	if tag == b"WSIZ" {
+		crate::scenario::update_format(data);
+	}
 	Ok(id)
 }
 
@@ -343,6 +360,9 @@ pub fn delete(data: &mut Biq, tag: Tag, id: usize, replacement: Option<usize>) -
 		);
 	}
 	filter(data, tag, &keep, replacement)?;
+	if tag == b"WSIZ" {
+		crate::scenario::update_format(data);
+	}
 	if tag == b"RACE" {
 		for (i, r) in data.rows_mut(tag).iter_mut().enumerate().skip(id) {
 			roster::move_civilization(Rc::make_mut(r).as_mut_slice(), i + 1, i);

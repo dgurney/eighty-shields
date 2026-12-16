@@ -127,7 +127,8 @@ impl Reindex<'_> {
 	fn sources(&self) -> impl Iterator<Item = Tag> {
 		[
 			b"GAME", b"LEAD", b"UNIT", b"CITY", b"CLNY", b"SLOC", b"RULE", b"BLDG", b"RACE",
-			b"CTZN", b"GOOD", b"GOVT", b"PRTO", b"TECH", b"TFRM", b"WMAP", b"TERR", b"TILE",
+			b"CTZN", b"GOOD", b"GOVT", b"PRTO", b"TECH", b"TFRM", b"WMAP", b"WCHR", b"TERR",
+			b"TILE",
 		]
 		.into_iter()
 		.filter(|&source| source != b"TILE" || matches!(self.target, b"GOOD" | b"RACE"))
@@ -288,6 +289,7 @@ impl Reindex<'_> {
 					Rc::make_mut(r)[1] = if new < 0 { 0 } else { (new + 33) as u8 };
 				}
 			}
+			(b"WCHR", b"WSIZ") => return self.word(r, 48, true),
 			(b"WMAP", b"GOOD") => {
 				let mut counts = vec![0; self.count];
 				for (i, v) in array(r, 0).into_iter().enumerate() {

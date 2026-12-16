@@ -238,6 +238,9 @@ fn word(input: &mut &[u8]) -> Result<usize> {
 pub type Tag = &'static [u8; 4];
 
 impl Biq {
+	pub fn extended_format(&self) -> bool {
+		self.has(b"XCIV") || crate::scenario::extra_sizes(self)
+	}
 	pub fn has(&self, tag: Tag) -> bool {
 		self.sections.iter().any(|s| &s.tag == tag)
 	}

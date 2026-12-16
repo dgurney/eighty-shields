@@ -23,6 +23,7 @@ use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::text::text_fields::text_read_field;
 use civ3_game::audio_policy::{apply_mixer_volumes, play_civ_sound};
 use civ3_game::biq::civilization::GameRace;
+use civ3_game::biq::world_size::WorldSize;
 use civ3_game::engine::text::text_fields::init_new_labels;
 use civ3_game::game::Game;
 use civ3_game::interface::Network;
@@ -199,6 +200,14 @@ fn setup_button(
 	FlatButton::set_bubble_text(cx, control, Some(tooltip));
 }
 
+fn selected_size(cx: &mut UiCx<'_>, choice: i32) -> i32 {
+	let count = cx.gs.scenario.size_choices();
+	WorldSize::index(choice).map_or_else(
+		|| cx.es.rand.rand() as i32 % count,
+		|index| index.clamp(0, count - 1),
+	)
+}
+
 impl WorldSetup {
 	fn world_setup<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WorldSetup {
 		cx.ui.windows.part::<WorldSetup>(id)
@@ -246,6 +255,13 @@ impl WorldSetup {
 		// middle of the screen (none where that fails).
 		read(cx, surface, STR_WORLD_SETUP_BACKGROUND);
 		let (w, h) = image_size(cx, surface);
+		if cx.gs.scenario.size_choices() > WorldSize::LEGACY_COUNT {
+			// Extend the parchment into the gaps above and below it. Moving
+			// its edges intact keeps the bevel and the buttons at native size.
+			let lift = Self::SIZE_PANEL_LIFT as u32;
+			surface.copy_area(cx.es, Some(surface), 108, 87, 108, 87 - lift, 174, 66);
+			surface.copy_area(cx.es, Some(surface), 108, 228, 108, 240, 174, 32);
+		}
 		let background = WorldSetup::world_setup(cx, id).background;
 		cut(cx, surface, background, 0, 0, w, h);
 		let (bw, bh) = sprite_size(cx, background.0);
@@ -387,13 +403,20 @@ impl WorldSetup {
 				settings.barbarian_activity + 1,
 			]
 		};
+		let count = cx.gs.scenario.size_choices();
 		let w = WorldSetup::world_setup_mut(cx, id);
 		w.ocean_coverage = chosen[0];
 		w.landmass = chosen[1];
 		w.aridity = chosen[2];
 		w.age = chosen[3];
 		w.temperature = chosen[4];
-		w.world_size = chosen[5];
+		w.world_size = if chosen[5] > count {
+			WorldSize::LEGACY_COUNT - 1
+		} else {
+			chosen[5]
+		};
+		let index = WorldSize::index(w.world_size).unwrap_or(0);
+		w.first_size = (index + 1 - Self::VISIBLE_SIZES).max(0);
 		w.barbarian_activity = chosen[6];
 		// Its OK (Continue) and back buttons, their tooltips copied into
 		// the screen first.
@@ -515,13 +538,12 @@ impl WorldSetup {
 			}
 		}
 		cx.gs.new_game.seed = seed;
-		if w.world_size == 5 {
-			let size = cx.es.rand.rand() as i32 % 5;
-			WorldSetup::world_setup_mut(cx, id).world_size = size;
+		let size = selected_size(cx, w.world_size);
+		if w.world_size == WorldSize::RANDOM {
+			WorldSetup::world_setup_mut(cx, id).world_size = WorldSize::choice(size);
 		}
-		let w = WorldSetup::world_setup(cx, id).clone();
 		let world = &mut cx.gs.scenario.map.world;
-		world.world_size = w.world_size.clamp(0, 4);
+		world.world_size = size;
 		world.ocean_coverage = w.ocean_coverage.clamp(0, 4);
 		world.aridity = w.aridity.clamp(0, 3);
 		world.age = w.age.clamp(0, 3);
@@ -545,6 +567,25 @@ impl WorldSetup {
 		WorldSetup::world_setup_mut(cx, id).result = result;
 		play_civ_sound(&mut cx.rules(), sound);
 		dispatch::hide(cx, id);
+	}
+
+	fn scroll_sizes(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
+		let last = (cx.gs.scenario.size_choices() - Self::VISIBLE_SIZES).max(0);
+		let w = Self::world_setup_mut(cx, id);
+		let first = (w.first_size + delta).clamp(0, last);
+		if first != w.first_size {
+			w.first_size = first;
+			w.hovered = -1;
+			dispatch::redraw(cx, id);
+		}
+	}
+
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		let bottom = Self::EXTENDED_TOP + (Self::VISIBLE_SIZES + 1) * Self::ROW_HEIGHT;
+		if (112..278).contains(&x) && (Self::EXTENDED_TOP..bottom).contains(&y) {
+			Self::scroll_sizes(cx, id, -delta.signum());
+		}
+		0
 	}
 
 	/// The mouse (its vtable's 0x6c): the spot under it kept, with the
@@ -575,8 +616,18 @@ impl WorldSetup {
 		let sound = |cx: &mut UiCx<'_>, s: u32| {
 			play_civ_sound(&mut cx.rules(), s);
 		};
-		if spot < S::SPOT_BARBARIANS {
-			WorldSetup::world_setup_mut(cx, id).world_size = spot;
+		if spot == S::SPOT_SIZE_UP || spot == S::SPOT_SIZE_DOWN {
+			Self::scroll_sizes(cx, id, if spot == S::SPOT_SIZE_UP { -1 } else { 1 });
+			return;
+		}
+		if spot < S::SPOT_BARBARIANS || spot == S::SPOT_SIZE_RANDOM {
+			let count = cx.gs.scenario.size_choices();
+			let w = Self::world_setup_mut(cx, id);
+			w.world_size = if spot == S::SPOT_SIZE_RANDOM || spot == count {
+				WorldSize::RANDOM
+			} else {
+				WorldSize::choice(w.first_size + spot)
+			};
 			sound(cx, SOUND_SIZE);
 		} else if spot < S::SPOT_LANDMASS {
 			WorldSetup::world_setup_mut(cx, id).barbarian_activity = spot - S::SPOT_BARBARIANS;
@@ -1187,14 +1238,17 @@ fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowI
 			let result = WorldSetup::show(cx, screen, u8::from(mode == 0));
 			WorldSetup::destruct(cx, screen);
 			if result == -1 {
+				if cx.gs.new_game.world_size > WorldSize::RANDOM {
+					cx.gs.new_game.world_size = WorldSize::LEGACY_COUNT - 1;
+				}
 				return true;
 			}
 		} else {
 			let settings = cx.gs.new_game.clone();
-			let size = if settings.world_size == 5 {
-				(cx.es.rand.rand() as i32 % 5).clamp(0, 4)
+			let size = if mode == 3 && cx.gs.scenario.size_choices() > WorldSize::LEGACY_COUNT {
+				cx.gs.scenario.map.world.world_size
 			} else {
-				settings.world_size.clamp(0, 4)
+				selected_size(cx, settings.world_size)
 			};
 			let world = &mut cx.gs.scenario.map.world;
 			world.aridity = settings.aridity.clamp(0, 3);

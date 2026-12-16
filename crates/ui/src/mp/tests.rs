@@ -724,6 +724,65 @@ fn mp_screens_match_expected() {
 }
 
 #[test]
+fn multiplayer_world_size_picker_tracks_scenario() {
+	use crate::mp_setup_screen::NetSetupComboBox;
+	use civ3_game::biq::world_size::WorldSize;
+	use civ3_game::scenario::Scenario;
+
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let install = std::fs::canonicalize(install).unwrap();
+	with_save(&install, "hotseat_ai_meeting.SAV", |cx, conquests| {
+		crate::mp::mp_setup_session::mp_session_static_initialize(cx);
+		civ3_engine::startup::engine_load_jgl(cx.es, Some(b"jgl.dll")).unwrap();
+		JglSystem::init_font_system(&mut cx.es.jgl_state);
+		cx.ui.font_table = test_fonts(cx, conquests);
+		cx.es.default_font = cx.ui.font_table.get(14, 0);
+		let id = cx.ui.net_setup_window.id;
+		let slot =
+			crate::mp::session(cx, id).settings[NetSetupComboBox::WORLD_SIZE as usize].picker;
+		let drop = cx.ui.windows.pickers[slot].picker.list_box.id;
+		let choices = |cx: &UiCx<'_>| {
+			let mut ids = Vec::new();
+			let list = &cx
+				.ui
+				.windows
+				.part::<crate::list_box::ListBoxBase>(drop)
+				.rows
+				.list;
+			let mut row = list.first;
+			for _ in 0..list.count {
+				let node = row.unwrap();
+				ids.push(cx.es.name_nodes[node].id);
+				row = cx.es.name_nodes[node].next;
+			}
+			ids
+		};
+		let file = include_bytes!("../../../../scenarios/Giant World.biq");
+		std::fs::write(conquests.join("Giant World.biq"), file).unwrap();
+		assert_eq!(
+			Scenario::load_scenario(&mut cx.rules(), b"Giant World.biq", &[!0; 5]),
+			0
+		);
+		cx.ui.net.mp_setup.world_size = WorldSize::RANDOM;
+		NetSetupWindow::refresh_world_sizes(cx, id);
+		assert_eq!(choices(cx), [0, 1, 2, 3, 4, 6, 5]);
+		assert_eq!(cx.ui.windows.pickers[slot].picker.selected_id, 5);
+		cx.ui.net.mp_setup.world_size = WorldSize::choice(5);
+		NetSetupWindow::refresh_world_sizes(cx, id);
+		assert_eq!(cx.ui.windows.pickers[slot].picker.selected_id, 6);
+		assert_eq!(
+			Scenario::load_scenario(&mut cx.rules(), b"conquests.biq", &[!0; 5]),
+			0
+		);
+		NetSetupWindow::refresh_world_sizes(cx, id);
+		assert_eq!(choices(cx), [0, 1, 2, 3, 4, 5]);
+		assert_eq!(cx.ui.net.mp_setup.world_size, WorldSize::RANDOM);
+	});
+}
+
+#[test]
 fn multiplayer_random_survives_expanded_roster() {
 	use civ3_game::net::multiplayer::LayerState;
 	use civ3_game::scenario::Scenario;

@@ -292,6 +292,70 @@ fn scenario_load_and_write_match_expected() {
 	);
 }
 
+#[test]
+fn giant_world_saves_use_conquests_sizes() {
+	use crate::interface::Interface;
+	use crate::testing::load::Session;
+	use crate::testing::rules::TempOverlay;
+
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let scratch = TempOverlay::new("world-sizes");
+	let overlay = scratch.path();
+	let _files = files(&std::fs::canonicalize(install).unwrap(), Some(overlay));
+	for (index, name, side, count) in [(4, "Huge", 160, 12800), (5, "Giant", 362, 65522)] {
+		let mut s = Session::start();
+		let path = overlay.join("Conquests/Giant World.biq");
+		std::fs::write(
+			&path,
+			include_bytes!("../../../../scenarios/Giant World.biq"),
+		)
+		.unwrap();
+		assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
+		let stock = s.gs.scenario.world_sizes.clone().unwrap();
+		assert_eq!(
+			Scenario::load_custom(&mut s.cx(), Some(b"Giant World.biq"), None, &[!0; 5], 0),
+			0
+		);
+		let rules = &s.gs.scenario;
+		assert_eq!((rules.version.major, rules.version.minor), (13, 1));
+		assert_eq!(rules.size_choices(), 6);
+		assert!(rules.world_sizes.as_ref().unwrap().starts_with(&stock));
+		assert!(s.gs.expanded_civs.is_none());
+		assert!(s.ui.errors.is_empty());
+		s.ui.set_screen_player(1);
+		s.gs.scenario.map.world.world_size = index;
+		s.gs.new_game.seed = 1205;
+		s.gs.new_game.factions = [0; 31];
+		for i in 0..16 {
+			s.gs.new_game.factions[i] = (i + 1) as i32;
+		}
+		assert_eq!(crate::new_game::config_game(&mut s.cx(), 2), 0);
+		let check = |s: &Session| {
+			let rules = &s.gs.scenario;
+			assert_eq!((rules.version.major, rules.version.minor), (12, 8));
+			assert_eq!(rules.world_size_count, 5);
+			let map = &rules.map;
+			assert_eq!((map.width, map.height, map.tile_count), (side, side, count));
+			assert_eq!(map.world.world_size, 4);
+			assert_eq!(
+				rules.world_sizes.as_ref().unwrap()[4].name.view(),
+				name.as_bytes()
+			);
+		};
+		check(&s);
+		assert!(s.save(b"World.SAV") > 0);
+		let save = std::fs::read(overlay.join("Conquests/World.SAV")).unwrap();
+		assert_eq!(&save[..6], b"CIV3\0\x1a");
+		std::fs::remove_file(path).unwrap();
+		assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
+		assert_eq!(s.load(b"World.SAV"), crate::save::load::LOADED);
+		check(&s);
+		assert!(s.ui.errors.is_empty());
+	}
+}
+
 const AUSTRIA: &[u8] = include_bytes!("../../../../scenarios/Austria.biq");
 
 #[test]

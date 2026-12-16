@@ -258,6 +258,8 @@ impl Scenario {
 		put(f, 1);
 		(s.version.major, s.version.minor) = if wanted(0, 0x800) && gs.expanded_civs.is_some() {
 			expanded::BIQ_VERSION
+		} else if wanted(0, 0x8000) && s.size_choices() > WorldSize::LEGACY_COUNT {
+			WorldSize::BIQ_VERSION
 		} else {
 			(12, 8)
 		};

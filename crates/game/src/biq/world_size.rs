@@ -1,4 +1,4 @@
-//! The scenario's WSIZ records, the world sizes from Tiny to Huge: their
+//! The scenario's WSIZ records, world size presets: their
 //! reader (reader.rs) and write (writer.rs).
 
 use civ3_base::crt::CrtFile;
@@ -6,6 +6,7 @@ use civ3_base::{Fields, FixedString, fourcc};
 
 use crate::biq::reader::RecordReader;
 use crate::biq::writer::RecordWriter;
+use crate::scenario::Scenario;
 
 #[derive(Fields, Clone, Default, PartialEq)]
 pub struct WorldSize {
@@ -32,8 +33,32 @@ pub struct WorldSize {
 impl WorldSize {
 	pub const TAG: u32 = fourcc(b"WSIZ");
 
-	/// The count the loader expects, which it only reports an error for.
-	pub const EXPECTED_COUNT: i32 = 5;
+	pub const LEGACY_COUNT: i32 = 5;
+	pub const BIQ_VERSION: (u32, u32) = (13, 1);
+
+	pub fn new() -> Self {
+		Self {
+			optimal_cities: 16,
+			tech_rate: 1000,
+			height: 100,
+			civ_distance: 1,
+			civ_count: 8,
+			width: 100,
+			..Self::default()
+		}
+	}
+
+	// Preferences and multiplayer choices reserve 5 for Random. Map and
+	// rules records always use the dense WSIZ index instead.
+	pub const RANDOM: i32 = Self::LEGACY_COUNT;
+
+	pub fn choice(index: i32) -> i32 {
+		index + i32::from(index >= Self::RANDOM)
+	}
+
+	pub fn index(choice: i32) -> Option<i32> {
+		(choice != Self::RANDOM).then(|| choice - i32::from(choice > Self::RANDOM))
+	}
 
 	/// The cities and the tech rate as one group, the reserved bytes and the
 	/// name alone, then the map's numbers as one group.
@@ -64,6 +89,37 @@ impl WorldSize {
 		w.one_field(&self.civ_count);
 		w.one_field(&self.width);
 		w.finish();
+	}
+}
+
+impl Scenario {
+	pub fn size_choices(&self) -> i32 {
+		if self.version.major == 13 {
+			self.world_size_count
+		} else {
+			WorldSize::LEGACY_COUNT
+		}
+	}
+
+	/// Only the active preset affects a running game. Fit it into the
+	/// original five slots before the first save so WRLD and the embedded
+	/// rules agree even in a reader that only understands Conquests.
+	pub fn keep_played_size(&mut self) {
+		let count = WorldSize::LEGACY_COUNT;
+		if self.size_choices() <= count {
+			return;
+		}
+		let index = &mut self.map.world.world_size;
+		let sizes = self.world_sizes.as_mut().unwrap();
+		if *index >= count {
+			sizes.swap((count - 1) as usize, *index as usize);
+			*index = count - 1;
+		}
+		sizes.truncate(count as usize);
+		self.world_size_count = count;
+		if (self.version.major, self.version.minor) == WorldSize::BIQ_VERSION {
+			(self.version.major, self.version.minor) = (12, 8);
+		}
 	}
 }
 

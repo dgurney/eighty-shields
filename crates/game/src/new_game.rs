@@ -13,6 +13,7 @@ use civ3_core::timer::milliseconds;
 
 use crate::audio_policy::load_music;
 use crate::biq::civilization::GameRace;
+use crate::biq::world_size::WorldSize;
 use crate::game::{Game, NewGame};
 use crate::game_start::setup_game;
 use crate::map::Civ3World;
@@ -378,7 +379,13 @@ pub fn config_game(cx: &mut Cx<'_>, mode: i32) -> i32 {
 		ng.final_ocean_coverage = w.final_ocean_coverage;
 		ng.final_temperature = w.final_temperature;
 		ng.final_age = w.final_age;
-		ng.final_world_size = w.world_size;
+		// The ordinary game reuses both preferences. An extra
+		// scenario choice occupies Huge's slot once play starts.
+		let last = WorldSize::LEGACY_COUNT - 1;
+		ng.final_world_size = w.world_size.min(last);
+		if ng.world_size > WorldSize::RANDOM {
+			ng.world_size = last;
+		}
 	} else {
 		// The scenario's start locations, of player 0 on, any for the
 		// random civilization.

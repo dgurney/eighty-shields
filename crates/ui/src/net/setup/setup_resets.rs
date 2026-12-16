@@ -4,6 +4,7 @@
 use civ3_base::literals::source::{
 	STR_CONQUESTS_BIQ, VERSION_LETTER, VERSION_MAJOR, VERSION_MINOR,
 };
+use civ3_game::biq::world_size::WorldSize;
 use civ3_game::net::mp_player;
 
 use crate::mp_setup_screen::NetSetupWindow;
@@ -55,7 +56,7 @@ pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 		s.ocean_coverage = world.final_ocean_coverage;
 		s.temperature = world.final_temperature;
 		s.age = world.final_age;
-		s.world_size = world.world_size;
+		s.world_size = WorldSize::choice(world.world_size);
 		s.seed = civ3_core::timer::milliseconds();
 		s.difficulty = 2;
 	}
