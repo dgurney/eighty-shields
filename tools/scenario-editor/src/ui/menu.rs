@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(target_os = "macos")]
+pub(crate) mod macos;
 
 const MENU_WIDTH: f32 = 306.;
 const MENU_ROW: f32 = 30.;
@@ -265,6 +267,29 @@ fn bar_items(menu: Menu) -> &'static [(&'static str, &'static str, Action)] {
 	}
 }
 
+fn menu_separator(menu: Menu, action: Action) -> bool {
+	match menu {
+		Menu::Bar(0) => matches!(action, Action::Save | Action::Close),
+		Menu::Bar(1) => matches!(
+			action,
+			Action::Tool(ToolCommand::Cut | ToolCommand::CutStack | ToolCommand::SelectAll)
+		),
+		Menu::Bar(2) => matches!(
+			action,
+			Action::Toggle(GRID) | Action::Sidebar | Action::Options
+		),
+		Menu::Bar(3) => matches!(
+			action,
+			Action::Settings(Topic::Map(Task::Generate))
+				| Action::OpenSubmenu(Submenu::Redistribute)
+				| Action::Prev
+		),
+		Menu::Bar(4) => matches!(action, Action::Change(Change::CustomizePlayers)),
+		Menu::Bar(5) => matches!(action, Action::Change(Change::ClearRules)),
+		_ => matches!(action, Action::ClearRecent | Action::Toggle(FAST)),
+	}
+}
+
 impl Submenu {
 	pub(crate) fn parent(self) -> Menu {
 		match self {
@@ -474,6 +499,66 @@ impl Editor {
 			self.show_menu(target, row, cx);
 		}
 	}
+	fn separate(&self, menu: Menu, action: Action) -> bool {
+		match menu {
+			Menu::Context(_) => match action {
+				Action::Tool(ToolCommand::ChooseUnit) | Action::Locate => true,
+				Action::Tool(ToolCommand::Copy) => self.tools.region.is_empty(),
+				Action::Tool(ToolCommand::Edit(o)) => {
+					!self.tools.region.is_empty() && self.selected_object() == Some(o)
+				}
+				Action::Tool(ToolCommand::Tile) => {
+					!self.tools.region.is_empty() && self.selected_object().is_none()
+				}
+				_ => false,
+			},
+			_ => menu_separator(menu, action),
+		}
+	}
+
+	fn checked(&self, action: Action) -> bool {
+		let prefs = self.preferences.options;
+		match action {
+			Action::Tool(ToolCommand::Select) => {
+				self.enabled(action) && self.tools.mode == Mode::Select
+			}
+			Action::Tool(ToolCommand::Paint(kind)) => {
+				matches!(self.tools.mode, Mode::Paint(b) if std::mem::discriminant(&b.kind) == std::mem::discriminant(&kind))
+			}
+			Action::Tool(ToolCommand::Place(kind, false)) => {
+				matches!(self.tools.mode, Mode::Place(p) if std::mem::discriminant(&p) == std::mem::discriminant(&kind))
+			}
+			Action::Toggle(bit) => prefs.layers & bit != 0,
+			Action::Toolbar => prefs.toolbar,
+			Action::Status => prefs.status,
+			Action::Sidebar => prefs.panel,
+			Action::Minimap => prefs.panel && prefs.minimap,
+			Action::Colors(colors) => self.camera.colors == colors,
+			Action::Zoom(percent) => self.camera.zoom == percent as f32 / 100.,
+			Action::Overview(mode) => self.view.as_ref().is_some_and(|v| v.overview == mode),
+			Action::OwnerFilter => self
+				.view
+				.as_ref()
+				.is_some_and(|v| matches!(v.overview, Overview::Owner(_))),
+			Action::Compress => self
+				.view
+				.as_ref()
+				.is_some_and(|v| v.document.data().compressed),
+			Action::Change(Change::CustomizePlayers) => self
+				.view
+				.as_ref()
+				.is_some_and(|v| v.document.data().has(b"LEAD")),
+			Action::Change(Change::ExpandRoster) => self
+				.view
+				.as_ref()
+				.is_some_and(|v| v.document.data().has(b"XCIV")),
+			Action::Change(Change::CustomizeRules) => self
+				.view
+				.as_ref()
+				.is_some_and(|v| !transfer::inherited(v.document.data())),
+			_ => false,
+		}
+	}
 	pub(super) fn menu(
 		&self,
 		menu: Menu,
@@ -536,37 +621,7 @@ impl Editor {
 				)
 				.child(rule());
 		}
-		let separate = |action| match menu {
-			Menu::Bar(0) => matches!(action, Action::Save | Action::Close),
-			Menu::Bar(1) => matches!(
-				action,
-				Action::Tool(ToolCommand::Cut | ToolCommand::CutStack | ToolCommand::SelectAll)
-			),
-			Menu::Bar(2) => matches!(
-				action,
-				Action::Toggle(GRID) | Action::Sidebar | Action::Options
-			),
-			Menu::Bar(3) => matches!(
-				action,
-				Action::Settings(Topic::Map(Task::Generate))
-					| Action::OpenSubmenu(Submenu::Redistribute)
-					| Action::Prev
-			),
-			Menu::Bar(4) => matches!(action, Action::Change(Change::CustomizePlayers)),
-			Menu::Bar(5) => matches!(action, Action::Change(Change::ClearRules)),
-			Menu::Context(_) => match action {
-				Action::Tool(ToolCommand::ChooseUnit) | Action::Locate => true,
-				Action::Tool(ToolCommand::Copy) => self.tools.region.is_empty(),
-				Action::Tool(ToolCommand::Edit(o)) => {
-					!self.tools.region.is_empty() && self.selected_object() == Some(o)
-				}
-				Action::Tool(ToolCommand::Tile) => {
-					!self.tools.region.is_empty() && self.selected_object().is_none()
-				}
-				_ => false,
-			},
-			_ => matches!(action, Action::ClearRecent | Action::Toggle(FAST)),
-		};
+		let separate = |action| self.separate(menu, action);
 		let separators = items.iter().filter(|item| separate(item.2)).count() as f32 * 7.;
 		let row_height = ((room - separators) / items.len() as f32)
 			.floor()
@@ -590,45 +645,7 @@ impl Editor {
 			} else {
 				DISABLED
 			};
-			let prefs = self.preferences.options;
-			let checked = match action {
-				Action::Tool(ToolCommand::Select) => enabled && self.tools.mode == Mode::Select,
-				Action::Tool(ToolCommand::Paint(kind)) => {
-					matches!(self.tools.mode, Mode::Paint(b) if std::mem::discriminant(&b.kind) == std::mem::discriminant(&kind))
-				}
-				Action::Tool(ToolCommand::Place(kind, false)) => {
-					matches!(self.tools.mode, Mode::Place(p) if std::mem::discriminant(&p) == std::mem::discriminant(&kind))
-				}
-				Action::Toggle(bit) => prefs.layers & bit != 0,
-				Action::Toolbar => prefs.toolbar,
-				Action::Status => prefs.status,
-				Action::Sidebar => prefs.panel,
-				Action::Minimap => prefs.panel && prefs.minimap,
-				Action::Colors(colors) => self.camera.colors == colors,
-				Action::Zoom(percent) => self.camera.zoom == percent as f32 / 100.,
-				Action::Overview(mode) => self.view.as_ref().is_some_and(|v| v.overview == mode),
-				Action::OwnerFilter => self
-					.view
-					.as_ref()
-					.is_some_and(|v| matches!(v.overview, Overview::Owner(_))),
-				Action::Compress => self
-					.view
-					.as_ref()
-					.is_some_and(|v| v.document.data().compressed),
-				Action::Change(Change::CustomizePlayers) => self
-					.view
-					.as_ref()
-					.is_some_and(|v| v.document.data().has(b"LEAD")),
-				Action::Change(Change::ExpandRoster) => self
-					.view
-					.as_ref()
-					.is_some_and(|v| v.document.data().has(b"XCIV")),
-				Action::Change(Change::CustomizeRules) => self
-					.view
-					.as_ref()
-					.is_some_and(|v| !transfer::inherited(v.document.data())),
-				_ => false,
-			};
+			let checked = self.checked(action);
 			let label = self.menu_label(menu, label, action);
 			let key = if matches!(action, Action::Tool(ToolCommand::Clear))
 				&& (!self.tools.region.is_empty() || self.selected_object().is_none())

@@ -365,7 +365,7 @@ impl Editor {
 		true
 	}
 	// Platform input callbacks can arrive after focus has moved, before the next paint.
-	fn text_focused(&self) -> bool {
+	pub(crate) fn text_focused(&self) -> bool {
 		self.inputs.active.has_buffer()
 			&& match self.popup {
 				Some(super::Popup::Book) => {

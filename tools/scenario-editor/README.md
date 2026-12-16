@@ -12,3 +12,24 @@ workspace.
 ```
 
 This editor works but is still very much a work in progress with rough edges.
+
+## macOS app
+
+Run `tools/bundle-editor-macos.sh` from the repository root to build
+`target/scenario-editor/release/Scenario Editor.app`. You can move the app
+to Applications and open it from Finder. Keep it private because it contains
+a copy of your game files.
+
+The script uses `CIV3_DIR` or `game_gog/`, bundles SDL3 and the Austria
+scenario, and signs the app ad hoc. Set `CODESIGN_IDENTITY` to sign with a
+specific identity. To package an existing build, pass the executable, then
+optionally the installation directory and output path.
+
+```sh
+tools/bundle-editor-macos.sh target/scenario-editor/release/scenario-editor game_gog 'target/Scenario Editor.app'
+```
+
+Use **File → Installed scenarios** to browse the bundled scenarios.
+Saving an edited scenario from the app prompts for a copy outside the
+bundle so the original and the app signature stay intact. At launch,
+`CIV3_DIR` overrides the bundled installation.

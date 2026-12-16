@@ -52,7 +52,7 @@ use ui::tools::{Command as ToolCommand, Mode, Pane, Selection, Tools};
 use ui::*;
 use world::{ScenarioView, World};
 
-const TOP: f32 = 90.;
+const TOP: f32 = MENU_HEIGHT + 50.;
 const FOOT: f32 = 28.;
 const PANEL: f32 = 294.;
 const ZOOMS: [f32; 20] = [
@@ -176,6 +176,8 @@ enum Intent {
 	Quit,
 }
 struct Editor {
+	#[cfg(target_os = "macos")]
+	native_menu: menu::macos::MenuBar,
 	home_focus: Option<usize>,
 	clipboard: Option<paint::MapClip>,
 	guide: Option<ui::help::Guide>,
@@ -208,6 +210,34 @@ struct Editor {
 	error: String,
 	error_scroll: gpui::ScrollHandle,
 }
+#[cfg(target_os = "macos")]
+fn bundle_for_executable(exe: &Path) -> Option<&Path> {
+	let macos = exe.parent()?;
+	let contents = macos.parent()?;
+	let app = contents.parent()?;
+	(macos.ends_with("MacOS") && contents.ends_with("Contents") && app.extension()? == "app")
+		.then_some(app)
+}
+
+fn app_bundle() -> Option<&'static Path> {
+	#[cfg(target_os = "macos")]
+	{
+		static BUNDLE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+		BUNDLE
+			.get_or_init(|| {
+				let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+				bundle_for_executable(&exe).map(Path::to_owned)
+			})
+			.as_deref()
+	}
+	#[cfg(not(target_os = "macos"))]
+	None
+}
+
+fn inside_bundle(path: &Path) -> bool {
+	app_bundle().is_some_and(|app| path.starts_with(app))
+}
+
 fn installed_folder(root: &Path) -> PathBuf {
 	[
 		"Conquests/Scenarios",
@@ -283,6 +313,8 @@ impl Editor {
 				.unwrap_or(true)
 		});
 		let mut this = Self {
+			#[cfg(target_os = "macos")]
+			native_menu: menu::macos::MenuBar::install(window, cx),
 			home_focus: None,
 			clipboard: None,
 			guide: None,
@@ -565,7 +597,7 @@ impl Editor {
 	}
 	fn needs_destination(&self) -> bool {
 		let doc = &self.view.as_ref().unwrap().document;
-		doc.untitled() || doc.format_changed()
+		doc.untitled() || doc.format_changed() || inside_bundle(doc.path())
 	}
 	fn file_command(&mut self, action: Action, cx: &mut Context<Self>) {
 		let mut dialog = self.file_dialog.clone();
@@ -577,7 +609,7 @@ impl Editor {
 				self.save_to(path.to_owned(), cx);
 				return;
 			}
-			let folder = if !path.is_absolute() {
+			let folder = if !path.is_absolute() || inside_bundle(path) {
 				dirs::document_dir()
 					.filter(|dir| dir.is_dir())
 					.or_else(dirs::home_dir)
@@ -872,10 +904,30 @@ impl Editor {
 			_ => {}
 		}
 	}
+	fn close_current(&mut self, cx: &mut Context<Self>) {
+		if let Some(dialog) = self.popup
+			&& !matches!(dialog, Popup::Menu(..))
+		{
+			match dialog {
+				Popup::Book if self.book.as_ref().unwrap().nested() => {
+					self.act(Action::Book(Command::Back), cx)
+				}
+				Popup::Book | Popup::Properties(_) => self.request_close(Intent::CloseDialog, cx),
+				Popup::Import => self.act(self.import.as_ref().unwrap().close_action(), cx),
+				_ => self.act(Action::Dismiss, cx),
+			}
+		} else {
+			self.act(Action::Close, cx);
+		}
+	}
 	fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
 		let key = e.keystroke.key.as_str();
 		let mods = e.keystroke.modifiers;
 		if self.popup == Some(Popup::Picking) || e.prefer_character_input {
+			return;
+		}
+		// macOS can pass the menu focus shortcut through when it is disabled in System Settings.
+		if cfg!(target_os = "macos") && mods.control && key == "f2" {
 			return;
 		}
 		if key == "f1" && !mods.modified() {
@@ -897,21 +949,8 @@ impl Editor {
 			self.request_close(Intent::Quit, cx);
 			return;
 		}
-		if ctrl
-			&& !mods.alt
-			&& !mods.shift
-			&& key == "w"
-			&& let Some(dialog) = self.popup
-			&& !matches!(dialog, Popup::Menu(..))
-		{
-			match dialog {
-				Popup::Book if self.book.as_ref().unwrap().nested() => {
-					self.act(Action::Book(Command::Back), cx)
-				}
-				Popup::Book | Popup::Properties(_) => self.request_close(Intent::CloseDialog, cx),
-				Popup::Import => self.act(self.import.as_ref().unwrap().close_action(), cx),
-				_ => self.act(Action::Dismiss, cx),
-			}
+		if ctrl && !mods.alt && !mods.shift && key == "w" {
+			self.close_current(cx);
 			return;
 		}
 		if self.inputs.menu.is_some() {
@@ -1027,7 +1066,6 @@ impl Editor {
 				"i" => Action::Import,
 				"n" => Action::New,
 				"r" => Action::Settings(Topic::Rule(b"RULE")),
-				"w" => Action::Close,
 				"s" if mods.shift => Action::SaveAs,
 				"s" => Action::Save,
 				"z" if mods.shift => Action::Redo,
@@ -1047,7 +1085,7 @@ impl Editor {
 			}
 			return;
 		}
-		if key == "f10" && !mods.alt {
+		if !cfg!(target_os = "macos") && key == "f10" && !mods.alt {
 			self.toggle_menu_bar(cx);
 			return;
 		}
@@ -1079,9 +1117,10 @@ impl Editor {
 				self.act(Action::Settings(Topic::Scenario), cx);
 				return;
 			}
-			if let Some(i) = MENUS
-				.iter()
-				.position(|(name, _)| name[..1].eq_ignore_ascii_case(key))
+			if !cfg!(target_os = "macos")
+				&& let Some(i) = MENUS
+					.iter()
+					.position(|(name, _)| name[..1].eq_ignore_ascii_case(key))
 			{
 				self.open_menu(Menu::Bar(i), cx);
 			}
@@ -1191,12 +1230,15 @@ fn main() -> anyhow::Result<()> {
 	let path = std::env::args_os().nth(1).map(PathBuf::from);
 	let root = std::env::var_os("CIV3_DIR")
 		.map(PathBuf::from)
+		.or_else(|| app_bundle().map(|app| app.join("Contents/Resources/game")))
 		.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game_gog"))
 		.canonicalize()?;
 	anyhow::ensure!(
 		root.join("Conquests").is_dir(),
 		"Set CIV3_DIR to the Civilization III Complete installation folder"
 	);
+	#[cfg(target_os = "macos")]
+	menu::macos::set_application_name();
 	gpui_platform::application().run(move |cx: &mut App| {
 		watch_accent(cx);
 		let mut sz = size(px(1480.), px(946.));

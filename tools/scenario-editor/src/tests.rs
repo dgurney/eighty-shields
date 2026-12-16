@@ -11,6 +11,23 @@ use civ3_game::{
 };
 use civ3_io::vfs;
 use std::{fs, path::Path};
+
+#[test]
+#[cfg(target_os = "macos")]
+fn editor_finds_a_renamed_bundle_but_skips_cargo_builds() {
+	let app = Path::new("/Applications/Map Tools/Custom Editor.app");
+	assert_eq!(
+		crate::bundle_for_executable(&app.join("Contents/MacOS/scenario-editor")),
+		Some(app)
+	);
+	assert_eq!(
+		crate::bundle_for_executable(Path::new(
+			"/repo/target/scenario-editor/release/scenario-editor"
+		)),
+		None
+	);
+}
+
 impl Document {
 	fn save(&mut self, path: &Path) -> anyhow::Result<()> {
 		self.save_to(self.destination(path)?)

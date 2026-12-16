@@ -134,6 +134,7 @@ Saves, settings, and screenshots go in a separate data folder.
 |---|---|---|---|
 | Linux | `tools/install-linux.sh` | `~/.local/bin/eighty-shields` and a desktop entry | `~/.local/share/EightyShields` |
 | macOS | `tools/bundle-macos.sh` | `target/release-lto/EightyShields.app` | `~/Library/Application Support/EightyShields` |
+| macOS [scenario editor](tools/scenario-editor/README.md#macos-app) | `tools/bundle-editor-macos.sh` | `target/scenario-editor/release/Scenario Editor.app` | `~/Library/Application Support/eighty-shields` |
 | [iPad](#ipad) | `./deploy-ios.sh` | App on the connected device | The app's Documents folder in Files |
 | [Browser](#web-browser) | `tools/bundle-web.py` | `target/web/` | IndexedDB for the site |
 

@@ -8,6 +8,10 @@ only with `--include-ignored`.
 (
   export CIV3_DIR="${CIV3_DIR:-$PWD/game_gog}"
   export CARGO_TARGET_DIR="$PWD/target/scenario-editor"
+  # Match the canonical paths the editor uses for in-place saves on macOS.
+  if [ "$(uname)" = Darwin ]; then
+    export TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+  fi
   manifest=tools/scenario-editor/Cargo.toml
   cargo fmt --manifest-path "$manifest" --check &&
   cargo clippy --release --locked --manifest-path "$manifest" --all-targets -- -D warnings &&
@@ -69,7 +73,9 @@ redoing, saving, closing, and reopening. Make another edit after reopening.
 | Scenario | Edit title, description, search folders, game options, calendar, timers, victory types, scoring, permanent wars, alliance members, plague, and volcanoes. |
 | Players | Resize the slot list. Exercise human and computer players, Random, Unassigned, named civilizations, embassies, colors, governments, leader overrides, future era, free advances, and starting armies. |
 | Views | Pan, zoom, fit, change zoom quality, switch colors, layers, yields, grid coordinates, toolbar, status, and sidebar. Change minimap modes, highlight an owner, restore defaults, and restart to check preferences. |
-| Desktop | Press and release Alt alone and check that menus stay closed. Open File with Alt+F and hover across menus. Use F10 and arrows, Enter, Escape, Tab in both directions, and Shift+F10. Right-click sprites, labels, counts, and inspector entries. Test text selection, clipboard, search, scroll, resize, context help, and closing with unapplied changes. |
+| Windows and Linux | Press and release Alt alone and check that menus stay closed. Open File with Alt+F and hover across menus. Use F10 and arrows, Enter, and Escape. |
+| macOS | Check the system menu bar with the mouse and Control-F2 (Fn-Control-F2 on some keyboards). Open File, move to Edit, use the arrows, Return, and Escape. Check Open Recent, the Grid checkmark, and Save and Undo availability after an edit. Test Command-W and Command-Q with unapplied changes. Check that Edit commands affect a focused text field and that map shortcuts leave dialogs alone. |
+| Desktop | Use Tab in both directions and Shift+F10. Right-click sprites, labels, counts, and inspector entries. Test text selection, clipboard, search, scroll, resize, context help, and closing with unapplied changes. |
 
 ### Rules
 

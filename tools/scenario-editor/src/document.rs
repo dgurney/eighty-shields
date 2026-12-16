@@ -196,6 +196,11 @@ impl Document {
 			"The location of this scenario changed on disk. Save a copy under another name."
 		);
 		ensure!(is_biq(&path), "Choose a .biq destination.");
+		// Changing a bundled scenario would invalidate the application's signature.
+		ensure!(
+			!crate::inside_bundle(&path),
+			"Save a copy outside the Scenario Editor app."
+		);
 		Ok(path)
 	}
 	pub fn save_to(&mut self, path: PathBuf) -> Result<()> {

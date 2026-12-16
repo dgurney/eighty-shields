@@ -40,6 +40,8 @@ impl Options {
 		}
 	}
 }
+pub const RECENT_LIMIT: usize = 12;
+
 #[derive(Default)]
 pub struct Preferences {
 	pub recent: Vec<PathBuf>,
@@ -69,7 +71,7 @@ impl Preferences {
 			};
 			let on = value == "true";
 			match name {
-				"recent" if prefs.recent.len() < 12 => prefs.recent.push(value.into()),
+				"recent" if prefs.recent.len() < RECENT_LIMIT => prefs.recent.push(value.into()),
 				"random_grass" => o.random_grass = on,
 				"compress" => o.compress_new = on,
 				"toolbar" => o.toolbar = on,
@@ -85,7 +87,7 @@ impl Preferences {
 	pub fn remember(&mut self, path: PathBuf) {
 		self.recent.retain(|p| p != &path);
 		self.recent.insert(0, path);
-		self.recent.truncate(12);
+		self.recent.truncate(RECENT_LIMIT);
 		if let Err(error) = self.save() {
 			eprintln!("Could not save scenario editor preferences: {error}");
 		}

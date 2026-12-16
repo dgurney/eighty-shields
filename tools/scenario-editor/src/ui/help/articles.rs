@@ -45,7 +45,7 @@ pub(super) const ARTICLES: &[Article] = &[
 			),
 			(
 				"Compression",
-				"File → Compress on save changes the current scenario. View → Options sets the default for new files.",
+				"File → Compress on save changes the current scenario. To set the default for new files, press Ctrl+, and choose Compress new scenarios.",
 			),
 			(
 				"Undo and redo",
@@ -494,7 +494,7 @@ pub(super) const ARTICLES: &[Article] = &[
 			),
 			(
 				"Set defaults",
-				"Use View to show the toolbar or status bar. Ctrl+, opens Options for bonus grassland, compression, and fast zoom. Choose Restore defaults, then OK to reset view preferences.",
+				"Use View to show the toolbar or status bar. Press Ctrl+, to change the defaults for bonus grassland, compression, and fast zoom. Choose Restore defaults, then OK to reset view preferences.",
 			),
 		],
 	},
@@ -504,7 +504,11 @@ pub(super) const ARTICLES: &[Article] = &[
 		steps: &[
 			(
 				"Menus",
-				"F10 opens the menu bar. Alt+F opens File, and the other menus use their first letter too. Use arrows to navigate or type the first letter of an item. Right opens a submenu. Left or Escape returns to its parent. Enter activates the highlighted item.",
+				if cfg!(target_os = "macos") {
+					"Press Control-F2 or Fn-Control-F2 to focus the menu bar. Use the arrow keys to navigate, Return to choose an item, and Escape to dismiss the menu. Settings is in the Scenario Editor menu."
+				} else {
+					"F10 opens the menu bar. Alt+F opens File, and the other menus use their first letter too. Use arrows to navigate or type the first letter of an item. Right opens a submenu. Left or Escape returns to its parent. Enter activates the highlighted item."
+				},
 			),
 			(
 				"Map",

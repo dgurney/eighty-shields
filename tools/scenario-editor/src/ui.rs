@@ -8,7 +8,7 @@ use find::rank;
 pub(crate) mod help;
 mod home;
 pub(crate) mod import;
-mod menu;
+pub(crate) mod menu;
 mod options;
 mod properties;
 pub(crate) mod scrollbar;
@@ -29,7 +29,7 @@ const LINE: u32 = 0x333e48;
 const BUTTON: u32 = 0x293540;
 const OVER: u32 = 0x354351;
 const ACTIVE: u32 = 0x303e4d;
-pub(super) const MENU_HEIGHT: f32 = 40.;
+pub(super) const MENU_HEIGHT: f32 = if cfg!(target_os = "macos") { 0. } else { 40. };
 const MENU_LEFT: f32 = 7.;
 pub(super) const MENUS: [(&str, f32); 7] = [
 	("File", 44.),
@@ -367,7 +367,22 @@ impl Editor {
 			_ => None,
 		}
 	}
-	fn top(&self, client: bool, cx: &mut Context<Self>) -> Div {
+	fn roster_button(&self, row: Div, cx: &Context<Self>) -> Div {
+		if self
+			.view
+			.as_ref()
+			.is_some_and(|v| roster::needs_expansion(v.document.data()))
+		{
+			row.child(
+				button(cx, "expand-roster", Action::Change(Change::ExpandRoster))
+					.text_color(rgb(accent(cx)))
+					.child("Expand roster…"),
+			)
+		} else {
+			row
+		}
+	}
+	fn menu_bar(&self, client: bool, cx: &mut Context<Self>) -> Div {
 		let mut menu = row()
 			.pl(px(MENU_LEFT))
 			.pr(px(if client { 4. } else { 16. }))
@@ -421,17 +436,7 @@ impl Editor {
 			})
 		});
 		menu = menu.child(title_bar);
-		if self
-			.view
-			.as_ref()
-			.is_some_and(|v| roster::needs_expansion(v.document.data()))
-		{
-			menu = menu.child(
-				button(cx, "expand-roster", Action::Change(Change::ExpandRoster))
-					.text_color(rgb(accent(cx)))
-					.child("Expand roster…"),
-			);
-		}
+		menu = self.roster_button(menu, cx);
 		if self.dirty() {
 			menu = menu.child(muted("Unsaved changes").text_color(rgb(TEXT)));
 		} else if self
@@ -461,6 +466,9 @@ impl Editor {
 				);
 			}
 		}
+		menu
+	}
+	fn top(&self, client: bool, cx: &mut Context<Self>) -> Div {
 		let mut tools = row()
 			.flex_none()
 			.h(px(TOP - MENU_HEIGHT))
@@ -481,6 +489,10 @@ impl Editor {
 					.text_size(px(15.))
 					.child(title(m.document.path())),
 			);
+			#[cfg(target_os = "macos")]
+			{
+				tools = self.roster_button(tools, cx);
+			}
 			if m.world.is_some() {
 				let active = self.tools.mode != Mode::Select;
 				let label = self.tools.label(m);
@@ -537,10 +549,15 @@ impl Editor {
 					.child(self.command(cx, "panel", Action::Sidebar));
 			}
 		}
-		col().flex_none().child(menu).when(
-			self.preferences.options.toolbar && self.view.is_some(),
-			|b| b.child(tools),
-		)
+		col()
+			.flex_none()
+			.when(!cfg!(target_os = "macos"), |b| {
+				b.child(self.menu_bar(client, cx))
+			})
+			.when(
+				self.preferences.options.toolbar && self.view.is_some(),
+				|b| b.child(tools),
+			)
 	}
 	fn layers(&self, cx: &mut Context<Self>) -> Div {
 		let mut layers = col().flex_none().gap(px(2.)).px(px(10.)).py(px(8.)).child(
@@ -1068,6 +1085,7 @@ impl Editor {
 				.child(self.choice_buttons(&self.responses(p), cx));
 		}
 		let label = match p {
+			Popup::Options if cfg!(target_os = "macos") => "Settings",
 			Popup::Options => "Editor options",
 			Popup::Paint if self.tools.pending.as_ref().unwrap().paste => {
 				"Paste over existing map contents?"
@@ -1150,7 +1168,16 @@ impl Render for Editor {
 			.map(|view| {
 				let path = view.document.path();
 				let file = path.file_name().unwrap_or_default().to_string_lossy();
-				let marker = if view.document.dirty() { "*" } else { "" };
+				let marker = if view.document.dirty() {
+					"*"
+				} else if cfg!(target_os = "macos")
+					&& view.document.untitled()
+					&& path.is_absolute()
+				{
+					"Converted BIQ copy — "
+				} else {
+					""
+				};
 				format!("{marker}{file} — ")
 			})
 			.unwrap_or_default();
@@ -1193,6 +1220,14 @@ impl Render for Editor {
 			.text_size(px(13.))
 			.line_height(px(18.))
 			.child(self.top(client, cx));
+		#[cfg(target_os = "macos")]
+		{
+			self.native_menu.update(self);
+			root = root
+				.on_action(cx.listener(Self::native_command))
+				.on_action(|_: &menu::macos::Minimize, w, _| w.minimize_window())
+				.on_action(|_: &menu::macos::ZoomWindow, w, _| w.zoom_window());
+		}
 		if let Some(view) = &self.view
 			&& let Some(m) = &view.world
 		{

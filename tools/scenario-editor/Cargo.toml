@@ -25,6 +25,11 @@ rfd = "0.18"
 tempfile = "3"
 unicode-segmentation = "1"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSCell", "NSMenu", "NSMenuItem"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSProcessInfo", "NSString"] }
+
 [profile.release]
 opt-level = 2
 overflow-checks = false
