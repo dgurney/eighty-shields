@@ -29,24 +29,16 @@ fn read(path: &Path) -> Option<String> {
 /// Plays `script` with eightyshields.ini holding `initial` and optional
 /// hidden install folders (`CIV3R_OVERLAY_HIDE`), giving that file and the
 /// game's conquests.ini (empty where the game wrote none) after.
-fn play_with_hidden(
-	case: &Case,
-	initial: &str,
-	hide: Option<&str>,
-	script: &str,
-) -> (String, String) {
+fn play_with_hidden(case: &Case, initial: &str, hide: &[&str], script: &str) -> (String, String) {
 	let overlay = case.scratch().join("overlay");
 	std::fs::create_dir(&overlay).unwrap();
 	let settings = case.scratch().join("eightyshields.ini");
 	std::fs::write(&settings, initial).unwrap();
-	let mut command = case.command();
+	let mut command = case.command_hiding(hide);
 	command
 		.env("CIV3R_OVERLAY", &overlay)
 		.env("CIV3R_SETTINGS", &settings)
 		.env("CIV3R_SCRIPT", format!("{script};quit"));
-	if let Some(hide) = hide {
-		command.env("CIV3R_OVERLAY_HIDE", hide);
-	}
 	case.run_ok("remaster_settings", command);
 	let saved = read(&settings).unwrap_or_else(|| panic!("{} is gone", settings.display()));
 	let prefs = read(&overlay.join("Conquests/conquests.ini")).unwrap_or_default();
@@ -54,7 +46,7 @@ fn play_with_hidden(
 }
 
 fn play(case: &Case, initial: &str, script: &str) -> (String, String) {
-	play_with_hidden(case, initial, None, script)
+	play_with_hidden(case, initial, &[], script)
 }
 
 /// Every setting changed, then OK: Starting Science 70%, then Starting
@@ -154,7 +146,7 @@ fn menu_music_omits_missing_track() {
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=conquests\n",
-		Some("civ3PTW/Sounds/Menu"),
+		&["civ3PTW/Sounds/Menu"],
 		&script,
 	);
 	expect_in(&saved, "\nMenuMusic=civ3\n");
@@ -171,7 +163,7 @@ fn menu_music_hidden_when_only_one_track() {
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=ptw\n",
-		Some("civ3PTW/Sounds/Menu,Sounds/Menu"),
+		&["civ3PTW/Sounds/Menu", "Sounds/Menu"],
 		&script,
 	);
 	expect_in(&saved, "\nSkipIntro=1\n");

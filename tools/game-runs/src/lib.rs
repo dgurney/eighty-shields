@@ -131,10 +131,21 @@ impl Case {
 	}
 
 	/// The game, headless and deterministic, with its window offscreen and
-	/// no sound. It finds the install through the CIV3_DIR it inherits.
+	/// no sound. Only the test's own preferences should affect its script.
 	pub fn command(&self) -> Command {
+		self.command_hiding(&[])
+	}
+
+	/// Hide additional install paths while keeping the overlay's files visible.
+	pub fn command_hiding(&self, paths: &[&str]) -> Command {
+		// Quick Start inherits the last faction and turn preferences from the
+		// install unless the overlay supplies or hides conquests.ini.
+		let mut hidden = vec!["Conquests/conquests.ini"];
+		hidden.extend_from_slice(paths);
 		let mut command = Command::new(&self.game);
 		command
+			.env("CIV3R_OVERLAY_HIDE", hidden.join(","))
+			.env("CIV3R_SETTINGS", self.scratch().join("eightyshields.ini"))
 			.env("SDL_VIDEO_DRIVER", "offscreen")
 			.env("SDL_AUDIO_DRIVER", "dummy")
 			.env("CIV3R_HEADLESS", "1")
