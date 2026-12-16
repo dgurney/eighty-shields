@@ -82,7 +82,9 @@ static CONTROL: Mutex<Controller> = Mutex::new(Controller {
 
 enum Output {
 	None,
-	Text(String),
+	// Only MCP and the Unix control socket report text back, so a Windows
+	// build without MCP produces it but never reads it.
+	Text(#[cfg_attr(not(any(unix, feature = "mcp")), allow(dead_code))] String),
 	#[cfg(feature = "mcp")]
 	Png(Vec<u8>),
 }

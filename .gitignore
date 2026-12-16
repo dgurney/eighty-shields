@@ -6,11 +6,9 @@
 # trailing slash, which would match a directory but not a link
 /re
 # Build outputs, including generated (recompiled) game code, and cargo's own
-# target directories: the workspace's and the test tooling's
+# target directories, including those of tools with their own workspace
 /build*/
 /gen/
-/target/
-tools/tester/target/
-platform/target
+target/
 # An agent's own settings for this checkout (the shared ones are .claude/settings.json)
 .claude/settings.local.json
