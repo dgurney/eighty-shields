@@ -1366,6 +1366,11 @@ impl Interface for InterfaceState {
 		let cx = &mut UiCx::new(gs, es, self);
 		let gui = cx.ui.game_interface();
 		GameInterface::hide_interface(cx, gui, 1);
+		// A starting technology can reveal the next map before its minimap
+		// is ready. The redraw must not use the previous map's tile records.
+		let navigator = MiniMap::of_mut(cx.ui, gui);
+		navigator.tiles = None;
+		navigator.points = None;
 		let turn_window = cx.ui.turn_window();
 		let state = match jgl_surface_of(cx, crate::engine::form::SurfaceAt::Form(turn_window)) {
 			Some(jgl) => cx.es.jgl_state.surfaces[jgl].clear_colour(),

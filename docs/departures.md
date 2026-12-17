@@ -29,6 +29,10 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   same. Expanded saves begin with `CIVR` after decompression. The original
   game rejects both formats before it reads the expanded data. Ordinary
   rules and saves keep the original limit and file format.
+- **Minimap between games.** Leaving a game discards its minimap layout.
+  If a starting technology reveals the next world during setup, the
+  redraw waits for the new layout. This prevents a larger map from
+  indexing past the previous map's tile records.
 - **Invisible player names.** When the text contrast colour (palette
   entry `0x45`) matches the transparency key, use the dark text colour
   (entry `0x44`) for contrast.
