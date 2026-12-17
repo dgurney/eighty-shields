@@ -208,6 +208,7 @@ impl Leader {
 				}
 			}
 		}
+		cx.gs.unit_list_changed(owner);
 		Unit::init(cx, u, id, r#type, owner, tribe);
 		cx.gs.units[u].set_leader_kind(leader_kind);
 		cx.gs.game.unit_count += 1;

@@ -6,7 +6,7 @@ use civ3_base::x86::bit;
 use crate::audio_policy::update_build_music;
 use crate::interface::Screen;
 use crate::map::map::neighbor_offset;
-use crate::map::{Civ3World, Tile, wrap_coord};
+use crate::map::{Civ3World, Tile, TileRef, wrap_coord};
 use crate::player::Leader;
 use crate::source_literals::{DIRECTION_NEXT, DIRECTION_PREVIOUS};
 use crate::state::{Cx, GameState, map};
@@ -55,8 +55,22 @@ fn redraw(cx: &mut Cx<'_>, x: i32, y: i32) {
 fn remember(gs: &mut GameState, player: i32, x: i32, y: i32) {
 	let id = id_of(gs, player);
 	let t = map::tile_at(gs, x, y);
+	remember_overlays(gs, id, t);
+}
+
+fn remember_overlays(gs: &mut GameState, id: i32, t: TileRef) {
 	let overlays = gs.tiles[t].overlays(0) as u8;
 	gs.tiles[t].seen_overlays[(id as u32 & 0xff) as usize] = overlays;
+}
+
+fn discover(gs: &mut GameState, player: i32, t: TileRef) -> bool {
+	let mask = bit(id_of(gs, player));
+	if gs.tiles[t].explored & mask != 0 {
+		return false;
+	}
+	gs.tiles[t].explored |= mask;
+	gs.players[player as usize].tiles_discovered += 1;
+	true
 }
 
 /// A word of the tile's sight by a player's bit.
@@ -147,21 +161,33 @@ impl Leader {
 			redraw(cx, x, y);
 			cx.ui.extend_dirty(x, y);
 		}
-		let id = id_of(cx.gs, player);
 		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].explored & bit(id) == 0 {
-			cx.gs.tiles[t].explored |= bit(id);
-			cx.gs.players[player as usize].tiles_discovered += 1;
-			if on_screen(cx, player) {
-				cx.ui.refresh_minimap(1);
-				for n in CLOSING_COUNTS {
-					if cx.gs.players[player as usize].tiles_discovered == n {
-						update_build_music(cx);
-					}
+		if discover(cx.gs, player, t) && on_screen(cx, player) {
+			cx.ui.refresh_minimap(1);
+			for n in CLOSING_COUNTS {
+				if cx.gs.players[player as usize].tiles_discovered == n {
+					update_build_music(cx);
 				}
 			}
 		}
 		remember(cx.gs, player, x, y);
+	}
+
+	/// An off-screen map exchange has no redraws or discovery music,
+	/// but it updates the improvements even on previously explored tiles.
+	pub(crate) fn reveal_off_screen(gs: &mut GameState, player: i32, t: TileRef) {
+		discover(gs, player, t);
+		remember_overlays(gs, id_of(gs, player), t);
+	}
+
+	/// When both writes would be redundant and there is no redraw,
+	/// losing this unit's sight cannot depend on other nearby units.
+	pub(crate) fn already_unseen_by_units(cx: &Cx<'_>, player: i32, x: i32, y: i32) -> bool {
+		let id = id_of(cx.gs, player);
+		let t = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
+		id != cx.ui.screen_player()
+			&& t.visible[0] & bit(id) == 0
+			&& t.seen_overlays[(id as u32 & 0xff) as usize] == t.overlays(0) as u8
 	}
 
 	pub fn see_by_units(cx: &mut Cx<'_>, player: i32, x: i32, y: i32) {

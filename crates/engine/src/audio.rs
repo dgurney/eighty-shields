@@ -10,6 +10,8 @@
 //! call of the platform's sound takes as its `ControlValues` and gives back
 //! changed, as the original's sound.dll wrote into its object.
 
+use std::collections::HashMap;
+
 use civ3_audio::{ControlValues, Device};
 use civ3_base::diagnostics::vtable_dropped_trap;
 use civ3_base::hash::{Hasher, Visit};
@@ -125,6 +127,11 @@ pub struct SoundMember {
 }
 pub type SoundMemberRef = Handle<SoundMember>;
 
+/// A channel can hold thousands of unit sounds. The mixer removes the
+/// first matching member, which is usually the only one.
+pub(crate) type SoundMembers =
+	HashMap<(SoundDevicePlace, u32, SoundRef), (SoundMemberRef, SoundMemberRef)>;
+
 /// A mixer channel: its state, then its list of members, an object of its
 /// own at 0x08 (sound_member_vtable, whose one slot nothing reaches).
 #[derive(Fields, Clone, Debug, Default)]
@@ -191,7 +198,7 @@ pub struct MidiDevice;
 pub struct WaveInDevice;
 
 /// The engine state's devices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SoundDevicePlace {
 	/// `EngineState::wave_device`
 	Wave,
@@ -882,6 +889,10 @@ impl SoundDevice {
 		let channel = &mut device_mut(es, device).channels[index as usize];
 		channel.last = Some(at);
 		channel.count += 1;
+		es.channel_members
+			.entry((device, index, sound))
+			.or_insert((at, at))
+			.1 = at;
 		proxy_mut(es, sound).channel = index;
 		apply_volume(es, sound);
 		0
@@ -909,16 +920,20 @@ impl SoundDevice {
 /// The member of `sound` taken off channel `index`'s members, the cursor on
 /// to the member after it.
 fn take_member(es: &mut EngineState, device: SoundDevicePlace, index: u32, sound: SoundRef) {
-	let first = device_mut(es, device).channels[index as usize].first;
-	let Some(member) = std::iter::successors(first, |&member| es.sound_members[member].next)
-		.find(|&member| es.sound_members[member].sound == Some(sound))
-	else {
+	let key = (device, index, sound);
+	let Some((member, last)) = es.channel_members.remove(&key) else {
 		return;
 	};
 	let (before, after) = {
 		let m = &es.sound_members[member];
 		(m.previous, m.next)
 	};
+	if member != last {
+		let next = std::iter::successors(after, |&m| es.sound_members[m].next)
+			.find(|&m| es.sound_members[m].sound == Some(sound))
+			.expect("a later registration of this sound");
+		es.channel_members.insert(key, (next, last));
+	}
 	match before {
 		Some(before) => es.sound_members[before].next = after,
 		None => device_mut(es, device).channels[index as usize].first = after,
@@ -991,6 +1006,8 @@ impl WaveDevice {
 
 	/// Its channels ended, from the last, then the device's destructor.
 	pub fn destruct(es: &mut EngineState) {
+		es.channel_members
+			.retain(|&(device, _, _), _| device != SoundDevicePlace::Wave);
 		for k in (0..16).rev() {
 			let mut channel = std::mem::take(&mut es.wave_device.channels[k]);
 			channel.release_members(es);
@@ -1839,6 +1856,32 @@ mod tests {
 	};
 	use crate::testing::{Tree, install};
 	use std::fmt::Write as _;
+
+	#[test]
+	fn mixer_removes_the_first_registration_and_advances_its_cursor() {
+		let mut es = EngineState::new();
+		sound_wave_static_initialize(&mut es);
+		let wave = SoundDevicePlace::Wave;
+		let a = es.sounds.insert(Sound::Proxy(Wave::new()));
+		let b = es.sounds.insert(Sound::Proxy(Wave::new()));
+		for sound in [a, b, a] {
+			SoundDevice::mixer_add(&mut es, wave, 1, Some(sound));
+		}
+		let last = es.wave_device.channels[1].last;
+		take_member(&mut es, wave, 1, a);
+		let channel = &es.wave_device.channels[1];
+		assert_eq!(channel.count, 2);
+		assert_eq!(channel.cursor, channel.first);
+		assert_eq!(es.sound_members[channel.first.unwrap()].sound, Some(b));
+		assert_eq!(channel.last, last);
+		take_member(&mut es, wave, 1, a);
+		let channel = &es.wave_device.channels[1];
+		assert_eq!(channel.count, 1);
+		assert_eq!(channel.first, channel.last);
+		assert!(channel.cursor.is_none());
+		WaveDevice::destruct(&mut es);
+		assert!(es.channel_members.is_empty());
+	}
 
 	#[test]
 	fn original_sound_device_layout() {

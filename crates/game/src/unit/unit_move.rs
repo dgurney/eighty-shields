@@ -688,6 +688,9 @@ impl Unit {
 			} else if !sees(cx.gs, owner, x, y) || Unit::can_see_tile(cx.gs, unit, x, y) {
 				continue;
 			}
+			if Leader::already_unseen_by_units(cx, owner, x, y) {
+				continue;
+			}
 			// The tile stays seen where another of the owner's units within 3
 			// of it sees it.
 			let gs = &*cx.gs;

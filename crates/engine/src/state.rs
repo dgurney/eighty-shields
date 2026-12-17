@@ -9,7 +9,7 @@ use civ3_jgl::state::JglState;
 use crate::animation::{Animation, UnitArtInfoDisplays, UnitArtPalettes, UnitTypeArt};
 use crate::arena::{Arena as MemoryArena, ArenaRef};
 use crate::arena_list::ArenaListNode;
-use crate::audio::{Sound, SoundDevice, SoundMember, SoundRef};
+use crate::audio::{Sound, SoundDevice, SoundMember, SoundMembers, SoundRef};
 use crate::drawing::{Font, FontRef, GlSystem};
 use crate::files::{AssetIndexes, MappedFile, StringPool, TextIndex, TextReader};
 use crate::flc::{
@@ -179,7 +179,7 @@ pub struct EngineState {
 	/// `prefs_field_start_init` points it to.
 	pub prefs_field_start: Option<ByteAt>,
 	pub text_indexes: [TextIndex; 4],
-	/// Host indexes shared by the readers of one save or scenario load.
+	/// Host indexes shared by readers during one load or turn.
 	pub asset_indexes: Option<AssetIndexes>,
 	/// With no original address: whether the text buffer is constructed.
 	pub text_buffer_live: bool,
@@ -198,6 +198,7 @@ pub struct EngineState {
 	pub fonts: Arena<Font>,
 	pub sounds: Arena<Sound>,
 	pub sound_members: Arena<SoundMember>,
+	pub(crate) channel_members: SoundMembers,
 	pub mapped_files: Arena<MappedFile>,
 	pub unit_type_arts: Arena<UnitTypeArt>,
 	/// The nodes of unit art's lists of arts.
@@ -334,6 +335,7 @@ impl EngineState {
 			fonts,
 			sounds: Arena::new(),
 			sound_members: Arena::new(),
+			channel_members: SoundMembers::default(),
 			mapped_files: Arena::new(),
 			unit_type_arts: Arena::new(),
 			unit_art_nodes: Arena::new(),

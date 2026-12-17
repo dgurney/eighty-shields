@@ -5,8 +5,6 @@
 
 use std::ops::Range;
 
-use civ3_base::x86::wrapping_abs;
-
 use crate::ai::ai_movement::path_turns;
 use crate::ai::map_tile_xy;
 use crate::city::City;
@@ -399,48 +397,47 @@ impl Leader {
 	}
 }
 
-impl Unit {
-	/// Whether no other unit of its owner that founds cities, or carries one
-	/// that does, has a target within 5 tiles of (x, y), by the distance that
-	/// counts a diagonal step as one and a half.
-	pub fn site_unclaimed(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
-		let owner = gs.units[unit].owner;
-		for i in 0..=gs.unit_list.last {
-			let Some(other) = find_unit(gs, i) else {
-				continue;
-			};
-			if other == unit || gs.units[other].owner != owner {
-				continue;
-			}
-			let o = &gs.units[other];
-			let (ox, oy, id, tx, ty) = (o.x, o.y, o.id, o.ai_target_x, o.ai_target_y);
-			let strategies = scenario::unit_type(gs, o.r#type).ai_strategies;
-			let claims = strategies & STRATEGY_NAVAL_TRANSPORT != 0
-				&& count_units_at(gs, ox, oy, FILTER_CARRIES, FILTER_CARRIES_A, id, -1) > 0;
-			if !claims && strategies & STRATEGY_SETTLE == 0 {
-				continue;
-			}
-			let map = &gs.scenario.map;
-			if !map.in_bounds(tx, ty) {
-				continue;
-			}
-			let mut ddx = wrapping_abs(x - tx);
-			if map.wrap_flags & Civ3World::WRAPS_X != 0 && map.width / 2 < ddx {
-				ddx = map.width - ddx;
-			}
-			ddx = wrapping_abs(ddx);
-			let mut ddy = wrapping_abs(y - ty);
-			if map.wrap_flags & Civ3World::WRAPS_Y != 0 && map.height / 2 < ddy {
-				ddy = map.height - ddy;
-			}
-			ddy = wrapping_abs(ddy);
-			let longer = ddx.max(ddy);
-			let shorter = ddx.min(ddy);
-			if longer - ((ddy + ddx) / 2 - shorter + 1) / 2 < CLAIM_DISTANCE {
-				return false;
-			}
+fn claimed_sites(gs: &GameState, unit: UnitRef) -> impl Iterator<Item = (i32, i32)> + '_ {
+	let owner = gs.units[unit].owner;
+	(0..=gs.unit_list.last).filter_map(move |i| {
+		let other = find_unit(gs, i)?;
+		let o = &gs.units[other];
+		if other == unit
+			|| o.owner != owner
+			|| !gs.scenario.map.in_bounds(o.ai_target_x, o.ai_target_y)
+		{
+			return None;
 		}
-		true
+		let strategies = scenario::unit_type(gs, o.r#type).ai_strategies;
+		let claims = strategies & STRATEGY_SETTLE != 0
+			|| (strategies & STRATEGY_NAVAL_TRANSPORT != 0
+				&& count_units_at(gs, o.x, o.y, FILTER_CARRIES, FILTER_CARRIES_A, o.id, -1) > 0);
+		claims.then_some((o.ai_target_x, o.ai_target_y))
+	})
+}
+
+/// Other units' cargo and targets stay fixed while a settler or transport
+/// scores candidate sites. Keep only the claims for that scan.
+pub(super) struct SiteClaims(Vec<(i32, i32)>);
+
+impl SiteClaims {
+	pub(super) fn for_unit(gs: &GameState, unit: UnitRef) -> Self {
+		Self(claimed_sites(gs, unit).collect())
+	}
+
+	pub(super) fn unclaimed(&self, map: &Civ3World, x: i32, y: i32) -> bool {
+		self.0
+			.iter()
+			.all(|&(tx, ty)| map.distance(x, y, tx, ty) >= CLAIM_DISTANCE)
+	}
+}
+
+impl Unit {
+	/// Whether no other settler or transport carrying one for this player
+	/// has a target within five tiles of (x, y).
+	pub fn site_unclaimed(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+		claimed_sites(gs, unit)
+			.all(|(tx, ty)| gs.scenario.map.distance(x, y, tx, ty) >= CLAIM_DISTANCE)
 	}
 
 	/// The settlers' move function (strategy bit 13). Without cities, it
@@ -567,6 +564,7 @@ impl Unit {
 			u32::from(cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].territory());
 		let reach = if territory == owner as u32 { 4 } else { 3 };
 		let tiles = (2 * reach + 1) * (2 * reach + 1);
+		let claims = SiteClaims::for_unit(cx.gs, u);
 		for k in 0..tiles {
 			let (dx, dy) = neighbor_offset(k);
 			let (ux, uy) = at(cx.gs);
@@ -580,7 +578,7 @@ impl Unit {
 			if cx.gs.tiles[map.tile_at(cx.gs, wx, wy)].continent() != home {
 				continue;
 			}
-			if !Unit::site_unclaimed(cx.gs, u, tx, ty) {
+			if !claims.unclaimed(map, tx, ty) {
 				continue;
 			}
 			let v = site(cx.gs, tx, ty);
@@ -686,6 +684,7 @@ impl Unit {
 			}
 		}
 		// The nearest site of its landmass, the best of the nearest.
+		let claims = SiteClaims::for_unit(cx.gs, u);
 		let mut best = 0;
 		let mut nearest = 9999;
 		let mut best_site = None;
@@ -696,7 +695,7 @@ impl Unit {
 				continue;
 			}
 			let (tx, ty) = (x & 0xFFFF, y & 0xFFFF);
-			if !Unit::site_unclaimed(cx.gs, u, tx, ty) {
+			if !claims.unclaimed(map, tx, ty) {
 				continue;
 			}
 			let v = site(cx.gs, tx, ty);

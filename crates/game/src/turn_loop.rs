@@ -160,10 +160,18 @@ pub fn cultural_center_upkeep(gs: &mut GameState) {
 	}
 }
 
+/// Building, capturing, and upgrading units repeatedly looks up their art
+/// even with animations off. Share the file indexes for this turn.
+pub fn game_upkeep(cx: &mut Cx<'_>) {
+	cx.gs.upkeep_camps = Some(Default::default());
+	cx.with_asset_indexes(process_upkeep);
+	cx.gs.upkeep_camps = None;
+}
+
 /// Process units in descending player order, then factions in ascending
 /// order. Hotseat human players get their faction upkeep in console_turn.
 /// Quitting between players skips the rest of the turn.
-pub fn game_upkeep(cx: &mut Cx<'_>) {
+fn process_upkeep(cx: &mut Cx<'_>) {
 	cx.ui.refresh(cx.gs, cx.es, Screen::GameInterface);
 	let cursor = input::cursor();
 	input::set_cursor(IDC_WAIT);

@@ -18,7 +18,7 @@ use crate::city::{Bitmap, BuildingInfo, City, CityRef, TradeBenefit};
 use crate::constants::FLOAT_1_25;
 use crate::game::GameDate;
 use crate::map::map::neighbor_offset;
-use crate::map::{Civ3World, wrap_coord};
+use crate::map::{Civ3World, Tile, wrap_coord};
 use crate::object_lifetimes::frame_place;
 use crate::player::{Culture, Espionage, Leader};
 use crate::state::{Cx, GameState, find_city, find_unit, player, scenario, units};
@@ -584,31 +584,31 @@ impl City {
 	/// The defence bonus of its improvements: the largest of those that are
 	/// not obsolete, twice that of one with a bombard_defence where the owner
 	/// has a wonder that doubles them, and of those only in a town.
-	pub fn building_defence_bonus(gs: &mut GameState, city: CityRef) -> i32 {
+	pub fn building_defence_bonus(gs: &GameState, city: CityRef) -> i32 {
 		let mut best = 0;
 		let owner = owner_of(gs, city);
 		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
-				let bldg = scenario::building(gs, b);
-				let (bombard, defence) = (bldg.bombard_defence, bldg.defence_bonus);
-				if !(larger_than_town(gs, city) && bombard != 0) {
-					let mut times = 1u32;
-					if bombard > 0
-						&& Leader::count_wonders_with_flag(
-							gs,
-							owner,
-							Building::DOUBLES_CITY_DEFENCES,
-							None,
-						) != 0
-					{
-						times = 2;
-					}
-					let bonus = (defence as u32).wrapping_mul(times) as i32;
-					if best <= bonus {
-						best = bonus;
-					}
-				}
+			let building = scenario::building(gs, b);
+			let bombard = building.bombard_defence;
+			if building.defence_bonus == 0
+				|| (bombard != 0 && larger_than_town(gs, city))
+				|| !working_improvement(gs, city, b)
+			{
+				continue;
 			}
+			let doubled = bombard > 0
+				&& Leader::count_wonders_with_flag(
+					gs,
+					owner,
+					Building::DOUBLES_CITY_DEFENCES,
+					None,
+				) != 0;
+			let bonus = if doubled {
+				building.defence_bonus * 2
+			} else {
+				building.defence_bonus
+			};
+			best = best.max(bonus);
 		}
 		best
 	}
@@ -1171,46 +1171,43 @@ pub fn count_bits(bits: u32) -> u32 {
 	bits.count_ones()
 }
 
-/// The defence bonus of the buildings at (x, y): a city's, by its level and
-/// its buildings, none where some of its citizens resist; else a
-/// fortress's, or a barricade's twice that. 25 more where `player` (0 to
-/// 31) has the tile's bit of radar_cover. The original looks the tile up
-/// again before it checks the player; the look-up reads nothing that
-/// changes, so the order doesn't matter.
-pub fn building_defence_bonus_at(gs: &mut GameState, x: i32, y: i32, player: i32) -> i32 {
-	let mut bonus = 0;
-	let mut of_tile = true;
-	if gs.scenario.map.in_bounds(x, y) {
-		let t = crate::state::map::tile_at(gs, x, y);
-		let id = gs.tiles[t].city_index() as i16;
-		if let Some(city) = crate::trash_array::object(&gs.city_list, i32::from(id)) {
-			of_tile = false;
-			if City::num_resisters(gs, city, -1) <= 0 {
+/// The tile outside the map can still supply a fortress and radar cover,
+/// but only a city on the map contributes a city defence bonus.
+pub fn building_defence_bonus_at(gs: &GameState, x: i32, y: i32, player: i32) -> i32 {
+	let map = &gs.scenario.map;
+	let tile = &gs.tiles[map.tile_at(gs, x, y)];
+	building_defence_bonus_on(gs, tile, player, map.in_bounds(x, y))
+}
+
+pub(crate) fn building_defence_bonus_on(
+	gs: &GameState,
+	tile: &Tile,
+	player: i32,
+	on_map: bool,
+) -> i32 {
+	let fortress = gs.scenario.rules.fortress_defence_bonus;
+	let mut bonus =
+		if on_map && let Some(city) = gs.city_list.object(i32::from(tile.city_index() as i16)) {
+			if City::num_resisters(gs, city, -1) > 0 {
+				0
+			} else {
 				let size = gs.cities[city].population.size;
 				let level = if size > city_level_max_size(gs, 1) {
 					2
 				} else {
 					usize::from(size > city_level_max_size(gs, 0))
 				};
-				let base = gs.scenario.rules.city_level_defence_bonus[level];
-				bonus = City::building_defence_bonus(gs, city) + base;
+				City::building_defence_bonus(gs, city)
+					+ gs.scenario.rules.city_level_defence_bonus[level]
 			}
-		}
-	}
-	if of_tile {
-		let fortress = gs.scenario.rules.fortress_defence_bonus;
-		let t = crate::state::map::tile_at(gs, x, y);
-		if gs.tiles[t].has_fortress(0) {
-			bonus = fortress;
-		} else if gs.tiles[t].has_barricade(0) {
-			bonus = fortress + fortress;
-		}
-	}
-	if player == -1 {
-		return bonus;
-	}
-	let t = crate::state::map::tile_at(gs, x, y);
-	if (0..32).contains(&player) && gs.tiles[t].radar_cover & (1u32 << player) != 0 {
+		} else if tile.has_fortress(0) {
+			fortress
+		} else if tile.has_barricade(0) {
+			fortress + fortress
+		} else {
+			0
+		};
+	if (0..32).contains(&player) && tile.radar_cover & (1u32 << player) != 0 {
 		bonus += RADAR_BONUS;
 	}
 	bonus

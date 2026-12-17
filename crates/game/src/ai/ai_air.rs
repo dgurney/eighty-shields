@@ -143,12 +143,9 @@ impl Unit {
 		let u = unit;
 		let owner = gs.units[u].owner;
 		let mut threat = 0;
-		for i in 0..=gs.unit_list.last {
-			let Some(v) = find_unit(gs, i) else {
-				continue;
-			};
+		for &v in gs.aircraft().iter() {
 			let t = scenario::unit_type(gs, gs.units[v].r#type);
-			if t.unit_class != UnitPrototype::AIR || t.bombard_strength <= 0 {
+			if t.bombard_strength <= 0 {
 				continue;
 			}
 			let range = t.operational_range;
@@ -185,18 +182,11 @@ impl Unit {
 				danger = 1;
 			}
 		}
-		for i in 0..=gs.unit_list.last {
-			let Some(v) = find_unit(gs, i) else {
-				continue;
-			};
+		for &v in gs.aircraft().iter() {
 			if gs.units[v].orders != Unit::AIR_SUPERIORITY {
 				continue;
 			}
-			let t = scenario::unit_type(gs, gs.units[v].r#type);
-			if t.unit_class != UnitPrototype::AIR {
-				continue;
-			}
-			let range = t.operational_range;
+			let range = scenario::unit_type(gs, gs.units[v].r#type).operational_range;
 			let reach = if range == 0 {
 				0
 			} else if range / 2 > 1 {
@@ -606,9 +596,8 @@ impl Unit {
 	/// down what it carries there.
 	pub fn ai_air_transport_move(cx: &mut Cx<'_>, unit: UnitRef) {
 		let u = unit;
-		let carried = |gs: &mut GameState| Unit::current_cargo(gs, u);
 		let set_down = |cx: &mut Cx<'_>| {
-			if carried(cx.gs) > 0 {
+			if Unit::has_cargo(cx.gs, u) {
 				let (x, y) = place(cx.gs, u);
 				Unit::unload_transport(cx, u, x, y);
 			}
@@ -988,7 +977,7 @@ impl Unit {
 				let Some(home) = gs.city_list.object(home) else {
 					continue;
 				};
-				if !Unit::ai_enemy_city_is_threatened(gs, u, home) || !near(gs, home) {
+				if !near(gs, home) || !Unit::ai_enemy_city_is_threatened(gs, u, home) {
 					continue;
 				}
 				let p = player(gs, owner as u32);
@@ -999,11 +988,7 @@ impl Unit {
 					v *= 2;
 				}
 				let there = i32::from(here(gs, x, y));
-				if there + v - bombers(gs, x, y) < 1 {
-					v = 1;
-				} else {
-					v += there - bombers(gs, x, y);
-				}
+				v = (there + v - bombers(gs, x, y)).max(1);
 				if v > found.0 {
 					*found = (v, Some((x, y)));
 				}
@@ -1037,13 +1022,9 @@ impl Unit {
 			}
 			true
 		};
-		let carrier_takes = |gs: &mut GameState, carrier: Option<UnitRef>| {
-			let Some(carrier) = carrier else {
-				return false;
-			};
+		let carrier_takes = |gs: &mut GameState, carrier: UnitRef| {
 			let (kx, ky) = place(gs, carrier);
-			gs.units[carrier].owner == owner
-				&& Unit::can_carry(gs, carrier, u)
+			Unit::can_carry(gs, carrier, u)
 				&& Unit::ai_being_protected(gs, carrier)
 				&& Unit::within_rebase_range(gs, u, kx, ky)
 		};
@@ -1070,11 +1051,8 @@ impl Unit {
 		}
 		found = (0, None);
 		let gs = &mut *cx.gs;
-		for id in 0..=gs.unit_list.last {
-			let carrier = find_unit(gs, id);
-			if carrier_takes(gs, carrier)
-				&& let Some(carrier) = carrier
-			{
+		for &carrier in gs.units_in_order(owner).iter() {
+			if carrier_takes(gs, carrier) {
 				let (kx, ky) = place(gs, carrier);
 				rate(gs, &mut found, kx, ky, &within(kx, ky));
 			}
@@ -1161,11 +1139,8 @@ impl Unit {
 				}
 				toward_enemies(gs, kx, ky);
 			}
-			for id in 0..=gs.unit_list.last {
-				let carrier = find_unit(gs, id);
-				if carrier_takes(gs, carrier)
-					&& let Some(carrier) = carrier
-				{
+			for &carrier in gs.units_in_order(owner).iter() {
+				if carrier_takes(gs, carrier) {
 					let (kx, ky) = place(gs, carrier);
 					toward_enemies(gs, kx, ky);
 				}

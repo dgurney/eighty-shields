@@ -8,8 +8,6 @@
 //! Most search the 8 neighbours (neighbor_offset's 1 to 8) or a ring of them,
 //! each wrapped once where the map wraps and skipped off the map.
 
-use civ3_base::x86::wrapping_abs;
-
 use crate::biq::resource::Resource;
 use crate::biq::terrain::TerrainInfo;
 use crate::biq::unit_type::UnitPrototype;
@@ -278,68 +276,52 @@ impl Civ3World {
 		any_within(gs, x, y, count, |t| gs.tiles[t].has_river())
 	}
 
-	/// Of the sea tiles beside (x, y), a land tile (none for a sea tile), that
-	/// no other player than `player` occupies, where it is not -1: whether one
-	/// is there, and in `out_direction` the direction of the first of the
-	/// largest sea, in `out_landmass` the largest sea. The original reads the
-	/// sea's place again from the direction it found, by the game's map.
+	/// A land tile borders water even if every approach is occupied.
+	/// Only the outputs exclude other players' ships. Keep the first
+	/// direction in a tie for the largest sea.
 	pub fn sea_direction(
 		gs: &GameState,
 		x: i32,
 		y: i32,
 		player: i32,
-		mut out_direction: Option<&mut i32>,
-		mut out_landmass: Option<&mut i32>,
+		out_direction: Option<&mut i32>,
+		out_landmass: Option<&mut i32>,
 	) -> bool {
-		if let Some(direction) = out_direction.as_deref_mut() {
-			*direction = 0;
-		}
-		if let Some(landmass) = out_landmass.as_deref_mut() {
-			*landmass = -1;
-		}
 		let map = &gs.scenario.map;
-		if is_water(gs, tile_xy(gs, x, y)) {
-			return false;
-		}
 		let mut found = false;
-		for n in 1..9 {
-			let mut q = Place::default();
-			if !neighbor(map, x, y, offset_of(n), &mut q) || !is_water(gs, tile_xy(gs, q.x, q.y)) {
-				continue;
-			}
-			found = true;
-			if player != -1 {
-				let holder = occupier_at(gs, q.x, q.y, -1, true);
-				if holder != -1 && holder != player {
+		let (mut direction, mut sea) = (0, -1);
+		if !is_water(gs, tile_xy(gs, x, y)) {
+			for n in 1..9 {
+				let q = wrapped(map, x, y, offset_of(n));
+				if !on(map, q) {
 					continue;
 				}
-			}
-			if let Some(direction) = out_direction.as_deref_mut() {
-				let best = *direction;
-				if best == 0 {
-					*direction = n;
-				} else {
-					let d = offset_of(best);
-					let here = tile_count_of(gs, landmass_of(gs, game_tile(gs, q.x, q.y)));
-					let wraps = map.wrap_flags;
-					let by = wrap_once(wraps & Civ3World::WRAPS_Y != 0, map.height, d.y + y);
-					let bx = wrap_once(wraps & Civ3World::WRAPS_X != 0, map.width, d.x + x);
-					if here > tile_count_of(gs, landmass_of(gs, game_tile(gs, bx, by))) {
-						*direction = n;
+				let tile = &gs.tiles[tile_xy(gs, q.x, q.y)];
+				if !tile.is_water() {
+					continue;
+				}
+				found = true;
+				if out_direction.is_none() && out_landmass.is_none() {
+					break;
+				}
+				if player != -1 && tile.has_units() {
+					let holder = occupier_at(gs, q.x, q.y, -1, true);
+					if holder != -1 && holder != player {
+						continue;
 					}
 				}
-			}
-			if let Some(landmass) = out_landmass.as_deref_mut() {
-				let best = *landmass;
-				if best == -1 {
-					*landmass = landmass_of(gs, game_tile(gs, q.x, q.y));
-				} else {
-					let tiles = tile_count_of(gs, landmass_of(gs, game_tile(gs, q.x, q.y)));
-					if tiles > tile_count_of(gs, best) {
-						*landmass = landmass_of(gs, game_tile(gs, q.x, q.y));
-					}
+				let candidate = i32::from(tile.continent());
+				if direction == 0 || tile_count_of(gs, candidate) > tile_count_of(gs, sea) {
+					direction = n;
+					sea = candidate;
 				}
 			}
+		}
+		if let Some(out) = out_direction {
+			*out = direction;
+		}
+		if let Some(out) = out_landmass {
+			*out = sea;
 		}
 		found
 	}
@@ -481,12 +463,7 @@ pub(crate) fn nearest_from(
 	while let Some(city) = next(gs) {
 		let c = &gs.cities[city];
 		let (city_x, city_y) = (i32::from(c.x), i32::from(c.y));
-		let map = &gs.scenario.map;
-		let dx = wrapping_abs(map.distance_x(x, city_x));
-		let dy = wrapping_abs(map.distance_y(y, city_y));
-		let longer = if dx > dy { dx } else { dy };
-		let shorter = if dx > dy { dy } else { dx };
-		let d = longer - ((dx + dy) / 2 - shorter + 1) / 2;
+		let d = gs.scenario.map.distance(x, y, city_x, city_y);
 		if d < best_distance {
 			best_distance = d;
 			best = Some(city);
@@ -494,24 +471,11 @@ pub(crate) fn nearest_from(
 	}
 	let best_city = best?;
 	gs.nearest_city_distance = best_distance;
-	let map = &gs.scenario.map;
-	let wraps = map.wrap_flags;
-	let span = |wrapped: bool, size: i32, a: i32, b: i32| {
-		let d = wrapping_abs(a - b);
-		if wrapped && d > size / 2 { size - d } else { d }
-	};
 	let c = &gs.cities[best_city];
-	gs.nearest_city_steps = (span(
-		wraps & Civ3World::WRAPS_X != 0,
-		map.width,
-		x,
-		i32::from(c.x),
-	) + span(
-		wraps & Civ3World::WRAPS_Y != 0,
-		map.height,
-		y,
-		i32::from(c.y),
-	)) / 2;
+	gs.nearest_city_steps = gs
+		.scenario
+		.map
+		.distance_sum(x, y, i32::from(c.x), i32::from(c.y));
 	best
 }
 

@@ -12,6 +12,7 @@ pub mod value_hash;
 mod layout_tests;
 
 use std::ops::{Deref, DerefMut};
+use std::sync::OnceLock;
 
 use civ3_base::hash::{Hasher, Visit};
 use civ3_base::layout::{Layout, OriginalLayout, SaveBytes};
@@ -373,7 +374,9 @@ pub struct GameState {
 	/// While placing cities on an existing, unclaimed road network.
 	pub(crate) scenario_trade: Option<crate::map::path_manager::ScenarioTrade>,
 	/// Host index for the duration of a player's standing orders.
-	pub(crate) order_tiles: Option<crate::ai::ai_units::LandmassTiles>,
+	pub(crate) order_index: Option<crate::ai::ai_units::OrderIndex>,
+	/// Camp locations shared by production choices during upkeep.
+	pub(crate) upkeep_camps: Option<OnceLock<Vec<i32>>>,
 }
 
 impl GameState {
@@ -517,7 +520,8 @@ impl GameState {
 			replay_entry_nodes: Arena::new(),
 			path_tile_memos: PathTileMemos::default(),
 			scenario_trade: None,
-			order_tiles: None,
+			order_index: None,
+			upkeep_camps: None,
 		})
 	}
 }
@@ -543,10 +547,10 @@ pub struct Cx<'a> {
 }
 
 impl Cx<'_> {
-	/// The same path may name different files on the next load.
-	pub(crate) fn with_asset_indexes<R>(&mut self, load: impl FnOnce(&mut Self) -> R) -> R {
+	/// The same path may name different files on the next load or turn.
+	pub(crate) fn with_asset_indexes<R>(&mut self, run: impl FnOnce(&mut Self) -> R) -> R {
 		let previous = self.es.asset_indexes.replace(Default::default());
-		let result = load(self);
+		let result = run(self);
 		self.es.asset_indexes = previous;
 		result
 	}

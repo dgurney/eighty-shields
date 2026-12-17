@@ -76,10 +76,34 @@ fn occupies(
 	*found != BARBARIANS
 }
 
+/// The stack ends at the first -1 unit. A vacated unit slot in the
+/// middle of the list contributes nothing to the count.
+pub(crate) fn units_on<'g>(gs: &'g GameState, tile: &Tile) -> impl Iterator<Item = UnitRef> + 'g {
+	let mut next = tile.stack_index();
+	std::iter::from_fn(move || {
+		let slot = step(&gs.tile_units, next, &mut next);
+		(slot != -1).then_some(slot)
+	})
+	.filter_map(|slot| find_unit(&gs.unit_list, slot))
+}
+
+/// Filter 6 only counts defenders, so a search for an undefended tile
+/// can stop as soon as it finds one.
+pub(crate) fn has_defender(gs: &GameState, tile: &Tile, player: i32, class: i32) -> bool {
+	units_on(gs, tile).any(|u| defends(gs, u, player, class))
+}
+
+fn defends(gs: &GameState, u: UnitRef, player: i32, class: i32) -> bool {
+	(class == -1 || scenario::unit_type(gs, gs.units[u].r#type).unit_class == class)
+		&& Unit::defence_strength(gs, u) > 0
+		&& (player == -1 || visible_to(gs, u, player))
+}
+
 /// What the count's filters ask of a unit, by `filter`: a change of the
 /// count. `seen(p)` is whether player p (-1 for any) sees it; the original
 /// asks it first, of a, b or d by the filter.
-fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) -> i32 {
+#[inline]
+fn counted(gs: &GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) -> i32 {
 	let seen = |gs: &GameState, p: i32| p == -1 || visible_to(gs, u, p);
 	let t = gs.units[u].r#type;
 	let of_class = |gs: &GameState| b == -1 || scenario::unit_type(gs, t).unit_class == b;
@@ -91,8 +115,8 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 		let word = scenario::unit_type(gs, t).actions[(a as u32 >> 28) as usize];
 		word & a as u32 & UnitPrototype::ACTION_BITS != 0
 	};
-	let attack = |gs: &mut GameState| Unit::attack_strength(gs, u) > 0;
-	let defence = |gs: &mut GameState| Unit::defence_strength(gs, u) > 0;
+	let attack = |gs: &GameState| Unit::attack_strength(gs, u) > 0;
+	let defence = |gs: &GameState| Unit::defence_strength(gs, u) > 0;
 	let ability = |gs: &GameState, which: u32| ability_of(gs, u, which);
 	fn b2i(v: bool) -> i32 {
 		i32::from(v)
@@ -107,7 +131,7 @@ fn counted(gs: &mut GameState, u: UnitRef, filter: u32, a: i32, b: i32, d: i32) 
 			&& gs.units[u].container == -1),
 		0x04 => b2i(of_class(gs) && seen(gs, a) && (attack(gs) || defence(gs))),
 		0x05 => b2i(of_class(gs) && seen(gs, a) && attack(gs)),
-		0x06 => b2i(of_class(gs) && seen(gs, a) && defence(gs)),
+		0x06 => b2i(defends(gs, u, a, b)),
 		0x07 => b2i(of_class(gs) && seen(gs, a) && scenario::unit_type(gs, t).bombard_strength > 0),
 		0x08 => b2i(seen(gs, b) && ability(gs, a as u32)),
 		0x09 => {
@@ -332,40 +356,13 @@ pub(crate) fn holder_of(
 }
 
 /// The coordinate overload of stack_check counts matching units or, for
-/// some filters, their cargo. The walk's next slot reuses the y argument.
-pub fn count_units_at(
-	gs: &mut GameState,
-	x: i32,
-	y: i32,
-	filter: u32,
-	a: i32,
-	b: i32,
-	d: i32,
-) -> i32 {
-	let mut y_slot_storage = y;
+/// some filters, their cargo.
+pub fn count_units_at(gs: &GameState, x: i32, y: i32, filter: u32, a: i32, b: i32, d: i32) -> i32 {
 	if !gs.scenario.map.in_bounds(x, y) {
 		return 0;
 	}
-	let t = gs.scenario.map.tile_at(gs, x, y);
-	let mut slot = Stack {
-		next: &mut y_slot_storage,
-	}
-	.first(gs, t);
-	if slot == -1 {
-		return 0;
-	}
-	let mut count: u32 = 0;
-	loop {
-		if let Some(u) = find_unit(&gs.unit_list, slot) {
-			count = count.wrapping_add(counted(gs, u, filter, a, b, d) as u32);
-		}
-		slot = Stack {
-			next: &mut y_slot_storage,
-		}
-		.after(gs);
-		if slot == -1 {
-			break;
-		}
-	}
-	count as i32
+	let tile = &gs.tiles[gs.scenario.map.tile_at(gs, x, y)];
+	units_on(gs, tile).fold(0i32, |count, u| {
+		count.wrapping_add(counted(gs, u, filter, a, b, d))
+	})
 }

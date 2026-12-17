@@ -215,9 +215,15 @@ impl Leader {
 
 	pub(crate) fn camp_tiles(gs: &GameState) -> Vec<i32> {
 		let map = &gs.scenario.map;
-		(0..i32::from(map.tile_count))
-			.filter(|&i| gs.tiles[map.tile_unchecked(i)].has_barbarian_camp(0))
-			.collect()
+		let scan = || {
+			(0..i32::from(map.tile_count))
+				.filter(|&i| gs.tiles[map.tile_unchecked(i)].has_barbarian_camp(0))
+				.collect()
+		};
+		match &gs.upkeep_camps {
+			Some(camps) => camps.get_or_init(scan).clone(),
+			None => scan(),
+		}
 	}
 
 	pub(crate) fn city_near_camps(
@@ -231,6 +237,11 @@ impl Leader {
 		let mut found = None;
 		for &i in camps {
 			let at = gs.scenario.map.tile_unchecked(i);
+			// A new camp invalidates the list. A captured or destroyed
+			// one only needs to be skipped, in the original map order.
+			if !gs.tiles[at].has_barbarian_camp(0) {
+				continue;
+			}
 			let on = i32::from(gs.tiles[at].continent());
 			if landmass != -1 && on != landmass {
 				continue;

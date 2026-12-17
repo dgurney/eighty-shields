@@ -8,6 +8,7 @@
 # game: a build whose hashes differ plays another game, whatever its speed.
 #   tools/tests/bench.sh <build> [session ...]   (default: benchmark doomstacked hugeworld)
 #   tools/tests/bench.sh --turns <build> [session ...]   (one turn, animations off)
+#   tools/tests/bench.sh --turns <build> critical-mass   (Rome on Sid, Most Aggressive)
 #
 # The build is the game's executable, a directory that holds it, or a cargo
 # target directory, whose release build it plays.
@@ -60,45 +61,70 @@ tool=$("$repo/tools/tests/tool.sh" --path)
 list=$("$tool" golden list)
 "$tool" golden install "$work/game"
 
-# These saves start with autosave and all nine movement and animation
-# preferences on. Loading a save replaces the ini's preferences, so change
-# them in the game. The map can report idle during a notice as well as a
-# prompt. Advance through both until the first idle map after autosave.
+# Saves replace the ini's preferences, so switch off their nine movement
+# and animation settings in the game. A new scenario takes them from the
+# ini. The map can report idle during a notice as well as a prompt.
+# Advance through both until the first idle map after autosave.
 turn_script() {
-	local end=shift+RETURN advances i xy
+	local advances i xy
+	turn_key=shift+RETURN
 	case $1 in
+		critical-mass)
+			advances=22
+			scenario='Critical Mass.biq'
+			ini='Prefs Format=2;Latest Scenario=Scenarios\Critical Mass.biq;Faction0=1;Preferences=00000000000110001010000000001110'
+			;;
 		benchmark) advances=10 ;;
 		doomstacked) advances=0 ;;
-		idleworkers) advances=2; end=RETURN ;;
+		idleworkers) advances=2; turn_key=RETURN ;;
 		unvote) advances=4 ;;
 		table) advances=15 ;;
 		stealthattack) advances=5 ;;
 		growthlimit) advances=20 ;;
 		*) echo "bench.sh: no turn script for $1" >&2; exit 2 ;;
 	esac
-	script='wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle;click 726 232;wait idle;key ctrl+p;wait idle'
-	for xy in '110 353' '110 375' '110 397' '110 419' '406 353' '406 375' '406 397' '406 419' '406 441'; do
-		script+=";click $xy;wait idle"
-	done
-	script+=";click 968 740;wait idle;key $end;wait idle"
+	if [[ -n $scenario ]]; then
+		# Civ-Content, Rome, Sid, Most Aggressive, and the opening notice.
+		script='wait idle;click 281 510;wait idle;click 281 510;wait idle;key RETURN;wait idle;click 887 731;wait idle;click 799 611;wait idle;key RETURN;wait idle;key RETURN;wait idle'
+	else
+		script='wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle;click 726 232;wait idle;key ctrl+p;wait idle'
+		for xy in '110 353' '110 375' '110 397' '110 419' '406 353' '406 375' '406 397' '406 419' '406 441'; do
+			script+=";click $xy;wait idle"
+		done
+		script+=";click 968 740;wait idle"
+	fi
+	script+=";key $turn_key;wait idle"
 	for ((i = 0; i < advances; i++)); do script+=';key RETURN;wait idle'; done
 	script+=';hash;quit'
 }
 
 turn_ms() {
-	local prefs autosaves
+	local prefs autosaves settings expected=1
 	prefs=$(sed -n 's/^Preferences=\([01]*\).*/\1/p' "$1/Conquests/conquests.ini")
 	autosaves=("$1"/Conquests/Saves/Auto/*.SAV)
-	if [[ ${#prefs} != 32 || ${#autosaves[@]} != 1 || ! -f ${autosaves[0]} ]] ||
+	if [[ $3 == critical-mass ]]; then
+		# Starting the scenario also writes the opening 2000 AD save.
+		expected=2
+		settings=$(tr -d '\r' <"$1/Conquests/conquests.ini")
+		if ! grep -Fxq 'Faction0=1' <<<"$settings" ||
+			! grep -Fxq 'Difficulty=7' <<<"$settings" ||
+			! grep -Fxq 'Aggression=4' <<<"$settings" ||
+			[[ ! -f "$1/Conquests/Saves/Auto/Conquests Autosave 2000 AD.SAV" ||
+			   ! -f "$1/Conquests/Saves/Auto/Conquests Autosave 2001 AD.SAV" ]]; then
+			echo "bench.sh: expected Rome on Sid, Most Aggressive, from 2000 to 2001 AD" >&2
+			return 1
+		fi
+	fi
+	if [[ ${#prefs} != 32 || ${#autosaves[@]} != "$expected" || ! -f ${autosaves[0]} ]] ||
 		(( (2#$prefs & 0x018007f2) != 2 )); then
-		echo "bench.sh: expected one autosave and all animations and move displays off" >&2
+		echo "bench.sh: expected $expected autosave(s) and all animations and move displays off" >&2
 		return 1
 	fi
 	# The log's wall clock brackets End Turn to the final hash. The game
 	# clock includes simulated waits. The outer event loop (1003d430)
 	# takes input, unlike the loop that discards keys during a notice.
-	LC_ALL=C awk -F '[][]' '
-		/autotest: key (shift\+)?RETURN / && !start { start = $2 }
+	LC_ALL=C awk -F '[][]' -v key="$turn_key" '
+		index($0, "autotest: key " key " ") && !start { start = $2 }
 		/autotest: hash .* idle [0-9]+ms in 1003d430, cursor arrow/ { finish = $2 }
 		END { if (!start || !finish) exit 1; printf "%.0f\n", (finish - start) * 1000 }
 	' "$2"
@@ -120,16 +146,23 @@ show_log() {
 }
 
 for s in "${sessions[@]}"; do
-	line=$(awk -F'\t' -v s="$s" '$1 == s' <<<"$list")
-	[[ -n $line ]] || { echo "bench.sh: no session $s" >&2; exit 2; }
-	arg() { tr '\t' '\n' <<<"$line" | sed -n "s/^$1=//p"; }
-	save=$(arg save)
+	scenario= save=
+	hide=Conquests/Saves
 	if $turns; then
-		turn_script "$s"
 		hashes=1 ini= seed=
+		turn_script "$s"
+	fi
+	if [[ -z $scenario ]]; then
+		line=$(awk -F'\t' -v s="$s" '$1 == s' <<<"$list")
+		[[ -n $line ]] || { echo "bench.sh: no session $s" >&2; exit 2; }
+		arg() { tr '\t' '\n' <<<"$line" | sed -n "s/^$1=//p"; }
+		save=$(arg save)
+		if ! $turns; then
+			script=$(arg script) ini=$(arg ini) seed=$(arg seed) seeded=$(arg seeded)
+			hashes=$(cut -f3 <<<"$line")
+		fi
 	else
-		script=$(arg script) ini=$(arg ini) seed=$(arg seed) seeded=$(arg seeded)
-		hashes=$(cut -f3 <<<"$line")
+		hide+=,Conquests/Scenarios,Civ3PTW/Scenarios,Scenarios
 	fi
 	walls=() users=()
 	for ((r = 0; r < runs; r++)); do
@@ -140,7 +173,10 @@ for s in "${sessions[@]}"; do
 		: >"$overlay/Conquests/HighScores.cv3"
 		: >"$overlay/Conquests/CampaignRecord.hof"
 		printf '[Conquests]\r\n' >"$overlay/Conquests/conquests.ini"
-		if [[ -n $save ]]; then
+		if [[ -n $scenario ]]; then
+			mkdir -p "$overlay/Conquests/Scenarios"
+			cp "$repo/scenarios/$scenario" "$overlay/Conquests/Scenarios/"
+		elif [[ -n $save ]]; then
 			mkdir -p "$overlay/Conquests/Saves/Golden"
 			cp "$repo/$save" "$overlay/Conquests/Saves/Golden/golden.SAV"
 			printf 'Latest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n' >>"$overlay/Conquests/conquests.ini"
@@ -158,14 +194,14 @@ for s in "${sessions[@]}"; do
 		times=$work/$s-$r.time
 		if $turns; then export CIV3R_SETTINGS="$overlay/eightyshields.ini"; fi
 		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" \
-			CIV3R_OVERLAY_HIDE=Conquests/Saves \
+			CIV3R_OVERLAY_HIDE="$hide" \
 			CIV3R_SCRIPT="$script" CIV3_DIR="$work/game" \
 			SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 \
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \
 			"$exe" </dev/null >"$work/$s-$r.log" 2>&1; } 2>"$times" ||
 			{ echo "bench.sh: $s failed:" >&2; show_log "$work/$s-$r.log"; exit 1; }
 		if $turns; then
-			wall=$(turn_ms "$overlay" "$work/$s-$r.log") ||
+			wall=$(turn_ms "$overlay" "$work/$s-$r.log" "$s") ||
 				{ echo "bench.sh: incomplete $s turn" >&2; show_log "$work/$s-$r.log"; exit 1; }
 		else
 			# The locale's decimal comma, where there is one.
@@ -182,7 +218,9 @@ for s in "${sessions[@]}"; do
 			exit 1
 		fi
 		if $turns; then
-			sha256 <"$overlay"/Conquests/Saves/Auto/*.SAV >>"$work/$s-$r.hashes"
+			for autosave in "$overlay"/Conquests/Saves/Auto/*.SAV; do
+				sha256 <"$autosave" >>"$work/$s-$r.hashes"
+			done
 		fi
 		if ((r > 0)) && ! cmp -s "$work/$s-0.hashes" "$work/$s-$r.hashes"; then
 			echo "bench.sh: $s's hashes differ between runs" >&2

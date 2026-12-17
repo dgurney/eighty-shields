@@ -7,7 +7,7 @@
 //! missing item as matching nothing and stop ending items at the list's
 //! end, where the original reads through null.
 
-use civ3_base::x86::{bit, checked_div, checked_rem};
+use civ3_base::x86::bit;
 use civ3_engine::graphics::snippets::text_param_string;
 
 use crate::diplomacy::diplomacy::is_annual_offer;
@@ -409,29 +409,23 @@ impl Leader {
 	/// its territory's.
 	pub fn share_map_with(cx: &mut Cx<'_>, player: i32, to: i32, territory: bool) {
 		let id = cx.gs.players[at(player)].id;
+		let on_screen = cx.gs.players[at(to)].id == cx.ui.screen_player();
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let m = &cx.gs.scenario.map;
-			let half = m.width >> 1;
-			let t = i & 0xFFFF;
-			let y = checked_div(t, half, "Leader::share_map_with");
-			let x = (y & 1) + checked_rem(t, half, "Leader::share_map_with") * 2;
-			let index = (((m.width >> 1) as u32)
-				.wrapping_mul(y as u32)
-				.wrapping_add((x as u32 & 0xFFFF) >> 1)
-				& 0xFFFF) as i32;
-			let tile = &cx.gs.tiles[m.tile(cx.gs, index)];
+			let t = m.tile_unchecked(i);
+			let tile = &cx.gs.tiles[t];
 			if territory && i32::from(tile.territory()) != id {
 				continue;
 			}
 			if tile.explored & bit(id) == 0 {
 				continue;
 			}
-			Leader::reveal_tile(
-				cx,
-				to,
-				(x as u32 & 0xFFFF) as i32,
-				(y as u32 & 0xFFFF) as i32,
-			);
+			if on_screen {
+				let coords = m.tile_coords(i, "Leader::share_map_with");
+				Leader::reveal_tile(cx, to, coords.x, coords.y);
+			} else {
+				Leader::reveal_off_screen(cx.gs, to, t);
+			}
 		}
 		cx.ui.redraw_sight();
 	}

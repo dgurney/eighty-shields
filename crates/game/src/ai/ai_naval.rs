@@ -3,16 +3,18 @@
 
 use civ3_base::x86::checked_div;
 
-use crate::ai::ai_movement::strategy;
+use crate::ai::ai_city_sites::SiteClaims;
+use crate::ai::ai_movement::{path_turns, strategy};
 use crate::ai::ai_player::landmass_entry;
+use crate::ai::ai_units::landmass_tiles;
 use crate::battle_manager::BattleManager;
 use crate::biq::{building::Building, tech::Tech, unit_type::UnitPrototype};
 use crate::city::{City, CityRef};
 use crate::game::{Game, clamp_int};
-use crate::map::Civ3World;
 use crate::map::map::{city_at, first_unit_at, neighbor_offset};
 use crate::map::map_queries::{military_owner_at, nearest_city};
 use crate::map::occupancy::{combat_occupier_at, count_units_at, count_units_in_stack, holder_at};
+use crate::map::{Civ3World, TileCoords};
 use crate::path_manager::PathManager;
 use crate::player::Leader;
 use crate::state::{Cx, GameState, find_city, find_unit, player, scenario};
@@ -58,18 +60,6 @@ fn path(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32, flags: u32, length: &mut i3
 /// The same, where the original passes no length.
 fn path_only(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32, flags: u32) -> i32 {
 	path_with(cx, u, x, y, flags, None)
-}
-
-/// The turns a path of `length` takes the unit, as the AI's searches count
-/// them: none for none, else by its moves left this turn.
-fn path_turns(gs: &GameState, u: UnitRef, length: i32, function: &str) -> i32 {
-	if length < 1 {
-		return 0;
-	}
-	let used = gs.units[u].moves_used;
-	let left = clamp_int(Unit::max_move_points(gs, u) - used, 0, 9999);
-	let spent = Unit::max_move_points(gs, u) - left;
-	checked_div(spent - 1 + length, Unit::max_move_points(gs, u), function) + 1
 }
 
 /// Whether (x, y) is a flags' place the unit's owner guards: a unit of
@@ -120,7 +110,7 @@ fn would_fight(gs: &mut GameState, u: UnitRef) -> bool {
 		&& in_production(gs, owner, 8) == 0
 		&& Unit::attack_strength(gs, u) > 0
 		&& Unit::defence_strength(gs, u) > 0
-		&& Unit::current_cargo(gs, u) as u32 == 0
+		&& !Unit::has_cargo(gs, u)
 }
 
 /// The best tile of a search, its value and place.
@@ -359,7 +349,6 @@ impl Unit {
 			at = cx.gs.tile_units.get(slot, &mut next_slot);
 		}
 		let owner = cx.gs.units[u].owner;
-		let carried = |gs: &mut GameState| Unit::current_cargo(gs, u);
 		let stay = |cx: &mut Cx<'_>| {
 			Unit::set_protected_unit(cx, u, -1);
 			Unit::set_orders(cx, u, Unit::FORTIFIED);
@@ -373,7 +362,7 @@ impl Unit {
 			stay(cx);
 		};
 		let wander = |cx: &mut Cx<'_>| {
-			if carried(cx.gs) <= 0 {
+			if !Unit::has_cargo(cx.gs, u) {
 				return wait(cx);
 			}
 			let mut best = Best::new(0);
@@ -439,7 +428,7 @@ impl Unit {
 			return;
 		}
 		let head = |cx: &mut Cx<'_>, x: i32, y: i32| path_only(cx, u, x, y, 0x101);
-		if carried(cx.gs) == 0 {
+		if !Unit::has_cargo(cx.gs, u) {
 			let (ux, uy) = place(cx.gs, u);
 			let here = city_at(cx.gs, ux, uy);
 			let mut best = 9999;
@@ -482,7 +471,7 @@ impl Unit {
 				}
 			}
 		}
-		if carried(cx.gs) > 0 {
+		if Unit::has_cargo(cx.gs, u) {
 			for pass in 0..2 {
 				let mut most = 0;
 				let mut best = Best::new(9999);
@@ -549,7 +538,7 @@ impl Unit {
 			&& in_production(cx.gs, owner, 8) == 0
 			&& Unit::attack_strength(cx.gs, u) > 0
 			&& Unit::defence_strength(cx.gs, u) > 0
-			&& carried(cx.gs) == 0
+			&& !Unit::has_cargo(cx.gs, u)
 		{
 			Unit::ai_naval_power_move(cx, u);
 			return;
@@ -1141,10 +1130,7 @@ struct NavalTransport {
 	dir: i32,
 	sea_of: i32,
 	length: i32,
-	/// Whether a search of the map ran, and the last tile it visited.
-	scanned: bool,
-	last_x: i32,
-	last_y: i32,
+	last_tile: Option<TileCoords>,
 }
 
 impl NavalTransport {
@@ -1160,9 +1146,7 @@ impl NavalTransport {
 			dir: 0,
 			sea_of: 0,
 			length: 0,
-			scanned: false,
-			last_x: 0,
-			last_y: 0,
+			last_tile: None,
 		}
 	}
 
@@ -1198,21 +1182,29 @@ impl NavalTransport {
 		path_turns(gs, self.u, length, Self::FUNCTION)
 	}
 
-	/// The map's tiles by index, cut to 16 bits as the code keeps them, each
-	/// noted as the last a search visited.
+	/// The later port search uses the final tile of the whole map,
+	/// even when only one landmass could supply a landing site.
 	fn each_tile(
 		&mut self,
 		cx: &mut Cx<'_>,
+		land: Option<i32>,
 		mut visit: impl FnMut(&mut Self, &mut Cx<'_>, i32, i32),
 	) {
-		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let half = cx.gs.scenario.map.width >> 1;
-			let y = checked_div(i & 0xFFFF, half, Self::FUNCTION);
-			let x = (y & 1) + (i & 0xFFFF) % half * 2;
-			self.scanned = true;
-			self.last_x = x & 0xFFFF;
-			self.last_y = y;
-			visit(self, cx, x & 0xFFFF, y & 0xFFFF);
+		let map = &cx.gs.scenario.map;
+		let count = i32::from(map.tile_count);
+		if count == 0 {
+			return;
+		}
+		self.last_tile = Some(map.tile_coords(count - 1, Self::FUNCTION));
+		if let Some(k) = land {
+			for &(_, pos) in landmass_tiles(cx.gs, k).iter() {
+				visit(self, cx, pos.x, pos.y);
+			}
+		} else {
+			for i in 0..count {
+				let pos = cx.gs.scenario.map.tile_coords(i, Self::FUNCTION);
+				visit(self, cx, pos.x, pos.y);
+			}
 		}
 	}
 
@@ -1362,19 +1354,7 @@ impl NavalTransport {
 				return self.clear_target(cx.gs);
 			}
 		}
-		let mut captives = false;
-		let mut id = 0;
-		while id <= cx.gs.unit_list.last && !captives {
-			let at = id;
-			id += 1;
-			captives = find_unit(cx.gs, at).is_some_and(|k| {
-				let unit = &cx.gs.units[k];
-				unit.owner == self.owner
-					&& unit.princess_race != -1
-					&& city_at(cx.gs, unit.x, unit.y).is_some()
-			});
-		}
-		if let (Some(city), at) = self.port(cx, true, captives) {
+		if let (Some(city), at) = self.port(cx, true) {
 			if Some(city) == at {
 				return self.head_for(cx, city, at);
 			}
@@ -1389,13 +1369,13 @@ impl NavalTransport {
 			&& in_production(cx.gs, self.owner, 8) == 0
 			&& Unit::attack_strength(cx.gs, u) > 0
 			&& Unit::defence_strength(cx.gs, u) > 0
-			&& Unit::current_cargo(cx.gs, u) as u32 == 0
+			&& !Unit::has_cargo(cx.gs, u)
 		{
 			self.clear_target(cx.gs);
 			Unit::ai_naval_power_move(cx, u);
 			return;
 		}
-		if let (Some(city), at) = self.port(cx, false, captives) {
+		if let (Some(city), at) = self.port(cx, false) {
 			return self.head_for(cx, city, at);
 		}
 		self.wait(cx);
@@ -1415,12 +1395,7 @@ impl NavalTransport {
 
 	/// The search of a port, with the count of transports and the captive by
 	/// `first`: the city, or none, and the city it stands in.
-	fn port(
-		&mut self,
-		cx: &mut Cx<'_>,
-		first: bool,
-		captives: bool,
-	) -> (Option<CityRef>, Option<CityRef>) {
+	fn port(&mut self, cx: &mut Cx<'_>, first: bool) -> (Option<CityRef>, Option<CityRef>) {
 		let u = self.u;
 		let owner = self.owner;
 		let capital = cx.gs.city_list.object(player(cx.gs, owner as u32).capital);
@@ -1428,28 +1403,54 @@ impl NavalTransport {
 		let at = city_at(cx.gs, ux, uy);
 		let mut fewest = 9999;
 		let mut found: Option<CityRef> = None;
-		for k in 0..landmasses(cx.gs) {
-			if first {
-				let (ux, uy) = self.place(cx.gs);
-				let mine = i32::from(landmass_at(cx.gs, ux, uy));
-				if Leader::ai_num_units_with_plan_on_continent(cx.gs, owner, 0xa, k)
-					> i32::from(mine == k)
+		// Paths leave ownership, cargo and locations alone for the whole
+		// search. Group the ports in city slot order so ties and the order
+		// of requests to the kept path search stay the same.
+		let lands = landmasses(cx.gs) as usize;
+		let mut transports = vec![0; lands];
+		let mut captives = false;
+		if first {
+			let gs = &*cx.gs;
+			let id = player(gs, owner as u32).id;
+			for i in 0..=gs.unit_list.last {
+				let Some(v) = find_unit(gs, i) else { continue };
+				let unit = &gs.units[v];
+				if unit.owner == owner
+					&& unit.princess_race != -1
+					&& city_at(gs, unit.x, unit.y).is_some()
 				{
-					continue;
+					captives = true;
+				}
+				if unit.owner == id && strategy(gs, unit.r#type, 0xa) {
+					let k = landmass_at(gs, unit.x, unit.y);
+					if let Some(n) = transports.get_mut(k as usize) {
+						*n += 1;
+					}
 				}
 			}
-			let mut id = 0;
-			while id <= cx.gs.city_list.last {
-				let city_id = id;
-				id += 1;
-				let Some(city) = find_city(cx.gs, city_id) else {
-					continue;
-				};
-				let (kx, ky) = city_place(cx.gs, city);
+		}
+		let mut ports = vec![Vec::new(); lands];
+		let mine = landmass_at(cx.gs, ux, uy);
+		for i in 0..=cx.gs.city_list.last {
+			let Some(city) = find_city(cx.gs, i) else {
+				continue;
+			};
+			if i32::from(cx.gs.cities[city].owner) != owner {
+				continue;
+			}
+			let (x, y) = city_place(cx.gs, city);
+			let k = landmass_at(cx.gs, x, y);
+			if let Some(list) = ports.get_mut(k as usize)
+				&& transports[k as usize] <= i32::from(mine == k)
+			{
+				list.push((city, x, y));
+			}
+		}
+		for (k, cities) in ports.into_iter().enumerate() {
+			let k = k as i32;
+			for (city, kx, ky) in cities {
 				let ours = i32::from(Some(city) == at);
-				if i32::from(cx.gs.cities[city].owner) != owner
-					|| i32::from(landmass_at(cx.gs, kx, ky)) != k
-					|| !City::on_sea(cx.gs, city, self.sea)
+				if !City::on_sea(cx.gs, city, self.sea)
 					|| count_units_at(cx.gs, kx, ky, 2, 0xa, -1, -1) > ours
 				{
 					continue;
@@ -1472,12 +1473,11 @@ impl NavalTransport {
 				// the city's.
 				if first
 					&& captives
-					&& self.scanned
-					&& cx.gs.scenario.map.in_bounds(self.last_x, self.last_y)
+					&& let Some(last) = self.last_tile
+					&& cx.gs.scenario.map.in_bounds(last.x, last.y)
 				{
 					let mut next_value: i32 = 0;
-					let first_id =
-						Self::first_unit(cx.gs, self.last_x, self.last_y, &mut next_value);
+					let first_id = Self::first_unit(cx.gs, last.x, last.y, &mut next_value);
 					let length = &mut self.length;
 					Self::walk(cx, first_id, &mut next_value, |cx, k2| {
 						if cx.gs.units[k2].princess_race == -1 {
@@ -1544,39 +1544,31 @@ impl NavalTransport {
 				if let Some((hx, hy)) = goal {
 					let land = landmass_at(cx.gs, hx, hy);
 					let (mut nearest, mut way, mut tx, mut ty) = (9999, 0, -1, -1);
-					if cx.gs.scenario.map.tile_count != 0 {
-						self.each_tile(cx, |me, cx, x, y| {
-							if landmass_at(cx.gs, x, y) != land || !me.coast(cx.gs, x, y) {
-								return;
-							}
-							let holder = holder_at(cx.gs, x, y, -1, true);
-							let mut allowed = false;
-							// The original reads the holder's race before it
-							// tests for none (-1), from the record before the
-							// players array; for an unheld tile the test below
-							// never reads `allowed`.
-							if holder != -1
-								&& cx.gs.game.flags & 0x20000 != 0
-								&& player(cx.gs, owner as u32).race != 0
-							{
-								let setup = &cx.gs.scenario.game_setup;
-								let theirs = setup.civ_alliance(player(cx.gs, holder as u32).race);
-								allowed =
-									setup.civ_alliance(player(cx.gs, owner as u32).race) == theirs;
-							}
-							if !allowed && holder != -1 && holder != owner {
-								return;
-							}
-							let d = cx.gs.scenario.map.distance(x, y, hx, hy);
-							me.length = d;
-							if d < nearest {
-								nearest = d;
-								way = me.dir;
-								tx = x;
-								ty = y;
-							}
-						});
-					}
+					self.each_tile(cx, Some(i32::from(land)), |me, cx, x, y| {
+						let d = cx.gs.scenario.map.distance(x, y, hx, hy);
+						if d >= nearest || !me.coast(cx.gs, x, y) {
+							return;
+						}
+						let holder = holder_at(cx.gs, x, y, -1, true);
+						let mut allowed = false;
+						// The original reads the holder's race before it
+						// tests for none (-1), from the record before the
+						// players array; for an unheld tile the test below
+						// never reads `allowed`.
+						if holder != -1
+							&& cx.gs.game.flags & 0x20000 != 0
+							&& player(cx.gs, owner as u32).race != 0
+						{
+							let setup = &cx.gs.scenario.game_setup;
+							let theirs = setup.civ_alliance(player(cx.gs, holder as u32).race);
+							allowed =
+								setup.civ_alliance(player(cx.gs, owner as u32).race) == theirs;
+						}
+						if !allowed && holder != -1 && holder != owner {
+							return;
+						}
+						(nearest, way, tx, ty) = (d, me.dir, x, y);
+					});
 					if cx.gs.scenario.map.in_bounds(tx, ty) {
 						let (nx, ny) = Self::offshore(cx.gs, way, tx, ty);
 						if self.here(cx.gs, nx, ny) {
@@ -1593,9 +1585,7 @@ impl NavalTransport {
 						}
 					}
 				}
-			} else if Unit::cargo_capacity(cx.gs, u) - Unit::current_cargo(cx.gs, u) >= 0
-				&& Unit::cargo_capacity(cx.gs, u) - Unit::current_cargo(cx.gs, u) > 0
-			{
+			} else if Unit::cargo_capacity(cx.gs, u) > Unit::current_cargo(cx.gs, u) {
 				// The original reads its capital's place through the null
 				// of a player without a capital; then there is no landmass
 				// to bring captives home to, and no search.
@@ -1660,45 +1650,46 @@ impl NavalTransport {
 		if self.count_with(cx.gs, 0xb, 0xd, id, -1) > 0 {
 			let defenders = self.count_with(cx.gs, 0xb, 1, id, -1);
 			if defenders + self.count_with(cx.gs, 0xb, 0, id, -1) > 0 {
-				// The passes keep what the earlier ones found.
+				// The three passes relax only the travel limit. Site values and
+				// legal landing places stay fixed. Repeat the path searches in
+				// map order because they extend the ship's kept search.
+				let claims = SiteClaims::for_unit(cx.gs, u);
+				let mut sites = Vec::new();
+				self.each_tile(cx, None, |me, cx, x, y| {
+					if y == 0 || y >= cx.gs.scenario.map.height - 1 || !me.coast(cx.gs, x, y) {
+						return;
+					}
+					let holder = holder_at(cx.gs, x, y, -1, true);
+					if (holder != -1 && holder != owner)
+						|| !claims.unclaimed(&cx.gs.scenario.map, x, y)
+					{
+						return;
+					}
+					let value = Game::ai_site_value(cx.gs, x, y, owner, false, None);
+					if value > 0 {
+						let (nx, ny) = Self::offshore(cx.gs, me.dir, x, y);
+						sites.push((x, y, nx, ny, value));
+					}
+				});
 				let (mut most, mut fewest, mut site_x, mut site_y, mut tx, mut ty) =
 					(0, 0, -1, -1, -1, -1);
-				for pass in 0..3 {
-					if cx.gs.scenario.map.tile_count != 0 {
-						self.each_tile(cx, |me, cx, x, y| {
-							if y == 0
-								|| y >= cx.gs.scenario.map.height - 1
-								|| !me.coast(cx.gs, x, y)
-							{
-								return;
-							}
-							let holder = holder_at(cx.gs, x, y, -1, true);
-							if (holder != -1 && holder != owner)
-								|| !Unit::site_unclaimed(cx.gs, u, x, y)
-							{
-								return;
-							}
-							let value = Game::ai_site_value(cx.gs, x, y, owner, false, None);
-							if value <= most {
-								return;
-							}
-							let (nx, ny) = Self::offshore(cx.gs, me.dir, x, y);
-							if me.here(cx.gs, nx, ny) {
-								(fewest, most, site_x, site_y, tx, ty) = (0, value, x, y, nx, ny);
-								return;
-							}
-							if path(cx, u, nx, ny, 1, &mut me.length) <= 0 {
-								return;
-							}
-							let len = me.length;
-							if pass <= 0 && len > 0 && me.turns(cx.gs, len) > 1 {
-								return;
-							}
-							if pass <= 1 && len > 0 && me.turns(cx.gs, len) > 8 {
-								return;
-							}
-							(fewest, most, site_x, site_y, tx, ty) = (len, value, x, y, nx, ny);
-						});
+				for limit in [1, 8, i32::MAX] {
+					for &(x, y, nx, ny, value) in &sites {
+						if value <= most {
+							continue;
+						}
+						if self.here(cx.gs, nx, ny) {
+							(fewest, most, site_x, site_y, tx, ty) = (0, value, x, y, nx, ny);
+							continue;
+						}
+						if path(cx, u, nx, ny, 1, &mut self.length) <= 0 {
+							continue;
+						}
+						let len = self.length;
+						if limit != i32::MAX && self.turns(cx.gs, len) > limit {
+							continue;
+						}
+						(fewest, most, site_x, site_y, tx, ty) = (len, value, x, y, nx, ny);
 					}
 					let map = &cx.gs.scenario.map;
 					if map.in_bounds(tx, ty) && map.in_bounds(site_x, site_y) {
@@ -1734,7 +1725,7 @@ impl NavalTransport {
 				true
 			});
 		}
-		if Unit::current_cargo(cx.gs, u) <= 0
+		if !Unit::has_cargo(cx.gs, u)
 			|| self.count_with(cx.gs, 0xb, 0xd, id, -1) != 0
 			|| Leader::num_civs_at_war_with(cx.gs, owner, true) <= 0
 		{
@@ -1755,32 +1746,29 @@ impl NavalTransport {
 			};
 			let (gx, gy) = city_place(cx.gs, goal);
 			let (mut nearest, mut way, mut cx_, mut cy_) = (9999, 0, -1, -1);
-			if cx.gs.scenario.map.tile_count != 0 {
-				self.each_tile(cx, |me, cx, x, y| {
-					if i32::from(landmass_at(cx.gs, x, y)) != k || !me.coast(cx.gs, x, y) {
-						return;
-					}
-					let holder = holder_at(cx.gs, x, y, -1, true);
-					let o = player(cx.gs, owner as u32);
-					if holder != -1
-						&& holder != owner
-						&& (!attackers
-							|| (o.at_war[holder as usize] == 0
-								&& o.contact[holder as usize] & 0x20 == 0))
-					{
-						return;
-					}
-					let d = cx.gs.scenario.map.distance(x, y, gx, gy);
-					me.length = d;
-					if d >= nearest || !Unit::can_unload_transport(cx.gs, u, x, y) {
-						return;
-					}
-					nearest = d;
-					way = me.dir;
-					cx_ = x;
-					cy_ = y;
-				});
-			}
+			self.each_tile(cx, Some(k), |me, cx, x, y| {
+				let d = cx.gs.scenario.map.distance(x, y, gx, gy);
+				if d >= nearest || !me.coast(cx.gs, x, y) {
+					return;
+				}
+				let holder = holder_at(cx.gs, x, y, -1, true);
+				let o = player(cx.gs, owner as u32);
+				if holder != -1
+					&& holder != owner
+					&& (!attackers
+						|| (o.at_war[holder as usize] == 0
+							&& o.contact[holder as usize] & 0x20 == 0))
+				{
+					return;
+				}
+				if !Unit::can_unload_transport(cx.gs, u, x, y) {
+					return;
+				}
+				nearest = d;
+				way = me.dir;
+				cx_ = x;
+				cy_ = y;
+			});
 			if !cx.gs.scenario.map.in_bounds(cx_, cy_) {
 				continue;
 			}

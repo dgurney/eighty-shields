@@ -8,8 +8,9 @@
 //! and the walks of a tile's units and of a unit's protectors in its frame;
 //! here they are locals.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use civ3_base::x86::{bit, checked_div, ftol};
 
@@ -21,11 +22,12 @@ use crate::game::clamp_int;
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::map_queries::{military_owner_at, nearest_city, tile_defended};
 use crate::map::occupancy::{
-	combat_occupier_at, count_units_at, count_units_in_stack, holder_at, holder_of, occupier_at,
+	combat_occupier_at, count_units_at, count_units_in_stack, has_defender, holder_at, holder_of,
+	occupier_at,
 };
 use crate::map::{Civ3World, TileCoords, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
-use crate::path_manager::PathManager;
+use crate::path_manager::{PathFlag, PathManager};
 use crate::player::Leader;
 use crate::state::game::player_is_human;
 use crate::state::units::Stack;
@@ -34,6 +36,7 @@ use crate::tile::MapBuildingRef;
 use crate::trash_array::TrashArray;
 use crate::unit::{Unit, UnitRef};
 
+use super::ai_movement::{path_turns, strategy};
 use super::ai_player::landmass_entry;
 use super::player_ai::landmass_count;
 
@@ -42,10 +45,6 @@ const GOING_TO: i32 = 0x10;
 const PILLAGE_ACTION: u32 = 1 << 3;
 // What a search gives where it had the unit's turn itself.
 const HAD_TURN: i32 = i32::MAX;
-
-fn strategy(gs: &GameState, r#type: i32, s: i32) -> bool {
-	scenario::unit_type(gs, r#type).ai_strategies & bit(s) != 0
-}
 
 /// Whether the unit has hit points left: its maximum less its damage above
 /// 0.
@@ -148,63 +147,33 @@ fn move_function(cx: &mut Cx<'_>, u: UnitRef, k: i32) {
 	}
 }
 
-/// The turns a path of `length` move points takes the unit, as the AI's
-/// searches count them: none for none, else by its moves left this turn.
-fn path_turns(gs: &GameState, u: UnitRef, length: i32, function: &str) -> i32 {
-	if length < 1 {
-		return 0;
-	}
-	let used = gs.units[u].moves_used;
-	let left = clamp_int(Unit::max_move_points(gs, u) - used, 0, 9999);
-	let spent = Unit::max_move_points(gs, u) - left;
-	checked_div(spent - 1 + length, Unit::max_move_points(gs, u), function) + 1
-}
-
-/// The turns a path of `length` takes it, by its moves left this turn
-/// (moves_left, which the original inlines); none for no path.
-fn path_turns_inline(gs: &mut GameState, u: UnitRef, length: i32, function: &str) -> i32 {
-	if length <= 0 {
-		return 0;
-	}
-	let spent = Unit::max_move_points(gs, u) - Unit::moves_left(gs, u);
-	checked_div(spent - 1 + length, Unit::max_move_points(gs, u), function) + 1
-}
-
 /// Whether an own goal at (x, y) lacks a defender of the unit's kind: for
 /// an attacker, fewer than two of defenders twice, artillery and attackers;
 /// for a defender, none.
 fn garrison_open(gs: &mut GameState, u: UnitRef, x: i32, y: i32) -> bool {
 	if !strategy(gs, gs.units[u].r#type, 1) {
 		let defenders = count_units_at(gs, x, y, 3, 1, -1, -1);
-		let artillery = count_units_at(gs, x, y, 3, 4, -1, -1);
-		return artillery + defenders * 2 + count_units_at(gs, x, y, 3, 0, -1, -1) < 2;
+		return defenders == 0
+			&& count_units_at(gs, x, y, 3, 4, -1, -1) + count_units_at(gs, x, y, 3, 0, -1, -1) < 2;
 	}
 	count_units_at(gs, x, y, 3, 1, -1, -1) == 0
 }
 
-/// A goal of the searches that the AI's escorts and units share: a city, a
-/// victory location or a colony, and its place.
-#[derive(Clone, Copy)]
-enum Goal {
-	City(CityRef),
-	Building(MapBuildingRef),
-}
-
 /// The search of a goal on the unit's landmass that the AI's escorts and
-/// units share: of each goal (its place, and who holds it, by `holder`), one
+/// units share: of each goal (its place and holder), one
 /// of the unit's owner where `own` (that lacks a defender of the unit's
 /// kind, by `open`) or one an enemy holds without a defender of filter 6,
 /// reached by the path search within `turns`; the direction toward the
-/// nearest of the owner's first, else the enemy's, or 0. The goals' lists
-/// change nowhere in the search, so it takes them at its start.
+/// nearest of the owner's first, else the enemy's, or 0. The path search
+/// leaves the lists untouched, so we can visit the slots in place.
 fn seek(
 	cx: &mut Cx<'_>,
 	u: UnitRef,
 	own: bool,
 	turns: i32,
-	goals: Vec<(Goal, i32, i32)>,
-	holder: &dyn Fn(&mut GameState, Goal, i32, i32) -> (bool, bool),
-	open: &dyn Fn(&mut GameState, i32, i32) -> bool,
+	last: i32,
+	goal: impl Fn(&GameState, i32) -> Option<(i32, i32, i32)>,
+	open: impl Fn(&mut GameState, i32, i32) -> bool,
 	function: &str,
 ) -> i32 {
 	let mut length = 0;
@@ -216,14 +185,21 @@ fn seek(
 	let mut enemy_goal = false;
 	let mut own_goal = false;
 	let (mut ex, mut ey, mut ox, mut oy) = (0, 0, 0, 0);
-	for (goal, x, y) in goals {
-		if landmass_at(cx.gs, x, y) != land {
+	let owner = cx.gs.units[u].owner;
+	let mut enemies = [None; Leader::COUNT as usize];
+	for i in 0..=last {
+		let Some((x, y, holder)) = goal(cx.gs, i) else {
+			continue;
+		};
+		let tile = &cx.gs.tiles[tile_at(cx.gs, x, y)];
+		if tile.continent() != land {
 			continue;
 		}
-		let (enemy, mine) = holder(cx.gs, goal, x, y);
-		if enemy {
-			let owner = cx.gs.units[u].owner;
-			if count_units_at(cx.gs, x, y, 6, owner, 0, -1) != 0 {
+		if holder == -1
+			|| *enemies[holder as usize]
+				.get_or_insert_with(|| Unit::ai_attack_whom(cx.gs, u, holder, true))
+		{
+			if has_defender(cx.gs, tile, owner, 0) {
 				continue;
 			}
 			if path(cx, u, x, y, 0x81, Some(&mut length)) <= 0 {
@@ -235,7 +211,7 @@ fn seek(
 				ex = x;
 				ey = y;
 			}
-		} else if mine && own {
+		} else if holder == owner && own {
 			if !open(cx.gs, x, y) || path(cx, u, x, y, 0x81, Some(&mut length)) <= 0 {
 				continue;
 			}
@@ -257,16 +233,15 @@ fn seek(
 }
 
 /// The map buildings of a list, with their places.
-fn building_goals(gs: &GameState, list: &TrashArray<MapBuildingRef>) -> Vec<(Goal, i32, i32)> {
+fn building_goals(
+	gs: &GameState,
+	list: &TrashArray<MapBuildingRef>,
+) -> Vec<(MapBuildingRef, i32, i32)> {
 	let mut goals = Vec::new();
 	for i in 0..=list.last {
 		if let Some(b) = list.object(i) {
 			let place = &gs.map_buildings[b];
-			goals.push((
-				Goal::Building(b),
-				i32::from(place.x()),
-				i32::from(place.y()),
-			));
+			goals.push((b, i32::from(place.x()), i32::from(place.y())));
 		}
 	}
 	goals
@@ -334,24 +309,7 @@ fn go_to(cx: &mut Cx<'_>, u: UnitRef, land: i16, x: i32, y: i32, function: &str)
 		if path(cx, u, tx, ty, 1, Some(&mut length)) <= 0 {
 			continue;
 		}
-		let len = length;
-		let mut turns = 0;
-		if len >= 1 {
-			let gs = &mut *cx.gs;
-			let over = Unit::max_move_points(gs, u) - gs.units[u].moves_used;
-			let left = if over < 0 {
-				0
-			} else if over < 10000 {
-				over
-			} else {
-				9999
-			};
-			turns = checked_div(
-				Unit::max_move_points(gs, u) - left - 1 + len,
-				Unit::max_move_points(gs, u),
-				function,
-			) + 1;
-		}
+		let turns = path_turns(cx.gs, u, length, function);
 		if turns <= fewest {
 			fewest = turns;
 			best = Some(transport);
@@ -655,7 +613,7 @@ fn seek_building(cx: &mut Cx<'_>, u: UnitRef, radar: bool, turns: i32, function:
 			continue;
 		}
 		let len = length;
-		if path_turns_inline(cx.gs, u, len, function) <= turns && len < shortest {
+		if path_turns(cx.gs, u, len, function) <= turns && len < shortest {
 			shortest = len;
 			best = Some(b);
 		}
@@ -773,7 +731,61 @@ impl Nearest {
 	}
 }
 
-pub(crate) type LandmassTiles = HashMap<i32, Arc<[(TileRef, TileCoords)]>>;
+#[derive(Default)]
+pub(crate) struct OrderIndex {
+	tiles: HashMap<i32, Arc<[(TileRef, TileCoords)]>>,
+	units: Option<(i32, Arc<[UnitRef]>)>,
+	aircraft: OnceLock<Vec<UnitRef>>,
+}
+
+impl GameState {
+	/// Units change owners by being removed and spawned again. Refresh
+	/// the list only for those changes and read orders and positions live.
+	pub(crate) fn unit_list_changed(&mut self, owner: i32) {
+		if let Some(index) = &mut self.order_index {
+			index.aircraft.take();
+			if index.units.as_ref().is_some_and(|(p, _)| *p == owner) {
+				index.units = None;
+			}
+		}
+	}
+
+	/// Air superiority can change between targets. Only the unit class
+	/// stays fixed until a unit is created, replaced, or destroyed.
+	pub(super) fn aircraft(&self) -> Cow<'_, [UnitRef]> {
+		let scan = || {
+			(0..=self.unit_list.last)
+				.filter_map(|i| find_unit(self, i))
+				.filter(|&u| {
+					scenario::unit_type(self, self.units[u].r#type).unit_class == UnitPrototype::AIR
+				})
+				.collect()
+		};
+		match &self.order_index {
+			Some(index) => Cow::Borrowed(index.aircraft.get_or_init(scan)),
+			None => Cow::Owned(scan()),
+		}
+	}
+
+	/// Escort and attack searches can ask for the same player's units
+	/// several times per move. Preserve slot order for ties and paths.
+	pub(super) fn units_in_order(&mut self, owner: i32) -> Arc<[UnitRef]> {
+		if let Some(index) = &self.order_index
+			&& let Some((p, units)) = &index.units
+			&& *p == owner
+		{
+			return Arc::clone(units);
+		}
+		let units = (0..=self.unit_list.last)
+			.filter_map(|i| find_unit(self, i))
+			.filter(|&u| self.units[u].owner == owner)
+			.collect();
+		if let Some(index) = &mut self.order_index {
+			index.units = Some((owner, Arc::clone(&units)));
+		}
+		units
+	}
+}
 
 /// Landmasses are fixed while units carry out orders. Keep the tiles in
 /// map order for tie breaks, reading their occupants and terrain live.
@@ -788,8 +800,8 @@ pub(super) fn landmass_tiles(gs: &mut GameState, land: i32) -> Arc<[(TileRef, Ti
 			})
 			.collect()
 	};
-	match &mut gs.order_tiles {
-		Some(tiles) => Arc::clone(tiles.entry(land).or_insert_with(scan)),
+	match &mut gs.order_index {
+		Some(index) => Arc::clone(index.tiles.entry(land).or_insert_with(scan)),
 		None => scan(),
 	}
 }
@@ -850,17 +862,9 @@ fn patrol(cx: &mut Cx<'_>, u: UnitRef, land: i32) -> bool {
 fn toward_army(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32) -> i32 {
 	let mut fewest = 9999;
 	let mut army = None;
-	let mut i = 0;
-	while i <= cx.gs.unit_list.last {
-		let found = find_unit(cx.gs, i);
-		i += 1;
-		let Some(a) = found else {
-			continue;
-		};
+	for &a in cx.gs.units_in_order(cx.gs.units[u].owner).iter() {
 		let (ax, ay) = xy(cx.gs, a);
-		if cx.gs.units[a].owner != cx.gs.units[u].owner
-			|| i32::from(landmass_at(cx.gs, ax, ay)) != land
-		{
+		if i32::from(landmass_at(cx.gs, ax, ay)) != land {
 			continue;
 		}
 		if !Unit::has_ability(cx.gs, a, UnitPrototype::ARMY as i32)
@@ -879,6 +883,49 @@ fn toward_army(cx: &mut Cx<'_>, u: UnitRef, land: i32, length: &mut i32) -> i32 
 		return path(cx, u, ax, ay, 0x101, None);
 	}
 	0
+}
+
+/// Gather if another attacker can arrive no later, or if none can get
+/// there. Only that yes/no answer survives. These searches use scratch
+/// arrays, draw no random numbers, and leave the unit's kept path alone,
+/// so try likely early arrivals first and still measure each actual path.
+fn should_gather(cx: &mut Cx<'_>, u: UnitRef, land: i32, x: i32, y: i32, turns: i32) -> bool {
+	let owner = cx.gs.units[u].owner;
+	if !has_defender(cx.gs, &cx.gs.tiles[tile_at(cx.gs, x, y)], owner, 0) {
+		return true;
+	}
+	let mut candidates = Vec::new();
+	for &v in cx.gs.units_in_order(owner).iter() {
+		let gs = &*cx.gs;
+		let other = &gs.units[v];
+		if v == u
+			|| !matches!(
+				other.orders,
+				Unit::NO_ORDERS | Unit::FORTIFIED | Unit::AIR_SUPERIORITY
+			)
+			|| !strategy(gs, other.r#type, 0)
+			|| i32::from(landmass_at(gs, other.x, other.y)) != land
+		{
+			continue;
+		}
+		let distance = gs.scenario.map.distance_sum(other.x, other.y, x, y);
+		let moves = Unit::max_move_points(gs, v);
+		let estimate =
+			(distance * gs.scenario.rules.road_movement_rate + other.moves_used) / moves.max(1);
+		candidates.push(((estimate, distance), v));
+	}
+	candidates.sort_unstable_by_key(|&(rank, _)| rank);
+	let mut reachable = false;
+	for (_, v) in candidates {
+		let mut length = 0;
+		if path(cx, v, x, y, PathFlag::MAY_ATTACK, Some(&mut length)) > 0 {
+			if path_turns(cx.gs, v, length, "unit_ai_offense_move") <= turns {
+				return true;
+			}
+			reachable = true;
+		}
+	}
+	!reachable
 }
 
 /// The unit boards the transport, letting go of its protected unit.
@@ -1269,7 +1316,7 @@ impl Unit {
 	/// carries no other unit of filter 0xb.
 	pub fn ai_is_recruiting(gs: &mut GameState, unit: UnitRef, u: UnitRef) -> bool {
 		let transport = unit;
-		if Unit::current_cargo(gs, transport) > 0 {
+		if Unit::has_cargo(gs, transport) {
 			let speed = Unit::max_move_points(gs, u);
 			if speed < Unit::max_move_points(gs, transport) {
 				return false;
@@ -1605,30 +1652,18 @@ impl Unit {
 	/// `turns`: the direction toward it, or 0.
 	pub fn ai_react_to_empty_city(cx: &mut Cx<'_>, unit: UnitRef, own: bool, turns: i32) -> i32 {
 		let u = unit;
-		let mut goals = Vec::new();
-		let mut i = 0;
-		while i <= cx.gs.city_list.last {
-			if let Some(city) = find_city(cx.gs, i) {
-				let (x, y) = city_xy(cx.gs, city);
-				goals.push((Goal::City(city), x, y));
-			}
-			i += 1;
-		}
 		seek(
 			cx,
 			u,
 			own,
 			turns,
-			goals,
-			&|gs, goal, _, _| {
-				let Goal::City(city) = goal else {
-					unreachable!("the cities' search has cities")
-				};
-				let owner = u32::from(gs.cities[city].owner);
-				let enemy = Unit::ai_attack_whom(gs, u, owner as i32, true);
-				(enemy, !enemy && owner == gs.units[u].owner as u32)
+			cx.gs.city_list.last,
+			|gs, i| {
+				let city = find_city(gs, i)?;
+				let (x, y) = city_xy(gs, city);
+				Some((x, y, i32::from(gs.cities[city].owner)))
 			},
-			&|gs, x, y| garrison_open(gs, u, x, y),
+			|gs, x, y| garrison_open(gs, u, x, y),
 			"unit_ai_react_to_empty_city",
 		)
 	}
@@ -1646,20 +1681,18 @@ impl Unit {
 		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != 0 {
 			return 0;
 		}
-		let goals = building_goals(cx.gs, &cx.gs.victory_location_list);
 		seek(
 			cx,
 			u,
 			own,
 			turns,
-			goals,
-			&|gs, _, x, y| {
-				let owner = gs.units[u].owner;
-				let holder = holder_at(gs, x, y, owner, true);
-				let enemy = holder == -1 || Unit::ai_attack_whom(gs, u, holder, true);
-				(enemy, !enemy && holder == owner)
+			cx.gs.victory_location_list.last,
+			|gs, i| {
+				let place = &gs.map_buildings[gs.victory_location_list.object(i)?];
+				let (x, y) = (i32::from(place.x()), i32::from(place.y()));
+				Some((x, y, holder_at(gs, x, y, gs.units[u].owner, true)))
 			},
-			&|gs, x, y| garrison_open(gs, u, x, y),
+			|gs, x, y| garrison_open(gs, u, x, y),
 			"unit_ai_react_to_empty_victory_location",
 		)
 	}
@@ -1670,22 +1703,21 @@ impl Unit {
 	/// owner's is connected to.
 	pub fn ai_react_to_empty_colony(cx: &mut Cx<'_>, unit: UnitRef, own: bool, turns: i32) -> i32 {
 		let u = unit;
-		let goals = building_goals(cx.gs, &cx.gs.colony_list);
 		seek(
 			cx,
 			u,
 			own,
 			turns,
-			goals,
-			&|gs, goal, _, _| {
-				let Goal::Building(b) = goal else {
-					unreachable!("the colonies' search has colonies")
-				};
-				let owner = u32::from(gs.map_buildings[b].owner());
-				let enemy = Unit::ai_attack_whom(gs, u, owner as i32, true);
-				(enemy, !enemy && owner == gs.units[u].owner as u32)
+			cx.gs.colony_list.last,
+			|gs, i| {
+				let place = &gs.map_buildings[gs.colony_list.object(i)?];
+				Some((
+					i32::from(place.x()),
+					i32::from(place.y()),
+					i32::from(place.owner()),
+				))
 			},
-			&|gs, x, y| {
+			|gs, x, y| {
 				let mut defenders = count_units_at(gs, x, y, 3, 1, -1, -1);
 				if !strategy(gs, gs.units[u].r#type, 1) {
 					defenders += count_units_at(gs, x, y, 3, 0, -1, -1);
@@ -1727,7 +1759,7 @@ impl Unit {
 
 	/// A unit's strength as a defender, as the choice of defender weighs it:
 	/// its hit points left (0 to 9999) by its fortification and defence.
-	pub fn defender_strength(gs: &mut GameState, unit: UnitRef) -> i32 {
+	pub fn defender_strength(gs: &GameState, unit: UnitRef) -> i32 {
 		let left = Unit::max_hit_points(gs, unit) - gs.units[unit].damage;
 		let hit_points = clamp_int(left, 0, 9999);
 		let fortified = Unit::fortification_bonus(gs, unit);
@@ -1763,18 +1795,9 @@ impl Unit {
 		let mut best_turns = 9999;
 		let mut best_want = 0;
 		let mut best = None;
-		let mut i = 0;
-		while i <= cx.gs.unit_list.last {
-			let found = find_unit(cx.gs, i);
-			i += 1;
-			let Some(e) = found else {
-				continue;
-			};
+		for &e in cx.gs.units_in_order(cx.gs.units[u].owner).iter() {
 			let gs = &mut *cx.gs;
-			if e == u
-				|| gs.units[e].owner != gs.units[u].owner
-				|| scenario::unit_type(gs, gs.units[e].r#type).ai_strategies & bit(s) == 0
-			{
+			if e == u || scenario::unit_type(gs, gs.units[e].r#type).ai_strategies & bit(s) == 0 {
 				continue;
 			}
 			if slower {
@@ -1792,7 +1815,7 @@ impl Unit {
 					continue;
 				}
 			}
-			if loaded && Unit::current_cargo(gs, e) as u32 == 0 {
+			if loaded && !Unit::has_cargo(gs, e) {
 				continue;
 			}
 			if s != 0xb && s != 0xa {
@@ -3223,10 +3246,7 @@ impl Unit {
 			for (list, wanted) in lists {
 				let mut nearest = Nearest::new(false);
 				let goals = building_goals(cx.gs, list(cx.gs));
-				for (goal, x, y) in goals {
-					let Goal::Building(b) = goal else {
-						continue;
-					};
+				for (b, x, y) in goals {
 					if u32::from(cx.gs.map_buildings[b].owner()) != cx.gs.units[u].owner as u32 {
 						continue;
 					}
@@ -3625,19 +3645,9 @@ impl Unit {
 					if value <= best || path(cx, u, x, y, 0x81, Some(&mut length)) <= 0 {
 						continue;
 					}
-					let len = length;
-					let mut turns = 0;
-					if len > 0 {
-						turns = path_turns(cx.gs, u, len, "unit_ai_offense_move");
-						if turns > 1
-							&& !Civ3World::on_or_adjacent_to_territory(
-								cx.gs,
-								x,
-								y,
-								cx.gs.units[u].owner,
-							) {
-							continue;
-						}
+					let turns = path_turns(cx.gs, u, length, "unit_ai_offense_move");
+					if turns > 1 && !Civ3World::on_or_adjacent_to_territory(cx.gs, x, y, owner) {
+						continue;
 					}
 					if turns <= fewest {
 						fewest = turns;
@@ -3682,70 +3692,8 @@ impl Unit {
 			if let Some(hub) = hub {
 				let (hx, hy) = city_xy(cx.gs, hub);
 				if path(cx, u, hx, hy, 0x81, Some(&mut length)) > 0 {
-					let len = length;
-					let mine = if len < 1 {
-						0
-					} else {
-						path_turns(cx.gs, u, len, "unit_ai_offense_move")
-					};
-					let mut gather = true;
-					let u_owner = cx.gs.units[u].owner;
-					if count_units_at(cx.gs, hx, hy, 6, u_owner, 0, -1) > 0 {
-						let mut sooner = false;
-						let mut i = 0;
-						while i <= cx.gs.unit_list.last && !sooner {
-							let found = find_unit(cx.gs, i);
-							i += 1;
-							let Some(v) = found else {
-								continue;
-							};
-							let gs = &mut *cx.gs;
-							let (vx, vy) = xy(gs, v);
-							if v == u
-								|| gs.units[v].owner != u_owner
-								|| i32::from(landmass_at(gs, vx, vy)) != land
-							{
-								continue;
-							}
-							let orders = gs.units[v].orders;
-							if !strategy(gs, gs.units[v].r#type, 0)
-								|| (orders != Unit::NO_ORDERS
-									&& orders != Unit::FORTIFIED
-									&& orders != Unit::AIR_SUPERIORITY)
-							{
-								continue;
-							}
-							if PathManager::compute_path(
-								cx,
-								vx,
-								vy,
-								hx,
-								hy,
-								Some(v),
-								u_owner,
-								0x80,
-								Some(&mut length),
-							) <= 0
-							{
-								continue;
-							}
-							let vlen = length;
-							let theirs = if vlen < 1 {
-								0
-							} else {
-								path_turns(cx.gs, v, vlen, "unit_ai_offense_move")
-							};
-							if theirs <= mine {
-								sooner = true;
-							} else {
-								gather = false;
-							}
-						}
-						if sooner {
-							gather = true;
-						}
-					}
-					if !gather {
+					let turns = path_turns(cx.gs, u, length, "unit_ai_offense_move");
+					if !should_gather(cx, u, land, hx, hy, turns) {
 						if pillage_here(cx, u) {
 							return HAD_TURN;
 						}
@@ -4127,6 +4075,40 @@ mod tests {
 	use civ3_engine::state::EngineState;
 
 	use super::*;
+
+	#[test]
+	fn order_indexes_follow_new_units_and_reused_slots() {
+		let mut es = Box::new(EngineState::new());
+		let mut gs = GameState::new(&mut es);
+		gs.scenario.unit_types_resize(2);
+		let types = gs.scenario.unit_types.as_mut().unwrap();
+		types[0].unit_class = UnitPrototype::LAND;
+		types[1].unit_class = UnitPrototype::AIR;
+		gs.order_index = Some(OrderIndex::default());
+		let put = |gs: &mut GameState, id, owner, r#type| {
+			let u = gs.units.insert(Unit::default());
+			gs.units[u].id = id;
+			gs.units[u].owner = owner;
+			gs.units[u].r#type = r#type;
+			gs.unit_list.put(&mut gs.deferred_deletions, id, u);
+			gs.unit_list_changed(owner);
+			u
+		};
+		let last = put(&mut gs, 4, 1, 0);
+		assert_eq!(&*gs.units_in_order(1), &[last]);
+		assert!(gs.aircraft().is_empty());
+		let plane = put(&mut gs, 2, 2, 1);
+		let first = put(&mut gs, 1, 1, 1);
+		assert_eq!(&*gs.units_in_order(1), &[first, last]);
+		assert_eq!(&*gs.aircraft(), &[first, plane]);
+		gs.unit_list.slots.as_mut().unwrap()[1].item = None;
+		gs.unit_list_changed(1);
+		assert_eq!(&*gs.units_in_order(1), &[last]);
+		assert_eq!(&*gs.aircraft(), &[plane]);
+		let replacement = put(&mut gs, 1, 2, 0);
+		assert_eq!(&*gs.units_in_order(2), &[replacement, plane]);
+		assert_eq!(&*gs.aircraft(), &[plane]);
+	}
 
 	/// The dword has_city leaves: city's upper bytes over its answer in
 	/// the low byte.

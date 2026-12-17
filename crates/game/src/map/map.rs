@@ -196,6 +196,25 @@ const fn ring_offset(n: i32) -> (i32, i32) {
 
 /// The first n below `count` whose neighbor_offset is (dx, dy), or -1.
 pub fn neighbor_index_of_offset(dx: i32, dy: i32, count: i32) -> i32 {
+	// Most callers are testing sight or a city radius. Invert the same
+	// offsets once, including the corners that come last on each ring.
+	const INDEX: [[i8; 13]; 13] = {
+		let mut index = [[-1; 13]; 13];
+		let mut n = 0;
+		while n < 49 {
+			let (x, y) = ring_offset(n);
+			index[(y + 6) as usize][(x + 6) as usize] = n as i8;
+			n += 1;
+		}
+		index
+	};
+	if count <= 49 {
+		if !(-6..=6).contains(&dx) || !(-6..=6).contains(&dy) {
+			return -1;
+		}
+		let n = i32::from(INDEX[(dy + 6) as usize][(dx + 6) as usize]);
+		return if n < count { n } else { -1 };
+	}
 	(0..count)
 		.find(|&n| neighbor_offset(n) == (dx, dy))
 		.unwrap_or(-1)
@@ -393,6 +412,20 @@ mod tests {
 			assert_eq!(all.iter().position(|&o| o == (dx, dy)), Some(n));
 		}
 		assert_eq!(neighbor_offset(-5), (-5, -5));
+	}
+
+	#[test]
+	fn inner_ring_lookup_respects_the_search_limit() {
+		for dx in -7..=7 {
+			for dy in -7..=7 {
+				for count in 0..=50 {
+					let expected = (0..count)
+						.find(|&n| neighbor_offset(n) == (dx, dy))
+						.unwrap_or(-1);
+					assert_eq!(neighbor_index_of_offset(dx, dy, count), expected);
+				}
+			}
+		}
 	}
 
 	#[test]

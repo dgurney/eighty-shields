@@ -239,8 +239,14 @@ another worktree's `target`; any other build is played as it is.
   prompts, and each 500 ms virtual idle check. A check can overlap a
   notice, so subtracting the whole interval would omit game work.
   This mode uses the player build's path search settings by default.
-  Supported sessions are `benchmark`, `doomstacked`, `idleworkers`, `unvote`, `table`,
-  `stealthattack`, and `growthlimit`. Omit the list to run all seven.
+  The default sessions are `benchmark`, `doomstacked`, `idleworkers`, `unvote`,
+  `table`, `stealthattack`, and `growthlimit`.
+- **Critical Mass turn:** `tools/tests/bench.sh --turns <build> critical-mass`
+  starts the bundled scenario as Rome on Sid with Most Aggressive opponents
+  and animations and move displays off. It times Shift+Enter in 2000 AD
+  through the playable map in 2001 AD and checks both autosaves. Set
+  `RUNS=1` for one run or `CIV3R_SCAN_MEMO=check` to cross-check the path
+  search against the full calculation.
 
 ## Concurrency, lock, and caches
 

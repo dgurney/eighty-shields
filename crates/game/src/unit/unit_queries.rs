@@ -9,7 +9,7 @@ use crate::map::map::neighbor_offset;
 use crate::map::{Civ3World, wrap_coord};
 use crate::player::Leader;
 use crate::state::units::Stack;
-use crate::state::{GameState, find_unit, map, player, scenario};
+use crate::state::{GameState, find_unit, player, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
@@ -40,31 +40,8 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 	scenario::unit_type(gs, r#type).has_ability(ability as i32)
 }
 
-fn unit_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	Unit::has_ability(gs, u, ability as i32)
-}
-
-/// The units on its tile that are in it, each given to `f`: none off the
-/// map.
-fn each_in_army(gs: &GameState, u: UnitRef, mut f: impl FnMut(UnitRef)) {
-	let map = &gs.scenario.map;
-	let (x, y) = (gs.units[u].x, gs.units[u].y);
-	if !map.in_bounds(x, y) {
-		return;
-	}
-	let t = map::tile_at(gs, x, y);
-	let mut next = 0;
-	let mut s = Stack { next: &mut next };
-	let id = gs.units[u].id;
-	let mut slot = s.first(gs, t);
-	while slot != -1 {
-		if let Some(other) = find_unit(gs, slot)
-			&& gs.units[other].container == id
-		{
-			f(other);
-		}
-		slot = s.after(gs);
-	}
+fn is_army(gs: &GameState, u: UnitRef) -> bool {
+	type_has(gs, gs.units[u].r#type, UnitPrototype::ARMY)
 }
 
 /// Rounded mean of an army's member strengths, or -1 if empty.
@@ -76,11 +53,8 @@ fn mean(sum: i32, count: i32) -> i32 {
 }
 
 fn army_strength(gs: &GameState, u: UnitRef, strength: fn(&GameState, UnitRef) -> i32) -> i32 {
-	if !unit_has(gs, u, UnitPrototype::ARMY) {
-		return -1;
-	}
 	let (mut sum, mut count) = (-1i32, 0i32);
-	each_in_army(gs, u, |other| {
+	for other in Unit::passengers(gs, u) {
 		count += 1;
 		let v = strength(gs, other);
 		sum = if sum == -1 {
@@ -88,7 +62,7 @@ fn army_strength(gs: &GameState, u: UnitRef, strength: fn(&GameState, UnitRef) -
 		} else {
 			(sum as u32).wrapping_add(v as u32) as i32
 		};
-	});
+	}
 	mean(sum, count)
 }
 
@@ -113,6 +87,7 @@ impl Unit {
 
 	/// Whether it has an ability: its type has it, or the type of the units in it
 	/// if it is an army of one type (army_type), but for the army ability itself.
+	#[inline]
 	pub fn has_ability(gs: &GameState, unit: UnitRef, ability: i32) -> bool {
 		let own = scenario::unit_type(gs, gs.units[unit].r#type);
 		if own.has_ability(ability) {
@@ -144,7 +119,7 @@ impl Unit {
 	/// The type of the units in it if it is an army on the map and they are all
 	/// of one type, else -1.
 	pub fn army_type(gs: &GameState, unit: UnitRef) -> i32 {
-		if !type_has(gs, gs.units[unit].r#type, UnitPrototype::ARMY) {
+		if !is_army(gs, unit) {
 			return NO_TYPE;
 		}
 		Unit::army_member_type(gs, unit)
@@ -178,13 +153,13 @@ impl Unit {
 	}
 
 	/// The army it is in, or none.
-	pub fn containing_army(gs: &mut GameState, unit: UnitRef) -> Option<UnitRef> {
+	pub fn containing_army(gs: &GameState, unit: UnitRef) -> Option<UnitRef> {
 		let container = find_unit(gs, gs.units[unit].container);
 		container.filter(|&c| type_has(gs, gs.units[c].r#type, UnitPrototype::ARMY))
 	}
 
 	/// The id of the unit it escorts, or -1.
-	pub fn protected_unit(&mut self) -> i32 {
+	pub fn protected_unit(&self) -> i32 {
 		self.protected_unit_id
 	}
 
@@ -268,18 +243,16 @@ impl Unit {
 			let u = &gs.units[unit];
 			scenario::unit_type(gs, u.r#type).max_move_points(gs, u.owner)
 		};
-		if !unit_has(gs, unit, UnitPrototype::ARMY) {
+		if !is_army(gs, unit) {
 			return by_type();
 		}
 		let mut fewest = -1;
-		each_in_army(gs, unit, |other| {
-			let moves = || Unit::max_move_points(gs, other);
-			if fewest == -1 {
-				fewest = moves();
-			} else if fewest >= moves() {
-				fewest = moves();
+		for other in Unit::passengers(gs, unit) {
+			let moves = Unit::max_move_points(gs, other);
+			if fewest == -1 || moves <= fewest {
+				fewest = moves;
 			}
-		});
+		}
 		let moves = (fewest as u32).wrapping_add(road_rate(gs) as u32) as i32;
 		if moves == -1 { by_type() } else { moves }
 	}
@@ -288,15 +261,15 @@ impl Unit {
 	/// sum of its units', with its type's bonus, and at least 1.
 	pub fn max_hit_points(gs: &GameState, unit: UnitRef) -> i32 {
 		let mut hp = -1i32;
-		if unit_has(gs, unit, UnitPrototype::ARMY) {
-			each_in_army(gs, unit, |other| {
+		if is_army(gs, unit) {
+			for other in Unit::passengers(gs, unit) {
 				let v = Unit::max_hit_points(gs, other);
 				hp = if hp == -1 {
 					v
 				} else {
 					(hp as u32).wrapping_add(v as u32) as i32
 				};
-			});
+			}
 		}
 		let u = &gs.units[unit];
 		if hp == -1 {
@@ -311,19 +284,22 @@ impl Unit {
 
 	/// An army attacks with the rounded mean of its members' strengths.
 	pub fn attack_strength(gs: &GameState, unit: UnitRef) -> i32 {
-		let mean = army_strength(gs, unit, Unit::attack_strength);
-		if mean != -1 {
-			mean
-		} else {
-			scenario::unit_type(gs, gs.units[unit].r#type).attack
+		if is_army(gs, unit) {
+			let mean = army_strength(gs, unit, Unit::attack_strength);
+			if mean != -1 {
+				return mean;
+			}
 		}
+		scenario::unit_type(gs, gs.units[unit].r#type).attack
 	}
 
 	/// Charm applies to individual defenders before averaging an army's strength.
 	pub fn defence_strength(gs: &GameState, unit: UnitRef) -> i32 {
-		let mean = army_strength(gs, unit, Unit::defence_strength);
-		if mean != -1 {
-			return mean;
+		if is_army(gs, unit) {
+			let mean = army_strength(gs, unit, Unit::defence_strength);
+			if mean != -1 {
+				return mean;
+			}
 		}
 		let u = &gs.units[unit];
 		let d = scenario::unit_type(gs, u.r#type).defence;
@@ -368,32 +344,33 @@ impl Unit {
 	/// invisible, an ally of the scenario's alliances, one with the owner's
 	/// military map, or one with a unit near it that detects the invisible and
 	/// sees its tile. The last argument is passed on only to the army's.
-	pub fn is_visible_to(gs: &GameState, unit: UnitRef, player: i32, unused: u32) -> bool {
-		let u = &gs.units[unit];
-		if u.owner == player {
-			return true;
-		}
-		if u.container != -1 {
+	#[inline]
+	pub fn is_visible_to(gs: &GameState, mut unit: UnitRef, player: i32, unused: u32) -> bool {
+		loop {
+			let u = &gs.units[unit];
+			if u.owner == player {
+				return true;
+			}
+			if u.container == -1 {
+				break;
+			}
 			let Some(container) = find_unit(gs, u.container) else {
 				return true;
 			};
-			return Unit::is_visible_to(gs, container, player, unused);
+			unit = container;
 		}
-		let detects = |v: UnitRef, ability: u32, of_army: i32| {
-			let t = gs.units[v].r#type;
-			if of_army == NO_TYPE {
-				return type_has(gs, t, ability);
-			}
-			type_has(gs, t, ability) || type_has(gs, of_army, ability)
-		};
-		let of_army = Unit::army_type(gs, unit);
-		if !detects(unit, UnitPrototype::INVISIBLE, of_army) {
+		if !Unit::has_ability(gs, unit, UnitPrototype::INVISIBLE as i32) {
 			return true;
 		}
+		Self::detected_by(gs, unit, player, unused)
+	}
+
+	fn detected_by(gs: &GameState, unit: UnitRef, player: i32, unused: u32) -> bool {
 		if player == -1 {
 			return false;
 		}
 		let setup = &gs.scenario.game_setup;
+		let u = &gs.units[unit];
 		let owner = u.owner;
 		if setup.civ_alliance(race_of(gs, owner)) != 0 {
 			let ours = setup.civ_alliance(race_of(gs, owner));
@@ -427,8 +404,7 @@ impl Unit {
 				if let Some(other) = find_unit(gs, slot)
 					&& gs.units[other].owner == player
 				{
-					let its_army = Unit::army_type(gs, other);
-					if detects(other, UnitPrototype::DETECTS_INVISIBLE, its_army)
+					if Unit::has_ability(gs, other, UnitPrototype::DETECTS_INVISIBLE as i32)
 						&& Unit::can_see_tile(gs, other, ux, uy)
 					{
 						return true;
@@ -446,10 +422,10 @@ impl Unit {
 	/// sum is kept as a float.
 	pub fn army_bonus(gs: &mut GameState, unit: UnitRef, defending: bool) -> i32 {
 		let mut a = Some(unit);
-		if !unit_has(gs, unit, UnitPrototype::ARMY) {
+		if !is_army(gs, unit) {
 			let container = find_unit(gs, gs.units[unit].container);
 			match container {
-				Some(c) if unit_has(gs, c, UnitPrototype::ARMY) => {}
+				Some(c) if is_army(gs, c) => {}
 				_ => return 0,
 			}
 			a = find_unit(gs, gs.units[unit].container);
@@ -492,7 +468,7 @@ impl Unit {
 	/// The defence bonus of a fortified land unit (the rules'
 	/// fortification_defence_bonus): of the outermost army it is in, or its own,
 	/// fortified (Unit::fortified) with moves left on land; else 0.
-	pub fn fortification_bonus(gs: &mut GameState, unit: UnitRef) -> i32 {
+	pub fn fortification_bonus(gs: &GameState, unit: UnitRef) -> i32 {
 		let mut outer = unit;
 		while let Some(a) = Unit::containing_army(gs, outer) {
 			outer = a;

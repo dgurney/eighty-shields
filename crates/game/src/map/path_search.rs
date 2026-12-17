@@ -10,18 +10,20 @@
 //! else the originals keep in their frames and argument slots, which their
 //! `ret`s pop, nothing reads.
 
+use std::sync::Arc;
+
 use crate::biq::tech::Tech;
-use civ3_base::x86::divide_error;
 use civ3_core::log::fatal;
 
 use crate::biq::building::Building;
 use crate::biq::unit_type::UnitPrototype;
-use crate::city::city_queries::building_defence_bonus_at;
+use crate::city::city_queries::{building_defence_bonus_at, building_defence_bonus_on};
 use crate::combat::enemy_scan::scan_memo_mode;
 use crate::enemy_scan::{MemoMode, Scope};
 use crate::map::map::{city_at, neighbor_offset};
 use crate::map::occupancy::{
-	building_owner_at, city_owner_at, combat_occupier_at, count_units_at, holder_at,
+	building_owner_at, city_owner_at, combat_occupier_at, count_units_at, has_defender, holder_at,
+	holder_of,
 };
 use crate::map::{Civ3World, Tile, TileRef, wrap_coord};
 use crate::path_manager::{PathFlag, PathManager, PathStep};
@@ -49,11 +51,8 @@ const MOST_MOVES: i32 = 9999;
 // them; the order it explores the neighbours in, diagonal steps first; each
 // direction's opposite (neighbor_offset's numbering, 0 for none); and how
 // many steps of the unit's path it walks back at most.
-const PATH_EXPLORE_ORDER: [i32; 9] = [0, 1, 3, 5, 7, 2, 4, 6, 8];
+const PATH_EXPLORE_ORDER: [i32; 8] = [1, 3, 5, 7, 2, 4, 6, 8];
 const OPPOSITE: [i32; 9] = [0, 5, 6, 7, 8, 1, 2, 3, 4];
-/// TechQueue-1 offsets of neighbor_offset(1..8), clockwise from NE.
-const DIR_DX: [i8; 9] = [0, 1, 2, 1, 0, -1, -2, -1, 0];
-const DIR_DY: [i8; 9] = [0, -1, 0, 1, 2, 1, 0, -1, -2];
 const MOST_STEPS: i32 = 0x100;
 /// The unit types' AI strategy of offence (PRTO ai_strategies bit 0), whose
 /// units the search keeps apart, and count_units_at's filter of a unit type.
@@ -226,12 +225,9 @@ fn arrays(net: &mut PathManager, kept: bool) -> Arrays<'_> {
 /// scenario's unit types or terrains, any player's humanity/techs/wonders/
 /// diplomacy/treaties/relations, or any unit's owner/type/automated/state/
 /// moves_used/charmed/container/position. Checked against the full
-/// movement_cost in deterministic mode (CIV3R_SCAN_MEMO=check).
+/// step_cost in deterministic mode (CIV3R_SCAN_MEMO=check).
 struct SearchContext {
-	map_width: i32,
-	map_height: i32,
-	wraps_x: bool,
-	wraps_y: bool,
+	goal: i32,
 	rate: i32,
 	player: i32,
 	player_bit: u32,
@@ -240,24 +236,20 @@ struct SearchContext {
 	flags: u32,
 	rules: bool,
 	roads: bool,
-	check_mode: bool,
 	knows_bridges: Option<bool>,
 	player_sea_trade: Option<bool>,
 	player_ocean_trade: Option<bool>,
 
 	u: Option<UnitRef>,
 	u_owner: i32,
-	u_owner_is_human: bool,
 	by_sight: bool,
 	u_type: i32,
 	u_class: i32,
 	u_attack: i32,
-	u_defence: i32,
 	u_max_moves: i32,
 	u_moves_left: i32,
 	u_all_terrain_as_roads: bool,
 	u_wheeled: bool,
-	u_hidden_nationality: bool,
 	u_sinks_at_sea: bool,
 	u_sinks_in_ocean: bool,
 	u_checks_enemies: bool,
@@ -273,22 +265,12 @@ struct SearchContext {
 }
 
 impl SearchContext {
-	fn new(
-		gs: &mut GameState,
-		unit: Option<UnitRef>,
-		p: i32,
-		f: u32,
-		check: bool,
-	) -> SearchContext {
-		let map = &gs.scenario.map;
+	fn new(gs: &mut GameState, unit: Option<UnitRef>, p: i32, f: u32, goal: i32) -> SearchContext {
 		let player_bit = id_bit(gs, p);
 		let player_is_human = gs.game.human_players & player_bit != 0;
 		let rules = f & PathFlag::TERRAIN_ONLY == 0;
 		let mut ctx = SearchContext {
-			map_width: map.width,
-			map_height: map.height,
-			wraps_x: map.wrap_flags & Civ3World::WRAPS_X != 0,
-			wraps_y: map.wrap_flags & Civ3World::WRAPS_Y != 0,
+			goal,
 			rate: gs.scenario.rules.road_movement_rate,
 			player: p,
 			player_bit,
@@ -297,23 +279,19 @@ impl SearchContext {
 			flags: f,
 			rules,
 			roads: f & PathFlag::ROADS_ONLY != 0,
-			check_mode: check,
 			knows_bridges: None,
 			player_sea_trade: None,
 			player_ocean_trade: None,
 			u: unit,
 			u_owner: 0,
-			u_owner_is_human: false,
 			by_sight: false,
 			u_type: -1,
 			u_class: 0,
 			u_attack: 0,
-			u_defence: 0,
 			u_max_moves: 0,
 			u_moves_left: 0,
 			u_all_terrain_as_roads: false,
 			u_wheeled: false,
-			u_hidden_nationality: false,
 			u_sinks_at_sea: false,
 			u_sinks_in_ocean: false,
 			u_checks_enemies: false,
@@ -331,8 +309,8 @@ impl SearchContext {
 			return ctx;
 		};
 		ctx.u_owner = gs.units[u].owner;
-		ctx.u_owner_is_human = is_human(gs, ctx.u_owner);
-		ctx.by_sight = ctx.u_owner_is_human && gs.units[u].automated == 0;
+		let human = is_human(gs, ctx.u_owner);
+		ctx.by_sight = human && gs.units[u].automated == 0;
 		ctx.u_type = gs.units[u].r#type;
 		ctx.u_class = scenario::unit_type(gs, ctx.u_type).unit_class;
 		let of_army = Unit::army_type(gs, u);
@@ -341,27 +319,27 @@ impl SearchContext {
 				|| (of_army != -1 && scenario::unit_type(gs, of_army).has_ability(ab as i32))
 		};
 		ctx.u_attack = Unit::attack_strength(gs, u);
-		ctx.u_defence = Unit::defence_strength(gs, u);
+		let defence = Unit::defence_strength(gs, u);
 		ctx.u_max_moves = Unit::max_move_points(gs, u);
 		let v = (ctx.u_max_moves as u32).wrapping_sub(gs.units[u].moves_used as u32) as i32;
 		ctx.u_moves_left = v.clamp(0, MOST_MOVES);
 		ctx.u_all_terrain_as_roads = has_ab(gs, UnitPrototype::ALL_TERRAIN_AS_ROADS);
 		ctx.u_wheeled = has_ab(gs, UnitPrototype::WHEELED);
-		ctx.u_hidden_nationality = has_ab(gs, UnitPrototype::HIDDEN_NATIONALITY);
+		let hidden = has_ab(gs, UnitPrototype::HIDDEN_NATIONALITY);
 		ctx.u_sinks_at_sea = has_ab(gs, UnitPrototype::SINKS_AT_SEA);
 		ctx.u_sinks_in_ocean = has_ab(gs, UnitPrototype::SINKS_IN_OCEAN);
 		let unit = &gs.units[u];
 		ctx.u_checks_enemies = rules
 			&& f & PathFlag::NEAR_ENEMIES == 0
-			&& ctx.u_defence == 0
-			&& (!ctx.u_owner_is_human || unit.automated != 0 || unit.orders == Unit::EXPLORE);
+			&& defence == 0
+			&& (!human || unit.automated != 0 || unit.orders == Unit::EXPLORE);
 		let strategies = scenario::unit_type(gs, ctx.u_type).ai_strategies;
 		ctx.u_enemy_reach = if strategies & TERRAFORM != 0 {
 			WORKER_NEIGHBOURS
 		} else {
 			NEIGHBOURS
 		};
-		ctx.u_enemy_at_war_only = !ctx.u_hidden_nationality && strategies & SETTLE == 0;
+		ctx.u_enemy_at_war_only = !hidden && strategies & SETTLE == 0;
 		ctx.u_is_offence = ctx.ai && strategies & OFFENCE != 0;
 		let terrains = gs.scenario.terrain_count.min(14);
 		for t in 0..terrains {
@@ -446,7 +424,7 @@ impl SearchContext {
 	}
 }
 
-const BUCKETS: u32 = 2048;
+const BUCKETS: u32 = 65536;
 const WORDS: u32 = BUCKETS / 64;
 
 /// A host-side index of the frontier's sorted list by bucket of estimates,
@@ -454,27 +432,31 @@ const WORDS: u32 = BUCKETS / 64;
 /// without walking the list from its head.
 struct FrontierIndex {
 	mask: [u64; WORDS as usize],
-	tail: [u16; BUCKETS as usize],
+	tail: Box<[u16]>,
 }
 
 impl FrontierIndex {
 	fn new() -> FrontierIndex {
 		FrontierIndex {
 			mask: [0; WORDS as usize],
-			tail: [0; BUCKETS as usize],
+			tail: vec![0; BUCKETS as usize].into_boxed_slice(),
 		}
 	}
 
-	/// Monotonic bucket map: buckets 0..511 cover low-bit (railroad)
-	/// estimates in steps of 16; buckets 512..2047 cover move-point
-	/// estimates >= 0x10000 one per unit in the upper 16 bits.
+	/// Many routes tie on whole moves. Subdivide by the low-bit
+	/// penalties, keeping extra precision for railroads. Reserve the
+	/// last 1024 buckets for longer routes at whole-move resolution.
 	fn bucket_of(est: u32) -> u32 {
-		if est < 0x10000 {
-			let b = est >> 4;
-			return b.min(511);
+		let moves = est >> 16;
+		if moves == 0 {
+			return (est >> 4).min(511);
 		}
-		let b = 512 + ((est >> 16) - 1);
-		b.min(BUCKETS - 1)
+		const LONG: u32 = BUCKETS - 1024;
+		const FIRST_LONG: u32 = (LONG - 512) / 64 + 1;
+		if moves >= FIRST_LONG {
+			return (LONG + moves - FIRST_LONG).min(BUCKETS - 1);
+		}
+		512 + (moves - 1) * 64 + ((est & 0xffff) >> 6).min(63)
 	}
 
 	fn set_bit(&mut self, b: u32) {
@@ -487,7 +469,7 @@ impl FrontierIndex {
 		self.mask[(b >> 6) as usize] & 1u64 << (b & 63) != 0
 	}
 
-	fn prev_nonempty(&self, b: u32) -> u32 {
+	fn prev_nonempty(&self, b: u32, first: u32) -> u32 {
 		let mut w = b >> 6;
 		let bit = b & 63;
 		if bit != 0 {
@@ -496,7 +478,7 @@ impl FrontierIndex {
 				return w << 6 | (63 - m.leading_zeros());
 			}
 		}
-		while w > 0 {
+		while w > first >> 6 {
 			w -= 1;
 			let m = self.mask[w as usize];
 			if m != 0 {
@@ -530,134 +512,201 @@ impl FrontierIndex {
 
 	fn find_before_and_insert(&mut self, frontier: &[PathStep], idx: u32, est: u32) -> u32 {
 		let b = FrontierIndex::bucket_of(est);
-		if self.has_bit(b) {
+		let occupied = self.has_bit(b);
+		if occupied {
 			let t = u32::from(self.tail[b as usize]);
 			if est >= frontier[t as usize].estimate {
 				self.tail[b as usize] = idx as u16;
 				return t;
 			}
-			let bp = self.prev_nonempty(b);
-			let mut before = if bp < BUCKETS {
-				u32::from(self.tail[bp as usize])
-			} else {
-				0
-			};
-			let mut j = u32::from(frontier[before as usize].next);
-			while j != 0 && est >= frontier[j as usize].estimate {
-				before = j;
-				j = u32::from(frontier[j as usize].next);
-			}
-			return before;
 		}
-		let bp = self.prev_nonempty(b);
-		let before = if bp < BUCKETS {
-			u32::from(self.tail[bp as usize])
-		} else {
-			0
-		};
-		self.set_bit(b);
-		self.tail[b as usize] = idx as u16;
+
+		// Avoid looking backwards through empty buckets for a new minimum.
+		let head = frontier[0].next;
+		let mut before = 0;
+		if head != 0 && est >= frontier[head as usize].estimate {
+			let bp = self.prev_nonempty(b, Self::bucket_of(frontier[head as usize].estimate));
+			if bp < BUCKETS {
+				before = u32::from(self.tail[bp as usize]);
+			}
+			if occupied {
+				let mut j = u32::from(frontier[before as usize].next);
+				while j != 0 && est >= frontier[j as usize].estimate {
+					before = j;
+					j = u32::from(frontier[j as usize].next);
+				}
+			}
+		}
+		if !occupied {
+			self.set_bit(b);
+			self.tail[b as usize] = idx as u16;
+		}
 		before
 	}
 }
 
-// What the memo knows of a tile (PathTileMemo::Known).
-const K_IS_WATER: u32 = 1 << 0;
-const K_TERRAIN: u32 = 1 << 1;
-const K_TERRITORY: u32 = 1 << 2;
-const K_RIVERS: u32 = 1 << 3;
-const K_HAS_CITY: u32 = 1 << 4;
-const K_HAS_ROAD: u32 = 1 << 5;
-const K_HAS_RAILROAD: u32 = 1 << 6;
-const K_HAS_BARRICADE: u32 = 1 << 7;
-const K_HAS_CAMP: u32 = 1 << 8;
-const K_HAS_ROAD_FOR: u32 = 1 << 9;
-const K_HOLDER: u32 = 1 << 10;
-const K_CITY_OWNER: u32 = 1 << 11;
-const K_BUILDING_OWNER: u32 = 1 << 12;
-const K_MOVE_COST: u32 = 1 << 13;
-const K_CAN_LEAVE: u32 = 1 << 14;
-const K_CAN_ENTER_HOLDER: u32 = 1 << 15;
-const K_NO_WAR_UNITS: u32 = 1 << 16;
-const K_DEFENDERS_ANY: u32 = 1 << 17;
-const K_DEFENDERS_PLAYER: u32 = 1 << 18;
-const K_ENEMY_NEAR: u32 = 1 << 19;
-const K_IRRIGABLE: u32 = 1 << 20;
-const K_AI_DEFENCE: u32 = 1 << 21;
-const K_AI_CROWD: u32 = 1 << 22;
-const K_SURFACE: u32 = 1 << 23;
+// Some tiles can only be entered from another tile with the same property.
+// Impassable terrain needs a physical road at both ends, even where the
+// player cannot use that road for a movement discount.
+const ROAD: u8 = 1;
+const FOREIGN: u8 = 2;
+const AT_WAR: u8 = 4;
+const THREATENED: u8 = 8;
+const EXPLORED: u8 = 16;
+const PORT: u8 = 32;
 
-// Its answers of yes or no (PathTileMemo::Flag).
-const F_IS_WATER: u16 = 1 << 0;
-const F_HAS_CITY: u16 = 1 << 1;
-const F_HAS_ROAD: u16 = 1 << 2;
-const F_HAS_RAILROAD: u16 = 1 << 3;
-const F_HAS_BARRICADE: u16 = 1 << 4;
-const F_HAS_CAMP: u16 = 1 << 5;
-const F_HAS_ROAD_FOR: u16 = 1 << 6;
-const F_CAN_LEAVE_OK: u16 = 1 << 7;
-const F_CAN_ENTER_HOLDER_OK: u16 = 1 << 8;
-const F_NO_WAR_UNITS_OK: u16 = 1 << 9;
-const F_DEFENDERS_ANY: u16 = 1 << 10;
-const F_DEFENDERS_PLAYER: u16 = 1 << 11;
-const F_ENEMY_NEAR_HIT: u16 = 1 << 12;
-const F_IRRIGABLE_OK: u16 = 1 << 13;
+const BY_ROAD: u8 = 1;
+const BY_RAIL: u8 = 2;
+
+#[derive(Clone, Copy, Default)]
+struct Departure {
+	provides: u8,
+	connections: u8,
+	rivers: u8,
+	unbridged: u8,
+	water: bool,
+	blocked: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+enum EntryRule {
+	#[default]
+	Blocked,
+	Move,
+	/// A safe unit can enter an unexplored tile before any of the usual
+	/// destination checks. A barricade can cost more than the moves left.
+	Unexplored,
+}
+
+/// Only the two ends of an edge, its direction and the moves left vary
+/// between approaches to the same tile. Keep the two ends separate: the
+/// start need not be enterable, and a unit can reach a tile it cannot leave.
+#[derive(Clone, Copy, Default)]
+struct Arrival {
+	rule: EntryRule,
+	requires: u8,
+	connections: u8,
+	railroad: bool,
+	check_corners: bool,
+	sinks: bool,
+	ashore: bool,
+	cost: i32,
+	penalty: u32,
+	river_penalty: u32,
+}
 
 #[derive(Clone, Copy, Default)]
 struct Entry {
-	r#gen: u32,
-	place: u32,
-	known: u32,
-	flags: u16,
-	territory: u8,
-	rivers: u8,
-	terrain: u8,
-	holder: i8,
-	city_owner: i8,
-	building_owner: i8,
-	move_cost: i32,
-	enemy_found: i32,
-	ai_defence: i32,
-	ai_crowd: i32,
+	generation: u32,
+	from: Departure,
+	to: Arrival,
 }
 
 const MAX_TILES: u32 = 0x10000;
 
-/// Per-tile memo for one PathManager::compute_path search: host state, never
-/// part of the game, hashed or saved. Each entry is valid only under the
-/// generation and on-map (x, y) place it was written for, so a new search
-/// starts in O(1).
-///
-/// Proof that nothing remembered changes during the search:
-/// - The memo remembers only what movement_cost (0x0057f360),
-/// cannot_get_to (with transport == false), and compute_path
-/// (0x00580540) read of one tile: is_water, terrain_type, territory,
-/// rivers, has_city, has_road(0), has_railroad(0), has_barricade(0),
-/// has_barbarian_camp(player), is_trade_road(player), irrigation_bonus, movement_cost,
-/// defence_bonus, city_owner_at, building_owner_at,
-/// building_defence_bonus_at, holder_at, combat_occupier_at,
-/// count_units_at, and find_enemy_near_memo. All Tile queries go through
-/// Tile's virtual methods on first touch.
-/// - Between the memo's start and end, compute_path writes only its steps
-/// and frontier arrays, its free count, and with roads_only the tiles'
-/// connected_city (which none of the remembered queries read). The unit's
-/// path is written after the loop ends. Nothing draws a random number.
-/// - In deterministic mode (CIV3R_SCAN_MEMO=check), every step's cost,
-/// per-tile compute_path values, and frontier insertion point are also
-/// computed in full and compared, trapping on any difference.
-pub struct PathTileMemo {
+/// Host state for one expansion of a path search. During expansion the only
+/// writes outside the path arrays are to connected_city and the list of
+/// connected tiles, neither of which affects movement. A new goal, even for
+/// a kept frontier, starts a new generation (the goal gets river defence).
+struct PathTileMemo {
 	generation: u32,
-	frontier_index: FrontierIndex,
+	frontier_index: Box<FrontierIndex>,
 	entries: Box<[Entry]>,
 }
 
-/// The search's memos by depth of search within search (path_tile_memos and
-/// path_memo_depth): host state of the game's thread, never the game's, in
-/// no walk and no save.
+/// The map can change between loads. Within a map the order and
+/// positions of the eight neighbours depend only on its size and wraps.
+/// A tile count fits in u16, so u16::MAX cannot name an on-map tile.
+struct Neighbours {
+	x: u16,
+	y: u16,
+	adjacent: [u16; 8],
+}
+
+#[derive(Default)]
+struct SearchGrid {
+	key: (i32, i32, u32),
+	tiles: Arc<[Neighbours]>,
+}
+
+impl SearchGrid {
+	// On an even map the search preserves coordinate parity, so each
+	// index names just one (x, y). For dimensions over four its direction
+	// also gives neighbor_index across a seam.
+	fn distinct_neighbours(map: &Civ3World) -> bool {
+		map.width > 4 && map.height > 4 && (map.width | map.height) & 1 == 0
+	}
+
+	fn for_map(&mut self, map: &Civ3World) -> Arc<[Neighbours]> {
+		let key = (map.width, map.height, map.wrap_flags);
+		if self.key != key || self.tiles.len() != usize::from(map.tile_count) {
+			self.key = key;
+			self.tiles = (0..i32::from(map.tile_count))
+				.map(|i| {
+					let pos = map.tile_coords(i, "PathManager::compute_path");
+					let adjacent = PATH_EXPLORE_ORDER.map(|direction| {
+						let (dx, dy) = neighbor_offset(direction);
+						let x = map.wrap_x(pos.x + dx);
+						let y = map.wrap_y(pos.y + dy);
+						if map.in_bounds(x, y) {
+							map.tile_index(x, y) as u16
+						} else {
+							u16::MAX
+						}
+					});
+					Neighbours {
+						x: pos.x as u16,
+						y: pos.y as u16,
+						adjacent,
+					}
+				})
+				.collect();
+		}
+		Arc::clone(&self.tiles)
+	}
+}
+
+/// New searches need zeroed arrays, including unused records in the
+/// kept arrays. Only a prefix of the frontier is ever allocated, and
+/// most searches write just a few blocks of 64 steps.
+#[derive(Default)]
+struct SearchWrites {
+	blocks: [u64; MAX_TILES as usize / (64 * 64)],
+	frontier: usize,
+}
+
+impl SearchWrites {
+	fn record(&mut self, tile: usize, slot: usize) {
+		self.blocks[tile >> 12] |= 1 << ((tile >> 6) & 63);
+		self.frontier = self.frontier.max(slot + 1);
+	}
+
+	fn clear(&mut self, a: &mut Arrays<'_>) {
+		a.frontier[..self.frontier].fill(PathStep::default());
+		self.frontier = 0;
+		for (word, bits) in self.blocks.iter_mut().enumerate() {
+			while *bits != 0 {
+				let first = word * 4096 + bits.trailing_zeros() as usize * 64;
+				let end = (first + 64).min(a.steps.len());
+				a.steps[first..end].fill(PathStep::default());
+				*bits &= *bits - 1;
+			}
+		}
+	}
+}
+
 #[derive(Default)]
 pub struct PathTileMemos {
-	memos: [Option<Box<PathTileMemo>>; PATH_MEMO_DEPTHS as usize],
+	grid: SearchGrid,
+	writes: [SearchWrites; 2],
+	memos: [Option<PathTileMemo>; PATH_MEMO_DEPTHS as usize],
 	depth: u32,
+}
+
+impl PathTileMemos {
+	pub(super) fn reset_arrays(&mut self) {
+		self.writes = Default::default();
+	}
 }
 
 const PATH_MEMO_DEPTHS: u32 = 4;
@@ -666,7 +715,7 @@ impl PathTileMemo {
 	fn new() -> PathTileMemo {
 		PathTileMemo {
 			generation: 0,
-			frontier_index: FrontierIndex::new(),
+			frontier_index: Box::new(FrontierIndex::new()),
 			entries: vec![Entry::default(); MAX_TILES as usize].into_boxed_slice(),
 		}
 	}
@@ -679,700 +728,477 @@ impl PathTileMemo {
 		}
 	}
 
-	fn at(&mut self, tile_index: u32, x: i32, y: i32) -> usize {
-		let i = (tile_index & 0xffff) as usize;
-		let p = (y as u32) << 16 | (x as u32 & 0xffff);
-		let generation = self.generation;
-		let e = &mut self.entries[i];
-		if e.r#gen != generation || e.place != p {
-			e.r#gen = generation;
-			e.place = p;
-			e.known = 0;
-			e.flags = 0;
-		}
-		i
-	}
+	#[inline(always)]
+	fn at(
+		&mut self,
+		gs: &mut GameState,
+		ctx: &mut SearchContext,
+		pos: &Neighbours,
+		i: i32,
+	) -> &Entry {
+		let entry = &mut self.entries[i as u16 as usize];
+		if entry.generation != self.generation {
+			let t = gs.scenario.map.tile_unchecked(i);
 
-	/// Whether the entry knows `k`, marking it known.
-	fn learn(&mut self, e: usize, k: u32) -> bool {
-		let entry = &mut self.entries[e];
-		let known = entry.known & k != 0;
-		entry.known |= k;
-		!known
+			ctx.price_tile(
+				gs,
+				t,
+				i32::from(pos.x),
+				i32::from(pos.y),
+				i == ctx.goal,
+				entry,
+			);
+			entry.generation = self.generation;
+		}
+		entry
 	}
+}
 
-	fn flag(&self, e: usize, f: u16) -> bool {
-		self.entries[e].flags & f != 0
-	}
-
-	fn set_flag(&mut self, e: usize, f: u16, on: bool) {
-		if on {
-			self.entries[e].flags |= f;
+impl SearchContext {
+	/// Whether another player's presence prevents departure or arrival.
+	/// In fog the human checks every known obstacle on departure, but only
+	/// the first of city, building and camp on arrival.
+	fn occupation(&mut self, gs: &mut GameState, t: TileRef) -> (bool, bool) {
+		let tile = &gs.tiles[t];
+		let player = self.player;
+		if !tile.has_city()
+			&& !tile.has_units()
+			&& !tile.has_satellite()
+			&& !tile.has_barbarian_camp(player as u32)
+		{
+			return (false, false);
 		}
-	}
-
-	fn tile_is_water(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, K_IS_WATER) {
-			self.set_flag(e, F_IS_WATER, gs.tiles[t].is_water());
-		}
-		self.flag(e, F_IS_WATER)
-	}
-	fn tile_terrain(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
-		if self.learn(e, K_TERRAIN) {
-			self.entries[e].terrain = gs.tiles[t].terrain_type() as u8;
-		}
-		i32::from(self.entries[e].terrain)
-	}
-	fn tile_territory(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
-		if self.learn(e, K_TERRITORY) {
-			self.entries[e].territory = gs.tiles[t].territory();
-		}
-		i32::from(self.entries[e].territory)
-	}
-	fn tile_rivers(&mut self, gs: &GameState, e: usize, t: TileRef) -> u8 {
-		if self.learn(e, K_RIVERS) {
-			self.entries[e].rivers = gs.tiles[t].rivers();
-		}
-		self.entries[e].rivers
-	}
-	fn tile_has_city(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, K_HAS_CITY) {
-			self.set_flag(e, F_HAS_CITY, gs.tiles[t].has_city());
-		}
-		self.flag(e, F_HAS_CITY)
-	}
-	fn tile_has_road(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, K_HAS_ROAD) {
-			self.set_flag(e, F_HAS_ROAD, gs.tiles[t].has_road(gs, 0));
-		}
-		self.flag(e, F_HAS_ROAD)
-	}
-	fn tile_has_railroad(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, K_HAS_RAILROAD) {
-			self.set_flag(e, F_HAS_RAILROAD, gs.tiles[t].has_railroad(gs, 0));
-		}
-		self.flag(e, F_HAS_RAILROAD)
-	}
-	fn tile_has_barricade(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, K_HAS_BARRICADE) {
-			self.set_flag(e, F_HAS_BARRICADE, gs.tiles[t].has_barricade(0));
-		}
-		self.flag(e, F_HAS_BARRICADE)
-	}
-	fn tile_has_camp(&mut self, gs: &GameState, e: usize, t: TileRef, player: i32) -> bool {
-		if self.learn(e, K_HAS_CAMP) {
-			self.set_flag(e, F_HAS_CAMP, gs.tiles[t].has_barbarian_camp(player as u32));
-		}
-		self.flag(e, F_HAS_CAMP)
-	}
-	fn tile_has_road_for(&mut self, gs: &GameState, e: usize, t: TileRef, player: i32) -> bool {
-		if self.learn(e, K_HAS_ROAD_FOR) {
-			self.set_flag(
-				e,
-				F_HAS_ROAD_FOR,
-				gs.tiles[t].is_trade_road(gs, player as u8),
+		let other = |h: i32| h >= 0 && h != player;
+		let can_attack = self.flags & PathFlag::MAY_ATTACK != 0 && self.u_attack != 0;
+		if self.by_sight {
+			let seen = tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon;
+			let (leave, holder) = if seen & self.player_bit != 0 {
+				let h = holder_of(gs, tile, player, true, true);
+				(other(h), h)
+			} else if tile.explored & self.player_bit != 0 {
+				let city = tile.city_owner(gs);
+				let building = tile.satellite_owner(gs);
+				let camp = tile.has_barbarian_camp(player as u32);
+				let h = if city != -1 {
+					city
+				} else if building != -1 {
+					building
+				} else if camp {
+					0
+				} else {
+					-1
+				};
+				(other(city) || other(building) || camp, h)
+			} else {
+				return (false, false);
+			};
+			return (
+				self.rules && leave,
+				other(holder) && !(can_attack && at_war(gs, player, holder)),
 			);
 		}
-		self.flag(e, F_HAS_ROAD_FOR)
-	}
-	fn tile_holder(&mut self, gs: &GameState, e: usize, x: i32, y: i32, player: i32) -> i32 {
-		if self.learn(e, K_HOLDER) {
-			self.entries[e].holder = holder_at(gs, x, y, player, true) as i8;
+		let h = holder_of(gs, tile, player, true, true);
+		if !other(h) {
+			return (false, false);
 		}
-		i32::from(self.entries[e].holder)
+		let leave = self.rules
+			&& (!can_attack
+				|| !self.unit_enemy_of(gs, h, false)
+				|| has_defender(gs, &gs.tiles[t], player, i32::from(gs.tiles[t].is_water())));
+		(leave, !can_attack || !self.unit_enemy_of(gs, h, true))
 	}
-	fn tile_city_owner(&mut self, gs: &GameState, e: usize, x: i32, y: i32) -> i32 {
-		if self.learn(e, K_CITY_OWNER) {
-			self.entries[e].city_owner = city_owner_at(gs, x, y) as i8;
-		}
-		i32::from(self.entries[e].city_owner)
-	}
-	fn tile_building_owner(&mut self, gs: &GameState, e: usize, x: i32, y: i32) -> i32 {
-		if self.learn(e, K_BUILDING_OWNER) {
-			self.entries[e].building_owner = building_owner_at(gs, x, y) as i8;
-		}
-		i32::from(self.entries[e].building_owner)
-	}
-	fn tile_move_cost(&mut self, gs: &GameState, e: usize, t: TileRef) -> i32 {
-		if self.learn(e, K_MOVE_COST) {
-			self.entries[e].move_cost = gs.tiles[t].movement_cost(gs);
-		}
-		self.entries[e].move_cost
-	}
-	fn tile_defenders_any(
+
+	#[inline(never)]
+	fn price_tile(
 		&mut self,
 		gs: &mut GameState,
-		e: usize,
-		x: i32,
-		y: i32,
 		t: TileRef,
-	) -> bool {
-		if self.learn(e, K_DEFENDERS_ANY) {
-			let water = i32::from(self.tile_is_water(gs, e, t));
-			let any = count_units_at(gs, x, y, DEFENDERS, -1, water, -1) > 0;
-			self.set_flag(e, F_DEFENDERS_ANY, any);
-		}
-		self.flag(e, F_DEFENDERS_ANY)
-	}
-	fn tile_defenders_player(
-		&mut self,
-		gs: &mut GameState,
-		e: usize,
 		x: i32,
 		y: i32,
-		t: TileRef,
-		player: i32,
-	) -> bool {
-		if self.learn(e, K_DEFENDERS_PLAYER) {
-			let water = i32::from(self.tile_is_water(gs, e, t));
-			let any = count_units_at(gs, x, y, DEFENDERS, player, water, -1) > 0;
-			self.set_flag(e, F_DEFENDERS_PLAYER, any);
+		goal: bool,
+		entry: &mut Entry,
+	) {
+		let player = self.player;
+		let flags = self.flags;
+		let unit = self.u.is_some();
+		let from = &mut entry.from;
+		let to = &mut entry.to;
+		*from = Departure::default();
+		*to = Arrival::default();
+		let mut blocked = false;
+		if unit {
+			(from.blocked, blocked) = self.occupation(gs, t);
 		}
-		self.flag(e, F_DEFENDERS_PLAYER)
-	}
-	fn tile_enemy_near(
-		&mut self,
-		gs: &mut GameState,
-		ctx: &SearchContext,
-		e: usize,
-		x: i32,
-		y: i32,
-		found: &mut i32,
-	) -> bool {
-		if self.learn(e, K_ENEMY_NEAR) {
-			let mut f = 0;
-			let hit = Leader::find_enemy_near_memo(
-				gs,
-				ctx.player,
-				x as u32,
-				y as u32,
-				true,
-				ctx.u_enemy_at_war_only,
-				false,
-				true,
-				false,
-				ctx.u_enemy_reach,
-				&mut f,
-			) as u8
-				!= 0;
-			self.set_flag(e, F_ENEMY_NEAR_HIT, hit);
-			self.entries[e].enemy_found = f;
-		} else if ctx.check_mode {
-			let mut full_found = 0;
-			let full_hit = Leader::ai_check_for_enemy(
-				gs,
-				ctx.player,
-				x as u32,
-				y as u32,
-				true,
-				ctx.u_enemy_at_war_only,
-				false,
-				true,
-				false,
-				ctx.u_enemy_reach,
-				&mut full_found,
-			) as u8
-				!= 0;
-			let cached_hit = self.flag(e, F_ENEMY_NEAR_HIT);
-			let cached_found = self.entries[e].enemy_found;
-			if cached_hit != full_hit || cached_found != full_found {
-				fatal(format_args!(
-					"path tile memo: enemy_near at ({x}, {y}) player {} got hit={} found={cached_found}, full hit={} found={full_found}",
-					ctx.player,
-					i32::from(cached_hit),
-					i32::from(full_hit),
-				));
+		let tile = &gs.tiles[t];
+		let water = tile.is_water();
+		let terrain = tile.terrain_type();
+		let held = i32::from(tile.territory());
+		let explored = tile.explored & self.player_bit != 0;
+		let foreign = held > 0 && held != player && !has_passage(gs, player, held);
+		let road = tile.has_road(gs, 0);
+		let rail = !foreign && tile.has_railroad(gs, 0);
+		let barricade =
+			unit && tile.has_barricade(0) && held != player && !has_passage(gs, player, held);
+		from.water = water;
+		from.rivers = tile.rivers();
+		if from.rivers != 0 && !self.player_knows_bridges(gs) {
+			from.unbridged = from.rivers;
+		}
+		if road {
+			from.provides |= ROAD;
+		}
+		if !foreign && !water {
+			from.connections = u8::from(road) * BY_ROAD | u8::from(rail) * BY_RAIL;
+		}
+		if self.rules {
+			if flags & PathFlag::OWN_GROUND != 0 && foreign {
+				from.provides |= FOREIGN;
+				to.requires |= FOREIGN;
+			}
+			if flags & PathFlag::NO_WAR_GROUND != 0 && held > 0 && at_war(gs, player, held) {
+				from.provides |= AT_WAR;
+				to.requires |= AT_WAR;
+			}
+			if flags & PathFlag::AVOID_BORDER_THREATS != 0
+				&& held > 0
+				&& held != player
+				&& border_threats_from(gs, player, held) > 0
+			{
+				from.provides |= THREATENED;
+				to.requires |= THREATENED;
+			}
+			if self.player_is_human || flags & PathFlag::SEA_TRADE != 0 {
+				if explored {
+					from.provides |= EXPLORED;
+				}
+				to.requires |= EXPLORED;
+				blocked |= !explored;
+			}
+			if flags & PathFlag::SEA_TRADE != 0 {
+				let port = (water || tile.has_city())
+					&& (terrain != Tile::SEA || self.player_can_sea_trade(gs))
+					&& (terrain != Tile::OCEAN || self.player_can_ocean_trade(gs));
+				if port {
+					from.provides |= PORT;
+				}
+				to.requires |= PORT;
+				blocked |= !port || (held > 0 && at_war(gs, player, held));
+			}
+			if flags & PathFlag::IRRIGABLE != 0
+				&& !tile.has_city()
+				&& tile.irrigation_bonus(gs) == 0
+			{
+				blocked = true;
 			}
 		}
-		*found = self.entries[e].enemy_found;
-		self.flag(e, F_ENEMY_NEAR_HIT)
-	}
-	fn tile_irrigable_ok(&mut self, gs: &GameState, e: usize, t: TileRef) -> bool {
-		if self.learn(e, K_IRRIGABLE) {
-			let bonus = gs.tiles[t].irrigation_bonus(gs);
-			let ok = self.tile_has_city(gs, e, t) || bonus != 0;
-			self.set_flag(e, F_IRRIGABLE_OK, ok);
+
+		let capped = self.rules
+			&& unit
+			&& flags & PathFlag::CAP_UNEXPLORED_COST != 0
+			&& !explored
+			&& self.unit_safe_at_sea(gs)
+			&& self.unit_safe_in_ocean(gs);
+		if capped {
+			to.rule = EntryRule::Unexplored;
+			to.cost = if barricade {
+				self.u_moves_left * self.rate
+			} else {
+				i32::MIN
+			};
+		} else if self.rules && self.roads {
+			if !tile.is_trade_road(gs, player as u8) {
+				return;
+			}
+			to.rule = EntryRule::Move;
+			to.requires = 0;
+		} else {
+			if blocked {
+				return;
+			}
+			if unit
+				&& self.u_class != UnitPrototype::AIR
+				&& !(tile.has_city() && tile.city_owner(gs) == self.u_owner)
+			{
+				let impassable = self.terrain_impassable(gs, terrain);
+				if self.u_class == UnitPrototype::SEA {
+					if !water || impassable {
+						return;
+					}
+					to.check_corners = true;
+				} else if water || (impassable && !road) {
+					return;
+				} else if impassable {
+					to.requires |= ROAD;
+				}
+			}
+			if self.rules && flags & PathFlag::NO_WAR_UNITS != 0 {
+				let o = combat_occupier_at(gs, x, y, player, false);
+				if o >= 0 && at_war(gs, player, o) {
+					return;
+				}
+			}
+			// Enemy scans start at neighbour 1. The original ring comparison
+			// therefore compares two zeroes even for AWAY_FROM_ENEMIES.
+			if self.u_checks_enemies
+				&& !has_defender(gs, &gs.tiles[t], -1, i32::from(water))
+				&& Leader::find_enemy_near_memo(
+					gs,
+					player,
+					x as u32,
+					y as u32,
+					true,
+					self.u_enemy_at_war_only,
+					false,
+					true,
+					false,
+					self.u_enemy_reach,
+					&mut 0,
+				) as u8
+					!= 0
+			{
+				return;
+			}
+			to.rule = EntryRule::Move;
+			to.sinks = unit
+				&& self.rules
+				&& ((terrain == Tile::SEA && !self.unit_safe_at_sea(gs))
+					|| (terrain == Tile::OCEAN && !self.unit_safe_in_ocean(gs)));
+			if barricade {
+				to.cost = self.u_moves_left * self.rate;
+			} else {
+				to.connections = from.connections;
+				to.ashore =
+					self.u_class == UnitPrototype::SEA && !water && !self.u_all_terrain_as_roads;
+				to.cost = if self.u_all_terrain_as_roads {
+					1
+				} else if unit
+					&& (self.u_class == UnitPrototype::AIR || self.ignores_terrain(gs, terrain))
+				{
+					self.rate
+				} else {
+					gs.tiles[t].movement_cost(gs) * self.rate
+				};
+			}
 		}
-		self.flag(e, F_IRRIGABLE_OK)
+
+		let tile = &gs.tiles[t];
+		to.railroad = rail;
+		let ground = if held == player {
+			1u32
+		} else if foreign {
+			3
+		} else {
+			2
+		};
+		let crowd = if self.u_is_offence && tile.has_units() {
+			count_units_at(gs, x, y, OF_TYPE, self.u_type, -1, -1) / 4
+		} else {
+			0
+		};
+		let base = ground.wrapping_add(crowd as u32);
+		to.penalty = base;
+		if flags & PathFlag::BY_TERRAIN != 0 {
+			to.penalty = base.wrapping_add(tile.movement_cost(gs) as u32);
+		} else if self.ai && !self.roads {
+			let defence = tile
+				.defence_bonus(gs)
+				.wrapping_add(building_defence_bonus_on(gs, tile, player, true));
+			let exposed =
+				|river: i32| (river.wrapping_sub(defence).wrapping_add(100) / 5).clamp(0, 40);
+			to.penalty = base.wrapping_add(exposed(0) as u32);
+			if goal {
+				to.river_penalty =
+					base.wrapping_add(exposed(gs.scenario.rules.river_defence_bonus) as u32);
+				return;
+			}
+		}
+		to.river_penalty = to.penalty;
 	}
-	fn tile_ai_defence(
-		&mut self,
+}
+
+impl Arrival {
+	#[inline]
+	fn step_cost(
+		&self,
+		gs: &GameState,
+		ctx: &SearchContext,
+		from: Departure,
+		here: &Neighbours,
+		direction: i32,
+		left: i32,
+	) -> i32 {
+		if from.blocked {
+			return -1;
+		}
+		match self.rule {
+			EntryRule::Blocked => return -1,
+			EntryRule::Unexplored => return self.cost.max(ctx.rate.min(left)),
+			EntryRule::Move => {}
+		}
+		if self.requires & !from.provides != 0 {
+			return -1;
+		}
+		if self.check_corners && from.water && direction & 1 == 0 {
+			// The four diagonal neighbours come first, in clockwise
+			// order. A ship needs water on either side of the crossing.
+			let water = |d: usize| {
+				let i = here.adjacent[d];
+				i != u16::MAX && gs.tiles[gs.scenario.map.tile_unchecked(i32::from(i))].is_water()
+			};
+			let side = direction as usize / 2;
+			if !water(side - 1) && !water(side % 4) {
+				return -1;
+			}
+		}
+		let connections = from.connections & self.connections;
+		let cost = if connections != 0 && from.unbridged & (1 << (direction & 7)) == 0 {
+			i32::from(connections & BY_RAIL == 0)
+		} else if self.ashore && from.water {
+			ctx.rate
+		} else {
+			self.cost
+		};
+		if !ctx.rules || ctx.u.is_none() {
+			cost
+		} else if self.sinks && left <= cost {
+			-1
+		} else {
+			cost.min(left)
+		}
+	}
+}
+
+/// Keep the reusable storage together with the unit and movement rules
+/// for this search. Nested searches borrow different slots.
+struct CachedSearch {
+	ctx: SearchContext,
+	tiles: PathTileMemo,
+}
+
+impl PathTileMemos {
+	fn begin(
 		gs: &mut GameState,
-		e: usize,
-		x: i32,
-		y: i32,
-		t: TileRef,
+		unit: Option<UnitRef>,
 		player: i32,
-	) -> i32 {
-		if self.learn(e, K_AI_DEFENCE) {
-			let bonus = gs.tiles[t].defence_bonus(gs) as u32;
-			let buildings = building_defence_bonus_at(gs, x, y, player) as u32;
-			self.entries[e].ai_defence = bonus.wrapping_add(buildings) as i32;
-		}
-		self.entries[e].ai_defence
-	}
-	fn tile_ai_crowd(
-		&mut self,
-		gs: &mut GameState,
-		e: usize,
-		x: i32,
-		y: i32,
-		unit_type: i32,
-	) -> i32 {
-		if self.learn(e, K_AI_CROWD) {
-			self.entries[e].ai_crowd = count_units_at(gs, x, y, OF_TYPE, unit_type, -1, -1) / 4;
-		}
-		self.entries[e].ai_crowd
-	}
-
-	/// Populates the surface fields every passable land tile needs on first
-	/// entry into step pricing, so subsequent visits read them directly with
-	/// no calls.
-	fn fill_surface(&mut self, gs: &GameState, e: usize, t: TileRef) {
-		self.tile_territory(gs, e, t);
-		self.tile_rivers(gs, e, t);
-		self.tile_is_water(gs, e, t);
-		self.tile_has_railroad(gs, e, t);
-		self.tile_has_road(gs, e, t);
-		self.tile_has_barricade(gs, e, t);
-		self.entries[e].known |= K_SURFACE;
-	}
-}
-
-/// A memo installed for a search at the depth it runs at, while it runs
-/// (PathTileMemoScope): taken out of the state's slot and put back at its
-/// end, none where the memos are off or the searches nest too deep.
-struct PathTileMemoScope {
-	memo: Option<(usize, Box<PathTileMemo>)>,
-}
-
-impl PathTileMemoScope {
-	fn new(gs: &mut GameState, active: bool) -> PathTileMemoScope {
-		let memos = &mut gs.path_tile_memos;
-		let mut memo = None;
-		if active && memos.depth < PATH_MEMO_DEPTHS {
-			let slot = memos.depth as usize;
-			let mut m = memos.memos[slot]
-				.take()
-				.unwrap_or_else(|| Box::new(PathTileMemo::new()));
-			m.restart();
-			memo = Some((slot, m));
-		}
-		memos.depth += 1;
-		PathTileMemoScope { memo }
-	}
-
-	/// The memo's frontier index, where the search keeps one.
-	fn frontier_index(&mut self, use_index: bool) -> Option<&mut FrontierIndex> {
-		if !use_index {
+		flags: u32,
+		to: i32,
+	) -> Option<CachedSearch> {
+		let slot = gs.path_tile_memos.depth;
+		gs.path_tile_memos.depth += 1;
+		if slot >= PATH_MEMO_DEPTHS
+			|| scan_memo_mode() == MemoMode::Off
+			|| !SearchGrid::distinct_neighbours(&gs.scenario.map)
+		{
 			return None;
 		}
-		self.memo.as_mut().map(|(_, memo)| &mut memo.frontier_index)
+		let mut tiles = gs.path_tile_memos.memos[slot as usize]
+			.take()
+			.unwrap_or_else(PathTileMemo::new);
+		tiles.restart();
+		Some(CachedSearch {
+			ctx: SearchContext::new(gs, unit, player, flags, to),
+			tiles,
+		})
 	}
 
-	fn end(self, gs: &mut GameState) {
-		let memos = &mut gs.path_tile_memos;
-		memos.depth -= 1;
-		if let Some((slot, m)) = self.memo {
-			memos.memos[slot] = Some(m);
+	fn end(&mut self, search: Option<CachedSearch>) {
+		self.depth -= 1;
+		if let Some(search) = search {
+			self.memos[self.depth as usize] = Some(search.tiles);
 		}
 	}
 }
 
-/// Unit::cannot_get_to with transport == false, using search-invariant
-/// unit properties and the per-tile memo. When transport is false, a land
-/// unit on a water tile always fails without needing transport_available
-/// (which is read-only when ask == false).
-fn can_pass_step(
-	gs: &GameState,
-	ctx: &SearchContext,
-	memo: &mut PathTileMemo,
-	x: i32,
-	y: i32,
-	to_x: i32,
-	to_y: i32,
-	here: TileRef,
-	there: TileRef,
-	fe: usize,
-	te: usize,
-) -> bool {
-	if memo.tile_city_owner(gs, te, to_x, to_y) == ctx.u_owner {
-		return true;
-	}
-	if ctx.u_class == UnitPrototype::AIR {
-		return true;
-	}
-	let map = &gs.scenario.map;
-	if ctx.u_class == UnitPrototype::SEA {
-		let here_water = memo.tile_is_water(gs, fe, here);
-		let there_water = memo.tile_is_water(gs, te, there);
-		if here_water && there_water {
-			let n = map.neighbor_index(x, y, to_x, to_y, 9);
-			if n == 2 || n == 4 || n == 6 || n == 8 {
-				let mut corner_water = |k: i32| {
-					let (dx, dy) = neighbor_offset(k % 8 + 1);
-					let cx = map.wrap_x(x + dx);
-					let cy = map.wrap_y(y + dy);
-					if !map.in_bounds(cx, cy) {
-						return false;
-					}
-					let ci = map.tile_index(cx, cy) as u32;
-					let e = memo.at(ci, cx, cy);
-					memo.tile_is_water(gs, e, map.tile(gs, ci as i32))
-				};
-				if !corner_water(n + 6) && !corner_water(n) {
-					return false;
-				}
-			}
-		}
-		if !there_water {
-			return false;
-		}
-		let terrain = memo.tile_terrain(gs, te, there);
-		return !ctx.terrain_impassable(gs, terrain);
-	}
-	if memo.tile_is_water(gs, te, there) {
-		return false;
-	}
-	let terrain = memo.tile_terrain(gs, te, there);
-	if !ctx.terrain_impassable(gs, terrain) {
-		return true;
-	}
-	memo.tile_has_road(gs, te, there) && memo.tile_has_road(gs, fe, here)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct StepPrice {
+	cost: i32,
+	total: u32,
+	railroad: bool,
 }
 
-/// movement_cost through the search's context and memo: the step from
-/// (x, y), the step `from` of the search's arrays, to (to_x, to_y).
-fn movement_cost_in_search(
-	gs: &mut GameState,
-	ctx: &mut SearchContext,
-	memo: &mut PathTileMemo,
-	x: i32,
-	y: i32,
-	to_x: i32,
-	to_y: i32,
-	from: i32,
-	here: TileRef,
-	there: TileRef,
-	fe: usize,
-	te: usize,
-	mut direction: i32,
-	steps_kept: bool,
-) -> i32 {
-	let on_map = |px: i32, py: i32| px >= 0 && px < ctx.map_width && py >= 0 && py < ctx.map_height;
-	if !on_map(to_x, to_y) || !on_map(x, y) {
-		return -1;
-	}
-	if !(1..=8).contains(&direction) {
-		return -1;
-	}
-	if direction == 8 {
-		direction = 0;
-	}
-	let dx = span(x, to_x, ctx.map_width, ctx.wraps_x);
-	let dy = span(y, to_y, ctx.map_height, ctx.wraps_y);
-	if ((dx as u32).wrapping_add(dy as u32) as i32) / 2 != 1 {
-		return -1;
-	}
-	let player = ctx.player;
-	let flags = ctx.flags;
-	let rate = ctx.rate;
-	let u = ctx.u;
-	let player_bit = ctx.player_bit;
-	let explored_tile = |gs: &GameState, t: TileRef| gs.tiles[t].explored & player_bit != 0;
-	let seen_tile = |gs: &GameState, t: TileRef| {
-		let t = &gs.tiles[t];
-		(t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon) & player_bit != 0
-	};
-
-	if ctx.rules {
-		if u.is_some() {
-			if memo.learn(fe, K_CAN_LEAVE) {
-				let mut ok = true;
-				if !ctx.by_sight {
-					let h = memo.tile_holder(gs, fe, x, y, player);
-					if h >= 0
-						&& h != player
-						&& (flags & PathFlag::MAY_ATTACK == 0
-							|| !ctx.unit_enemy_of(gs, h, false)
-							|| ctx.u_attack == 0
-							|| memo.tile_defenders_player(gs, fe, x, y, here, player))
-					{
-						ok = false;
-					}
-				} else if seen_tile(gs, here) {
-					let h = memo.tile_holder(gs, fe, x, y, player);
-					if h >= 0 && h != player {
-						ok = false;
-					}
-				} else if explored_tile(gs, here) {
-					let city = memo.tile_city_owner(gs, fe, x, y);
-					if city >= 0 && city != player {
-						ok = false;
-					} else {
-						let building = memo.tile_building_owner(gs, fe, x, y);
-						if (building >= 0 && building != player)
-							|| memo.tile_has_camp(gs, fe, here, player)
-						{
-							ok = false;
-						}
-					}
-				}
-				memo.set_flag(fe, F_CAN_LEAVE_OK, ok);
-			}
-			if !memo.flag(fe, F_CAN_LEAVE_OK) {
-				return -1;
-			}
-
-			if flags & PathFlag::CAP_UNEXPLORED_COST != 0 {
-				let safe = ctx.unit_safe_at_sea(gs) && ctx.unit_safe_in_ocean(gs);
-				if safe && !explored_tile(gs, there) {
-					let mut most = moves_left_at(gs, steps_kept, from);
-					if rate < most {
-						most = rate;
-					}
-					let held = memo.tile_territory(gs, te, there);
-					if memo.tile_has_barricade(gs, te, there)
-						&& held != player
-						&& !has_passage(gs, player, held)
-						&& ctx.u_moves_left * rate > most
-					{
-						return ctx.u_moves_left * rate;
-					}
-					return most;
-				}
-			}
-		}
-		if ctx.roads {
-			return if memo.tile_has_road_for(gs, te, there, player) {
-				0
-			} else {
-				-1
-			};
-		}
-		if (ctx.player_is_human || flags & PathFlag::SEA_TRADE != 0)
-			&& (!explored_tile(gs, here) || !explored_tile(gs, there))
-		{
-			return -1;
-		}
-		if flags & PathFlag::NO_WAR_UNITS != 0 {
-			if memo.learn(te, K_NO_WAR_UNITS) {
-				let o = combat_occupier_at(gs, to_x, to_y, player, false);
-				memo.set_flag(te, F_NO_WAR_UNITS_OK, !(o >= 0 && at_war(gs, player, o)));
-			}
-			if !memo.flag(te, F_NO_WAR_UNITS_OK) {
-				return -1;
-			}
-		}
+impl CachedSearch {
+	fn frontier_index(&mut self) -> Option<&mut FrontierIndex> {
+		(!self.ctx.roads).then_some(&mut self.tiles.frontier_index)
 	}
 
-	if u.is_some() {
-		if ctx.u_checks_enemies && !memo.tile_defenders_any(gs, te, to_x, to_y, there) {
-			let mut to_found = 0;
-			if memo.tile_enemy_near(gs, ctx, te, to_x, to_y, &mut to_found) {
-				if flags & PathFlag::AWAY_FROM_ENEMIES == 0 {
-					return -1;
-				}
-				let mut from_found = 0;
-				if !memo.tile_enemy_near(gs, ctx, fe, x, y, &mut from_found) {
-					return -1;
-				}
-				if ring(to_found) <= ring(from_found) {
-					return -1;
-				}
-			}
-		}
-		if memo.learn(te, K_CAN_ENTER_HOLDER) {
-			let mut h = -1;
-			if ctx.by_sight {
-				if seen_tile(gs, there) {
-					h = memo.tile_holder(gs, te, to_x, to_y, player);
-				} else if explored_tile(gs, there) {
-					h = memo.tile_city_owner(gs, te, to_x, to_y);
-					if h == -1 {
-						h = memo.tile_building_owner(gs, te, to_x, to_y);
-					}
-					if h == -1 && memo.tile_has_camp(gs, te, there, player) {
-						h = 0;
-					}
-				}
-			} else {
-				h = memo.tile_holder(gs, te, to_x, to_y, player);
-			}
-			let mut ok = true;
-			if h >= 0 && h != player {
-				if flags & PathFlag::MAY_ATTACK == 0 {
-					ok = false;
-				} else if if ctx.by_sight {
-					!at_war(gs, player, h)
-				} else {
-					!ctx.unit_enemy_of(gs, h, true)
-				} {
-					ok = false;
-				} else if ctx.u_attack == 0 {
-					ok = false;
-				}
-			}
-			memo.set_flag(te, F_CAN_ENTER_HOLDER_OK, ok);
-		}
-		if !memo.flag(te, F_CAN_ENTER_HOLDER_OK) {
-			return -1;
-		}
-		if !can_pass_step(gs, ctx, memo, x, y, to_x, to_y, here, there, fe, te) {
-			return -1;
-		}
-	}
-
-	if memo.entries[fe].known & K_SURFACE == 0 {
-		memo.fill_surface(gs, fe, here);
-	}
-	if memo.entries[te].known & K_SURFACE == 0 {
-		memo.fill_surface(gs, te, there);
-	}
-	let held_here = i32::from(memo.entries[fe].territory);
-	let held_there = i32::from(memo.entries[te].territory);
-	let foreign = |gs: &GameState, o: i32| o > 0 && o != player && !has_passage(gs, player, o);
-	if ctx.rules {
-		if flags & PathFlag::OWN_GROUND != 0 && !foreign(gs, held_here) && foreign(gs, held_there) {
-			return -1;
-		}
-		if flags & PathFlag::NO_WAR_GROUND != 0
-			&& !(held_here > 0 && at_war(gs, player, held_here))
-			&& held_there > 0
-			&& at_war(gs, player, held_there)
-		{
-			return -1;
-		}
-		if flags & PathFlag::IRRIGABLE != 0 && !memo.tile_irrigable_ok(gs, te, there) {
-			return -1;
-		}
-		if flags & PathFlag::SEA_TRADE != 0 {
-			if held_there > 0 && at_war(gs, player, held_there) {
-				return -1;
-			}
-			if !(memo.flag(fe, F_IS_WATER) || memo.tile_has_city(gs, fe, here))
-				|| !(memo.flag(te, F_IS_WATER) || memo.tile_has_city(gs, te, there))
-			{
-				return -1;
-			}
-			let th = memo.tile_terrain(gs, fe, here);
-			let tt = memo.tile_terrain(gs, te, there);
-			if (th == Tile::SEA || tt == Tile::SEA) && !ctx.player_can_sea_trade(gs) {
-				return -1;
-			}
-			if (th == Tile::OCEAN || tt == Tile::OCEAN) && !ctx.player_can_ocean_trade(gs) {
-				return -1;
-			}
-		}
-		if flags & PathFlag::AVOID_BORDER_THREATS != 0 {
-			let threatened = |owner: i32| {
-				owner > 0 && owner != player && border_threats_from(gs, player, owner) > 0
-			};
-			if !threatened(held_here) && threatened(held_there) {
-				return -1;
-			}
-		}
-	}
-
-	let rivers = u32::from(memo.entries[fe].rivers);
-	let along = |gs: &GameState, ctx: &mut SearchContext, connected: bool| {
-		if !connected {
-			return false;
-		}
-		if (1u32 << direction) & rivers & 0xff != 0 && !ctx.player_knows_bridges(gs) {
-			return false;
-		}
-		!foreign(gs, held_here) && !foreign(gs, held_there)
-	};
-	// A unit's cost of the terrain: a whole move for an air unit or onto a
-	// terrain it ignores.
-	let unit_terrain_cost = |gs: &mut GameState, ctx: &SearchContext, memo: &mut PathTileMemo| {
-		if ctx.u_class == UnitPrototype::AIR {
-			return rate;
-		}
-		let terrain = memo.tile_terrain(gs, te, there);
-		if ctx.ignores_terrain(gs, terrain) {
-			return rate;
-		}
-		memo.tile_move_cost(gs, te, there) * rate
-	};
-	let here_water = memo.flag(fe, F_IS_WATER);
-	let there_water = memo.flag(te, F_IS_WATER);
-	let railroads = memo.flag(fe, F_HAS_RAILROAD) && memo.flag(te, F_HAS_RAILROAD);
-	let roads = memo.flag(fe, F_HAS_ROAD) && memo.flag(te, F_HAS_ROAD);
-	let mut cost;
-	if there_water || here_water {
-		cost = if u.is_none() {
-			memo.tile_move_cost(gs, te, there) * rate
-		} else if ctx.u_all_terrain_as_roads {
-			1
-		} else if ctx.u_class == UnitPrototype::SEA && !there_water {
-			rate
+	#[inline]
+	fn price(
+		&mut self,
+		gs: &mut GameState,
+		here: &Neighbours,
+		at: &Neighbours,
+		current: PathStep,
+		from: Departure,
+		there: i32,
+		direction: i32,
+	) -> StepPrice {
+		let dest = &self.tiles.at(gs, &mut self.ctx, at, there).to;
+		let cost = dest.step_cost(
+			gs,
+			&self.ctx,
+			from,
+			here,
+			direction,
+			i32::from(current.moves_left()),
+		);
+		let penalty = if there == self.ctx.goal && from.rivers & (1 << (direction & 7)) != 0 {
+			dest.river_penalty
 		} else {
-			unit_terrain_cost(gs, ctx, memo)
+			dest.penalty
 		};
-	} else if along(gs, ctx, railroads) {
-		cost = 0;
-	} else if along(gs, ctx, roads) {
-		cost = 1;
-	} else {
-		cost = if u.is_none() {
-			memo.tile_move_cost(gs, te, there) * rate
-		} else if ctx.u_all_terrain_as_roads {
-			1
-		} else {
-			unit_terrain_cost(gs, ctx, memo)
-		};
+		let total = current
+			.cost
+			.wrapping_add((cost as u32) << 16)
+			.wrapping_add(penalty);
+		StepPrice {
+			cost,
+			total,
+			railroad: dest.railroad,
+		}
 	}
-	if memo.flag(te, F_HAS_BARRICADE)
-		&& u.is_some()
-		&& held_there != player
-		&& !has_passage(gs, player, held_there)
-	{
-		cost = ctx.u_moves_left * rate;
-	}
-
-	if !ctx.rules || u.is_none() {
-		return cost;
-	}
-	let left = moves_left_at(gs, steps_kept, from);
-	if ctx.u_sinks_at_sea
-		&& memo.tile_terrain(gs, te, there) == Tile::SEA
-		&& !ctx.unit_safe_at_sea(gs)
-		&& left <= cost
-	{
-		return -1;
-	}
-	if ctx.u_sinks_in_ocean
-		&& memo.tile_terrain(gs, te, there) == Tile::OCEAN
-		&& !ctx.unit_safe_in_ocean(gs)
-		&& left <= cost
-	{
-		return -1;
-	}
-	if cost < left { cost } else { left }
 }
 
-/// Cold deterministic-mode cross-check of compute_path's per-tile step
-/// values, kept out of the hot loop.
-fn check_step_total(
-	gs: &mut GameState,
-	here_tile: TileRef,
-	t: TileRef,
-	nx: i32,
-	ny: i32,
+/// The independent calculation for uncached searches and for checking
+/// the memo on every edge, including impassable steps.
+#[cold]
+fn full_step_price(
+	cx: &mut Cx<'_>,
+	here: i32,
 	there: i32,
 	to: i32,
 	direction: i32,
 	u: Option<UnitRef>,
 	player: i32,
 	flags: u32,
-	roads: bool,
-	cost: i32,
-	at_cost: u32,
-	total: u32,
-	held: i32,
-) {
+) -> StepPrice {
+	let map = &cx.gs.scenario.map;
+	let pos = map.tile_coords(here, "PathManager::compute_path");
+	let (dx, dy) = neighbor_offset(direction);
+	let (nx, ny) = (map.wrap_x(pos.x + dx), map.wrap_y(pos.y + dy));
+	let kept = flags & PathFlag::KEEP_ARRAYS != 0;
+	let cost = PathManager::step_cost(
+		cx,
+		pos.x,
+		pos.y,
+		nx,
+		ny,
+		u,
+		player,
+		flags,
+		direction,
+		Some(kept),
+	);
+	if cost < 0 {
+		return StepPrice {
+			cost,
+			..Default::default()
+		};
+	}
+	let gs = &*cx.gs;
+	let at_cost = steps_of(&gs.path_manager, kept)[here as usize].cost;
+	let here_tile = gs.scenario.map.tile(gs, here);
+	let t = gs.scenario.map.tile(gs, there);
+	let roads = flags & PathFlag::ROADS_ONLY != 0;
 	let full_held = i32::from(gs.tiles[t].territory());
 	let full_ground = if full_held == player {
 		1
@@ -1420,9 +1246,28 @@ fn check_step_total(
 		.wrapping_add(full_exposed as u32)
 		.wrapping_add(full_crowd as u32)
 		.wrapping_add(full_ground as u32);
-	if total != full_total || held != full_held {
+	let railroad = gs.tiles[t].has_railroad(gs, 0)
+		&& !(full_held > 0 && full_held != player && !has_passage(gs, player, full_held));
+	StepPrice {
+		cost,
+		total: full_total,
+		railroad,
+	}
+}
+
+#[cold]
+fn check_price(
+	price: StepPrice,
+	expected: StepPrice,
+	here: u32,
+	there: i32,
+	direction: i32,
+	player: i32,
+	flags: u32,
+) {
+	if price.cost != expected.cost || (price.cost >= 0 && price != expected) {
 		fatal(format_args!(
-			"path search memo: step total at ({nx}, {ny}) got {total:#x} (held {held}), full {full_total:#x} (held {full_held})"
+			"path search memo: {here}->{there} dir {direction} player {player} flags {flags:#x} got {price:?}, full {expected:?}"
 		));
 	}
 }
@@ -1462,6 +1307,47 @@ impl Unit {
 }
 
 impl PathManager {
+	/// Road searches only label tiles. Every usable step costs zero and
+	/// goes to the head of the list, so a stack visits the same tiles in
+	/// the same order without building paths in the scratch arrays.
+	pub(super) fn connect_roads(cx: &mut Cx<'_>, x: i32, y: i32, player: i32) {
+		let map = &cx.gs.scenario.map;
+		if !SearchGrid::distinct_neighbours(map) || scan_memo_mode() == MemoMode::Off {
+			Self::compute_path(cx, x, y, -1, -1, None, player, PathFlag::ROADS_ONLY, None);
+			return;
+		}
+		let start = map.tile_index(x, y);
+		if !cx.gs.tiles[map.tile_unchecked(start)].is_trade_road(cx.gs, player as u8) {
+			return;
+		}
+		let city = cx.gs.cities[city_at(cx.gs, x, y).expect("a road search starts at a city")].id;
+		let grid = cx.gs.path_tile_memos.grid.for_map(map);
+		// During a partial rebuild other cities' labels can still be on
+		// the network. Only visits in this search count.
+		let mut seen = [0u64; MAX_TILES as usize / 64];
+		seen[start as usize / 64] |= 1 << (start & 63);
+		let mut stack = vec![start as u16];
+		while let Some(i) = stack.pop() {
+			let t = map.tile_unchecked(i32::from(i));
+			cx.gs.tiles[t].connected_city[player as usize] = city as i16;
+			if let Some(trade) = &mut cx.gs.scenario_trade {
+				trade.roads[city as usize].push(t);
+			}
+			for &j in &grid[i as usize].adjacent {
+				let word = &mut seen[j as usize / 64];
+				let bit = 1 << (j & 63);
+				if j == u16::MAX || *word & bit != 0 {
+					continue;
+				}
+				*word |= bit;
+				if cx.gs.tiles[map.tile_unchecked(i32::from(j))].is_trade_road(cx.gs, player as u8)
+				{
+					stack.push(j);
+				}
+			}
+		}
+	}
+
 	/// 0x00581330: of the kept searches' steps or the others', the tile's
 	/// direction back where the search reached it, else 0.
 	pub fn next_direction(&self, x: i32, y: i32, kept: u8) -> i32 {
@@ -1947,7 +1833,6 @@ impl PathManager {
 					moves
 				}
 			});
-			let tile_count = usize::from(cx.gs.scenario.map.tile_count);
 			let net = &mut cx.gs.path_manager;
 			if kept {
 				net.key_x = x;
@@ -1957,9 +1842,15 @@ impl PathManager {
 				net.key_flags = flags;
 			}
 			// Both arrays cleared, and the start the frontier's one item.
-			let a = arrays(net, kept);
-			a.steps[..tile_count].fill(PathStep::default());
-			a.frontier[..tile_count].fill(PathStep::default());
+			let mut a = arrays(net, kept);
+			let writes = &mut cx.gs.path_tile_memos.writes[kept as usize];
+			writes.clear(&mut a);
+			writes.record(from as usize, 1);
+			if roads {
+				// Inserting at the head of an empty road frontier writes
+				// the link at step zero through frontier[0].
+				writes.record(0, 0);
+			}
 			a.frontier[0].next = 1;
 			let start = &mut a.frontier[1];
 			start.flags = PathStep::IN_FRONTIER;
@@ -1994,36 +1885,26 @@ impl PathManager {
 			// kept-search hits avoid constructing the search context or
 			// rebuilding the frontier index.
 			let remembered_scans = Scope::new(cx.gs);
-			let memo_mode = scan_memo_mode();
-			let check = memo_mode == MemoMode::Check;
-			let mut tile_memo_scope = PathTileMemoScope::new(cx.gs, memo_mode != MemoMode::Off);
-			let mut search_ctx = if tile_memo_scope.memo.is_some() {
-				Some(SearchContext::new(cx.gs, unit, player, flags, check))
-			} else {
-				None
-			};
-			let use_index = !roads && tile_memo_scope.memo.is_some();
-			if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
-				frontier_index.rebuild(frontier_of(&cx.gs.path_manager, kept));
+			let check = scan_memo_mode() == MemoMode::Check;
+			let mut cached = PathTileMemos::begin(cx.gs, unit, player, flags, to);
+			if let Some(index) = cached.as_mut().and_then(CachedSearch::frontier_index) {
+				index.rebuild(frontier_of(&cx.gs.path_manager, kept));
 			}
 			let map = &cx.gs.scenario.map;
 			let (map_width, map_height) = (map.width, map.height);
 			let wraps_x = map.wrap_flags & Civ3World::WRAPS_X != 0;
 			let wraps_y = map.wrap_flags & Civ3World::WRAPS_Y != 0;
-			let half = cx.gs.path_manager.map_width / 2;
+			let grid = cx.gs.path_tile_memos.grid.for_map(map);
 			loop {
 				// The frontier's first item, the cheapest, reached.
 				let a = arrays(&mut cx.gs.path_manager, kept);
 				let k = u32::from(a.frontier[0].next);
 				let current = a.frontier[k as usize];
 				let here = u32::from(current.link);
-				if half == 0 {
-					divide_error("PathManager::compute_path");
-				}
-				let cy = here as i32 / half;
-				let cx_ = (cy & 1) + here as i32 % half * 2;
+				let neighbours = &grid[here as usize];
 				a.steps[here as usize].flags |= PathStep::REACHED;
-				if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
+				if let Some(frontier_index) = cached.as_mut().and_then(CachedSearch::frontier_index)
+				{
 					frontier_index.on_remove(a.frontier, k, 0, current.estimate);
 				}
 				if current.next != 0 {
@@ -2033,46 +1914,29 @@ impl PathManager {
 				a.frontier[0].next = current.next;
 				a.frontier[k as usize].next = *a.free as u16;
 				*a.free = k as i32;
-				let here_tile = tile(cx.gs, here as i32);
 				if roads {
+					let here_tile = tile(cx.gs, here as i32);
 					cx.gs.tiles[here_tile].connected_city[player as usize] = city;
 					if let Some(trade) = &mut cx.gs.scenario_trade {
 						trade.roads[city as usize].push(here_tile);
 					}
 				}
-				let from_entry = tile_memo_scope
-					.memo
+				let departure = cached
 					.as_mut()
-					.map(|(_, memo)| memo.at(here, cx_, cy));
+					.map(|search| {
+						search
+							.tiles
+							.at(cx.gs, &mut search.ctx, neighbours, here as i32)
+							.from
+					})
+					.unwrap_or_default();
 
-				for n in 1..9 {
-					let direction = PATH_EXPLORE_ORDER[n];
-					if memo_mode == MemoMode::Check {
-						let (dx, dy) = neighbor_offset(direction);
-						let (tdx, tdy) = (
-							i32::from(DIR_DX[direction as usize]),
-							i32::from(DIR_DY[direction as usize]),
-						);
-						if dx != tdx || dy != tdy {
-							fatal(format_args!(
-								"path search direction table: dir {direction} got ({tdx}, {tdy}), full ({dx}, {dy})"
-							));
-						}
-					}
-					let nx = wrap_coord(
-						cx_ + i32::from(DIR_DX[direction as usize]),
-						map_width,
-						wraps_x,
-					);
-					let ny = wrap_coord(
-						cy + i32::from(DIR_DY[direction as usize]),
-						map_height,
-						wraps_y,
-					);
-					if nx < 0 || nx >= map_width || ny < 0 || ny >= map_height {
+				for (offset, &index) in neighbours.adjacent.iter().enumerate() {
+					let direction = PATH_EXPLORE_ORDER[offset];
+					if index == u16::MAX {
 						continue;
 					}
-					let there = index(nx, ny);
+					let there = i32::from(index);
 					let next = steps_of(&cx.gs.path_manager, kept)[there as usize];
 					if next.flags & PathStep::REACHED != 0 {
 						continue;
@@ -2080,197 +1944,60 @@ impl PathManager {
 					if roads && next.flags & PathStep::IN_FRONTIER != 0 {
 						continue;
 					}
-					let t = tile(cx.gs, there);
-					let to_entry = tile_memo_scope
-						.memo
-						.as_mut()
-						.map(|(_, memo)| memo.at(there as u32, nx, ny));
-					let cost;
-					if let (Some(ctx), Some((_, memo)), Some(fe), Some(te)) = (
-						search_ctx.as_mut(),
-						tile_memo_scope.memo.as_mut(),
-						from_entry,
-						to_entry,
-					) {
-						cost = movement_cost_in_search(
-							cx.gs,
-							ctx,
-							memo,
-							cx_,
-							cy,
-							nx,
-							ny,
-							here as i32,
-							here_tile,
-							t,
-							fe,
-							te,
-							direction,
-							kept,
+					let dest = &grid[index as usize];
+					let full = |cx: &mut Cx<'_>| {
+						full_step_price(cx, here as i32, there, to, direction, unit, player, flags)
+					};
+					let price = if let Some(search) = &mut cached {
+						let price = search.price(
+							cx.gs, neighbours, dest, current, departure, there, direction,
 						);
-						if memo_mode == MemoMode::Check {
-							let full = PathManager::step_cost(
-								cx,
-								cx_,
-								cy,
-								nx,
-								ny,
-								unit,
-								player,
-								flags,
-								direction,
-								Some(kept),
-							);
-							if cost != full {
-								fatal(format_args!(
-									"path search memo: step ({cx_}, {cy})->({nx}, {ny}) dir {direction} player {player} flags {flags:#x} got {cost}, full {full}"
-								));
-							}
+						if check {
+							check_price(price, full(cx), here, there, direction, player, flags);
 						}
+						price
 					} else {
-						cost = PathManager::step_cost(
-							cx,
-							cx_,
-							cy,
-							nx,
-							ny,
-							unit,
-							player,
-							flags,
-							direction,
-							Some(kept),
-						);
-					}
-					if cost < 0 {
+						full(cx)
+					};
+					let StepPrice {
+						cost,
+						total,
+						railroad,
+					} = price;
+					if cost < 0
+						|| (next.flags & PathStep::IN_FRONTIER != 0
+							&& total as i32 >= next.cost as i32)
+					{
 						continue;
 					}
-					let at = steps_of(&cx.gs.path_manager, kept)[here as usize];
-					let mut moves = 0;
-					if let Some(u) = unit {
-						moves = i32::from(at.moves_left()) - cost;
-						if moves == 0 {
-							moves = match &search_ctx {
-								Some(ctx) => ctx.u_max_moves,
-								None => Unit::max_move_points(cx.gs, u),
-							};
-							if memo_mode == MemoMode::Check && search_ctx.is_some() {
-								let full_max = Unit::max_move_points(cx.gs, u);
-								if moves != full_max {
-									fatal(format_args!(
-										"path search memo: max_move_points got {moves}, full {full_max}"
-									));
-								}
-							}
+					let left = i32::from(current.moves_left());
+					let mut moves = left - cost;
+					if moves == 0
+						&& let Some(u) = unit
+					{
+						moves = match &cached {
+							Some(search) => search.ctx.u_max_moves,
+							None => Unit::max_move_points(cx.gs, u),
+						};
+						if check && moves != Unit::max_move_points(cx.gs, u) {
+							fatal(format_args!("path search memo: max_move_points disagreed"));
 						}
 					}
-					let memo = tile_memo_scope.memo.as_mut().map(|(_, memo)| memo);
-					let mut memo = memo;
-					let held = match (memo.as_deref_mut(), to_entry) {
-						(Some(memo), Some(te)) => memo.tile_territory(cx.gs, te, t),
-						_ => i32::from(cx.gs.tiles[t].territory()),
-					};
-					// Its own territory first, then no one's and its partners',
-					// then the others'.
-					let ground = if held == player {
-						1
-					} else if held == 0 || has_passage(cx.gs, player, held) {
-						2
+					let (nx, ny) = if cached.is_some() {
+						(i32::from(dest.x), i32::from(dest.y))
 					} else {
-						3
+						let (dx, dy) = neighbor_offset(direction);
+						(
+							wrap_coord(i32::from(neighbours.x) + dx, map_width, wraps_x),
+							wrap_coord(i32::from(neighbours.y) + dy, map_height, wraps_y),
+						)
 					};
-					// An AI's offensive units keep a quarter of a tile's units of
-					// their type apart, and its units prefer tiles they defend
-					// better: a fifth of what their defence lacks of 100, 40 at
-					// most.
-					let ai = match &search_ctx {
-						Some(ctx) => ctx.ai,
-						None => !is_human(cx.gs, player),
-					};
-					let mut crowd = 0;
-					let offensive = match &search_ctx {
-						Some(ctx) => ctx.u_is_offence,
-						None => unit.is_some_and(|u| {
-							ai && scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies
-								& OFFENCE
-								!= 0
-						}),
-					};
-					if offensive && let Some(u) = unit {
-						let r#type = cx.gs.units[u].r#type;
-						crowd = match (memo.as_deref_mut(), to_entry) {
-							(Some(memo), Some(te)) => memo.tile_ai_crowd(cx.gs, te, nx, ny, r#type),
-							_ => count_units_at(cx.gs, nx, ny, OF_TYPE, r#type, -1, -1) / 4,
-						};
-					}
-					let mut exposed = 0;
-					if ai && flags & PathFlag::BY_TERRAIN == 0 && !roads {
-						let mut river = 0;
-						if there == to {
-							let bit = if direction != 8 { direction } else { 0 };
-							let rivers_here = match (memo.as_deref_mut(), from_entry) {
-								(Some(memo), Some(fe)) => memo.tile_rivers(cx.gs, fe, here_tile),
-								_ => cx.gs.tiles[here_tile].rivers(),
-							};
-							if (1u32 << bit) & u32::from(rivers_here) & 0xff != 0 {
-								river = cx.gs.scenario.rules.river_defence_bonus;
-							}
-						}
-						let def = match (memo.as_deref_mut(), to_entry) {
-							(Some(memo), Some(te)) => {
-								memo.tile_ai_defence(cx.gs, te, nx, ny, t, player)
-							}
-							_ => (cx.gs.tiles[t].defence_bonus(cx.gs) as u32).wrapping_add(
-								building_defence_bonus_at(cx.gs, nx, ny, player) as u32,
-							) as i32,
-						};
-						let lack =
-							((river as u32).wrapping_sub(def as u32).wrapping_add(100) as i32) / 5;
-						exposed = lack.clamp(0, 40);
-					}
-					let terrain = if flags & PathFlag::BY_TERRAIN != 0 {
-						(match (memo.as_deref_mut(), to_entry) {
-							(Some(memo), Some(te)) => memo.tile_move_cost(cx.gs, te, t),
-							_ => cx.gs.tiles[t].movement_cost(cx.gs),
-						}) as u32
-					} else {
-						0
-					};
-					let total = ((cost as u32) << 16)
-						.wrapping_add(at.cost)
-						.wrapping_add(terrain)
-						.wrapping_add(exposed as u32)
-						.wrapping_add(crowd as u32)
-						.wrapping_add(ground as u32);
-					if memo_mode == MemoMode::Check && to_entry.is_some() {
-						check_step_total(
-							cx.gs, here_tile, t, nx, ny, there, to, direction, unit, player, flags,
-							roads, cost, at.cost, total, held,
-						);
-					}
-					if next.flags & PathStep::IN_FRONTIER != 0 && total as i32 >= next.cost as i32 {
-						continue;
-					}
 					let left = ((span(nx, to_x, map_width, wraps_x)
 						+ span(ny, to_y, map_height, wraps_y))
 						/ 2) as u32;
-					let mut railroad = || {
-						let has_rr = match (memo.as_deref_mut(), to_entry) {
-							(Some(memo), Some(te)) => memo.tile_has_railroad(cx.gs, te, t),
-							_ => cx.gs.tiles[t].has_railroad(cx.gs, 0),
-						};
-						if memo_mode == MemoMode::Check
-							&& to_entry.is_some()
-							&& has_rr != (cx.gs.tiles[t].has_railroad(cx.gs, 0))
-						{
-							fatal(format_args!(
-								"path search memo: railroad at ({nx}, {ny}) disagreed"
-							));
-						}
-						has_rr && !(held > 0 && held != player && !has_passage(cx.gs, player, held))
-					};
 					let estimate = if at_sea {
 						(left.wrapping_mul(rate as u32) << 16).wrapping_add(total)
-					} else if railroad() {
+					} else if railroad {
 						left.wrapping_add(total)
 					} else {
 						(left << 16).wrapping_add(total)
@@ -2279,27 +2006,32 @@ impl PathManager {
 						((OPPOSITE[direction as usize] - 1) as u32 & 7) << PathStep::BACK_SHIFT;
 
 					let a = arrays(&mut cx.gs.path_manager, kept);
-					let next = &mut a.steps[there as usize];
+					let listed = next.flags & PathStep::IN_FRONTIER != 0;
+					let mut flags = (next.flags & 0xf8ff_ffff) | back | PathStep::IN_FRONTIER;
 					if unit.is_some() {
-						next.flags = (next.flags & 0xff00_ffff)
-							| (moves as u32 & 0xff) << PathStep::MOVES_SHIFT;
+						flags =
+							(flags & 0xff00_ffff) | (moves as u32 & 0xff) << PathStep::MOVES_SHIFT;
 					}
-					next.cost = total;
-					next.estimate = estimate;
-					next.flags = (next.flags & 0xf8ff_ffff) | back;
+					let step = PathStep {
+						flags,
+						cost: total,
+						estimate,
+						..next
+					};
+					a.steps[there as usize] = step;
 
 					// Its frontier item: the one it has, taken out of the list,
 					// or a free one.
 					let i;
-					if a.steps[there as usize].flags & PathStep::IN_FRONTIER != 0 {
-						let before_rm = u32::from(a.steps[there as usize].link);
+					if listed {
+						let before_rm = u32::from(next.link);
 						i = u32::from(a.frontier[before_rm as usize].next);
-						if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
+						if let Some(frontier_index) =
+							cached.as_mut().and_then(CachedSearch::frontier_index)
+						{
 							let old = a.frontier[i as usize].estimate;
 							frontier_index.on_remove(a.frontier, i, before_rm, old);
 						}
-						let next = a.steps[there as usize];
-						copy(&mut a.frontier[i as usize], &next);
 						let after = a.frontier[i as usize].next;
 						if after != 0 {
 							let link = a.frontier[after as usize].link;
@@ -2308,17 +2040,19 @@ impl PathManager {
 						a.frontier[before_rm as usize].next = after;
 					} else {
 						i = *a.free as u32;
+						cx.gs.path_tile_memos.writes[kept as usize]
+							.record(there as usize, i as usize);
 						let spare = a.frontier[i as usize].next;
 						*a.free = if spare != 0 {
 							i32::from(spare)
 						} else {
 							(i + 1) as i32
 						};
-						a.steps[there as usize].flags |= PathStep::IN_FRONTIER;
-						let next = a.steps[there as usize];
-						copy(&mut a.frontier[i as usize], &next);
-						a.frontier[i as usize].link = there as u16;
 					}
+					a.frontier[i as usize] = PathStep {
+						link: there as u16,
+						..step
+					};
 					// In the list: first for the roads' search, else in order of
 					// the estimate.
 					let mut before = 0;
@@ -2328,10 +2062,11 @@ impl PathManager {
 						let link = a.frontier[head_next as usize].link;
 						a.steps[link as usize].link = i as u16;
 					} else {
-						let estimate = a.steps[there as usize].estimate;
-						if let Some(frontier_index) = tile_memo_scope.frontier_index(use_index) {
+						if let Some(frontier_index) =
+							cached.as_mut().and_then(CachedSearch::frontier_index)
+						{
 							before = frontier_index.find_before_and_insert(a.frontier, i, estimate);
-							if memo_mode == MemoMode::Check {
+							if check {
 								check_frontier_before(a.frontier, estimate, before);
 							}
 						} else {
@@ -2355,7 +2090,7 @@ impl PathManager {
 					break;
 				}
 			}
-			tile_memo_scope.end(cx.gs);
+			cx.gs.path_tile_memos.end(cached);
 			remembered_scans.end(cx.gs);
 		}
 		if roads || !goal_in {
@@ -2467,6 +2202,71 @@ mod tests {
 		}
 	}
 
+	#[test]
+	fn search_grid_follows_map_edges_and_both_row_parities() {
+		let mut grid = SearchGrid::default();
+		let mut map = Civ3World {
+			width: 10,
+			height: 8,
+			tile_count: 40,
+			..Default::default()
+		};
+		let (east, north) = (Civ3World::WRAPS_X, Civ3World::WRAPS_Y);
+		for flags in [0, east, north, east | north] {
+			map.wrap_flags = flags;
+			let tiles = grid.for_map(&map);
+			for (i, tile) in tiles.iter().enumerate() {
+				let (x, y) = (i32::from(tile.x), i32::from(tile.y));
+				assert_eq!(map.tile_index(x, y), i as i32);
+				assert_eq!((x + y) & 1, 0);
+				for (j, d) in tile.adjacent.into_iter().zip(PATH_EXPLORE_ORDER) {
+					let (dx, dy) = neighbor_offset(d);
+					if (flags & east == 0 && !(0..map.width).contains(&(x + dx)))
+						|| (flags & north == 0 && !(0..map.height).contains(&(y + dy)))
+					{
+						assert_eq!(j, u16::MAX);
+					} else {
+						let dest = &tiles[j as usize];
+						assert_eq!(i32::from(dest.x), (x + dx).rem_euclid(map.width));
+						assert_eq!(i32::from(dest.y), (y + dy).rem_euclid(map.height));
+					}
+				}
+			}
+		}
+	}
+
+	#[test]
+	fn clearing_written_search_records_matches_clearing_both_arrays() {
+		let mut writes = SearchWrites::default();
+		let mut steps = vec![PathStep::default(); 65522];
+		let mut frontier = vec![PathStep::default(); 65522];
+		let mut free = 0;
+		let mut a = Arrays {
+			steps: &mut steps,
+			frontier: &mut frontier,
+			free: &mut free,
+		};
+		// Include writes to an existing frontier slot and the last
+		// partial block of a map close to the tile limit.
+		for pass in [
+			&[(64, 1), (4095, 2), (4096, 3), (65521, 2), (0, 0)][..],
+			&[(63, 1)],
+		] {
+			for &(tile, slot) in pass {
+				writes.record(tile, slot);
+				a.steps[tile].flags = PathStep::REACHED;
+				a.frontier[slot].link = 7;
+			}
+			writes.clear(&mut a);
+			assert!(
+				a.steps
+					.iter()
+					.chain(a.frontier.iter())
+					.all(|s| *s == PathStep::default())
+			);
+		}
+	}
+
 	/// The frontier index gives the place the walk of the sorted list from
 	/// its head gives, through inserts, cheaper ways to listed tiles and
 	/// pops, as the deterministic mode's check compares them.
@@ -2489,9 +2289,12 @@ mod tests {
 		let mut f = vec![PathStep::default(); 800];
 		let mut index = FrontierIndex::new();
 		index.rebuild(&f);
-		let mut free = 1;
+		let mut free: Vec<_> = (1..f.len() as u32).rev().collect();
 		let mut inserted = 0;
-		for _ in 0..20000 {
+		for turn in 0..20000 {
+			if turn % 113 == 0 {
+				index.rebuild(&f);
+			}
 			let r = rand() % 10;
 			let listed: Vec<u32> = {
 				let mut items = Vec::new();
@@ -2502,10 +2305,12 @@ mod tests {
 				}
 				items
 			};
-			if r < 6 && free < f.len() {
-				let i = free as u32;
-				free += 1;
-				let est = match rand() % 3 {
+			if r < 6
+				&& let Some(i) = free.pop()
+			{
+				let est = match rand() % 5 {
+					3 => 0x7_0000 + rand() % 8,
+					4 => 0xfffe_0000 + rand() % 0x20000,
 					0 => rand() % 0x2000,
 					1 => 0x10000 * (1 + rand() % 40) + rand() % 0x100,
 					_ => 0x10000 * (1 + rand() % 3000) + rand() % 0x10000,
@@ -2523,7 +2328,8 @@ mod tests {
 				let prev = if at == 0 { 0 } else { listed[at - 1] };
 				index.on_remove(&f, i, prev, f[i as usize].estimate);
 				f[prev as usize].next = f[i as usize].next;
-				let est = f[i as usize].estimate - rand() % (f[i as usize].estimate + 1);
+				let est =
+					f[i as usize].estimate - rand() % f[i as usize].estimate.saturating_add(1);
 				f[i as usize].estimate = est;
 				let before = index.find_before_and_insert(&f, i, est);
 				assert_eq!(before, walk(&f, est));
@@ -2532,9 +2338,10 @@ mod tests {
 			} else if let Some(&k) = listed.first() {
 				index.on_remove(&f, k, 0, f[k as usize].estimate);
 				f[0].next = f[k as usize].next;
+				free.push(k);
 			}
 		}
-		assert!(inserted > 700);
+		assert!(inserted > 4000);
 	}
 
 	#[test]

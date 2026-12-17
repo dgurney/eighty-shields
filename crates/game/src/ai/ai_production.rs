@@ -24,6 +24,7 @@ use crate::state::{Cx, GameState, find_city, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
 use civ3_base::literals::source as base_literals;
 
+use super::ai_movement::strategy;
 use super::player_ai::{game_entry, landmass_count};
 
 const FLOAT_0_3_B: f32 = f32::from_bits(0x3e99_999a);
@@ -34,10 +35,6 @@ const FLOAT_4_B: f32 = 4.0;
 // The AI strategies (PRTO ai_strategies, a bit each) that the choice counts
 // units and wants by.
 const STRATEGIES: usize = 20;
-
-fn strategy(gs: &GameState, r#type: i32, s: i32) -> bool {
-	scenario::unit_type(gs, r#type).ai_strategies & bit(s) != 0
-}
 
 fn tile_at(gs: &GameState, x: i32, y: i32) -> TileRef {
 	gs.scenario.map.tile_at(gs, x, y)
@@ -374,7 +371,7 @@ impl Choice {
 			Leader::city_near_camps(gs, owner, land, camps).is_some_and(|(found, _)| found == city);
 		self.enemy_near = enemy_near(gs, owner, city_x, city_y);
 		for t in 0..gs.scenario.unit_type_count {
-			if City::can_build_unit(gs, city, t, true, false) && strategy(gs, t, 8) {
+			if strategy(gs, t, 8) && City::can_build_unit(gs, city, t, true, false) {
 				self.can_build_warship = true;
 				break;
 			}
@@ -392,7 +389,7 @@ impl Choice {
 
 		for b in 0..gs.scenario.building_count {
 			let r = scenario::building(gs, b);
-			let (flags, mut production, maintenance, pollution) =
+			let (flags, production, maintenance, pollution) =
 				(r.flags, r.production, r.maintenance, r.pollution);
 			if flags & 0x2000 == 0
 				|| !City::has_improvement(gs, city, b, true)
@@ -400,19 +397,15 @@ impl Choice {
 			{
 				continue;
 			}
-			if City::improvement_obsolete(gs, city, b) {
-				production = 0;
-			}
 			if production > self.best_production
 				|| (production == self.best_production
 					&& (maintenance < self.best_maintenance
 						|| (maintenance == self.best_maintenance
 							&& pollution < self.best_pollution)))
 			{
-				let r = scenario::building(gs, b);
-				self.best_production = r.production;
-				self.best_maintenance = r.maintenance;
-				self.best_pollution = r.pollution;
+				self.best_production = production;
+				self.best_maintenance = maintenance;
+				self.best_pollution = pollution;
 			}
 		}
 		for n in 1..21 {
@@ -602,7 +595,7 @@ impl Choice {
 			if !on_sea_of(gs) {
 				continue;
 			}
-			let mut at = |k: i32| count_units_at(gs, ox, oy, 2, k, -1, -1);
+			let at = |k: i32| count_units_at(gs, ox, oy, 2, k, -1, -1);
 			self.on_sea[8] += at(8);
 			self.on_sea[10] += at(10);
 			self.on_sea[11] += at(11);
@@ -2401,7 +2394,7 @@ impl City {
 		if rules & 0x400 != 0 {
 			n *= 2;
 		}
-		let mut at = |filter: u32| count_units_at(gs, city_x, city_y, filter, -1, -1, -1);
+		let at = |filter: u32| count_units_at(gs, city_x, city_y, filter, -1, -1, -1);
 		if rules & 0x800 != 0 {
 			if at(0x12) > 0 {
 				n *= 2;
@@ -2599,11 +2592,11 @@ impl Leader {
 			let Some(u) = found else {
 				continue;
 			};
-			if Leader::at_war_with_unit(gs, player, u) == 0 {
-				continue;
-			}
 			let r = scenario::unit_type(gs, gs.units[u].r#type);
-			if r.unit_class != 2 || r.bombard_strength <= 0 {
+			if r.unit_class != UnitPrototype::AIR
+				|| r.bombard_strength <= 0
+				|| Leader::at_war_with_unit(gs, player, u) == 0
+			{
 				continue;
 			}
 			if !Unit::is_visible_to(gs, u, gs.players[p].id, 1) {

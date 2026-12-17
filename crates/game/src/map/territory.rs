@@ -97,6 +97,32 @@ fn radius(level: i32) -> i32 {
 	CLAIM_RADII[level as usize]
 }
 
+/// Invert each offset from tile to city. Appending in offset order keeps
+/// the order of competing claims, including across a wrapping edge. Only
+/// cache where cities are, since the battle reads their current culture.
+fn nearby_cities(gs: &GameState) -> Vec<Vec<u8>> {
+	let map = &gs.scenario.map;
+	let cities: Vec<_> = (0..tile_total(map))
+		.filter(|&i| gs.tiles[map.tile_unchecked(i)].has_city())
+		.map(|i| map.tile_coords(i, "recompute_borders"))
+		.collect();
+	let mut offsets = vec![Vec::new(); usize::from(map.tile_count)];
+	for n in 0..CLAIM_TILES {
+		let (dx, dy) = neighbor_offset(n);
+		if dx * dx + dy * dy > radius(RADIUS_LEVELS) {
+			continue;
+		}
+		for city in &cities {
+			let x = map.wrap_x(city.x - dx);
+			let y = map.wrap_y(city.y - dy);
+			if map.in_bounds(x, y) {
+				offsets[map.tile_index(x, y) as usize].push(n as u8);
+			}
+		}
+	}
+	offsets
+}
+
 // The tile's index as tile_at's, of 16-bit x, and its place from an index:
 // y the index over half the width, x twice the rest, odd on odd rows. These
 // and the helpers below ask from `depth` below the entry esp, below the
@@ -604,6 +630,7 @@ impl Civ3World {
 		// The claims: of the cities around each tile within their reach, the
 		// first found, unless a later one's claim wins and it is no farther
 		// than the reach of the smallest level that holds the first.
+		let mut nearby = nearby_cities(cx.gs);
 		for k in 0..tile_total(&cx.gs.scenario.map) {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
@@ -614,7 +641,11 @@ impl Civ3World {
 			let mut best: Option<CityRef> = None;
 			let mut reach = radius(RADIUS_LEVELS);
 			let count = if ocean_tile { AREA_TILES } else { CLAIM_TILES };
-			for n in 0..count {
+			for &offset in &nearby[k as usize] {
+				let n = i32::from(offset);
+				if n >= count {
+					break;
+				}
 				let (dx, dy) = neighbor_offset(n);
 				let distance = dx * dx + dy * dy;
 				if distance > reach {
@@ -641,7 +672,12 @@ impl Civ3World {
 			};
 			let old = territory_there(gs, s.x, s.y);
 			let owner = gs.cities[best].owner;
+			let cities = gs.game.city_count;
 			Civ3World::set_territory(cx, x, y, i32::from(owner));
+			// Claiming a goody hut can found a city mid-pass.
+			if cities != cx.gs.game.city_count {
+				nearby = nearby_cities(cx.gs);
+			}
 			let owner = cx.gs.cities[best].owner;
 			if old != 0 && old == owner {
 				continue;
@@ -716,6 +752,57 @@ impl Civ3World {
 		}
 		if changes.resources {
 			PathManager::recompute_all_trade(cx, false);
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use civ3_engine::state::EngineState;
+
+	use super::*;
+
+	#[test]
+	fn city_offsets_match_the_order_of_the_full_border_scan() {
+		let mut es = Box::new(EngineState::new());
+		let mut gs = GameState::new(&mut es);
+		let map = &mut gs.scenario.map;
+		map.width = 20;
+		map.height = 16;
+		map.tile_count = 160;
+		map.tiles = Some(
+			(0..160)
+				.map(|i| {
+					gs.tiles.insert(Tile {
+						city_index: if [0, 9, 62, 84, 150, 159].contains(&i) {
+							i
+						} else {
+							-1
+						},
+						..Tile::default()
+					})
+				})
+				.collect(),
+		);
+		let (east, north) = (Civ3World::WRAPS_X, Civ3World::WRAPS_Y);
+		for flags in [0, east, north, east | north] {
+			gs.scenario.map.wrap_flags = flags;
+			let map = &gs.scenario.map;
+			for (i, offsets) in nearby_cities(&gs).iter().enumerate() {
+				let tile = map.tile_coords(i as i32, "test");
+				let expected: Vec<_> = (0..CLAIM_TILES)
+					.filter(|&n| {
+						let (dx, dy) = neighbor_offset(n);
+						let x = map.wrap_x(tile.x + dx);
+						let y = map.wrap_y(tile.y + dy);
+						dx * dx + dy * dy <= radius(RADIUS_LEVELS)
+							&& map.in_bounds(x, y)
+							&& gs.tiles[map.tile_xy(x, y)].has_city()
+					})
+					.map(|n| n as u8)
+					.collect();
+				assert_eq!(offsets, &expected, "tile {tile:?}, wraps {flags}");
+			}
 		}
 	}
 }

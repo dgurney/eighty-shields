@@ -94,7 +94,7 @@ pub struct AssetIndexes {
 	paths: HashMap<Vec<u8>, bool>,
 }
 
-/// During a load the same art and text paths are tested for thousands of
+/// During a load or turn the same art and text paths are tested for thousands of
 /// units. Cache the file tests alone: the search still writes every
 /// candidate into its buffer, including bytes after the final NUL.
 pub fn asset_exists(indexes: &mut Option<AssetIndexes>, path: &[u8]) -> bool {

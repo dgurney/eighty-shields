@@ -979,6 +979,7 @@ impl Unit {
 			slot.next_free = free_head;
 			units.free_head = id;
 			units.free_count += 1;
+			cx.gs.unit_list_changed(owner);
 		}
 		if cx.ui.selected_unit() == Some(u) {
 			cx.ui.select_unit(cx.gs, cx.es, None, 0);

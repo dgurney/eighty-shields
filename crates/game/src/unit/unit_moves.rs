@@ -11,7 +11,7 @@ use crate::interface::{Popup, PopupKind};
 use crate::labels;
 use crate::map::map::first_unit_at;
 use crate::map::map::neighbor_offset;
-use crate::map::occupancy::{building_owner_at, city_owner_at, holder_at, occupier_at};
+use crate::map::occupancy::{building_owner_at, city_owner_at, holder_at, occupier_at, units_on};
 use crate::map::{Civ3World, wrap_coord};
 use crate::player::Leader;
 use crate::state::units::Stack;
@@ -82,27 +82,26 @@ impl Unit {
 		scenario::unit_type(gs, u.r#type).capacity + 1
 	}
 
-	/// The units it carries, and those they carry: the units on its tile whose
-	/// container it is, each with its own; 0 off the map.
-	pub fn current_cargo(gs: &GameState, unit: UnitRef) -> i32 {
+	/// Direct passengers are enough to tell whether a transport is
+	/// empty. Only capacity and strength calculations need nested cargo.
+	pub(super) fn passengers(gs: &GameState, unit: UnitRef) -> impl Iterator<Item = UnitRef> + '_ {
 		let map = &gs.scenario.map;
-		let (x, y, id) = (gs.units[unit].x, gs.units[unit].y, gs.units[unit].id);
-		if !map.in_bounds(x, y) {
-			return 0;
-		}
-		let mut next = 0;
-		let mut s = Stack { next: &mut next };
-		let mut n = 0;
-		let mut slot = s.first(gs, map.tile_at(gs, x, y));
-		while slot != -1 {
-			if let Some(v) = find_unit(gs, slot)
-				&& gs.units[v].container == id
-			{
-				n += Unit::current_cargo(gs, v) + 1;
-			}
-			slot = s.after(gs);
-		}
-		n
+		let u = &gs.units[unit];
+		map.in_bounds(u.x, u.y)
+			.then(|| map.tile_at(gs, u.x, u.y))
+			.into_iter()
+			.flat_map(|tile| units_on(gs, &gs.tiles[tile]))
+			.filter(|&v| gs.units[v].container == u.id)
+	}
+
+	pub(crate) fn has_cargo(gs: &GameState, unit: UnitRef) -> bool {
+		Self::passengers(gs, unit).next().is_some()
+	}
+
+	pub fn current_cargo(gs: &GameState, unit: UnitRef) -> i32 {
+		Self::passengers(gs, unit)
+			.map(|v| Self::current_cargo(gs, v) + 1)
+			.sum()
 	}
 
 	/// Who holds (x, y) for it, in `out`: the place, the player whose units are

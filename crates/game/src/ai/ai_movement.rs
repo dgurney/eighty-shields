@@ -19,8 +19,8 @@ pub(crate) fn path_turns(gs: &GameState, u: UnitRef, length: i32, function: &str
 	if length < 1 {
 		return 0;
 	}
-	let used = gs.units[u].moves_used;
-	let left = clamp_int(Unit::max_move_points(gs, u) - used, 0, 9999);
-	let spent = Unit::max_move_points(gs, u) - left;
-	checked_div(spent - 1 + length, Unit::max_move_points(gs, u), function) + 1
+	let moves = Unit::max_move_points(gs, u);
+	let left = clamp_int(moves.wrapping_sub(gs.units[u].moves_used), 0, 9999);
+	let spent = moves - left;
+	checked_div(spent - 1 + length, moves, function) + 1
 }

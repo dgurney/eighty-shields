@@ -543,6 +543,9 @@ impl Tile {
 			*f &= KEEPS_WITH_OUTPOST;
 		}
 		if mask & Tile::CAMP != 0 {
+			if let Some(camps) = &mut gs.upkeep_camps {
+				camps.take();
+			}
 			t.ruins = 0;
 		}
 		if mask & Tile::GOODY_HUT != 0 {

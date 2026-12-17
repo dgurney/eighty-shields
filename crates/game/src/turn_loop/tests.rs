@@ -14,6 +14,7 @@ use crate::city::{City, CityRef};
 use crate::engine::dataio::BlockOwner;
 use crate::game::{Game, GameDate};
 use crate::map::Tile;
+use crate::player::Leader;
 use crate::prefs;
 use crate::state::{Cx, GameState, find_city};
 use crate::testing::{Headless, Lcg, files};
@@ -103,6 +104,33 @@ fn append_setup_snapshot(out: &mut String, label: &str, gs: &GameState) {
 	field!("final_civs", n.final_civs);
 	field!("seafaring", n.seafaring);
 	writeln!(out, "game_preferences = {:#010x}", gs.game.preferences).unwrap();
+}
+
+#[test]
+fn upkeep_finds_new_camps_and_skips_captured_ones() {
+	let mut es = Box::new(EngineState::new());
+	let mut gs = GameState::new(&mut es);
+	let tiles: Vec<_> = (0..128).map(|_| gs.tiles.insert(Tile::default())).collect();
+	let (first, last) = (tiles[1], tiles[127]);
+	let map = &mut gs.scenario.map;
+	map.width = 16;
+	map.height = 16;
+	map.tile_count = 128;
+	map.tiles = Some(tiles);
+	gs.upkeep_camps = Some(Default::default());
+	let overlays = Tile::OVERLAYS as i32;
+	assert!(Leader::camp_tiles(&gs).is_empty());
+	Tile::base_set_flags(&mut gs, last, overlays, Tile::CAMP);
+	assert_eq!(Leader::camp_tiles(&gs), [127]);
+	Tile::base_set_flags(&mut gs, first, overlays, Tile::CAMP);
+	assert_eq!(Leader::camp_tiles(&gs), [1, 127]);
+	Tile::base_clear_flags(&mut gs, first, overlays, Tile::CAMP);
+	Tile::base_clear_flags(&mut gs, last, overlays, Tile::CAMP);
+	// Searching even one stale location would replace these distances.
+	gs.nearest_city_distance = 5;
+	gs.nearest_city_steps = 3;
+	assert_eq!(Leader::city_for_message(&mut gs, 1, -1), None);
+	assert_eq!((gs.nearest_city_distance, gs.nearest_city_steps), (5, 3));
 }
 
 #[test]

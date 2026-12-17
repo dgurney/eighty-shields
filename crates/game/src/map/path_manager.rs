@@ -416,6 +416,7 @@ impl PathManager {
 	/// arrays freed and made anew for the map's tiles, their records' counts
 	/// none; and no connections.
 	pub fn init(gs: &mut GameState) {
+		gs.path_tile_memos.reset_arrays();
 		let width = gs.scenario.map.width;
 		let tiles = usize::from(gs.scenario.map.tile_count);
 		let net = &mut gs.path_manager;
@@ -479,17 +480,7 @@ impl PathManager {
 					continue;
 				}
 				let c = &cx.gs.cities[a];
-				PathManager::compute_path(
-					cx,
-					i32::from(c.x),
-					i32::from(c.y),
-					-1,
-					-1,
-					None,
-					player,
-					PathFlag::ROADS_ONLY,
-					None,
-				);
+				Self::connect_roads(cx, i32::from(c.x), i32::from(c.y), player);
 			}
 		}
 	}
