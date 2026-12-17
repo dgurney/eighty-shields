@@ -2152,8 +2152,10 @@ fn add_unlisted(cx: &mut UiCx<'_>, id: WindowId, menu: WindowId) -> i32 {
 	items
 }
 
-/// The menu's choice's item id, -1 for none.
-fn chosen_item(cx: &mut UiCx<'_>, menu: WindowId) -> i32 {
+/// The menu has no parent, so its anchor must be in screen coordinates.
+fn show_unlisted(cx: &mut UiCx<'_>, id: WindowId, menu: WindowId, mut x: i32, mut y: i32) -> i32 {
+	Window::to_screen(cx, id, &mut x, &mut y);
+	PullDown::show(cx, menu, x, y, None);
 	let chosen = PullDown::selected(cx, menu);
 	if (0..0x100).contains(&chosen) {
 		cx.ui.windows.part::<PullDown>(menu).items[chosen as usize].id
@@ -2207,8 +2209,8 @@ fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) 
 					alone = k as i32;
 				}
 			}
-			PullDown::show(cx, menu, 0x50, 0x7e, None);
-			let item = chosen_item(cx, menu);
+			let button = screen(cx, id).more_civs_box;
+			let item = show_unlisted(cx, id, menu, button.left, button.bottom);
 			if alone > 0 {
 				if item > -1 {
 					take_place(cx, id, alone as usize, item);
@@ -2247,8 +2249,7 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 			if civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT) && k != 0 {
 				let items = add_unlisted(cx, id, menu);
 				if items > 0 {
-					PullDown::show(cx, menu, x, y, None);
-					let item = chosen_item(cx, menu);
+					let item = show_unlisted(cx, id, menu, x, y);
 					take_place(cx, id, k, item);
 				}
 			} else {

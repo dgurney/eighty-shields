@@ -8,6 +8,10 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 
 ## Gameplay, UI, and rendering fixes
 
+- **Foreign Advisor.** The original places the More Civs menu at fixed
+  screen coordinates. When the advisor is centred on a larger screen, the
+  menu now opens below the button, or at the pointer when you Shift-right-click
+  a leader.
 - **Jaimo Easter egg.** From 2003 onward, map generation still unpacks
   `Civ3XInf.dat` into `Extras/Jaimo.zip` when the folder exists and the
   archive is missing. Without the folder, the original decompresses the
