@@ -1,6 +1,6 @@
 // AMB sequences (FUN_1001fcc0) trigger sample voices in the same mixer
 // that plays the game's WAVs. Animation frames can supply the clock.
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
@@ -16,6 +16,9 @@ new_key_type! {
 }
 
 struct Instrument {
+	// Thousands of sequences can share samples. Counting program slots avoids
+	// scanning every remaining sequence on each deletion at shutdown.
+	program_count: usize,
 	flags: u32,
 	round_robin: Option<(u32, u32, u32)>,
 	trailer: u32,
@@ -31,6 +34,7 @@ impl Instrument {
 		let low = k.pa.min(k.pb);
 		let high = k.pa.max(k.pb);
 		let mut instrument = Self {
+			program_count: 0,
 			flags: k.flags,
 			round_robin: (k.flags & 1 != 0).then_some((low, high, low)),
 			trailer: k.trailer,
@@ -105,20 +109,10 @@ impl Instruments {
 		id
 	}
 
-	fn sweep(&mut self, sequences: &SecondaryMap<SoundId, Sequence>, mixer: &mut Mixer) -> bool {
-		let used: HashSet<_> = sequences
-			.values()
-			.flat_map(|seq| {
-				seq.events
-					.programs
-					.iter()
-					.flatten()
-					.filter_map(|program| program.instrument)
-			})
-			.collect();
+	fn sweep(&mut self, mixer: &mut Mixer) -> bool {
 		let mut retry = false;
-		self.values.retain(|id, instrument| {
-			if used.contains(&id) {
+		self.values.retain(|_, instrument| {
+			if instrument.program_count != 0 {
 				true
 			} else if instrument.waves.iter().any(|&wave| mixer.is_active(wave)) {
 				retry = true;
@@ -575,10 +569,16 @@ impl Sequence {
 				.get(&definition.kmap)
 				.or_else(|| voices.instruments.by_name.get(&definition.kmap))
 				.copied();
-			self.events.programs[definition.number] = Some(Program {
+			let previous = self.events.programs[definition.number].replace(Program {
 				definition: definition.clone(),
 				instrument,
 			});
+			if let Some(id) = previous.and_then(|program| program.instrument) {
+				voices.instruments.values[id].program_count -= 1;
+			}
+			if let Some(id) = instrument {
+				voices.instruments.values[id].program_count += 1;
+			}
 		}
 		if let Some(mode) = load.file.end_mode {
 			if mode & 1 != 0 {
@@ -769,7 +769,12 @@ impl Sequencer {
 
 	pub fn remove(&mut self, id: SoundId) {
 		self.active.retain(|&active| active != id);
-		if self.sequences.remove(id).is_some() {
+		if let Some(sequence) = self.sequences.remove(id) {
+			for program in sequence.events.programs.iter().flatten() {
+				if let Some(id) = program.instrument {
+					self.instruments.values[id].program_count -= 1;
+				}
+			}
 			self.released.push(id);
 			self.sweep = true;
 		}
@@ -777,7 +782,7 @@ impl Sequencer {
 
 	pub fn collect(&mut self, mixer: &mut Mixer) {
 		if self.sweep {
-			self.sweep = self.instruments.sweep(&self.sequences, mixer);
+			self.sweep = self.instruments.sweep(mixer);
 		}
 	}
 

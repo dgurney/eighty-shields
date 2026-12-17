@@ -474,22 +474,11 @@ mod tests {
 			b"path\\step.wav"
 		);
 	}
-	#[test]
-	fn external_clock_starts_a_seeded_note_and_stop_leaves_it_sounding() {
+
+	fn footstep() -> AmbLoad {
 		use crate::RATE;
 		use crate::assets::Pcm;
-		use crate::engine::{Call, Op};
-		use crate::engine::{Engine, Prepared, Reply};
-		use crate::sound::{ControlValues, Device, Kind};
 
-		let mut engine = Engine::default();
-		for device in [Device::Midi, Device::Wave] {
-			engine.create_device(device);
-			engine.initialize_device(device);
-		}
-		engine.start_timer(0);
-		let mut controls = ControlValues::default();
-		let (id, _) = engine.create(None, 5, &mut controls).unwrap();
 		let instrument = Arc::new(InstrumentKey {
 			name: b"footstep".to_vec(),
 			flags: 0,
@@ -526,14 +515,58 @@ mod tests {
 			unity_note: 60,
 			loop_region: None,
 		}));
-		let prepared = Prepared::Amb(Ok(AmbLoad {
+		AmbLoad {
 			path: b"unit.amb".to_vec(),
 			file: Arc::new(file),
 			instruments: vec![InstrumentLoad {
 				key: instrument,
 				samples: vec![vec![wave]],
 			}],
-		}));
+		}
+	}
+
+	#[test]
+	fn shared_instrument_lasts_until_its_last_program_is_removed() {
+		use crate::engine::Engine;
+		use crate::sound::{ControlValues, Device};
+
+		let mut engine = Engine::default();
+		engine.create_device(Device::Midi);
+		let mut controls = ControlValues::default();
+		let (first, _) = engine.create(None, 5, &mut controls).unwrap();
+		let (second, _) = engine.create(None, 5, &mut controls).unwrap();
+		let mut load = footstep();
+		// Two definitions of the same program occupy only one slot.
+		let file = Arc::get_mut(&mut load.file).unwrap();
+		file.programs.push(file.programs[0].clone());
+		engine.sequencer.load(first, load, &mut engine.mixer);
+		let mut by_name = footstep();
+		by_name.instruments.clear();
+		engine.sequencer.load(second, by_name, &mut engine.mixer);
+
+		engine.sequencer.remove(first);
+		engine.collect();
+		assert_eq!(engine.mixer.waves.len(), 1);
+		engine.sequencer.remove(second);
+		engine.collect();
+		assert!(engine.mixer.waves.is_empty());
+	}
+
+	#[test]
+	fn external_clock_starts_a_seeded_note_and_stop_leaves_it_sounding() {
+		use crate::engine::{Call, Op};
+		use crate::engine::{Engine, Prepared, Reply};
+		use crate::sound::{ControlValues, Device, Kind};
+
+		let mut engine = Engine::default();
+		for device in [Device::Midi, Device::Wave] {
+			engine.create_device(device);
+			engine.initialize_device(device);
+		}
+		engine.start_timer(0);
+		let mut controls = ControlValues::default();
+		let (id, _) = engine.create(None, 5, &mut controls).unwrap();
+		let prepared = Prepared::Amb(Ok(footstep()));
 		controls.wave_flags |= 2;
 		controls.pitch = 10;
 		let mut call = |engine: &mut Engine, op, a, data| {
@@ -575,5 +608,17 @@ mod tests {
 		engine.render(&mut output);
 		assert_eq!(output, mixed);
 		assert_eq!(call(&mut engine, Op::IsPlaying, 0, Prepared::None), 0);
+
+		assert_eq!(
+			call(&mut engine, Op::Destroy, 0, Prepared::None),
+			result::OK
+		);
+		engine.render(&mut output);
+		engine.collect();
+		assert_eq!(output, mixed);
+		assert_eq!(engine.mixer.waves.len(), 1);
+		engine.render(&mut [0.0; 512]);
+		engine.collect();
+		assert!(engine.mixer.waves.is_empty());
 	}
 }
