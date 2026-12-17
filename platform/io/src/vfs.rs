@@ -484,7 +484,7 @@ impl Vfs {
 
 	pub fn set_overlay(&mut self, dir: PathBuf) {
 		log(
-			Level::Info,
+			Level::Debug,
 			format_args!("file writes go to the overlay {}", dir.display()),
 		);
 		self.overlay = dir;
