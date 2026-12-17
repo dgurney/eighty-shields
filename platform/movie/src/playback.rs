@@ -375,7 +375,13 @@ impl AudioOutput {
 		// The stream is still paused. A timed-out open can outlive its call,
 		// so the pull is attached only after the open succeeded.
 		let (pulled, timing) = (Arc::clone(&pushed), Arc::clone(&clock));
+		let mut muted = false;
 		playback.on_pull(move |stream, _| {
+			let focus_muted = civ3_audio::focus_muted();
+			if muted != focus_muted {
+				stream.set_muted(focus_muted);
+				muted = focus_muted;
+			}
 			let queued = stream.queued_bytes().max(0) as u64;
 			timing.pulled(pulled.load(Relaxed) - queued, Instant::now());
 		});

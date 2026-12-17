@@ -63,6 +63,12 @@ impl Stream {
 		if put { Ok(()) } else { Err(sdl_error()) }
 	}
 
+	// Gain applies as SDL consumes samples, including those already queued.
+	pub fn set_muted(&self, muted: bool) {
+		// SAFETY: as in put.
+		unsafe { SDL_SetAudioStreamGain(self.0.as_ptr(), if muted { 0.0 } else { 1.0 }) };
+	}
+
 	// The bytes queued and not yet played.
 	pub fn queued_bytes(&self) -> i32 {
 		// SAFETY: as in put.

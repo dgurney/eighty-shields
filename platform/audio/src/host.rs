@@ -303,6 +303,9 @@ pub(crate) fn render(output: &mut [f32]) {
 		engine.render(output);
 		engine.finish_releases();
 	}
+	if crate::focus_muted() {
+		output.fill(0.0);
+	}
 	let mut dump = DUMP.lock().unwrap();
 	if let Some(file) = dump.as_mut()
 		&& let Err(error) = file.write(output)

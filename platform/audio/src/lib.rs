@@ -3,6 +3,8 @@
 //! the host's device, and the playback streams that the movies' sound plays
 //! through.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use civ3_core::log::{Level, log};
 
 mod amb;
@@ -34,6 +36,18 @@ pub use sound::{
 	ControlValues, Device, Kind, NO_DEVICE, OK, Sound, VERSION, advance_virtual_time, create,
 	create_device, delete_device, initialize_device, shutdown_device, start_timer, stop_timer,
 };
+
+// The mixer and movie playback run on audio threads. Only the final
+// output is muted, so both clocks and the player's volume controls keep working.
+static FOCUS_MUTED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_focus_muted(muted: bool) {
+	FOCUS_MUTED.store(muted, Ordering::Relaxed);
+}
+
+pub fn focus_muted() -> bool {
+	FOCUS_MUTED.load(Ordering::Relaxed)
+}
 
 const RATE: u32 = 44_100;
 const BLOCK_FRAMES: usize = 662;

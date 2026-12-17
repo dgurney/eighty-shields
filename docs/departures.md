@@ -13,6 +13,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   archive is missing. Without the folder, the original decompresses the
   file on every map and discards it. We skip that work and leave the
   source file in place if decompression fails.
+- **Mute on focus loss.** This optional Remaster Settings checkbox silences
+  the game while its window is out of focus. Playback continues, and the
+  player's volume and mute settings stay in effect.
 - **Browser build.** Multiplayer shows an in-game notice because browsers
   lack UDP sockets. The game's file picker uses the browser's own saved
   games. The first input enables sound if autoplay is blocked.

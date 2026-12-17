@@ -2037,12 +2037,12 @@ session victory_status_ranking_scroll 3 autosaves=0 save=saves/middle_ages_histo
 # (Starting Science 70%, Starting Luxuries 20%) and accept, confirming the
 # popup leaves game state and RNG untouched, the loaded game's rates too.
 remastersettings = $load;hash;key ctrl+p;wait idle;click 140 738;wait idle
-remastersettings += ;click 600 271;wait idle;click 580 410;wait idle;click 600 307;wait idle;click 580 361;wait idle
-remastersettings += ;click 360 357;wait idle;click 685 389;wait idle;click 580 461;wait idle
-remastersettings += ;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;key ESCAPE;wait idle
+remastersettings += ;click 600 257;wait idle;click 580 396;wait idle;click 600 293;wait idle;click 580 347;wait idle
+remastersettings += ;click 360 343;wait idle;click 685 375;wait idle;click 580 447;wait idle
+remastersettings += ;click 360 407;wait idle;click 360 435;wait idle;click 360 463;wait idle;click 600 496;wait idle;click 580 540;wait idle;click 600 532;wait idle;click 580 576;wait idle;key ESCAPE;wait idle
 remastersettings += ;click 140 738;wait idle
-remastersettings += ;click 600 271;wait idle;click 580 410;wait idle;click 600 307;wait idle;click 580 361;wait idle
-remastersettings += ;click 360 357;wait idle;click 685 389;wait idle;click 580 461;wait idle
-remastersettings += ;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;click 663 572;wait idle
+remastersettings += ;click 600 257;wait idle;click 580 396;wait idle;click 600 293;wait idle;click 580 347;wait idle
+remastersettings += ;click 360 343;wait idle;click 685 375;wait idle;click 580 447;wait idle
+remastersettings += ;click 360 407;wait idle;click 360 435;wait idle;click 360 463;wait idle;click 600 496;wait idle;click 580 540;wait idle;click 600 532;wait idle;click 580 576;wait idle;click 663 586;wait idle
 remastersettings += ;click 968 740;wait idle;hash;quit
 session remastersettings 2 autosaves=0 save=saves/rome_unit_actions.SAV script=$remastersettings

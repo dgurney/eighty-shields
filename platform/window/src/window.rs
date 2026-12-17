@@ -446,6 +446,10 @@ pub fn has_focus() -> bool {
 	state.focus && state.window.open
 }
 
+pub fn apply_focus_mute() {
+	civ3_audio::set_focus_muted(!has_focus() && civ3_io::config::current().mute_on_focus_loss);
+}
+
 pub fn update_focus(gained: bool) -> bool {
 	let mut state = STATE.lock().unwrap();
 	std::mem::replace(&mut state.focus, gained) != gained

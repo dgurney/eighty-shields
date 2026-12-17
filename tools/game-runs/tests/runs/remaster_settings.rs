@@ -57,13 +57,14 @@ fn save() {
 		return;
 	};
 	let script = format!(
-		"{OPEN};click 600 271;wait idle;click 580 410;wait idle;click 600 307;wait idle;click 580 429;wait idle;click 360 357;wait idle;click 685 389;wait idle;click 580 461;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;click 663 572;wait idle"
+		"{OPEN};click 600 257;wait idle;click 580 396;wait idle;click 600 293;wait idle;click 580 415;wait idle;click 360 343;wait idle;click 685 375;wait idle;click 580 447;wait idle;click 360 407;wait idle;click 360 435;wait idle;click 360 463;wait idle;click 600 496;wait idle;click 580 540;wait idle;click 600 532;wait idle;click 580 576;wait idle;click 663 586;wait idle"
 	);
 	let (saved, prefs) = play(&case, "[MCP]\nPort=7304\n", &script);
 	expect_in(&prefs, "WindowsFileBox=1");
 	for line in [
 		"[General]\n",
 		"\nSkipIntro=1\n",
+		"\nMuteOnFocusLoss=1\n",
 		"\nMenuMusic=ptw\n",
 		"\nEdgeScroll=fullscreen\n",
 		"\nScience=40\nLuxuries=60\n",
@@ -75,6 +76,53 @@ fn save() {
 	}
 }
 
+/// Toggle the setting in both directions and listen to the menu music
+/// before, during, and after a loss of focus.
+#[test]
+fn mute_on_focus_loss() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	for (initial, sounds_on) in [(0, true), (1, true), (0, false)] {
+		let sounds = if sounds_on {
+			""
+		} else {
+			// Turn off All Sounds in Preferences before losing focus.
+			"click 110 561;wait idle;"
+		};
+		let settings = case.scratch().join("eightyshields.ini");
+		std::fs::write(&settings, format!("[General]\nMuteOnFocusLoss={initial}\n")).unwrap();
+		let dump = case.scratch().join("music.wav");
+		let mut command = case.command();
+		command
+			.env("CIV3R_OVERLAY", case.scratch().join(format!("overlay-{initial}-{sounds_on}")))
+			.env("CIV3R_AUDIO_DUMP", &dump)
+			.env("CIV3R_SCRIPT", format!(
+				"{OPEN};click 360 463;wait idle;click 663 586;wait idle;{sounds}wait 1000;focus lost;wait 1000;focus gained;wait 1000;quit"
+			));
+		case.run_ok("mute_on_focus_loss", command);
+		let enabled = initial == 0;
+		expect_in(
+			&read(&settings).unwrap(),
+			&format!("MuteOnFocusLoss={}", u8::from(enabled)),
+		);
+
+		// The dump ends with three one-second intervals of stereo 16-bit
+		// PCM. Sample their centres to exclude blocks spanning a transition.
+		let audio = std::fs::read(dump).unwrap();
+		let second = 44_100 * 4;
+		let audible = |back: usize| {
+			let start = audio.len() - back * second + second / 4;
+			audio[start..start + second / 2]
+				.iter()
+				.any(|&byte| byte != 0)
+		};
+		assert_eq!(audible(3), sounds_on);
+		assert_eq!(audible(2), sounds_on && !enabled);
+		assert_eq!(audible(1), sounds_on);
+	}
+}
+
 /// Starting Science raised to 90% from 30% with Luxuries at 40%, which
 /// lowers luxuries to 10%, then OK.
 #[test]
@@ -83,7 +131,7 @@ fn rates_kept_whole() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 271;wait idle;click 580 444;wait idle;click 663 572;wait idle");
+		format!("{OPEN};click 600 257;wait idle;click 580 430;wait idle;click 663 586;wait idle");
 	let (saved, _) = play(&case, "[NewGame]\nScience=30\nLuxuries=40\n", &script);
 	expect_in(&saved, "\nScience=90\nLuxuries=10\n");
 }
@@ -96,7 +144,7 @@ fn cancel() {
 	};
 	let initial = "[General]\nSkipIntro=0\nMenuMusic=conquests\nEdgeScroll=always\n[Display]\nFullscreen=0\nScale=1\n";
 	let script = format!(
-		"{OPEN};click 600 271;wait idle;click 580 410;wait idle;click 360 357;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 600 482;wait idle;click 580 526;wait idle;click 600 518;wait idle;click 580 562;wait idle;key ESCAPE;wait idle"
+		"{OPEN};click 600 257;wait idle;click 580 396;wait idle;click 360 343;wait idle;click 360 407;wait idle;click 360 435;wait idle;click 360 463;wait idle;click 600 496;wait idle;click 580 540;wait idle;click 600 532;wait idle;click 580 576;wait idle;key ESCAPE;wait idle"
 	);
 	let (saved, prefs) = play(&case, initial, &script);
 	assert!(
@@ -118,7 +166,7 @@ fn fixed_scale() {
 	// The disabled Scale picker clicked, and where its list would open over
 	// its note, then SkipIntro toggled and OK.
 	let script = format!(
-		"{OPEN};click 600 380;wait idle;click 580 404;wait idle;click 360 430;wait idle;click 663 581;wait idle"
+		"{OPEN};click 600 366;wait idle;click 580 390;wait idle;click 360 416;wait idle;click 663 595;wait idle"
 	);
 	let (saved, _) = play(
 		&case,
@@ -142,7 +190,7 @@ fn menu_music_omits_missing_track() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 482;wait idle;click 580 526;wait idle;click 663 572;wait idle");
+		format!("{OPEN};click 600 496;wait idle;click 580 540;wait idle;click 663 586;wait idle");
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=conquests\n",
@@ -159,7 +207,7 @@ fn menu_music_hidden_when_only_one_track() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let script = format!("{OPEN};click 360 439;wait idle;click 663 554;wait idle");
+	let script = format!("{OPEN};click 360 425;wait idle;click 663 568;wait idle");
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=ptw\n",

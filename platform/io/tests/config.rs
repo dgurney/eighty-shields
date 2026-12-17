@@ -16,6 +16,7 @@ fn settings_written_read_and_kept() {
 	assert!(config::load_settings(path.clone()));
 	assert!(path.exists());
 	assert!(contents().contains("\nSkipIntro=0\n"));
+	assert!(contents().contains("\nMuteOnFocusLoss=0\n"));
 	assert!(contents().contains("\nMenuMusic=conquests\n"));
 	assert!(contents().contains("\nEdgeScroll=always\n"));
 
@@ -33,6 +34,7 @@ fn settings_written_read_and_kept() {
 	assert_eq!(c.scale, 1.5);
 	assert_eq!(c.present_mode, PresentMode::Immediate);
 	assert!(c.skip_intro);
+	assert!(!c.mute_on_focus_loss);
 	assert_eq!(c.mcp_port, 7304);
 	assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
 	let text = contents();
@@ -55,6 +57,7 @@ fn settings_written_read_and_kept() {
 		fullscreen: true,
 		scale: 2.0,
 		skip_intro: false,
+		mute_on_focus_loss: true,
 		menu_music: MenuMusic::Civ3,
 		edge_scroll: EdgeScroll::Fullscreen,
 		start_science: 70,
@@ -64,6 +67,7 @@ fn settings_written_read_and_kept() {
 	assert!(c.fullscreen);
 	assert_eq!(c.scale, 2.0);
 	assert!(!c.skip_intro);
+	assert!(c.mute_on_focus_loss);
 	assert_eq!(c.menu_music, MenuMusic::Civ3);
 	assert_eq!(c.edge_scroll, EdgeScroll::Fullscreen);
 	assert_eq!((c.start_science, c.start_luxury), (70, 30));
@@ -74,6 +78,7 @@ fn settings_written_read_and_kept() {
 		"\nFullscreen=1\n",
 		"\nScale=2\n",
 		"\nSkipIntro=0\n",
+		"\nMuteOnFocusLoss=1\n",
 		"\nMenuMusic=civ3\n",
 		"\nEdgeScroll=fullscreen\n",
 		"\nScience=70\nLuxuries=30\n",
@@ -95,12 +100,13 @@ fn settings_written_read_and_kept() {
 	// Unknown keys and sections are ignored on load and kept intact on save.
 	fs::write(
 		&path,
-		"[General]\nSkipIntro=1\nFutureFlag=1\n[FutureSection]\nOption=42\n[Window]\nWidth=1024\nHeight=768\n",
+		"[General]\nSkipIntro=1\nMuteOnFocusLoss=off\nFutureFlag=1\n[FutureSection]\nOption=42\n[Window]\nWidth=1024\nHeight=768\n",
 	)
 	.unwrap();
 	assert!(config::load_settings(path.clone()));
 	let c = config::current();
 	assert!(c.skip_intro);
+	assert!(!c.mute_on_focus_loss);
 	assert_eq!((c.window_width, c.window_height), (1024, 768));
 	assert!(config::keep_window_size(1280, 800));
 	let preserved = contents();

@@ -506,6 +506,7 @@ pub fn focus(gained: bool, host: bool) {
 	if !window::update_focus(gained) {
 		return;
 	}
+	window::apply_focus_mute();
 	if !gained {
 		touch_actions(|touch, out| touch.gesture.cancel(out)).feed();
 		let mut input = INPUT.lock().unwrap();

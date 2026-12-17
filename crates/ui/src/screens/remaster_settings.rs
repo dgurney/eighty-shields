@@ -1,9 +1,6 @@
-//! The Remaster Settings popup (`crate::remaster_settings`). New code
-//! with no original address: it lets the player adjust the remaster
-//! settings (a new game's starting science and luxuries, Fullscreen, UI
-//! Scale, Skip Intro Movie, Menu Music, Edge Scroll) from a Civ3-styled
-//! popup and saves them to eightyshields.ini, along with conquests.ini's
-//! WindowsFileBox, which the game reads but has no control for. A host that
+//! The Remaster Settings popup saves the player's choices to
+//! eightyshields.ini, along with conquests.ini's WindowsFileBox, which
+//! the game reads but has no control for. A host that
 //! is only ever fullscreen, or has no file dialogs (iOS), leaves out the
 //! box it can't honour; Menu Music is only shown when more than one track
 //! exists in the install. The starting rates keep within the whole as the
@@ -65,17 +62,17 @@ const SOUND_CHECKBOX: u32 = 0x0d;
 const SOUND_POPUP_OPEN: u32 = 0x18;
 const SOUND_PICK: u32 = 0x1b;
 
-// The boxes: Fullscreen, Skip Intro Movie and the native load and save
-// dialog.
 const FULLSCREEN_BOX: usize = 0;
 const SKIP_INTRO_BOX: usize = 1;
 const FILE_DIALOG_BOX: usize = 2;
-const BOX_COUNT: usize = 3;
+const MUTE_ON_FOCUS_LOSS_BOX: usize = 3;
+const BOX_COUNT: usize = 4;
 
 const BOX_LABELS: [&[u8]; BOX_COUNT] = [
 	b"Fullscreen (Alt+Enter)",
 	b"Skip Intro Movie",
 	b"Native Load/Save Dialog",
+	b"Mute on focus loss",
 ];
 
 // The starting rates' choices: 0% to 100%, a choice per tenth.
@@ -315,6 +312,7 @@ impl RemasterSettingsDialog {
 		if d.shown[FILE_DIALOG_BOX] {
 			d.box_rows[FILE_DIALOG_BOX] = next(box_h);
 		}
+		d.box_rows[MUTE_ON_FOCUS_LOSS_BOX] = next(box_h);
 		if d.menu_music_shown {
 			d.menu_music_row = next(picker_h);
 		}
@@ -348,9 +346,11 @@ impl RemasterSettingsDialog {
 		let d = dialog_mut(cx, id);
 		d.shown[FULLSCREEN_BOX] = !civ3_window::display::fullscreen_only();
 		d.shown[SKIP_INTRO_BOX] = true;
+		d.shown[MUTE_ON_FOCUS_LOSS_BOX] = true;
 		d.shown[FILE_DIALOG_BOX] = civ3_window::dialog::has_file_box();
 		d.checked[FULLSCREEN_BOX] = civ3_window::display::fullscreen();
 		d.checked[SKIP_INTRO_BOX] = cfg.skip_intro;
+		d.checked[MUTE_ON_FOCUS_LOSS_BOX] = cfg.mute_on_focus_loss;
 		d.file_dialog_was = file_dialog_was;
 		d.checked[FILE_DIALOG_BOX] = d.file_dialog_was;
 		d.science_choice = cfg.start_science / 10;
@@ -697,6 +697,7 @@ impl RemasterSettingsDialog {
 			},
 			scale: d.scale_options[d.scale_choice as usize].value,
 			skip_intro: d.checked[SKIP_INTRO_BOX],
+			mute_on_focus_loss: d.checked[MUTE_ON_FOCUS_LOSS_BOX],
 			menu_music: if d.menu_music_shown {
 				d.menu_music_options[d.menu_music_choice as usize].value
 			} else {
@@ -708,6 +709,7 @@ impl RemasterSettingsDialog {
 		};
 		let (shown, checked, was) = (d.shown, d.checked, d.file_dialog_was);
 		civ3_io::config::save_remaster(next);
+		civ3_window::apply_focus_mute();
 		if next.menu_music != current.menu_music {
 			reload_menu_music(cx);
 		}

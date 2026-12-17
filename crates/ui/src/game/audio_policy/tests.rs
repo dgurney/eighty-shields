@@ -214,6 +214,7 @@ fn check_menu_music() {
 				fullscreen: false,
 				scale: 0.0,
 				skip_intro: false,
+				mute_on_focus_loss: false,
 				menu_music,
 				edge_scroll: EdgeScroll::Always,
 				start_science: 50,
