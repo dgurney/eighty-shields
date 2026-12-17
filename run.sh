@@ -13,8 +13,11 @@
 # Xcode's simulators (IOS_DEVICE picks which, tools/ios-device.sh). With
 # --release, it is the same thin LTO build (deploy-ios.sh --thin).
 #
+# --web builds the web bundle and opens it in your default browser.
+#
 #   ./run.sh [--release] [game arguments]
 #   ./run.sh [--release] --ios|--ios-sim
+#   ./run.sh --web
 #
 # The build runs under the machine's lock for heavy work
 # (tools/tests/heavy-build.sh), and waits while a heavy run holds it; the game
@@ -25,12 +28,20 @@ repo=$PWD
 source tools/tests/heavy-build.sh
 game=$PWD/game_gog
 target=${CARGO_TARGET_DIR:-target}
-if [[ ! -e $game ]]; then
+if [[ ${1:-} != --web && ! -e $game ]]; then
 	echo "run.sh: $game not found (run tools/extract-gog.sh)" >&2
 	exit 1
 fi
 if [[ -e .git ]]; then
 	tools/hooks/install.sh --quiet
+fi
+
+if [[ ${1:-} == --web ]]; then
+	if [[ $# -ne 1 ]]; then
+		echo "run.sh: --web takes no other arguments (usage: ./run.sh --web)" >&2
+		exit 1
+	fi
+	exec python3 tools/bundle-web.py --run
 fi
 
 ios= release=

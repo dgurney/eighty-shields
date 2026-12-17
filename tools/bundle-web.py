@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Build a private, self-contained static site in target/web."""
+"""Build a private, self-contained static site and optionally run it locally."""
+import argparse
+from functools import partial
 import gzip
 import hashlib
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from itertools import groupby
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from threading import Thread
+import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = "wasm32-unknown-emscripten"
@@ -91,16 +96,50 @@ def package(game, site):
             write_pack(data, entries)
 
 
+def serve(site):
+    # Keep the origin stable so the browser can find its saves across runs.
+    address = ("127.0.0.1", 8000)
+    url = f"http://localhost:{address[1]}/"
+    handler = partial(SimpleHTTPRequestHandler, directory=site)
+    try:
+        server = ThreadingHTTPServer(address, handler)
+    except OSError as error:
+        raise SystemExit(f"Cannot serve {url}: {error}") from error
+
+    def open_browser():
+        if not webbrowser.open(url):
+            print(f"Could not open the default browser. Open {url} manually.", flush=True)
+
+    with server:
+        print(f"Serving {url} (Ctrl+C to stop).", flush=True)
+        Thread(target=open_browser, daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", action="store_true", help="serve locally and open the default browser")
+    args = parser.parse_args()
     game = Path(os.environ.get("CIV3_DIR", ROOT / "game_gog")).resolve()
     if not (game / "Conquests/conquests.biq").is_file():
         raise SystemExit(f"No Conquests/conquests.biq in {game}. Set CIV3_DIR to your install.")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
-    subprocess.run([
-        "cargo", "build", "--release", "--locked", "-p", "civ3-main",
+    build = [
+        "build", "--release", "--locked", "-p", "civ3-main",
         "--no-default-features", "--features", "sdl3-from-source",
         "--target", TARGET, "--target-dir", target,
-    ], cwd=ROOT, check=True)
+    ]
+    cargo = ["cargo"]
+    if args.run:
+        cargo = [
+            "bash", "-c",
+            'repo=$PWD; source tools/tests/heavy-build.sh; heavy_cargo "$@"',
+            "bundle-web.py",
+        ]
+    subprocess.run([*cargo, *build], cwd=ROOT, check=True)
     output = target / "web"
     with tempfile.TemporaryDirectory(dir=target) as tmp:
         site = Path(tmp) / "web"
@@ -113,7 +152,10 @@ def main():
         if output.exists():
             output.rename(Path(tmp) / "previous")
         site.rename(output)
-    print(f"Serve {output} privately. It contains your game files.")
+    if args.run:
+        serve(output)
+    else:
+        print(f"Serve {output} privately. It contains your game files.")
 
 
 if __name__ == "__main__":

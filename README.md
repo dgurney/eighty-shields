@@ -95,13 +95,17 @@ You'll need your [game files](#game-files), stable Rust, CMake, Python 3, and th
 ```sh
 rustup target add wasm32-unknown-emscripten
 source /path/to/emsdk/emsdk_env.sh
-tools/bundle-web.py
-python3 -m http.server 8000 --bind 127.0.0.1 --directory target/web
+./run.sh --web
 ```
 
-Open [localhost:8000](http://localhost:8000/) in a recent version of Chrome or
-Firefox. Clearing the browser's site data deletes your saves and settings.
+On Linux and macOS, the script builds the game and opens
+[localhost:8000](http://localhost:8000/) in your default browser. Use a recent
+version of Chrome or Firefox and press Ctrl+C in the terminal to stop the
+server. Clearing the browser's site data deletes your saves and settings.
 
+To build the bundle without launching it, run `python3 tools/bundle-web.py`.
+To serve it manually, run
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory target/web`.
 To host the game elsewhere, copy the entire `target/web/` folder to a
 **private** static web server. The folder contains your game files.
 
