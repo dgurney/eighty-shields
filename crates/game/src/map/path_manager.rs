@@ -7,6 +7,8 @@
 use civ3_base::vtable;
 use civ3_engine::graphics::snippets::text_param_string;
 
+use crate::biq::tech::Tech;
+use crate::biq::worker_job::TerraformImprovement;
 use crate::city::{City, CityRef, find_city};
 use crate::interface::{Popup, PopupKind};
 use crate::map::{Civ3World, TileRef};
@@ -27,10 +29,275 @@ fn tile_of(gs: &GameState, city: CityRef) -> TileRef {
 	map.tile(gs, map.tile_index(i32::from(c.x), i32::from(c.y)))
 }
 
-/// The passes of the recomputation: the roads, the air and the sea.
-const ROADS: i32 = 0;
-const AIR: i32 = 1;
-const SEA: i32 = 2;
+/// Before borders are assigned, founding a city on an existing road
+/// preserves all road components if the owner knows how to build roads.
+/// No territory or colony can supply resources during this pass.
+pub(crate) struct ScenarioTrade {
+	common_seas: bool,
+	trades_clear: bool,
+	/// Tiles reached from the first city in each neutral road component.
+	pub(super) roads: Vec<Vec<TileRef>>,
+}
+
+impl ScenarioTrade {
+	pub(super) fn for_placement(gs: &GameState) -> Option<Self> {
+		let map = &gs.scenario.map;
+		if gs.city_list.last != -1
+			|| (0..Leader::COUNT).any(|p| {
+				in_game(gs, p)
+					&& !crate::city::knows_job_tech(gs, p as i32, TerraformImprovement::ROAD)
+			})
+			|| gs
+				.scenario
+				.cities
+				.as_deref()?
+				.iter()
+				.any(|r| !gs.tiles[map.tile_at(gs, r.x, r.y)].has_road(gs, 0))
+		{
+			return None;
+		}
+		let mut explored = u32::MAX;
+		for i in 0..i32::from(map.tile_count) {
+			let t = &gs.tiles[map.tile_unchecked(i)];
+			if t.territory() != 0 || t.has_colony() || t.connected_city != [-1; 32] {
+				return None;
+			}
+			explored &= t.explored;
+		}
+		// With no borders or blockades, a known water or city tile
+		// is passable to every player with both navigation abilities.
+		let common_seas = (1..Leader::COUNT).all(|p| {
+			!in_game(gs, p)
+				|| (explored & (1 << gs.players[p as usize].id) != 0
+					&& Leader::has_tech_flag(gs, p as i32, Tech::SEA_TRADE)
+					&& Leader::has_tech_flag(gs, p as i32, Tech::OCEAN_TRADE))
+		});
+		Some(Self {
+			common_seas,
+			trades_clear: false,
+			roads: vec![Vec::new(); gs.scenario.city_count as usize],
+		})
+	}
+}
+
+/// Roads already partition the cities into disjoint groups. Joining two
+/// groups by air or sea makes every pair connected, including the diagonal
+/// (which the roads alone leave clear). Keep one label per slot until the
+/// last join instead of rewriting the full square after each pair.
+struct TradeGroups {
+	labels: Vec<u16>,
+	merged: [bool; 512],
+}
+
+impl TradeGroups {
+	fn from_roads(roads: &[i16]) -> Self {
+		let mut first = [u16::MAX; 512];
+		let labels = roads
+			.iter()
+			.enumerate()
+			.map(|(slot, &road)| {
+				if road == -1 {
+					return slot as u16;
+				}
+				let label = &mut first[road as usize];
+				*label = (*label).min(slot as u16);
+				*label
+			})
+			.collect();
+		Self {
+			labels,
+			merged: [false; 512],
+		}
+	}
+
+	fn join(&mut self, a: usize, b: usize) {
+		let (to, from) = (self.labels[a], self.labels[b]);
+		if from == to {
+			return;
+		}
+		self.merged[to as usize] = true;
+		for label in &mut self.labels {
+			if *label == from {
+				*label = to;
+			}
+		}
+	}
+
+	fn write(&self, net: &mut PathManager, players: u32) {
+		let mask = players as i32;
+		for (i, &label) in self.labels.iter().enumerate() {
+			let row = &mut net.connections.0[i];
+			for (cell, &other) in row.iter_mut().zip(&self.labels) {
+				*cell = (*cell & !mask) | if label == other { mask } else { 0 };
+			}
+			if !self.merged[label as usize] {
+				row[i] &= !mask;
+			}
+		}
+	}
+
+	fn air(&mut self, gs: &GameState, airports: &[(usize, usize, u32)], explored: &[bool]) {
+		// Only the later airport needs to be explored. Once two earlier
+		// airports of the same owner are joined, either one represents
+		// both for every remaining destination.
+		let mut origins = Vec::<(usize, usize)>::new();
+		for (&(b, owner, _), &seen) in airports.iter().zip(explored) {
+			let mut represented = false;
+			if seen {
+				for &(a, other) in &origins {
+					if gs.players[other].at_war[owner] == 0 {
+						self.join(a, b);
+						represented |= owner == other;
+					}
+				}
+			}
+			if !represented {
+				origins.push((b, owner));
+			}
+		}
+	}
+
+	fn ports_connected(&self, ports: &[(usize, CityRef)]) -> bool {
+		ports.first().is_none_or(|&(first, _)| {
+			ports
+				.iter()
+				.all(|&(i, _)| self.labels[i] == self.labels[first])
+		})
+	}
+
+	fn sea(&mut self, cx: &mut Cx<'_>, player: i32, flags: u32, ports: &[(usize, CityRef)]) {
+		// Preserve slot order: searches reuse the preceding path.
+		let mut deferred = None;
+		for (index, &(slot, a)) in ports.iter().enumerate() {
+			for &(other, b) in &ports[index + 1..] {
+				let gs = &*cx.gs;
+				let a_owner = usize::from(gs.cities[a].owner);
+				if self.labels[slot] == self.labels[other]
+					|| gs.players[a_owner].at_war[usize::from(gs.cities[b].owner)] != 0
+				{
+					continue;
+				}
+				if sea_route_ruled_out(gs, player, flags, a, b) {
+					if deferred.is_none_or(|(start, _)| start != a) {
+						deferred = Some((a, b));
+					}
+					continue;
+				}
+				// The first miss exhausts the search. Its exact steps
+				// matter only if another destination uses that start,
+				// or if these are the arrays kept at the end of the pass.
+				if let Some((start, first)) = deferred.take()
+					&& start == a
+				{
+					sea_route(cx, player, flags, a, first);
+				}
+				if sea_route(cx, player, flags, a, b) {
+					self.join(slot, other);
+				}
+			}
+		}
+		if let Some((a, b)) = deferred {
+			sea_route(cx, player, flags, a, b);
+		}
+	}
+}
+
+/// Players with identical road and airport access can share the result
+/// when no port needs a search or they can sail the same waters.
+struct Routes {
+	roads: Vec<i16>,
+	explored: Vec<bool>,
+	groups: TradeGroups,
+	players: u32,
+	search_seas: bool,
+}
+
+fn rebuild_connections(cx: &mut Cx<'_>, players: u32, avoid_enemy_units: bool) {
+	if players == 0 {
+		return;
+	}
+	if cx.gs.city_list.last == -1 {
+		cx.gs.path_manager.clear_search_key();
+		return;
+	}
+	let mut cities = Vec::new();
+	let mut airports = Vec::new();
+	let mut ports = Vec::new();
+	let len = (cx.gs.city_list.last + 1) as usize;
+	{
+		let facilities = City::trade_facilities(cx.gs);
+		for slot in 0..len {
+			let Some(city) = cx.gs.city_list.object(slot as i32) else {
+				continue;
+			};
+			let t = tile_of(cx.gs, city);
+			cities.push((slot, t));
+			let (by_air, by_sea) = facilities(city);
+			if by_air {
+				airports.push((
+					slot,
+					usize::from(cx.gs.cities[city].owner),
+					cx.gs.tiles[t].explored,
+				));
+			}
+			if by_sea {
+				ports.push((slot, city));
+			}
+		}
+	}
+
+	let flags = PathFlag::KEEP_ARRAYS
+		| PathFlag::SEA_TRADE
+		| if avoid_enemy_units {
+			PathFlag::NO_WAR_UNITS
+		} else {
+			0
+		};
+	let common_seas =
+		!avoid_enemy_units && cx.gs.scenario_trade.as_ref().is_some_and(|s| s.common_seas);
+	let mut routes = Vec::<Routes>::new();
+	let mut roads = vec![-1i16; len];
+	let mut explored = vec![false; airports.len()];
+	// Keep the last player of each group as its representative. Searching
+	// those in ascending order leaves the exact same final key and arrays.
+	for p in (0..32).rev() {
+		let bit = 1u32 << p;
+		if players & bit == 0 {
+			continue;
+		}
+		for &(slot, tile) in &cities {
+			roads[slot] = cx.gs.tiles[tile].connected_city[p];
+		}
+		let known = 1u32 << (cx.gs.players[p].id as u32 & 31);
+		for (seen, &(_, _, mask)) in explored.iter_mut().zip(&airports) {
+			*seen = mask & known != 0;
+		}
+		if let Some(same) = routes
+			.iter_mut()
+			.find(|r| (!r.search_seas || common_seas) && r.roads == roads && r.explored == explored)
+		{
+			same.players |= bit;
+			continue;
+		}
+		let mut groups = TradeGroups::from_roads(&roads);
+		groups.air(cx.gs, &airports, &explored);
+		routes.push(Routes {
+			roads: roads.clone(),
+			explored: explored.clone(),
+			players: bit,
+			search_seas: !groups.ports_connected(&ports),
+			groups,
+		});
+	}
+	for mut route in routes.into_iter().rev() {
+		cx.gs.path_manager.clear_search_key();
+		if route.search_seas {
+			let player = 31 - route.players.leading_zeros() as i32;
+			route.groups.sea(cx, player, flags, &ports);
+		}
+		route.groups.write(&mut cx.gs.path_manager, route.players);
+	}
+}
 
 fn connection(net: &PathManager, i: i32, j: i32) -> &i32 {
 	&net.connections.0[i as usize][j as usize]
@@ -137,6 +404,14 @@ impl PathManager {
 		self.frontier = None;
 	}
 
+	fn clear_search_key(&mut self) {
+		self.key_x = -1;
+		self.key_y = -1;
+		self.key_unit = None;
+		self.key_player = -1;
+		self.key_flags = 0;
+	}
+
 	/// The game's trade net set up for the map: the search's key cleared; the
 	/// arrays freed and made anew for the map's tiles, their records' counts
 	/// none; and no connections.
@@ -145,11 +420,7 @@ impl PathManager {
 		let tiles = usize::from(gs.scenario.map.tile_count);
 		let net = &mut gs.path_manager;
 		net.map_width = width;
-		net.key_x = -1;
-		net.key_y = -1;
-		net.key_unit = None;
-		net.key_player = -1;
-		net.key_flags = 0;
+		net.clear_search_key();
 		net.close();
 		net.per_tile = Some(vec![0; tiles]);
 		net.kept_steps = Some(vec![PathStep::default(); tiles]);
@@ -181,26 +452,87 @@ impl PathManager {
 		*connection(&gs.path_manager, a, b) as u32 & 1u32 << (owner & 31) != 0
 	}
 
-	/// Each other player in the game's connections recomputed, then the
-	/// resources.
-	pub fn modify_sea_air_net(cx: &mut Cx<'_>, avoid_enemy_units: i32) {
-		for p in 1u32..32 {
-			if cx.gs.game.active_players & 1u32 << (cx.gs.players[p as usize].id as u32 & 31) != 0 {
-				PathManager::compute_city_net(cx, p as i32, false, avoid_enemy_units != 0, -1);
+	/// A player's roads start at the first unlabelled city of each
+	/// component. A partial rebuild clears just the old city's labels.
+	fn rebuild_roads(cx: &mut Cx<'_>, player: i32, city: i32) {
+		if cx.gs.scenario_trade.is_none() {
+			for t in 0..i32::from(cx.gs.scenario.map.tile_count) {
+				let tile = cx.gs.scenario.map.tile_unchecked(t);
+				let connected = &mut cx.gs.tiles[tile].connected_city[player as usize];
+				if city == -1 || i32::from(*connected) == city {
+					*connected = -1;
+				}
 			}
 		}
-		PathManager::recompute_all_trade(cx, false);
+		for i in 0..=cx.gs.city_list.last {
+			if let Some(a) = cx.gs.city_list.object(i)
+				&& cx.gs.tiles[tile_of(cx.gs, a)].connected_city[player as usize] == -1
+			{
+				// The first player to reach an unclaimed road records the
+				// component. Other players may join it on a later pass.
+				if let Some(trade) = &cx.gs.scenario_trade
+					&& !trade.roads[i as usize].is_empty()
+				{
+					for &tile in &trade.roads[i as usize] {
+						cx.gs.tiles[tile].connected_city[player as usize] = i as i16;
+					}
+					continue;
+				}
+				let c = &cx.gs.cities[a];
+				PathManager::compute_path(
+					cx,
+					i32::from(c.x),
+					i32::from(c.y),
+					-1,
+					-1,
+					None,
+					player,
+					PathFlag::ROADS_ONLY,
+					None,
+				);
+			}
+		}
 	}
 
-	/// The player's connections made anew: none; then where `by_roads`, the
-	/// tiles' cities of the player's roads cleared (of every city, or of
-	/// `city` alone) and searched again from each city whose tile has none;
-	/// the cities whose tiles' road reach the same city connected, both
-	/// ways; then, of the cities that can trade by air and by sea, those of
-	/// players not at war with each other joined, by air where the player
-	/// has explored the other's tile, by sea where the path search finds a
-	/// route (and where `avoid_enemy_units`, none onto a tile an enemy's
-	/// units hold).
+	/// A city added: for every player at peace with its owner, rebuild
+	/// roads from the city its tile reached, or the new city itself.
+	pub fn add_city(cx: &mut Cx<'_>, city: CityRef) {
+		let tile = tile_of(cx.gs, city);
+		let owner = usize::from(cx.gs.cities[city].owner);
+		let mut players = 0;
+		for k in 1..Leader::COUNT {
+			if !in_game(cx.gs, k) || cx.gs.players[k as usize].at_war[owner] != 0 {
+				continue;
+			}
+			let mut from = i32::from(cx.gs.tiles[tile].connected_city[k as usize]);
+			if from == -1 {
+				from = cx.gs.cities[city].id;
+			}
+			Self::rebuild_roads(cx, k as i32, from);
+			players |= 1 << k;
+		}
+		rebuild_connections(cx, players, false);
+		Self::recompute_all_trade(cx, false);
+	}
+
+	/// Each player in the game's connections recomputed, then the resources.
+	pub fn modify_sea_air_net(cx: &mut Cx<'_>, avoid_enemy_units: i32) {
+		Self::rebuild_trade(cx, avoid_enemy_units != 0, false);
+	}
+
+	pub(super) fn rebuild_trade(cx: &mut Cx<'_>, avoid_enemy_units: bool, quiet: bool) {
+		let mut players = 0;
+		for p in 1..Leader::COUNT {
+			if in_game(cx.gs, p) {
+				players |= 1 << p;
+			}
+		}
+		rebuild_connections(cx, players, avoid_enemy_units);
+		Self::recompute_all_trade(cx, quiet);
+	}
+
+	/// Rebuild the player's road labels when requested, then join cities
+	/// by road, air and sea in that order.
 	pub fn compute_city_net(
 		cx: &mut Cx<'_>,
 		player: i32,
@@ -208,136 +540,10 @@ impl PathManager {
 		avoid_enemy_units: bool,
 		city: i32,
 	) {
-		let bit = 1u32 << (player as u32 & 31);
-		let net = &mut cx.gs.path_manager;
-		net.key_x = -1;
-		net.key_y = -1;
-		net.key_unit = None;
-		net.key_player = -1;
-		net.key_flags = 0;
-		let last = cx.gs.city_list.last;
-		for i in 0..=last {
-			for j in 0..=last {
-				let c = connection_mut(&mut cx.gs.path_manager, i, j);
-				*c = (*c as u32 & !bit) as i32;
-			}
+		if by_roads {
+			Self::rebuild_roads(cx, player, city);
 		}
-		for pass in ROADS..=SEA {
-			if pass == ROADS {
-				if by_roads {
-					for t in 0..u32::from(cx.gs.scenario.map.tile_count) {
-						let tile = cx.gs.scenario.map.tile(cx.gs, t as i32);
-						let connected = &mut cx.gs.tiles[tile].connected_city[player as usize];
-						if city == -1 || i32::from(*connected) == city {
-							*connected = -1;
-						}
-					}
-					let mut i = 0;
-					while i <= cx.gs.city_list.last {
-						if let Some(a) = cx.gs.city_list.object(i)
-							&& cx.gs.tiles[tile_of(cx.gs, a)].connected_city[player as usize] == -1
-						{
-							let (ax, ay) =
-								(i32::from(cx.gs.cities[a].x), i32::from(cx.gs.cities[a].y));
-							PathManager::compute_path(
-								cx,
-								ax,
-								ay,
-								-1,
-								-1,
-								None,
-								player,
-								PathFlag::ROADS_ONLY,
-								None,
-							);
-						}
-						i += 1;
-					}
-				}
-				let gs = &mut *cx.gs;
-				let reached: Vec<_> = (0..=last)
-					.filter_map(|i| {
-						let a = gs.city_list.object(i)?;
-						let road = gs.tiles[tile_of(gs, a)].connected_city[player as usize];
-						(road != -1).then_some((i, road))
-					})
-					.collect();
-				for (index, &(i, road)) in reached.iter().enumerate() {
-					for &(j, other) in &reached[index + 1..] {
-						if road == other {
-							let c = connection_mut(&mut gs.path_manager, i, j);
-							*c = (*c as u32 | bit) as i32;
-							let c = connection_mut(&mut gs.path_manager, j, i);
-							*c = (*c as u32 | bit) as i32;
-						}
-					}
-				}
-				continue;
-			}
-			let by_air = pass == AIR;
-			let can_trade = |gs: &GameState, k: CityRef| {
-				if by_air {
-					City::can_trade_via_air(gs, k)
-				} else {
-					City::can_trade_via_water(gs, k)
-				}
-			};
-			// Joining routes changes connectivity, never the cities' buildings.
-			// Keep slot order because sea searches reuse the preceding path.
-			let eligible: Vec<_> = (0..=last)
-				.filter_map(|slot| {
-					let city = cx.gs.city_list.object(slot)?;
-					can_trade(cx.gs, city).then_some((slot, city))
-				})
-				.collect();
-			let flags = PathFlag::KEEP_ARRAYS
-				| PathFlag::SEA_TRADE
-				| if avoid_enemy_units {
-					PathFlag::NO_WAR_UNITS
-				} else {
-					0
-				};
-			let mut deferred = None;
-			for (index, &(slot, a)) in eligible.iter().enumerate() {
-				for &(other, b) in &eligible[index + 1..] {
-					let gs = &*cx.gs;
-					let a_owner = usize::from(gs.cities[a].owner);
-					if gs.players[a_owner].at_war[usize::from(gs.cities[b].owner)] != 0
-						|| *connection(&gs.path_manager, slot, other) as u32 & bit != 0
-					{
-						continue;
-					}
-					if by_air {
-						let id = gs.players[player as usize].id as u32;
-						if gs.tiles[tile_of(gs, b)].explored & 1u32 << (id & 31) == 0 {
-							continue;
-						}
-					} else {
-						if sea_route_ruled_out(gs, player, flags, a, b) {
-							if deferred.is_none_or(|(start, _)| start != a) {
-								deferred = Some((a, b));
-							}
-							continue;
-						}
-						// The first miss exhausts the search. Its exact steps
-						// matter only if another destination uses that start,
-						// or if these are the arrays kept at the end of the pass.
-						if let Some((start, first)) = deferred.take()
-							&& start == a
-						{
-							sea_route(cx, player, flags, a, first);
-						}
-						if !sea_route(cx, player, flags, a, b) {
-							continue;
-						}
-					}
-					PathManager::connect_cities(cx.gs, player, slot, other);
-				}
-			}
-			if let Some((a, b)) = deferred {
-				sea_route(cx, player, flags, a, b);
-			}
-		}
+		rebuild_connections(cx, 1 << player, avoid_enemy_units);
 	}
 
 	/// Cities a and b joined for the player, and with them every city joined
@@ -489,6 +695,37 @@ impl PathManager {
 		PathManager::recompute_all_trade(cx, false);
 	}
 
+	/// Until borders go up, city placement neither supplies resources nor
+	/// makes deals. Once the starting accounts are clear they stay clear.
+	fn reset_trades(gs: &mut GameState) -> bool {
+		if gs.scenario_trade.as_ref().is_some_and(|s| s.trades_clear) {
+			return false;
+		}
+		let players: Vec<_> = (1..Leader::COUNT).filter(|&p| in_game(gs, p)).collect();
+		let mut pending = false;
+		let mut g: u8 = 0;
+		while i32::from(g) < gs.scenario.resource_count {
+			let good = i32::from(g);
+			g = g.wrapping_add(1);
+			if !tradable(gs, good) {
+				continue;
+			}
+			for &a in &players {
+				spare_resources(gs, a)[good as usize] = 0;
+				*trade_byte(gs, a, good, a, 0) = 0;
+				for &b in &players {
+					let promised = *trade_byte(gs, a, good, b, 0) != 0;
+					*trade_byte(gs, a, good, b, 2) = u8::from(!promised);
+					pending |= promised;
+				}
+			}
+		}
+		if let Some(trade) = &mut gs.scenario_trade {
+			trade.trades_clear = !pending;
+		}
+		pending
+	}
+
 	/// The resources of the players' cities and their trades made anew from
 	/// the tiles whose resources their roads reach; the trades the players
 	/// can no longer keep cancelled; each city's happiness recomputed; and,
@@ -501,40 +738,21 @@ impl PathManager {
 		let mut strategic_city = -1;
 		let mut new_luxury = false;
 		let mut new_strategic = false;
-		let mut g: u8 = 0;
-		while i32::from(g) < cx.gs.scenario.resource_count {
-			let good = i32::from(g);
-			g = g.wrapping_add(1);
-			if !tradable(cx.gs, good) {
-				continue;
-			}
-			for a in 1u32..32 {
-				if !in_game(cx.gs, a) {
-					continue;
-				}
-				for b in 1u32..32 {
-					if !in_game(cx.gs, b) {
-						continue;
-					}
-					*trade_byte(cx.gs, a, good, b, 2) = 1;
-					if a == b {
-						spare_resources(cx.gs, a)[good as usize] = 0;
-						*trade_byte(cx.gs, a, good, a, 0) = 0;
-					} else if *trade_byte(cx.gs, a, good, b, 0) != 0 {
-						*trade_byte(cx.gs, a, good, b, 2) = 0;
-					}
-				}
-			}
-		}
+		let pending = Self::reset_trades(cx.gs);
 		for k in 0..=cx.gs.city_list.last {
 			if let Some(city) = find_city(&cx.gs.city_list, k) {
 				cx.gs.cities[city].resources = 0;
 			}
 		}
 		let screen = cx.ui.screen_player() as usize;
-		for i in 0..u32::from(cx.gs.scenario.map.tile_count) {
+		let tiles = if cx.gs.city_list.last == -1 || cx.gs.scenario_trade.is_some() {
+			0
+		} else {
+			i32::from(cx.gs.scenario.map.tile_count)
+		};
+		for i in 0..tiles {
 			let gs = &*cx.gs;
-			let tile = gs.scenario.map.tile(gs, i as i32);
+			let tile = gs.scenario.map.tile(gs, i);
 			let t = &gs.tiles[tile];
 			let owner: u8 = if t.has_colony() {
 				t.satellite_owner(gs) as u32 as u8
@@ -580,8 +798,9 @@ impl PathManager {
 				}
 			}
 		}
+		// Giving goods can fulfil promises but never creates a new one.
 		let mut g: u8 = 0;
-		while i32::from(g) < cx.gs.scenario.resource_count {
+		while pending && i32::from(g) < cx.gs.scenario.resource_count {
 			let good = i32::from(g);
 			g = g.wrapping_add(1);
 			if !tradable(cx.gs, good) {
@@ -916,6 +1135,68 @@ fn show(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use civ3_engine::state::EngineState;
+
+	#[test]
+	fn trade_groups_match_pairwise_connections() {
+		let mut es = EngineState::new();
+		let mut gs = GameState::new(&mut es);
+		let mut result = PathManager::default();
+		// Slots 1 and 5 have no airport. Two cities start without
+		// roads, and the same owner has several possible origins.
+		let roads = [0, 0, -1, 3, 3, -1, 6, 6];
+		let airports = [
+			(0, 1, 0),
+			(2, 2, 0),
+			(3, 2, 0),
+			(4, 3, 0),
+			(6, 1, 0),
+			(7, 3, 0),
+		];
+		gs.city_list.last = roads.len() as i32 - 1;
+		for war in 0..8 {
+			for (i, (a, b)) in [(1, 2), (1, 3), (2, 3)].into_iter().enumerate() {
+				gs.players[a].at_war[b] = (war >> i) & 1;
+				gs.players[b].at_war[a] = (war >> i) & 1;
+			}
+			for seen in 0..1 << airports.len() {
+				let explored: Vec<_> = (0..airports.len()).map(|i| seen & (1 << i) != 0).collect();
+				let mut groups = TradeGroups::from_roads(&roads);
+				groups.air(&gs, &airports, &explored);
+				// Replace two players' old links, preserving the rest.
+				let mask = (1 << 31) | (1 << 1);
+				for (i, &road) in roads.iter().enumerate() {
+					for (j, &other) in roads.iter().enumerate() {
+						gs.path_manager.connections.0[i][j] =
+							i32::from(i != j && road != -1 && road == other);
+						result.connections.0[i][j] = (mask | 4) as i32;
+					}
+				}
+				groups.write(&mut result, mask);
+				for (i, &(a, owner, _)) in airports.iter().enumerate() {
+					for j in i + 1..airports.len() {
+						let (b, other, _) = airports[j];
+						if explored[j]
+							&& gs.players[owner].at_war[other] == 0
+							&& gs.path_manager.connections.0[a][b] == 0
+						{
+							PathManager::connect_cities(&mut gs, 0, a as i32, b as i32);
+						}
+					}
+				}
+				for i in 0..roads.len() {
+					for j in 0..roads.len() {
+						let linked = gs.path_manager.connections.0[i][j] != 0;
+						assert_eq!(
+							result.connections.0[i][j] as u32,
+							4 | if linked { mask } else { 0 },
+							"war {war}, seen {seen}, slots {i} and {j}"
+						);
+					}
+				}
+			}
+		}
+	}
 
 	/// Expected `ring_joined` results for all 256 neighbour masks, with bit
 	/// `d - 1` of the index representing direction `d`.

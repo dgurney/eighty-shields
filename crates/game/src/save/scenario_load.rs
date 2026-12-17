@@ -192,7 +192,7 @@ impl Scenario {
 		interface_sound_load(cx);
 		cx.gs.sound_system = system;
 		progress(cx, 1);
-		cx.ui.load_scenario_art(cx.gs, cx.es, keep);
+		cx.with_asset_indexes(|cx| cx.ui.load_scenario_art(cx.gs, cx.es, keep));
 		if shown {
 			cx.ui.end_busy(cx.gs, cx.es);
 		}

@@ -442,10 +442,8 @@ pub fn load_game(cx: &mut Cx<'_>, path: &[u8]) -> i32 {
 				cx.ui.set_loading(true);
 				cx.ui.set_start_rates_pending(0);
 				cx.ui.progress(cx.gs, cx.es, 1, b"");
-				// Scenario text can change between loads, even at the same path.
-				let previous = cx.es.load_pedia_indexes.replace(Default::default());
-				let read = serialize_game_data(cx, &mut view[records..], false);
-				cx.es.load_pedia_indexes = previous;
+				let read = cx
+					.with_asset_indexes(|cx| serialize_game_data(cx, &mut view[records..], false));
 				if read == 0 {
 					r = load::BAD_RECORDS;
 				} else {

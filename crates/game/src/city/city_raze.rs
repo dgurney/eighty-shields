@@ -711,28 +711,4 @@ impl PathManager {
 		}
 		PathManager::recompute_all_trade(cx, false);
 	}
-
-	/// A city added: the connections of each player in the game that is not
-	/// at war with its owner recomputed from the city its tile connects to
-	/// for the player, or from the city itself, then the network's
-	/// resources.
-	pub fn add_city(cx: &mut Cx<'_>, city: CityRef) {
-		for k in 1..Leader::COUNT {
-			let q = crate::state::player(cx.gs, k);
-			if cx.gs.game.active_players & bit(q.id) == 0 {
-				continue;
-			}
-			let c = &cx.gs.cities[city];
-			if q.at_war[usize::from(c.owner)] != 0 {
-				continue;
-			}
-			let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
-			let mut from = i32::from(cx.gs.tiles[t].connected_city[k as usize]);
-			if from == -1 {
-				from = c.id;
-			}
-			PathManager::compute_city_net(cx, k as i32, true, false, from);
-		}
-		PathManager::recompute_all_trade(cx, false);
-	}
 }

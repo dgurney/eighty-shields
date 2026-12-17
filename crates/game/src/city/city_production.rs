@@ -966,16 +966,21 @@ impl City {
 		}
 	}
 
-	/// Grows by `count` citizens of a race (the owner's for -1): each joins
-	/// the list, and the city's yields and happiness are recomputed, as
-	/// city_yield does but for its tests of the tiles and
-	/// its count of the citizens who do not eat. The new citizen's id is a
-	/// local.
+	/// Grows by `count` citizens of a race (the owner's for -1).
 	pub fn add_population(gs: &mut GameState, city: CityRef, count: i32, race: i32) {
-		for _ in 0..count {
-			if gs.cities[city].population.size >= LARGEST_SIZE {
-				return;
-			}
+		let count = count.min(LARGEST_SIZE - gs.cities[city].population.size);
+		let owner = owner_of(gs, city);
+		let p = player(gs, owner as u32);
+		// On unclaimed land an AI city has no tiles to give its workers.
+		// Each assignment starts over from scratch. Only the science
+		// preference can depend on the previous specialists' output.
+		let assign_together = gs.scenario_trade.is_some()
+			&& owner != 0
+			&& !human(gs, city)
+			&& (p.tax_rate <= p.science_rate
+				|| p.research == -1
+				|| p.research == gs.scenario.tech_count);
+		for i in 0..count {
 			let (z, z_id) = gs.cities[city].citizens.add(&mut gs.citizens);
 			let nationality = if race == -1 {
 				player(gs, u32::from(gs.cities[city].owner)).race
@@ -984,13 +989,10 @@ impl City {
 			};
 			let id = gs.cities[city].id;
 			crate::city::Citizen::init(gs, z, z_id, id, nationality);
-			let c = &mut gs.cities[city];
-			let size = c.population.size;
-			c.population.size = if size + 1 >= i32::MAX {
-				i32::MAX
-			} else {
-				size + 1
-			};
+			gs.cities[city].population.size += 1;
+			if assign_together && i + 1 < count {
+				continue;
+			}
 			sum_tiles(gs, city, false);
 			recompute_food(gs, city, false);
 			City::ai_employ_citizens(gs, city, false);

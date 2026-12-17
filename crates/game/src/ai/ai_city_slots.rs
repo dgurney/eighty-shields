@@ -87,6 +87,124 @@ fn room(gs: &GameState, u: UnitRef) -> i32 {
 	capacity - Unit::current_cargo(gs, u)
 }
 
+/// Moving workers during one assignment changes the food balance,
+/// but leaves each tile's yields and the city's growth limit fixed.
+#[derive(Clone, Copy)]
+struct TileValue {
+	food: i32,
+	shields: i32,
+	commerce: i32,
+	grows: bool,
+}
+
+impl TileValue {
+	fn new(gs: &mut GameState, city: CityRef, x: i32, y: i32) -> Self {
+		let productive = government(gs, city).corruption != CATASTROPHIC;
+		let shields = if productive && City::order_cost(gs, city) > gs.cities[city].shields {
+			City::square_yield(gs, city, SHIELDS, x, y)
+		} else {
+			0
+		};
+		let commerce = if productive {
+			City::square_yield(gs, city, COMMERCE, x, y)
+		} else {
+			0
+		};
+		Self {
+			food: City::square_yield(gs, city, FOOD, x, y),
+			shields,
+			commerce,
+			grows: City::requires_improvement_to_grow(gs, city) == -1,
+		}
+	}
+
+	fn score(&self, gs: &GameState, city: CityRef, food_needed: i32) -> i32 {
+		let mut left = gs.cities[city].yields[City::FOOD_SURPLUS as usize] - food_needed;
+		if self.grows {
+			left -= 2;
+		}
+		let governor = gs.cities[city].governor;
+		let emphasis = if governor & EMPHASISES_FOOD != 0 {
+			4
+		} else {
+			1
+		};
+		let growth = if self.grows { 4 * emphasis } else { 0 };
+		if left < 0 {
+			let covering = self.food - (left + self.food).max(0);
+			return growth * (self.food - covering)
+				+ covering * 16
+				+ self.shields * 4
+				+ self.commerce;
+		}
+		let shields = if governor & EMPHASISES_SHIELDS != 0 {
+			0x40
+		} else {
+			0x10
+		};
+		let commerce = if governor & EMPHASISES_COMMERCE != 0 {
+			4
+		} else {
+			1
+		};
+		self.shields * shields + self.commerce * commerce + growth * self.food
+	}
+}
+
+#[derive(Default)]
+struct WorkerTiles {
+	values: [Option<TileValue>; AREA_TILES as usize],
+}
+
+impl WorkerTiles {
+	fn value(&mut self, gs: &mut GameState, city: CityRef, k: i32, x: i32, y: i32) -> TileValue {
+		*self.values[k as usize].get_or_insert_with(|| TileValue::new(gs, city, x, y))
+	}
+
+	fn best_free(&mut self, gs: &mut GameState, city: CityRef) -> Option<(i32, TileValue)> {
+		let (mut most, mut chosen) = (0, None);
+		for k in 1..AREA_TILES {
+			let (x, y) = around(gs, city, k);
+			if !gs.scenario.map.in_bounds(x, y)
+				|| gs.tiles[gs.scenario.map.tile_at(gs, x, y)].city_area != -1
+			{
+				continue;
+			}
+			if !City::controls_tile(gs, city, k, true) {
+				continue;
+			}
+			let value = self.value(gs, city, k, x, y);
+			let v = value.score(gs, city, 0);
+			if v > most {
+				most = v;
+				chosen = Some((k, value));
+			}
+		}
+		chosen
+	}
+
+	fn worst_worked(&mut self, gs: &mut GameState, city: CityRef) -> Option<(i32, TileValue)> {
+		let (mut least, mut chosen) = (9999, None);
+		let id = gs.cities[city].id;
+		for k in 1..AREA_TILES {
+			let (x, y) = around(gs, city, k);
+			if !gs.scenario.map.in_bounds(x, y) {
+				continue;
+			}
+			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].city_area) != id {
+				continue;
+			}
+			let value = self.value(gs, city, k, x, y);
+			let v = value.score(gs, city, value.food);
+			if v < least {
+				least = v;
+				chosen = Some((k, value));
+			}
+		}
+		chosen
+	}
+}
+
 impl City {
 	/// The value of a tile (x, y) the city could work, the city short of
 	/// `food_needed` food: its food weighed only where growth needs no
@@ -102,45 +220,7 @@ impl City {
 		y: i32,
 		food_needed: i32,
 	) -> i32 {
-		// Growth needs no improvement.
-		let grows = City::requires_improvement_to_grow(gs, city) == -1;
-		let mut left = gs.cities[city].yields[City::FOOD_SURPLUS as usize] - food_needed;
-		if grows {
-			left -= 2;
-		}
-		let starving = left < 0;
-		let governor = gs.cities[city].governor;
-		let mut value = 0;
-		if government(gs, city).corruption != CATASTROPHIC {
-			if City::order_cost(gs, city) > gs.cities[city].shields {
-				let w = if starving {
-					4
-				} else if governor & EMPHASISES_SHIELDS != 0 {
-					0x40
-				} else {
-					0x10
-				};
-				value = City::square_yield(gs, city, SHIELDS, x, y) * w;
-			}
-			let w = if !starving && governor & EMPHASISES_COMMERCE != 0 {
-				4
-			} else {
-				1
-			};
-			value += City::square_yield(gs, city, COMMERCE, x, y) * w;
-		}
-		let food_here = City::square_yield(gs, city, FOOD, x, y);
-		let emphasis = if governor & EMPHASISES_FOOD == EMPHASISES_FOOD {
-			4
-		} else {
-			1
-		};
-		let growth = if grows { 4 } else { 0 };
-		if starving {
-			let covering = food_here - (left + food_here).max(0);
-			return growth * (food_here - covering) * emphasis + covering * 16 + value;
-		}
-		value + growth * emphasis * food_here
+		TileValue::new(gs, city, x, y).score(gs, city, food_needed)
 	}
 
 	/// Slot ai_guard: whether a defender of `type` stays in it: where it has
@@ -234,6 +314,7 @@ impl City {
 			City::decrement_specialists(gs, city, specialists, -1);
 		}
 		let id = gs.cities[city].id;
+		let mut changed = false;
 		for k in 1..AREA_TILES {
 			if !managed && City::controls_tile(gs, city, k, true) {
 				continue;
@@ -243,59 +324,46 @@ impl City {
 				continue;
 			}
 			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].city_area) == id {
-				City::remove_working_tile(gs, city, k);
+				changed |= City::release_worker(gs, city, k);
 			}
 		}
-		// The free tile it controls of the most value, if any is worth more
-		// than none.
-		let best_free = |gs: &mut GameState| {
-			let (mut most, mut chosen) = (0, None);
-			for k in 1..AREA_TILES {
-				let (x, y) = around(gs, city, k);
-				if !gs.scenario.map.in_bounds(x, y)
-					|| gs.tiles[gs.scenario.map.tile_at(gs, x, y)].city_area != -1
-				{
-					continue;
-				}
-				if !City::controls_tile(gs, city, k, true) {
-					continue;
-				}
-				let v = City::ai_tile_value(gs, city, x, y, 0);
-				if v > most {
-					most = v;
-					chosen = Some(k);
-				}
-			}
-			chosen
-		};
+		if changed {
+			City::update_food_consumption(gs, city);
+		}
+		let mut tiles = WorkerTiles::default();
 		while City::idle_workers(gs, city) > 0
-			&& let Some(k) = best_free(gs)
+			&& let Some((k, _)) = tiles.best_free(gs, city)
 		{
-			City::add_working_tile(gs, city, k);
+			City::assign_worker(gs, city, k);
+			changed = true;
+			City::update_food_consumption(gs, city);
+		}
+		// The first choice that depends on the new moods is whether
+		// the city needs an entertainer.
+		if changed {
+			City::base_compute(gs, city);
 		}
 		if managed {
 			let entertainer = City::best_specialist_for(gs, city, 0);
 			loop {
 				let unhappy = City::citizens_in_mood(gs, city, Citizen::UNHAPPY);
 				if City::citizens_in_mood(gs, city, Citizen::HAPPY) >= unhappy
-					|| City::increment_specialists(gs, city, 1, false, entertainer) == 0
+					|| City::make_specialists(gs, city, 1, false, entertainer, |gs| {
+						tiles.worst_worked(gs, city).map_or(0, |(k, _)| k)
+					}) == 0
 				{
 					break;
 				}
 			}
 			for _ in 0..MOST_SWAPS {
-				let worst = City::ai_worst_working_tile(gs, city);
-				if worst == 0 {
-					break;
-				}
-				let Some(better) = best_free(gs) else {
+				let Some((worst, current)) = tiles.worst_worked(gs, city) else {
 					break;
 				};
-				let (bx, by) = around(gs, city, better);
-				let (wx, wy) = around(gs, city, worst);
-				let food_there = City::square_yield(gs, city, FOOD, wx, wy);
-				let gain = City::ai_tile_value(gs, city, bx, by, food_there);
-				let kept = City::ai_tile_value(gs, city, wx, wy, food_there);
+				let Some((better, candidate)) = tiles.best_free(gs, city) else {
+					break;
+				};
+				let gain = candidate.score(gs, city, current.food);
+				let kept = current.score(gs, city, current.food);
 				if gain <= kept {
 					break;
 				}
@@ -303,7 +371,10 @@ impl City {
 				City::add_working_tile(gs, city, better);
 			}
 		}
-		while City::idle_workers(gs, city) > 0 {
+		// The specialist ranking depends only on the owner's techs
+		// and the research preference chosen above.
+		let idle = City::idle_workers(gs, city);
+		if idle > 0 {
 			let (mut most, mut chosen) = (0, None);
 			for k in 0..gs.scenario.citizen_count {
 				let z = scenario::record(gs.scenario.citizens.as_deref(), k);
@@ -323,12 +394,7 @@ impl City {
 					chosen = Some(k);
 				}
 			}
-			let Some(chosen) = chosen else {
-				let idle = City::idle_workers(gs, city);
-				City::increment_specialists(gs, city, idle, true, -1);
-				return;
-			};
-			City::increment_specialists(gs, city, 1, true, chosen);
+			City::increment_specialists(gs, city, idle, true, chosen.unwrap_or(-1));
 		}
 	}
 
@@ -667,23 +733,8 @@ impl City {
 	/// Slot ai_worst_working_tile: of the tiles in its area, the one of the least
 	/// value for its own food (ai_tile_value), or 0.
 	pub fn ai_worst_working_tile(gs: &mut GameState, city: CityRef) -> i32 {
-		let (mut least, mut chosen) = (9999, 0);
-		let id = gs.cities[city].id;
-		for k in 1..AREA_TILES {
-			let (x, y) = around(gs, city, k);
-			if !gs.scenario.map.in_bounds(x, y) {
-				continue;
-			}
-			if i32::from(gs.tiles[gs.scenario.map.tile_at(gs, x, y)].city_area) != id {
-				continue;
-			}
-			let food_here = City::square_yield(gs, city, FOOD, x, y);
-			let v = City::ai_tile_value(gs, city, x, y, food_here);
-			if v < least {
-				least = v;
-				chosen = k;
-			}
-		}
-		chosen
+		WorkerTiles::default()
+			.worst_worked(gs, city)
+			.map_or(0, |(k, _)| k)
 	}
 }

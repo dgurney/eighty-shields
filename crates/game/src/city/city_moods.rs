@@ -41,27 +41,31 @@ fn city_landmass(gs: &GameState, city: CityRef) -> i16 {
 impl City {
 	/// Its citizens' unhappiness cleared, and each that neither resists nor
 	/// is a specialist content up to its owner's difficulty's content
-	/// citizens, the others unhappy, whom crowding counts.
-	pub fn set_base_moods(gs: &mut GameState, city: CityRef) {
+	/// citizens, the others unhappy, whom crowding counts. Returns whether
+	/// anyone's mood can change or an unhappy citizen needs a cause.
+	pub fn set_base_moods(gs: &mut GameState, city: CityRef) -> bool {
 		gs.cities[city].unhappiness = [0; City::UNHAPPY_CAUSES as usize];
 		let level = player(gs, u32::from(gs.cities[city].owner)).difficulty;
 		let limit = scenario::difficulty(gs, level).content_citizens;
 		let (mut content, mut unhappy) = (0, 0);
+		let mut already_unhappy = false;
 		for i in 0..=gs.cities[city].citizens.last {
-			if let Some(z) = gs.cities[city].citizens.object(i)
-				&& has_mood(gs, z)
-			{
-				if content < limit {
-					gs.citizens[z].mood = Citizen::CONTENT;
-					content += 1;
-				} else {
-					gs.citizens[z].mood = Citizen::UNHAPPY;
-					unhappy += 1;
-				}
+			let Some(z) = gs.cities[city].citizens.object(i) else {
+				continue;
+			};
+			if !has_mood(gs, z) {
+				already_unhappy |= gs.citizens[z].mood == Citizen::UNHAPPY;
+			} else if content < limit {
+				gs.citizens[z].mood = Citizen::CONTENT;
+				content += 1;
+			} else {
+				gs.citizens[z].mood = Citizen::UNHAPPY;
+				unhappy += 1;
 			}
 		}
 		let cause = &mut gs.cities[city].unhappiness[City::UNHAPPY_CROWDING as usize];
 		*cause = cause.wrapping_add(unhappy as u8);
+		already_unhappy || content + unhappy != 0
 	}
 
 	/// The happy faces of war: a quarter of its size for each player in the

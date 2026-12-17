@@ -162,7 +162,10 @@ impl City {
 		let mut quarters = 4;
 		let mut replacing = 0;
 		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
+			if scenario::building(gs, b).production != 0
+				&& City::has_improvement(gs, city, b, true)
+				&& !obsolete(gs, city, b)
+			{
 				let bldg = scenario::building(gs, b);
 				if bldg.flags & Building::REPLACES_OTHER_BUILDINGS == 0 {
 					quarters += bldg.production;
@@ -179,7 +182,9 @@ impl City {
 	pub fn overall_tourism_bonus(gs: &mut GameState, city: CityRef) -> i32 {
 		let mut tourism = 0;
 		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) {
+			if scenario::building(gs, b).wonder_flags & Building::DRAWS_TOURISTS != 0
+				&& City::has_improvement(gs, city, b, true)
+			{
 				tourism += City::tourism_bonus(gs, city, b);
 			}
 		}
@@ -216,8 +221,11 @@ impl City {
 		let (mut luxury_factor, mut science_factor, mut tax_factor) =
 			(BASE_FACTOR, BASE_FACTOR, BASE_FACTOR);
 		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
-				let flags = scenario::building(gs, b).flags;
+			let flags = scenario::building(gs, b).flags;
+			if flags & (Building::LUXURY_50 | Building::RESEARCH_50 | Building::TAX_50) != 0
+				&& City::has_improvement(gs, city, b, true)
+				&& !obsolete(gs, city, b)
+			{
 				if flags & Building::LUXURY_50 != 0 {
 					luxury_factor += 1;
 				}
@@ -272,8 +280,13 @@ impl City {
 	/// City::comeOnGetHappy applies the mood changes in this order before
 	/// City::alterCitizenMoods moves individual citizens between groups.
 	pub fn recompute_happiness(gs: &mut GameState, city: CityRef) {
+		// Before borders are assigned an entire city can be specialists.
+		// With no changeable moods or unhappy citizens, the causes just
+		// cleared by set_base_moods stay clear.
+		if !City::set_base_moods(gs, city) {
+			return;
+		}
 		let mut happy = 0;
-		City::set_base_moods(gs, city);
 		let mut content = City::add_happiness_from_buildings(gs, city);
 		let draft_turns = gs.cities[city].draft_unhappy_turns;
 		if draft_turns > 0 {
@@ -307,17 +320,19 @@ impl City {
 		);
 		let mut luxuries = 0;
 		for g in 0..gs.scenario.resource_count {
-			if City::has_resource(gs, city, g) && scenario::resource(gs, g).is_luxury() {
+			if scenario::resource(gs, g).is_luxury() && City::has_resource(gs, city, g) {
 				luxuries += 1;
 			}
 		}
 		let luxuries = luxuries.min(MAX_LUXURIES);
-		let faces =
-			if City::count_improvements_with_flag(gs, city, Building::INCREASES_LUXURY_TRADE) > 0 {
-				MARKETPLACE_LUXURY_FACES[luxuries as usize]
-			} else {
-				luxuries
-			};
+		let market = MARKETPLACE_LUXURY_FACES[luxuries as usize];
+		let faces = if market != luxuries
+			&& City::count_improvements_with_flag(gs, city, Building::INCREASES_LUXURY_TRADE) > 0
+		{
+			market
+		} else {
+			luxuries
+		};
 		let c = &mut gs.cities[city];
 		let propaganda = c.propaganda_unhappy;
 		let cause = &mut c.unhappiness[City::UNHAPPY_PROPAGANDA as usize];
@@ -437,13 +452,8 @@ impl City {
 			return r#yield;
 		}
 
-		let mut reducers = (0..gs.scenario.building_count)
-			.filter(|&b| {
-				City::has_improvement(gs, city, b, true)
-					&& !City::improvement_obsolete(gs, city, b)
-					&& scenario::building(gs, b).flags & Building::REDUCES_CITY_CORRUPTION != 0
-			})
-			.count() as i32;
+		let mut reducers =
+			City::count_improvements_with_flag(gs, city, Building::REDUCES_CITY_CORRUPTION);
 		if gs.cities[city].id == player(gs, owner as u32).capital {
 			reducers += CAPITAL_REDUCERS;
 		}
@@ -589,6 +599,13 @@ impl City {
 			};
 			let p = player(gs, owner as u32);
 			let bldg = scenario::building(gs, b);
+			if bldg.happy <= 0
+				&& bldg.unhappy <= 0
+				&& bldg.happy_all_cities == 0
+				&& bldg.unhappy_all_cities == 0
+			{
+				continue;
+			}
 			if bldg.characteristics & Building::WONDER != 0 {
 				let required = bldg.required_government;
 				if required != -1 && required != p.government {

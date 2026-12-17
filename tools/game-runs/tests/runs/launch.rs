@@ -113,6 +113,41 @@ fn austria_player_setup() {
 }
 
 #[test]
+fn critical_mass() {
+	let Some((case, folder)) = case("critical-mass") else {
+		return;
+	};
+	let root = folder.join("overlay/Conquests");
+	std::fs::create_dir_all(root.join("Scenarios")).unwrap();
+	std::fs::write(
+		root.join("Scenarios/Critical Mass.biq"),
+		include_bytes!("../../../../scenarios/Critical Mass.biq"),
+	)
+	.unwrap();
+	std::fs::write(
+		root.join("conquests.ini"),
+		b"[Conquests]\r\nPrefs Format=2\r\nLatest Scenario=Scenarios\\Critical Mass.biq\r\nFaction0=1\r\n",
+	)
+	.unwrap();
+	// Rome on Sid with Most Aggressive. Hash the opening message and
+	// the playable map after dismissing it, at both city and unit limits.
+	let mut command =
+		case.command_hiding(&["Conquests/Scenarios", "Civ3PTW/Scenarios", "Scenarios"]);
+	command.env("CIV3R_OVERLAY", folder.join("overlay")).env(
+		"CIV3R_SCRIPT",
+		"wait idle;click 281 510;wait idle;click 281 510;wait idle;key RETURN;wait idle;\
+		 click 887 731;wait idle;click 799 611;wait idle;key RETURN;wait idle;hash;\
+		 key RETURN;wait idle;hash;quit",
+	);
+	expect(
+		&case,
+		command,
+		0,
+		r"(?s)autotest: value hash db897f741374fb40.*autotest: value hash e25232b8b441285b",
+	);
+}
+
+#[test]
 fn usage() {
 	let Some((case, folder)) = case("usage") else {
 		return;

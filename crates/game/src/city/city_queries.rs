@@ -67,13 +67,15 @@ fn obsolete(gs: &GameState, city: CityRef, b: i32) -> bool {
 	tech >= 0 && Leader::has_tech(gs, owner_of(gs, city), tech)
 }
 
+fn working_improvement(gs: &GameState, city: CityRef, b: i32) -> bool {
+	City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b)
+}
+
 /// Few buildings have a given flag. Only those need a check for ownership,
 /// including improvements granted by a wonder on the city's continent.
 fn improvements_with_flag(gs: &GameState, city: CityRef, flag: u32) -> impl Iterator<Item = i32> {
 	(0..gs.scenario.building_count).filter(move |&b| {
-		scenario::building(gs, b).flags & flag != 0
-			&& City::has_improvement(gs, city, b, true)
-			&& !obsolete(gs, city, b)
+		scenario::building(gs, b).flags & flag != 0 && working_improvement(gs, city, b)
 	})
 }
 
@@ -285,6 +287,30 @@ impl City {
 
 	pub fn can_trade_via_water(gs: &GameState, city: CityRef) -> bool {
 		working_with_flag(gs, city, Building::ALLOWS_WATER_TRADE)
+	}
+
+	/// A network rebuild asks both questions of every city. Usually only
+	/// two types of improvement can affect the answers.
+	pub(crate) fn trade_facilities(gs: &GameState) -> impl Fn(CityRef) -> (bool, bool) + '_ {
+		let types: Vec<_> = (0..gs.scenario.building_count)
+			.filter(|&b| {
+				scenario::building(gs, b).flags
+					& (Building::ALLOWS_AIR_TRADE | Building::ALLOWS_WATER_TRADE)
+					!= 0
+			})
+			.collect();
+		move |city| {
+			let mut flags = 0;
+			for &b in &types {
+				if working_improvement(gs, city, b) {
+					flags |= scenario::building(gs, b).flags;
+				}
+			}
+			(
+				flags & Building::ALLOWS_AIR_TRADE != 0,
+				flags & Building::ALLOWS_WATER_TRADE != 0,
+			)
+		}
 	}
 
 	/// What an improvement costs it a turn: nothing for one its owner's

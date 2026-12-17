@@ -110,7 +110,14 @@ pub fn decode_runs(
 /// An 8-bit decode's run: `n` bytes of `b`, those past the pixels dropped,
 /// where a corrupt file's runs write the original's past them.
 fn put8(pixels: &mut [u8], at: u32, b: u32, n: u32) {
-	fill_bytes(pixels, at, n, b as u8);
+	// Most runs in the interface art are single, literal pixels.
+	if n == 1 {
+		if let Some(pixel) = pixels.get_mut(at as usize) {
+			*pixel = b as u8;
+		}
+	} else {
+		fill_bytes(pixels, at, n, b as u8);
+	}
 }
 
 impl Buffer {

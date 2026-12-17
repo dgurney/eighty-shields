@@ -89,8 +89,24 @@ impl TextIndex {
 /// Unit animations and Civilopedia entries repeatedly search the same two
 /// files. A scenario can supply its own and still use the base game's text.
 #[derive(Debug, Default)]
-pub struct PediaIndexes {
+pub struct AssetIndexes {
 	files: HashMap<Vec<u8>, SectionOffsets>,
+	paths: HashMap<Vec<u8>, bool>,
+}
+
+/// During a load the same art and text paths are tested for thousands of
+/// units. Cache the file tests alone: the search still writes every
+/// candidate into its buffer, including bytes after the final NUL.
+pub fn asset_exists(indexes: &mut Option<AssetIndexes>, path: &[u8]) -> bool {
+	let Some(indexes) = indexes else {
+		return exists(path);
+	};
+	if let Some(&known) = indexes.paths.get(path) {
+		return known;
+	}
+	let found = exists(path);
+	indexes.paths.insert(path.to_vec(), found);
+	found
 }
 
 #[derive(Debug, Default)]
@@ -133,7 +149,7 @@ impl SectionOffsets {
 	}
 }
 
-impl PediaIndexes {
+impl AssetIndexes {
 	/// Seek to the first match from the cursor, wrapping for duplicate
 	/// keys. On a miss let the reader process the last line to leave its
 	/// buffer and EOF flag as a full scan would.
@@ -253,7 +269,7 @@ impl MappedFile {
 	/// opened and mapped: its view, or none.
 	pub fn open(&mut self, search_paths: &mut [u8; 0x400], path: &[u8]) -> Option<&mut [u8]> {
 		self.close();
-		let found = find(search_paths, path).then(|| cstr::view(&search_paths[BUFFER..]));
+		let found = find(search_paths, path, exists).then(|| cstr::view(&search_paths[BUFFER..]));
 		let handle = file::open(
 			found.unwrap_or(path),
 			file::READING,
@@ -421,7 +437,7 @@ impl TextReader {
 		if offset >= 0 {
 			fseek(stream, offset, 0);
 			may_rewind = true;
-		} else if let Some(indexes) = &mut es.load_pedia_indexes
+		} else if let Some(indexes) = &mut es.asset_indexes
 			&& indexes.seek(stream, self.path.view(), key_buffer.view())
 		{
 			may_rewind = false;
@@ -510,14 +526,14 @@ fn exists(path: &[u8]) -> bool {
 /// Drive-qualified and Unix-root names are tried on their own. Other names are
 /// looked for in the scenario folder, the base folder and the last folder, in
 /// order: whether the buffer string holds one that exists.
-fn find(strings: &mut [u8; 0x400], name: &[u8]) -> bool {
+fn find(strings: &mut [u8; 0x400], name: &[u8], mut exists: impl FnMut(&[u8]) -> bool) -> bool {
 	let filename = cstr::view(name);
 	if filename.get(1) == Some(&b':') || filename.first() == Some(&b'/') {
 		strings[BUFFER] = 0;
 		let fits = search_append(strings, BUFFER, SearchText::Outside(filename));
 		return fits && exists(cstr::view(&strings[BUFFER..]));
 	}
-	let found_in = |strings: &mut [u8; 0x400], directory: SearchText<'_>| {
+	let mut found_in = |strings: &mut [u8; 0x400], directory: SearchText<'_>| {
 		strings[BUFFER] = 0;
 		let fits = search_append(strings, BUFFER, directory);
 		let name_fits = search_append(strings, BUFFER, SearchText::Outside(filename));
@@ -551,7 +567,10 @@ pub fn search_path_set_folder(es: &mut EngineState, folder: Option<&[u8]>) {
 /// The original answers its buffer at once where it is given the buffer
 /// itself, which a borrowed name cannot be.
 pub fn search_path_find<'a>(es: &'a mut EngineState, name: &[u8]) -> Option<&'a [u8]> {
-	find(&mut es.search_paths, name).then(|| cstr::view(&es.search_paths[BUFFER..]))
+	find(&mut es.search_paths, name, |path| {
+		asset_exists(&mut es.asset_indexes, path)
+	})
+	.then(|| cstr::view(&es.search_paths[BUFFER..]))
 }
 
 /// 0x006340b0 jumps to fopen with the resolved path in its own argument
@@ -643,7 +662,7 @@ mod tests {
 		let mut indexed = EngineState::new();
 		text_reader_global_construct(&mut scan);
 		text_reader_global_construct(&mut indexed);
-		indexed.load_pedia_indexes = Some(PediaIndexes::default());
+		indexed.asset_indexes = Some(AssetIndexes::default());
 		for (file, keys) in [
 			(
 				"text\\pediaicons",
@@ -669,7 +688,7 @@ mod tests {
 				assert_eq!(check(&mut indexed), check(&mut scan), "{file} {key}");
 			}
 		}
-		assert_eq!(indexed.load_pedia_indexes.unwrap().files.len(), 2);
+		assert_eq!(indexed.asset_indexes.unwrap().files.len(), 2);
 	}
 
 	#[test]
@@ -684,7 +703,7 @@ mod tests {
 		]);
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
-		es.load_pedia_indexes = Some(PediaIndexes::default());
+		es.asset_indexes = Some(AssetIndexes::default());
 		let mut reader = TextReader::with_size(0x200);
 		for (folder, expected) in [
 			(None, "base"),
@@ -697,7 +716,7 @@ mod tests {
 			reader.close();
 		}
 		assert!(!reader.open(&mut es, Some(b"Text\\Labels.txt"), Some(b"KEY")));
-		assert_eq!(es.load_pedia_indexes.unwrap().files.len(), 2);
+		assert_eq!(es.asset_indexes.unwrap().files.len(), 2);
 	}
 
 	#[test]

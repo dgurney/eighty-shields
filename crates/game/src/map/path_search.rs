@@ -2036,6 +2036,9 @@ impl PathManager {
 				let here_tile = tile(cx.gs, here as i32);
 				if roads {
 					cx.gs.tiles[here_tile].connected_city[player as usize] = city;
+					if let Some(trade) = &mut cx.gs.scenario_trade {
+						trade.roads[city as usize].push(here_tile);
+					}
 				}
 				let from_entry = tile_memo_scope
 					.memo

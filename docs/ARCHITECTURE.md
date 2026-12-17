@@ -320,8 +320,10 @@ creates the directory tree under `/game` in
 [MEMFS](https://emscripten.org/docs/api_reference/Filesystem-API.html)
 so case-insensitive lookups, sizes, and scenario lists work immediately.
 Before handing a file to a reader, the VFS asks the player to fetch its
-pack if needed. Neighbouring files share a pack up to 2 MiB. Larger files
-stand alone. Naming packs by content lets the browser reuse unchanged
+pack if needed. Files in the same relative folder across the base game and
+both expansions share packs of up to 2 MiB before compression. Unit folders
+allow up to 4 MiB to keep each unit's animations and sounds together. Larger
+files stand alone. Naming packs by content lets the browser reuse unchanged
 downloads across builds.
 
 The writable overlay at `/eighty-shields` uses IDBFS. The player restores

@@ -290,7 +290,21 @@ impl City {
 		city: CityRef,
 		count: i32,
 		any: bool,
+		kind: i32,
+	) -> i32 {
+		Self::make_specialists(gs, city, count, any, kind, |gs| {
+			Self::ai_worst_working_tile(gs, city)
+		})
+	}
+
+	/// The governor can reuse tile yields across successive entertainers.
+	pub(crate) fn make_specialists(
+		gs: &mut GameState,
+		city: CityRef,
+		count: i32,
+		any: bool,
 		mut kind: i32,
+		mut worst_worked: impl FnMut(&mut GameState) -> i32,
 	) -> i32 {
 		let mut made = 0;
 		if count <= 0 {
@@ -302,7 +316,7 @@ impl City {
 				Some(z) => z,
 				None if any => break,
 				None => {
-					let worst = City::ai_worst_working_tile(gs, city);
+					let worst = worst_worked(gs);
 					let Some(z) =
 						workers(gs, city).find(|&w| i32::from(gs.citizens[w].tile) == worst)
 					else {
@@ -361,6 +375,16 @@ impl City {
 	/// specialist put to work the n-th tile (none for 0), which joins its
 	/// area.
 	pub fn add_working_tile(gs: &mut GameState, city: CityRef, n: i32) -> bool {
+		if !City::assign_worker(gs, city, n) {
+			return false;
+		}
+		food_and_yields(gs, city);
+		true
+	}
+
+	/// Change the assignment and tile totals. A governor assigning a
+	/// whole city needs only its food balance between choices.
+	pub(crate) fn assign_worker(gs: &mut GameState, city: CityRef, n: i32) -> bool {
 		let zs = &gs.cities[city].citizens;
 		let Some(z) = (0..=zs.last).filter_map(|i| zs.object(i)).find(|&z| {
 			gs.citizens[z].status == 0 && !Citizen::is_specialist(gs, z) && gs.citizens[z].tile == 0
@@ -376,7 +400,6 @@ impl City {
 				add_yields(gs, city, x, y, true);
 			}
 		}
-		food_and_yields(gs, city);
 		true
 	}
 
@@ -386,6 +409,14 @@ impl City {
 		if n == 0 {
 			return true;
 		}
+		if !City::release_worker(gs, city, n) {
+			return false;
+		}
+		food_and_yields(gs, city);
+		true
+	}
+
+	pub(crate) fn release_worker(gs: &mut GameState, city: CityRef, n: i32) -> bool {
 		let zs = &gs.cities[city].citizens;
 		let Some(z) = (0..=zs.last)
 			.filter_map(|i| zs.object(i))
@@ -400,7 +431,6 @@ impl City {
 			gs.tiles[t].city_area = -1;
 			City::working_tile_yield(gs, city, n, false);
 		}
-		food_and_yields(gs, city);
 		true
 	}
 

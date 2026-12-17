@@ -4,6 +4,8 @@
 //! build, the defenders it wants and lacks, a unit type's worth to it, and
 //! the players' counts that the choice asks for.
 
+use std::collections::BTreeMap;
+
 use civ3_base::x86::{bit, checked_div, ftol};
 
 use crate::biq::building::Building;
@@ -11,14 +13,15 @@ use crate::biq::unit_type::UnitPrototype;
 use crate::city::{City, CityOrder, CityRef};
 use crate::game::{Game, clamp_int};
 use crate::map::map::neighbor_offset;
-use crate::map::map_queries::nearest_city;
+use crate::map::map_queries::nearest_from;
 use crate::map::occupancy::{count_units_at, count_units_in_stack};
 use crate::map::{Civ3World, TileRef, wrap_coord};
 use crate::net::multiplayer::is_multiplayer;
 use crate::player::Leader;
+use crate::player::player_queries::cities_of;
 use crate::state::game::player_is_human;
 use crate::state::{Cx, GameState, find_city, find_unit, scenario};
-use crate::unit::Unit;
+use crate::unit::{Unit, UnitRef};
 use civ3_base::literals::source as base_literals;
 
 use super::player_ai::{game_entry, landmass_count};
@@ -65,6 +68,22 @@ fn enemy_near(gs: &mut GameState, player: i32, x: i32, y: i32) -> bool {
 		gs, player, x as u32, y as u32, true, true, false, false, false, 0x31, &mut found,
 	) as u8
 		!= 0
+}
+
+/// Choosing the initial orders changes what other cities have on order,
+/// but leaves the camps, units, visibility and city locations fixed.
+#[derive(Default)]
+struct ProductionSurvey {
+	camps: Option<Vec<i32>>,
+	foreign_ports: BTreeMap<(i32, i32), i32>,
+	raiders: [Option<AirThreat>; Leader::COUNT as usize],
+}
+
+#[derive(Default)]
+struct AirThreat {
+	count: i32,
+	/// The last nearest-city search leaves both distances in game state.
+	last_search: Option<(i32, i32)>,
 }
 
 // The choice's state: what it counts of the owner's units, cities and the
@@ -315,7 +334,7 @@ impl Choice {
 	}
 
 	/// What it counts before it values anything (in 0x0042c8a0).
-	fn count(&mut self, cx: &mut Cx<'_>) {
+	fn count(&mut self, cx: &mut Cx<'_>, survey: &mut ProductionSurvey) {
 		let city = self.city;
 		let owner = self.owner as i32;
 		let own = self.own as usize;
@@ -338,24 +357,21 @@ impl Choice {
 		}
 		let gs = &mut *cx.gs;
 		self.best_defender_type = City::ai_best_defensive_land_unit(gs, city, false, false);
-		self.raiders = Leader::ai_num_enemy_bombing_units(gs, owner);
-		self.settlers_on_land =
-			Leader::ai_num_unprotected_units_with_plan_on_continent(gs, owner, 13, land);
-		self.transports_at_sea =
-			Leader::ai_num_unprotected_units_with_plan_on_continent(gs, owner, 10, self.sea);
-		self.carriers_at_sea =
-			Leader::ai_num_unprotected_units_with_plan_on_continent(gs, owner, 11, self.sea);
+		let threat = survey.raiders[own].get_or_insert_with(|| Leader::air_threat(gs, owner));
+		if let Some(distances) = threat.last_search {
+			(gs.nearest_city_distance, gs.nearest_city_steps) = distances;
+		}
+		self.raiders = threat.count;
 		self.rival_tactical_nukes = Leader::ai_max_human_rival_nukes(gs, owner, 0);
 		self.rival_icbms = Leader::ai_max_human_rival_nukes(gs, owner, 1);
-		self.exploring_on_land =
-			Leader::ai_num_units_with_orders_on_continent(gs, owner, Unit::EXPLORE, land);
 		self.defenders_short = City::defenders_short(gs, city, self.best_defender_type);
 		self.defenders_wanted = City::ai_min_defenders(gs, city);
 		self.optimal_twice = Leader::optimal_city_count(gs, owner) * 2;
 		self.site = Leader::ai_is_city_site_on_continent(gs, owner, land);
 		Leader::capital_landmass(gs, owner);
+		let camps = survey.camps.get_or_insert_with(|| Leader::camp_tiles(gs));
 		self.message_city =
-			Leader::city_for_message(gs, owner, land).is_some_and(|(found, _)| found == city);
+			Leader::city_near_camps(gs, owner, land, camps).is_some_and(|(found, _)| found == city);
 		self.enemy_near = enemy_near(gs, owner, city_x, city_y);
 		for t in 0..gs.scenario.unit_type_count {
 			if City::can_build_unit(gs, city, t, true, false) && strategy(gs, t, 8) {
@@ -374,21 +390,6 @@ impl Choice {
 			&mut self.needs_flag_transports,
 		);
 
-		let mut i = 0;
-		while i <= gs.unit_list.last {
-			if let Some(u) = find_unit(gs, i)
-				&& gs.units[u].owner == self.own
-			{
-				let actions = scenario::unit_type(gs, gs.units[u].r#type).actions[1];
-				if actions & UnitPrototype::TELEPAD_ACTION != 0 {
-					self.telepads_plus_one += 1;
-				}
-				if actions & UnitPrototype::TELEPORT_ACTION != 0 {
-					self.teleporters_plus_one += 1;
-				}
-			}
-			i += 1;
-		}
 		for b in 0..gs.scenario.building_count {
 			let r = scenario::building(gs, b);
 			let (flags, mut production, maintenance, pollution) =
@@ -441,24 +442,48 @@ impl Choice {
 			}
 		}
 		self.rivals_on_land = Leader::rivals_on_landmass(gs, owner, land);
-		self.foreign_on_sea = Leader::foreign_cities_on(gs, owner, self.sea);
+		self.foreign_on_sea = *survey
+			.foreign_ports
+			.entry((owner, self.sea))
+			.or_insert_with(|| Leader::foreign_cities_on(gs, owner, self.sea));
 		self.colonies = Leader::colonies_on_landmass(gs, owner, land);
 		self.airbases = Leader::airbases_on_landmass(gs, owner, land);
 		self.radars = Leader::radar_towers_on_landmass(gs, owner, land);
 
-		let mut i = 0;
-		while i <= gs.unit_list.last {
-			let found = find_unit(gs, i);
-			i += 1;
-			let Some(u) = found else {
+		// The escort and exploration counts use the player's id. The
+		// production totals below compare the owner's slot instead.
+		let id = gs.players[self.owner].id;
+		for i in 0..=gs.unit_list.last {
+			let Some(u) = find_unit(gs, i) else {
 				continue;
 			};
+			let unit = &gs.units[u];
+			if unit.owner != self.own && unit.owner != id {
+				continue;
+			}
+			let (ux, uy, utype) = (unit.x, unit.y, unit.r#type);
+			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].continent());
+			let s = scenario::unit_type(gs, utype).ai_strategies;
+			if unit.owner == id {
+				if r#where == land && unit.orders == Unit::EXPLORE {
+					self.exploring_on_land += 1;
+				}
+				if s & (bit(13) | bit(10) | bit(11)) != 0 && unprotected(gs, u, id) {
+					self.settlers_on_land += i32::from(r#where == land && s & bit(13) != 0);
+					self.transports_at_sea += i32::from(r#where == self.sea && s & bit(10) != 0);
+					self.carriers_at_sea += i32::from(r#where == self.sea && s & bit(11) != 0);
+				}
+			}
 			if gs.units[u].owner != self.own {
 				continue;
 			}
-			let (ux, uy, utype) = (gs.units[u].x, gs.units[u].y, gs.units[u].r#type);
-			let r#where = i32::from(gs.tiles[tile_at(gs, ux, uy)].continent());
-			let s = scenario::unit_type(gs, utype).ai_strategies;
+			let actions = scenario::unit_type(gs, utype).actions[1];
+			if actions & UnitPrototype::TELEPAD_ACTION != 0 {
+				self.telepads_plus_one += 1;
+			}
+			if actions & UnitPrototype::TELEPORT_ACTION != 0 {
+				self.teleporters_plus_one += 1;
+			}
 			for k in 0..STRATEGIES {
 				if s & bit(k as i32) == 0 {
 					continue;
@@ -2041,8 +2066,17 @@ impl City {
 	/// last of equal ones, by Choice. `out`'s type is 0 where it can build
 	/// nothing.
 	pub fn ai_base_build(cx: &mut Cx<'_>, city: CityRef, out: &mut CityOrder) {
+		Self::choose_order(cx, city, out, &mut ProductionSurvey::default());
+	}
+
+	fn choose_order(
+		cx: &mut Cx<'_>,
+		city: CityRef,
+		out: &mut CityOrder,
+		survey: &mut ProductionSurvey,
+	) {
 		let mut choice = Choice::new(cx.gs, city);
-		choice.count(cx);
+		choice.count(cx, survey);
 		choice.want(cx);
 		let gs = &mut *cx.gs;
 		out.r#type = City::NOTHING;
@@ -2230,6 +2264,19 @@ impl City {
 	/// a small peaceful empire) and the governor does not forbid it, else
 	/// ai_base_build's.
 	pub fn ai_base_reset(cx: &mut Cx<'_>, city: CityRef, ask: bool) {
+		Self::reset_order(cx, city, ask, &mut ProductionSurvey::default());
+	}
+
+	pub(crate) fn choose_scenario_orders(cx: &mut Cx<'_>) {
+		let mut survey = ProductionSurvey::default();
+		for i in 0..=cx.gs.city_list.last {
+			if let Some(city) = find_city(cx.gs, i) {
+				Self::reset_order(cx, city, true, &mut survey);
+			}
+		}
+	}
+
+	fn reset_order(cx: &mut Cx<'_>, city: CityRef, ask: bool, survey: &mut ProductionSurvey) {
 		let mut chosen = CityOrder::default();
 		let CityOrder {
 			r#type: was_type,
@@ -2291,7 +2338,7 @@ impl City {
 				|| cheapest(cx.gs, &mut chosen)
 		};
 		if !done {
-			City::ai_base_build(cx, city, &mut chosen);
+			City::choose_order(cx, city, &mut chosen, survey);
 		}
 		City::set_production(cx, city, chosen.r#type, chosen.id, 0);
 	}
@@ -2521,12 +2568,30 @@ impl City {
 	}
 }
 
+/// In a network game a person's units count only when every unit
+/// in their stack can defend. Otherwise only the escort flag matters.
+fn unprotected(gs: &mut GameState, u: UnitRef, id: i32) -> bool {
+	if is_multiplayer(gs) && player_is_human(gs, id) {
+		let defenders = count_units_in_stack(gs, Some(u), 6, -1, -1, -1);
+		let units = count_units_in_stack(gs, Some(u), 0, -1, -1, -1);
+		units <= defenders
+	} else {
+		!gs.units[u].has_protectors()
+	}
+}
+
 impl Leader {
 	/// The enemies' air units with a bombard strength that the player sees
 	/// and that its nearest city is within their range of (0x00449db0).
 	pub fn ai_num_enemy_bombing_units(gs: &mut GameState, player: i32) -> i32 {
+		Self::air_threat(gs, player).count
+	}
+
+	fn air_threat(gs: &mut GameState, player: i32) -> AirThreat {
 		let p = player as usize;
-		let mut n = 0;
+		let mut threat = AirThreat::default();
+		let id = gs.players[p].id;
+		let mut cities = None;
 		let mut i = 0;
 		while i <= gs.unit_list.last {
 			let found = find_unit(gs, i);
@@ -2545,15 +2610,17 @@ impl Leader {
 				continue;
 			}
 			let (x, y) = (gs.units[u].x, gs.units[u].y);
-			let id = gs.players[p].id;
-			nearest_city(gs, x, y, id, -1, -1, -1, None);
+			let owned = cities.get_or_insert_with(|| cities_of(gs, id).collect::<Vec<_>>());
+			let mut candidates = owned.iter().copied();
+			nearest_from(gs, x, y, |_| candidates.next());
+			threat.last_search = Some((gs.nearest_city_distance, gs.nearest_city_steps));
 			if gs.nearest_city_steps
 				<= scenario::unit_type(gs, gs.units[u].r#type).operational_range
 			{
-				n += 1;
+				threat.count += 1;
 			}
 		}
-		n
+		threat
 	}
 
 	/// The player's units of an AI strategy on the landmass, but for those
@@ -2567,7 +2634,6 @@ impl Leader {
 		landmass: i32,
 	) -> i32 {
 		let p = player as usize;
-		let person = |gs: &GameState| is_multiplayer(gs) && player_is_human(gs, gs.players[p].id);
 		let mut n = 0;
 		let mut i = 0;
 		while i <= gs.unit_list.last {
@@ -2581,14 +2647,7 @@ impl Leader {
 			{
 				continue;
 			}
-			if person(gs) {
-				let six = count_units_in_stack(gs, Some(u), 6, -1, -1, -1);
-				let any = count_units_in_stack(gs, Some(u), 0, -1, -1, -1);
-				if any != six && any - six >= 0 {
-					continue;
-				}
-			}
-			if !person(gs) && gs.units[u].has_protectors() {
+			if !unprotected(gs, u, gs.players[p].id) {
 				continue;
 			}
 			let (x, y) = (gs.units[u].x, gs.units[u].y);

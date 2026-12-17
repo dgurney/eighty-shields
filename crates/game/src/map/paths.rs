@@ -200,7 +200,10 @@ impl Scenario {
 		let file = text(name);
 		let try_at = |cx: &mut Cx<'_>, candidate: &[u8]| {
 			put_found(&mut cx.gs.scenario, &joined(&[candidate, &file]))
-				&& exists(cx.gs.scenario.found.view())
+				&& civ3_engine::files::asset_exists(
+					&mut cx.es.asset_indexes,
+					cx.gs.scenario.found.view(),
+				)
 		};
 		// A folder and the file: a '\' between them where the folder has
 		// none at its end, or, for an empty one, where the byte before the

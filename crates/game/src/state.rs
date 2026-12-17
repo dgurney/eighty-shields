@@ -370,6 +370,8 @@ pub struct GameState {
 	/// The path search's memos of its tiles (path_tile_memos and
 	/// path_memo_depth), the host's, which no walk or save reads.
 	pub path_tile_memos: PathTileMemos,
+	/// While placing cities on an existing, unclaimed road network.
+	pub(crate) scenario_trade: Option<crate::map::path_manager::ScenarioTrade>,
 	/// Host index for the duration of a player's standing orders.
 	pub(crate) order_tiles: Option<crate::ai::ai_units::LandmassTiles>,
 }
@@ -514,6 +516,7 @@ impl GameState {
 			replay_turn_nodes: Arena::new(),
 			replay_entry_nodes: Arena::new(),
 			path_tile_memos: PathTileMemos::default(),
+			scenario_trade: None,
 			order_tiles: None,
 		})
 	}
@@ -537,6 +540,16 @@ pub struct Cx<'a> {
 	pub gs: &'a mut GameState,
 	pub es: &'a mut EngineState,
 	pub ui: &'a mut dyn Interface,
+}
+
+impl Cx<'_> {
+	/// The same path may name different files on the next load.
+	pub(crate) fn with_asset_indexes<R>(&mut self, load: impl FnOnce(&mut Self) -> R) -> R {
+		let previous = self.es.asset_indexes.replace(Default::default());
+		let result = load(self);
+		self.es.asset_indexes = previous;
+		result
+	}
 }
 
 /// A city by id in the game's city list.

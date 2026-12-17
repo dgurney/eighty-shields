@@ -210,26 +210,36 @@ impl Leader {
 		player: i32,
 		landmass: i32,
 	) -> Option<(CityRef, i32)> {
+		Self::city_near_camps(gs, player, landmass, &Self::camp_tiles(gs))
+	}
+
+	pub(crate) fn camp_tiles(gs: &GameState) -> Vec<i32> {
+		let map = &gs.scenario.map;
+		(0..i32::from(map.tile_count))
+			.filter(|&i| gs.tiles[map.tile_unchecked(i)].has_barbarian_camp(0))
+			.collect()
+	}
+
+	pub(crate) fn city_near_camps(
+		gs: &mut GameState,
+		player: i32,
+		landmass: i32,
+		camps: &[i32],
+	) -> Option<(CityRef, i32)> {
 		let id = id_of(gs, player);
 		let mut best = FAR;
 		let mut found = None;
-		let tiles = u32::from(gs.scenario.map.tile_count) & 0xFFFF;
-		for i in 0..tiles {
-			let half = gs.scenario.map.width >> 1;
-			let y = checked_div(i as i32, half, "Leader::city_for_message");
-			let x = (y & 1) + (i as i32 % half) * 2;
-			let at = |gs: &GameState| map::tile_at(gs, x, y);
-			if landmass != -1 && i32::from(gs.tiles[at(gs)].continent()) != landmass {
+		for &i in camps {
+			let at = gs.scenario.map.tile_unchecked(i);
+			let on = i32::from(gs.tiles[at].continent());
+			if landmass != -1 && on != landmass {
 				continue;
 			}
-			if !gs.tiles[at(gs)].has_barbarian_camp(0) {
-				continue;
-			}
-			let on = i32::from(gs.tiles[at(gs)].continent());
+			let p = gs.scenario.map.tile_coords(i, "Leader::city_for_message");
 			let city = nearest_city(
 				gs,
-				x & 0xFFFF,
-				y & 0xFFFF,
+				p.x & 0xFFFF,
+				p.y & 0xFFFF,
 				id,
 				on,
 				NONE as i32,
@@ -242,7 +252,7 @@ impl Leader {
 			{
 				continue;
 			}
-			let tribe = i32::from(gs.tiles[at(gs)].barbarian_camp_id() as i16);
+			let tribe = i32::from(gs.tiles[at].barbarian_camp_id() as i16);
 			best = gs.nearest_city_distance;
 			found = city.map(|city| (city, tribe));
 		}

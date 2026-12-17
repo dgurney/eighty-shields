@@ -418,56 +418,69 @@ pub fn nearest_city(
 	seen_by: i32,
 	exclude: Option<CityRef>,
 ) -> Option<CityRef> {
-	const NONE: i32 = 0x7fff_ffff;
-	const FARTHEST: i32 = 9999;
 	const NETWORK_CLEARED: u32 = 0x0c;
 	const REVEAL_ALL: u32 = 0x08;
+	let mut slots = 0..=gs.city_list.last;
+	nearest_from(gs, x, y, |gs| {
+		slots.find_map(|id| {
+			let city = gs.city_list.object(id)?;
+			let (city_owner, city_x, city_y) = {
+				let c = &gs.cities[city];
+				(i32::from(c.owner), i32::from(c.x), i32::from(c.y))
+			};
+			if owner >= 0 && city_owner != owner {
+				return None;
+			}
+			if landmass >= 0 {
+				let seas_from = gs.scenario.map.largest_sea;
+				if landmass >= seas_from && seas_from != -1 {
+					if !City::on_sea(gs, city, landmass) {
+						return None;
+					}
+				} else if landmass_of(gs, game_tile(gs, city_x, city_y)) != landmass {
+					return None;
+				}
+			}
+			if not_owner >= 0 && city_owner == not_owner {
+				return None;
+			}
+			if seen_by >= 0 {
+				if is_multiplayer(gs) {
+					gs.game.debug_bits &= !NETWORK_CLEARED;
+				}
+				if gs.game.debug_bits & REVEAL_ALL != REVEAL_ALL {
+					let t = crate::state::map::tile_at(gs, city_x, city_y);
+					let seer = player(gs, seen_by as u32 & 0xff).id as u32;
+					if gs.tiles[t].explored & 1u32 << (seer & 31) == 0 {
+						return None;
+					}
+				}
+			}
+			if exclude == Some(city) {
+				return None;
+			}
+			Some(city)
+		})
+	})
+}
+
+/// Search in slot order so ties and the two distances left in game
+/// state agree with a full search even for a prefiltered list.
+pub(crate) fn nearest_from(
+	gs: &mut GameState,
+	x: i32,
+	y: i32,
+	mut next: impl FnMut(&mut GameState) -> Option<CityRef>,
+) -> Option<CityRef> {
+	const NONE: i32 = 0x7fff_ffff;
+	const FARTHEST: i32 = 9999;
 	gs.nearest_city_distance = NONE;
 	gs.nearest_city_steps = NONE;
 	let mut best_distance = FARTHEST;
-	let mut best: Option<CityRef> = None;
-	let mut i = 0;
-	while i <= gs.city_list.last {
-		let id = i;
-		i += 1;
-		let Some(city) = gs.city_list.object(id) else {
-			continue;
-		};
-		let (city_owner, city_x, city_y) = {
-			let c = &gs.cities[city];
-			(i32::from(c.owner), i32::from(c.x), i32::from(c.y))
-		};
-		if owner >= 0 && city_owner != owner {
-			continue;
-		}
-		if landmass >= 0 {
-			let seas_from = gs.scenario.map.largest_sea;
-			if landmass >= seas_from && seas_from != -1 {
-				if !City::on_sea(gs, city, landmass) {
-					continue;
-				}
-			} else if landmass_of(gs, game_tile(gs, city_x, city_y)) != landmass {
-				continue;
-			}
-		}
-		if not_owner >= 0 && city_owner == not_owner {
-			continue;
-		}
-		if seen_by >= 0 {
-			if is_multiplayer(gs) {
-				gs.game.debug_bits &= !NETWORK_CLEARED;
-			}
-			if gs.game.debug_bits & REVEAL_ALL != REVEAL_ALL {
-				let t = crate::state::map::tile_at(gs, city_x, city_y);
-				let seer = player(gs, seen_by as u32 & 0xff).id as u32;
-				if gs.tiles[t].explored & 1u32 << (seer & 31) == 0 {
-					continue;
-				}
-			}
-		}
-		if exclude == Some(city) {
-			continue;
-		}
+	let mut best = None;
+	while let Some(city) = next(gs) {
+		let c = &gs.cities[city];
+		let (city_x, city_y) = (i32::from(c.x), i32::from(c.y));
 		let map = &gs.scenario.map;
 		let dx = wrapping_abs(map.distance_x(x, city_x));
 		let dy = wrapping_abs(map.distance_y(y, city_y));

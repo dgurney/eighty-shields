@@ -11,7 +11,7 @@ use crate::arena::{Arena as MemoryArena, ArenaRef};
 use crate::arena_list::ArenaListNode;
 use crate::audio::{Sound, SoundDevice, SoundMember, SoundRef};
 use crate::drawing::{Font, FontRef, GlSystem};
-use crate::files::{MappedFile, PediaIndexes, StringPool, TextIndex, TextReader};
+use crate::files::{AssetIndexes, MappedFile, StringPool, TextIndex, TextReader};
 use crate::flc::{
 	ByteAt, Civ3Palette, Civ3PaletteRef, FlicAnim, PaletteList, PaletteListItem, Sprite, SpriteRef,
 };
@@ -179,8 +179,8 @@ pub struct EngineState {
 	/// `prefs_field_start_init` points it to.
 	pub prefs_field_start: Option<ByteAt>,
 	pub text_indexes: [TextIndex; 4],
-	/// Host offsets shared by the readers of one saved game, outside the game's own indexes.
-	pub load_pedia_indexes: Option<PediaIndexes>,
+	/// Host indexes shared by the readers of one save or scenario load.
+	pub asset_indexes: Option<AssetIndexes>,
 	/// With no original address: whether the text buffer is constructed.
 	pub text_buffer_live: bool,
 	/// With no original address: whether the text indexes are constructed.
@@ -322,7 +322,7 @@ impl EngineState {
 			timer_system_users: 0,
 			prefs_field_start: None,
 			text_indexes: std::array::from_fn(|_| TextIndex::default()),
-			load_pedia_indexes: None,
+			asset_indexes: None,
 			text_buffer_live: false,
 			text_indexes_live: false,
 			hot_spots_moving: 0,

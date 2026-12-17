@@ -2,6 +2,7 @@
 """Build a private, self-contained static site in target/web."""
 import gzip
 import hashlib
+from itertools import groupby
 import os
 from pathlib import Path
 import shutil
@@ -46,11 +47,20 @@ def assets(game):
             continue
         if name.lower() not in bundled:
             files.append((name, path))
-    return sorted(files)
+    return sorted(files, key=lambda file: (pack_group(file), file[0]))
+
+
+def pack_group(file):
+    # A screen or unit often uses files from all three editions. Keep its
+    # overrides and defaults together, without pulling in unrelated units.
+    name, _ = file
+    parts = name.lower().split("/")[:-1]
+    if parts and parts[0] in ("conquests", "civ3ptw"):
+        parts = parts[1:]
+    return parts
 
 
 def package(game, site):
-    # Group neighbours so that opening a screen takes a few ordinary GETs.
     # A large file gets its own pack. No Range or Content-Encoding required.
     packs = site / "assets"
     packs.mkdir()
@@ -64,17 +74,20 @@ def package(game, site):
                 print(size, name, file=index)
             print(file=index)
 
-        data = bytearray()
-        entries = []
-        for name, path in assets(game):
-            content = path.read_bytes()
-            if entries and len(data) + len(content) > PACK_SIZE:
-                write_pack(data, entries)
-                data.clear()
-                entries.clear()
-            data.extend(content)
-            entries.append((name, len(content)))
-        if entries:
+        for group, files in groupby(assets(game), key=pack_group):
+            # A unit loads its animations and sounds in one go. Let larger
+            # sets stay in one request while still bounding custom packs.
+            limit = 2 * PACK_SIZE if group[-3:-1] == ["art", "units"] else PACK_SIZE
+            data = bytearray()
+            entries = []
+            for name, path in files:
+                content = path.read_bytes()
+                if entries and len(data) + len(content) > limit:
+                    write_pack(data, entries)
+                    data.clear()
+                    entries.clear()
+                data.extend(content)
+                entries.append((name, len(content)))
             write_pack(data, entries)
 
 

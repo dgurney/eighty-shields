@@ -18,13 +18,14 @@ use civ3_window::input;
 use crate::biq::civilization::GameRace;
 use crate::biq::map_objects::StartLocationInfo;
 use crate::city::City;
+use crate::map::path_manager::ScenarioTrade;
 use crate::map::{Civ3World, Tile, TileRef};
 use crate::net::multiplayer::is_multiplayer;
 use crate::path_manager::PathManager;
 use crate::player::Leader;
 use crate::replay::ReplaySystem;
 use crate::scenario::Scenario;
-use crate::state::{Cx, GameState, find_city, player, player_mut, scenario};
+use crate::state::{Cx, GameState, player, player_mut, scenario};
 
 const STR_PLACE_VICTORY_POINT: &[u8] = b"\tPlace victory point location...\n";
 const STR_PLACING_CITIES: &[u8] = b"Placing cities...\n";
@@ -365,22 +366,26 @@ impl Civ3World {
 		cx.es.temp_str.assign(&label);
 		let text = cx.es.temp_str.view().to_vec();
 		cx.ui.progress(cx.gs, cx.es, 0, &text);
-		Civ3World::setup_tile_objects(cx);
-		log_step(cx);
-		if cx.gs.scenario.colony_count != 0 {
-			debug(STR_PLACING_COLONIES);
-			Civ3World::place_all_colonies(cx);
-		}
-		log_step(cx);
-		if cx.gs.scenario.city_count != 0 {
-			debug(STR_PLACING_CITIES);
-			Civ3World::place_all_cities(cx);
-		}
-		log_step(cx);
-		if cx.gs.scenario.unit_count != 0 {
-			debug(STR_PLACING_UNITS);
-			Civ3World::place_all_units(cx);
-		}
+		// City garrisons and the scenario's own units look up their
+		// animations in the same text files.
+		cx.with_asset_indexes(|cx| {
+			Civ3World::setup_tile_objects(cx);
+			log_step(cx);
+			if cx.gs.scenario.colony_count != 0 {
+				debug(STR_PLACING_COLONIES);
+				Civ3World::place_all_colonies(cx);
+			}
+			log_step(cx);
+			if cx.gs.scenario.city_count != 0 {
+				debug(STR_PLACING_CITIES);
+				Civ3World::place_all_cities(cx);
+			}
+			log_step(cx);
+			if cx.gs.scenario.unit_count != 0 {
+				debug(STR_PLACING_UNITS);
+				Civ3World::place_all_units(cx);
+			}
+		});
 		log_step(cx);
 		let s = &mut cx.gs.scenario;
 		s.resize_start_locations(0);
@@ -395,20 +400,9 @@ impl Civ3World {
 				Leader::update_free_buildings(cx.gs, k);
 			}
 		}
-		for k in 1..PLAYER_COUNT_MAX {
-			if live(cx.gs, k) {
-				PathManager::compute_city_net(cx, k, false, false, -1);
-			}
-		}
-		PathManager::recompute_all_trade(cx, true);
+		PathManager::rebuild_trade(cx, false, true);
 		log_step(cx);
-		let mut i = 0;
-		while i <= cx.gs.city_list.last {
-			if let Some(city) = find_city(cx.gs, i) {
-				City::ai_base_reset(cx, city, true);
-			}
-			i += 1;
-		}
+		City::choose_scenario_orders(cx);
 		log_step(cx);
 		cursor.end(cx);
 		cx.gs.scenario.map.placing_scenario = 0;
@@ -517,6 +511,7 @@ impl Civ3World {
 	/// small one but where its player has it already.
 	pub fn place_all_cities(cx: &mut Cx<'_>) {
 		let count = cx.gs.scenario.city_count;
+		cx.gs.scenario_trade = ScenarioTrade::for_placement(cx.gs);
 		for automatic in [false, true] {
 			for k in 0..count {
 				let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
@@ -542,6 +537,7 @@ impl Civ3World {
 				}
 			}
 		}
+		cx.gs.scenario_trade = None;
 		ReplaySystem::log_replay_event(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
 
 		let mut order = new_order(count);
@@ -798,21 +794,37 @@ impl Civ3World {
 	/// 0x005d3030. The shift by the player's id is by its low five bits; the
 	/// map's tile at an index outside it is the dummy tile.
 	pub fn set_map_explored(cx: &mut Cx<'_>, all: bool) {
+		// Only the screen player needs the redraws and discovery music.
+		// Everyone else learns the same overlay from the same tile.
+		let mut screen = None;
+		let mut others = Vec::new();
+		for slot in 0..PLAYER_COUNT_MAX {
+			if live(cx.gs, slot) {
+				let id = player(cx.gs, slot as u32).id;
+				if id == cx.ui.screen_player() {
+					screen = Some(slot);
+				} else {
+					others.push((slot as usize, id as usize));
+				}
+			}
+		}
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let t = cx.gs.scenario.map.tile(cx.gs, i);
 			if !all && !cx.gs.tiles[t].is_initially_revealed() {
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(i, "map_reveal");
-			for k in 0..PLAYER_COUNT_MAX {
-				if live(cx.gs, k) {
-					Leader::reveal_tile(
-						cx,
-						k,
-						(p.x as u32 & 0xffff) as i32,
-						(p.y as u32 & 0xffff) as i32,
-					);
+			let tile = &mut cx.gs.tiles[t];
+			let overlays = tile.overlays(0) as u8;
+			for &(slot, id) in &others {
+				if tile.explored & (1 << id) == 0 {
+					tile.explored |= 1 << id;
+					cx.gs.players[slot].tiles_discovered += 1;
 				}
+				tile.seen_overlays[id] = overlays;
+			}
+			if let Some(slot) = screen {
+				let p = cx.gs.scenario.map.tile_coords(i, "map_reveal");
+				Leader::reveal_tile(cx, slot, p.x & 0xffff, p.y & 0xffff);
 			}
 		}
 		cx.ui.redraw_all_tiles(cx.gs, cx.es);
