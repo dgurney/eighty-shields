@@ -356,11 +356,7 @@ impl Editor {
 
 	fn menu_label(&self, menu: Menu, label: &str, action: Action) -> String {
 		match action {
-			Action::OpenRecent(index) => self.preferences.recent[index]
-				.file_name()
-				.unwrap_or_default()
-				.to_string_lossy()
-				.into_owned(),
+			Action::OpenRecent(index) => recent_name(&self.preferences.recent[index]),
 			Action::Tool(ToolCommand::Place(placement, true))
 				if matches!(menu, Menu::Submenu(_)) =>
 			{

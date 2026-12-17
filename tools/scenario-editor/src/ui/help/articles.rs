@@ -33,7 +33,7 @@ pub(super) const ARTICLES: &[Article] = &[
 		steps: &[
 			(
 				"Open a scenario",
-				"Press Ctrl+O to browse, or use File → Open recent. File → Installed scenarios opens Conquests/Scenarios. Campaigns are in Conquests/Conquests.",
+				"Press Ctrl+O to browse. Reopen a recent scenario from the start screen or File → Open recent. File → Installed scenarios opens Conquests/Scenarios. Campaigns are in Conquests/Conquests.",
 			),
 			(
 				"Save a copy",

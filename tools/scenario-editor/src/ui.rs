@@ -182,6 +182,12 @@ fn muted(s: impl Into<String>) -> Div {
 		.text_size(px(12.))
 		.child(s.into())
 }
+fn recent_name(path: &Path) -> String {
+	path.file_name()
+		.unwrap_or_default()
+		.to_string_lossy()
+		.into_owned()
+}
 fn header(name: impl Into<gpui::SharedString>) -> Div {
 	div()
 		.text_size(px(13.))

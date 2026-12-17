@@ -61,7 +61,7 @@ redoing, saving, closing, and reopening. Make another edit after reopening.
 
 | Area | Exercise |
 | --- | --- |
-| Startup | Launch without a path and check the welcome screen. Open an installed scenario, quit, and launch again. The scenario should stay in Open recent and the welcome screen should return. Pass a path to open that file directly. |
+| Startup | Launch without a path and check the welcome screen. Open an installed scenario, quit, and launch again. Reopen the scenario from Recent scenarios with Enter. Close it and click its row to reopen it. Check that clearing File → Open recent hides the list. Pass a path to open that file directly. |
 | Files | Check the system dialogs for Open, Installed scenarios, Import, and Save As. Try saving with and without the BIQ extension, including an existing destination. Cancel replacement and check the original bytes. Test compressed and plain saves, revert, close, quit, external changes, and canceling Save As during a pending open or quit. |
 | Open recent | Open two scenarios with the same name in different folders. Reopen each by mouse and keyboard. Move diagonally into the submenu, return with Left or Escape, test a missing file, then clear the list and restart. Check that the files and other preferences remain intact. |
 | Revert | Start with an unsaved edit. Apply changes on two pages, enter an invalid number, and click Revert. Check the original values, preview, and earlier unsaved edit. Repeat with Alt+R, a new civilization, and two units in a stack. Revert city name and building changes. |

@@ -805,6 +805,8 @@ impl Editor {
 				if let Err(error) = self.preferences.save() {
 					self.preferences.recent = recent;
 					self.show_error(format!("Could not clear the recent list. {error}"));
+				} else if self.view.is_none() {
+					self.home_focus = None;
 				}
 			}
 			Action::Quit => self.request(Intent::Quit, cx),

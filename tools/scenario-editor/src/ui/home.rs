@@ -35,6 +35,21 @@ const START: &[Entry] = &[
 	("Scenario editor help", "F1", Action::Help),
 ];
 
+// Keep two folder names, extending the path when two scenarios would look identical.
+fn recent_folder<'a>(path: &'a Path, recent: &[PathBuf]) -> &'a Path {
+	let short = path
+		.ancestors()
+		.skip(3)
+		.map(|base| path.strip_prefix(base).unwrap())
+		.find(|suffix| {
+			!recent
+				.iter()
+				.any(|other| other != path && other.ends_with(suffix))
+		})
+		.unwrap_or(path);
+	short.parent().unwrap_or(Path::new(""))
+}
+
 impl Editor {
 	fn home_entries(&self) -> &'static [Entry] {
 		if self.view.is_some() { SETUP } else { START }
@@ -42,7 +57,13 @@ impl Editor {
 
 	pub(crate) fn home_key(&mut self, key: &str, shift: bool, cx: &mut Context<Self>) -> bool {
 		let entries = self.home_entries();
-		let n = entries.len();
+		let buttons = entries.len();
+		let n = buttons
+			+ if self.view.is_none() {
+				self.preferences.recent.len()
+			} else {
+				0
+			};
 		let action = self.home_focus.unwrap_or(0);
 		self.home_focus = match key {
 			"escape" => None,
@@ -50,16 +71,22 @@ impl Editor {
 				let Some(index) = self.home_focus else {
 					return false;
 				};
-				self.act(entries[index].2, cx);
+				let action = if index < buttons {
+					entries[index].2
+				} else {
+					Action::OpenRecent(index - buttons)
+				};
+				self.act(action, cx);
 				return true;
 			}
 			"home" => Some(0),
 			"end" => Some(n - 1),
 			"left" | "right" | "up" | "down" if self.home_focus.is_none() => Some(0),
 			"left" => Some(action & !1),
-			"right" => Some(action | 1),
+			"right" => Some((action | 1).min(n - 1)),
 			"up" => Some(if action >= 2 { action - 2 } else { action }),
-			"down" => Some(if action + 2 < n { action + 2 } else { action }),
+			"down" if (action & !1) + 2 < n => Some((action + 2).min(n - 1)),
+			"down" => Some(action),
 			"tab" | "f6" if shift => Some((self.home_focus.unwrap_or(0) + n - 1) % n),
 			"tab" | "f6" => Some(self.home_focus.map_or(0, |i| (i + 1) % n)),
 			_ => return false,
@@ -96,6 +123,61 @@ impl Editor {
 				v.home_focus = Some(index);
 				v.act(action, cx);
 			}))
+	}
+
+	fn recent_scenario(&self, cx: &Context<Self>, i: usize) -> Stateful<Div> {
+		let path = &self.preferences.recent[i];
+		let folder = recent_folder(path, &self.preferences.recent);
+		let index = START.len() + i;
+		col()
+			.id(("home-recent", i))
+			.flex_1()
+			.min_w_0()
+			.h(px(52.))
+			.justify_center()
+			.px(px(12.))
+			.rounded(px(4.))
+			.focus_ring(self.home_focus == Some(index), cx)
+			.hover(|b| b.bg(rgb(OVER)))
+			.tooltip(tip(path.display().to_string()))
+			.child(
+				header(recent_name(path))
+					.text_size(px(14.))
+					.truncate()
+					.text_ellipsis_middle(),
+			)
+			.child(
+				muted(folder.display().to_string())
+					.truncate()
+					.text_ellipsis_start(),
+			)
+			.on_click(cx.listener(move |v, _, _, cx| {
+				v.home_focus = Some(index);
+				v.act(Action::OpenRecent(i), cx);
+			}))
+	}
+
+	fn recent_scenarios(&self, cx: &Context<Self>) -> Div {
+		let mut list = col().pt(px(16.)).child(
+			row()
+				.gap(px(9.))
+				.mb(px(8.))
+				.child(
+					header("Recent scenarios")
+						.text_size(px(17.))
+						.line_height(px(22.)),
+				)
+				.child(rule().flex_1().ml(px(5.))),
+		);
+		for i in (0..self.preferences.recent.len()).step_by(2) {
+			let pair = row().gap(px(14.)).child(self.recent_scenario(cx, i));
+			list = list.child(if i + 1 < self.preferences.recent.len() {
+				pair.child(self.recent_scenario(cx, i + 1))
+			} else {
+				pair.child(div().flex_1())
+			});
+		}
+		list
 	}
 
 	pub(super) fn home(&self, cx: &Context<Self>) -> Div {
@@ -194,12 +276,33 @@ impl Editor {
 				));
 		} else {
 			body = body
-				.w(px(600.))
+				.when(self.preferences.recent.is_empty(), |b| b.w(px(600.)))
 				.child(heading("Eighty Shields Scenario Editor".to_owned()))
 				.child(rule())
 				.child(options(0, None, None))
-				.child(options(2, None, None));
+				.child(options(2, None, None))
+				.when(!self.preferences.recent.is_empty(), |b| {
+					b.child(self.recent_scenarios(cx))
+				});
 		}
 		col().flex_1().items_center().justify_center().child(body)
 	}
+}
+
+#[test]
+fn recent_folders_distinguish_matching_names() {
+	let paths = [
+		PathBuf::from("work/old/maps/europe/start.biq"),
+		PathBuf::from("work/new/maps/europe/start.biq"),
+		PathBuf::from("work/new/maps/europe/other.biq"),
+	];
+	assert_eq!(
+		recent_folder(&paths[0], &paths),
+		Path::new("old/maps/europe")
+	);
+	assert_eq!(
+		recent_folder(&paths[1], &paths),
+		Path::new("new/maps/europe")
+	);
+	assert_eq!(recent_folder(&paths[2], &paths), Path::new("maps/europe"));
 }
