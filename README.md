@@ -126,6 +126,24 @@ target/release/EightyShields --game-dir "<install>"
 The game writes saves and `conquests.ini` to your install. Press **F12** to
 save a screenshot in `Conquests/`.
 
+### Adding scenarios
+
+For the Linux installer and the macOS and iOS apps, copy the `.biq` file and
+any accompanying folders into `Conquests/Scenarios/` inside the game's
+[data folder](#packaging). On Linux, the default path is
+`~/.local/share/EightyShields/Conquests/Scenarios/`.
+
+Open **Civ-Content** to choose your scenario alongside the bundled ones.
+If a file has the same relative path in both the data folder and the game
+install, the game uses the copy in the data folder.
+
+`./run.sh` looks in `game_gog/Conquests/Scenarios/` by default. On Linux,
+use this command to share scenarios and saves with the installed game.
+
+```sh
+CIV3R_OVERLAY="${XDG_DATA_HOME:-$HOME/.local/share}/EightyShields" ./run.sh
+```
+
 ## Scenario editor
 
 Run `./run-editor.sh` to open the desktop editor, or pass a scenario path
